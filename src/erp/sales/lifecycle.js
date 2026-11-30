@@ -509,6 +509,9 @@ function salesHeaderActions(o){
  const st=salesSaveState(o);
  const parts=[`<span class="sales-save-state${st.dirty?' dirty':''}" data-order-state>${esc(st.text)}</span>`,'<button '+onAct('click',salesCloseClick)+'>Close</button>'];
  if(!salesOrderReadOnly(o))parts.push(`<button class="pri" data-order-save ${st.dirty?'':'disabled'} ${onAct('click',salesOrderSave,{bg:true})}>${salesIsQuote(o)&&soQuoteCopyOf?'Save as '+salesQuoteNextRevName():soEdit==='new'||salesIsDraft(o)?'Save':'Update'}</button>`);
+ /* Состояние, Close и Save — одной группой: на ПК её не видно (display:contents),
+    на телефоне это полоса над нижним меню, которая не прыгает (styles/mobile.css). */
+ parts.unshift('<span class="sales-editor-main">');parts.push('</span>');
  parts.push('<button '+onAct('click',docOpen)+'>Documents</button>');
  /* Copy (пункт 8, Copy order) — у записанного заказа, черновика и квоты
     (у отправленной ревизии на экране — её рабочая копия). */

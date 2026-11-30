@@ -1,5 +1,6 @@
 /* Телефон и узкий планшет (владелец 30.11.2026: «лёгкий, комфортный, без проблем»).
-   Подключается последним. Всё — под @media: на ПК этот файл ничего не меняет.
+   Подключается последним. Всё — под @media: на ПК этот файл ничего не меняет
+   (кроме групп кнопок «только для телефона» — на ПК они display:contents).
    ≤ 900 px — меню внизу таб-баром (styles/theme.css), телефон — ≤ 600 px или лёжа
    боком (высота ≤ 500 при ширине ≤ 1000; MOBILE_QUERY в erp/views/mobile-list):
    таблицы строками (erp/views/mobile-list), шторки вместо меню, крупные касания. */
@@ -7,6 +8,9 @@
 /* Место внизу под закреплёнными полосами: на ПК — строка состояния (46 px),
    под меню-таб-баром — его высота с отступом и полоской iPhone. */
 :root{--bottom-bars:46px}
+/* Группы только для телефона: на ПК их не видно — кнопки стоят как стояли. */
+.sales-editor-main,.ps-create{display:contents}
+.so-more-btn{display:none}
 @media (max-width:900px){
  :root{--bottom-bars:calc(88px + env(safe-area-inset-bottom))}
  /* Анимация перехода делала .main отдельным слоем, и окна внутри него
@@ -134,9 +138,110 @@
  /* Цвет строки (черновик, удержание) — тонкой полосой слева, как и было. */
  #app tr.m-row.sl-row-sel{background:var(--accent-soft)}
 
- /* ---- заказ: есть что записать — Update/Save плавает внизу справа, над меню ---- */
- #app .sales-editor-actions [data-order-save]:not(:disabled){position:fixed;right:16px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;height:52px;padding:0 22px;
-  border-radius:18px;font-size:15.5px;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
+ /* ---- прокрутка к полю (фокус, ввод) не прячет его под полосы внизу (меню, Save, Create packing slip) ---- */
+ html{scroll-padding-bottom:calc(var(--bottom-bars) + 76px);scroll-padding-top:12px}
+
+ /* ---- поля 16 px: мельче iPhone (Safari и Chrome) при нажатии приближает страницу,
+        и она «гуляет» (проверка пальцем 30.11.2026). Станция не трогается: её поле
+        скана и так крупнее (24 px) ---- */
+ body:not(.station-mode) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:16px!important}
+
+ /* ---- заказ: состояние · Close · Save — полосой над меню, всегда на месте
+        (раньше Save перелетал из шапки в угол и закрывал поля) ---- */
+ #app .sales-editor-actions .sales-editor-main{display:flex;align-items:center;gap:8px;position:fixed;left:12px;right:12px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;
+  padding:8px 8px 8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px color-mix(in srgb,var(--text) 14%,transparent)}
+ #app .sales-editor-main .sales-save-state{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+ #app .sales-editor-main button{flex:0 0 auto!important;min-height:44px;padding:0 18px;border-radius:12px}
+ #app .sales-order-editor{padding-bottom:84px}
+ /* Safari на iPhone отдаёт нажатие обработчику документа, только если место «кликабельное»:
+    № строки в заказе только для просмотра (inert) нажимается через саму форму. */
+ #app .sales-order-editor{cursor:pointer}
+
+ /* ---- заказ: Priority · Delivery · Currency · Branch — одной строкой «Details» ---- */
+ #app .so-head:not(.so-more-open)>.so-more{display:none}
+ /* Заказ только для просмотра — форма inert, кнопку не нажать: реквизиты видны сразу. */
+ #app .sales-readonly .so-head>.so-more{display:block}
+ #app .sales-readonly .so-head>.so-more-btn{display:none}
+ #app .so-head>.so-more-btn{display:flex;grid-column:1/-1;justify-content:space-between;align-items:center;gap:10px;min-height:44px;margin:0;padding:10px 2px 2px;
+  background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--text-3);font-size:15px;font-weight:500;text-align:left}
+ #app .so-head>.so-more-btn b{color:var(--accent);white-space:nowrap}
+ #app .so-head>.so-more-btn b::after{content:' ▸'}
+ #app .so-head.so-more-open>.so-more-btn b::after{content:' ▾'}
+
+ /* ---- заказ: макеты — строка выбора A / B и + Makeup; редактор — по нажатию на макет ---- */
+ #app .mu-section:not(.mu-open) .mu-builder{display:none}
+ #app .mu-section .sales-block-head>div>span{display:none}
+ #app .mu-section .mu-tab.on::after{content:'▸';margin-left:auto;padding-left:8px;color:var(--accent)}
+ #app .mu-section.mu-open .mu-tab.on::after{content:'▾'}
+
+ /* ---- заказ: строки — № · MU · Qty · Width · Height · Shape во всю ширину;
+        над ними только + Line; остальное — нажатием на № (erp/views/mobile-list).
+        Строка — сетка с местом под каждую колонку (order по ключу: порядок колонок
+        с ПК не сдвигает ширины); раскрытая — карточка по три в ряд ---- */
+ #app .sales-line-tools>:not(.pri),#app .sales-lines-head>div:first-child>span,#app .sales-lines-bars,#app .metric-order-service-add,
+ #app .sales-lines-table tfoot,#app .sales-lines-table colgroup{display:none!important}
+ #app .sales-table-wrap:has(>table.sales-lines-table){overflow:visible}
+ #app .sales-lines-block{padding-left:10px;padding-right:10px}
+ #app .sales-lines-table tbody td select.line-mu{padding-left:6px;padding-right:2px;background-position:right 2px center}
+ #app table.sales-lines-table,#app .sales-lines-table>:is(thead,tbody){display:block;width:100%!important;min-width:0!important}
+ #app .sales-lines-table tr{display:grid;grid-template-columns:20px 44px 38px minmax(0,1fr) minmax(0,1fr) 50px;gap:0 4px;align-items:center;height:auto!important;padding:4px 0}
+ #app .sales-lines-table thead th:not(:nth-child(2)):not(:is([data-cw-key=mu],[data-cw-key=qty],[data-cw-key=width],[data-cw-key=height],[data-cw-key=shape])),
+ #app .sales-lines-table tbody tr:not(.m-line-open)>td:not(.empty):not(:is([data-line-col=num],[data-line-col=mu],[data-line-col=qty],[data-line-col=width],[data-line-col=height],[data-line-col=shape])){display:none}
+ #app .sales-lines-table :is(th,td){display:block;width:auto!important;min-width:0!important;max-width:none!important;padding:4px 0!important;border:0}
+ #app .sales-lines-table :is(th:nth-child(2),[data-line-col=num]){order:1}
+ #app .sales-lines-table :is([data-cw-key=mu],[data-line-col=mu]){order:2}
+ #app .sales-lines-table :is([data-cw-key=qty],[data-line-col=qty]){order:3}
+ #app .sales-lines-table :is([data-cw-key=width],[data-line-col=width]){order:4}
+ #app .sales-lines-table :is([data-cw-key=height],[data-line-col=height]){order:5}
+ #app .sales-lines-table :is([data-cw-key=shape],[data-line-col=shape]){order:6}
+ #app .sales-lines-table td.empty,#app .sales-lines-table tr.list-rest>td{display:block!important;grid-column:1/-1}
+ #app .sales-lines-table thead th{font-size:11px;text-transform:uppercase;color:var(--text-3);text-align:center;white-space:nowrap;overflow:hidden}
+ #app .sales-lines-table thead th .cw-grip{display:none}
+ #app .sales-lines-table tbody tr{border-bottom:1px solid var(--line)}
+ #app .sales-lines-table tbody td :is(input,select){width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box;padding-left:3px;padding-right:3px;margin:0}
+ #app .sales-lines-table tbody td input{text-align:center}
+ #app .sales-lines-table input[type=number]{-moz-appearance:textfield;appearance:textfield}
+ #app .sales-lines-table input[type=number]::-webkit-inner-spin-button,#app .sales-lines-table input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+ #app .sales-lines-table td[data-line-col=shape] button{width:100%;padding:0 4px}
+ #app .sales-lines-table td[data-line-col=num]{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:center}
+ #app .sales-lines-table tbody tr:not(.m-line-open) td[data-line-col=num] :is(.pill,.line-lock){display:none}
+ /* Раскрытая строка — карточка: все колонки с подписями, по три в ряд. */
+ #app .sales-lines-table tbody tr.m-line-open{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:10px 6px 12px;background:var(--surface-2);border-radius:12px}
+ #app .sales-lines-table tbody tr.m-line-open>td{order:0;display:flex;flex-direction:column;align-items:stretch;gap:3px}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-line-col=check]{display:none}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-line-col=num]{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;text-align:left}
+ #app .sales-lines-table tbody tr.m-line-open>td:is([data-line-col=services],[data-line-col=notes]){grid-column:span 2}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-line-col=delete]{justify-content:flex-end}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-label]:not([data-line-col=num])::before{content:attr(data-label);font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text-3)}
+
+ /* ---- заказ: итог — столбиком «Subtotal … 937.62» во всю ширину (полоса 610 px листалась вбок) ---- */
+ #app .metric-order-total{overflow:visible;padding:12px 4px}
+ #app .metric-order-total-main{width:100%;flex:1 1 auto;min-width:0}
+ #app .metric-order-total-main>small{white-space:normal}
+ #app .metric-order-charge-lines{display:grid;min-width:0;gap:2px}
+ #app .metric-order-charge-lines>.metric-order-charge-item:not(.is-empty){display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:auto!important;padding:4px 0;border-left:0;font-size:15px}
+ #app .metric-order-charge-lines>.metric-grand-total{border-top:1px solid var(--line);padding-top:8px;font-size:17px}
+
+ /* ---- Shipping: режим номера — словом (Exact / Contains / Starts with), поле во всю строку ---- */
+ #app .shipping-lookup-field{flex:1 1 100%;min-width:0}
+ #app .shipping-lookup-field select{flex:none;width:auto!important;min-width:5.5em}
+ #app .shipping-lookup-box{flex:1 1 auto;min-width:0;gap:6px}
+ #app .shipping-lookup-box input{flex:1 1 auto;width:auto!important;min-width:0;padding-right:8px}
+ #app .shipping-lookup-box .shipping-match{position:static;transform:none;flex:none;height:auto;min-height:40px;padding:0 12px;font-size:0}
+ #app .shipping-lookup-box .shipping-match::after{content:attr(data-word);font-size:14px}
+
+ /* ---- Shipping: Create packing slip — полосой над меню, пока что-то отмечено:
+        список при отметке не сдвигается ---- */
+ #app .ps-create{display:none}
+ #app .ps-create:has(.oq-sel){display:flex;align-items:center;justify-content:space-between;gap:10px;position:fixed;left:12px;right:12px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;
+  padding:8px 8px 8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px color-mix(in srgb,var(--text) 14%,transparent)}
+ #app .ps-create .oq-sel{order:-1;font-size:15px}
+ #app .ps-create button[data-create-ps]{min-height:44px!important;height:auto!important;padding:0 18px!important;border-radius:12px;background:var(--accent);color:var(--on-solid);font-size:15px!important;font-weight:700}
+
+ /* ---- строки-карточки: вторая строчка (Shipping), без пустой даты и пустого названия (Production) ---- */
+ #app tr.m-row .m-sub{display:block;margin-top:2px;font-size:13px;font-weight:500;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app tr.m-row>td.m-empty{display:none!important}
+ #app tr.m-row>td[data-m="title"][data-fill]::before{content:attr(data-fill)}
 
  /* ---- заказ: служебный номер записи (SO-…uuid) не нужен; «from quote» и «Created by» остаются ---- */
  #app .sales-order-editor [data-record-id]{display:none}

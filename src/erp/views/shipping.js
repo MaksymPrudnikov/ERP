@@ -238,7 +238,9 @@ function shippingReadyHTML(){
    {k:'due',label:'Due',type:'date',def:false,v:x=>x.o.dueDate||''}],
   row:i=>({attrs:` data-ready-line="${esc(i.x.kind==='line'?i.x.r.l.id:i.x.id)}" data-ready-order="${esc(i.x.o.id)}" data-ready-customer="${esc(i.x.o.customerId)}"${i.x.kind==='takes'?' data-ready-takes':''}${on(i.x)?' class="oq-selected"':''}`,
    first:`<td class="sl-check"><input type="checkbox" aria-label="Select ${esc(i.x.o.businessNumber)} ${esc(i.x.line)}" ${i.x.labels.length?'':'disabled'} ${on(i.x)?'checked':''} ${tick(i.x)}></td>`})});
- const bar=`<div class="sales-toolbar"><button type="button" class="sl-quiet" data-create-ps="${esc(cur)}" ${cur?'':'disabled'} title="${cur?'':'Tick a line'}" ${onAct('click',shippingOpenCurrent)}>Create packing slip</button>${cur?`<b class="oq-sel" title="${esc(salesCustomerDisplay(cur))}">${shippingSelection.size} selected</b>`:''}<span class="sales-toolbar-sp"></span>${shippingBarRight()}</div>`;
+ /* Create packing slip и «N selected» — своей группой: на телефоне полоса над нижним
+    меню, пока что-то отмечено; список при отметке не сдвигается (styles/mobile.css). */
+ const bar=`<div class="sales-toolbar"><span class="ps-create"><button type="button" class="sl-quiet" data-create-ps="${esc(cur)}" ${cur?'':'disabled'} title="${cur?'':'Tick a line'}" ${onAct('click',shippingOpenCurrent)}>Create packing slip</button>${cur?`<b class="oq-sel" title="${esc(salesCustomerDisplay(cur))}">${shippingSelection.size} selected</b>`:''}</span><span class="sales-toolbar-sp"></span>${shippingBarRight()}</div>`;
  return `<div class="card sales-list-card sl-foot-pin">${bar}${shippingTabs()}${table}</div>`;
 }
 /* Поиск заказа и «Open a trip» — справа в шапке списка каждой вкладки Shipping. */

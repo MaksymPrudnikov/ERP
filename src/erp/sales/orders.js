@@ -9,6 +9,11 @@
    ===================================================================== */
 
 let soEdit=null,soDraft=null,soMakeupId=null;
+/* Телефон (владелец 30.11.2026: «заказ должен быть максимально проще»): реквизиты
+   Priority · Delivery · Currency · Branch и редактор макета свёрнуты, пока их не
+   открыли. Помнят свой заказ (soDraft): другой заказ открывается свёрнутым. */
+let soHeadMore=null,soMakeupOpen=null;
+function salesHeadMoreToggle(){soHeadMore=soHeadMore===soDraft?null:soDraft;render();}
 let soSavedBaseline=null;
 let soSelectedLines=new Set();
 let soOpenSectionKey=null;
@@ -419,8 +424,9 @@ function salesOrderDelete(id){
 }
 
 function salesCurrentMakeup(){if(!soDraft)return null;let m=salesMakeupById(soDraft,soMakeupId);if(!m)m=soDraft.makeups[0]||null;if(m)soMakeupId=m.id;return m;}
-function salesSelectMakeup(id){if(salesMakeupById(soDraft,id)){soMakeupId=id;soOpenSectionKey='lite-0';render();}}
-function salesAddMakeup(){const now=new Date().toISOString(),m=normalizeOrderMakeup({code:nextMakeupCode(soDraft),unitType:'double',createdAt:now,updatedAt:now},soDraft.makeups.length);soDraft.makeups.push(m);soMakeupId=m.id;soOpenSectionKey='lite-0';render();}
+/* На телефоне нажатие на открытый макет сворачивает его редактор, на другой — открывает. */
+function salesSelectMakeup(id){if(salesMakeupById(soDraft,id)){soMakeupOpen=soMakeupOpen===soDraft&&soMakeupId===id&&typeof mobilePhone==='function'&&mobilePhone()?null:soDraft;soMakeupId=id;soOpenSectionKey='lite-0';render();}}
+function salesAddMakeup(){const now=new Date().toISOString(),m=normalizeOrderMakeup({code:nextMakeupCode(soDraft),unitType:'double',createdAt:now,updatedAt:now},soDraft.makeups.length);soDraft.makeups.push(m);soMakeupId=m.id;soMakeupOpen=soDraft;soOpenSectionKey='lite-0';render();}
 function salesDuplicateMakeup(id){const src=salesMakeupById(soDraft,id);if(!src)return;const copy=JSON.parse(JSON.stringify(src));copy.id=salesUid('MU');copy.code=nextMakeupCode(soDraft);copy.createdAt=copy.updatedAt=new Date().toISOString();copy.panes.forEach((p,i)=>p.id=salesUid('LITE'));copy.cavities.forEach(c=>c.id=salesUid('CAV'));soDraft.makeups.push(copy);soMakeupId=copy.id;soOpenSectionKey='lite-0';render();}
 function salesDeleteMakeup(id){const m=salesMakeupById(soDraft,id);if(!m)return;if(soDraft.makeups.length<=1)return alert('A Sales Order must keep at least one Makeup.');const used=soDraft.lines.filter(l=>l.makeupId===id).length;if(used)return alert('Makeup '+m.code+' is used by '+used+' line(s). Reassign those lines first.');if(!confirm('Delete Makeup '+m.code+'?'))return;soDraft.makeups=soDraft.makeups.filter(x=>x.id!==id);if(soMakeupId===id)soMakeupId=soDraft.makeups[0].id;soOpenSectionKey='lite-0';render();}
 function salesSetUnitType(v){const m=salesCurrentMakeup();if(!m||!SALES_UNIT_TYPES.includes(v))return;const count=salesPaneCount(v);m.unitType=v;while(m.panes.length<count)m.panes.push(salesDefaultPane(m.panes.length));m.panes=m.panes.slice(0,count).map(normalizeSalesPane);while(m.cavities.length<count-1)m.cavities.push(salesDefaultCavity(m.cavities.length));m.cavities=m.cavities.slice(0,Math.max(0,count-1)).map(normalizeSalesCavity);m.updatedAt=new Date().toISOString();soOpenSectionKey='lite-0';

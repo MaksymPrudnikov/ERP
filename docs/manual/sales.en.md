@@ -3,6 +3,24 @@
 Orders and quotes: customer, makeups (what a unit is built from), lines with sizes, work and price. This page covers
 the price windows people edit most: order surcharges, line services and how a makeup is written.
 
+## Order on a phone
+
+Owner, 30.11.2026: "the order must be simpler, as simple as possible — qty, width, height, shape"; MU stays to pick
+another makeup. On a computer the order does not change.
+
+- **Header** — Customer, Customer PO, Due date. Priority, Delivery, Currency and Branch are one line
+  "Normal · Delivery · CAD — **Details ▸**"; tap to open. A view-only order shows them right away.
+- **Makeups** — the **A**, **B**… pickers and **+ Makeup**. The makeup editor (lites, spacer) opens with a tap on the
+  picked makeup (▸); tap again to fold; a tap on another makeup opens that one.
+- **Lines** — **# · MU · Qty · Width · Height · Shape** across the screen, nothing scrolls sideways. Above the lines
+  only **+ Line**. A tap on **#** opens the whole line: Set, Mark, Services, areas, prices, Notes and delete (×), with
+  labels; tap again to fold. Columns, Surcharges, Services & prices, Edgework Sets, Paste Excel, +10, line filters
+  and Charges are on the computer.
+- **Totals** — a column: Subtotal, charges, Total.
+- **Close and Save (Update)** — a bar above the bottom menu, always in one place; Documents, Copy, Recut, NCR stay in
+  the header.
+- Fields on a phone use 16-point text: smaller makes the iPhone zoom in on a tap.
+
 ## Order header: Priority and Due date
 
 Owner, 17 Nov 2026: Priority comes first and sets the due date by itself.

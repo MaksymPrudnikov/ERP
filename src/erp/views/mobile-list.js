@@ -5,8 +5,12 @@
    Разметку таблиц не трогает: после отрисовки размечает ячейки ролью (data-m) и
    названием колонки (data-label) по заголовку th[data-col]; вид строки — в
    styles/mobile.css. Кружок — та же ячейка с галочкой: тап по нему отмечает строку.
+   Пустой срок не показывается; строка без названия берёт его из первой заполненной
+   колонки; нет статуса и срока (Shipping → Ready) — под именем линия, размер, готово.
+   Строки заказа (владелец 30.11.2026: «максимально проще»): № · MU · Qty · Width ·
+   Height · Shape, нажатие на № раскрывает строку целиком (mobileLineToggle).
    На ПК (шире 600 px) ничего не делает.
-   IN : таблицы .sl-table после render и дорисовки (list-window)
+   IN : таблицы .sl-table и .sales-lines-table после render и дорисовки (list-window)
    OUT: mobilePhone(), mobileListFit(root), mobileFindHTML() — поиск и сортировка
         над таблицей на телефоне */
 
@@ -25,6 +29,10 @@ const MOBILE_ROLES=[
  ['date',['due','date','payDue','when','built','created','since','day']],
  ['id',['number','order','ps','batch','code','po','sheet']]
 ];
+/* Вторая строчка, когда у таблицы нет ни статуса, ни даты (Shipping → Ready: строки
+   одного заказа различались только скрытым) — линия, размер, сколько готово
+   (владелец 30.11.2026). Пустые части пропускаются. */
+const MOBILE_SUB=[['line','Line ',''],['size','',''],['ready','',' ready']];
 
 /* Раскрытая строка переживает перерисовку: ключ — её data-…-row, иначе текст её
    ячеек: номер строки после сортировки указывал бы на чужую (аудит Qwen 30.11.2026). */
@@ -49,16 +57,25 @@ function mobileListTable(table){
  MOBILE_ROLES.forEach(([role,list])=>{const k=list.find(x=>cols.includes(x)&&!used.has(x));if(k){roles[k]=role;used.add(k);}});
  if(!Object.values(roles).includes('title')){const k=cols.find(x=>!used.has(x)&&roles[x]!=='id')||cols.find(x=>roles[x]==='id');if(k)roles[k]='title';}
  table.classList.add('m-table');
+ const hasSub={date:Object.values(roles).includes('date'),status:Object.values(roles).includes('status')};
  [...table.tBodies[0].rows].forEach(tr=>{
   if(tr.dataset.m)return;tr.dataset.m='1';
   if(tr.cells.length!==ths.length||tr.hasAttribute('data-list-rest')){tr.classList.add('m-wide');return;}
   tr.classList.add('m-row');
-  let title='';
+  let title='';const byKey={};
   [...tr.cells].forEach((td,i)=>{
    const k=keys[i];if(!k)return;
-   td.dataset.label=mobileLabel(ths[i]);
+   td.dataset.label=mobileLabel(ths[i]);byKey[k]=td;
    if(roles[k]){td.dataset.m=roles[k];if(roles[k]==='title')title=td.textContent;}
+   /* Пустая дата — без подписи «Due» и без пустой строчки (Production, строки линий). */
+   if(roles[k]==='date'&&!td.textContent.trim())td.classList.add('m-empty');
   });
+  /* Строка без своего названия (второе стекло линии в Production) — название по
+     первой непустой колонке: его стекло, а не пустое место. */
+  const t=tr.querySelector('td[data-m="title"]');
+  if(t&&!t.textContent.trim()){const f=[...tr.cells].find(td=>!td.dataset.m&&td.dataset.label&&td.textContent.trim());if(f)t.dataset.fill=f.textContent.trim();}
+  if(t&&!hasSub.date&&!hasSub.status){const sub=MOBILE_SUB.map(([k,a,b])=>{const v=byKey[k]&&byKey[k].textContent.trim();return v&&v!=='–'&&v!=='—'?a+v+b:'';}).filter(Boolean);
+   if(sub.length>1){const s=document.createElement('span');s.className='m-sub';s.textContent=sub.join(' · ');t.appendChild(s);}}
   const check=tr.cells[0];if(check&&check.classList.contains('sl-check'))check.dataset.ini=mobileInitials(title)||'•';else tr.classList.add('m-noav');
   if(mobileOpen&&mobileOpen===tab+'|'+mobileRowKey(tr))mobileRowOpen(tr);
  });
@@ -68,6 +85,23 @@ function mobileListFit(root){
  if(!root)mobileBackArm();
  const box=root||document.getElementById('app');if(!box)return;
  (box.matches&&box.matches('table.sl-table')?[box]:[...box.querySelectorAll('table.sl-table')]).forEach(mobileListTable);
+ if(mobileLineOpen){const tr=box.querySelector&&box.querySelector(`.sales-lines-table tr[data-metrics-line-id="${CSS.escape(mobileLineOpen)}"]`);if(tr)mobileLineShow(tr);}
+}
+
+/* Строка заказа на телефоне — № · MU · Qty · Width · Height · Shape (владелец 30.11.2026:
+   «максимально проще»). Нажатие на № раскрывает строку целиком: Mark, услуги,
+   цены, Notes, удалить — с подписями колонок; ещё нажатие сворачивает. */
+let mobileLineOpen=null;
+function mobileLineShow(tr){
+ const head=tr.closest('table').tHead;if(!head)return;
+ const ths=[...head.rows[0].cells];
+ [...tr.cells].forEach((td,i)=>{if(ths[i]&&!td.dataset.label)td.dataset.label=mobileLabel(ths[i]);});
+ tr.classList.add('m-line-open');
+}
+function mobileLineToggle(tr){
+ const id=tr.dataset.metricsLineId,was=tr.classList.contains('m-line-open');
+ tr.closest('tbody').querySelectorAll('tr.m-line-open').forEach(x=>x.classList.remove('m-line-open'));
+ mobileLineOpen=was?null:id;if(!was)mobileLineShow(tr);
 }
 
 /* Раскрыть: кнопки Open (то же, что двойной клик на ПК) и ⋯ (правое меню). */
@@ -89,6 +123,13 @@ function mobileRowToggle(tr){
 document.addEventListener('click',e=>{
  if(!mobilePhone())return;
  const t=e.target&&e.target.closest?e.target:null;if(!t)return;
+ /* № строки заказа — по месту нажатия: у строки в батче и у заказа только для
+    просмотра ячейки inert, и нажатие приходит не им, а тому, что вокруг. */
+ if(t.closest('#app .sales-order-editor')){
+  const num=[...document.querySelectorAll('#app .sales-lines-table td[data-line-col="num"]')].find(c=>{const r=c.getBoundingClientRect();return r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;});
+  if(num){mobileLineToggle(num.closest('tr'));return;}
+  if(t.closest('.sales-lines-table'))return;
+ }
  const tr=t.closest('#app tr.m-row');if(!tr)return;
  if(t.closest('[data-m-open]')){
   e.stopPropagation();

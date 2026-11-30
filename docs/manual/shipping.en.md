@@ -2,6 +2,14 @@
 
 Everything that leaves the shop: what is ready, packing slips, trucks, skids at customers, backorders.
 
+## On a phone
+
+- **Ready**: a second line under the customer — "Line 2 · 34 1/2" × 61 1/8" · 6 ready", so lines of one order differ.
+- Tick lines with the circle — a bar "**N selected · Create packing slip**" shows above the bottom menu; the list does
+  not move.
+- Order number search: the match button is a word, **Exact**; tap for **Contains**, again for **Starts with** (on a
+  computer the same mode is the =, ≈, a… sign).
+
 ## Who releases glass
 
 - Creating, correcting and printing a PS, Shipped / Delivered, reverting a shipment, trucks and trips — for people
