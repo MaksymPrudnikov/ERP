@@ -1,0 +1,190 @@
+/* Телефон и узкий планшет (владелец 30.11.2026: «лёгкий, комфортный, без проблем»).
+   Подключается последним. Всё — под @media: на ПК этот файл ничего не меняет.
+   ≤ 900 px — меню внизу таб-баром (styles/theme.css), ≤ 600 px — телефон:
+   таблицы строками (erp/views/mobile-list), шторки вместо меню, крупные касания. */
+
+/* Место внизу под закреплёнными полосами: на ПК — строка состояния (46 px),
+   под меню-таб-баром — его высота с отступом и полоской iPhone. */
+:root{--bottom-bars:46px}
+@media (max-width:900px){
+ :root{--bottom-bars:calc(88px + env(safe-area-inset-bottom))}
+ /* Анимация перехода делала .main отдельным слоем, и окна внутри него
+    оказывались ПОД нижним меню: кнопки Create packing slip, Apply/Clear фильтра
+    и Drawings не нажимались (аудит Codex 30.11.2026). Под таб-баром — без неё. */
+ .main{view-transition-name:none}
+ /* Панель More: разделы после пятого — сеткой над вкладками. */
+ .side .nav-sheet{position:absolute;left:0;right:0;bottom:calc(100% + 8px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px;
+  background:var(--surface);border-radius:20px;box-shadow:var(--shadow-lg),inset 0 0 0 1px var(--line)}
+ .side .nav-sheet-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 4px;border:0;border-radius:12px;
+  background:transparent;box-shadow:none;color:var(--text-2);font:500 12px/1.15 var(--font);text-align:center}
+ .side .nav-sheet-item svg{width:20px;height:20px}
+ .side .nav-sheet-item.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+ .side .nav-sheet-item .nav-user-ini{width:24px;height:24px}
+ .side .nav-item.nav-more.on{color:var(--accent)}
+ .side .nav-item.nav-more span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+@media (max-width:600px){
+ /* ---- поля и касания: 16 px — Safari не приближает страницу при вводе ---- */
+ input,select,textarea{font-size:16px}
+ main#app{padding:12px 12px var(--bottom-bars)}
+ #app .sl-quiet,#app .sales-toolbar button,#app .sl-quick-pill,#app .oq-tabs button,#app .tabs button{min-height:40px}
+ .card{border-radius:16px}
+
+ /* ---- меню списков и правое меню — шторкой снизу ---- */
+ #app .sl-menu,#app .sl-ctx{left:0!important;right:0;top:auto!important;bottom:0;width:auto!important;max-width:none;max-height:80vh!important;
+  border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));z-index:120;overflow:auto}
+ #app .sl-backdrop{z-index:119;background:rgba(10,14,16,.35)}
+ #app .sl-ctx button{min-height:46px;font-size:15px}
+ #app .sl-menu .sl-btn,#app .sl-menu button{min-height:40px}
+
+ /* ---- окна — на весь экран, кнопки видны ---- */
+ #app .sales-service-modal-back,#app .fm-modal-back{padding:0}
+ #app .sales-service-modal{width:100vw;max-width:100vw;max-height:100dvh;border-radius:0}
+
+ /* ---- полосы над таблицами: тише и в несколько строк ---- */
+ .sales-list-card .sales-toolbar,.sales-list-card .sl-view-controls,.sales-list-card .sl-quick,.sales-list-card .sl-chips,.sales-list-card .cust-foot{padding-left:12px;padding-right:12px}
+ #app .sales-toolbar{flex-wrap:wrap;gap:6px}
+ #app .sales-toolbar .sales-toolbar-sp{display:none}
+ /* Кнопкам выбора нужна отмеченная строка — без неё их не видно. */
+ #app .sales-toolbar .sl-quiet:disabled{display:none}
+ /* «+ New Sales Order» — кнопка внизу справа, над меню (только в Sales). */
+ body[data-tab="sales"] #app .sales-list-card .sales-toolbar>button.pri:last-child{position:fixed;right:16px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;height:52px;padding:0 20px;
+  border-radius:18px;font-size:15.5px;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
+ /* Таблетки быстрых видов и статусов — одной строкой, листаются пальцем вбок. */
+ #app .sl-filter-row{flex-wrap:nowrap;overflow-x:auto;padding:0 12px 10px;scrollbar-width:none}
+ #app .sl-filter-row::-webkit-scrollbar{display:none}
+ #app .sl-filter-row>*,#app .sl-filter-row .sl-quick-pill{flex:none}
+ #app .sl-filter-row .sl-quick-pill{height:36px;padding:0 12px;font-size:14px;border-radius:18px}
+
+ /* ---- поиск, сортировка и фильтр над таблицей (mobileFindHTML) ---- */
+ .m-find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:4px 12px 10px}
+ .m-find-input{width:100%;height:44px;border-radius:12px;padding:0 14px}
+ .m-find:not(:has(>.m-find-cam))>.m-find-input{grid-column:1/-1}
+ .m-find>.m-find-cam{width:48px;height:44px;padding:0;display:grid;place-items:center;border-radius:12px;color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
+ .m-find>.m-find-cam svg{width:22px;height:22px}
+ .m-find>.m-find-row{grid-column:1/-1}
+ .m-find-row{display:flex;gap:8px;min-width:0}
+ .m-find-row select{flex:1 1 0;min-width:0;height:40px;border-radius:12px;padding:0 10px;font-size:15px}
+ .m-find-row button{flex:none;width:44px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
+ .m-find-row button svg{width:18px;height:18px}
+
+ /* ---- таблица → строки (вариант A владельца) ---- */
+ #app .sales-table-wrap:has(>table.m-table){overflow:visible!important;max-width:100%}
+ /* Остальные таблицы (строки заказа и др.) листаются вбок внутри своей карточки. */
+ #app .sales-table-wrap:not(:has(>table.m-table)){overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+ #app table.m-table{display:block;width:100%!important;min-width:0!important;table-layout:auto}
+ #app table.m-table colgroup,#app table.m-table thead{display:none}
+ #app table.m-table tbody,#app table.m-table tfoot{display:block}
+ #app table.m-table tr.m-wide{display:block}
+ #app table.m-table tr.m-wide>td{display:block;width:auto!important;padding:12px}
+ /* Итог под таблицей — одна строка «N orders», без колонок. */
+ #app table.m-table tr.sl-foot{display:block;padding:12px;height:auto}
+ #app table.m-table tr.sl-foot>td{display:none;border:0;padding:0}
+ #app table.m-table tr.sl-foot>td.sl-foot-head{display:block;width:auto!important;max-width:none!important;position:static!important}
+ #app table.m-table tr.sl-foot>td.sl-foot-head *{max-width:none;overflow:visible;white-space:normal}
+ #app .sales-list-card table.m-table>tbody>tr{height:auto}
+ #app tr.m-row{display:grid;grid-template-columns:40px auto minmax(0,1fr) auto;column-gap:12px;row-gap:3px;align-items:center;
+  padding:12px;border-bottom:1px solid var(--line-soft);min-height:68px;position:static}
+ #app tr.m-row>td{display:none;padding:0;border:0;width:auto!important;min-width:0!important;max-width:none!important;position:static!important;background:none;box-shadow:none}
+ /* Кружок с инициалами — ячейка галочки; сама галочка прозрачная поверх: тап отмечает строку. */
+ #app tr.m-row>td.sl-check{display:grid;place-items:center;grid-column:1;grid-row:1/3;width:40px!important;height:40px;border-radius:50%;
+  background:var(--surface-3);color:var(--text-2);font-size:13px;font-weight:700;position:relative!important;align-self:start}
+ #app tr.m-row>td.sl-check::after{content:attr(data-ini)}
+ #app tr.m-row>td.sl-check input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+ #app tr.m-row:has(td.sl-check input:checked)>td.sl-check{background:var(--accent);color:var(--on-solid)}
+ #app tr.m-row:has(td.sl-check input:checked)>td.sl-check::after{content:"✓";font-size:18px}
+ /* Строка без галочки (Production и др.) — без кружка, текст от края. */
+ #app tr.m-row.m-noav{grid-template-columns:0 auto minmax(0,1fr) auto;padding-left:0}
+ #app tr.m-row>td[data-m]{display:block}
+ #app tr.m-row>td[data-m="title"]{grid-column:2/4;grid-row:1;font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+ #app tr.m-row>td[data-m="title"] *{font-weight:inherit}
+ #app tr.m-row>td[data-m="amount"]{grid-column:4;grid-row:1;font-size:16px;font-weight:650;text-align:right;white-space:nowrap}
+ #app tr.m-row>td[data-m="status"]{grid-column:2;grid-row:2;white-space:nowrap;overflow:hidden;font-size:13px}
+ #app tr.m-row>td[data-m="date"]{grid-column:3;grid-row:2;font-size:13.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app tr.m-row>td[data-m="date"]::before{content:attr(data-label) " ";color:var(--text-3)}
+ #app tr.m-row>td[data-m="id"]{grid-column:4;grid-row:2;font-size:12.5px;color:var(--text-3);text-align:right;white-space:nowrap}
+ #app tr.m-row>td[data-m="id"] b{font-weight:500}
+ #app tr.m-row>td[data-m="id"] .small{display:none}
+ /* Нет суммы — номер встаёт на её место справа сверху. */
+ #app tr.m-row:not(:has(td[data-m="amount"]))>td[data-m="id"]{grid-row:1;font-size:14px}
+ /* Раскрытая строка: остальные колонки парами «название — значение», кнопки. */
+ #app tr.m-row.m-open{background:var(--surface-2)}
+ #app tr.m-row.m-open>td[data-label]:not([data-m]){display:flex;justify-content:space-between;align-items:baseline;gap:12px;grid-column:2/-1;padding:5px 0 0;font-size:14px;line-height:1.35;text-align:right;white-space:normal;overflow-wrap:anywhere}
+ #app tr.m-row.m-open>td[data-label]:not([data-m])::before{content:attr(data-label);flex:none;max-width:45%;color:var(--text-3);text-align:left}
+ #app tr.m-row.m-open>td[data-label]:not([data-m]) .sl-glass,#app tr.m-row.m-open>td[data-label]:not([data-m]) .sl-note-text{white-space:normal;max-width:none}
+ #app tr.m-row>td.m-acts{display:none}
+ #app tr.m-row.m-open>td.m-acts{display:flex;gap:8px;grid-column:2/-1;padding-top:12px}
+ #app tr.m-row.m-open>td.m-acts button{min-height:44px;padding:0 18px;border-radius:12px;font-size:15px;font-weight:600}
+ #app tr.m-row.m-open>td.m-acts button.pri{flex:1}
+ /* Цвет строки (черновик, удержание) — тонкой полосой слева, как и было. */
+ #app tr.m-row.sl-row-sel{background:var(--accent-soft)}
+
+ /* ---- заказ: есть что записать — Update/Save плавает внизу справа, над меню ---- */
+ #app .sales-editor-actions [data-order-save]:not(:disabled){position:fixed;right:16px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;height:52px;padding:0 22px;
+  border-radius:18px;font-size:15.5px;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
+
+ /* ---- заказ: служебный номер записи (SO-…uuid) не нужен, «Created by» остаётся ---- */
+ #app .sales-order-editor div.mut.mono:has(>[data-created-by]){font-size:0}
+ #app .sales-order-editor div.mut.mono>[data-created-by]{font-size:13px}
+
+ /* ---- доска долли и скидов: семь плиток — по две в ряд ---- */
+ #app .cb-tiles.cb-tiles-7{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+ /* ---- станция: только скан; вкладки и кнопки — в меню ☰ (stationPhoneMenu) ---- */
+ body.station-mode .st-top{height:auto;min-height:60px;flex-wrap:wrap;gap:8px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top))}
+ body.station-mode .st-top>.st-tabs,body.station-mode .st-top>.st-btn,body.station-mode .st-top>.st-name,
+ body.station-mode .st-top>.st-chip:not(.st-sync):not(:has(.st-av)):not(.st-ask-chip):not(.st-loose-chip){display:none}
+ body.station-mode .st-top>.st-sync{display:flex}
+ body.station-mode .st-top>.st-btn.st-menu-btn{display:grid;place-items:center;width:44px;height:44px;padding:0;font-size:20px}
+ body.station-mode .st-top>.st-topscan{order:10;flex:1 1 100%;min-width:0;margin:0;height:48px}
+ body.station-mode .st-top>.st-topscan input{font-size:16px}
+ /* Меню открыто: шапка становится листом снизу со всеми пунктами по одному в строке. */
+ body.station-mode .st-top.st-menu-open{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:200;max-height:85vh;overflow:auto;
+  flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius:22px 22px 0 0;box-shadow:0 0 0 100vmax rgba(0,0,0,.5)}
+ body.station-mode .st-top.st-menu-open>*{display:flex;order:0;margin:0;width:auto;min-height:50px;align-items:center}
+ body.station-mode .st-top.st-menu-open>.sp,body.station-mode .st-top.st-menu-open>.st-topscan{display:none}
+ body.station-mode .st-top.st-menu-open>.st-code{order:-2;align-self:flex-start;min-height:0}
+ body.station-mode .st-top.st-menu-open>.st-menu-btn{order:-1;position:absolute;top:12px;right:12px;min-height:0}
+ body.station-mode .st-top.st-menu-open>.st-tabs{flex-direction:column;align-items:stretch;gap:6px;background:none;padding:0}
+ body.station-mode .st-top.st-menu-open>.st-tabs button,body.station-mode .st-top.st-menu-open>.st-btn{min-height:50px;justify-content:flex-start;text-align:left;padding:0 16px;font-size:17px;border-radius:12px}
+ body.station-mode .st-top.st-menu-open .st-chip b{display:inline}
+
+ /* Камера станции: под полем скана — большая кнопка; в шапке (Queue, Board) — значок. */
+ body.station-mode .st-cam{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:14px;font-size:17px;font-weight:600;
+  color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line)}
+ body.station-mode .st-cam svg{width:24px;height:24px}
+ body.station-mode .st-top>.st-cam{order:11;flex:none;width:52px;height:48px;min-height:0;padding:0}
+ body.station-mode .st-top>.st-cam span:last-child{display:none}
+ body.station-mode .st-top>.st-topscan{flex:1 1 calc(100% - 60px)}
+ body.station-mode .st-top.st-menu-open>.st-cam{display:none}
+
+ /* Очередь батчей и лист: строки переносятся, а не уходят за край. */
+ body.station-mode .st-qh,body.station-mode .st-sec{flex-wrap:wrap}
+ body.station-mode .st-qg{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+ body.station-mode .st-qg>.st-qbar{grid-column:1/-1}
+ body.station-mode .st-sheetbrk{margin-left:0}
+ body.station-mode .st-top.st-menu-open>*{max-width:100%}
+
+ /* ---- Reports → Edit: одна колонка, панели друг под другом ---- */
+ .rep-app.rep-edit,.rep-app.rep-edit.pages-folded{grid-template-columns:minmax(0,1fr)!important}
+ .rep-app.rep-edit>*{grid-column:1!important;min-width:0}
+ .rep-pages-panel,.rep-data-panel{position:static;max-height:none}
+}
+
+/* ---- окно камеры (erp/production/scan-camera) — только телефон его открывает ---- */
+.scan-cam{position:fixed;inset:0;z-index:400;background:#000;color:#fff;display:flex;flex-direction:column}
+.scan-cam-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan-cam-frame{position:absolute;left:8%;right:8%;top:32%;height:26%;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);border:3px solid var(--accent)}
+.scan-cam-head{position:relative;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+.scan-cam-title{flex:1;font-size:17px;font-weight:650;text-align:center}
+.scan-cam button{font:inherit;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:14px;min-height:48px;padding:0 18px;font-size:16px;font-weight:600}
+.scan-cam-close{width:48px;padding:0!important;font-size:20px!important}
+.scan-cam-hint{position:absolute;left:0;right:0;top:calc(58% + 14px);text-align:center;font-size:15px;opacity:.85}
+.scan-cam-read{position:absolute;left:16px;right:16px;bottom:calc(110px + env(safe-area-inset-bottom));display:none;padding:14px 16px;border-radius:16px;
+ background:rgba(18,38,27,.92);border:1px solid #2f9a5f;font:600 16px/1.3 ui-monospace,Menlo,monospace;text-align:center;overflow-wrap:anywhere}
+.scan-cam-read.show{display:block}
+.scan-cam-read.bad{background:rgba(60,16,14,.92);border-color:#e5574b}
+.scan-cam-foot{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:16px}
+.scan-cam-torch.on{background:#fff;color:#000}

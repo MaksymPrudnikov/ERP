@@ -83,3 +83,24 @@ Sales shows only those orders; it appears when there are any.
 
 The status buttons (Draft, New, Verified…) sit on a second row, only on All; Today, Due this week, Needs attention and
 Not invoiced keep one row. All again hides and shows the statuses.
+
+## On a phone
+
+On a phone (screen up to 600 points) a table shows as rows, like mail:
+
+- **A row** — a circle with initials, the customer (or name) and the amount in large type; status, due date and number
+  below. The program picks them from the table's own columns: customer or name, amount (Total, Amount, Balance),
+  Status, due (Due, Date), number.
+- **Tap a row** to open it: the other columns you show, as "name — value" pairs, plus **Open** (as a double click on a
+  computer) and **⋯** (the same menu as a right click). Tap again to close. Nothing is lost on a phone — hidden columns
+  are in the opened row.
+- **The circle** ticks the row; ticked rows are for the buttons above the list (Open, Delete, On Hold, Stickers).
+  Buttons that need a ticked row are hidden until one is ticked.
+- **Above the list** — **Search** (finds the text in any shown column; this phone only, until reload), sort **⇅** by a
+  column and **↑/↓** to reverse, **Filter** — the column filter from the bottom of the screen, **⚙** — Columns and
+  Excel. **📷** reads a number with the camera — QR or barcode (order, glass, PS) — and searches for it.
+- **+ New Sales Order** in Sales is a button at the bottom right. The quick-view pills sit in one row; swipe them.
+- The section menu is at the bottom; **More** opens the other sections in a panel above the tabs. When a section from
+  More is open, its name is on the More button.
+- An open order: the order lines scroll sideways inside their card; **Update/Save** floats at the bottom right when
+  there is something to save; the iPhone back gesture works like Close (asks whether to save).

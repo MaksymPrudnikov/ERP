@@ -22,6 +22,17 @@ let stationMenu=null;      // меню стекла на листе: {piece, x, 
 let stationLoginNo='',stationLoginStep='no'; // вход: личный номер, затем PIN
 let stationPin='',stationPinError='';
 let stationTab='scan';      // scan | queue | board | dollies
+/* Телефон (владелец 30.11.2026: «на телефоне только сканирование, всё остальное — в
+   меню»): шапка — код, рабочий, связь и ☰; вкладки и кнопки — в меню снизу. */
+let stationPhoneMenu=false;
+function stationPhoneMenuToggle(){stationPhoneMenu=!stationPhoneMenu;render();}
+/* Выбрали пункт меню — меню закрывается, пункт делает своё. Тап мимо — только закрыть. */
+document.addEventListener('click',e=>{
+ if(!stationPhoneMenu||!e.target||!e.target.closest)return;
+ const top=e.target.closest('.st-top');
+ if(!top){e.preventDefault();e.stopPropagation();stationPhoneMenu=false;render();return;}
+ if(e.target.closest('button,label,input')&&!e.target.closest('.st-menu-btn'))stationPhoneMenu=false;
+},true);
 let stationIncoming='';    // долли, которая привезла стекло на эту станцию: её стопка справа
 let stationQuestions=[];   // пропущенная станция: вопрос ждёт ответа, работа не стоит
 let stationParkPending=[]; // IGU: вынутые из машины стёкла ждут скана долли, на которую их положили
@@ -502,8 +513,8 @@ function stationBatchChip(){
 function stationTop(who){
  const s=stationRow();
  const tabs=who?'<div class="st-tabs"><button type="button" class="'+(stationTab==='scan'?'on':'')+'" '+onAct('click',stationTabGo,'scan')+'>Scan</button><button type="button" class="'+(stationTab==='queue'?'on':'')+'" data-station-tab="queue" '+onAct('click',stationTabGo,'queue')+'>Queue</button><button type="button" class="'+(stationTab==='board'?'on':'')+'" data-station-tab="board" '+onAct('click',stationTabGo,'board')+'>Board</button><button type="button" class="'+(stationTab==='dollies'?'on':'')+'" data-station-tab="dollies" '+onAct('click',stationTabGo,'dollies')+'>Dollies</button></div>'+
-  (stationTab==='queue'||stationTab==='board'?'<label class="st-topscan">'+ico('scan')+'<input id="stationScanField" data-station-scan autocomplete="off" spellcheck="false" placeholder="Scan barcode…" '+onAct('keydown',stationKey,EVENT,EL)+'></label>':''):'';
- return '<div class="st-top"><div class="st-code">'+esc(stationCode)+'</div><div class="st-name">'+(s?sfLabel(s):'Unknown station')+'</div>'+tabs+'<span class="sp"></span>'+
+  (stationTab==='queue'||stationTab==='board'?'<label class="st-topscan">'+ico('scan')+'<input id="stationScanField" data-station-scan autocomplete="off" spellcheck="false" placeholder="Scan barcode…" '+onAct('keydown',stationKey,EVENT,EL)+'></label>'+stationCamButton():''):'';
+ return '<div class="st-top'+(stationPhoneMenu&&who?' st-menu-open':'')+'"><div class="st-code">'+esc(stationCode)+'</div><div class="st-name">'+(s?sfLabel(s):'Unknown station')+'</div>'+tabs+'<span class="sp"></span>'+
   (who&&stationMergeCodes().includes(stationCode)?'<button type="button" class="st-chip st-autoprint'+(stationAutoPrintOn()?' on':'')+'" data-station-autoprint '+onAct('click',stationAutoPrintToggle)+' title="Unit sticker when the last lite is scanned">Unit stickers <b>'+(stationAutoPrintOn()?'Auto':'By button')+'</b></button>':'')+
   (who&&stationQuestions.length?'<button type="button" class="st-chip st-ask-chip" data-station-questions '+onAct('click',stationShowQuestion)+'>'+stationQuestions.length+' to answer</button>':'')+
   (who&&stationLoose().length?'<button type="button" class="st-chip st-loose-chip" data-station-loose '+onAct('click',stationDollyOpen,'','out')+' title="Scanned without a '+stationTareWord()+'">No '+stationTareWord()+' · <b>'+stationLoose().length+'</b></button>':'')+
@@ -513,7 +524,8 @@ function stationTop(who){
   (who?stationHelpChip(who):'')+
   (who?'<button type="button" class="st-btn" data-station-drawings '+onAct('click',stationDrawPick)+'>Drawings</button>':'')+
   (who?stationBatchChip()+'<div class="st-chip"><span class="st-av">'+esc(stationInitials(who.name))+'</span><b data-raw>'+esc(who.name)+'</b></div><button type="button" class="st-btn" '+onAct('click',stationSwitch)+'>Switch</button>':'')+
-  stationSyncChip()+stationThemeButton()+'<button type="button" class="st-btn st-exit" '+onAct('click',stationExit)+' title="Back to ERP">ERP</button></div>';
+  stationSyncChip()+stationThemeButton()+'<button type="button" class="st-btn st-exit" '+onAct('click',stationExit)+' title="Back to ERP">ERP</button>'+
+  (who?'<button type="button" class="st-btn st-menu-btn" aria-label="Menu" aria-expanded="'+stationPhoneMenu+'" '+onAct('click',stationPhoneMenuToggle)+'>'+(stationPhoneMenu?'✕':'☰')+'</button>':'')+'</div>';
 }
 /* Связь с сервером на станции (аудит 24.11.2026, К2): подвал ERP здесь
    скрыт, а рабочий должен видеть, что сканы уходят. Обновляет afterRender. */
@@ -556,7 +568,7 @@ function viewStation(){
  if(stationTab==='board')return stationTop(who)+stationBoardView(who)+drawer;
  if(stationTab==='dollies')return stationTop(who)+stationDolliesView()+drawer;
  return stationTop(who)+'<div class="st-body"><div class="st-col">'+
-  '<label class="st-scan"><span class="st-scan-ico">'+ico('scan')+'</span><span class="st-scan-lab"><b>SCAN BARCODE</b><input id="stationScanField" data-station-scan autocomplete="off" spellcheck="false" placeholder="Glass sticker or number" '+onAct('keydown',stationKey,EVENT,EL)+'></span><span class="st-ready"><i></i>Ready</span></label>'+
+  '<label class="st-scan"><span class="st-scan-ico">'+ico('scan')+'</span><span class="st-scan-lab"><b>SCAN BARCODE</b><input id="stationScanField" data-station-scan autocomplete="off" spellcheck="false" placeholder="Glass sticker or number" '+onAct('keydown',stationKey,EVENT,EL)+'></span><span class="st-ready"><i></i>Ready</span></label>'+stationCamButton()+
   stationCard()+(stationNote?'<div class="st-note">'+esc(stationNote)+'</div>':'')+(stationIsShip()?stationShipJournal():stationJournal())+
   '</div><div class="st-col">'+(stationCode===stationCutCode()?stationSheetCard()+stationLoadedCard():(stationIsShip()?stationTripsCard():'')+stationIguCard()+stationPairsCard()+stationHereCard()+stationLoadedCard())+'</div></div>'+drawer;
 }
@@ -667,8 +679,18 @@ function stationKey(ev,el){
  if(ev.key!=='Enter'&&!(ev.key==='Tab'&&el.value.trim()))return;
  ev.preventDefault();const v=el.value;el.value='';if(v.trim())(typeof storageWhenWriter==='function'?storageWhenWriter:f=>f())(()=>stationSubmit(v));
 }
+/* Камера телефона (erp/production/scan-camera): читает подряд, каждый код — как
+   ввод сканера; в окне камеры — куда стекло дальше. */
+function stationCamButton(){return typeof scanCamCan==='function'&&scanCamCan()?'<button type="button" class="st-cam" data-station-cam aria-label="Scan with camera" '+onAct('click',stationCamOpen)+'>'+ico('camera')+'<span>Scan with camera</span></button>':'';}
+function stationCamOpen(){
+ scanCamOpen(code=>{
+  (typeof storageWhenWriter==='function'?storageWhenWriter:f=>f())(()=>stationSubmit(code));
+  setTimeout(()=>{const big=document.querySelector('.st-big'),b=big&&big.querySelector('b');scanCamNote(code+(b?' → '+b.textContent:''),!!big&&big.classList.contains('st-red'));},250);
+ },{keep:true,title:stationCode+' · point at the sticker',onType:()=>{const el=document.querySelector('[data-station-scan]');if(el)el.focus();}});
+}
 function stationFocus(){
- if(tab!=='station'||stationMenu)return;
+ /* Открыта камера — поле не трогаем: на телефоне фокус поднимал клавиатуру поверх видео. */
+ if(tab!=='station'||stationMenu||typeof scanCam!=='undefined'&&scanCam)return;
  const act=document.activeElement;if(act&&(act.tagName==='SELECT'||act.hasAttribute&&act.hasAttribute('data-station-keep')))return;
  const el=document.querySelector('[data-station-scan]');
  if(el&&document.activeElement!==el)el.focus();

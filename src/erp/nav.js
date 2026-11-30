@@ -64,8 +64,18 @@ function renderNav(){
   `<span class="nav-sp"></span>` +
   low.map((n,i)=>navItemHTML(n,main.length+i)).join('') +
   (typeof signinNavHTML==='function'?signinNavHTML():'') +
-  `<button type="button" class="nav-item nav-more${navMoreOpen?' open':''}" aria-expanded="${navMoreOpen}" ${onAct('click',navToggleMore)}>${ico('more')}<span>More</span></button>`;
+  navMoreHTML(main.concat(low));
 }
+/* Телефон (меню внизу): разделы после пятого — в панели More над вкладками.
+   Открыт раздел оттуда — кнопка More подсвечена и подписана им (аудит Codex
+   30.11.2026: вкладки сжимались до нуля, текущий раздел пропадал из меню). */
+function navMoreHTML(list){
+ const extra=list.slice(NAV_TABBAR),cur=extra.find(n=>tab===n.k||(n.k==='sales'&&tab==='configurators'));
+ const sheet=navMoreOpen?`<div class="nav-sheet" role="menu">${extra.map(n=>`<button type="button" role="menuitem" class="nav-sheet-item${n===cur?' on':''}" ${onAct('click',navGo,String(n.k))}>${ico(n.icon)}<span>${n.title||n.label}</span></button>`).join('')}${typeof signinNavHTML==='function'?signinNavHTML().replace('nav-item nav-extra nav-user','nav-sheet-item nav-user'):''}</div>`:'';
+ return `<button type="button" class="nav-item nav-more${navMoreOpen?' open':''}${cur?' on':''}" aria-expanded="${navMoreOpen}" ${onAct('click',navToggleMore)}>${ico(cur&&!navMoreOpen?cur.icon:'more')}<span>${cur&&!navMoreOpen?esc(cur.label):'More'}</span></button>${sheet}`;
+}
+/* Тап мимо панели More закрывает её. */
+document.addEventListener('pointerdown',e=>{if(navMoreOpen&&e.target&&e.target.closest&&!e.target.closest('#side')){navMoreOpen=false;renderNav();}},true);
 
 /* Переход по меню. Модуль может придержать уход (заказ с несохранёнными
    правками спрашивает «сохранить?») — стражи в window.NAV_GUARDS; этот файл
@@ -124,6 +134,8 @@ function renderScreen(){
  document.body.classList.toggle('shape-workspace-mode',tab==='configurators'&&typeof sEdit!=='undefined'&&sEdit!==null&&typeof sDraft!=='undefined'&&!!sDraft);
  /* Экран станции — без меню и шапки ERP (view/station). */
  document.body.classList.toggle('station-mode',tab==='station');
+ /* Раздел — у body: телефону нужен свой вид кнопок раздела (styles/mobile.css). */
+ document.body.dataset.tab=tab;
  /* Офис без входа — только экран «Who is working?» (erp/signin). */
  const gate=typeof signinNeeded==='function'&&signinNeeded();
  document.body.classList.toggle('signin-mode',gate);
@@ -169,6 +181,7 @@ function renderScreen(){
  renderFocusBack(focus);
  listWindowAfter();
  if(typeof salesListFit==='function')salesListFit();
+ if(typeof mobileListFit==='function')mobileListFit();
  if(tab==='reports'&&typeof repSheetFit==='function')repSheetFit();
  motionAfterRender(document.getElementById('app'),hadWindow);
 }

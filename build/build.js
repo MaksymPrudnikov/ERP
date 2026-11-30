@@ -109,7 +109,7 @@ function renderHtml(loader) {
 <head>
 <meta charset="utf-8">
 ${cspMeta(body)}
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${M.title}</title>
 <style>
 ${css}
@@ -141,7 +141,7 @@ function renderWeb(loader) {
 <head>
 <meta charset="utf-8">
 ${cspMeta(body)}
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${M.title} — modules</title>
 ${M.styles.map(f => `<link rel="stylesheet" href="${fromSrc(f)}">`).join('\n')}
 </head>
