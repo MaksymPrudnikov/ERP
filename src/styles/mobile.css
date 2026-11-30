@@ -169,10 +169,10 @@
  #app .so-head.so-more-open>.so-more-btn b::after{content:' ▾'}
 
  /* ---- заказ: макеты — строка выбора A / B и + Makeup; редактор — по нажатию на макет ---- */
- #app .mu-section:not(.mu-open) .mu-builder{display:none}
- #app .mu-section .sales-block-head>div>span{display:none}
- #app .mu-section .mu-tab.on::after{content:'▸';margin-left:auto;padding-left:8px;color:var(--accent)}
- #app .mu-section.mu-open .mu-tab.on::after{content:'▾'}
+ #app .mu-block:not(.mu-open) .mu-builder{display:none}
+ #app .mu-block .sales-block-head>div>span{display:none}
+ #app .mu-block .mu-tab.on::after{content:'▸';margin-left:auto;padding-left:8px;color:var(--accent)}
+ #app .mu-block.mu-open .mu-tab.on::after{content:'▾'}
 
  /* ---- заказ: строки — № · MU · Qty · Width · Height · Shape во всю ширину;
         над ними только + Line; остальное — нажатием на № (erp/views/mobile-list).

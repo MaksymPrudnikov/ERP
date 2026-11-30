@@ -197,7 +197,7 @@ function salesOrderEditor(){
    удалить последний Makeup нельзя, слишком много мест читают его напрямую;
    "− Makeup" только прячет раздел и (если в нём были строки) снимает их. */
 function salesGlassSectionHTML(){
- if(soGlassOpen)return `<section class="sales-block mu-section${soMakeupOpen===soDraft?' mu-open':''}"><div class="sales-block-head"><div><b>GLASS / IGU MAKEUPS</b><span>Makeups exist only inside this Sales Order</span></div><button class="line-x" title="Remove glass from this order" ${onAct('click',salesGlassSectionClose)}>×</button></div>${salesMakeupTabs()}${salesMakeupBuilder()}</section>
+ if(soGlassOpen)return `<section class="sales-block mu-block${soMakeupOpen===soDraft?' mu-open':''}"><div class="sales-block-head"><div><b>GLASS / IGU MAKEUPS</b><span>Makeups exist only inside this Sales Order</span></div><button class="line-x" title="Remove glass from this order" ${onAct('click',salesGlassSectionClose)}>×</button></div>${salesMakeupTabs()}${salesMakeupBuilder()}</section>
  ${salesOrderLines()}`;
  return `<div class="sales-extra-items-quiet"><span class="mut">No glass in this order.</span><button class="sm" ${onAct('click',salesGlassSectionOpen)}>+ Add Makeup</button></div>`;
 }
