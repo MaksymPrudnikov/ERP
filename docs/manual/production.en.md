@@ -174,7 +174,7 @@ On a phone the station is scanning only: the header shows the station code, the 
 below it the scan field runs the full width. **☰** opens a menu from the bottom: Scan, Queue, Board, Dollies, HELP,
 Drawings, the worker, Switch, Dark / Light, ERP; picking an item closes the menu, so does a tap outside it.
 
-**📷 Scan with camera** — scan with the phone camera: point it at the sticker (barcode) or a form's QR. It reads one
+**📷 Scan with camera** — scan with the phone camera: point it at the sticker (barcode) or the QR on a dolly or skid sheet. It reads one
 after another: each read shows the number and where the glass goes next ("→ POLISH"), and the camera waits for the next
 one. **Light** — the torch (where the phone allows it), **Type number** — type it by hand, **✕** — close. A narrow
 barcode on glass: hold the phone level, 10–20 cm away, without glare. A Bluetooth scanner works as before, as a

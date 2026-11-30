@@ -2,7 +2,7 @@
    Экран 390 × 844: ничего шире экрана; таблицы — строками (вариант A: тап раскрывает,
    спрятанные колонки парами, Open и ⋯); поиск над таблицей; панель More; кнопки окон и
    форм не под нижним меню; заказ по ширине экрана и «назад» спрашивает, как Close;
-   станция — только скан и меню ☰; камера: поддельное видео с QR заказа — номер в поиске.
+   станция — только скан и меню ☰; камера только у скана станции: поддельное видео со штрихкодом стекла.
    На ПК (1400) таблица остаётся таблицей. */
 module.exports = async function ({ page, eq }) {
   console.log('mobile');
@@ -80,23 +80,7 @@ module.exports = async function ({ page, eq }) {
   eq('«назад» телефона с несохранённым заказом — вопрос «сохранить?», как у Close, а не уход со страницы', back, { still: true, asks: true });
   await t.p.evaluate(() => { const i = salesDialog ? salesDialog.buttons.findIndex(b => /^Don.t (save|update)/.test(b.label)) : -1; if (i >= 0) salesDialogChoose(i); soEdit = null; soDraft = null; render(); });
 
-  /* --- Камера: поддельное видео с QR номера заказа ------------------------ */
-  const cam = await t.p.evaluate(async num => {
-    const c = document.createElement('canvas'); c.width = 640; c.height = 480;
-    const x = c.getContext('2d'), m = qrMatrix(num), k = 10, o = (640 - (m.length + 8) * k) / 2;
-    const draw = () => { x.fillStyle = '#ddd'; x.fillRect(0, 0, 640, 480); x.fillStyle = '#fff'; x.fillRect(o, 20, (m.length + 8) * k, (m.length + 8) * k); x.fillStyle = '#000'; m.forEach((row, i) => row.forEach((on, j) => { if (on) x.fillRect(o + (j + 4) * k, 20 + (i + 4) * k, k, k); })); };
-    draw(); const timer = setInterval(draw, 100), stream = c.captureStream(10);
-    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: {}, configurable: true });
-    navigator.mediaDevices.getUserMedia = async () => stream;
-    navGo('sales'); render();
-    const btn = document.querySelector('#app .m-find-cam'); if (!btn) return 'no button';
-    btn.click();
-    for (let i = 0; i < 60 && !salesListFind.sales; i++) await new Promise(r => setTimeout(r, 100));
-    clearInterval(timer);
-    return { find: salesListFind.sales, closed: !document.querySelector('.scan-cam'), stopped: stream.getVideoTracks().every(tr => tr.readyState === 'ended'), rows: [...document.querySelectorAll('#app tr.m-row td[data-m="id"]')].map(x => x.textContent.trim()) };
-  }, ids[1]);
-  eq('📷 у поиска: QR с номером заказа с камеры — номер в поиске, окно закрыто, камера выключена', cam, { find: ids[1], closed: true, stopped: true, rows: [ids[1]] });
-  await t.p.evaluate(() => { salesListFind.sales = ''; render(); });
+  eq('в поиске над таблицей камеры нет — только у поля скана станции', await t.p.evaluate(() => !!document.querySelector('#app .m-find') && !document.querySelector('#app .m-find button[aria-label*="camera" i]')), true);
 
   /* --- Станция: только скан, остальное в ☰ -------------------------------- */
   const st = await t.p.evaluate(() => {
@@ -112,6 +96,26 @@ module.exports = async function ({ page, eq }) {
   eq('станция на телефоне: в шапке скан и ☰; в меню — вкладки и ERP; выбор пункта закрывает меню', st, {
     shut: { tabs: false, exit: false, menu: true, scan: true }, openMenu: { open: true, tabs: true, exit: true }, picked: { tab: 'board', open: false } });
   eq('станция на телефоне: ничего шире экрана', await wide(), fits);
+  /* Камера станции: поддельное видео со штрихкодом стекла — номер уходит в скан, как со сканера. */
+  const cam = await t.p.evaluate(async () => {
+    const code = 'G-0009999', c = document.createElement('canvas'); c.width = 640; c.height = 480;
+    const x = c.getContext('2d'), mods = barcode128Modules(code), k = 3, total = mods.reduce((a, b) => a + b, 0) * k;
+    const draw = () => { x.fillStyle = '#eee'; x.fillRect(0, 0, 640, 480); let cx = (640 - total) / 2; x.fillStyle = '#111'; mods.forEach((w, i) => { if (i % 2 === 0) x.fillRect(cx, 180, w * k, 120); cx += w * k; }); };
+    draw(); const timer = setInterval(draw, 100), stream = c.captureStream(10);
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: {}, configurable: true });
+    navigator.mediaDevices.getUserMedia = async () => stream;
+    stationTab = 'scan'; render();
+    const btn = document.querySelector('[data-station-cam]'); if (!btn) return 'no button';
+    const got = []; const was = stationSubmit; stationSubmit = v => { got.push(v); return was(v); };
+    btn.click();
+    for (let i = 0; i < 60 && !got.length; i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 400));
+    const open = !!document.querySelector('.scan-cam'), note = (document.querySelector('.scan-cam-read') || {}).textContent || '';
+    scanCamClose(); clearInterval(timer); stationSubmit = was;
+    return { got, open, note: note.startsWith(code), stopped: stream.getVideoTracks().every(tr => tr.readyState === 'ended'), closed: !document.querySelector('.scan-cam') };
+  });
+  eq('📷 станции: штрихкод стекла с камеры уходит в скан, как со сканера; камера ждёт следующий; ✕ выключает камеру', cam,
+    { got: ['G-0009999'], open: true, note: true, stopped: true, closed: true });
   eq('без ошибок страницы на телефоне', t.errs, []);
   await t.c.close();
 

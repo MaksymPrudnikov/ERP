@@ -58,12 +58,8 @@
  #app .sl-filter-row .sl-quick-pill{height:36px;padding:0 12px;font-size:14px;border-radius:18px}
 
  /* ---- поиск, сортировка и фильтр над таблицей (mobileFindHTML) ---- */
- .m-find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:4px 12px 10px}
+ .m-find{display:grid;gap:8px;padding:4px 12px 10px}
  .m-find-input{width:100%;height:44px;border-radius:12px;padding:0 14px}
- .m-find:not(:has(>.m-find-cam))>.m-find-input{grid-column:1/-1}
- .m-find>.m-find-cam{width:48px;height:44px;padding:0;display:grid;place-items:center;border-radius:12px;color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
- .m-find>.m-find-cam svg{width:22px;height:22px}
- .m-find>.m-find-row{grid-column:1/-1}
  .m-find-row{display:flex;gap:8px;min-width:0}
  .m-find-row select{flex:1 1 0;min-width:0;height:40px;border-radius:12px;padding:0 10px;font-size:15px}
  .m-find-row button{flex:none;width:44px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}

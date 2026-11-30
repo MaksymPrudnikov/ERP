@@ -113,13 +113,11 @@ function mobileFindInput(el){
 function mobileSortPick(k){if(k)salesListSort(k,(salesListColumn(k)||{}).type==='text'?'asc':'desc');}
 function mobileSortFlip(){const p=salesListLoadPrefs(),s=p.sort||salesListDefaultSort();if(s.k)salesListSort(s.k,s.dir==='asc'?'desc':'asc');}
 function mobileFilterPick(ev,k){if(k)salesListOpenFilter(ev,k);}
-/* 📷 у поиска: считанный номер (заказ, стекло, PS) становится текстом поиска. */
-function mobileFindCam(){const scope=salesListScope();scanCamOpen(code=>{salesListFind[scope]=code;render();},{title:'Point at the code'});}
 function mobileFindHTML(){
  if(!mobilePhone())return '';
  const cols=salesListColumns(),p=salesListLoadPrefs(),s=p.sort||salesListDefaultSort();
  const opt=(k,l,on)=>`<option value="${esc(k)}"${on?' selected':''}>${esc(l)}</option>`;
- return `<div class="m-find"><input type="search" class="m-find-input" placeholder="Search" enterkeyhint="search" autocomplete="off" value="${esc(salesListFind[salesListScope()]||'')}" ${onAct('input',mobileFindInput,EL)}>${typeof scanCamCan==='function'&&scanCamCan()?`<button type="button" class="m-find-cam" aria-label="Scan with camera" ${onAct('click',mobileFindCam)}>${ico('camera')}</button>`:''}`+
+ return `<div class="m-find"><input type="search" class="m-find-input" placeholder="Search" enterkeyhint="search" autocomplete="off" value="${esc(salesListFind[salesListScope()]||'')}" ${onAct('input',mobileFindInput,EL)}>`+
   `<span class="m-find-row"><select class="m-find-sort" aria-label="Sort by" ${onAct('change',mobileSortPick,EL_VALUE)}>${cols.some(c=>c.k===s.k)?'':opt('','Sort','')}${cols.map(c=>opt(c.k,'⇅ '+c.label,c.k===s.k)).join('')}</select>`+
   `<button type="button" class="m-find-dir" aria-label="Reverse order" ${onAct('click',mobileSortFlip)}>${s.dir==='asc'?'↑':'↓'}</button>`+
   `<select class="m-find-filter" aria-label="Filter by" ${onAct('change',mobileFilterPick,EVENT,EL_VALUE)}>${opt('','Filter','')}${cols.map(c=>opt(c.k,c.label,false)).join('')}</select>`+
