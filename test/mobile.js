@@ -1,7 +1,9 @@
 /* Телефон (владелец 30.11.2026: «лёгкий, комфортный, без проблем»; аудит Codex того же дня).
    Экран 390 × 844: ничего шире экрана; таблицы — строками (вариант A: тап раскрывает,
    спрятанные колонки парами, Open и ⋯); поиск над таблицей; панель More; кнопки окон и
-   форм не под нижним меню; заказ по ширине экрана и «назад» спрашивает, как Close;
+   форм не под нижним меню; заказ по ширине экрана и «назад» спрашивает, как Close; заказ проще
+   (строка № · MU · Qty · Width · Height · Shape, остальное по нажатию; поля 16 px); Shipping → Ready —
+   Exact словом, Create packing slip внизу, вторая строчка;
    станция — только скан и меню ☰; камера только у скана станции: поддельное видео со штрихкодом стекла.
    На ПК (1400) таблица остаётся таблицей. */
 module.exports = async function ({ page, eq }) {
@@ -76,7 +78,31 @@ module.exports = async function ({ page, eq }) {
 
   /* --- Заказ ------------------------------------------------------------- */
   await t.p.evaluate(num => salesOrderEdit(DB.salesOrder.find(o => o.businessNumber === num).id), ids[0]);
-  eq('заказ на телефоне по ширине экрана (строки заказа листаются внутри своей карточки)', await wide(), fits);
+  eq('заказ на телефоне по ширине экрана', await wide(), fits);
+  /* Заказ проще (владелец 30.11.2026): строка — № · MU · Qty · Width · Height · Shape, над строками
+     только + Line; Priority · Delivery · Currency · Branch и редактор макета свёрнуты; поля 16 px. */
+  const vis = e => getComputedStyle(e).display !== 'none';
+  const ord = await t.p.evaluate(() => {
+    const vis = e => getComputedStyle(e).display !== 'none', tr = document.querySelector('#app .sales-lines-table tbody tr[data-metrics-line-id]');
+    return { cells: [...tr.cells].filter(vis).map(c => c.dataset.lineCol), head: [...document.querySelectorAll('#app .sales-lines-table thead th')].filter(vis).map(c => c.textContent.trim().toLowerCase()),
+      tools: [...document.querySelectorAll('#app .sales-line-tools>*')].filter(vis).map(e => e.textContent.trim()),
+      small: [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),select,textarea')].filter(e => e.offsetWidth && parseFloat(getComputedStyle(e).fontSize) < 16).length,
+      more: [...new Set([...document.querySelectorAll('#app .so-head>.so-more')].map(e => getComputedStyle(e).display))], builder: getComputedStyle(document.querySelector('#app .mu-builder')).display,
+      bar: getComputedStyle(document.querySelector('#app .sales-editor-main')).position };
+  });
+  eq('заказ на телефоне: в строке № · MU · Qty · Width · Height · Shape, над строками только + Line; реквизиты и макет свёрнуты; поля не мельче 16 px (iPhone не приближает)', ord,
+    { cells: ['num', 'mu', 'qty', 'width', 'height', 'shape'], head: ['#', 'mu', 'qty', 'width', 'height', 'shape'], tools: ['+ Line'], small: 0, more: ['none'], builder: 'none', bar: 'fixed' });
+  await t.p.click('#app .so-more-btn'); const moreOpen = await t.p.evaluate(() => [...new Set([...document.querySelectorAll('#app .so-head>.so-more')].map(e => getComputedStyle(e).display))]);
+  await t.p.click('#app .mu-tab.on'); const muOpen = await t.p.evaluate(() => getComputedStyle(document.querySelector('#app .mu-builder')).display);
+  await t.p.click('#app .mu-tab.on'); const muShut = await t.p.evaluate(() => getComputedStyle(document.querySelector('#app .mu-builder')).display);
+  await t.p.click('#app .sales-lines-table td[data-line-col="num"]');
+  const lineOpen = await t.p.evaluate(() => { const r = document.querySelector('#app .sales-lines-table tr.m-line-open'); return !!r && { mark: !!r.querySelector('input.line-mark') && getComputedStyle(r.querySelector('td[data-line-col="mark"]')).display !== 'none', label: r.querySelector('td[data-line-col="mark"]').dataset.label }; });
+  await t.p.evaluate(() => { render(); }); const kept = await t.p.evaluate(() => !!document.querySelector('#app .sales-lines-table tr.m-line-open'));
+  await t.p.click('#app .sales-lines-table td[data-line-col="num"]'); const lineShut = await t.p.evaluate(() => !document.querySelector('#app .sales-lines-table tr.m-line-open'));
+  eq('Details ▸ открывает реквизиты; нажатие на макет — его редактор, ещё раз — свернуть; нажатие на № — строка целиком (Mark с подписью), переживает перерисовку, ещё раз — свернуть',
+    { moreOpen, muOpen, muShut, lineOpen, kept, lineShut }, { moreOpen: ['block'], muOpen: 'block', muShut: 'none', lineOpen: { mark: true, label: 'Mark' }, kept: true, lineShut: true });
+  eq('Close и Save — полосой над меню, Save получает касание', await hits('#app .sales-editor-main [data-order-save]'), true);
+  await t.p.evaluate(() => { soHeadMore = null; render(); });
   const back = await t.p.evaluate(async () => {
     soDraft.customerPo = 'PO-CHANGED'; render();
     history.back(); await new Promise(r => setTimeout(r, 300));
@@ -91,6 +117,23 @@ module.exports = async function ({ page, eq }) {
   eq('после «Don\'t save» заказ закрыт и его запись снята из истории: следующий «назад» не пропадает впустую', left, { closed: true, stale: false });
 
   eq('в поиске над таблицей камеры нет — только у поля скана станции', await t.p.evaluate(() => !!document.querySelector('#app .m-find') && !document.querySelector('#app .m-find button[aria-label*="camera" i]')), true);
+
+  /* --- Shipping → Ready: режим словом, Create packing slip внизу, вторая строчка ---- */
+  const ship = await t.p.evaluate(async () => {
+    const c = oqCustomer({ legalName: 'Pine Docks' }), id = oqOrder(c); salesDraftDrop(); oqThrough(id, 'ready');
+    navGo('shipping'); shippingTab = 'ready'; render();
+    const m = document.querySelector('#app .shipping-match'), rows = [...document.querySelectorAll('#app tr.m-row')], r = rows.find(x => /Pine Docks/.test(x.textContent));
+    const before = { bar: getComputedStyle(document.querySelector('#app .ps-create')).display, top: Math.round(r.getBoundingClientRect().top + scrollY), word: getComputedStyle(m, '::after').content };
+    r.querySelector('td.sl-check input').click(); await new Promise(res => setTimeout(res, 50));
+    const r2 = [...document.querySelectorAll('#app tr.m-row')].find(x => /Pine Docks/.test(x.textContent));
+    const out = { word: before.word, sub: /^Line 1 · .+ · \d+ ready$/.test((r.querySelector('.m-sub') || {}).textContent || ''), before: before.bar,
+      after: getComputedStyle(document.querySelector('#app .ps-create')).position, moved: Math.round(r2.getBoundingClientRect().top + scrollY) - before.top };
+    shippingSelection.clear(); render(); return out;
+  });
+  eq('Shipping → Ready на телефоне: режим номера словом (Exact), под клиентом «Line 1 · размер · N ready»; отметил строку — Create packing slip полосой внизу, список не сдвинулся',
+    ship, { word: '"Exact"', sub: true, before: 'none', after: 'fixed', moved: 0 });
+  eq('Shipping на телефоне: ничего шире экрана', await wide(), fits);
+  await t.p.evaluate(() => navGo('sales'));
 
   /* --- Станция: только скан, остальное в ☰ -------------------------------- */
   const st = await t.p.evaluate(() => {
@@ -147,5 +190,12 @@ module.exports = async function ({ page, eq }) {
     oqReset(); oqOrder(oqCustomer()); salesDraftDrop(); salesListClearAll(); navGo('sales');
     return { rows: document.querySelectorAll('#app tr.m-row').length, find: !!document.querySelector('.m-find'), head: getComputedStyle(document.querySelector('#app table.sl-table thead')).display, layer: getComputedStyle(document.querySelector('.main')).viewTransitionName };
   }), { rows: 0, find: false, head: 'table-header-group', layer: 'erp-main' });
+  eq('ПК (1400): заказ как был — группы телефона не видны, реквизиты в шапке, строки таблицей, кнопки Close · Update · Documents в шапке', await d.p.evaluate(() => {
+    salesOrderEdit(DB.salesOrder[0].id);
+    return { main: getComputedStyle(document.querySelector('.sales-editor-main')).display, btn: getComputedStyle(document.querySelector('.so-more-btn')).display,
+      more: [...new Set([...document.querySelectorAll('.so-head>.so-more')].map(e => getComputedStyle(e).display))], lines: getComputedStyle(document.querySelector('.sales-lines-table')).display,
+      cells: [...document.querySelector('.sales-lines-table tbody tr[data-metrics-line-id]').cells].filter(c => getComputedStyle(c).display !== 'none').length > 8,
+      acts: [...document.querySelectorAll('.sales-editor-actions button')].map(b => b.textContent.trim()).slice(0, 3) };
+  }), { main: 'contents', btn: 'none', more: ['block'], lines: 'table', cells: true, acts: ['Close', 'Update', 'Documents'] });
   await d.c.close();
 };

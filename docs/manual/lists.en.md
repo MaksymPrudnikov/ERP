@@ -90,7 +90,9 @@ On a phone (screen up to 600 points) a table shows as rows, like mail:
 
 - **A row** — a circle with initials, the customer (or name) and the amount in large type; status, due date and number
   below. The program picks them from the table's own columns: customer or name, amount (Total, Amount, Balance),
-  Status, due (Due, Date), number.
+  Status, due (Due, Date), number. An empty due date is not shown; a row without its own name (the second lite of a
+  line in Production) takes it from the first filled column. With neither status nor due (Shipping → Ready) the line,
+  size and how many are ready go under the name.
 - **Tap a row** to open it: the other columns you show, as "name — value" pairs, plus **Open** (as a double click on a
   computer) and **⋯** (the same menu as a right click). Tap again to close. Nothing is lost on a phone — hidden columns
   are in the opened row.
@@ -103,5 +105,5 @@ On a phone (screen up to 600 points) a table shows as rows, like mail:
 - **+ New Sales Order** in Sales is the round **+** button at the bottom right. The quick-view pills sit in one row; swipe them.
 - The section menu is at the bottom; **More** opens the other sections in a panel above the tabs. When a section from
   More is open, its name is on the More button.
-- An open order: the order lines scroll sideways inside their card; **Update/Save** floats at the bottom right when
-  there is something to save; the iPhone back gesture works like Close (asks whether to save).
+- An open order on a phone is simpler than on a computer: see "Order on a phone" in the Sales manual; the iPhone back
+  gesture works like Close (asks whether to save).

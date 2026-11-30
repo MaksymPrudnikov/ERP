@@ -236,9 +236,12 @@ function salesOrderColumnCell(key,l,i,linked,st){
   if(key==='notes')return `<td><input class='line-notes line-notes-compact' value='${esc(l.notes)}' ${onAct('keydown',salesLineTab,i,EVENT)} ${onAct('input',salesLineSet,i,'notes',EL_VALUE)}></td>`;
   return '<td></td>';
 }
+/* Ячейка знает свою колонку (data-line-col): на телефоне строка — № · MU · Qty ·
+   Width · Height · Shape, остальное — по нажатию на № (styles/mobile.css, views/mobile-list). */
+function salesLineColTag(html,key){return String(html).replace(/^<td\b/,'<td data-line-col="'+key+'"');}
 /* Строка таблицы заказа: и в таблице, и новая внизу (salesLineAppend). */
 function salesOrderLineRow(x,columns){
-  var l=x.line,i=x.index,linked=!salesLineOwnsDimensions(l),st=salesLineServiceStatus(l);return `<tr data-metrics-line-id="${esc(l.id)}"${soSelectedLines.has(l.id)?' data-picked':''}${salesLineRowAttrs(l)}>${salesLockedCell(l,`<td class='line-check'><input type='checkbox' ${soSelectedLines.has(l.id)?'checked':''} ${onAct('click',salesLineCheck,EVENT,String(l.id??''))}></td>`)}${salesLockedCell(l,`<td class='mono line-num'>${i+1}${salesLineBadge(l)}</td>`)}${columns.map(function(key){return salesLockedCell(l,salesOrderColumnCell(key,l,i,linked,st),key);}).join('')}${salesLockedCell(l,`<td><button class='sm dl line-delete' ${onAct('click',salesOrderRemoveLine,i)}>×</button></td>`,'delete')}</tr>${salesLineUnitsRow(l,columns.length+3)}${typeof purSalesLinksHTML==='function'?purSalesLinksHTML(soDraft.id,l,columns.length+3):''}`;
+  var l=x.line,i=x.index,linked=!salesLineOwnsDimensions(l),st=salesLineServiceStatus(l);return `<tr data-metrics-line-id="${esc(l.id)}"${soSelectedLines.has(l.id)?' data-picked':''}${salesLineRowAttrs(l)}>${salesLockedCell(l,`<td data-line-col='check' class='line-check'><input type='checkbox' ${soSelectedLines.has(l.id)?'checked':''} ${onAct('click',salesLineCheck,EVENT,String(l.id??''))}></td>`)}${salesLockedCell(l,`<td data-line-col='num' class='mono line-num'>${i+1}${salesLineBadge(l)}</td>`)}${columns.map(function(key){return salesLockedCell(l,salesLineColTag(salesOrderColumnCell(key,l,i,linked,st),key),key);}).join('')}${salesLockedCell(l,`<td data-line-col='delete'><button class='sm dl line-delete' ${onAct('click',salesOrderRemoveLine,i)}>×</button></td>`,'delete')}</tr>${salesLineUnitsRow(l,columns.length+3)}${typeof purSalesLinksHTML==='function'?purSalesLinksHTML(soDraft.id,l,columns.length+3):''}`;
 }
 /* Полосы над таблицей меняются с выбором и числом строк, сама таблица — нет:
    в заказе на 521 строку перерисовка всех строк стоила 250 мс на первую галочку. */

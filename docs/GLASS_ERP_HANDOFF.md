@@ -1,6 +1,6 @@
 # ERP для производства стекла — хендофф-документ
 
-Версия 5.354 · 30 ноября 2026 — мобильная версия: таблицы строками, станция на телефоне, сканирование камерой.
+Версия 5.355 · 30 ноября 2026 — телефон проще: заказ № · MU · Qty · Width · Height · Shape, поля 16 px.
 
 ## Как читать
 
@@ -46,7 +46,8 @@
 - Посчитанное живёт между отрисовками (`READ_KEEP`, `erp/read-scope`), сброс — любая запись и новый день.
 - **Телефон** (≤ 600 px): `styles/mobile.css` (всё под `@media`), строки — `views/mobile-list.js`, камера — `scan-camera.js`,
   `scan-decode.js`, `vendor/jsqr.js` (без правок, хеш — `test/scan-decode.js`). Под меню у `.main` нет
-  `view-transition-name` — окна были под меню. Сторож — `test/mobile.js`.
+  `view-transition-name` — окна были под меню. Заказ: ячейки строк `data-line-col`, группа `.sales-editor-main`,
+  реквизиты `.so-more`; поля 16 px. Сторож — `test/mobile.js`.
 - Страница ходит только туда, что в CSP (`build/build.js`): свой сайт, `https://*.supabase.co`, Google Maps; `test/csp.js`.
   **Встроенный код запрещён** (`script-src` без `'unsafe-inline'`, 14.11): обработчик `onclick="…"`
   или `<script>`, попавший в страницу (текст из базы без `esc`), браузер не выполняет. Свой единственный встроенный
