@@ -686,7 +686,9 @@ function stationCamButton(){return typeof scanCamCan==='function'&&scanCamCan()?
 function stationCamOpen(){
  scanCamOpen(code=>{
   (typeof storageWhenWriter==='function'?storageWhenWriter:f=>f())(()=>stationSubmit(code));
-  setTimeout(()=>{const big=document.querySelector('.st-big'),b=big&&big.querySelector('b');scanCamNote(code+(b?' → '+b.textContent:''),!!big&&big.classList.contains('st-red'));},250);
+  /* Итог скана — в то же окно камеры: закрыли и открыли новое — старый итог туда не пишется. */
+  const cam=scanCam;
+  setTimeout(()=>{if(scanCam!==cam)return;const big=document.querySelector('.st-big'),b=big&&big.querySelector('b');scanCamNote(code+(b?' → '+b.textContent:''),!!big&&big.classList.contains('st-red'));},250);
  },{keep:true,title:stationCode+' · point at the sticker',alive:()=>tab==='station'&&!!stationWho(),onType:()=>{const el=document.querySelector('[data-station-scan]');if(el)el.focus();}});
 }
 function stationFocus(){
