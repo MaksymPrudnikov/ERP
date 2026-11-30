@@ -10,8 +10,12 @@
    OUT: mobilePhone(), mobileListFit(root), mobileFindHTML() — поиск и сортировка
         над таблицей на телефоне */
 
-const MOBILE_QUERY='(max-width:600px)';
+/* Телефон — узкий экран или телефон боком (низкий и не шире 1000); тот же запрос — в styles/mobile.css. */
+const MOBILE_QUERY='(max-width:600px),(max-height:500px) and (max-width:1000px)';
 function mobilePhone(){return !!(typeof window!=='undefined'&&window.matchMedia&&window.matchMedia(MOBILE_QUERY).matches);}
+/* Повернули телефон (или сузили окно) через 600 px — экран рисуется заново: строки
+   или таблица, поиск телефона — по новой ширине. */
+if(typeof window!=='undefined'&&window.matchMedia){const mq=window.matchMedia(MOBILE_QUERY);const re=()=>{if(typeof render==='function')render();};if(mq.addEventListener)mq.addEventListener('change',re);else if(mq.addListener)mq.addListener(re);}
 
 /* Какая колонка чем стоит в строке. Первое совпадение по порядку. */
 const MOBILE_ROLES=[

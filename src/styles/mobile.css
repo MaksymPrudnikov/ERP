@@ -1,6 +1,7 @@
 /* Телефон и узкий планшет (владелец 30.11.2026: «лёгкий, комфортный, без проблем»).
    Подключается последним. Всё — под @media: на ПК этот файл ничего не меняет.
-   ≤ 900 px — меню внизу таб-баром (styles/theme.css), ≤ 600 px — телефон:
+   ≤ 900 px — меню внизу таб-баром (styles/theme.css), телефон — ≤ 600 px или лёжа
+   боком (высота ≤ 500 при ширине ≤ 1000; MOBILE_QUERY в erp/views/mobile-list):
    таблицы строками (erp/views/mobile-list), шторки вместо меню, крупные касания. */
 
 /* Место внизу под закреплёнными полосами: на ПК — строка состояния (46 px),
@@ -24,10 +25,13 @@
  .side .nav-item.nav-more span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 
-@media (max-width:600px){
+@media (max-width:600px),(max-height:500px) and (max-width:1000px){
  /* ---- поля и касания: 16 px — Safari не приближает страницу при вводе ---- */
  input,select,textarea{font-size:16px}
- main#app{padding:12px 12px var(--bottom-bars)}
+ /* По бокам — не под вырезом iPhone, когда телефон лежит боком. */
+ main#app{padding:12px max(12px,env(safe-area-inset-right)) var(--bottom-bars) max(12px,env(safe-area-inset-left))}
+ /* Под плавающей «+ New Sales Order» — место, чтобы она не закрывала последнюю строку. */
+ body[data-tab="sales"] main#app:has(.sales-list-card){padding-bottom:calc(var(--bottom-bars) + 72px)}
  #app .sl-quiet,#app .sales-toolbar button,#app .sl-quick-pill,#app .oq-tabs button,#app .tabs button{min-height:40px}
  .card{border-radius:16px}
 
@@ -42,15 +46,22 @@
  #app .sales-service-modal-back,#app .fm-modal-back{padding:0}
  #app .sales-service-modal{width:100vw;max-width:100vw;max-height:100dvh;border-radius:0}
 
+ /* Карточки не шире экрана: длинная строка таблеток листается внутри, а не раздвигает сетку раздела. */
+ #app .card,#app .sl-filter-row,#app .m-find{min-width:0;max-width:100%}
+ #app .shipping-workspace{grid-template-columns:minmax(0,1fr)}
+
  /* ---- полосы над таблицами: тише и в несколько строк ---- */
  .sales-list-card .sales-toolbar,.sales-list-card .sl-view-controls,.sales-list-card .sl-quick,.sales-list-card .sl-chips,.sales-list-card .cust-foot{padding-left:12px;padding-right:12px}
  #app .sales-toolbar{flex-wrap:wrap;gap:6px}
  #app .sales-toolbar .sales-toolbar-sp{display:none}
  /* Кнопкам выбора нужна отмеченная строка — без неё их не видно. */
  #app .sales-toolbar .sl-quiet:disabled{display:none}
- /* «+ New Sales Order» — кнопка внизу справа, над меню (только в Sales). */
- body[data-tab="sales"] #app .sales-list-card .sales-toolbar>button.pri:last-child{position:fixed;right:16px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;height:52px;padding:0 20px;
-  border-radius:18px;font-size:15.5px;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
+ /* «+ New Sales Order» — круглая «+» внизу справа, над меню (только в Sales; владелец 30.11:
+    «просто замени на +»). Текст кнопки остаётся для экранного чтеца. */
+ body[data-tab="sales"] #app .sales-list-card .sales-toolbar>button.pri:last-child{position:fixed;right:16px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;
+  width:56px;height:56px;min-height:0;padding:0;border-radius:50%;font-size:0;display:grid;place-items:center;
+  box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
+ body[data-tab="sales"] #app .sales-list-card .sales-toolbar>button.pri:last-child::before{content:"+";font-size:30px;font-weight:400;line-height:1}
  /* Таблетки быстрых видов и статусов — одной строкой, листаются пальцем вбок. */
  #app .sl-filter-row{flex-wrap:nowrap;overflow-x:auto;padding:0 12px 10px;scrollbar-width:none}
  #app .sl-filter-row::-webkit-scrollbar{display:none}
@@ -183,4 +194,3 @@
 .scan-cam-read.show{display:block}
 .scan-cam-read.bad{background:rgba(60,16,14,.92);border-color:#e5574b}
 .scan-cam-foot{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:16px}
-.scan-cam-torch.on{background:#fff;color:#000}

@@ -176,7 +176,7 @@ Drawings, the worker, Switch, Dark / Light, ERP; picking an item closes the menu
 
 **📷 Scan with camera** — scan with the phone camera: point it at the sticker (barcode) or the QR on a dolly or skid sheet. It reads one
 after another: each read shows the number and where the glass goes next ("→ POLISH"), and the camera waits for the next
-one. **Light** — the torch (where the phone allows it), **Type number** — type it by hand, **✕** — close. A narrow
+one. **Type number** — type it by hand, **✕** — close. A narrow
 barcode on glass: hold the phone level, 10–20 cm away, without glare. A Bluetooth scanner works as before, as a
 keyboard.
 

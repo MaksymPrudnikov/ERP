@@ -99,7 +99,7 @@ On a phone (screen up to 600 points) a table shows as rows, like mail:
 - **Above the list** — **Search** (finds the text in any shown column; this phone only, until reload), sort **⇅** by a
   column and **↑/↓** to reverse, **Filter** — the column filter from the bottom of the screen, **⚙** — Columns and
   Excel.
-- **+ New Sales Order** in Sales is a button at the bottom right. The quick-view pills sit in one row; swipe them.
+- **+ New Sales Order** in Sales is the round **+** button at the bottom right. The quick-view pills sit in one row; swipe them.
 - The section menu is at the bottom; **More** opens the other sections in a panel above the tabs. When a section from
   More is open, its name is on the More button.
 - An open order: the order lines scroll sideways inside their card; **Update/Save** floats at the bottom right when
