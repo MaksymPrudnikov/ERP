@@ -138,9 +138,8 @@
  #app .sales-editor-actions [data-order-save]:not(:disabled){position:fixed;right:16px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;height:52px;padding:0 22px;
   border-radius:18px;font-size:15.5px;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
 
- /* ---- заказ: служебный номер записи (SO-…uuid) не нужен, «Created by» остаётся ---- */
- #app .sales-order-editor div.mut.mono:has(>[data-created-by]){font-size:0}
- #app .sales-order-editor div.mut.mono>[data-created-by]{font-size:13px}
+ /* ---- заказ: служебный номер записи (SO-…uuid) не нужен; «from quote» и «Created by» остаются ---- */
+ #app .sales-order-editor [data-record-id]{display:none}
 
  /* ---- доска долли и скидов: семь плиток — по две в ряд ---- */
  #app .cb-tiles.cb-tiles-7{grid-template-columns:repeat(2,minmax(0,1fr))}

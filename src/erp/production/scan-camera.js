@@ -20,7 +20,9 @@ function scanCamCan(){
  return typeof mobilePhone==='function'&&mobilePhone()&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
 }
 function scanCamEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
-/* opt: title — надпись сверху, keep — читать подряд (станция), onType — «ввести руками». */
+/* opt: title — надпись сверху, keep — читать подряд (станция), onType — «ввести руками»,
+   alive() — экран, открывший камеру, ещё на месте; нет — камера закрывается сама
+   (ушли со станции не крестиком: выход по таймеру, Switch). */
 function scanCamOpen(onCode,opt){
  scanCamClose();
  const o=opt||{},box=scanCamEl('div','scan-cam'),video=scanCamEl('video','scan-cam-video');
@@ -51,6 +53,7 @@ function scanCamOpen(onCode,opt){
  };
  const tick=async()=>{
   if(scanCam!==cam)return;
+  if(o.alive&&!o.alive()){scanCamClose();return;}
   if(!cam.busy&&video.readyState>=2&&video.videoWidth){
    cam.busy=true;
    try{
@@ -82,3 +85,5 @@ function scanCamClose(){
  if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());
  cam.box.remove();
 }
+/* Свернули браузер или погас экран — камера выключается: не снимает в фоне. */
+document.addEventListener('visibilitychange',()=>{if(document.hidden)scanCamClose();});

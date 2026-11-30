@@ -108,11 +108,10 @@ document.addEventListener('click',e=>{
 /* Поиск, сортировка и фильтр над таблицей: заголовков колонок на телефоне нет.
    Поиск — по всем видимым колонкам, только на этом телефоне и до перезагрузки
    (salesListFind в views/sales-list-ui): на ПК таблица его не видит. */
-let mobileFindTimer=0;
-function mobileFindInput(el){
- const scope=salesListScope();salesListFind[scope]=el.value;
- clearTimeout(mobileFindTimer);mobileFindTimer=setTimeout(render,250);
-}
+/* Ищет по кнопке Search клавиатуры или уходу из поля (change), очистка — сразу:
+   перерисовка на каждой букве заменяла поле, и Safari на iPhone прятал клавиатуру. */
+function mobileFindSet(el){salesListFind[salesListScope()]=el.value;render();}
+function mobileFindInput(el){if(!el.value&&salesListFind[salesListScope()])mobileFindSet(el);}
 /* Новая колонка: текст — от А, числа и даты — от больших и поздних; ↑↓ — обратный порядок. */
 function mobileSortPick(k){if(k)salesListSort(k,(salesListColumn(k)||{}).type==='text'?'asc':'desc');}
 function mobileSortFlip(){const p=salesListLoadPrefs(),s=p.sort||salesListDefaultSort();if(s.k)salesListSort(s.k,s.dir==='asc'?'desc':'asc');}
@@ -121,7 +120,7 @@ function mobileFindHTML(){
  if(!mobilePhone())return '';
  const cols=salesListColumns(),p=salesListLoadPrefs(),s=p.sort||salesListDefaultSort();
  const opt=(k,l,on)=>`<option value="${esc(k)}"${on?' selected':''}>${esc(l)}</option>`;
- return `<div class="m-find"><input type="search" class="m-find-input" placeholder="Search" enterkeyhint="search" autocomplete="off" value="${esc(salesListFind[salesListScope()]||'')}" ${onAct('input',mobileFindInput,EL)}>`+
+ return `<div class="m-find"><input type="search" class="m-find-input" placeholder="Search" enterkeyhint="search" autocomplete="off" value="${esc(salesListFind[salesListScope()]||'')}" ${onAct('input',mobileFindInput,EL)} ${onAct('change',mobileFindSet,EL)}>`+
   `<span class="m-find-row"><select class="m-find-sort" aria-label="Sort by" ${onAct('change',mobileSortPick,EL_VALUE)}>${cols.some(c=>c.k===s.k)?'':opt('','Sort','')}${cols.map(c=>opt(c.k,'⇅ '+c.label,c.k===s.k)).join('')}</select>`+
   `<button type="button" class="m-find-dir" aria-label="Reverse order" ${onAct('click',mobileSortFlip)}>${s.dir==='asc'?'↑':'↓'}</button>`+
   `<select class="m-find-filter" aria-label="Filter by" ${onAct('change',mobileFilterPick,EVENT,EL_VALUE)}>${opt('','Filter','')}${cols.map(c=>opt(c.k,c.label,false)).join('')}</select>`+

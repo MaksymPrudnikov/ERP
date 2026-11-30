@@ -96,7 +96,8 @@ On a phone (screen up to 600 points) a table shows as rows, like mail:
   are in the opened row.
 - **The circle** ticks the row; ticked rows are for the buttons above the list (Open, Delete, On Hold, Stickers).
   Buttons that need a ticked row are hidden until one is ticked.
-- **Above the list** — **Search** (finds the text in any shown column; this phone only, until reload), sort **⇅** by a
+- **Above the list** — **Search** (finds the text in any shown column when you press Search on the keyboard; this
+  phone only, until reload), sort **⇅** by a
   column and **↑/↓** to reverse, **Filter** — the column filter from the bottom of the screen, **⚙** — Columns and
   Excel.
 - **+ New Sales Order** in Sales is the round **+** button at the bottom right. The quick-view pills sit in one row; swipe them.

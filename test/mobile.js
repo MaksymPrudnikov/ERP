@@ -40,9 +40,14 @@ module.exports = async function ({ page, eq }) {
   await t.p.click('#app tr.m-row.m-open [data-m-more]');
   eq('⋯ — то же правое меню, что на ПК, шторкой снизу', await t.p.evaluate(() => { const m = document.querySelector('#app .sl-ctx'); return !!m && Math.round(m.getBoundingClientRect().bottom) === innerHeight; }), true);
   await t.p.evaluate(() => salesListCloseMenu());
+  await t.p.evaluate(() => { window.mFindEl = document.querySelector('#app .m-find-input'); });
   await t.p.fill('#app .m-find-input', 'maple'); await t.p.waitForTimeout(400);
-  eq('поиск над таблицей — по любой видимой колонке', await t.p.evaluate(() => [...document.querySelectorAll('#app tr.m-row td[data-m="title"]')].map(x => x.textContent.trim())), ['Maple Ridge Homes']);
-  await t.p.fill('#app .m-find-input', ''); await t.p.waitForTimeout(400);
+  const typing = await t.p.evaluate(() => ({ same: document.querySelector('#app .m-find-input') === window.mFindEl, rows: document.querySelectorAll('#app tr.m-row').length }));
+  await t.p.press('#app .m-find-input', 'Enter'); await t.p.waitForTimeout(200);
+  eq('поиск над таблицей: пока печатают — поле то же (клавиатура iPhone не прячется); Search — по любой видимой колонке', { typing,
+    found: await t.p.evaluate(() => [...document.querySelectorAll('#app tr.m-row td[data-m="title"]')].map(x => x.textContent.trim())) }, { typing: { same: true, rows: 2 }, found: ['Maple Ridge Homes'] });
+  await t.p.fill('#app .m-find-input', ''); await t.p.waitForTimeout(200);
+  eq('очистили поиск — список сразу полный', await t.p.evaluate(() => document.querySelectorAll('#app tr.m-row').length), 2);
 
   /* --- Фильтр колонки: Apply и Clear не под нижним меню ---------------- */
   await t.p.selectOption('#app .m-find-filter', 'customer');
@@ -111,11 +116,17 @@ module.exports = async function ({ page, eq }) {
     for (let i = 0; i < 60 && !got.length; i++) await new Promise(r => setTimeout(r, 100));
     await new Promise(r => setTimeout(r, 400));
     const open = !!document.querySelector('.scan-cam'), note = (document.querySelector('.scan-cam-read') || {}).textContent || '';
-    scanCamClose(); clearInterval(timer); stationSubmit = was;
-    return { got, open, note: note.startsWith(code), stopped: stream.getVideoTracks().every(tr => tr.readyState === 'ended'), closed: !document.querySelector('.scan-cam') };
+    document.querySelector('.scan-cam-close').click(); stationSubmit = was;
+    const r = { got, open, note: note.startsWith(code), stopped: stream.getVideoTracks().every(tr => tr.readyState === 'ended'), closed: !document.querySelector('.scan-cam') };
+    /* Ушли со станции не крестиком (выход, Switch) — камера закрывается сама. */
+    const s2 = c.captureStream(10); navigator.mediaDevices.getUserMedia = async () => s2;
+    document.querySelector('[data-station-cam]').click(); await new Promise(res => setTimeout(res, 300));
+    const opened = !!document.querySelector('.scan-cam'); tab = 'sales'; render(); await new Promise(res => setTimeout(res, 400));
+    r.left = { opened, closed: !document.querySelector('.scan-cam'), stopped: s2.getVideoTracks().every(tr => tr.readyState === 'ended') };
+    clearInterval(timer); tab = 'station'; render(); return r;
   });
-  eq('📷 станции: штрихкод стекла с камеры уходит в скан, как со сканера; камера ждёт следующий; ✕ выключает камеру', cam,
-    { got: ['G-0009999'], open: true, note: true, stopped: true, closed: true });
+  eq('📷 станции: штрихкод стекла с камеры уходит в скан, как со сканера; камера ждёт следующий; ✕ выключает камеру; ушли со станции — камера выключилась сама', cam,
+    { got: ['G-0009999'], open: true, note: true, stopped: true, closed: true, left: { opened: true, closed: true, stopped: true } });
   eq('без ошибок страницы на телефоне', t.errs, []);
   await t.c.close();
 

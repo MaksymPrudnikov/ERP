@@ -29,6 +29,7 @@ function stationPhoneMenuToggle(){stationPhoneMenu=!stationPhoneMenu;render();}
 /* Выбрали пункт меню — меню закрывается, пункт делает своё. Тап мимо — только закрыть. */
 document.addEventListener('click',e=>{
  if(!stationPhoneMenu||!e.target||!e.target.closest)return;
+ if(typeof mobilePhone==='function'&&!mobilePhone()){stationPhoneMenu=false;return;}
  const top=e.target.closest('.st-top');
  if(!top){e.preventDefault();e.stopPropagation();stationPhoneMenu=false;render();return;}
  if(e.target.closest('button,label,input')&&!e.target.closest('.st-menu-btn'))stationPhoneMenu=false;
@@ -686,7 +687,7 @@ function stationCamOpen(){
  scanCamOpen(code=>{
   (typeof storageWhenWriter==='function'?storageWhenWriter:f=>f())(()=>stationSubmit(code));
   setTimeout(()=>{const big=document.querySelector('.st-big'),b=big&&big.querySelector('b');scanCamNote(code+(b?' → '+b.textContent:''),!!big&&big.classList.contains('st-red'));},250);
- },{keep:true,title:stationCode+' · point at the sticker',onType:()=>{const el=document.querySelector('[data-station-scan]');if(el)el.focus();}});
+ },{keep:true,title:stationCode+' · point at the sticker',alive:()=>tab==='station'&&!!stationWho(),onType:()=>{const el=document.querySelector('[data-station-scan]');if(el)el.focus();}});
 }
 function stationFocus(){
  /* Открыта камера — поле не трогаем: на телефоне фокус поднимал клавиатуру поверх видео. */
