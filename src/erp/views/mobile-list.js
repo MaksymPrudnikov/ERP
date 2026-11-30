@@ -132,12 +132,19 @@ function mobileFindHTML(){
    «сохранить?», а не уйдёт со страницы (аудит Codex 30.11.2026). Открытый заказ
    кладёт в историю свою запись; «назад» снимает её и закрывает заказ. Отменили
    выход — запись ставится снова. Заказ закрыт (Close, Save, Don't save) — его запись
-   снимается: иначе следующий «назад» в списке ничего не делал (аудит Qwen 30.11.2026). */
+   снимается: иначе следующий «назад» в списке ничего не делал (аудит Qwen 30.11.2026).
+   Шаг назад — только по записи, поставленной этой загрузкой страницы: запись,
+   оставшаяся с прошлой загрузки (F5), уводила бы со страницы — её лишь гасим. */
+let mobileBackOwn=false;
 function mobileBackArm(){
  const open=typeof soEdit!=='undefined'&&!!soEdit&&tab==='sales',mine=!!(history.state&&history.state.gfOrder);
- try{if(open&&!mine)history.pushState({gfOrder:1},'');else if(!open&&mine)history.back();}catch(e){}
+ try{
+  if(open&&!mine){history.pushState({gfOrder:1},'');mobileBackOwn=true;}
+  else if(!open&&mine){if(mobileBackOwn)history.back();else history.replaceState(null,'');mobileBackOwn=false;}
+ }catch(e){}
 }
 window.addEventListener('popstate',()=>{
+ if(!(history.state&&history.state.gfOrder))mobileBackOwn=false;
  if(!mobilePhone()||typeof soEdit==='undefined'||!soEdit||tab!=='sales')return;
  if(typeof salesCloseClick==='function')salesCloseClick();
  setTimeout(mobileBackArm,0);
