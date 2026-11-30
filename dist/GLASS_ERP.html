@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WilWeCfxaD6aFZAmb3bRAmeuZDgcH0HXwCjt+8Nfmp8=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lT1MKGU32UZzx++6X7d2kKvEB6MLtYqkw3jPtzqxAp4=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -4724,7 +4724,8 @@ html[data-motion="out"]::view-transition-new(erp-main){animation-name:sheet-fron
 
 /* ---- src/styles/mobile.css ---- */
 /* Телефон и узкий планшет (владелец 30.11.2026: «лёгкий, комфортный, без проблем»).
-   Подключается последним. Всё — под @media: на ПК этот файл ничего не меняет.
+   Подключается последним. Всё — под @media: на ПК этот файл ничего не меняет
+   (кроме групп кнопок «только для телефона» — на ПК они display:contents).
    ≤ 900 px — меню внизу таб-баром (styles/theme.css), телефон — ≤ 600 px или лёжа
    боком (высота ≤ 500 при ширине ≤ 1000; MOBILE_QUERY в erp/views/mobile-list):
    таблицы строками (erp/views/mobile-list), шторки вместо меню, крупные касания. */
@@ -4732,6 +4733,9 @@ html[data-motion="out"]::view-transition-new(erp-main){animation-name:sheet-fron
 /* Место внизу под закреплёнными полосами: на ПК — строка состояния (46 px),
    под меню-таб-баром — его высота с отступом и полоской iPhone. */
 :root{--bottom-bars:46px}
+/* Группы только для телефона: на ПК их не видно — кнопки стоят как стояли. */
+.sales-editor-main,.ps-create{display:contents}
+.so-more-btn{display:none}
 @media (max-width:900px){
  :root{--bottom-bars:calc(88px + env(safe-area-inset-bottom))}
  /* Анимация перехода делала .main отдельным слоем, и окна внутри него
@@ -4859,9 +4863,110 @@ html[data-motion="out"]::view-transition-new(erp-main){animation-name:sheet-fron
  /* Цвет строки (черновик, удержание) — тонкой полосой слева, как и было. */
  #app tr.m-row.sl-row-sel{background:var(--accent-soft)}
 
- /* ---- заказ: есть что записать — Update/Save плавает внизу справа, над меню ---- */
- #app .sales-editor-actions [data-order-save]:not(:disabled){position:fixed;right:16px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;height:52px;padding:0 22px;
-  border-radius:18px;font-size:15.5px;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent)}
+ /* ---- прокрутка к полю (фокус, ввод) не прячет его под полосы внизу (меню, Save, Create packing slip) ---- */
+ html{scroll-padding-bottom:calc(var(--bottom-bars) + 76px);scroll-padding-top:12px}
+
+ /* ---- поля 16 px: мельче iPhone (Safari и Chrome) при нажатии приближает страницу,
+        и она «гуляет» (проверка пальцем 30.11.2026). Станция не трогается: её поле
+        скана и так крупнее (24 px) ---- */
+ body:not(.station-mode) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:16px!important}
+
+ /* ---- заказ: состояние · Close · Save — полосой над меню, всегда на месте
+        (раньше Save перелетал из шапки в угол и закрывал поля) ---- */
+ #app .sales-editor-actions .sales-editor-main{display:flex;align-items:center;gap:8px;position:fixed;left:12px;right:12px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;
+  padding:8px 8px 8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px color-mix(in srgb,var(--text) 14%,transparent)}
+ #app .sales-editor-main .sales-save-state{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+ #app .sales-editor-main button{flex:0 0 auto!important;min-height:44px;padding:0 18px;border-radius:12px}
+ #app .sales-order-editor{padding-bottom:84px}
+ /* Safari на iPhone отдаёт нажатие обработчику документа, только если место «кликабельное»:
+    № строки в заказе только для просмотра (inert) нажимается через саму форму. */
+ #app .sales-order-editor{cursor:pointer}
+
+ /* ---- заказ: Priority · Delivery · Currency · Branch — одной строкой «Details» ---- */
+ #app .so-head:not(.so-more-open)>.so-more{display:none}
+ /* Заказ только для просмотра — форма inert, кнопку не нажать: реквизиты видны сразу. */
+ #app .sales-readonly .so-head>.so-more{display:block}
+ #app .sales-readonly .so-head>.so-more-btn{display:none}
+ #app .so-head>.so-more-btn{display:flex;grid-column:1/-1;justify-content:space-between;align-items:center;gap:10px;min-height:44px;margin:0;padding:10px 2px 2px;
+  background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--text-3);font-size:15px;font-weight:500;text-align:left}
+ #app .so-head>.so-more-btn b{color:var(--accent);white-space:nowrap}
+ #app .so-head>.so-more-btn b::after{content:' ▸'}
+ #app .so-head.so-more-open>.so-more-btn b::after{content:' ▾'}
+
+ /* ---- заказ: макеты — строка выбора A / B и + Makeup; редактор — по нажатию на макет ---- */
+ #app .mu-block:not(.mu-open) .mu-builder{display:none}
+ #app .mu-block .sales-block-head>div>span{display:none}
+ #app .mu-block .mu-tab.on::after{content:'▸';margin-left:auto;padding-left:8px;color:var(--accent)}
+ #app .mu-block.mu-open .mu-tab.on::after{content:'▾'}
+
+ /* ---- заказ: строки — № · MU · Qty · Width · Height · Shape во всю ширину;
+        над ними только + Line; остальное — нажатием на № (erp/views/mobile-list).
+        Строка — сетка с местом под каждую колонку (order по ключу: порядок колонок
+        с ПК не сдвигает ширины); раскрытая — карточка по три в ряд ---- */
+ #app .sales-line-tools>:not(.pri),#app .sales-lines-head>div:first-child>span,#app .sales-lines-bars,#app .metric-order-service-add,
+ #app .sales-lines-table tfoot,#app .sales-lines-table colgroup{display:none!important}
+ #app .sales-table-wrap:has(>table.sales-lines-table){overflow:visible}
+ #app .sales-lines-block{padding-left:10px;padding-right:10px}
+ #app .sales-lines-table tbody td select.line-mu{padding-left:6px;padding-right:2px;background-position:right 2px center}
+ #app table.sales-lines-table,#app .sales-lines-table>:is(thead,tbody){display:block;width:100%!important;min-width:0!important}
+ #app .sales-lines-table tr{display:grid;grid-template-columns:20px 44px 38px minmax(0,1fr) minmax(0,1fr) 50px;gap:0 4px;align-items:center;height:auto!important;padding:4px 0}
+ #app .sales-lines-table thead th:not(:nth-child(2)):not(:is([data-cw-key=mu],[data-cw-key=qty],[data-cw-key=width],[data-cw-key=height],[data-cw-key=shape])),
+ #app .sales-lines-table tbody tr:not(.m-line-open)>td:not(.empty):not(:is([data-line-col=num],[data-line-col=mu],[data-line-col=qty],[data-line-col=width],[data-line-col=height],[data-line-col=shape])){display:none}
+ #app .sales-lines-table :is(th,td){display:block;width:auto!important;min-width:0!important;max-width:none!important;padding:4px 0!important;border:0}
+ #app .sales-lines-table :is(th:nth-child(2),[data-line-col=num]){order:1}
+ #app .sales-lines-table :is([data-cw-key=mu],[data-line-col=mu]){order:2}
+ #app .sales-lines-table :is([data-cw-key=qty],[data-line-col=qty]){order:3}
+ #app .sales-lines-table :is([data-cw-key=width],[data-line-col=width]){order:4}
+ #app .sales-lines-table :is([data-cw-key=height],[data-line-col=height]){order:5}
+ #app .sales-lines-table :is([data-cw-key=shape],[data-line-col=shape]){order:6}
+ #app .sales-lines-table td.empty,#app .sales-lines-table tr.list-rest>td{display:block!important;grid-column:1/-1}
+ #app .sales-lines-table thead th{font-size:11px;text-transform:uppercase;color:var(--text-3);text-align:center;white-space:nowrap;overflow:hidden}
+ #app .sales-lines-table thead th .cw-grip{display:none}
+ #app .sales-lines-table tbody tr{border-bottom:1px solid var(--line)}
+ #app .sales-lines-table tbody td :is(input,select){width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box;padding-left:3px;padding-right:3px;margin:0}
+ #app .sales-lines-table tbody td input{text-align:center}
+ #app .sales-lines-table input[type=number]{-moz-appearance:textfield;appearance:textfield}
+ #app .sales-lines-table input[type=number]::-webkit-inner-spin-button,#app .sales-lines-table input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+ #app .sales-lines-table td[data-line-col=shape] button{width:100%;padding:0 4px}
+ #app .sales-lines-table td[data-line-col=num]{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:center}
+ #app .sales-lines-table tbody tr:not(.m-line-open) td[data-line-col=num] :is(.pill,.line-lock){display:none}
+ /* Раскрытая строка — карточка: все колонки с подписями, по три в ряд. */
+ #app .sales-lines-table tbody tr.m-line-open{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:10px 6px 12px;background:var(--surface-2);border-radius:12px}
+ #app .sales-lines-table tbody tr.m-line-open>td{order:0;display:flex;flex-direction:column;align-items:stretch;gap:3px}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-line-col=check]{display:none}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-line-col=num]{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;text-align:left}
+ #app .sales-lines-table tbody tr.m-line-open>td:is([data-line-col=services],[data-line-col=notes]){grid-column:span 2}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-line-col=delete]{justify-content:flex-end}
+ #app .sales-lines-table tbody tr.m-line-open>td[data-label]:not([data-line-col=num])::before{content:attr(data-label);font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text-3)}
+
+ /* ---- заказ: итог — столбиком «Subtotal … 937.62» во всю ширину (полоса 610 px листалась вбок) ---- */
+ #app .metric-order-total{overflow:visible;padding:12px 4px}
+ #app .metric-order-total-main{width:100%;flex:1 1 auto;min-width:0}
+ #app .metric-order-total-main>small{white-space:normal}
+ #app .metric-order-charge-lines{display:grid;min-width:0;gap:2px}
+ #app .metric-order-charge-lines>.metric-order-charge-item:not(.is-empty){display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:auto!important;padding:4px 0;border-left:0;font-size:15px}
+ #app .metric-order-charge-lines>.metric-grand-total{border-top:1px solid var(--line);padding-top:8px;font-size:17px}
+
+ /* ---- Shipping: режим номера — словом (Exact / Contains / Starts with), поле во всю строку ---- */
+ #app .shipping-lookup-field{flex:1 1 100%;min-width:0}
+ #app .shipping-lookup-field select{flex:none;width:auto!important;min-width:5.5em}
+ #app .shipping-lookup-box{flex:1 1 auto;min-width:0;gap:6px}
+ #app .shipping-lookup-box input{flex:1 1 auto;width:auto!important;min-width:0;padding-right:8px}
+ #app .shipping-lookup-box .shipping-match{position:static;transform:none;flex:none;height:auto;min-height:40px;padding:0 12px;font-size:0}
+ #app .shipping-lookup-box .shipping-match::after{content:attr(data-word);font-size:14px}
+
+ /* ---- Shipping: Create packing slip — полосой над меню, пока что-то отмечено:
+        список при отметке не сдвигается ---- */
+ #app .ps-create{display:none}
+ #app .ps-create:has(.oq-sel){display:flex;align-items:center;justify-content:space-between;gap:10px;position:fixed;left:12px;right:12px;bottom:calc(var(--bottom-bars) + 8px);z-index:25;
+  padding:8px 8px 8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px color-mix(in srgb,var(--text) 14%,transparent)}
+ #app .ps-create .oq-sel{order:-1;font-size:15px}
+ #app .ps-create button[data-create-ps]{min-height:44px!important;height:auto!important;padding:0 18px!important;border-radius:12px;background:var(--accent);color:var(--on-solid);font-size:15px!important;font-weight:700}
+
+ /* ---- строки-карточки: вторая строчка (Shipping), без пустой даты и пустого названия (Production) ---- */
+ #app tr.m-row .m-sub{display:block;margin-top:2px;font-size:13px;font-weight:500;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app tr.m-row>td.m-empty{display:none!important}
+ #app tr.m-row>td[data-m="title"][data-fill]::before{content:attr(data-fill)}
 
  /* ---- заказ: служебный номер записи (SO-…uuid) не нужен; «from quote» и «Created by» остаются ---- */
  #app .sales-order-editor [data-record-id]{display:none}
@@ -4951,7 +5056,7 @@ html[data-motion="out"]::view-transition-new(erp-main){animation-name:sheet-fron
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='8beb5dc1e678';
+var ERP_BUILD='3bc6ccb81bb3';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -26219,6 +26324,9 @@ function salesHeaderActions(o){
  const st=salesSaveState(o);
  const parts=[`<span class="sales-save-state${st.dirty?' dirty':''}" data-order-state>${esc(st.text)}</span>`,'<button '+onAct('click',salesCloseClick)+'>Close</button>'];
  if(!salesOrderReadOnly(o))parts.push(`<button class="pri" data-order-save ${st.dirty?'':'disabled'} ${onAct('click',salesOrderSave,{bg:true})}>${salesIsQuote(o)&&soQuoteCopyOf?'Save as '+salesQuoteNextRevName():soEdit==='new'||salesIsDraft(o)?'Save':'Update'}</button>`);
+ /* Состояние, Close и Save — одной группой: на ПК её не видно (display:contents),
+    на телефоне это полоса над нижним меню, которая не прыгает (styles/mobile.css). */
+ parts.unshift('<span class="sales-editor-main">');parts.push('</span>');
  parts.push('<button '+onAct('click',docOpen)+'>Documents</button>');
  /* Copy (пункт 8, Copy order) — у записанного заказа, черновика и квоты
     (у отправленной ревизии на экране — её рабочая копия). */
@@ -31036,6 +31144,11 @@ function saveCustomer(force){
    ===================================================================== */
 
 let soEdit=null,soDraft=null,soMakeupId=null;
+/* Телефон (владелец 30.11.2026: «заказ должен быть максимально проще»): реквизиты
+   Priority · Delivery · Currency · Branch и редактор макета свёрнуты, пока их не
+   открыли. Помнят свой заказ (soDraft): другой заказ открывается свёрнутым. */
+let soHeadMore=null,soMakeupOpen=null;
+function salesHeadMoreToggle(){soHeadMore=soHeadMore===soDraft?null:soDraft;render();}
 let soSavedBaseline=null;
 let soSelectedLines=new Set();
 let soOpenSectionKey=null;
@@ -31446,8 +31559,9 @@ function salesOrderDelete(id){
 }
 
 function salesCurrentMakeup(){if(!soDraft)return null;let m=salesMakeupById(soDraft,soMakeupId);if(!m)m=soDraft.makeups[0]||null;if(m)soMakeupId=m.id;return m;}
-function salesSelectMakeup(id){if(salesMakeupById(soDraft,id)){soMakeupId=id;soOpenSectionKey='lite-0';render();}}
-function salesAddMakeup(){const now=new Date().toISOString(),m=normalizeOrderMakeup({code:nextMakeupCode(soDraft),unitType:'double',createdAt:now,updatedAt:now},soDraft.makeups.length);soDraft.makeups.push(m);soMakeupId=m.id;soOpenSectionKey='lite-0';render();}
+/* На телефоне нажатие на открытый макет сворачивает его редактор, на другой — открывает. */
+function salesSelectMakeup(id){if(salesMakeupById(soDraft,id)){soMakeupOpen=soMakeupOpen===soDraft&&soMakeupId===id&&typeof mobilePhone==='function'&&mobilePhone()?null:soDraft;soMakeupId=id;soOpenSectionKey='lite-0';render();}}
+function salesAddMakeup(){const now=new Date().toISOString(),m=normalizeOrderMakeup({code:nextMakeupCode(soDraft),unitType:'double',createdAt:now,updatedAt:now},soDraft.makeups.length);soDraft.makeups.push(m);soMakeupId=m.id;soMakeupOpen=soDraft;soOpenSectionKey='lite-0';render();}
 function salesDuplicateMakeup(id){const src=salesMakeupById(soDraft,id);if(!src)return;const copy=JSON.parse(JSON.stringify(src));copy.id=salesUid('MU');copy.code=nextMakeupCode(soDraft);copy.createdAt=copy.updatedAt=new Date().toISOString();copy.panes.forEach((p,i)=>p.id=salesUid('LITE'));copy.cavities.forEach(c=>c.id=salesUid('CAV'));soDraft.makeups.push(copy);soMakeupId=copy.id;soOpenSectionKey='lite-0';render();}
 function salesDeleteMakeup(id){const m=salesMakeupById(soDraft,id);if(!m)return;if(soDraft.makeups.length<=1)return alert('A Sales Order must keep at least one Makeup.');const used=soDraft.lines.filter(l=>l.makeupId===id).length;if(used)return alert('Makeup '+m.code+' is used by '+used+' line(s). Reassign those lines first.');if(!confirm('Delete Makeup '+m.code+'?'))return;soDraft.makeups=soDraft.makeups.filter(x=>x.id!==id);if(soMakeupId===id)soMakeupId=soDraft.makeups[0].id;soOpenSectionKey='lite-0';render();}
 function salesSetUnitType(v){const m=salesCurrentMakeup();if(!m||!SALES_UNIT_TYPES.includes(v))return;const count=salesPaneCount(v);m.unitType=v;while(m.panes.length<count)m.panes.push(salesDefaultPane(m.panes.length));m.panes=m.panes.slice(0,count).map(normalizeSalesPane);while(m.cavities.length<count-1)m.cavities.push(salesDefaultCavity(m.cavities.length));m.cavities=m.cavities.slice(0,Math.max(0,count-1)).map(normalizeSalesCavity);m.updatedAt=new Date().toISOString();soOpenSectionKey='lite-0';
@@ -39465,7 +39579,7 @@ function salesOrderEditor(){
  const o=soDraft,c=salesFindCustomer(o.customerId),title=salesOrderTitle(o),ro=salesOrderReadOnly(o),av=typeof archiveViewing==='function'&&archiveViewing(o),q=salesIsQuote(o),fromQuote=o.fromQuoteId?((DB.salesOrder||[]).find(x=>x.id===o.fromQuoteId)||{}).businessNumber:'',customerFlags=c?`${c.onHold?'<span class="pill bad">On Hold</span>':''}${c.poRequired?'<span class="pill warn">PO Required</span>':''}${c.isProspect?'<span class="pill info">Prospect</span>':''}`:'';
  return `<div class="sales-order-editor"><div class="sales-editor-top"><div><div class="sales-order-title"><h3>${esc(title)}</h3>${salesStatusPill(q?salesQuoteShown(o):o)}${!q&&o.onHold?'<span class="pill hold" data-hold-pill>On Hold</span>':''}${customerFlags}</div><div class="mut mono"><span data-record-id>${esc(q?salesQuoteShown(o).id:o.id)}</span>${fromQuote?' · from quote '+raw(fromQuote):''}${(e=>e&&e.by?`<span data-created-by> · Created by ${esc(e.by)} · ${esc(salesListShortDay(salesListIsoDay(e.at)))}</span>`:'')(orderCreatedBy(q?salesQuoteShown(o).id:o.id))}</div></div>${q?'':av?`<div inert>${salesPaymentStrip(o)}</div>`:salesPaymentStrip(o)}<div class="sales-editor-actions">${salesHeaderActions(o)}</div></div>
  ${ro?salesMailStrip(o):''}${av?'<div class="sales-readonly" inert>':''}${salesCopyStrip(o)}${salesHoldBar(o)}${shippingOrderStrip(o)}${salesStatusStepper(o)}${salesLockBar(o)}${typeof ncrOrderStrip==='function'?ncrOrderStrip(o):''}${ro&&!av?'<div class="sales-readonly" inert>':''}
- <div class="sales-header-compact so-head${q?' q':''}${soContactOpen&&c||soMailOpen?' has-contact':''}"><div><label for="so_customer">Customer *</label>${salesCustomerField()}</div><div><label>Customer PO</label><input value="${esc(o.customerPo)}" ${onAct('input',salesDraftSet,'customerPo',EL_VALUE)}></div><div><label>Priority</label><select ${onAct('change',salesPriorityChange,EL_VALUE)}><option value="normal" ${o.priority==='normal'?'selected':''}>Normal</option><option value="rush" ${o.priority==='rush'?'selected':''}>Rush</option><option value="critical" ${o.priority==='critical'?'selected':''}>Critical</option></select></div><div><label>Due Date${q?'':' *'}</label><input type="date" data-so-due value="${esc(o.dueDate)}" ${onAct('change',salesDraftSet,'dueDate',EL_VALUE)}></div><div><label>Delivery</label><select ${onAct('change',salesDraftSet,'delivery',EL_VALUE)}><option value="pickup" ${o.delivery==='pickup'?'selected':''}>Pickup</option><option value="delivery" ${o.delivery==='delivery'?'selected':''}>Delivery</option></select></div><div><label>Currency</label><select ${onAct('change',salesDraftSetRender,'currency',EL_VALUE)}><option ${o.currency==='CAD'?'selected':''}>CAD</option><option ${o.currency==='USD'?'selected':''}>USD</option></select></div><div><label>Branch</label><input value="${esc(o.branch)}" ${onAct('input',salesDraftSet,'branch',EL_VALUE)}></div>${q?`<div><label>Valid until</label><input type="date" data-quote-valid value="${esc(o.validUntil)}" title="Empty: the send date plus ${salesQuoteValidDays()} days" ${onAct('change',salesDraftSetRender,'validUntil',EL_VALUE)}></div>`:''}</div>
+ <div class="sales-header-compact so-head${q?' q':''}${soContactOpen&&c||soMailOpen?' has-contact':''}${soHeadMore===soDraft?' so-more-open':''}"><div><label for="so_customer">Customer *</label>${salesCustomerField()}</div><div><label>Customer PO</label><input value="${esc(o.customerPo)}" ${onAct('input',salesDraftSet,'customerPo',EL_VALUE)}></div><div class="so-more"><label>Priority</label><select ${onAct('change',salesPriorityChange,EL_VALUE)}><option value="normal" ${o.priority==='normal'?'selected':''}>Normal</option><option value="rush" ${o.priority==='rush'?'selected':''}>Rush</option><option value="critical" ${o.priority==='critical'?'selected':''}>Critical</option></select></div><div><label>Due Date${q?'':' *'}</label><input type="date" data-so-due value="${esc(o.dueDate)}" ${onAct('change',salesDraftSet,'dueDate',EL_VALUE)}></div><div class="so-more"><label>Delivery</label><select ${onAct('change',salesDraftSet,'delivery',EL_VALUE)}><option value="pickup" ${o.delivery==='pickup'?'selected':''}>Pickup</option><option value="delivery" ${o.delivery==='delivery'?'selected':''}>Delivery</option></select></div><div class="so-more"><label>Currency</label><select ${onAct('change',salesDraftSetRender,'currency',EL_VALUE)}><option ${o.currency==='CAD'?'selected':''}>CAD</option><option ${o.currency==='USD'?'selected':''}>USD</option></select></div><div class="so-more"><label>Branch</label><input value="${esc(o.branch)}" ${onAct('input',salesDraftSet,'branch',EL_VALUE)}></div><button type="button" class="so-more-btn" aria-expanded="${soHeadMore===soDraft}" ${onAct('click',salesHeadMoreToggle)}><span>${esc([{normal:'Normal',rush:'Rush',critical:'Critical'}[o.priority]||'Normal',o.delivery==='delivery'?'Delivery':'Pickup',o.currency||'CAD'].join(' · '))}</span><b>${soHeadMore===soDraft?'Less':'Details'}</b></button>${q?`<div><label>Valid until</label><input type="date" data-quote-valid value="${esc(o.validUntil)}" title="Empty: the send date plus ${salesQuoteValidDays()} days" ${onAct('change',salesDraftSetRender,'validUntil',EL_VALUE)}></div>`:''}</div>
  ${salesContactRow(o,c)}${salesMailRow(o)}${salesPriceListStrip(o)}${q?'':salesDepositHint(o)}${c&&c.onHold?'<div class="sales-hold">Customer on hold</div>':''}
  ${salesGlassSectionHTML()}
  ${salesExtraItemsSection()}
@@ -39480,7 +39594,7 @@ function salesOrderEditor(){
    удалить последний Makeup нельзя, слишком много мест читают его напрямую;
    "− Makeup" только прячет раздел и (если в нём были строки) снимает их. */
 function salesGlassSectionHTML(){
- if(soGlassOpen)return `<section class="sales-block"><div class="sales-block-head"><div><b>GLASS / IGU MAKEUPS</b><span>Makeups exist only inside this Sales Order</span></div><button class="line-x" title="Remove glass from this order" ${onAct('click',salesGlassSectionClose)}>×</button></div>${salesMakeupTabs()}${salesMakeupBuilder()}</section>
+ if(soGlassOpen)return `<section class="sales-block mu-block${soMakeupOpen===soDraft?' mu-open':''}"><div class="sales-block-head"><div><b>GLASS / IGU MAKEUPS</b><span>Makeups exist only inside this Sales Order</span></div><button class="line-x" title="Remove glass from this order" ${onAct('click',salesGlassSectionClose)}>×</button></div>${salesMakeupTabs()}${salesMakeupBuilder()}</section>
  ${salesOrderLines()}`;
  return `<div class="sales-extra-items-quiet"><span class="mut">No glass in this order.</span><button class="sm" ${onAct('click',salesGlassSectionOpen)}>+ Add Makeup</button></div>`;
 }
@@ -43667,9 +43781,12 @@ function salesOrderColumnCell(key,l,i,linked,st){
   if(key==='notes')return `<td><input class='line-notes line-notes-compact' value='${esc(l.notes)}' ${onAct('keydown',salesLineTab,i,EVENT)} ${onAct('input',salesLineSet,i,'notes',EL_VALUE)}></td>`;
   return '<td></td>';
 }
+/* Ячейка знает свою колонку (data-line-col): на телефоне строка — № · MU · Qty ·
+   Width · Height · Shape, остальное — по нажатию на № (styles/mobile.css, views/mobile-list). */
+function salesLineColTag(html,key){return String(html).replace(/^<td\b/,'<td data-line-col="'+key+'"');}
 /* Строка таблицы заказа: и в таблице, и новая внизу (salesLineAppend). */
 function salesOrderLineRow(x,columns){
-  var l=x.line,i=x.index,linked=!salesLineOwnsDimensions(l),st=salesLineServiceStatus(l);return `<tr data-metrics-line-id="${esc(l.id)}"${soSelectedLines.has(l.id)?' data-picked':''}${salesLineRowAttrs(l)}>${salesLockedCell(l,`<td class='line-check'><input type='checkbox' ${soSelectedLines.has(l.id)?'checked':''} ${onAct('click',salesLineCheck,EVENT,String(l.id??''))}></td>`)}${salesLockedCell(l,`<td class='mono line-num'>${i+1}${salesLineBadge(l)}</td>`)}${columns.map(function(key){return salesLockedCell(l,salesOrderColumnCell(key,l,i,linked,st),key);}).join('')}${salesLockedCell(l,`<td><button class='sm dl line-delete' ${onAct('click',salesOrderRemoveLine,i)}>×</button></td>`,'delete')}</tr>${salesLineUnitsRow(l,columns.length+3)}${typeof purSalesLinksHTML==='function'?purSalesLinksHTML(soDraft.id,l,columns.length+3):''}`;
+  var l=x.line,i=x.index,linked=!salesLineOwnsDimensions(l),st=salesLineServiceStatus(l);return `<tr data-metrics-line-id="${esc(l.id)}"${soSelectedLines.has(l.id)?' data-picked':''}${salesLineRowAttrs(l)}>${salesLockedCell(l,`<td data-line-col='check' class='line-check'><input type='checkbox' ${soSelectedLines.has(l.id)?'checked':''} ${onAct('click',salesLineCheck,EVENT,String(l.id??''))}></td>`)}${salesLockedCell(l,`<td data-line-col='num' class='mono line-num'>${i+1}${salesLineBadge(l)}</td>`)}${columns.map(function(key){return salesLockedCell(l,salesLineColTag(salesOrderColumnCell(key,l,i,linked,st),key),key);}).join('')}${salesLockedCell(l,`<td data-line-col='delete'><button class='sm dl line-delete' ${onAct('click',salesOrderRemoveLine,i)}>×</button></td>`,'delete')}</tr>${salesLineUnitsRow(l,columns.length+3)}${typeof purSalesLinksHTML==='function'?purSalesLinksHTML(soDraft.id,l,columns.length+3):''}`;
 }
 /* Полосы над таблицей меняются с выбором и числом строк, сама таблица — нет:
    в заказе на 521 строку перерисовка всех строк стоила 250 мс на первую галочку. */
@@ -44317,7 +44434,9 @@ function shippingReadyHTML(){
    {k:'due',label:'Due',type:'date',def:false,v:x=>x.o.dueDate||''}],
   row:i=>({attrs:` data-ready-line="${esc(i.x.kind==='line'?i.x.r.l.id:i.x.id)}" data-ready-order="${esc(i.x.o.id)}" data-ready-customer="${esc(i.x.o.customerId)}"${i.x.kind==='takes'?' data-ready-takes':''}${on(i.x)?' class="oq-selected"':''}`,
    first:`<td class="sl-check"><input type="checkbox" aria-label="Select ${esc(i.x.o.businessNumber)} ${esc(i.x.line)}" ${i.x.labels.length?'':'disabled'} ${on(i.x)?'checked':''} ${tick(i.x)}></td>`})});
- const bar=`<div class="sales-toolbar"><button type="button" class="sl-quiet" data-create-ps="${esc(cur)}" ${cur?'':'disabled'} title="${cur?'':'Tick a line'}" ${onAct('click',shippingOpenCurrent)}>Create packing slip</button>${cur?`<b class="oq-sel" title="${esc(salesCustomerDisplay(cur))}">${shippingSelection.size} selected</b>`:''}<span class="sales-toolbar-sp"></span>${shippingBarRight()}</div>`;
+ /* Create packing slip и «N selected» — своей группой: на телефоне полоса над нижним
+    меню, пока что-то отмечено; список при отметке не сдвигается (styles/mobile.css). */
+ const bar=`<div class="sales-toolbar"><span class="ps-create"><button type="button" class="sl-quiet" data-create-ps="${esc(cur)}" ${cur?'':'disabled'} title="${cur?'':'Tick a line'}" ${onAct('click',shippingOpenCurrent)}>Create packing slip</button>${cur?`<b class="oq-sel" title="${esc(salesCustomerDisplay(cur))}">${shippingSelection.size} selected</b>`:''}</span><span class="sales-toolbar-sp"></span>${shippingBarRight()}</div>`;
  return `<div class="card sales-list-card sl-foot-pin">${bar}${shippingTabs()}${table}</div>`;
 }
 /* Поиск заказа и «Open a trip» — справа в шапке списка каждой вкладки Shipping. */
@@ -50807,8 +50926,12 @@ function slFromTable(scope,html,o){
    Разметку таблиц не трогает: после отрисовки размечает ячейки ролью (data-m) и
    названием колонки (data-label) по заголовку th[data-col]; вид строки — в
    styles/mobile.css. Кружок — та же ячейка с галочкой: тап по нему отмечает строку.
+   Пустой срок не показывается; строка без названия берёт его из первой заполненной
+   колонки; нет статуса и срока (Shipping → Ready) — под именем линия, размер, готово.
+   Строки заказа (владелец 30.11.2026: «максимально проще»): № · MU · Qty · Width ·
+   Height · Shape, нажатие на № раскрывает строку целиком (mobileLineToggle).
    На ПК (шире 600 px) ничего не делает.
-   IN : таблицы .sl-table после render и дорисовки (list-window)
+   IN : таблицы .sl-table и .sales-lines-table после render и дорисовки (list-window)
    OUT: mobilePhone(), mobileListFit(root), mobileFindHTML() — поиск и сортировка
         над таблицей на телефоне */
 
@@ -50827,6 +50950,10 @@ const MOBILE_ROLES=[
  ['date',['due','date','payDue','when','built','created','since','day']],
  ['id',['number','order','ps','batch','code','po','sheet']]
 ];
+/* Вторая строчка, когда у таблицы нет ни статуса, ни даты (Shipping → Ready: строки
+   одного заказа различались только скрытым) — линия, размер, сколько готово
+   (владелец 30.11.2026). Пустые части пропускаются. */
+const MOBILE_SUB=[['line','Line ',''],['size','',''],['ready','',' ready']];
 
 /* Раскрытая строка переживает перерисовку: ключ — её data-…-row, иначе текст её
    ячеек: номер строки после сортировки указывал бы на чужую (аудит Qwen 30.11.2026). */
@@ -50851,16 +50978,25 @@ function mobileListTable(table){
  MOBILE_ROLES.forEach(([role,list])=>{const k=list.find(x=>cols.includes(x)&&!used.has(x));if(k){roles[k]=role;used.add(k);}});
  if(!Object.values(roles).includes('title')){const k=cols.find(x=>!used.has(x)&&roles[x]!=='id')||cols.find(x=>roles[x]==='id');if(k)roles[k]='title';}
  table.classList.add('m-table');
+ const hasSub={date:Object.values(roles).includes('date'),status:Object.values(roles).includes('status')};
  [...table.tBodies[0].rows].forEach(tr=>{
   if(tr.dataset.m)return;tr.dataset.m='1';
   if(tr.cells.length!==ths.length||tr.hasAttribute('data-list-rest')){tr.classList.add('m-wide');return;}
   tr.classList.add('m-row');
-  let title='';
+  let title='';const byKey={};
   [...tr.cells].forEach((td,i)=>{
    const k=keys[i];if(!k)return;
-   td.dataset.label=mobileLabel(ths[i]);
+   td.dataset.label=mobileLabel(ths[i]);byKey[k]=td;
    if(roles[k]){td.dataset.m=roles[k];if(roles[k]==='title')title=td.textContent;}
+   /* Пустая дата — без подписи «Due» и без пустой строчки (Production, строки линий). */
+   if(roles[k]==='date'&&!td.textContent.trim())td.classList.add('m-empty');
   });
+  /* Строка без своего названия (второе стекло линии в Production) — название по
+     первой непустой колонке: его стекло, а не пустое место. */
+  const t=tr.querySelector('td[data-m="title"]');
+  if(t&&!t.textContent.trim()){const f=[...tr.cells].find(td=>!td.dataset.m&&td.dataset.label&&td.textContent.trim());if(f)t.dataset.fill=f.textContent.trim();}
+  if(t&&!hasSub.date&&!hasSub.status){const sub=MOBILE_SUB.map(([k,a,b])=>{const v=byKey[k]&&byKey[k].textContent.trim();return v&&v!=='–'&&v!=='—'?a+v+b:'';}).filter(Boolean);
+   if(sub.length>1){const s=document.createElement('span');s.className='m-sub';s.textContent=sub.join(' · ');t.appendChild(s);}}
   const check=tr.cells[0];if(check&&check.classList.contains('sl-check'))check.dataset.ini=mobileInitials(title)||'•';else tr.classList.add('m-noav');
   if(mobileOpen&&mobileOpen===tab+'|'+mobileRowKey(tr))mobileRowOpen(tr);
  });
@@ -50870,6 +51006,23 @@ function mobileListFit(root){
  if(!root)mobileBackArm();
  const box=root||document.getElementById('app');if(!box)return;
  (box.matches&&box.matches('table.sl-table')?[box]:[...box.querySelectorAll('table.sl-table')]).forEach(mobileListTable);
+ if(mobileLineOpen){const tr=box.querySelector&&box.querySelector(`.sales-lines-table tr[data-metrics-line-id="${CSS.escape(mobileLineOpen)}"]`);if(tr)mobileLineShow(tr);}
+}
+
+/* Строка заказа на телефоне — № · MU · Qty · Width · Height · Shape (владелец 30.11.2026:
+   «максимально проще»). Нажатие на № раскрывает строку целиком: Mark, услуги,
+   цены, Notes, удалить — с подписями колонок; ещё нажатие сворачивает. */
+let mobileLineOpen=null;
+function mobileLineShow(tr){
+ const head=tr.closest('table').tHead;if(!head)return;
+ const ths=[...head.rows[0].cells];
+ [...tr.cells].forEach((td,i)=>{if(ths[i]&&!td.dataset.label)td.dataset.label=mobileLabel(ths[i]);});
+ tr.classList.add('m-line-open');
+}
+function mobileLineToggle(tr){
+ const id=tr.dataset.metricsLineId,was=tr.classList.contains('m-line-open');
+ tr.closest('tbody').querySelectorAll('tr.m-line-open').forEach(x=>x.classList.remove('m-line-open'));
+ mobileLineOpen=was?null:id;if(!was)mobileLineShow(tr);
 }
 
 /* Раскрыть: кнопки Open (то же, что двойной клик на ПК) и ⋯ (правое меню). */
@@ -50891,6 +51044,13 @@ function mobileRowToggle(tr){
 document.addEventListener('click',e=>{
  if(!mobilePhone())return;
  const t=e.target&&e.target.closest?e.target:null;if(!t)return;
+ /* № строки заказа — по месту нажатия: у строки в батче и у заказа только для
+    просмотра ячейки inert, и нажатие приходит не им, а тому, что вокруг. */
+ if(t.closest('#app .sales-order-editor')){
+  const num=[...document.querySelectorAll('#app .sales-lines-table td[data-line-col="num"]')].find(c=>{const r=c.getBoundingClientRect();return r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;});
+  if(num){mobileLineToggle(num.closest('tr'));return;}
+  if(t.closest('.sales-lines-table'))return;
+ }
  const tr=t.closest('#app tr.m-row');if(!tr)return;
  if(t.closest('[data-m-open]')){
   e.stopPropagation();
@@ -65429,7 +65589,7 @@ function shippingLookupPickup(id){
 }
 function shippingLookupHTML(){
  const po=shippingLookupBy==='po';
- const field=`<div class="shipping-lookup-field"><select aria-label="Search by" data-lookup-by ${onAct('change',shippingLookupSetBy,EL_VALUE)}><option value="order" ${po?'':'selected'}>Order</option><option value="po" ${po?'selected':''}>PO</option></select><span class="shipping-lookup-box"><input data-order-lookup aria-label="${po?'Customer PO':'Order number'}" value="${esc(shippingLookupText)}" placeholder="${po?'Customer PO':'Order number'}" autocomplete="off" ${onAct('keydown',shippingLookupKey,EVENT,EL_VALUE)}>${(m=>`<button type="button" class="shipping-match" data-lookup-match="${m}" aria-label="Match: ${SHIPPING_MATCH[m][1]}" title="Match: ${SHIPPING_MATCH[m][1]} — click to change" ${onAct('click',shippingLookupNextMatch)}>${SHIPPING_MATCH[m][0]}</button>`)(shippingLookupMatchNow())}</span></div>`;
+ const field=`<div class="shipping-lookup-field"><select aria-label="Search by" data-lookup-by ${onAct('change',shippingLookupSetBy,EL_VALUE)}><option value="order" ${po?'':'selected'}>Order</option><option value="po" ${po?'selected':''}>PO</option></select><span class="shipping-lookup-box"><input data-order-lookup aria-label="${po?'Customer PO':'Order number'}" value="${esc(shippingLookupText)}" placeholder="${po?'Customer PO':'Order number'}" autocomplete="off" ${onAct('keydown',shippingLookupKey,EVENT,EL_VALUE)}>${(m=>`<button type="button" class="shipping-match" data-lookup-match="${m}" data-word="${SHIPPING_MATCH[m][1]}" aria-label="Match: ${SHIPPING_MATCH[m][1]}" title="Match: ${SHIPPING_MATCH[m][1]} — click to change" ${onAct('click',shippingLookupNextMatch)}>${SHIPPING_MATCH[m][0]}</button>`)(shippingLookupMatchNow())}</span></div>`;
  const o=shippingLookupId&&salesRecord(shippingLookupId);
  if(!o){
   const list=shippingLookupIds.map(salesRecord).filter(Boolean),more=list.length-SHIPPING_LOOKUP_MAX;
