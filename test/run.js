@@ -77,7 +77,9 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     /* Модули — один общий скрипт: функция, объявленная второй раз, молча
        заменяет первую (аудит Codex 09.11.2026, F03). */
     const seenFn = new Map(), dupFn = [];
-    require(path.join(ROOT, 'build/manifest.json')).scripts.forEach(f => {
+    /* src/vendor/ — чужая библиотека целиком в своём замыкании (jsQR): её внутренние
+       функции стоят с начала строки, но наружу не выходят. */
+    require(path.join(ROOT, 'build/manifest.json')).scripts.filter(f => !f.startsWith('src/vendor/')).forEach(f => {
       const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       for (const m of src.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) {
         if (seenFn.has(m[1])) dupFn.push(m[1] + ': ' + seenFn.get(m[1]) + ' · ' + f); else seenFn.set(m[1], f);

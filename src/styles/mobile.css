@@ -185,16 +185,16 @@
 }
 
 /* ---- окно камеры (erp/production/scan-camera) — только телефон его открывает ---- */
-.scan-cam{position:fixed;inset:0;z-index:400;background:#000;color:#fff;display:flex;flex-direction:column}
+.scan-cam{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,1);color:var(--on-solid);display:flex;flex-direction:column}
 .scan-cam-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .scan-cam-frame{position:absolute;left:8%;right:8%;top:32%;height:26%;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);border:3px solid var(--accent)}
 .scan-cam-head{position:relative;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
 .scan-cam-title{flex:1;font-size:17px;font-weight:650;text-align:center}
-.scan-cam button{font:inherit;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:14px;min-height:48px;padding:0 18px;font-size:16px;font-weight:600}
+.scan-cam button{font:inherit;color:var(--on-solid);background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:14px;min-height:48px;padding:0 18px;font-size:16px;font-weight:600}
 .scan-cam-close{width:48px;padding:0!important;font-size:20px!important}
 .scan-cam-hint{position:absolute;left:0;right:0;top:calc(58% + 14px);text-align:center;font-size:15px;opacity:.85}
 .scan-cam-read{position:absolute;left:16px;right:16px;bottom:calc(110px + env(safe-area-inset-bottom));display:none;padding:14px 16px;border-radius:16px;
- background:rgba(18,38,27,.92);border:1px solid #2f9a5f;font:600 16px/1.3 ui-monospace,Menlo,monospace;text-align:center;overflow-wrap:anywhere}
+ background:rgba(18,38,27,.92);border:1px solid var(--success);font:600 16px/1.3 ui-monospace,Menlo,monospace;text-align:center;overflow-wrap:anywhere}
 .scan-cam-read.show{display:block}
-.scan-cam-read.bad{background:rgba(60,16,14,.92);border-color:#e5574b}
+.scan-cam-read.bad{background:rgba(60,16,14,.92);border-color:var(--danger)}
 .scan-cam-foot{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:16px}

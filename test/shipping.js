@@ -242,6 +242,8 @@ module.exports=async function({page,eq,ok}){
   }
  }
  await t.p.evaluate(()=>{shSeed();tab='shipping';shippingTab='ready';render();});
+ /* Телефон (views/mobile-list, 30.11.2026): Queue — в раскрытой строке; раскрыть тапом и мерить там. */
+ await t.p.evaluate(()=>{const r=document.querySelector('tr.m-row:has(input.shipping-queue) td[data-m="title"]');if(r)r.click();});
  const compactQueue=await t.p.locator('input.shipping-queue').first().evaluate(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().width<=80);
  eq('Awaiting readiness and Done fill the available width at desktop, tablet and phone sizes; Queue input stays compact',{queues:queueWidths,input:compactQueue},{queues:[true,true,true,true,true,true],input:true});
  eq('Shipping browser errors',t.errs,[]);await t.c.close();
