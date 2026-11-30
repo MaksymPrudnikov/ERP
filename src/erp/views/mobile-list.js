@@ -26,11 +26,12 @@ const MOBILE_ROLES=[
  ['id',['number','order','ps','batch','code','po','sheet']]
 ];
 
-/* Раскрытая строка переживает перерисовку: ключ — её data-…-row, иначе номер. */
+/* Раскрытая строка переживает перерисовку: ключ — её data-…-row, иначе текст её
+   ячеек: номер строки после сортировки указывал бы на чужую (аудит Qwen 30.11.2026). */
 let mobileOpen=null;
 function mobileRowKey(tr){
  for(const a of tr.attributes)if(/^data-[a-z-]+-row$/.test(a.name)&&a.value)return a.name+'='+a.value;
- return 'i='+tr.sectionRowIndex;
+ return 't='+[...tr.cells].filter(td=>!td.classList.contains('m-acts')).map(td=>td.textContent.trim()).join('|');
 }
 function mobileInitials(text){
  const s=String(text||'').trim();if(!s||s==='—')return '';
@@ -130,10 +131,11 @@ function mobileFindHTML(){
 /* Системный «назад» (жест iPhone) в открытом заказе — как кнопка Close: спросит
    «сохранить?», а не уйдёт со страницы (аудит Codex 30.11.2026). Открытый заказ
    кладёт в историю свою запись; «назад» снимает её и закрывает заказ. Отменили
-   выход — запись ставится снова со следующей отрисовкой. */
+   выход — запись ставится снова. Заказ закрыт (Close, Save, Don't save) — его запись
+   снимается: иначе следующий «назад» в списке ничего не делал (аудит Qwen 30.11.2026). */
 function mobileBackArm(){
- const open=typeof soEdit!=='undefined'&&!!soEdit&&tab==='sales';
- if(open&&!(history.state&&history.state.gfOrder))try{history.pushState({gfOrder:1},'');}catch(e){}
+ const open=typeof soEdit!=='undefined'&&!!soEdit&&tab==='sales',mine=!!(history.state&&history.state.gfOrder);
+ try{if(open&&!mine)history.pushState({gfOrder:1},'');else if(!open&&mine)history.back();}catch(e){}
 }
 window.addEventListener('popstate',()=>{
  if(!mobilePhone()||typeof soEdit==='undefined'||!soEdit||tab!=='sales')return;

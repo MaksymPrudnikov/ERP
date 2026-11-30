@@ -83,7 +83,12 @@ module.exports = async function ({ page, eq }) {
     return { still: !!soEdit, asks: !!salesDialog };
   });
   eq('«назад» телефона с несохранённым заказом — вопрос «сохранить?», как у Close, а не уход со страницы', back, { still: true, asks: true });
-  await t.p.evaluate(() => { const i = salesDialog ? salesDialog.buttons.findIndex(b => /^Don.t (save|update)/.test(b.label)) : -1; if (i >= 0) salesDialogChoose(i); soEdit = null; soDraft = null; render(); });
+  const left = await t.p.evaluate(async () => {
+    const i = salesDialog ? salesDialog.buttons.findIndex(b => /^Don.t (save|update)/.test(b.label)) : -1; if (i >= 0) salesDialogChoose(i);
+    await new Promise(r => setTimeout(r, 300)); const r = { closed: !soEdit, stale: !!(history.state && history.state.gfOrder) };
+    soEdit = null; soDraft = null; render(); return r;
+  });
+  eq('после «Don\'t save» заказ закрыт и его запись снята из истории: следующий «назад» не пропадает впустую', left, { closed: true, stale: false });
 
   eq('в поиске над таблицей камеры нет — только у поля скана станции', await t.p.evaluate(() => !!document.querySelector('#app .m-find') && !document.querySelector('#app .m-find button[aria-label*="camera" i]')), true);
 
@@ -121,12 +126,17 @@ module.exports = async function ({ page, eq }) {
     /* Ушли со станции не крестиком (выход, Switch) — камера закрывается сама. */
     const s2 = c.captureStream(10); navigator.mediaDevices.getUserMedia = async () => s2;
     document.querySelector('[data-station-cam]').click(); await new Promise(res => setTimeout(res, 300));
-    const opened = !!document.querySelector('.scan-cam'); tab = 'sales'; render(); await new Promise(res => setTimeout(res, 400));
+    const opened = !!document.querySelector('.scan-cam'); tab = 'sales'; render();
     r.left = { opened, closed: !document.querySelector('.scan-cam'), stopped: s2.getVideoTracks().every(tr => tr.readyState === 'ended') };
+    /* Доступ к камере запрещён: окно с «Camera blocked» не остаётся после ухода со станции. */
+    tab = 'station'; render(); navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error('no'), { name: 'NotAllowedError' }); };
+    document.querySelector('[data-station-cam]').click(); await new Promise(res => setTimeout(res, 100));
+    const blocked = ((document.querySelector('.scan-cam-read') || {}).textContent || '').startsWith('Camera blocked');
+    tab = 'sales'; render(); r.denied = { blocked, closed: !document.querySelector('.scan-cam') };
     clearInterval(timer); tab = 'station'; render(); return r;
   });
-  eq('📷 станции: штрихкод стекла с камеры уходит в скан, как со сканера; камера ждёт следующий; ✕ выключает камеру; ушли со станции — камера выключилась сама', cam,
-    { got: ['G-0009999'], open: true, note: true, stopped: true, closed: true, left: { opened: true, closed: true, stopped: true } });
+  eq('📷 станции: штрихкод стекла с камеры уходит в скан, как со сканера; камера ждёт следующий; ✕ выключает камеру; ушли со станции — камера выключилась сразу, и при запрещённом доступе окно не осталось', cam,
+    { got: ['G-0009999'], open: true, note: true, stopped: true, closed: true, left: { opened: true, closed: true, stopped: true }, denied: { blocked: true, closed: true } });
   eq('без ошибок страницы на телефоне', t.errs, []);
   await t.c.close();
 

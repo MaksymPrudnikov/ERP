@@ -136,6 +136,9 @@ function renderScreen(){
  document.body.classList.toggle('station-mode',tab==='station');
  /* Раздел — у body: телефону нужен свой вид кнопок раздела (styles/mobile.css). */
  document.body.dataset.tab=tab;
+ /* Ушли со станции — камера скана выключается сразу (erp/production/scan-camera),
+    и тогда, когда доступ к камере запрещён и окно ещё стоит (аудит Qwen 30.11.2026). */
+ if(tab!=='station'&&typeof scanCamClose==='function')scanCamClose();
  /* Офис без входа — только экран «Who is working?» (erp/signin). */
  const gate=typeof signinNeeded==='function'&&signinNeeded();
  document.body.classList.toggle('signin-mode',gate);

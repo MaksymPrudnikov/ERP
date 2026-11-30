@@ -22,7 +22,7 @@ function scanCamCan(){
 function scanCamEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 /* opt: title — надпись сверху, keep — читать подряд (станция), onType — «ввести руками»,
    alive() — экран, открывший камеру, ещё на месте; нет — камера закрывается сама
-   (ушли со станции не крестиком: выход по таймеру, Switch). */
+   (выход по таймеру, Switch). Ушли в другой раздел — закрывает render (erp/nav). */
 function scanCamOpen(onCode,opt){
  scanCamClose();
  const o=opt||{},box=scanCamEl('div','scan-cam'),video=scanCamEl('video','scan-cam-video');
