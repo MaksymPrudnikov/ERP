@@ -206,7 +206,8 @@ function salesListFreeze(k){
 }
 /* Таблицы с ширинами и порядком за заголовок (views/col-widths): Sales и список PS. */
 function salesListCwId(){const s=salesListScope();return s==='sales'?'sales':s==='shippingPS'?'shipments':CW_TABLES[s]?s:'';}
-function salesListNarrowRule(k){return salesListScope()==='sales'&&window.innerWidth<(SALES_LIST_NARROW[k]||0);}
+/* На телефоне колонки не прячутся: строка показывает их, когда её раскроют (views/mobile-list). */
+function salesListNarrowRule(k){return salesListScope()==='sales'&&window.innerWidth<(SALES_LIST_NARROW[k]||0)&&!(typeof mobilePhone==='function'&&mobilePhone());}
 /* Agents: колонки с HST видны только с галочкой With HST. */
 function salesListAutoHidden(k){return salesListNarrowRule(k)&&!salesListLoadPrefs().pinned.includes(k)||typeof comHstHidden==='function'&&comHstHidden(k);}
 
@@ -421,9 +422,14 @@ function salesListBase(){
 function salesListDefaultSort(){const g=typeof SL_GENERIC!=='undefined'&&SL_GENERIC[salesListScope()];if(g)return g.sort||{k:'',dir:'asc'};if(tab==='purchasing'&&typeof purListDefaultSort==='function')return purListDefaultSort();if(tab==='inventory'&&typeof invListDefaultSort==='function')return invListDefaultSort();if(salesListScope()==='shippingPS')return {k:'number',dir:'desc'};const s=salesListScope(),f=s.startsWith('fin')&&typeof finListDefaultSort==='function'?finListDefaultSort():s.startsWith('prod')&&typeof prodListDefaultSort==='function'?prodListDefaultSort():null;return f||(s==='agents'?{k:'toPay',dir:'desc'}:s==='mdSupply'?{k:'product',dir:'asc'}:s==='glassSheets'?{k:'built',dir:'desc'}:{k:'created',dir:'desc'});}
 /* Колонка блока дат над таблицей: её фильтр показан кнопкой, а не чипом. */
 function salesListDateColumn(){if(tab==='purchasing'&&typeof purListDateColumn==='function')return purListDateColumn();if(tab==='inventory'&&typeof invListDateColumn==='function')return invListDateColumn();return salesListScope()==='usersLog'?'when':salesListScope()==='shippingPS'?'date':salesListScope()==='sales'?'created':salesListScope()==='glassSheets'?'built':salesListScope().startsWith('fin')&&typeof finListDateColumn==='function'?finListDateColumn():salesListScope().startsWith('prod')?'due':'';}
+/* Поиск телефона (views/mobile-list): текст в любой видимой колонке. Только в
+   памяти и только на узком экране — на ПК его не видно, и он не фильтрует. */
+const salesListFind={};
+function salesListFindTest(info,q,cols){return cols.some(c=>{let v;try{v=salesListValue(info,c.k);}catch(e){v='';}return v!=null&&String(v).toLowerCase().includes(q);});}
 function salesListRows(infos,skip){
  const p=salesListLoadPrefs(),active=Object.keys(p.filters).filter(k=>salesListColumn(k)&&salesListFilterActive(p.filters[k])&&!(skip||[]).includes(k));
- const rows=infos.filter(info=>active.every(k=>salesListFilterTest(salesListColumn(k),p.filters[k],info)));
+ const q=typeof mobilePhone==='function'&&mobilePhone()?String(salesListFind[salesListScope()]||'').trim().toLowerCase():'',qCols=q?salesListColumns():null;
+ const rows=infos.filter(info=>active.every(k=>salesListFilterTest(salesListColumn(k),p.filters[k],info))&&(!q||salesListFindTest(info,q,qCols)));
  const d=salesListDefaultSort(),s=p.sort||d,col=salesListColumn(s.k)||salesListColumn(d.k),cmp=col?salesListCompare(col,s.dir):()=>0;
  const out=rows.sort((a,b)=>cmp(a,b)||salesListPlainOrder.compare(String(b.o.createdAt||''),String(a.o.createdAt||'')));
  /* Что показано в таблице — для Excel в меню ⚙ (views/sl-excel). */
@@ -513,8 +519,10 @@ function salesListFilterSummary(col,f){
 }
 function salesListFilterChips(){
  const p=salesListLoadPrefs(),dateCol=salesListDateColumn(),keys=Object.keys(p.filters).filter(k=>salesListColumn(k)&&salesListFilterActive(p.filters[k])&&k!==dateCol);
- if(!keys.length)return '';
- return `<div class="sl-chips"><span class="sl-chips-label">Filters</span>${keys.map(k=>`<span class="sl-chip" data-filter-chip="${k}">${esc(salesListFilterSummary(salesListColumn(k),p.filters[k]))}<button type="button" aria-label="Remove filter" ${onAct('click',salesListClearFilter,String(k))}>×</button></span>`).join('')}<button type="button" class="sl-clear" data-clear-filters ${onAct('click',salesListClearAll)}>Clear filters</button></div>`;
+ /* Телефон: над таблицей поиск, сортировка и фильтр (views/mobile-list). */
+ const find=typeof mobileFindHTML==='function'?mobileFindHTML():'';
+ if(!keys.length)return find;
+ return find+`<div class="sl-chips"><span class="sl-chips-label">Filters</span>${keys.map(k=>`<span class="sl-chip" data-filter-chip="${k}">${esc(salesListFilterSummary(salesListColumn(k),p.filters[k]))}<button type="button" aria-label="Remove filter" ${onAct('click',salesListClearFilter,String(k))}>×</button></span>`).join('')}<button type="button" class="sl-clear" data-clear-filters ${onAct('click',salesListClearAll)}>Clear filters</button></div>`;
 }
 
 /* ------------------------------ Экран ---------------------------------- */

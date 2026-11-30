@@ -40,6 +40,7 @@ function listWindowGrow(){
  storageLockButtons();
  /* Прочерки и Freeze — и у дорисованных строк (views/sales-list-controls). */
  if(table&&typeof salesListTableFit==='function')salesListTableFit(table);
+ if(table&&typeof mobileListFit==='function')mobileListFit(table);
  return !!listRest;
 }
 /* Нужен конец таблицы: новая строка заказа внизу. */

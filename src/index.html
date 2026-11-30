@@ -7,13 +7,13 @@
   Правишь код модуля — достаточно F5, пересобирать не нужно. Пересборка нужна
   только при смене состава модулей (build/manifest.json) или правке шапки
   (src/shell.html). Работает и с сервера, и при открытии с диска (file://).
-  Состав: 222 модулей, 28 стиля.
+  Состав: 226 модулей, 29 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qTxc2V7lTUzzzdWRKlFJVvTKisSxjRhGLaH4QYFZdG4=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YYGEROlD3m9BT4ZHw0wZNj9Sw/erkIzhUQmWgO1xMDY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System — modules</title>
 <link rel="stylesheet" href="styles/fonts.css">
 <link rel="stylesheet" href="styles/tokens.css">
@@ -43,6 +43,7 @@
 <link rel="stylesheet" href="styles/inventory.css">
 <link rel="stylesheet" href="styles/busy.css">
 <link rel="stylesheet" href="styles/motion.css">
+<link rel="stylesheet" href="styles/mobile.css">
 </head>
 <body>
 <span class="test-chip" id="testChip" hidden>TEST DATA</span>
@@ -67,8 +68,9 @@
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='bc025f398cbe';
+var ERP_BUILD='8beb5dc1e678';
 </script>
+<script src="vendor/jsqr.js"></script>
 <script src="core/dim.js"></script>
 <script src="core/poly.js"></script>
 <script src="core/sha256.js"></script>
@@ -194,6 +196,7 @@ var ERP_BUILD='bc025f398cbe';
 <script src="erp/views/sales-list-ui.js"></script>
 <script src="erp/views/sales-list-controls.js"></script>
 <script src="erp/views/sl-generic.js"></script>
+<script src="erp/views/mobile-list.js"></script>
 <script src="erp/views/sl-excel.js"></script>
 <script src="erp/views/sales-production.js"></script>
 <script src="erp/views/sl-quick-filter.js"></script>
@@ -201,6 +204,8 @@ var ERP_BUILD='bc025f398cbe';
 <script src="erp/sales/unit-cancel.js"></script>
 <script src="erp/production/glass-batches.js"></script>
 <script src="erp/production/barcode.js"></script>
+<script src="erp/production/scan-decode.js"></script>
+<script src="erp/production/scan-camera.js"></script>
 <script src="erp/production/qr.js"></script>
 <script src="erp/production/stickers.js"></script>
 <script src="erp/production/sticker-layout.js"></script>
