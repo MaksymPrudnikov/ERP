@@ -124,6 +124,9 @@
  #app tr.m-row.m-open>td[data-label]:not([data-m]){display:flex;justify-content:space-between;align-items:baseline;gap:12px;grid-column:2/-1;padding:5px 0 0;font-size:14px;line-height:1.35;text-align:right;white-space:normal;overflow-wrap:anywhere}
  #app tr.m-row.m-open>td[data-label]:not([data-m])::before{content:attr(data-label);flex:none;max-width:45%;color:var(--text-3);text-align:left}
  #app tr.m-row.m-open>td[data-label]:not([data-m]) .sl-glass,#app tr.m-row.m-open>td[data-label]:not([data-m]) .sl-note-text{white-space:normal;max-width:none}
+ /* Поле в раскрытой строке — своей ширины, а не во всю строку (Queue в Shipping → Ready). */
+ #app tr.m-row.m-open>td[data-label]:not([data-m]) :is(input:not([type=checkbox]),select){flex:0 1 auto;width:auto!important;max-width:60%}
+ #app tr.m-row.m-open>td[data-label]:not([data-m]) input[type=number]{width:4.5em!important}
  #app tr.m-row>td.m-acts{display:none}
  #app tr.m-row.m-open>td.m-acts{display:flex;gap:8px;grid-column:2/-1;padding-top:12px}
  #app tr.m-row.m-open>td.m-acts button{min-height:44px;padding:0 18px;border-radius:12px;font-size:15px;font-weight:600}
