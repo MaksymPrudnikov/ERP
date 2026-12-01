@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-G2QqxuywKZBAUJN0w/4+bebuUoL9cq3s0UhMAROnttE=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RDEOj9PMCPC7+fhSWYqpPHtH48hMD0KDgNsHNKUo+zE=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -2677,6 +2677,9 @@ textarea.fm-in{resize:vertical}
 .cut-list tbody tr.off td{color:var(--text-3)}
 .cut-list input[type=number],.cut-list input[data-cut-priority]{width:36px;padding:1px 3px;font-size:11px}
 .cut-list input[data-cut-priority]{text-align:center;max-width:100%;min-width:0;box-sizing:border-box}
+/* Ширины колонок запомнены (cw-fixed) — общее правило тянет поле ячейки на всю колонку, и Pri становился широким
+   овалом (владелец 01.12.2026: «приорити поломалось»). Pri остаётся маленьким полем на две цифры. */
+table.cw-fixed.cut-list>tbody>tr>td>input[data-cut-priority]{width:36px!important}
 /* Узкая колонка: поле Pri сжимается вместе с ней, не вылезает (владелец, 18.11.2026). */
 .cut-list td{overflow:hidden}
 .cut-list .pill{font-size:10px;padding:1px 6px}
@@ -4918,7 +4921,7 @@ html[data-motion="out"]::view-transition-new(erp-main){animation-name:sheet-fron
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='efb7a236f597';
+var ERP_BUILD='6f9b9c2dec52';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -22683,13 +22686,14 @@ function normalizeSimpleMaterial(p,type){p=p&&typeof p==='object'?p:{};
    двери»): строки «что · значение · единица». У двери — Width, Height,
    Thickness; у расходки — например Volume 1 L. Из названия не выводятся;
    старым карточкам размеров не придумываем. */
-const STOCK_MEASURE_PRESET={door:[['Width','in'],['Height','in'],['Thickness','mm']]};
+const STOCK_MEASURE_PRESET={door:[['Width','in'],['Height','in'],['Thickness','mm'],['Weight','kg']]};
 function stockMeasuresClean(a){
  return (Array.isArray(a)?a:[]).filter(m=>m&&typeof m==='object').map(m=>({name:mdString(m.name).slice(0,40),value:mdNonNeg(m.value),unit:mdString(m.unit).slice(0,12)})).filter(m=>m.name||m.value!=null);
 }
-/* «24 × 72″ · 10 mm», «1 L»: ширина × высота — вместе, остальное — по строке. */
+/* «24 × 72″ · 10 mm», «1 L»: ширина × высота — вместе, остальное — по строке.
+   Weight — вес штуки для веса заказа (sales/line-metrics), в имя не идёт. */
 function stockMeasureText(x){
- const ms=(x&&x.measures||[]).filter(m=>m.value!=null),find=n=>ms.find(m=>m.name.toLowerCase()===n);
+ const ms=(x&&x.measures||[]).filter(m=>m.value!=null&&String(m.name||'').trim().toLowerCase()!=='weight'),find=n=>ms.find(m=>m.name.toLowerCase()===n);
  const w=find('width'),h=find('height'),unit=u=>u==='in'?'″':u?' '+u:'';
  const out=[];
  if(w&&h)out.push(w.value+' × '+h.value+(w.unit===h.unit?unit(w.unit):unit(h.unit)));
@@ -31646,11 +31650,20 @@ function salesExcelSetMakeup(id){soExcelMakeupId=(soDraft&&salesMakeupById(soDra
 function salesExcelSetSet(id){soExcelSetId=salesExcelSetById(id)?id:'';salesExcelRenderGrid();}
 function salesExcelSetUnit(unit){soExcelMm=unit==='mm';render();}
 /* Миллиметры → шестнадцатые дюйма: целое или дробное число (точка или запятая),
-   пробелы-разделители тысяч допускаются. */
+   пробелы-разделители тысяч допускаются. Запятая или точка перед ровно тремя
+   цифрами — тоже разделитель тысяч: клиент прислал «1,042» = 1042 мм, а ERP
+   читал 1.042 мм и клал стекло 1/16″ (владелец 01.12.2026). Стекла в 1 мм не
+   бывает, поэтому «1.042» в мм — тоже 1042. Дробь — «915,5», «1,042.5». */
+function salesExcelMm(v){
+ let t=String(v||'').replace(/\s/g,'');
+ if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t))t=t.replace(/,/g,'');
+ else if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t))t=t.replace(/\./g,'').replace(',','.');
+ else t=t.replace(',','.');
+ return /^\d+(\.\d+)?$/.test(t)?+t:null;
+}
 function salesExcelMmTo16(v){
- const t=String(v||'').replace(/\s/g,'').replace(',','.');
- if(!/^\d+(\.\d+)?$/.test(t))return null;
- const n=Math.round(+t/25.4*16);return n>0?n:null;
+ const mm=salesExcelMm(v);if(mm==null)return null;
+ const n=Math.round(mm/25.4*16);return n>0?n:null;
 }
 function salesExcelToggleMu(){soExcelShowMu=!soExcelShowMu;if(!soExcelShowMu)soExcelRows.forEach(function(r){r.mu='';});render();}
 function salesExcelToggleSet(){soExcelShowSet=!soExcelShowSet;if(!soExcelShowSet)soExcelRows.forEach(function(r){r.set='';});render();}
@@ -31731,7 +31744,10 @@ function salesExcelParseBlock(text){
  const lines=String(text==null?'':text).replace(/\r\n?/g,'\n').split('\n').filter(function(l){return l.trim().length;});
  if(!lines.length)return null;
  const joined=lines.join('\n');
- const sep=joined.indexOf('\t')>=0?'\t':joined.indexOf(';')>=0?';':joined.indexOf(',')>=0?',':'';
+ /* Запятая делит колонки, только если она не разделитель тысяч: «4 1,042 2,512 CW102»
+    из письма — это пробелы, а не четыре колонки через запятую. */
+ const comma=joined.replace(/(\d),(?=\d{3}(?!\d))/g,'$1').indexOf(',')>=0;
+ const sep=joined.indexOf('\t')>=0?'\t':joined.indexOf(';')>=0?';':comma?',':'';
  const rows=lines.map(function(l){return salesExcelSplitLine(l,sep);});
  let cols=0;rows.forEach(function(r){if(r.length>cols)cols=r.length;});
  /* Пустые крайние колонки (выделили в Excel лишний столбец) убираем: иначе при
@@ -34445,7 +34461,7 @@ function salesWeightRate(key,order){
    where — где внести, part — слово для клиента («Interlayer weight not
    included»). key — один пробел на весь заказ, сколько бы строк его ни имели. */
 function salesWeightGap(key,what,where,part,go){return {key,what,where,part,go:go||null};}
-const SALES_WEIGHT_WHERE={glass:'Data → Setup → Weights',card:'Data → Materials → Glass',film:'Data → Materials → Lamination',spacer:'Data → Materials → IGU assembly → Spacers',gas:'Data → Materials → IGU assembly → Gas',recipe:'Data → Materials → IGU assembly → Surround recipes',norm:'Order line → Weight → Edit weight norms',extra:'Order line → Weight → Additional components',line:'Order Lines',shape:'Shape of the line'};
+const SALES_WEIGHT_WHERE={glass:'Data → Setup → Weights',card:'Data → Materials → Glass',film:'Data → Materials → Lamination',spacer:'Data → Materials → IGU assembly → Spacers',gas:'Data → Materials → IGU assembly → Gas',recipe:'Data → Materials → IGU assembly → Surround recipes',norm:'Order line → Weight → Edit weight norms',extra:'Order line → Weight → Additional components',line:'Order Lines',shape:'Shape of the line',item:'Data → Materials → Stock items → Measurements'};
 /* Геометрия лайтов для веса: площадь ft², периметр м и отпечаток контура
    (одинаковые лайты — рамка по любому). Записывается в строку при Save
    (line.measure.lites, sales/line-measure) — владелец, 30.10.2026: «если
@@ -34534,10 +34550,21 @@ function salesLineWeightLive(line,order,productionPlan){
    пробелы с номерами строк. kg — null, только если посчитать нечего; complete —
    все нормы есть; estimated — где-то номинальная толщина вместо фактической.
    Qty — заказанное (отгрузки, сканы и Recut вес заказа не меняют). */
+/* Вес позиции заказа (дверь и т. п., Stock item): строка Measurements «Weight»
+   карточки, kg или lb — вес одной штуки (владелец 01.12.2026: «вес не известный,
+   могу ли я настроить вес этого айтема?» — вписанный вес уходил только в имя).
+   Нет строки — вес неизвестен. Плёнка, герметик и другие материалы, проданные
+   строкой, своего веса штуки не имеют — в вес заказа они не входят, как раньше. */
+function salesExtraItemKg(x){
+ const row=salesExtraItemRow(x.table,x.itemId),m=row&&(row.measures||[]).find(m=>m&&String(m.name||'').trim().toLowerCase()==='weight'&&m.value!=null);
+ const u=m?String(m.unit||'').trim().toLowerCase():'';
+ return u==='kg'?+m.value:u==='lb'?+m.value*0.45359237:null;
+}
 function salesOrderWeight(order){
  order=salesOrderArg(order);
  if(!order)return {kg:null,complete:false,estimated:false,partial:false,gaps:[]};
- const lines=order&&order.lines||[],gaps=new Map();let kg=0,counted=0,estimated=false,complete=lines.length>0;
+ const lines=order&&order.lines||[],items=(order.extraItems||[]).filter(x=>x&&x.table==='stockItem'),gaps=new Map();
+ let kg=0,counted=0,estimated=false,complete=lines.length+items.length>0;
  lines.forEach((l,i)=>{
   const w=salesLineWeight(l,order);
   if(w.complete||w.knownKg>0){kg+=w.knownKg*salesPositiveInt(l.qty,1);counted++;}
@@ -34545,6 +34572,13 @@ function salesOrderWeight(order){
   if(w.complete)return;
   complete=false;
   (w.gaps.length?w.gaps:[salesWeightGap('unknown','Weight data',SALES_WEIGHT_WHERE.norm,'components')]).forEach(g=>{let x=gaps.get(g.key);if(!x){x=Object.assign({},g,{lines:[]});gaps.set(g.key,x);}x.lines.push(i+1);});
+ });
+ items.forEach(x=>{
+  const one=salesExtraItemKg(x);
+  if(one!=null){kg+=one*salesPositiveInt(x.qty,1);counted++;return;}
+  complete=false;
+  const name=salesExtraItemName(x),key='item:'+x.itemId;
+  if(!gaps.has(key))gaps.set(key,Object.assign(salesWeightGap(key,name+' weight',SALES_WEIGHT_WHERE.item,name,{t:'stockItem',id:x.itemId}),{lines:[]}));
  });
  return {kg:counted?kg:null,complete:complete,estimated:estimated,partial:!complete&&counted>0,gaps:[...gaps.values()]};
 }
@@ -36737,20 +36771,23 @@ function docBuildModel(kind,order,opts){
 
  if(kind==='workOrder'&&opts.route&&opts.scanStatus)model.scan=docScanIndex(order);
  (order.lines||[]).forEach((l,i)=>model.items.push(sale?docSaleItem(model,l,i,order):docShopItem(model,l,i,order)));
+ /* Заказ без стекла (клиент купил только дверь) — позиции не «дополнительные»,
+    а просто Items (владелец 01.12.2026). */
+ const extraTitle=(order.lines||[]).length?'Additional items':'Items';
  if(opts.extraItems&&(order.extraItems||[]).length){
   const priced=sale&&mode!=='none';
-  model.extra={title:sale?'Additional items':'From stock',rows:order.extraItems.map(x=>{const total=salesExtraItemLineTotal(x,order),unit=salesExtraItemUnitPrice(x,order);
+  model.extra={title:sale?extraTitle:'From stock',rows:order.extraItems.map(x=>{const total=salesExtraItemLineTotal(x,order),unit=salesExtraItemUnitPrice(x,order);
    return {name:salesExtraItemName(x),qty:'Qty '+salesPositiveInt(x.qty,1),rate:priced&&unit!=null?docMoney(unit):'',amount:priced?(total==null?'Rate required':docMoney(total)):''};})};
  }
  /* Поправки руками — строками, как товар (normalizeSalesAdjustments). */
  if(sale&&(order.adjustments||[]).length){
   const rows=order.adjustments.map(a=>({name:a.label||'Adjustment',qty:'',rate:'',amount:mode==='none'?'':(a.amount<0?'−':'')+docMoney(Math.abs(a.amount))}));
-  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:'Additional items',rows};
+  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:extraTitle,rows};
  }
  /* Отменённые юниты: работа, за которую платит клиент (erp/sales/unit-cancel). */
  if(sale&&(order.cancellations||[]).length){
   const rows=order.cancellations.map(c=>{const v=unitChargeOf(c);return {name:'Cancelled '+shippingCount(c.units.length,'unit')+' · line '+((order.lines||[]).findIndex(l=>l.id===c.lineId)+1)+' · work done',qty:'',rate:'',amount:mode==='none'?'':v==null?'Rate required':docMoney(v)};});
-  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:'Additional items',rows};
+  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:extraTitle,rows};
  }
 
  if(sale){
@@ -36845,6 +36882,9 @@ function docBuildModel(kind,order,opts){
     учтено, строкой под блоком: на бумаге без наведения. */
  let units=0,area=0;
  (order.lines||[]).forEach(l=>{const q=salesPositiveInt(l.qty,1),a=salesLineAreas(l,order);units+=q;if(a.valid)area+=a.actual*q;});
+ /* Quantity на бланке — штуки заказа: юниты стекла и штуки позиций (одна дверь —
+    1, а не 0). Area — только у заказа со стеклом (владелец 01.12.2026). */
+ const pieces=units+(order.extraItems||[]).reduce((n,x)=>n+salesPositiveInt(x.qty,1),0),glassArea=(order.lines||[]).length>0;
  const w=salesOrderWeight(order),weightText=w.kg==null?'Weight unavailable':(w.estimated||!w.complete?'≈ ':'')+docNum(w.kg,w.kg<10?2:0)+' kg';
  if(opts.orderSummary){
   const miss=salesWeightMissingText(w);
@@ -36858,7 +36898,7 @@ function docBuildModel(kind,order,opts){
      красным, под строкой полоса «Paid … · % / Left …». */
   const left=salesMoney(st.grand-pd),paidTone=pd>0&&st.complete;
   model.strip=[{label:'Total '+order.currency,value:cash(st.grand)}].concat(pd>0?[{label:'Paid',value:docMoney(pd),tone:'paid',labelTone:true}]:[],
-   [{label:'Balance due',value:cash(left),tone:paidTone?left>0?'due':'paid':''},{label:'Quantity',value:String(units)},{label:'Weight',value:w.kg==null?'—':docWeightText(w.kg,opts,w.estimated||!w.complete)},{label:'Area',value:docNum(area,0)+' ft²'}]);
+   [{label:'Balance due',value:cash(left),tone:paidTone?left>0?'due':'paid':''},{label:'Quantity',value:String(pieces)},{label:'Weight',value:w.kg==null?'—':docWeightText(w.kg,opts,w.estimated||!w.complete)}],glassArea?[{label:'Area',value:docNum(area,0)+' ft²'}]:[]);
   if(paidTone&&st.grand>0)model.stripPaid={paid:Math.min(pd,st.grand),left:Math.max(0,left)};
  }
  model.footerRight=[company.legalName,docName+' '+number].filter(Boolean).join(' · ');
@@ -54718,8 +54758,12 @@ function cutGroupCutQuality(g){
  g.sheets.forEach(s=>{const c=cutSheetCuts(s,s.size||g.sheet,cutGroupParams(g,s.size||g.sheet),s.flip);if(!c.ok)bad++;breaks+=c.breaks;});
  return {bad,breaks};
 }
-/* Цель: все детали и режущаяся схема → минимум листов → минимум отхода →
-   минимум надломов. Срочность и компактность разрешают оставшееся равенство. */
+/* Цель: все детали и режущаяся схема → минимум ft² листов → минимум листов →
+   минимум надломов. Срочность и компактность разрешают оставшееся равенство.
+   ft² раньше числа листов (владелец 01.12.2026): «минимум фт2 более важно чем
+   количество листов… меньше сквер фит лучше» — разные размеры листов для того
+   и есть, чтобы выбрать лучшие и меньше отхода и стока. При одном размере
+   листа ft² и число листов — одно и то же; разница только у смеси размеров. */
 /* Срочность: срочное стекло (приоритет выше 5) на позднем листе — штраф.
    Срочность идёт после ft² и числа листов: «максимально дать приоритизацию к
    первым листам, но основной задачей является оптимизация под низший
@@ -54728,7 +54772,7 @@ function cutGroupCutQuality(g){
    недобор собран на одном листе, а не размазан по нескольким. «Ни в коем
    случае не размазывай по листам стёкла — раскрой должен быть супер
    компактный на весь батч» (владелец, 20 сентября 2026). Процент по батчу
-   от этого не меняется (он зависит только от числа листов), но самый пустой
+   от этого не меняется (он зависит только от ft² листов), но самый пустой
    лист можно не резать, а перенести в следующий батч. */
 function cutScore(g,prio,quality){
  quality=quality||cutGroupCutQuality(g);
@@ -54736,7 +54780,7 @@ function cutScore(g,prio,quality){
  const offcut=g.sheets.reduce((a,s)=>a+((s.offcuts||[])[0]?cutArea(s.offcuts[0].w,s.offcuts[0].h):0),0);
  const late=prio?g.sheets.reduce((a,s,i)=>a+s.pieces.reduce((b,p)=>b+cutPrioWeight(prio.get(p.piece))*i,0),0):0;
  const fills=g.sheets.filter(s=>!s.locked).map(s=>{const z=s.size||g.sheet;return s.pieces.reduce((a,p)=>a+p.w*p.h,0)/(z.w*z.h);});
- return [(g.unplaced||[]).length,quality.bad,g.sheets.length,area,late,-offcut,quality.breaks,fills.length?Math.min(...fills):0];
+ return [(g.unplaced||[]).length,quality.bad,area,g.sheets.length,late,-offcut,quality.breaks,fills.length?Math.min(...fills):0];
 }
 function cutScoreLess(a,b){for(let i=0;i<a.length;i++){if(a[i]<b[i]-1e-9)return true;if(a[i]>b[i]+1e-9)return false;}return false;}
 /* ------------------------------ Остатки в сток ------------------------------
@@ -60932,13 +60976,17 @@ function cutUiReset(number){
    Data → Cutting). Из блока «No sheet size» — сразу Build; из таблицы
    SHEETS — в параметры сброшенного раскроя. */
 /* Свой размер листа — только этого батча и этого стекла (cutAddBatchSize);
-   у «No sheet size» — каждому стеклу батча без размера. */
+   у «No sheet size» — каждому стеклу батча без размера. В Cut preview — так
+   же, но размер живёт только в окне прикидки: базового размера на все стёкла
+   у владельца нет (01.12.2026), листы — из поставки, склада и разовые. */
 function cutUiAddSize(number,wId,hId,build,glass){
  const w=document.getElementById(wId),h=document.getElementById(hId);
- const plan=cutPlanFor(number),built=plan&&!plan.reset;
- if(build&&built&&!confirm('Reset the optimization and build again?'+cutResetWarn(number)))return;
- if(build&&built)cutPlanReset(number);
- const b=glassBatchFind(number),list=glass?[glass]:b?cutNeedList(b,cutPlanFor(number)):[];
+ const plan=cutPlanFor(number),built=plan&&!plan.reset,est=cutEstIs(number);
+ if(build&&built&&!est&&!confirm('Reset the optimization and build again?'+cutResetWarn(number)))return;
+ /* Cut preview ничего не хранит: свой размер в собранной прикидке сбрасывает
+    её сам, без вопроса — дальше галочки и Build (владелец 01.12.2026). */
+ if(built&&(build||est))cutPlanReset(number);
+ const b=est?{number,estimate:true}:glassBatchFind(number),list=glass?[glass]:b?cutNeedList(b,cutPlanFor(number)):[];
  let r={error:'No glass without a sheet size.'};
  for(const g of list){r=cutAddBatchSize(number,g,w?w.value:'',h?h.value:'');if(r.error)break;}
  if(r.error){cutNotice=r.error;render();return;}
@@ -60954,7 +61002,6 @@ function cutNeedList(b,plan,pieces){
 function cutNeedSizes(b,plan,pieces){
  const need=cutNeedList(b,plan,pieces);
  if(!need.length)return '';
- if(b.estimate)return `<div class="cut-need" data-cut-need><span><b>No sheet size</b> · ${esc(need.join(', '))}</span><span class="mut">Add one in Master Data → Cutting</span></div>`;
  return `<div class="cut-need" data-cut-need><span><b>No sheet size</b> · ${esc(need.join(', '))}</span>
   <input type="text" id="cutNeedW" placeholder="length" aria-label="Sheet length, in"> × <input type="text" id="cutNeedH" placeholder="width" aria-label="Sheet width, in">
   <button type="button" class="pri" data-cut-need-add ${onAct('click',cutUiAddSize,String(b.number??''),'cutNeedW','cutNeedH',true)}>Add and build</button></div>`;
@@ -60984,12 +61031,25 @@ function cutUiPick(pieceId,e){
  cutUi.sel=cutUi.sel===pieceId?'':pieceId;
  const at=cutUi.sel&&cutFind(cutPlanFor(cutUi.batch)||{groups:[]},cutUi.sel);
  if(at){cutUi.glass=at.group.glass;cutUi.sheet=at.sheet.no;}
- render();
+ const x=cutUiStripAt();render();
  const next=document.querySelector('.cut-side-scroll');if(next&&scroll!=null)next.scrollTop=scroll;
- if(at)cutUiStripShow();
+ if(at)cutUiStripShow(x);
 }
-function cutUiSheet(glass,no){cutUi.glass=glass;cutUi.sheet=+no;cutRepackNotice='';render();cutUiStripShow();}
-function cutUiStripShow(){const el=document.querySelector('[data-cut-strip] .on');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest',inline:'nearest'});}
+function cutUiSheet(glass,no){cutUi.glass=glass;cutUi.sheet=+no;cutRepackNotice='';const x=cutUiStripAt();render();cutUiStripShow(x);}
+/* Лента листов после перерисовки стоит, где стояла: render() пересоздаёт её с
+   нуля, и раньше выбранный лист уезжал к правому краю (владелец 01.12.2026:
+   «не должен скакать, выбрал и выбрал»). Двигается, только если выбранный
+   лист за краем ленты (стрелки, первый/последний), и только сама лента —
+   страница на месте. Раскрыть или свернуть группу — лента не двигается
+   совсем (stay). */
+function cutUiStripAt(){const st=document.querySelector('[data-cut-strip]');return st?st.scrollLeft:null;}
+function cutUiStripShow(x,stay){
+ const st=document.querySelector('[data-cut-strip]');if(!st)return;
+ if(x!=null)st.scrollLeft=x;
+ const on=!stay&&st.querySelector('.on');if(!on)return;
+ const a=st.getBoundingClientRect(),b=on.getBoundingClientRect();
+ if(b.left<a.left)st.scrollLeft-=a.left-b.left;else if(b.right>a.right)st.scrollLeft+=b.right-a.right;
+}
 function cutUiStep(glass,delta){
  const plan=cutPlanFor(cutUi.batch),g=plan&&plan.groups.find(x=>x.glass===glass);if(!g)return;
  const i=g.sheets.findIndex(x=>x.no===cutUi.sheet),next=g.sheets[Math.min(g.sheets.length-1,Math.max(0,i+delta))];
@@ -61001,19 +61061,19 @@ function cutUiEdge(glass,last){
 }
 function cutUiRange(glass,first,last){
  const key=glass+'|'+first+'-'+last,open=cutUi.expanded||{};
- open[key]=!open[key];cutUi.expanded=open;render();cutUiStripShow();
+ open[key]=!open[key];cutUi.expanded=open;const x=cutUiStripAt();render();cutUiStripShow(x,true);
 }
 function cutUiSizeGroup(glass){
  const plan=cutPlanFor(cutUi.batch),g=plan&&plan.groups.find(x=>x.glass===glass),selected=g&&g.sheets.find(s=>s.no===cutUi.sheet);
  const r=cutSheetSizeGroup(cutUi.batch,glass);cutNotice=r.error||'';
  if(r.ok&&selected)cutUi.sheet=selected.no;
- render();cutUiStripShow();
+ const x=cutUiStripAt();render();cutUiStripShow(x);
 }
 function cutUiSizeMove(glass,key,direction){
  const plan=cutPlanFor(cutUi.batch),g=plan&&plan.groups.find(x=>x.glass===glass),selected=g&&g.sheets.find(s=>s.no===cutUi.sheet);
  const r=cutSheetSizeMove(cutUi.batch,glass,key,direction);cutNotice=r.error||'';
  if(r.ok&&selected)cutUi.sheet=selected.no;
- render();cutUiStripShow();
+ const x=cutUiStripAt();render();cutUiStripShow(x);
 }
 function cutUiRun(fn){const r=fn();cutNotice=r&&r.error||'';cutInfo=null;render();}
 /* Лист не режем — стёкла в новый батч. Решает человек, поэтому спрашиваем. */
@@ -62051,11 +62111,11 @@ function viewCutLayout(b){
   const qty=x.stock?'<span class="mut">1</span>':`<input type="number" min="0" step="1" data-cut-qty value="${row&&row.limit?row.limit:''}" placeholder="all" ${dis} aria-label="Sheets available ${esc(key)}" ${onAct('change',cutUiStock,String(group.glass??''),String(key??''),'limit',EL_VALUE)}>`;
   const acts=x.stock?'':x.base?`<button type="button" class="gb-link dl" data-cut-same-remove="${esc(key)}" ${lock?'disabled':''} aria-label="Remove ${esc(key)}" ${onAct('click',cutUiSameSizeRemove,String(group.glass??''),String(key??''))}>×</button>`
    :`<button type="button" class="gb-link" data-cut-same="${esc(key)}" ${lock?'disabled':''} ${onAct('click',cutUiSameSize,String(group.glass??''),String(key??''))}>+ same size</button>`
-    +(x.own&&!used&&!cutBusy&&!est?`<button type="button" class="gb-link dl" data-cut-batch-size-drop="${esc(key)}" ${dis} aria-label="Remove ${esc(key)}" ${onAct('click',cutUiBatchSizeDrop,String(group.glass??''),String(key??''))}>×</button>`
+    +(x.own&&!used&&!cutBusy&&!(est&&built)?`<button type="button" class="gb-link dl" data-cut-batch-size-drop="${esc(key)}" ${dis} aria-label="Remove ${esc(key)}" ${onAct('click',cutUiBatchSizeDrop,String(group.glass??''),String(key??''))}>×</button>`
      :x.shop&&!used&&!lock&&!est?`<button type="button" class="gb-link dl" data-cut-size-drop="${esc(key)}" ${dis} aria-label="Delete ${esc(key)} everywhere" ${onAct('click',cutUiSizeDrop,String(key??''))}>×</button>`:'');
   return `<tr class="cut-stock-row${on?'':' off'}" data-cut-stock="${esc(key)}">
    <td><input type="checkbox" data-cut-use aria-label="Use ${esc(key)}" ${on?'checked':''} ${dis} ${onAct('change',cutUiStockUse,String(group.glass??''),String(key??''),EL_CHECKED)}></td>
-   <td class="cut-size-name">${x.stock?`<span class="pill ok">${esc(x.id)}</span> `:''}<b>${esc(frac16(x.w))} × ${esc(frac16(x.h))}</b>${x.base?' <span class="mut">· '+esc(key.split('#')[1])+'</span>':''}${x.own?' <span class="pill info">this batch</span>':''}${laid}</td>
+   <td class="cut-size-name">${x.stock?`<span class="pill ok">${esc(x.id)}</span> `:''}<b>${esc(frac16(x.w))} × ${esc(frac16(x.h))}</b>${x.base?' <span class="mut">· '+esc(key.split('#')[1])+'</span>':''}${x.own?' <span class="pill info">'+(est?'this preview':'this batch')+'</span>':''}${laid}</td>
    <td class="cut-size-instock" data-cut-instock="${esc(key)}">${inv}</td>
    <td>${qty}</td>
    <td><input type="text" data-cut-inset value="${inset?esc(frac16(inset)):''}" placeholder="0" ${dis} aria-label="Offset ${esc(key)}" ${onAct('change',cutUiStock,String(group.glass??''),String(key??''),'inset',EL_VALUE)}></td>
@@ -62090,7 +62150,7 @@ function viewCutLayout(b){
   <h4 class="cut-params-head">Sheets · ${esc(glassCodeLabel(group.glass))}</h4>
   <div class="cut-stock-wrap"><table class="cut-stock"><thead><tr><th></th><th>Sheet, in</th><th>In stock</th><th>Qty</th><th>Offset</th><th>Trim X</th><th>Trim Y</th><th>Border X</th><th>Border Y</th><th>Min dist</th><th>This batch</th><th></th></tr></thead><tbody>
 ${stockRows}
-   ${cutBusy||est||built&&!homeless.length?'':`<tr class="cut-stock-add"><td></td><td colspan="11"><input type="text" id="cutRunSizeW" placeholder="length" aria-label="Sheet length, in"> × <input type="text" id="cutRunSizeH" placeholder="width" aria-label="Sheet width, in">
+   ${cutBusy||built&&!est&&!homeless.length?'':`<tr class="cut-stock-add"><td></td><td colspan="11"><input type="text" id="cutRunSizeW" placeholder="length" aria-label="Sheet length, in"> × <input type="text" id="cutRunSizeH" placeholder="width" aria-label="Sheet width, in">
     <button type="button" class="gb-link" data-cut-size-new ${onAct('click',cutUiAddSize,String(b.number??''),'cutRunSizeW','cutRunSizeH',false,String(group.glass??''))}>+ Add sheet size</button></td></tr>`}
 ${pickedRows}
 </tbody></table></div>${rackBlock}
