@@ -73,7 +73,9 @@
   (владелец, 26.10.2026).
 - **Stock items** — двери, комплекты, расходка: **Kind** (door, kit, consumable и свои), вкладки General ·
   Measurements · Stock · Prices. Measurements — строки «что · значение · единица»; у новой двери сами появляются Width,
-  Height, Thickness; **Name from measurements** подставляет имя по нажатию. Код вписывают руками.
+  Height, Thickness, Weight; **Name from measurements** подставляет имя по нажатию. Код вписывают руками.
+  - **Weight** (kg или lb) — вес одной штуки (владелец, 01.12.2026): входит в вес заказа, на бланки и в колонку Weight
+    Sales; в имя не идёт. Нет Weight — вес заказа неполный: «≈» на бумаге, «… weight not included» и Open к карточке.
   - Замеры — описание позиции: их видно в Inventory → Stock items (колонка Measurements) и в списке Data; на цену и
     остаток они не влияют. Пример: дверь 30 × 80″ · 10 mm — Kind Door, Width 30 in, Height 80 in, Thickness 10 mm,
     Name from measurements → «Door 30 × 80″ · 10 mm».

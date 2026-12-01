@@ -126,7 +126,7 @@ module.exports=async function({page,eq}){
   return {a,draft,saved,number:o.businessNumber!==salesRecord(src).businessNumber,contact:o.customerContactId===c.contacts[1].id,shipped:shippingForOrder(id).length,src:JSON.stringify(salesRecord(src))===srcBefore,items:o.extraItems.length};
  }),{a:['8/0/8','10/1/9'],draft:['8/0/8','10/1/9'],saved:['8/2/6','10/1/9'],number:true,contact:true,shipped:0,src:true,items:1});
 
- eq('Карточка: вид Door даёт Width / Height / Thickness, измерения и вид сохраняются; Name from measurements — по кнопке; другой вид — свои строки',await run(async()=>{
+ eq('Карточка: вид Door даёт Width / Height / Thickness / Weight, измерения и вид сохраняются; Name from measurements — по кнопке; другой вид — свои строки',await run(async()=>{
   await siReset();tab='masterdata';mdCatalogGo('stockItem');mdCatNew();
   const tabs=[...document.querySelectorAll('[data-md-card] [data-md-tab]')].map(b=>b.textContent.trim());
   document.querySelector('[data-md-kind="door"]').click();const preset=[...document.querySelectorAll('[data-md-measure] [data-k="name"]')].map(i=>i.value);
@@ -138,7 +138,7 @@ module.exports=async function({page,eq}){
   document.getElementById('md_catName').value='Glass cleaner';mdCatSave();const y=DB.stockItem.find(r=>r.name==='Glass cleaner');
   mdCatEditRow(x.id);const reopened=[...document.querySelectorAll('[data-md-measure] [data-k="value"]')].map(i=>i.value).join();const stockTab=!!document.querySelector('[data-md-stock-tab]');mdCatEdit=null;mdCatDraft=null;render();
   return {tabs,preset,name,kind:x.subcategory,measures:stockMeasureText(x),other:[y.subcategory,stockMeasureText(y)],reopened,stockTab,old:stockMeasureText(normalizeSimpleMaterial({name:'Old door 24x72',subcategory:'door'},'stock'))};
- }),{tabs:['General','Measurements','Stock','Prices'],preset:['Width','Height','Thickness'],name:'Door 30 × 80″ · 10 mm',kind:'door',measures:'30 × 80″ · 10 mm',other:['cleaner','1 L'],reopened:'30,80,10',stockTab:true,old:''});
+ }),{tabs:['General','Measurements','Stock','Prices'],preset:['Width','Height','Thickness','Weight'],name:'Door 30 × 80″ · 10 mm',kind:'door',measures:'30 × 80″ · 10 mm',other:['cleaner','1 L'],reopened:'30,80,10,',stockTab:true,old:''});
 
  eq('Inventory → Stock items: плитки, Count / + / − прямо в строке с причиной, «сегодня» под таблицей, журнал позиции',await run(async()=>{
   await siReset();siReceive('STK-SD24',5);tab='inventory';invGo('stock');

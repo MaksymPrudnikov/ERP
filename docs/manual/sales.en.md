@@ -136,6 +136,24 @@ sheet.
   inches to 1/16″ with the same formula as in Excel, `=ROUND(mm/25.4*16,0)`. The Result column shows what came
   out: "mm 762 → 30 · 2045 → 80 1/2". A fraction like "30 1/2" in mm is a row error. The choice holds while the
   order is open; a new order starts in inches again.
+- Thousands separator in mm: "1,042" and "1.042" are 1042 mm (no glass is 1 mm); a fraction is "915,5" or "1,042.5"
+  (owner, 01.12.2026: a customer sent mm with commas and the glass came in at 1/16″). Text from an email with spaces
+  ("4 1,042 2,512 CW102") is not split into columns at the commas.
+
+## Cut preview
+
+Tick orders and quotes in the Sales list and press ✂ (or right-click → Cut preview). The window lays them out with the
+same engine as a batch and **saves nothing**: close it and the preview is gone.
+
+- **Sheets** come from the glass supply (Data → Glass → Supply points), from stock (as many as are free) and the shop
+  sizes (Data → Cutting, added to every glass).
+- **A one-off size** — the row under the sizes: length × width, **+ Add sheet size**, marked **this preview**, × removes
+  it. It lives only in this window — not in a batch, not in Data. A built preview resets by itself.
+- **No sheet size** — the glass has no size at all: type one and press **Add and build**.
+- **A mix of sizes for a quote** (owner, 01.12.2026): the supplier says which sheets they have — type 2–3 sizes, keep
+  them ticked and **Build**. The layout mixes them to use the **fewest ft²** (fewer ft² beats fewer sheets), and the
+  **This batch** column shows for each size: sheets · % used · % waste. Price the quote from these rows. One size
+  alone: **Reset**, tick only it, **Build**.
 
 ## Shape from DXF: drawing and stamp
 

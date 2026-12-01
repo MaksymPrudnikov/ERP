@@ -201,13 +201,17 @@ function cutUiReset(number){
    Data → Cutting). Из блока «No sheet size» — сразу Build; из таблицы
    SHEETS — в параметры сброшенного раскроя. */
 /* Свой размер листа — только этого батча и этого стекла (cutAddBatchSize);
-   у «No sheet size» — каждому стеклу батча без размера. */
+   у «No sheet size» — каждому стеклу батча без размера. В Cut preview — так
+   же, но размер живёт только в окне прикидки: базового размера на все стёкла
+   у владельца нет (01.12.2026), листы — из поставки, склада и разовые. */
 function cutUiAddSize(number,wId,hId,build,glass){
  const w=document.getElementById(wId),h=document.getElementById(hId);
- const plan=cutPlanFor(number),built=plan&&!plan.reset;
- if(build&&built&&!confirm('Reset the optimization and build again?'+cutResetWarn(number)))return;
- if(build&&built)cutPlanReset(number);
- const b=glassBatchFind(number),list=glass?[glass]:b?cutNeedList(b,cutPlanFor(number)):[];
+ const plan=cutPlanFor(number),built=plan&&!plan.reset,est=cutEstIs(number);
+ if(build&&built&&!est&&!confirm('Reset the optimization and build again?'+cutResetWarn(number)))return;
+ /* Cut preview ничего не хранит: свой размер в собранной прикидке сбрасывает
+    её сам, без вопроса — дальше галочки и Build (владелец 01.12.2026). */
+ if(built&&(build||est))cutPlanReset(number);
+ const b=est?{number,estimate:true}:glassBatchFind(number),list=glass?[glass]:b?cutNeedList(b,cutPlanFor(number)):[];
  let r={error:'No glass without a sheet size.'};
  for(const g of list){r=cutAddBatchSize(number,g,w?w.value:'',h?h.value:'');if(r.error)break;}
  if(r.error){cutNotice=r.error;render();return;}
@@ -223,7 +227,6 @@ function cutNeedList(b,plan,pieces){
 function cutNeedSizes(b,plan,pieces){
  const need=cutNeedList(b,plan,pieces);
  if(!need.length)return '';
- if(b.estimate)return `<div class="cut-need" data-cut-need><span><b>No sheet size</b> · ${esc(need.join(', '))}</span><span class="mut">Add one in Master Data → Cutting</span></div>`;
  return `<div class="cut-need" data-cut-need><span><b>No sheet size</b> · ${esc(need.join(', '))}</span>
   <input type="text" id="cutNeedW" placeholder="length" aria-label="Sheet length, in"> × <input type="text" id="cutNeedH" placeholder="width" aria-label="Sheet width, in">
   <button type="button" class="pri" data-cut-need-add ${onAct('click',cutUiAddSize,String(b.number??''),'cutNeedW','cutNeedH',true)}>Add and build</button></div>`;
@@ -253,12 +256,25 @@ function cutUiPick(pieceId,e){
  cutUi.sel=cutUi.sel===pieceId?'':pieceId;
  const at=cutUi.sel&&cutFind(cutPlanFor(cutUi.batch)||{groups:[]},cutUi.sel);
  if(at){cutUi.glass=at.group.glass;cutUi.sheet=at.sheet.no;}
- render();
+ const x=cutUiStripAt();render();
  const next=document.querySelector('.cut-side-scroll');if(next&&scroll!=null)next.scrollTop=scroll;
- if(at)cutUiStripShow();
+ if(at)cutUiStripShow(x);
 }
-function cutUiSheet(glass,no){cutUi.glass=glass;cutUi.sheet=+no;cutRepackNotice='';render();cutUiStripShow();}
-function cutUiStripShow(){const el=document.querySelector('[data-cut-strip] .on');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest',inline:'nearest'});}
+function cutUiSheet(glass,no){cutUi.glass=glass;cutUi.sheet=+no;cutRepackNotice='';const x=cutUiStripAt();render();cutUiStripShow(x);}
+/* Лента листов после перерисовки стоит, где стояла: render() пересоздаёт её с
+   нуля, и раньше выбранный лист уезжал к правому краю (владелец 01.12.2026:
+   «не должен скакать, выбрал и выбрал»). Двигается, только если выбранный
+   лист за краем ленты (стрелки, первый/последний), и только сама лента —
+   страница на месте. Раскрыть или свернуть группу — лента не двигается
+   совсем (stay). */
+function cutUiStripAt(){const st=document.querySelector('[data-cut-strip]');return st?st.scrollLeft:null;}
+function cutUiStripShow(x,stay){
+ const st=document.querySelector('[data-cut-strip]');if(!st)return;
+ if(x!=null)st.scrollLeft=x;
+ const on=!stay&&st.querySelector('.on');if(!on)return;
+ const a=st.getBoundingClientRect(),b=on.getBoundingClientRect();
+ if(b.left<a.left)st.scrollLeft-=a.left-b.left;else if(b.right>a.right)st.scrollLeft+=b.right-a.right;
+}
 function cutUiStep(glass,delta){
  const plan=cutPlanFor(cutUi.batch),g=plan&&plan.groups.find(x=>x.glass===glass);if(!g)return;
  const i=g.sheets.findIndex(x=>x.no===cutUi.sheet),next=g.sheets[Math.min(g.sheets.length-1,Math.max(0,i+delta))];
@@ -270,19 +286,19 @@ function cutUiEdge(glass,last){
 }
 function cutUiRange(glass,first,last){
  const key=glass+'|'+first+'-'+last,open=cutUi.expanded||{};
- open[key]=!open[key];cutUi.expanded=open;render();cutUiStripShow();
+ open[key]=!open[key];cutUi.expanded=open;const x=cutUiStripAt();render();cutUiStripShow(x,true);
 }
 function cutUiSizeGroup(glass){
  const plan=cutPlanFor(cutUi.batch),g=plan&&plan.groups.find(x=>x.glass===glass),selected=g&&g.sheets.find(s=>s.no===cutUi.sheet);
  const r=cutSheetSizeGroup(cutUi.batch,glass);cutNotice=r.error||'';
  if(r.ok&&selected)cutUi.sheet=selected.no;
- render();cutUiStripShow();
+ const x=cutUiStripAt();render();cutUiStripShow(x);
 }
 function cutUiSizeMove(glass,key,direction){
  const plan=cutPlanFor(cutUi.batch),g=plan&&plan.groups.find(x=>x.glass===glass),selected=g&&g.sheets.find(s=>s.no===cutUi.sheet);
  const r=cutSheetSizeMove(cutUi.batch,glass,key,direction);cutNotice=r.error||'';
  if(r.ok&&selected)cutUi.sheet=selected.no;
- render();cutUiStripShow();
+ const x=cutUiStripAt();render();cutUiStripShow(x);
 }
 function cutUiRun(fn){const r=fn();cutNotice=r&&r.error||'';cutInfo=null;render();}
 /* Лист не режем — стёкла в новый батч. Решает человек, поэтому спрашиваем. */
@@ -1320,11 +1336,11 @@ function viewCutLayout(b){
   const qty=x.stock?'<span class="mut">1</span>':`<input type="number" min="0" step="1" data-cut-qty value="${row&&row.limit?row.limit:''}" placeholder="all" ${dis} aria-label="Sheets available ${esc(key)}" ${onAct('change',cutUiStock,String(group.glass??''),String(key??''),'limit',EL_VALUE)}>`;
   const acts=x.stock?'':x.base?`<button type="button" class="gb-link dl" data-cut-same-remove="${esc(key)}" ${lock?'disabled':''} aria-label="Remove ${esc(key)}" ${onAct('click',cutUiSameSizeRemove,String(group.glass??''),String(key??''))}>×</button>`
    :`<button type="button" class="gb-link" data-cut-same="${esc(key)}" ${lock?'disabled':''} ${onAct('click',cutUiSameSize,String(group.glass??''),String(key??''))}>+ same size</button>`
-    +(x.own&&!used&&!cutBusy&&!est?`<button type="button" class="gb-link dl" data-cut-batch-size-drop="${esc(key)}" ${dis} aria-label="Remove ${esc(key)}" ${onAct('click',cutUiBatchSizeDrop,String(group.glass??''),String(key??''))}>×</button>`
+    +(x.own&&!used&&!cutBusy&&!(est&&built)?`<button type="button" class="gb-link dl" data-cut-batch-size-drop="${esc(key)}" ${dis} aria-label="Remove ${esc(key)}" ${onAct('click',cutUiBatchSizeDrop,String(group.glass??''),String(key??''))}>×</button>`
      :x.shop&&!used&&!lock&&!est?`<button type="button" class="gb-link dl" data-cut-size-drop="${esc(key)}" ${dis} aria-label="Delete ${esc(key)} everywhere" ${onAct('click',cutUiSizeDrop,String(key??''))}>×</button>`:'');
   return `<tr class="cut-stock-row${on?'':' off'}" data-cut-stock="${esc(key)}">
    <td><input type="checkbox" data-cut-use aria-label="Use ${esc(key)}" ${on?'checked':''} ${dis} ${onAct('change',cutUiStockUse,String(group.glass??''),String(key??''),EL_CHECKED)}></td>
-   <td class="cut-size-name">${x.stock?`<span class="pill ok">${esc(x.id)}</span> `:''}<b>${esc(frac16(x.w))} × ${esc(frac16(x.h))}</b>${x.base?' <span class="mut">· '+esc(key.split('#')[1])+'</span>':''}${x.own?' <span class="pill info">this batch</span>':''}${laid}</td>
+   <td class="cut-size-name">${x.stock?`<span class="pill ok">${esc(x.id)}</span> `:''}<b>${esc(frac16(x.w))} × ${esc(frac16(x.h))}</b>${x.base?' <span class="mut">· '+esc(key.split('#')[1])+'</span>':''}${x.own?' <span class="pill info">'+(est?'this preview':'this batch')+'</span>':''}${laid}</td>
    <td class="cut-size-instock" data-cut-instock="${esc(key)}">${inv}</td>
    <td>${qty}</td>
    <td><input type="text" data-cut-inset value="${inset?esc(frac16(inset)):''}" placeholder="0" ${dis} aria-label="Offset ${esc(key)}" ${onAct('change',cutUiStock,String(group.glass??''),String(key??''),'inset',EL_VALUE)}></td>
@@ -1359,7 +1375,7 @@ function viewCutLayout(b){
   <h4 class="cut-params-head">Sheets · ${esc(glassCodeLabel(group.glass))}</h4>
   <div class="cut-stock-wrap"><table class="cut-stock"><thead><tr><th></th><th>Sheet, in</th><th>In stock</th><th>Qty</th><th>Offset</th><th>Trim X</th><th>Trim Y</th><th>Border X</th><th>Border Y</th><th>Min dist</th><th>This batch</th><th></th></tr></thead><tbody>
 ${stockRows}
-   ${cutBusy||est||built&&!homeless.length?'':`<tr class="cut-stock-add"><td></td><td colspan="11"><input type="text" id="cutRunSizeW" placeholder="length" aria-label="Sheet length, in"> × <input type="text" id="cutRunSizeH" placeholder="width" aria-label="Sheet width, in">
+   ${cutBusy||built&&!est&&!homeless.length?'':`<tr class="cut-stock-add"><td></td><td colspan="11"><input type="text" id="cutRunSizeW" placeholder="length" aria-label="Sheet length, in"> × <input type="text" id="cutRunSizeH" placeholder="width" aria-label="Sheet width, in">
     <button type="button" class="gb-link" data-cut-size-new ${onAct('click',cutUiAddSize,String(b.number??''),'cutRunSizeW','cutRunSizeH',false,String(group.glass??''))}>+ Add sheet size</button></td></tr>`}
 ${pickedRows}
 </tbody></table></div>${rackBlock}

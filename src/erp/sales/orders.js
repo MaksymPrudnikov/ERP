@@ -778,11 +778,20 @@ function salesExcelSetMakeup(id){soExcelMakeupId=(soDraft&&salesMakeupById(soDra
 function salesExcelSetSet(id){soExcelSetId=salesExcelSetById(id)?id:'';salesExcelRenderGrid();}
 function salesExcelSetUnit(unit){soExcelMm=unit==='mm';render();}
 /* Миллиметры → шестнадцатые дюйма: целое или дробное число (точка или запятая),
-   пробелы-разделители тысяч допускаются. */
+   пробелы-разделители тысяч допускаются. Запятая или точка перед ровно тремя
+   цифрами — тоже разделитель тысяч: клиент прислал «1,042» = 1042 мм, а ERP
+   читал 1.042 мм и клал стекло 1/16″ (владелец 01.12.2026). Стекла в 1 мм не
+   бывает, поэтому «1.042» в мм — тоже 1042. Дробь — «915,5», «1,042.5». */
+function salesExcelMm(v){
+ let t=String(v||'').replace(/\s/g,'');
+ if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t))t=t.replace(/,/g,'');
+ else if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t))t=t.replace(/\./g,'').replace(',','.');
+ else t=t.replace(',','.');
+ return /^\d+(\.\d+)?$/.test(t)?+t:null;
+}
 function salesExcelMmTo16(v){
- const t=String(v||'').replace(/\s/g,'').replace(',','.');
- if(!/^\d+(\.\d+)?$/.test(t))return null;
- const n=Math.round(+t/25.4*16);return n>0?n:null;
+ const mm=salesExcelMm(v);if(mm==null)return null;
+ const n=Math.round(mm/25.4*16);return n>0?n:null;
 }
 function salesExcelToggleMu(){soExcelShowMu=!soExcelShowMu;if(!soExcelShowMu)soExcelRows.forEach(function(r){r.mu='';});render();}
 function salesExcelToggleSet(){soExcelShowSet=!soExcelShowSet;if(!soExcelShowSet)soExcelRows.forEach(function(r){r.set='';});render();}
@@ -863,7 +872,10 @@ function salesExcelParseBlock(text){
  const lines=String(text==null?'':text).replace(/\r\n?/g,'\n').split('\n').filter(function(l){return l.trim().length;});
  if(!lines.length)return null;
  const joined=lines.join('\n');
- const sep=joined.indexOf('\t')>=0?'\t':joined.indexOf(';')>=0?';':joined.indexOf(',')>=0?',':'';
+ /* Запятая делит колонки, только если она не разделитель тысяч: «4 1,042 2,512 CW102»
+    из письма — это пробелы, а не четыре колонки через запятую. */
+ const comma=joined.replace(/(\d),(?=\d{3}(?!\d))/g,'$1').indexOf(',')>=0;
+ const sep=joined.indexOf('\t')>=0?'\t':joined.indexOf(';')>=0?';':comma?',':'';
  const rows=lines.map(function(l){return salesExcelSplitLine(l,sep);});
  let cols=0;rows.forEach(function(r){if(r.length>cols)cols=r.length;});
  /* Пустые крайние колонки (выделили в Excel лишний столбец) убираем: иначе при

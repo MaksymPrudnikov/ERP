@@ -467,7 +467,7 @@ function salesWeightRate(key,order){
    where — где внести, part — слово для клиента («Interlayer weight not
    included»). key — один пробел на весь заказ, сколько бы строк его ни имели. */
 function salesWeightGap(key,what,where,part,go){return {key,what,where,part,go:go||null};}
-const SALES_WEIGHT_WHERE={glass:'Data → Setup → Weights',card:'Data → Materials → Glass',film:'Data → Materials → Lamination',spacer:'Data → Materials → IGU assembly → Spacers',gas:'Data → Materials → IGU assembly → Gas',recipe:'Data → Materials → IGU assembly → Surround recipes',norm:'Order line → Weight → Edit weight norms',extra:'Order line → Weight → Additional components',line:'Order Lines',shape:'Shape of the line'};
+const SALES_WEIGHT_WHERE={glass:'Data → Setup → Weights',card:'Data → Materials → Glass',film:'Data → Materials → Lamination',spacer:'Data → Materials → IGU assembly → Spacers',gas:'Data → Materials → IGU assembly → Gas',recipe:'Data → Materials → IGU assembly → Surround recipes',norm:'Order line → Weight → Edit weight norms',extra:'Order line → Weight → Additional components',line:'Order Lines',shape:'Shape of the line',item:'Data → Materials → Stock items → Measurements'};
 /* Геометрия лайтов для веса: площадь ft², периметр м и отпечаток контура
    (одинаковые лайты — рамка по любому). Записывается в строку при Save
    (line.measure.lites, sales/line-measure) — владелец, 30.10.2026: «если
@@ -556,10 +556,21 @@ function salesLineWeightLive(line,order,productionPlan){
    пробелы с номерами строк. kg — null, только если посчитать нечего; complete —
    все нормы есть; estimated — где-то номинальная толщина вместо фактической.
    Qty — заказанное (отгрузки, сканы и Recut вес заказа не меняют). */
+/* Вес позиции заказа (дверь и т. п., Stock item): строка Measurements «Weight»
+   карточки, kg или lb — вес одной штуки (владелец 01.12.2026: «вес не известный,
+   могу ли я настроить вес этого айтема?» — вписанный вес уходил только в имя).
+   Нет строки — вес неизвестен. Плёнка, герметик и другие материалы, проданные
+   строкой, своего веса штуки не имеют — в вес заказа они не входят, как раньше. */
+function salesExtraItemKg(x){
+ const row=salesExtraItemRow(x.table,x.itemId),m=row&&(row.measures||[]).find(m=>m&&String(m.name||'').trim().toLowerCase()==='weight'&&m.value!=null);
+ const u=m?String(m.unit||'').trim().toLowerCase():'';
+ return u==='kg'?+m.value:u==='lb'?+m.value*0.45359237:null;
+}
 function salesOrderWeight(order){
  order=salesOrderArg(order);
  if(!order)return {kg:null,complete:false,estimated:false,partial:false,gaps:[]};
- const lines=order&&order.lines||[],gaps=new Map();let kg=0,counted=0,estimated=false,complete=lines.length>0;
+ const lines=order&&order.lines||[],items=(order.extraItems||[]).filter(x=>x&&x.table==='stockItem'),gaps=new Map();
+ let kg=0,counted=0,estimated=false,complete=lines.length+items.length>0;
  lines.forEach((l,i)=>{
   const w=salesLineWeight(l,order);
   if(w.complete||w.knownKg>0){kg+=w.knownKg*salesPositiveInt(l.qty,1);counted++;}
@@ -567,6 +578,13 @@ function salesOrderWeight(order){
   if(w.complete)return;
   complete=false;
   (w.gaps.length?w.gaps:[salesWeightGap('unknown','Weight data',SALES_WEIGHT_WHERE.norm,'components')]).forEach(g=>{let x=gaps.get(g.key);if(!x){x=Object.assign({},g,{lines:[]});gaps.set(g.key,x);}x.lines.push(i+1);});
+ });
+ items.forEach(x=>{
+  const one=salesExtraItemKg(x);
+  if(one!=null){kg+=one*salesPositiveInt(x.qty,1);counted++;return;}
+  complete=false;
+  const name=salesExtraItemName(x),key='item:'+x.itemId;
+  if(!gaps.has(key))gaps.set(key,Object.assign(salesWeightGap(key,name+' weight',SALES_WEIGHT_WHERE.item,name,{t:'stockItem',id:x.itemId}),{lines:[]}));
  });
  return {kg:counted?kg:null,complete:complete,estimated:estimated,partial:!complete&&counted>0,gaps:[...gaps.values()]};
 }

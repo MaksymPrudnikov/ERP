@@ -1644,8 +1644,12 @@ function cutGroupCutQuality(g){
  g.sheets.forEach(s=>{const c=cutSheetCuts(s,s.size||g.sheet,cutGroupParams(g,s.size||g.sheet),s.flip);if(!c.ok)bad++;breaks+=c.breaks;});
  return {bad,breaks};
 }
-/* Цель: все детали и режущаяся схема → минимум листов → минимум отхода →
-   минимум надломов. Срочность и компактность разрешают оставшееся равенство. */
+/* Цель: все детали и режущаяся схема → минимум ft² листов → минимум листов →
+   минимум надломов. Срочность и компактность разрешают оставшееся равенство.
+   ft² раньше числа листов (владелец 01.12.2026): «минимум фт2 более важно чем
+   количество листов… меньше сквер фит лучше» — разные размеры листов для того
+   и есть, чтобы выбрать лучшие и меньше отхода и стока. При одном размере
+   листа ft² и число листов — одно и то же; разница только у смеси размеров. */
 /* Срочность: срочное стекло (приоритет выше 5) на позднем листе — штраф.
    Срочность идёт после ft² и числа листов: «максимально дать приоритизацию к
    первым листам, но основной задачей является оптимизация под низший
@@ -1654,7 +1658,7 @@ function cutGroupCutQuality(g){
    недобор собран на одном листе, а не размазан по нескольким. «Ни в коем
    случае не размазывай по листам стёкла — раскрой должен быть супер
    компактный на весь батч» (владелец, 20 сентября 2026). Процент по батчу
-   от этого не меняется (он зависит только от числа листов), но самый пустой
+   от этого не меняется (он зависит только от ft² листов), но самый пустой
    лист можно не резать, а перенести в следующий батч. */
 function cutScore(g,prio,quality){
  quality=quality||cutGroupCutQuality(g);
@@ -1662,7 +1666,7 @@ function cutScore(g,prio,quality){
  const offcut=g.sheets.reduce((a,s)=>a+((s.offcuts||[])[0]?cutArea(s.offcuts[0].w,s.offcuts[0].h):0),0);
  const late=prio?g.sheets.reduce((a,s,i)=>a+s.pieces.reduce((b,p)=>b+cutPrioWeight(prio.get(p.piece))*i,0),0):0;
  const fills=g.sheets.filter(s=>!s.locked).map(s=>{const z=s.size||g.sheet;return s.pieces.reduce((a,p)=>a+p.w*p.h,0)/(z.w*z.h);});
- return [(g.unplaced||[]).length,quality.bad,g.sheets.length,area,late,-offcut,quality.breaks,fills.length?Math.min(...fills):0];
+ return [(g.unplaced||[]).length,quality.bad,area,g.sheets.length,late,-offcut,quality.breaks,fills.length?Math.min(...fills):0];
 }
 function cutScoreLess(a,b){for(let i=0;i<a.length;i++){if(a[i]<b[i]-1e-9)return true;if(a[i]>b[i]+1e-9)return false;}return false;}
 /* ------------------------------ Остатки в сток ------------------------------

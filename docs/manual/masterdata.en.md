@@ -71,8 +71,11 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
   thickness, Supplier code, On drawings, Status. We do not sell hardware — only the cutouts for it; cutout prices are in
   Works (owner, 26 Oct 2026).
 - **Stock items** — doors, kits, supplies: **Kind** (door, kit, consumable and your own), tabs General · Measurements ·
-  Stock · Prices. Measurements are rows “what · value · unit”; a new door gets Width, Height, Thickness by itself; **Name
-  from measurements** fills the name when pressed. The code is typed by hand.
+  Stock · Prices. Measurements are rows “what · value · unit”; a new door gets Width, Height, Thickness, Weight by
+  itself; **Name from measurements** fills the name when pressed. The code is typed by hand.
+  - **Weight** (kg or lb) is the weight of one piece (owner, 01.12.2026): it goes into the order weight, the forms and
+    the Sales Weight column; not into the name. No Weight — the order weight is partial: "≈" on paper, "… weight not
+    included" and Open to the card.
   - Measurements describe the item: they show in Inventory → Stock items (the Measurements column) and in the Data
     list; they do not change the price or the stock. Example: a 30 × 80″ · 10 mm door — Kind Door, Width 30 in, Height
     80 in, Thickness 10 mm, Name from measurements → "Door 30 × 80″ · 10 mm".
