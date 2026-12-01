@@ -28,7 +28,7 @@ module.exports=async function({page,eq}){
  }),{fits:true,noGap:true});
  eq('Customers: статус клиента по-английски (Active / Inactive / Archived), русского на экране нет',await t.p.evaluate(()=>{
   oqReset();const a=oqCustomer({legalName:'Status Active Ltd'}),b=oqCustomer({legalName:'Status Inactive Ltd'});b.status='inactive';
-  tab='customers';render();const text=document.getElementById('app').innerText,labels=['Active','Inactive','Archived'];
+  tab='customers';render();const text=document.getElementById('app').innerText,labels=[a,b,Object.assign({},a,{status:'archived'})].map(custStatusText);
   tab='dashboard';render();return {labels,russian:/[А-яЁё]/.test(text)};
  }),{labels:['Active','Inactive','Archived'],russian:false});
  eq('review-polish без ошибок страницы',t.errs,[]);

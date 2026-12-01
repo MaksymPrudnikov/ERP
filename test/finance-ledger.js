@@ -53,7 +53,7 @@ module.exports=async function({page,eq}){
  eq('archived accounts retain money; the date filter hides old payments',await t.p.evaluate(()=>{
   const {c}=financeSeed();financePayment(100,20);c.status='archived';
   tab='finance';finSetTab('accounts');const visible=!!document.querySelector('[data-account="CUS-FIN"]');
-  finSetTab('receipts');salesListSetFilter('date',{conds:[{op:'between',v:'2099-01-01',v2:'2099-12-31'}]});const hidden=salesListRows(finPaymentInfos()).filter(i=>i.kind==='receipt').map(i=>i.r).length;
+  finSetTab('receipts');salesListSetFilter('date',{conds:[{op:'between',v:'2099-01-01',v2:'2099-12-31'}]});const hidden=salesListRows(finPaymentInfos()).filter(i=>i.kind==='receipt').map(i=>i.r).length;finPaymentsClearFilters();
   return {visible,hidden};
  }),{visible:true,hidden:0});
  eq('JSON round trip keeps journal/refunds; malformed refund is rejected; migration is idempotent',await t.p.evaluate(()=>{

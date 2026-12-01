@@ -63,7 +63,7 @@ Create order, Create quote, Link to order, Open in ERP; под карточко�
   у привязанного заказа несёт `talk` — последнее письмо клиента и наш ответ. «Открытый» — `mailIsOpen` (выданный — 14 дней).
   Указатель архива несёт ветки заказа (`mail` в `archiveRowOf`). Правила — раздел «Логика панели» задания.
 - Панель в Gmail — расширение Chrome `extension/gmail/` (не модуль ERP, в `build/manifest.json` его нет; устройство и
-  правила — `extension/gmail/README.md`): `gmail.js` читает открытую ветку (разметка Gmail — объект `SEL`), ищет номера
+  правила — этот файл): `gmail.js` читает открытую ветку (разметка Gmail — объект `SEL`), ищет номера
   из `known` в тексте сам, рисует панель (`createElement`, закрытый Shadow DOM); `background.js` находит вкладку ERP;
   `erp.js` передаёт сообщения странице. Под карточкой — Open in ERP, конверт (текст в поле ответа:
   `execCommand('insertText')` там, где курсор; поля нет — нажимает Reply) и скрепка (PDF «перетаскивается» в ответ
