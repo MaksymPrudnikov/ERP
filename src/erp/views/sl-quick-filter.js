@@ -22,9 +22,6 @@ function salesListQuickCond(f){
 /* Заголовок → его таблица: своя обёртка [data-sl-scope] или список экрана. */
 function salesListQuickScopeOf(th){const w=th.closest('[data-sl-scope]');return w?w.dataset.slScope:'';}
 function salesListQuickWith(scope,fn){const was=slScopeNow;if(scope)slScopeNow=scope;try{return fn();}finally{slScopeNow=was;}}
-function salesListQuickTh(q){
- return [...document.querySelectorAll(`#app th[data-col="${CSS.escape(q.k)}"]`)].find(th=>th.querySelector('.sl-fbtn[data-filter-col]')&&salesListQuickScopeOf(th)===q.wrap)||null;
-}
 /* Нажатие мышью: перенос колонок (col-widths) захватывает указатель на th,
    и клик приходит в саму ячейку, а не в название — поэтому название
    запоминается при нажатии (08.11.2026: «выделяется, но не работает»; тест

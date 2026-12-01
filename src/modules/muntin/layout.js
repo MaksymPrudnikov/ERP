@@ -7,7 +7,6 @@
    ===================================================================== */
 
 var MUNTIN_GRID=1/16;
-function muntinSnap(v){return Math.round(v/MUNTIN_GRID)*MUNTIN_GRID;}
 function equalClearPositions(count,span,inset,face){
   var a=[],clears=[],free=span-2*inset-count*face,i;
   if(count<=0)return {positions:a,clear:Math.max(0,free),clears:free>0?[free]:[]};

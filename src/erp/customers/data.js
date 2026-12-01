@@ -12,7 +12,6 @@
 DEFAULT.customer=[];
 if(!Array.isArray(DB.customer))DB.customer=[];
 
-const CUSTOMER_STATUSES=['active','inactive','archived'];
 const CUSTOMER_CURRENCIES=['CAD','USD'];
 const CUSTOMER_STATEMENT_DELIVERY=['email','print','both','none'];
 const CUSTOMER_FUEL_MODES=['default','custom','exempt'];
@@ -38,9 +37,6 @@ function customerStatus(v){
  if(['inactive','disabled','неактивный','неактивен'].includes(s))return 'inactive';
  return 'active';
 }
-function customerStatusLabel(v){return v==='archived'?'Archived':v==='inactive'?'Inactive':'Active';}
-function customerStatementLabel(v){return v==='print'?'Print':v==='both'?'Email + print':v==='none'?'Do not send':'Email';}
-function customerFuelLabel(v){return v==='custom'?'Custom rate':v==='exempt'?'No fuel surcharge':'Default';}
 
 function normalizeCustomerContact(c,i){
  c=c&&typeof c==='object'?c:{};

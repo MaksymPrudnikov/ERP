@@ -105,7 +105,6 @@ function salesSpacerSystemLabel(sp){
  const match=String(sp&&sp.id||'').match(/^SP-([A-Za-z0-9]+)-/),code=match&&match[1];
  return code?code+' — '+sp.system:sp.system;
 }
-function salesSurfaceSelector(label,index,value,handler){const nums=salesPaneSurfaces(index);return `<div class="mu-surface"><label>${label}</label><div class="mu-surface-buttons">${nums.map(n=>`<button type="button" class="${+value===n?'on':''}" ${onAct('click',handler,n)}>#${n}</button>`).join('')}</div></div>`;}
 /* A laminated pane has two plies but still occupies one Lite position. The
    outer ply faces the first numbered surface of that Lite; the inner ply
    faces its second surface. */

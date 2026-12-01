@@ -1712,12 +1712,12 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
 
 
     eq('быстро созданные определения получают уникальные id', await p.evaluate(() => {
-      const ids=[];for(let i=0;i<100;i++){ids.push(newSmartShapeDef().id,newMuntinDef('s1').id);}
+      const ids=[];for(let i=0;i<100;i++){ids.push(newShapeDef('smart').id,newMuntinDef('s1').id);}
       return new Set(ids).size===ids.length;
     }), true);
 
     eq('Muntin не пересчитывается молча после смены Shape revision', await p.evaluate(() => {
-      const s=newShapeDef('rectangle'),m=newMuntinDef(s.id);pinMuntinShape(m,s);s.w='60';return MuntinModule.compute(s,m).code;
+      const s=newShapeDef('rectangle'),m=newMuntinDef(s.id),sr=ShapeModule.compute(s);m.shapeId=String(s.id||sr.definition.id);m.shapeRevision=sr.definition.revision||0;m.shapeFingerprint=sr.fingerprint;s.w='60';return MuntinModule.compute(s,m).code;
     }), 'MUNTIN_SHAPE_REVISION');
 
     eq('grid = 1/16"', await p.evaluate(() => MUNTIN_GRID), 0.0625);
@@ -2096,7 +2096,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     t = await page();
     eq('владелец заводит цвет сам, и он доезжает до формы заказа', await t.p.evaluate(() => {
       const before = DB.spandrelColour.length;
-      mdSetCatKind('spandrelColour');
+      mdCatKind = 'spandrelColour'; mdCatEdit = null; mdCatDraft = null; render();
       mdCatNew();
       const host = document.createElement('div');
       host.innerHTML = mdCatForm();
@@ -2687,26 +2687,14 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
 
     /* Часть вторая: ОДИН ДОСТУП. Спросить «какие материалы этой категории»
        можно, не зная, в какой из девяти таблиц они лежат. */
-    eq('выборка по категории собирает нужные таблицы, id находится где угодно', await dxfSales.p.evaluate(() => {
+    eq('выборка по категории собирает нужные таблицы', await dxfSales.p.evaluate(() => {
       const iguTables=Array.from(new Set(materialEntries('igu').map(e=>e.table))).sort();
       const glassCount=materialEntries('glass').length===DB.glassProduct.length;
       const allCount=materialEntries().length===materialTables().reduce((n,t)=>n+(DB[t]||[]).length,0);
-      const g=DB.glassProduct[0],foundGlass=materialById(g.id);
-      DB.stockItem.push({id:'STK-QA-ACC',type:'stock',name:'QA Accessor Door',code:'',thicknessMm:0,
-        salePrice:10,availability:'stock',supplier:'',leadTimeDays:0,subcategory:'door',sellsAsOwnLine:true,active:true});
-      normalizeMasterData();
-      const foundStock=materialById('STK-QA-ACC');
-      const stockSubcats=materialSubcategories('stock');
       const surfaceTables=Array.from(new Set(materialEntries('surface').map(e=>e.table))).sort();
-      DB.stockItem=DB.stockItem.filter(x=>x.id!=='STK-QA-ACC');
-      return {iguTables,glassCount,allCount,
-        glassFoundInRightTable:!!foundGlass&&foundGlass.table==='glassProduct',
-        stockFoundInRightTable:!!foundStock&&foundStock.table==='stockItem',
-        stockHasDoor:stockSubcats.indexOf('door')>=0,surfaceTables,
-        unknownId:materialById('NOPE-404')};
+      return {iguTables,glassCount,allCount,surfaceTables};
     }), {iguTables:['gasProduct','iguPart','sealantProduct','spacerVariant'],glassCount:true,allCount:true,
-      glassFoundInRightTable:true,stockFoundInRightTable:true,stockHasDoor:true,
-      surfaceTables:['fritProduct','spandrelColour','spandrelProduct'],unknownId:null});
+      surfaceTables:['fritProduct','spandrelColour','spandrelProduct']});
 
     eq('владелец заводит сток и продаёт его отдельной строкой заказа', await dxfSales.p.evaluate(() => {
       DB.stockItem.push({id:'STK-QA-DOOR',type:'stock',name:'QA Stock Door',code:'',thicknessMm:0,
@@ -3511,7 +3499,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       salesOrderConfigureShape(0);
       [0,1,2,3].forEach(gi=>toggleShapeEdgeOp(gi,0,true));      /* арис на все кромки формы */
       setShapeEdgeLite(1);                                       /* вкладка Lite 2 */
-      [0,1,2,3].forEach(gi=>setShapeLiteInset(gi,'1/2'));
+      [0,1,2,3].forEach(gi=>setShapeLiteInsetFor(1,gi,'1/2'));
       toggleShapeEdgeOp(0,1,true);                               /* полировка на кромке A только у Lite 2 */
       const shared=Object.keys(sDraft.edgeOps).sort().join(',');
       const spec=sDraft.lites['1'];
@@ -4177,9 +4165,9 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       tab='sales';render();salesOrderNew();
       const line=soDraft.lines[0],m=salesMakeupById(soDraft,line.makeupId);
       m.panes.forEach(p=>{p.glassProductId='';p.thicknessMm=12;});
-      salesOrderConfigureShape(0);const th12=sDraft.thickness,allow12=shapePolishAllowance(+sDraft.thickness);
+      salesOrderConfigureShape(0);const th12=sDraft.thickness,allow12=shapeOperationAllowance('Flat Polish',+sDraft.thickness);
       salesBridgeCancel('shape');m.panes.forEach(p=>{p.glassProductId='';p.thicknessMm=10;});
-      salesOrderConfigureShape(0);const th10=sDraft.thickness,allow10=shapePolishAllowance(+sDraft.thickness);
+      salesOrderConfigureShape(0);const th10=sDraft.thickness,allow10=shapeOperationAllowance('Flat Polish',+sDraft.thickness);
       salesBridgeCancel('shape');
       if(m.panes.length<2)m.panes.push(salesDefaultPane(1));m.panes[0].glassProductId='';m.panes[0].thicknessMm=10;m.panes[1].glassProductId='';m.panes[1].thicknessMm=12;
       salesOrderConfigureShape(0);sDraft.edgeOps.A=[shapeNormalizeOp({type:'Flat Polish'})];const mixed=ShapeModule.compute(sDraft);
@@ -4236,7 +4224,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
        калькуляция: площадь, длина или штуки. */
     t = await page();
     eq('единицы знают, как из детали получается количество', await t.p.evaluate(() => [
-      mdUnitCalc('sqft'), mdUnitCalc('inch'), mdUnitCalc('sheet'),
+      mdUnit('sqft').calc, mdUnit('inch').calc, mdUnit('sheet').calc,
       mdUnitCode('ft2'), mdUnitCode('SQ FT'), mdUnitCode('щепотка', '')
     ]), ['area', 'linear', 'flat', 'sqft', 'sqft', '']);
 
@@ -4437,7 +4425,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       mdSheetSave();
       const s = DB.glassSheet[0];
       return [DB.glassSheet.length, s.productCode, s.currency, s.sheetWIn, s.purchasePrice,
-              glassLeadTimeDays('6CLEAR'), mdUnitCalc(s.purchaseUnit)];
+              glassLeadTimeDays('6CLEAR'), mdUnit(s.purchaseUnit).calc];
     }), [1, '6CLEAR', 'CAD', 130, 1.25, 10, 'area']);
 
     eq('та же точка с тем же листом не удваивается, другой формат листа заводится', await t.p.evaluate(() => {

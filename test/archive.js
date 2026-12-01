@@ -119,13 +119,13 @@ module.exports=async function({page,eq}){
   }finally{archiveScope=was;}
  }),{work:[['1','h'],['2','c']],day:1,shared:[['1','h'],['2','c']],early:[['1','c']],cold:[['1','c']],sum:[['d|p|k',6]]});
  eq('столбцы на диске: числа, пусто, слова — как были; вложенное не хранится',await t.p.evaluate(()=>{
-  const rows=[{id:'a',n:1.5,e:null,w:[1]},{id:'b',n:null,e:'',w:null},{id:'b',n:0,e:'x',w:null}],c=archColsOf(rows);
+  const rows=[{id:'a',n:1.5,e:null,w:[1]},{id:'b',n:null,e:'',w:null},{id:'b',n:0,e:'x',w:null}],c=archColsJoin([archColsPart(rows)]);
   return {keys:Object.keys(c),id:[0,1,2].map(i=>archColAt(c.id,i)),n:[0,1,2].map(i=>archColAt(c.n,i)),e:[0,1,2].map(i=>archColAt(c.e,i))};
  }),{keys:['id','n','e'],id:['a','b','b'],n:[1.5,null,0],e:[null,'','x']});
  eq('столбцы месяца из частей — те же, что из всех строк сразу (ключи, словарь, пусто, вложенное)',await t.p.evaluate(()=>{
   const rows=[{id:'a',n:1,s:2},{id:'b',n:null,w:{x:1}},{id:'c',s:'x',t:true},{id:'d',n:-0,s:null,w:null},{id:'e',x:'1'},{id:'f',n:2.5,s:3,t:false}];
   const flat=c=>Object.entries(c).map(([k,v])=>[k,v instanceof Float64Array?'f':'d',v instanceof Float64Array?[...v].map(x=>x===x?x:'NaN'):[v.d,[...v.i]]]);
-  const one=JSON.stringify(flat(archColsOf(rows))),split=[[0,1],[1,3],[3,3],[3,6]].map(([a,b])=>archColsPart(rows.slice(a,b)));
+  const one=JSON.stringify(flat(archColsJoin([archColsPart(rows)]))),split=[[0,1],[1,3],[3,3],[3,6]].map(([a,b])=>archColsPart(rows.slice(a,b)));
   return {same:JSON.stringify(flat(archColsJoin(split)))===one,keys:Object.keys(archColsJoin(split))};
  }),{same:true,keys:['id','n','s','t','x']});
  eq('после отчёта за всё время операции и время людей не держат строки архива',await t.p.evaluate(()=>{

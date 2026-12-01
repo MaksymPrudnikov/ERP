@@ -174,11 +174,10 @@ function finVoidDo(r,reason){
  const out=finPersist(()=>finVoidReceipt(r.id,reason));if(!out.ok)return fail(document.getElementById('e_fin'),finRefunded(r.id)>0?'Void the refund record first. A payment with an active refund cannot be voided.':out.error);finCloseReceipt(true);
 }
 
-/* --------------------- Переход к оплатам клиента/заказа --------------- */
-/* Переход «все оплаты клиента / заказа»: фильтры колонок снимаются, иначе
+/* --------------------- Переход к оплатам заказа ---------------------- */
+/* Переход «все оплаты заказа»: фильтры колонок снимаются, иначе
    старая оплата спряталась бы за периодом по умолчанию. */
 function finPaymentsClearFilters(){salesListMenu=null;const p=salesListLoadPrefs();p.filters={};salesListSavePrefs();}
-function finShowCustomer(id){if(!finCanLeave())return;tab='finance';finTab='receipts';finEdit=null;finDraft=null;finCustomerFilter=id;finOrderFilter='';finPaymentsClearFilters();render();}
 function finShowOrder(orderId){if(typeof salesLeaveDraft==='function'&&soDraft&&salesDraftHasWork()){salesLeaveDraft(()=>finShowOrder(orderId));return;}if(!finCanLeave())return;tab='finance';subtab=null;finTab='receipts';finEdit=null;finDraft=null;finCustomerFilter='';finOrderFilter=orderId;finPaymentsClearFilters();render();}
 
 /* ---------------------------- Зачёт депозита -------------------------- */
@@ -236,8 +235,3 @@ function salesDepositHint(o){
  return out.join('');
 }
 function finMoveOverpayment(orderId){const o=(DB.salesOrder||[]).find(x=>x.id===orderId);if(!o)return;const out=finPersist(()=>finReleaseOverpayment(o));if(!out.ok)alert(out.error);render();}
-function salesListBalanceCells(o){
- if(!finOrderCounts(o)){const t=finOrderTotals(o);return `<td class="n mut">${finFmt(t.complete?finMoney(t.grand):null)}</td><td class="n mut">—</td><td class="n mut">—</td>`;}
- const f=finOrderFinancial(o),b=f.b;
- return `<td class="n">${finFmt(b.total)}</td><td class="n">${finFmt(b.paid)}</td><td class="n">${b.status==='due'?(f.tone==='bad'?`<span class="pill bad" title="${esc(f.status)}">${finFmt(b.balance)}</span>`:`<span title="${esc(f.status)}">${finFmt(b.balance)}</span>`):b.status==='paid'?'<span class="pill good">Paid</span>':b.status==='overpaid'?`<span class="pill info">Overpaid ${finFmt(-b.balance)}</span>`:'<span class="mut">—</span>'}</td>`;
-}

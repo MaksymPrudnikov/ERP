@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* Проверка tools/supabase/schema.sql без своего Postgres — то же, что
-   check.sh: чистая база, заглушка Supabase, схема дважды (повторный запуск
+/* Проверка tools/supabase/schema.sql без своего Postgres (PGlite — Postgres
+   в Node): чистая база, заглушка Supabase, схема дважды (повторный запуск
    безопасен), check.sql. Гоняет CI (.github/workflows/build.yml) и prepush:
    ошибка в SQL сервера не доходит до main. Код выхода 1 — не прошло. */
 const { pgliteServer } = require('./pglite');

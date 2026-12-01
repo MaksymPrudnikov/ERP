@@ -104,7 +104,6 @@ function shapeThicknessMm(def){var v=Number(String(def&&def.thickness==null?'':d
    16–19 mm, пока производственный путь уже считал 1/2". Ноль здесь означает
    «правила нет» — этот случай ловит validate и блокирует рез. */
 function shapeOperationAllowance(type,th){var r=shapeProductionAllowanceRule(type,th);return r.ok?(+r.value||0):0;}
-function shapePolishAllowance(th){return shapeOperationAllowance('Flat Polish',th);}
 function shapeEdgeOps(def,id){return (def.edgeOps&&def.edgeOps[id])||[];}
 /* Ручной припуск на кромке. Строка в дюймах по id кромки — то же хранение и
    тот же строгий парсер, что у safetyBorderEdges: это тоже цеховое число,

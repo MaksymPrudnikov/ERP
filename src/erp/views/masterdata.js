@@ -864,7 +864,6 @@ function mdSpacerDelete(id){
 /* Weight coefficients remain editable master data. Area-based shop norms are
    shown in grams because that is how they are measured, while calculation
    stores kg in one canonical unit. */
-function mdWeightDisplay(row){if(row.unit==='kg/ft²')return {value:row.rate==null?'':row.rate*1000,unit:'g/ft²',factor:1000};if(row.unit==='kg/unit')return {value:row.rate==null?'':row.rate*1000,unit:'g/unit',factor:1000};return {value:row.rate==null?'':row.rate,unit:row.unit||'kg/unit',factor:1};}
 function mdWeightSet(key,value,factor){
  const row=(DB.materialWeightRates||[]).find(r=>r.key===key);if(!row)return;
  const typed=String(value==null?'':value).trim();
@@ -1108,7 +1107,6 @@ function mdAllowanceScopeOptions(v){return MD_ALLOWANCE_SCOPES.map(s=>`<option v
    сворачивается; раскрытые помнятся до выхода из Data. */
 let mdAllowanceOpen=new Set();
 function mdAllowanceToggle(op){if(op==='*'){const all=SHAPE_EDGE_OPS.every(o=>mdAllowanceOpen.has(o));mdAllowanceOpen=new Set(all?[]:SHAPE_EDGE_OPS);}else if(mdAllowanceOpen.has(op))mdAllowanceOpen.delete(op);else mdAllowanceOpen.add(op);render();}
-function mdAllowanceRange(r){const lo=+r.minMm,hi=+r.maxMm;return hi>=1000?(lo>0?lo+'+ mm':'any'):lo+'–'+hi+' mm';}
 function mdAllowanceRowHTML(r){
  const id=String(r.id??'');
  return `<tr data-md-allow-row="${esc(r.id)}">
@@ -1234,10 +1232,6 @@ function viewMdCollections(){
 let mdLogFilter='',mdLogQuery='',mdLogShown=200,mdTransfer=null;
 /* Было → стало закупочной цены — с галочкой Cost & margin (D-2). */
 const MD_COST_FIELDS=['purchasePrice','freightPct','supply','priceDate','currency'];
-function mdLogValueCells(e){
- if(!accessCost()&&MD_COST_FIELDS.includes(e.field))return '<td class="mut" colspan="2">Cost &amp; margin</td>';
- return `<td class="mono" data-raw>${esc(e.was)}</td><td class="mono" data-raw>${esc(e.now)}</td>`;
-}
 function viewMdLog(){
  const rows=mdLogRows(mdLogFilter,mdLogQuery),places=[...new Set((DB.masterDataEvent||[]).map(e=>e.tbl))].sort((a,b)=>mdLogWhere(a).localeCompare(mdLogWhere(b)));
  const when=t=>esc(String(t||'').slice(0,16).replace('T',' '));
@@ -1388,7 +1382,6 @@ function mdWorkWarnings(r){
  }
  return out;
 }
-function mdSetCatKind(k){if(!MD_CATALOGUES.some(c=>c.k===k)||!mdLeave())return;mdCatKind=k;mdCatEdit=null;mdCatDraft=null;render();}
 
 function viewMdCatalogues(){
  if(!MD_CATALOGUES.some(c=>c.k===mdCatKind))mdCatKind=MD_CATALOGUES[0].k;

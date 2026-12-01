@@ -332,7 +332,6 @@ function stkEditTpl(fn){const d=stkDraft(),before=stkClone(d.tpl);fn(d.tpl);stkS
 function stkBUndo(){const d=stkDraft();if(!d.undo.length)return;d.redo.push(stkClone(d.tpl));d.tpl=d.undo.pop();d.dirty=JSON.stringify(d.tpl)!==d.saved;stkBuilderState().notice='';render();}
 function stkBRedo(){const d=stkDraft();if(!d.redo.length)return;d.undo.push(stkClone(d.tpl));d.tpl=d.redo.pop();d.dirty=JSON.stringify(d.tpl)!==d.saved;stkBuilderState().notice='';render();}
 function stkBLayout(v){if(v!=='free'&&v!=='auto'||(stkDraft().tpl.layout||'auto')===v)return;stkEditTpl(t=>{t.layout=v;});}
-function stkFindBlock(id){return stkDraft().tpl.blocks.find(b=>b.id===id);}
 function stkBSet(k,v){const s=stkBuilderState();if(k==='type'&&s.type!==v){s.sample='';s.sel='';s.open='';}s[k]=v;s.notice='';stkBuilderState();render();}
 function stkBType(v){stkBSet('type',v);}
 function stkBSizeKey(v){stkBSet('size',v);}
@@ -352,8 +351,6 @@ function stkBSize(id,v,delta){
 function stkBBold(id){stkEditTpl(t=>{const b=t.blocks.find(x=>x.id===id);if(b)b.bold=!b.bold;});}
 function stkBAlign(id,a){stkEditTpl(t=>{const b=t.blocks.find(x=>x.id===id);if(b&&STK_ALIGNS.some(x=>x.k===a))b.align=a;});}
 function stkBValign(id,a){stkEditTpl(t=>{const b=t.blocks.find(x=>x.id===id);if(b&&['top','middle','bottom'].includes(a))b.valign=a;});}
-function stkBFrame(id,key,mm){const n=Number(mm);if(!['x','y','w','h'].includes(key)||!Number.isFinite(n))return;stkEditTpl(t=>{const b=t.blocks.find(x=>x.id===id);if(!b||!b.frame)return;b.frame[key]=stkFrameValue(key,n*72/25.4);});}
-function stkBFont(id,key,v){if(!stkFontFields({k:stkFindBlock(id)?.k}).some(x=>x[0]===key))return;stkEditTpl(t=>{const b=t.blocks.find(x=>x.id===id);if(!b)return;stkFontValue(b,key,v);});}
 function stkFrameValue(key,v){return Math.round(Math.max(key==='w'||key==='h'?1:-10000,Math.min(10000,v))*100)/100;}
 function stkFontValue(b,key,v){if(!b.fonts)b.fonts={};if(v==='')delete b.fonts[key];else if(Number.isFinite(Number(v)))b.fonts[key]=Math.max(6,Math.min(144,Math.round(Number(v)*2)/2));if(!Object.keys(b.fonts).length)delete b.fonts;}
 function stkFontFields(b){return ({shape:[['dims','Side lengths'],['label','SHAPE']],barcode:[['number','Barcode number']],size:[['cut','CUT line']],order:[['recut','RECUT']],makeup:[['heading','Makeup heading']],route:[['route','Route text']]})[b.k]||[];}
@@ -384,7 +381,6 @@ function stkBSelect(id){
  const s=stkBuilderState();s.sel=s.open=s.open===id?'':id;render();
  const r=s.sel&&document.querySelector('[data-stk-block="'+s.sel+'"]');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest'});
 }
-function stkBOpen(id){stkBSelect(id);}
 function stkBReset(){const s=stkBuilderState();s.sel='';s.open='';stkEditTpl(t=>{const orient=t.orient,variants=t.variants,base=s.print?stkTemplate(s.type,s.size):stkBase(s.type,s.size,orient);if(s.print)stkSwitchOrientation(base,s.type,s.size,orient);Object.keys(t).forEach(k=>delete t[k]);Object.assign(t,base);if(variants)t.variants=variants;});}
 function stkBSave(){
  const s=stkBuilderState(),d=stkDraft(),k=stkKey(s.type,s.size);

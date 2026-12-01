@@ -12,10 +12,6 @@ function newMuntinId(){
   return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 }
 function newMuntinDef(shapeId){return {id:newMuntinId(),name:'',shapeId:String(shapeId||''),shapeRevision:null,shapeFingerprint:'',muntin:defaultMuntinModel()};}
-function pinMuntinShape(mdef,shape){
-  if(!mdef||!shape)return mdef;var sr=ShapeModule.compute(shape);if(!sr.valid)return mdef;
-  mdef.shapeId=String(shape.id||sr.definition.id);mdef.shapeRevision=sr.definition.revision||0;mdef.shapeFingerprint=sr.fingerprint;return mdef;
-}
 function invalidMuntin(code,reason,M,geo){return {valid:false,code:code,reason:reason,M:M,geo:geo};}
 function muntinLayoutError(M,geo){
   var P=M.production,eps=1e-7;

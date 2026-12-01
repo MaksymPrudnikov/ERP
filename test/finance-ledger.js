@@ -50,13 +50,12 @@ module.exports=async function({page,eq}){
   const {o}=financeSeed();o.currency='USD';const r=financePayment(100,0);let denied=false;try{finSaveReceiptRecord({...r,allocations:[{orderId:o.id,amount:10}]},r.id,'Apply');}catch(e){denied=true;}
   return {total:finOrderBalance(o).total,applied:finApplyDeposit('CUS-FIN',o.id,10),denied,free:finReceiptOnAccount(r)};
  }),{total:null,applied:0,denied:true,free:100});
- eq('archived accounts retain money; payments of a customer ignore similar names and drop the date filter',await t.p.evaluate(()=>{
-  const {c}=financeSeed();const r=financePayment(100,20);c.status='archived';const other=normalizeCustomer({id:'CUS-FIN-2',legalName:'Finance Test'});DB.customer.push(other);DB.receipt.push(normalizeReceipt({id:'R-OTHER',customerId:other.id,amount:25,date:'2026-09-01',number:'R-0002'}));
+ eq('archived accounts retain money; the date filter hides old payments',await t.p.evaluate(()=>{
+  const {c}=financeSeed();financePayment(100,20);c.status='archived';
   tab='finance';finSetTab('accounts');const visible=!!document.querySelector('[data-account="CUS-FIN"]');
-  finSetTab('receipts');salesListSetFilter('date',{conds:[{op:'between',v:'2099-01-01',v2:'2099-12-31'}]});const hidden=finFilteredReceipts().length;
-  finShowCustomer(c.id);const rows=finFilteredReceipts().map(x=>x.id),dateGone=!salesListLoadPrefs().filters.date;finCustomerFilter='';
-  return {visible,hidden,rows:rows.length===1&&rows[0]===r.id,dateGone};
- }),{visible:true,hidden:0,rows:true,dateGone:true});
+  finSetTab('receipts');salesListSetFilter('date',{conds:[{op:'between',v:'2099-01-01',v2:'2099-12-31'}]});const hidden=salesListRows(finPaymentInfos()).filter(i=>i.kind==='receipt').map(i=>i.r).length;
+  return {visible,hidden};
+ }),{visible:true,hidden:0});
  eq('JSON round trip keeps journal/refunds; malformed refund is rejected; migration is idempotent',await t.p.evaluate(()=>{
   financeSeed();const r=financePayment(100,20);finCreateRefund({receiptId:r.id,amount:25,date:'2026-09-02',method:'cash',reason:'Return'});
   const raw=finCopy(DB),next=prepareImportedState(raw),before=JSON.stringify(DB);raw.refund[0].amount=1000;let rejected=false;try{prepareImportedState(raw);}catch(e){rejected=true;}
@@ -88,7 +87,7 @@ module.exports=async function({page,eq}){
  }),{results:[true,true,true,true,true],unchanged:true});
  eq('released allocation remains discoverable by exact order history',await t.p.evaluate(()=>{
   financeSeed();const r=financePayment(100,20);finSaveReceiptRecord({...r,allocations:[]},r.id,'Release order allocation');finShowOrder('SO-FIN');
-  return {matches:finFilteredReceipts().map(x=>x.id).includes(r.id),paid:finOrderPaid('SO-FIN').paid,deposit:finReceiptOnAccount(r)};
+  return {matches:salesListRows(finPaymentInfos()).filter(i=>i.kind==='receipt').map(i=>i.r).map(x=>x.id).includes(r.id),paid:finOrderPaid('SO-FIN').paid,deposit:finReceiptOnAccount(r)};
  }),{matches:true,paid:0,deposit:100});
  eq('saved terms govern documents and dated credit handover',await t.p.evaluate(()=>{
   const {c,o}=financeSeed();finSaveTerms(o.id,{paymentMode:'credit',depositPercent:0,creditDays:30,issuedOn:finToday(),dueOn:'2099-01-01'},'Agreed date');c.paymentMode='cash';c.depositPercent=100;

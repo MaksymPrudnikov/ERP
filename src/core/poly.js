@@ -92,7 +92,6 @@ function fabPolylineLength(P,closed){
   var n=(P||[]).length,L=0;if(n<2)return 0;
   for(var i=0;i<n-(closed?0:1);i++){var a=P[i],b=P[(i+1)%n];L+=Math.hypot(b[0]-a[0],b[1]-a[1]);}return L;
 }
-function fabBBoxContainsPoint(b,p,eps){eps=eps||0;return p[0]>=b.minX-eps&&p[0]<=b.maxX+eps&&p[1]>=b.minY-eps&&p[1]<=b.maxY+eps;}
 function fabPointOnSegment(p,a,b,eps){
   eps=eps==null?1e-8:eps;return fabPointSegDistance(p,a,b)<=eps&&p[0]>=Math.min(a[0],b[0])-eps&&p[0]<=Math.max(a[0],b[0])+eps&&p[1]>=Math.min(a[1],b[1])-eps&&p[1]<=Math.max(a[1],b[1])+eps;
 }

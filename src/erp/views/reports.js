@@ -619,9 +619,6 @@ function repDelWidget(wid){repEditCur(r=>{r.pages.forEach(p=>{p.widgets=p.widget
 function repMoveWidget(wid,d){repEditCur(r=>{r.pages.forEach(p=>{const i=p.widgets.findIndex(w=>w.id===wid),j=i+d;if(i<0||j<0||j>=p.widgets.length)return;const x=p.widgets[i];p.widgets[i]=p.widgets[j];p.widgets[j]=x;});});}
 function repAddPage(){let id='';repEditCur(r=>{const p={id:repUid('PG'),name:'Page '+(r.pages.length+1),widgets:[]};id=p.id;r.pages.push(p);});repPageId=id;repSelW='';render();}
 function repDelPage(){const r=repOpenReport();if(!r||r.pages.length<2||!confirm('Delete this page and its charts?'))return;const pid=repPage(r).id;repEditCur(x=>{x.pages=x.pages.filter(p=>p.id!==pid);});repPageId='';render();}
-function repSetOrient(v){const pid=repPage(repOpenReport()).id;repEditCur(r=>{const p=r.pages.find(x=>x.id===pid);if(p)p.orient=v==='landscape'?'landscape':'portrait';});}
-function repRenamePage(v){const pid=repPage(repOpenReport()).id;repEditCur(r=>{const p=r.pages.find(x=>x.id===pid);if(p)p.name=String(v||'').trim()||p.name;});}
-function repMovePage(d){const r=repOpenReport(),pid=repPage(r).id;repEditCur(x=>{const i=x.pages.findIndex(p=>p.id===pid),j=i+d;if(i<0||j<0||j>=x.pages.length)return;const t=x.pages[i];x.pages[i]=x.pages[j];x.pages[j]=t;});}
 function repSetMeta(k,v){repEditCur(r=>{if(k==='name')r.name=String(v||'').trim()||r.name;if(k==='folder')r.folder=String(v||'').trim();if(k==='share')r.share=v==='all'?'all':'me';if(k==='date')r.date={preset:v,from:'',to:''};});}
 function repAddControl(f){repEditCur(r=>{if(!r.controls.includes(f))r.controls.push(f);});}
 function repDelControl(f){repEditCur(r=>{r.controls=r.controls.filter(x=>x!==f);});}
@@ -734,7 +731,6 @@ async function repPrint(){
  }finally{repPageId=was.page;repEditOn=was.edit;repPrintBusy=false;render();}
  return printSheet(sheets,'',repPrintFit);
 }
-function repPrintHTML(){const r=repOpenReport();return r?repPrintPageHTML(r,repPage(r)):'';}
 
 /* Отчёт на чужом экране — Board станции или Overview человека: страницы и
    графики, без правки и фильтров; подстановки — станция и человек экрана. */

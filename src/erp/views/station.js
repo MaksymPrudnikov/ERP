@@ -94,7 +94,6 @@ function stationUnitDone(recs){
 }
 /* #station=CUT — экран станции; #station=CUT&batch=B-0001 — сразу этот батч. */
 function stationHash(){const m=/^#station=([A-Za-z0-9_-]{1,40})(?:&batch=([A-Za-z0-9_-]{1,20}))?$/.exec(location.hash||'');return m?{code:m[1].toUpperCase(),batch:m[2]||''}:null;}
-function stationFromHash(){const h=stationHash();return h?h.code:'';}
 (function(){const h=stationHash();if(h){stationCode=h.code;tab='station';if(h.batch)stationSheetView={batch:h.batch,glass:'',no:0};}})();
 window.addEventListener('hashchange',function(){
  const h=stationHash();

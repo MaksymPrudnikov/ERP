@@ -138,7 +138,7 @@ module.exports=async function({page,eq,ok}){
   soDraft.lines[1].qty=3;soDraft.dueDate='2026-10-30';salesOrderSave();salesDraftDrop();
   salesSetRecordStatus(id,'verified');glassBatchAssign(glassBatchRows([salesRecord(id)]),{});
   const batch=salesRecord(id).batchNo;
-  glassBatchRelease(glassBatchOrderReleasable(salesRecord(id)).map(x=>({batch:x.batch,item:x.item})),{confirmed:true});
+  glassBatchRelease(glassBatchEntries(id).filter(x=>!x.item.releasedAt).map(x=>({batch:x.batch,item:x.item})),{confirmed:true});
   salesSetRecordStatus(id,'verified');glassBatchAssign(glassBatchRows([salesRecord(id)]),{});
   oqReady(id);oqFulfill(id,'pickup');
   const rows=orderLogFor(id);
