@@ -12,7 +12,7 @@
         floorPeriodRange(p, today) · floorCard(code, p) ·
         floorArchiveNeeded(from); status 'help' — открыт
         вызов HELP (erp/shopfloor/station-call), он важнее Working / Waiting
-   Владелец, 20.11.2026 (docs/ЗАДАЧА_КАРТА_ЦЕХА.md, A2):
+   Владелец, 20.11.2026 (docs/journal/решения-из-заданий.md «Карта цеха», A2):
    - Working — неотменённый скан станции за последние N минут; N — свой у
      станции (workingMin, «на закалке перерывы между партиями 20 минут, на
      CNC 1–2 часа»); подсказка «обычный перерыв» — только подсказка;

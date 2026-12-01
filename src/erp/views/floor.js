@@ -5,7 +5,7 @@
    IN : DB.floorItem, DB.station (erp/production/floor) · floorLive,
         floorCard (erp/production/floor-state) · accessCan
    OUT: html; запись — только floorPlanSave → floorWrite, одна команда
-   Владелец, 19–20.11.2026 (docs/ЗАДАЧА_КАРТА_ЦЕХА.md, A1; макет v6):
+   Владелец, 19–20.11.2026 (docs/journal/решения-из-заданий.md «Карта цеха», A1; макет v6):
    - карта слева, панель справа; управление внутри карты, своего заголовка
      нет («много одной и той же информации»);
    - Edit: перетаскивание с шагом 0.1 м и прилипанием к краям соседей

@@ -128,7 +128,7 @@ function pageSetup() {
     screen(k) {
       const t = T();
       if (k === '@order') { const ord = pick(DB.salesOrder, x => !salesIsQuote(x) && x.status !== 'cancelled'); if (!ord) return { skip: 'no order' }; tab = 'sales'; salesOrderEdit(ord.id); }
-      /* План цеха (Production → Floor, docs/ЗАДАЧА_КАРТА_ЦЕХА.md): порог — Overview + 0.1 с. */
+      /* План цеха (Production → Floor, docs/journal/решения-из-заданий.md «Карта цеха»): порог — Overview + 0.1 с. */
       else if (k === '@floor') { tab = 'production'; subtab = 'floor'; floor3d = false; render(); }
       else if (k === '@floor3d') { tab = 'production'; subtab = 'floor'; floor3d = true; render(); }
       else if (k === '@station') { const u = worker(); if (!u) return { skip: 'no station worker' }; tab = 'station'; stationCode = 'CUT'; stationLogin(u.viewProfileId); }
