@@ -35,7 +35,8 @@ Owner, 17 Nov 2026: variant C with the stock column, no hints on screen — the 
 1. **Batches → a batch → the Optimization tab.** Glass of the batch on the left, the sheet on the right and the
    **Sheets · glass** table under it. A batch with several glass types has a glass switch above the sheet.
 2. **Check the sheets in the table.** The tick on the left — this size may be used. Untouched, the optimizer takes all
-   ticked sizes and picks the ones that use fewer square feet.
+   ticked sizes and picks the ones that use fewer square feet. Fewer ft² beats fewer sheets: one more sheet for fewer
+   ft² is fine (owner, 01.12.2026: "less square feet is better").
 3. **Build** lays the glass out. To change sheets or edges after Build — **Reset**, edit, Build again (while the layout
    is built the fields of sizes that carry sheets are grey and “Reset to change” shows). Leftover kept if can be
    changed on a built layout too.
@@ -50,7 +51,9 @@ Owner, 17 Nov 2026: variant C with the stock column, no hints on screen — the 
 ### Where sheet sizes come from
 
 - **Glass supply points** (Data → Glass → Supply points) — first.
-- **Shop sizes** (Data → Production → Cutting / Inventory → Sheet sizes) — for any glass and every batch.
+- **Shop sizes** (Data → Production → Cutting / Inventory → Sheet sizes) — for any glass and every batch: added to
+  every glass, even one with its own supply size (6SOLARGRAY 130 × 100 and the shop 130 × 96 — both ticked). Not
+  needed — × in Data → Cutting; then sheets come from the supply, stock and the batch's own sizes.
 - **Stock**: a size of this glass that lies in stock (Inventory) joins by itself, even if it is not in supply. Its Qty
   defaults to how many sheets are **free** (owner, 18 Nov 2026): in stock minus the sheets other batches' built layouts
   already took (this batch's own layout does not count). None free — the box is unchecked until you check it by
@@ -110,6 +113,9 @@ Owner, 18 Nov 2026: "a more compact header that doesn't eat 10–20 % of the scr
   filter, ▾ for conditions and value ticks, ⚙ for Columns, drag a header edge for width. One filter and sort for all
   shelves; a shelf head says "3 of 26" when some are hidden. Dragging onto the sheet, Shift+click (in the order rows
   stand on screen) and Pri work as before.
+- **The sheet strip** under the sheet: identical sheets in a row fold into a group "45–48 · 4 identical". A click on a
+  group opens it in place, a click on a sheet selects it — the strip does not move (owner, 01.12.2026). The arrows
+  ‹ › and |‹ ›| move it just enough for the selected sheet to show.
 - **Block sizes** — a thin line on the block edge, green on hover: right of the glass list for width, under it for
   height; under the sheet for the sheet height (42 % of the window by default; drag it and the sheet grows, up to the
   full width); under the offcuts table (Offcuts · to stock) and under Offcuts on the rack for their height. This

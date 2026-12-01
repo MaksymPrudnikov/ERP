@@ -393,20 +393,23 @@ function docBuildModel(kind,order,opts){
 
  if(kind==='workOrder'&&opts.route&&opts.scanStatus)model.scan=docScanIndex(order);
  (order.lines||[]).forEach((l,i)=>model.items.push(sale?docSaleItem(model,l,i,order):docShopItem(model,l,i,order)));
+ /* Заказ без стекла (клиент купил только дверь) — позиции не «дополнительные»,
+    а просто Items (владелец 01.12.2026). */
+ const extraTitle=(order.lines||[]).length?'Additional items':'Items';
  if(opts.extraItems&&(order.extraItems||[]).length){
   const priced=sale&&mode!=='none';
-  model.extra={title:sale?'Additional items':'From stock',rows:order.extraItems.map(x=>{const total=salesExtraItemLineTotal(x,order),unit=salesExtraItemUnitPrice(x,order);
+  model.extra={title:sale?extraTitle:'From stock',rows:order.extraItems.map(x=>{const total=salesExtraItemLineTotal(x,order),unit=salesExtraItemUnitPrice(x,order);
    return {name:salesExtraItemName(x),qty:'Qty '+salesPositiveInt(x.qty,1),rate:priced&&unit!=null?docMoney(unit):'',amount:priced?(total==null?'Rate required':docMoney(total)):''};})};
  }
  /* Поправки руками — строками, как товар (normalizeSalesAdjustments). */
  if(sale&&(order.adjustments||[]).length){
   const rows=order.adjustments.map(a=>({name:a.label||'Adjustment',qty:'',rate:'',amount:mode==='none'?'':(a.amount<0?'−':'')+docMoney(Math.abs(a.amount))}));
-  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:'Additional items',rows};
+  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:extraTitle,rows};
  }
  /* Отменённые юниты: работа, за которую платит клиент (erp/sales/unit-cancel). */
  if(sale&&(order.cancellations||[]).length){
   const rows=order.cancellations.map(c=>{const v=unitChargeOf(c);return {name:'Cancelled '+shippingCount(c.units.length,'unit')+' · line '+((order.lines||[]).findIndex(l=>l.id===c.lineId)+1)+' · work done',qty:'',rate:'',amount:mode==='none'?'':v==null?'Rate required':docMoney(v)};});
-  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:'Additional items',rows};
+  if(model.extra)model.extra.rows=model.extra.rows.concat(rows);else model.extra={title:extraTitle,rows};
  }
 
  if(sale){
@@ -501,6 +504,9 @@ function docBuildModel(kind,order,opts){
     учтено, строкой под блоком: на бумаге без наведения. */
  let units=0,area=0;
  (order.lines||[]).forEach(l=>{const q=salesPositiveInt(l.qty,1),a=salesLineAreas(l,order);units+=q;if(a.valid)area+=a.actual*q;});
+ /* Quantity на бланке — штуки заказа: юниты стекла и штуки позиций (одна дверь —
+    1, а не 0). Area — только у заказа со стеклом (владелец 01.12.2026). */
+ const pieces=units+(order.extraItems||[]).reduce((n,x)=>n+salesPositiveInt(x.qty,1),0),glassArea=(order.lines||[]).length>0;
  const w=salesOrderWeight(order),weightText=w.kg==null?'Weight unavailable':(w.estimated||!w.complete?'≈ ':'')+docNum(w.kg,w.kg<10?2:0)+' kg';
  if(opts.orderSummary){
   const miss=salesWeightMissingText(w);
@@ -514,7 +520,7 @@ function docBuildModel(kind,order,opts){
      красным, под строкой полоса «Paid … · % / Left …». */
   const left=salesMoney(st.grand-pd),paidTone=pd>0&&st.complete;
   model.strip=[{label:'Total '+order.currency,value:cash(st.grand)}].concat(pd>0?[{label:'Paid',value:docMoney(pd),tone:'paid',labelTone:true}]:[],
-   [{label:'Balance due',value:cash(left),tone:paidTone?left>0?'due':'paid':''},{label:'Quantity',value:String(units)},{label:'Weight',value:w.kg==null?'—':docWeightText(w.kg,opts,w.estimated||!w.complete)},{label:'Area',value:docNum(area,0)+' ft²'}]);
+   [{label:'Balance due',value:cash(left),tone:paidTone?left>0?'due':'paid':''},{label:'Quantity',value:String(pieces)},{label:'Weight',value:w.kg==null?'—':docWeightText(w.kg,opts,w.estimated||!w.complete)}],glassArea?[{label:'Area',value:docNum(area,0)+' ft²'}]:[]);
   if(paidTone&&st.grand>0)model.stripPaid={paid:Math.min(pd,st.grand),left:Math.max(0,left)};
  }
  model.footerRight=[company.legalName,docName+' '+number].filter(Boolean).join(' · ');

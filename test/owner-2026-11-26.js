@@ -41,7 +41,7 @@ module.exports=async function({page,eq}){
   const at=[...rows[0].children].findIndex(td=>td.querySelector('[data-k="name"]'));
   mdCatEdit=null;mdCatDraft=null;render();
   return {rows:rows.length,same:rows.every(r=>r.children.length===n),nameUnderHead:at===nameCol};
- }),{rows:4,same:true,nameUnderHead:true});
+ }),{rows:5,same:true,nameUnderHead:true});
 
  /* Отклик чертежа: проверка самопересечения отсекает пары по габариту и помнит
     ответ для того же контура — ответ обязан совпасть с полным перебором. */

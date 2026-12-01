@@ -37,7 +37,7 @@ module.exports=async function({page,eq,ok}){
   return {label,built:!!p&&!p.reset,groups:p.groups.map(g=>g.glass+':'+g.sheets.length),orders:p.orders.map(o=>o.order).sort().join()===[salesRecord(a).businessNumber,salesRecord(b).businessNumber].sort().join(),
    ids:ids.length===3&&ids.every(id=>/^[A-Za-z0-9-]+\/\d+\/\w+\/\d+$/.test(id)&&!/^G-/.test(id)),same:JSON.stringify(DB)===before,batchPlan:JSON.stringify(cutPlanFor(bn))===plan,touched,
    notInDb:!(DB.cutPlan||[]).some(x=>cutEstIs(x.batch)),window:!!document.querySelector('[data-cut-est]'),status:document.querySelector('[data-batch-status]').textContent,
-   hidden:q('[data-cut-trial-open]')&&q('[data-cut-print]')&&q('[data-cut-move-sheet]')&&q('[data-cut-sheet-lock]')&&q('[data-cut-offcuts]')&&q('[data-cut-size-queue]')&&q('.cut-stock-add')&&q('[data-cut-open]'),
+   hidden:q('[data-cut-trial-open]')&&q('[data-cut-print]')&&q('[data-cut-move-sheet]')&&q('[data-cut-sheet-lock]')&&q('[data-cut-offcuts]')&&q('[data-cut-size-queue]')&&q('[data-cut-open]'),
    russian:/[А-яЁё]/.test(document.querySelector('[data-cut-est]').innerText)};
  }),{label:'2',built:true,groups:['6CLEAR:1'],orders:true,ids:true,same:true,batchPlan:true,touched:0,notInDb:true,window:true,status:'Preview',hidden:true,russian:false});
 

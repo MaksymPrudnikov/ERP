@@ -517,13 +517,14 @@ function normalizeSimpleMaterial(p,type){p=p&&typeof p==='object'?p:{};
    двери»): строки «что · значение · единица». У двери — Width, Height,
    Thickness; у расходки — например Volume 1 L. Из названия не выводятся;
    старым карточкам размеров не придумываем. */
-const STOCK_MEASURE_PRESET={door:[['Width','in'],['Height','in'],['Thickness','mm']]};
+const STOCK_MEASURE_PRESET={door:[['Width','in'],['Height','in'],['Thickness','mm'],['Weight','kg']]};
 function stockMeasuresClean(a){
  return (Array.isArray(a)?a:[]).filter(m=>m&&typeof m==='object').map(m=>({name:mdString(m.name).slice(0,40),value:mdNonNeg(m.value),unit:mdString(m.unit).slice(0,12)})).filter(m=>m.name||m.value!=null);
 }
-/* «24 × 72″ · 10 mm», «1 L»: ширина × высота — вместе, остальное — по строке. */
+/* «24 × 72″ · 10 mm», «1 L»: ширина × высота — вместе, остальное — по строке.
+   Weight — вес штуки для веса заказа (sales/line-metrics), в имя не идёт. */
 function stockMeasureText(x){
- const ms=(x&&x.measures||[]).filter(m=>m.value!=null),find=n=>ms.find(m=>m.name.toLowerCase()===n);
+ const ms=(x&&x.measures||[]).filter(m=>m.value!=null&&String(m.name||'').trim().toLowerCase()!=='weight'),find=n=>ms.find(m=>m.name.toLowerCase()===n);
  const w=find('width'),h=find('height'),unit=u=>u==='in'?'″':u?' '+u:'';
  const out=[];
  if(w&&h)out.push(w.value+' × '+h.value+(w.unit===h.unit?unit(w.unit):unit(h.unit)));

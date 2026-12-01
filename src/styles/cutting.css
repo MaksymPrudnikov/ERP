@@ -94,6 +94,9 @@
 .cut-list tbody tr.off td{color:var(--text-3)}
 .cut-list input[type=number],.cut-list input[data-cut-priority]{width:36px;padding:1px 3px;font-size:11px}
 .cut-list input[data-cut-priority]{text-align:center;max-width:100%;min-width:0;box-sizing:border-box}
+/* Ширины колонок запомнены (cw-fixed) — общее правило тянет поле ячейки на всю колонку, и Pri становился широким
+   овалом (владелец 01.12.2026: «приорити поломалось»). Pri остаётся маленьким полем на две цифры. */
+table.cw-fixed.cut-list>tbody>tr>td>input[data-cut-priority]{width:36px!important}
 /* Узкая колонка: поле Pri сжимается вместе с ней, не вылезает (владелец, 18.11.2026). */
 .cut-list td{overflow:hidden}
 .cut-list .pill{font-size:10px;padding:1px 6px}

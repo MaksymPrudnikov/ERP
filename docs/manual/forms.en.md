@@ -96,6 +96,9 @@ print time (the bottom of the sheet says "Printed … · status from station sca
 
 - Under Total, every payment on its own line (Deposit before the invoice date, Payment after), receipt number and
   date; then Credits total. What is left on this order is in the “Balance · this order” frame. No payments — no lines.
+- An order without glass (the customer buys only a door): its items go under **Items**; with glass — **Additional
+  items**. Quantity in the totals strip counts the order's pieces: glass units and item pieces; Area shows only on an
+  order with glass (01.12.2026).
 - Page 1, under the addresses: the totals strip — Total, Paid, Balance due, Quantity, Weight, Area (Proforma,
   Order confirmation, Invoice). Paid is green, Balance due red (green when all is paid); under the strip a bar
   “Paid $… · % / Left $…”. No payments — no Paid and no bar. To hide it, untick Totals strip in ✎ Customize or remove
