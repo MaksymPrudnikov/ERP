@@ -102,23 +102,6 @@ function ssBase(S){
        рёбер в ячейке «Outage past elbow» для D. */
     DpastOut:Dp.length>2?Math.abs(DR[1]-Dp[1][1]):Math.abs(DR[1]-DL[1])};
 }
-function ssPointAt(P,ax,val){
-  for(var i=0;i<P.length-1;i++){
-    var a=P[i],b=P[i+1],lo=Math.min(a[ax],b[ax]),hi=Math.max(a[ax],b[ax]);
-    if(val>=lo-1e-9&&val<=hi+1e-9){
-      var t=(b[ax]-a[ax])===0?0:(val-a[ax])/(b[ax]-a[ax]);
-      return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-    }
-  }
-  var f=P[0],l=P[P.length-1];
-  return Math.abs(val-f[ax])<Math.abs(val-l[ax])?[f[0],f[1]]:[l[0],l[1]];
-}
-function ssSpan(P,ax,from,to){
-  var p0=ssPointAt(P,ax,from),p1=ssPointAt(P,ax,to),lo=Math.min(from,to)+1e-9,hi=Math.max(from,to)-1e-9;
-  var mids=P.filter(function(p){return p[ax]>lo&&p[ax]<hi;}).slice();
-  mids.sort(function(a,b){return from<to?a[ax]-b[ax]:b[ax]-a[ax];});
-  return [p0].concat(mids,[p1]);
-}
 var SS_CG={tl:{h:[1,0],v:[0,-1],rev:false},tr:{h:[-1,0],v:[0,-1],rev:true},
            br:{h:[-1,0],v:[0,1],rev:false},bl:{h:[1,0],v:[0,1],rev:true}};
 function ssStairs(S,corner,vertex,pVert,pHoriz){

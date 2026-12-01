@@ -16,9 +16,6 @@ function glassBatchSetPage(page){glassBatchPage=Math.max(1,Math.floor(+page)||1)
    Сменился любой фильтр — реестр снова с первой страницы. */
 let glassBatchFilterSig='';
 function glassBatchPageForFilters(){const sig=JSON.stringify(salesListLoadPrefs().filters||{});if(sig!==glassBatchFilterSig){glassBatchFilterSig=sig;glassBatchPage=1;}}
-function glassBatchRegistryReset(){
- const p=salesListLoadPrefs();['number','status','created'].forEach(k=>delete p.filters[k]);glassBatchPage=1;salesListSavePrefs();render();
-}
 function glassBatchViewScope(){return optimizationTab==='stock'?'glassStock':optimizationTab==='sheets'?'glassSheets':optimizationTab==='batch'?'glassQueue':optimizationTab==='production'?(glassBatchOpenNumber?'glassContents':'glassBatches'):'';}
 function glassBatchColumns(){
  const col=(k,label,type,def)=>({k,label,type:type||'text',def:def!==false});
@@ -115,25 +112,6 @@ function glassBatchReoptimizeNote(numbers){
  const more=list.reduce((n,x)=>n+Math.max(0,x.stale.gone.size-12),0);if(more)rows.push(['…',more+' more']);
  salesDialogOpen({title:'Re-optimize '+list.map(x=>x.b.number).join(', '),sub:'These glass left the layout — red on the sheets.',rows,note:'Optimization → Reset → Build before cutting.',
   buttons:[{label:'Later'},{label:'Open Optimization',kind:'pri',run:()=>cutUiOpenBatch(list[0].b.number)}]});
-}
-/* Unbatch целого заказа из Sales — редкое действие, только для заказа под
-   правой кнопкой (владелец, 17 сентября 2026). Окно показывает батчи заказа
-   без номеров стёкол: Glass ID — производственный номер, в Sales его нет. */
-function glassBatchOrderReleasable(o){
- return glassBatchEntries(o.id).filter(x=>{if(x.item.releasedAt||x.item.cutStartedAt)return false;const l=(o.lines||[]).find(l=>l.id===x.part.lineId);return !!l&&!l.cutStartedAt;});
-}
-function glassBatchCanUnbatchOrder(o){return !!o&&!salesIsQuote(o)&&salesUnbatchEligible(o)&&glassBatchOrderReleasable(o).length>0;}
-function glassBatchUnbatchOrder(orderId){
- const o=salesRecord(orderId);if(!glassBatchCanUnbatchOrder(o))return;
- const free=glassBatchOrderReleasable(o),cut=glassBatchEntries(o.id).filter(x=>!x.item.releasedAt).length-free.length,groups=new Map(),p=glassBatchProgress(o);
- free.forEach(x=>{const k=x.batch.number;if(!groups.has(k))groups.set(k,{glass:new Set(),n:0});groups.get(k).glass.add(x.part.snapshot.glass);groups.get(k).n++;});
- const stamp=()=>JSON.stringify([DB.glassBatch,salesRecord(orderId)]),before=stamp(),lineChoices=[...groups].map(([k,g])=>({id:k,label:k+' · '+[...g.glass].map(glassCodeLabel).join(' / '),detail:g.n+' pcs'}));
- salesDialogOpen({title:'Unbatch order '+o.businessNumber+'?',sub:salesCustomerDisplay(o.customerId)+' · '+p.assigned+' of '+p.total+' pcs in batches',lineChoices,checkedLines:lineChoices.map(x=>x.id),confirmed:false,
-  note:'Order glass → queue · order → To verify'+(cut?' · '+cut+' pcs cutting stay':''),
-  buttons:[{label:'Back'},{label:'Unbatch order',kind:'pri',requiresConfirmation:true,run:d=>{
-   if(before!==stamp()){salesDialogOpen({title:'Order changed',note:'Try again.',buttons:[{label:'Back'}]});return;}
-   const chosen=new Set(d.checkedLines);glassBatchRelease(glassBatchOrderReleasable(salesRecord(orderId)).filter(x=>chosen.has(x.batch.number)).map(x=>({batch:x.batch,item:x.item})),{confirmed:d.confirmed});render();
-  }}]});
 }
 function glassBatchTabs(){return '<div class="sl-filter-row"><div class="sl-quick" role="tablist" aria-label="Optimization">'+OPTIMIZATION_TABS.map(([k,label])=>`<button type="button" role="tab" data-queue-tab="${k}" aria-selected="${optimizationTab===k}" class="sl-quick-pill${optimizationTab===k?' on':''}" ${onAct('click',optimizationSetTab,String(k))}>${label} <b>${optimizationTabCount(k)}</b></button>`).join('')+'</div></div>';}
 /* Что ещё ждёт резки в заказах открытого батча — по типам стекла. */

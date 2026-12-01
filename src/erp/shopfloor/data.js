@@ -1,8 +1,8 @@
 /* =====================================================================
    erp/shopfloor/data  ·  shopfloor-1.0
    Четыре РАЗНЫЕ сущности цеха, которые Spil держал в одной таблице.
-   IN : templates/STATIONS.csv · templates/WORK_POSITIONS.csv
-   OUT: DEFAULT.station · DEFAULT.operation · DEFAULT.workPosition · DEFAULT.terminal
+   IN : templates/STATIONS.csv
+   OUT: DEFAULT.station · DEFAULT.terminal (операции и рабочие места удалены 11.09.2026 — ниже)
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
 
    ПОЧЕМУ ЧЕТЫРЕ ТАБЛИЦЫ, А НЕ ОДНА (хендофф, разделы 9м · 9н)
@@ -26,23 +26,14 @@
    вперемешку — все они разрезы журнала событий, а не единицы цеха.
    ===================================================================== */
 
-const SF_STAGES=['pre_temper','heat','post_temper','any'];
-const SF_KINDS=['machine','manual'];
-const SF_BATCH_MODES=['single','batch'];
-/* Единица услуги. `null` — «ещё не подтверждена пользователем», и это
-   рабочее состояние: выдумывать единицу нельзя, на ней стоит цена. */
-const SF_UNITS=['in','ft2','pcs','lb'];
-
 function sfStr(v){return String(v==null?'':v).trim();}
 function sfCode(v){return sfStr(v).toUpperCase();}
-function sfNum(v){if(v==null||v==='')return null;const n=+v;return Number.isFinite(n)&&n>0?n:null;}
 const SF_CODE_RE=/^[A-Z0-9][A-Z0-9_-]{0,39}$/;
 /* Коды станков станции: из массива или строки «P1, P2, P3» — без повторов, до 12. */
 function sfMachines(v){
  const list=Array.isArray(v)?v:String(v==null?'':v).split(/[\s,;]+/),seen=new Set();
  return list.map(x=>sfCode(x)).filter(c=>c&&SF_CODE_RE.test(c)&&c.length<=12&&!seen.has(c)&&(seen.add(c),true)).slice(0,12);
 }
-const SF_OP_CODE_RE=/^[a-z0-9][a-z0-9_]{0,39}$/;
 
 /* =====================================================================
    1. СТАНЦИИ — 11 шагов маршрута. Источник: templates/STATIONS.csv,
@@ -106,7 +97,7 @@ DEFAULT.station=[
 
 /* =====================================================================
    2. ОПЕРАЦИИ — что именно делают. Коды взяты из колонки `operations`
-   файла WORK_POSITIONS.csv: это тот список, который заполнил пользователь.
+   файла WORK_POSITIONS.csv (файла больше нет): это тот список, который заполнил пользователь.
 
    `stage` — свойство ОПЕРАЦИИ, а не станции, и это принципиально (9м §4).
    Одно и то же ЧПУ делает отверстия ДО печи и полирует ламинат ПОСЛЕ неё.
@@ -161,7 +152,6 @@ function normalizeEdgeAllowance(){
 /* ---------------------------------------------------------------------
    Выведенные связи. Ничего не хранят — считают из уже введённого.
    --------------------------------------------------------------------- */
-function stationSeq(code){const s=DB.station.find(x=>x.code===code);return s?s.seq:999;}
 /* Работы станции. Единственная выведенная связь, которая осталась: всё
    остальное держалось на рабочих местах. */
 function stationOperations(code){return (DB.serviceRate||[]).filter(w=>w&&w.station===code);}

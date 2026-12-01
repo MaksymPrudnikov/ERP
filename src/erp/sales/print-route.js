@@ -48,7 +48,6 @@ function salesRouteAfterMerge(code){
   var w=salesRouteWork(code);
   return !!(w&&w.afterMerge);
 }
-const SALES_ROUTE_EDGE_LETTER={left:'A',bottom:'B',right:'C',top:'D'};
 
 /* `work` — строка прайса, по которой станция встала в маршрут. Листу она не
    нужна, а проверке габарита нужна: у работы бывает своё ограничение, жёстче
@@ -62,8 +61,6 @@ function salesRoutePush(map,order,code,text,work){
   if(work&&map[code].works.indexOf(work)<0)map[code].works.push(work);
 }
 
-/* Сторона называется буквой — той же, что стоит на чертеже. */
-function salesRouteEdgeLetter(edge){return SALES_ROUTE_EDGE_LETTER[edge]||String(edge||'');}
 /* Метка в маршруте называет ЧТО делают, но не ГДЕ. Координаты («— A 12 · B 8»,
    «— A 12 from B») отсюда убраны 11 сентября 2026 по решению владельца: «убрать
    совсем, на чертеже всё видно». Позиция каждой метки стоит на производственном

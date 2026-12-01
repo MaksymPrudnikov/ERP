@@ -9,7 +9,6 @@ function cutTrialMm(inches){return inches*25.4;}
 function cutTrial3(n){return Number(n).toFixed(3);}
 function cutTrial2(n){return Number(n).toFixed(2);}
 function cutTrialText(v){return String(v==null?'':v).replace(/[\r\n=\[\]{}]/g,' ').slice(0,80);}
-function cutTrialNameToken(v){return String(v==null?'':v).replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,36)||'GLASS';}
 function cutTrialDate(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 /* Disai открывает проект: папку `<имя>.prjx`, внутри `<имя>.sum` и
    `<имя>-001.dst`. Имя — «что ввёл оператор» через дефисы, затем `_` и код

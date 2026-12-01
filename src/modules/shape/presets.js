@@ -231,7 +231,6 @@ function shapeCustomBounds(points){
 }
 function shapePresetInfo(id){for(var i=0;i<SHAPE_PRESETS.length;i++)if(SHAPE_PRESETS[i].id===id)return SHAPE_PRESETS[i];return SHAPE_PRESETS[0];}
 function shapeType(id){return SHAPE_PRESETS.some(function(x){return x.id===id;})?id:'smart';}
-function shapeClamp(v,a,b){v=+v||0;return Math.max(a,Math.min(b,v));}
 function shapeParamNumber(p,k,d){var r=fabParseDimStrict(p&&p[k]);return r.ok?r.v:(d||0);}
 function shapeDefaultParams(type){
   var all={

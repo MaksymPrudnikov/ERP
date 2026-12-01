@@ -1615,9 +1615,6 @@ function salesRateText(v,unit,currency){return v==null?'—':Number(v).toFixed(2
 function salesLinePricingSummary(line,order){order=salesOrderArg(order);return readLine('services',line,order,()=>salesLinePricingLive(line,order));}
 function salesLinePricingLive(line,order){const rows=salesLineChargeRows(line,order),q=salesPositiveInt(line.qty,1);let total=0,unpriced=0;rows.forEach(function(row){const st=salesChargePricingState(line,row,order);if(st.effectiveRate==null)unpriced++;else total+=salesChargeUnitAmount(row,st.effectiveRate)*q;});return {total:total,unpriced:unpriced,charges:rows.length,complete:unpriced===0,rows:rows};}
 function salesOrderPricingSummary(){return (soDraft&&soDraft.lines||[]).reduce(function(a,l){const s=salesLinePricingSummary(l);a.total+=s.total;a.unpriced+=s.unpriced;a.charges+=s.charges;return a;},{total:0,unpriced:0,charges:0});}
-function salesLinePricingTotal(line){return salesLinePricingSummary(line).total;}
-function salesOrderPricingTotal(){return salesOrderPricingSummary().total;}
-function salesTogglePricingLine(id){soPricingLineId=soPricingLineId===id?null:id;render();}
 function salesOpenLineServices(id){soServiceLineId=id;soServiceOrderOpen=false;soExtraForm=null;render();}
 function salesOpenOrderServices(){soServiceLineId=null;soServiceOrderOpen=true;soExtraForm=null;render();}
 function salesCloseServices(){soServiceLineId=null;soServiceOrderOpen=false;soExtraForm=null;render();}
@@ -1967,21 +1964,6 @@ function salesPaneBaseEdgework(pane,unitType){
 function salesPaneAutoEdgework(pane,unitType){
  const copy=Object.assign({},pane,{edgework:''});
  return salesPaneBaseEdgework(copy,unitType);
-}
-/* Тот же выбор, но для лайта КОНКРЕТНОЙ строки: окно Effective Production
-   открывается из строки заказа, и makeup там может быть не тот, что выбран
-   сейчас в билдере. */
-function salesLineSetLiteEdgework(lineId,paneIndex,v){if(salesLockedLineGuard((soDraft.lines||[]).find(l=>l.id===lineId))){render();return;}
- const line=(soDraft&&soDraft.lines||[]).find(function(l){return l.id===lineId;});
- const m=line?salesMakeupById(soDraft,line.makeupId):null,p=m&&m.panes[paneIndex];
- if(!p)return;
- p.edgework=SALES_PANE_EDGEWORK.indexOf(v)>0?v:'';
- m.updatedAt=new Date().toISOString();touch();render();
-}
-function salesPaneSetEdgework(i,v){
- const m=salesCurrentMakeup(),p=m&&m.panes[i];if(!p)return;
- p.edgework=SALES_PANE_EDGEWORK.indexOf(v)>0?v:'';
- m.updatedAt=new Date().toISOString();touch();render();
 }
 function salesLineLites(line,order){
  order=salesOrderArg(order);

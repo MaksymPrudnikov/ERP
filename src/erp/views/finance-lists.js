@@ -261,7 +261,6 @@ function finPaymentCell(r,c){
   default:return `<td>${v==null||v===''?'<span class="mut">—</span>':raw(String(v))}</td>`;
  }
 }
-function finFilteredReceipts(){return salesListRows(finPaymentInfos()).filter(i=>i.kind==='receipt').map(i=>i.r);}
 /* Строки журнала без фильтра Method — для сумм по способам и By method. */
 function finJournalNoMethod(infos){return salesListRows(infos,['method']);}
 function finMethodTotals(rows){

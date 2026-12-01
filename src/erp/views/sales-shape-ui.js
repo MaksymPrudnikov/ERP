@@ -544,7 +544,6 @@ function shapeGeometryEdit(fn){
   if(shapeApplyMarkAnchors(snap))refreshShapeEditor();
   return out;
 }
-function shapeManufacturingRelative(item){var g=shapeManufacturingGeometry();if(!g||item.type!=='hole')return {x:0,y:0};return {x:shapeSnapManufacturing16(item.x-g.b.minX),y:shapeSnapManufacturing16(item.y-g.b.minY)};}
 function shapeManufacturingHolePosition(item,g){
   g=g||shapeManufacturingGeometry();if(!g||!item||item.type!=='hole')return null;
   var hRef=item.hRef==='right'?'right':'left',vRef=item.vRef==='top'?'top':'bottom',dat=shapeRefDatums(g,item.x,item.y);
@@ -833,7 +832,6 @@ function shapeManufacturingEdgeDefs(g){
   function orient(seg,edge){if(!seg)return null;var a=seg.a,b=seg.b;if(edge==='top'||edge==='bottom'){if(a[0]>b[0]){var t=a;a=b;b=t;}}else if(a[1]>b[1]){var q=a;a=b;b=q;}return {edge:edge,start:a,end:b,len:Math.hypot(b[0]-a[0],b[1]-a[1])};}
   return {left:orient(pick(vs,'mx',-1),'left'),right:orient(pick(vs,'mx',1),'right'),bottom:orient(pick(hs,'my',-1),'bottom'),top:orient(pick(hs,'my',1),'top')};
 }
-function shapeManufacturingEdgeDef(edge,g){return shapeManufacturingEdgeDefs(g)[edge]||null;}
 /* Фурнитура на краю внутреннего выреза (владелец, 27.11.2026: «внутри выреза
    нужно разместить петли, иногда клемы»; вариант A — расстояние от угла
    выреза). У метки cutoutId, край — сторона выреза; начало у боковых сторон —
@@ -855,13 +853,6 @@ function shapeNearestManufacturingEdge(x,y,g){
   var best=null,scan=function(defs,cutoutId){['left','right','bottom','top'].forEach(function(k){var e=defs[k];if(!e||!e.len)return;var dx=e.end[0]-e.start[0],dy=e.end[1]-e.start[1],t=((x-e.start[0])*dx+(y-e.start[1])*dy)/(e.len*e.len);t=Math.max(0,Math.min(1,t));var px=e.start[0]+dx*t,py=e.start[1]+dy*t,dist=Math.hypot(x-px,y-py);if(!best||dist<best.error)best={edge:k,cutoutId:cutoutId,distance:shapeSnapManufacturing16(t*e.len),x:px,y:py,error:dist};});};
   /* Ближайший край — стекла или выреза: клик у края выреза ставит туда. */
   scan(shapeManufacturingEdgeDefs(g),'');shapeCutoutFeatures().forEach(function(f){scan(shapeCutoutEdgeDefs(f),f.id);});return best;
-}
-function shapeSetManufacturingCoord(id,k,v){
-  var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type!=='hole')return;var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry();if(!parsed.ok||!g){alert('Enter a valid position in inches.');render();return;}
-  var rel=shapeSnapManufacturing16(parsed.v);if(!isFinite(rel)||rel<0){alert('Hole coordinates must be zero or greater.');render();return;}
-  var x=k==='x'?g.b.minX+rel:item.x,y=k==='y'?g.b.minY+rel:item.y;x=shapeSnapManufacturing16(x);y=shapeSnapManufacturing16(y);
-  if(!fabPointInPoly([x,y],g.P)){alert('The X/Y position must place the hole inside the finished glass contour.');render();return;}
-  item[k]=k==='x'?x:y;render();
 }
 function shapeSetManufacturingEdge(id,edge){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;
@@ -1271,10 +1262,8 @@ function shapePointAnnotationDimsSvg(rows,T){
       `</g>`;
   }).join('');
 }
-function shapeStampDimsSvg(T){return shapePointAnnotationDimsSvg(shapeStampFeatures(),T);}
 function shapeAnnotationDimsSvg(T){return shapePointAnnotationDimsSvg(shapeStampFeatures().concat(shapeSurfaceMarkFeatures()),T);}
 function shapeAnnotationOverlaySvg(T){var marker=shapeStampMarkerSvg(T)+shapeSandblastMarkerSvg(T),dims=shapeAnnotationDimsSvg(T);return marker+(dims?shapeDimArrowDefs()+dims:'');}
-function shapeStampOverlaySvg(T){return shapeAnnotationOverlaySvg(T);}
 /* Та же работа, что в цене (salesPricingHoleBand): диапазон диаметра в карточке отверстия. */
 function shapeHoleServiceBand(d){return salesPricingHoleBand(d);}
 function shapeServiceEntries(){return shapeManufacturingItems().map(function(item){return {id:item.id,type:item.type,diameter:item.diameter||'',count:shapeHoleCount(item)};});}
@@ -1835,11 +1824,6 @@ function shapeSmartVisual(){
     <div class='cv bl'>${shapeCornerTile('bl')}</div><div class='cv bot'></div><div class='cv br'>${shapeCornerTile('br')}</div>
   </div>`;
 }
-function shapeEdgeEditor(edge){
-  var m=sDraft.smart,s=m[edge],vert=edge==='A'||edge==='C',name=edge==='A'?'A · Left / Height':edge==='B'?'B · Bottom / Width':'C · Right',shown=edge==='A'?sDraft.h:edge==='B'?sDraft.w:(s.len||shapeCEffective());
-  if(!m.elbowsOn)return `<div class='edge-card'><div class='edge-card-head'><b>${name}</b><span>${esc(shown)}</span></div><div class='edge-fields'><div><label>Out of plumb / level</label><input value='${esc(s.out||'0')}' ${onAct('input',setShapeSimple,String(edge),'out',EL_VALUE)}></div><div><label>Direction</label><select ${onAct('change',setShapeSimple,String(edge),'dir',EL_VALUE)}><option value=''>—</option>${(vert?[['left','Left'],['right','Right']]:[['up','Up'],['down','Down']]).map(function(x){return `<option value='${x[0]}' ${s.dir===x[0]?'selected':''}>${x[1]}</option>`;}).join('')}</select></div></div></div>`;
-  var E=s.elbow;return `<div class='edge-card'><div class='edge-card-head'><b>${name}</b><span>${esc(shown)}</span></div><div class='edge-fields four'><div><label>Outage to elbow</label><input value='${esc(E.to)}' ${onAct('input',setShapeElbow,String(edge),'to',EL_VALUE)}></div><div><label>Elbow length</label><input value='${esc(E.elbowLen)}' ${onAct('input',setShapeElbow,String(edge),'elbowLen',EL_VALUE)}></div><div><label>Outage past elbow</label><input value='${esc(E.past)}' ${onAct('input',setShapeElbow,String(edge),'past',EL_VALUE)}></div><div><label>Elbow form</label><select ${onAct('change',setShapeElbow,String(edge),'mode',EL_VALUE)}><option value=''>—</option>${SS_MODES.map(function(x){return `<option value='${x.id}' ${E.mode===x.id?'selected':''}>${x.id.toUpperCase()} · ${x.s1>0?'+':'−'} / ${x.s2>0?'+':'−'}</option>`;}).join('')}</select></div></div></div>`;
-}
 /* Матрица рёбер нотча: строка = ребро, колонки = длина / скос / направление.
    Одна раскладка на все углы — так видно, какое ребро куда уходит, без
    переключения между четырьмя разными карточками. */
@@ -2198,12 +2182,6 @@ function shapeLiteOpsDraft(liteIndex,edgeId){
   if(!sDraft.lites[key].edgeOps)sDraft.lites[key].edgeOps={};
   if(!sDraft.lites[key].inset)sDraft.lites[key].inset={};
   return sDraft.lites[key];
-}
-function setShapeLiteInset(groupIndex,value){
-  var g=shapeGroupAt(groupIndex);if(!g||sEdgeLite==null)return;
-  var spec=shapeLiteOpsDraft(sEdgeLite,g.id),t=String(value==null?'':value).trim();
-  if(t)spec.inset[g.id]=t;else delete spec.inset[g.id];
-  refreshShapeEditor();
 }
 /* Кромка без базовой обработки уйдёт в производство с той, что задана на
    стекле строки (арис до 8 mm, полировка от 10 mm). Всё, что задано ЗДЕСЬ, —

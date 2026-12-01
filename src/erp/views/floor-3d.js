@@ -7,7 +7,7 @@
         floorBlockText, floorLabel (views/floor)
    OUT: floor3d, floorYaw, floorPitch · floor3dProject, floor3dBoxes,
         floor3dBody, floor3dBounds, floor3dView(name), floor3dZoomTo(code)
-   Владелец, 19–20.11.2026 (docs/ЗАДАЧА_КАРТА_ЦЕХА.md, A3):
+   Владелец, 19–20.11.2026 (docs/journal/решения-из-заданий.md «Карта цеха», A3):
    - «по умолчанию 2D, 3D — по необходимости, с поворотом мышью, чтобы можно
      было покрутить»; вид «живой макет архитектора», без декора;
    - видимые грани — по углу камеры, порядок — по глубине; длинные блоки

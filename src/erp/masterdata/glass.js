@@ -57,11 +57,6 @@ const GLASS_SUBSTRATES=['clear','low_iron','tinted','patterned','wired'];
    клиенты чаще заказывают именно её. */
 const GLASS_BASE_EDGEWORK=['','arris','polish'];
 function glassAutoBaseEdgework(mm){const v=+mm;return Number.isFinite(v)&&v>=10?'polish':'arris';}
-function glassBaseEdgework(product){
- if(!product)return '';
- const set=GLASS_BASE_EDGEWORK.includes(product.baseEdgework)?product.baseEdgework:'';
- return set||glassAutoBaseEdgework(product.thicknessMm);
-}
 function glassBaseEdgeworkLabel(kind){return kind==='polish'?'Flat Polish':kind==='arris'?'Rough Arris':'—';}
 function glassBaseEdgeworkOp(kind){return kind==='polish'?{type:'Flat Polish'}:kind==='arris'?{type:'Rough Arris'}:null;}
 const GLASS_COATING_FAMILIES=['uncoated','lowe','reflective'];
@@ -705,7 +700,6 @@ const SPANDREL_PRODUCT_ALIASES={
  'SPAN-BP':     {id:'SPAN-SILICONE',colour:'SPC-OC-OWN'}
 };
 function spandrelProductMigration(id){return SPANDREL_PRODUCT_ALIASES[mdString(id)]||null;}
-function spandrelCanonicalProductId(id){const m=spandrelProductMigration(id);return m?m.id:mdString(id);}
 
 /* Frit = силкскрин, и ассортимент цеха узкий (хендофф, раздел 9л; спецификация
    снята со скриншотов рабочего интерфейса). Здесь стояли выдуманные 'Black',
@@ -1232,21 +1226,6 @@ function materialEntries(category){
  });
  return out;
 }
-function materialById(id){
- if(!id)return null;
- const hit=materialEntries().find(e=>e.row.id===id);
- return hit||null;
-}
-/* Живые — то же правило, что у `activeSimple`: снятое с производства уходит
-   из выбора, отсутствие на складе остаётся пометкой «по предзаказу». */
-function materialEntriesActive(category){
- return materialEntries(category).filter(e=>e.row.active!==false&&e.row.availability!=='inactive');
-}
-function materialSubcategories(category){
- const seen=[];
- materialEntries(category).forEach(e=>{const s=mdString(e.row.subcategory);if(s&&seen.indexOf(s)<0)seen.push(s);});
- return seen;
-}
 /* Запись каталога по id — в отрисовке по указателю (erp/read-scope, П4 «Базы»). */
 function mdById(key,id){
  if(readOn())return readMemo('mdById:'+key,[DB[key]],()=>{const m=new Map();(DB[key]||[]).forEach(x=>{if(x&&!m.has(x.id))m.set(x.id,x);});return m;}).get(id)||null;
@@ -1530,9 +1509,4 @@ function glassWeightKg(product,areaFt2){
   var t=glassEffectiveThicknessMm(product),a=+areaFt2,d=glassDensityKgM3();
   if(!(t.mm>0)||!isFinite(a)||a<=0||!d)return null;
   return {kg:glassLayerWeightKg(t.mm,d,areaFt2),exact:t.exact};
-}
-function glassWeightText(product,areaFt2){
-  var w=glassWeightKg(product,areaFt2);
-  if(!w)return '';
-  return (w.exact?'':'~')+(w.kg>=10?Math.round(w.kg):w.kg.toFixed(1))+' kg';
 }

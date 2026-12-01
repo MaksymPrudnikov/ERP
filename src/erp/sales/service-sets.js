@@ -175,12 +175,6 @@ function salesDxfSideMapCurrent(line,shape){
 }
 function salesDxfMappingComplete(line,shape){return !!(salesDxfSideMapClassified(line,shape)&&salesDxfSideMapCurrent(line,shape));}
 
-function salesDxfSetNeedsMapping(line,shape,set){
-  if(!shape||!shapeIsDxfSource(shape)||!set||set.mode!=='sides')return false;
-  var hasWork=['A','B','C','D','other'].some(function(k){return ((set.sides&&set.sides[k])||[]).length>0;});
-  return hasWork&&!salesDxfMappingComplete(line,shape);
-}
-
 function salesHasLineEdgeOverrides(line){return !!Object.keys((line&&line.serviceOverrides&&line.serviceOverrides.edges)||{}).length;}
 function salesDxfOverrideStale(line,shape){
   if(!shape||!shapeIsDxfSource(shape)||!salesHasLineEdgeOverrides(line))return false;
@@ -270,17 +264,6 @@ function salesEffectiveProductionSnapshot(line,shape,order){
     if(first&&first.source&&!g.liteVaries)g.source=first.source;
   });
   return {valid:true,shape:shape,set:set,groups:groups,lites:liteViews,mappingPending:mappingPending,mappingClassified:shapeIsDxfSource(shape)?salesDxfSideMapClassified(line,shape):true,mappingCurrent:shapeIsDxfSource(shape)?salesDxfSideMapCurrent(line,shape):true};
-}
-
-function salesEffectiveEdgeSignature(line,shape,order){
-  var snap=salesEffectiveProductionSnapshot(line,shape,order);if(!snap.valid)return {valid:false,reason:snap.reason,ops:[],snapshot:snap};
-  var acc=Object.create(null);
-  snap.groups.forEach(function(group){group.ops.forEach(function(op){var key=salesServiceOpSignature(op);if(!acc[key])acc[key]={op:op,length:0};acc[key].length+=group.length;});});
-  return {valid:true,ops:Object.keys(acc).map(function(k){return acc[k];}),snapshot:snap,mappingPending:snap.mappingPending};
-}
-
-function salesLineExactGlassThickness(line,order){
-  var values=salesLineGlassThicknesses(line,order);return values.length===1?{ok:true,mm:values[0]}:{ok:false,mm:null,values:values};
 }
 
 /* Safety Border — зона, в которую раскрой не имеет права зайти вдоль скошенной

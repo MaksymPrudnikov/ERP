@@ -98,10 +98,6 @@ function ssValidate(S){
   Object.keys(SS_BAD).forEach(function(k){warns.push('"'+SS_BAD[k]+'" is not a valid dimension ('+k.replace(/:/g,' · ')+') — the last valid value is still in use.');});
   return {errors:errors,warns:warns};
 }
-function ssWarnings(S){
-  if(!S||!S.shape||S.shape.type!=='smart')return [];
-  try{return ssValidate(S).warns;}catch(e){return [];}
-}
 
 function shapeValidateDefinitionInputs(def){
   var errors=[],W=inch(def.w),H=inch(def.h),p=def.params||{},type=def.type;

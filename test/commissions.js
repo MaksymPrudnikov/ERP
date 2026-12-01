@@ -40,7 +40,7 @@ module.exports=async function({page,eq,ok}){
  eq('Клиент — у одного человека: отдал клиента другому — у первого он пропал; без имени и без процента не сохраняется',await t.p.evaluate(()=>{
   const {sky,north}=cmSeed();const a=comSave({name:'Sergey Petrov',customers:[{customerId:sky.id,pct:3},{customerId:north.id,pct:2}]}).value;
   const b=comSave({name:'Olga Marchenko',email:'olga@example.com',customers:[{customerId:north.id,pct:4}]}).value;
-  return {a:comFind(a.id).customers.map(c=>c.customerId===sky.id),b:comOfCustomer(north.id).name,noName:comSave({name:' ',customers:[]}).error,noPct:comSave({name:'X',customers:[{customerId:sky.id,pct:''}]}).error};
+  return {a:comFind(a.id).customers.map(c=>c.customerId===sky.id),b:DB.referrer.find(r=>r.customers.some(c=>c.customerId===north.id)).name,noName:comSave({name:' ',customers:[]}).error,noPct:comSave({name:'X',customers:[{customerId:sky.id,pct:''}]}).error};
  }),{a:[true],b:'Olga Marchenko',noName:'Enter a name.',noPct:'Enter a percent from 0.01 to 100.'});
 
  eq('Раздел Agents — своя галочка: без неё пункта меню нет и вкладка не открывается; продажник с Sales его не видит',await t.p.evaluate(()=>{
@@ -58,7 +58,7 @@ module.exports=async function({page,eq,ok}){
   const heads=()=>[...document.querySelectorAll('[data-com-table] thead th')].map(x=>x.textContent).filter(Boolean);const h1=heads();
   const people=[...document.querySelectorAll('[data-com-row] [data-com-name]')].map(x=>x.textContent);
   document.querySelector('[data-com-hst]').click();const h2=heads().length;
-  document.querySelector(`[data-com-row="${comOfCustomer(north.id).id}"]`).click();const orders=[...document.querySelectorAll('[data-com-order]')].map(x=>x.dataset.comOrder);
+  document.querySelector(`[data-com-row="${DB.referrer.find(r=>r.customers.some(c=>c.customerId===north.id)).id}"]`).click();const orders=[...document.querySelectorAll('[data-com-order]')].map(x=>x.dataset.comOrder);
   const before=document.querySelector('[data-com-topay]').textContent;document.querySelector('[data-com-pay]').click();
   const checked=[...document.querySelectorAll('[data-com-pay-order]')].map(x=>x.checked),total=document.querySelector('[data-com-pay-total]').textContent;document.querySelector('[data-com-pay-save]').click();
   const after=document.querySelector('[data-com-topay]').textContent,due=document.querySelector('[data-com-due]').textContent,payouts=[...document.querySelectorAll('[data-com-payouts] tbody tr td:nth-child(4)')].map(x=>x.textContent);

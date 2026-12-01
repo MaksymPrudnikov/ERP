@@ -80,9 +80,6 @@ function mdUnitCode(v,fallback){
  const alias=MD_UNIT_ALIASES[raw]||MD_UNIT_ALIASES[raw.replace(/[\s.]+/g,'')];
  return alias||(fallback||'');
 }
-/* Калькуляция берётся у единицы, а не хранится второй раз рядом с ней: два
-   поля об одном означают два ответа, и однажды они разойдутся. */
-function mdUnitCalc(code){const u=mdUnit(code);return u?u.calc:'';}
 /* Имя единицы на языке интерфейса. Не перевод словарём — обе колонки
    заполнены здесь, язык только выбирает нужную (тот же приём, что sfName). */
 function mdUnitName(code){const u=mdUnit(code);if(!u)return String(code==null?'':code);return u.nameEn||u.name;}

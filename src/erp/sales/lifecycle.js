@@ -228,9 +228,6 @@ function salesDialogHTML(){
 }
 
 /* ---------------------------- Переходы -------------------------------- */
-function salesNextActionLabel(o){
- return ({new:'Verify order',verified:'Send to batch',done:'Close order'})[o.status]||'';
-}
 function salesTransitionChecks(o,next){
  const out=[],c=salesFindCustomer(o.customerId),num=o.businessNumber||'(new)',b=finOrderBalance(o),name=c?(c.displayName||c.legalName):'No customer';
  const terms=typeof finTermsFor==='function'?finTermsFor(o):paymentTermsFrom(c||{}),sub=name+' · '+paymentTermsLabel(terms);

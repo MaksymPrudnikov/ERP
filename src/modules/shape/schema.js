@@ -77,11 +77,9 @@ function shapeStampText(f){
   var type=shapeStampType(f),text=shapeTextValue(shapePlainObject(f).text,'');
   return type==='OWN Stamp'?(text||'OWN Stamp'):type;
 }
-var SHAPE_SANDBLAST_COVERAGES=['full','pattern'],SHAPE_SANDBLAST_SIDES=['front','back'];
 function shapeSandblastCoverage(f){return shapePlainObject(f).coverage==='pattern'?'pattern':'full';}
 function shapeSandblastSide(f){return shapePlainObject(f).side==='back'?'back':'front';}
 function shapeSandblastServiceLabel(f){return 'Sandblast · '+(shapeSandblastCoverage(f)==='pattern'?'Pattern':'Full covered')+' · '+(shapeSandblastSide(f)==='back'?'Back':'Front');}
-function shapeSandblastText(f){return shapeSandblastServiceLabel(f).toUpperCase();}
 function shapeNewEntityId(prefix){
   if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return prefix+crypto.randomUUID();
   return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
@@ -167,9 +165,7 @@ function shapeIsDxfSource(def){return !!(def&&def.source&&def.source.kind==='dxf
    в коде: владелец добавляет пивоты и прочее сам, без правки кода.
    Закрытый список здесь означал бы тихую потерю данных: старая нормализация
    отдавала 'hole' на любой незнакомый тип, и патч на кромке при первой же
-   загрузке становился бы отверстием в нулевой точке. Здесь остались заводские
-   виды только как заготовка для пустого справочника; проверка идёт по формату кода. */
-const SHAPE_MANUFACTURING_ITEM_TYPES=['clamp','hinge','patch','hole'];
+   загрузке становился бы отверстием в нулевой точке. Проверка идёт по формату кода. */
 const SHAPE_MI_TYPE_RE=/^[a-z][a-z0-9_-]{0,23}$/;
 function shapeManufacturingItemType(v){var t=shapeTextValue(v,'').trim().toLowerCase();return SHAPE_MI_TYPE_RE.test(t)?t:'hole';}
 function shapeHoleCount(item){var n=item&&+item.count;return n===2||n===3?n:1;}
@@ -210,9 +206,6 @@ function shapeHoleRequirementParams(item,diameter){
   else if(count===3){out.verticalSpacing=shapeHoleTripleVSpacing(item);out.horizontalSpacing=shapeHoleTripleHSpacing(item);out.horizontalDirection=shapeHoleTripleDirection(item);}
   return out;
 }
-/* Отверстие задаётся точкой внутри стекла, вся остальная фурнитура —
-   кромкой и расстоянием до её центра. Правило одно — и место у него одно. */
-function shapeMiIsEdgeBound(item){return !!item&&shapeManufacturingItemType(item.type)!=='hole';}
 function shapeNormalizeManufacturingItem(raw){
   raw=shapePlainObject(raw);var type=shapeManufacturingItemType(raw.type);
   var out={id:shapeIdValue(raw.id,'mi-'),type:type,note:shapeTextValue(raw.note,'')};
@@ -486,7 +479,6 @@ function newShapeDef(type){
   var out=normalizeShapeDef({id:shapeNewEntityId('s'),name:'',type:type,w:W,h:H,params:shapeDefaultParams(type),smart:defaultSmartModel(),features:[],edgeOps:{}});
   if(type==='polygon'||type==='custom')out.polygon=shapeNormalizePolygon(null);return out;
 }
-function newSmartShapeDef(){return newShapeDef('smart');}
 function newShapeFeature(type,context){
   var f=shapeNormalizeFeature({id:shapeNewEntityId('sf-'),type:type}),r=context&&context.edges&&context.edges[0];
   if(type==='radius'&&context&&context.vertices&&context.vertices[0])f.vertexId=context.vertices[0].id;

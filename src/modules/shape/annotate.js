@@ -162,11 +162,9 @@ function shapeAnnPlaceAt(x,y,txt,o,step){
   }
   return {svg:shapeAnnText(x,y,txt,o),x:x,y:y};
 }
-function shapeAnnPlace(x,y,txt,o,step){return shapeAnnPlaceAt(x,y,txt,o,step).svg;}
 /* Выноска уклона — единый блок из двух строк: величина и под ней угол. Место
    ищется сразу под обе, иначе угол уезжал от своего числа и приклеивался
    к чужому. */
-function shapeAnnPlace2(x,y,l1,l2,o,step){return shapeAnnPlace2At(x,y,l1,l2,o,step).svg;}
 function shapeAnnPlace2At(x,y,l1,l2,o,step){
   o=o||{};step=step||[0,-1];
   var d=(o.size||11)+2,gap=(o.size||11)+6;
@@ -255,14 +253,6 @@ function shapeAnnSide(S,id){
   return (e.corner==='tl'||e.corner==='bl')?'left':'right';
 }
 function shapeAnnSideAxis(side){return (side==='top'||side==='bottom')?'x':'y';}
-function shapeAnnSideSegments(r,S,side){
-  var ax=shapeAnnSideAxis(side),idx=ax==='x'?0:1;
-  return (r.geometry.edges||[]).filter(function(e){
-    if(shapeAnnSide(S,e.id)!==side)return false;
-    var pa=shapeAnnAxis(S,e.id);
-    return (pa==='h'&&ax==='x')||(pa==='v'&&ax==='y');
-  }).slice().sort(function(a,b){return (a.p1[idx]+a.p2[idx])/2-(b.p1[idx]+b.p2[idx])/2;});
-}
 /* Для цепочки размеров нужен ВЕСЬ участок границы этой стороны, включая
    ПОПЕРЕЧНЫЕ рёбра нотча: скошенное вертикальное ребро нотча даёт горизонтальный
    ход, и без него верхняя цепочка не сходится с общим размером. */

@@ -261,7 +261,6 @@ function shippingListInfos(){return (DB.shipment||[]).map(s=>({o:s,memo:Object.a
 const SHIPPING_LIST_STATUSES=['Planned','Shipped','Delivered','Picked up','Cancelled'];
 let shippingStatusKey='';
 function shippingDayFilter(day){return salesListCleanFilter('date',{conds:[{op:'between',v:day,v2:day}]});}
-function shippingCurrentDay(){const d=salesListDateParts(salesListLoadPrefs().filters.date);return d.simple&&d.from&&d.from===d.to?d.from:'';}
 function shippingSetDay(day){
  const p=salesListLoadPrefs();
  if(day)p.filters.date=shippingDayFilter(day);else delete p.filters.date;

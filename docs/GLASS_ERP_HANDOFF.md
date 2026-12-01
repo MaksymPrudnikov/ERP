@@ -1,6 +1,6 @@
 # ERP для производства стекла — хендофф-документ
 
-Версия 5.355 · 30 ноября 2026 — телефон проще: заказ № · MU · Qty · Width · Height · Shape, поля 16 px.
+Версия 5.356 · 1 декабря 2026 — чистка: мёртвый код и стили убраны, устаревшие документы удалены, решения перенесены в журнал.
 
 ## Как читать
 
@@ -170,57 +170,10 @@
 - Экраны Sales, фигуры, списки — без кода в разметке (действия `onAct`, см. Общее): поле шапки заказа пишет в
   черновик через `salesDraftSet(k,v)`, поле строки — `salesLineSet(i,k,v)`, окна Hold — `salesLineHoldField`.
 - Цены: `salesBook`, `salesPriceBookOf`; надбавки `surchargeRates`, `salesSurcharges`; минимум `salesMinAreaFor`.
-- Письма: `erp/sales/order-emails.js` — `order.emails[]` (поля нет, пока писем нет), запись `{threadId, messageId,
-  account, from, fromName, subject, at, by, addedAt}`; `orderEmailAdd` / `orderEmailRemove` — команда с областью
-  одного заказа, открытый черновик получает то же; ссылка `orderEmailUrl` (ящик `authuser` + `#all/<ветка>`),
-  запасная `orderEmailFindUrl` (поиск по отправителю и теме); адрес из строки браузера — `orderEmailFromLink`.
-  Экран — `salesMailRow` / `salesMailStrip` (`views/sales.js`), в списке — `salesListMailCell` (`views/sales-list-ui.js`): у закрытого заказа шапка `inert`, письма — полосой
-  над ней. Журнал заказа: «Email linked», «Email removed» (`orderEmailLogNotes`).
-- Шаблоны ответов: `erp/sales/mail-templates.js` — `DB.emailTemplate` (свои и правленые; четыре встроенных
-  `MAIL_TPL_BUILTIN`, удалённый встроенный — строка `{id, deleted:true}`), поля `MAIL_TPL_FIELDS` по группам,
-  `mailTplRender(text, order, {from})`: неизвестное поле остаётся в тексте, нет данных — пусто, денег в полях нет;
-  back order — только строки с остатком (`salesLineProgress`, те же четыре кучки по строкам), состав — именами стекла,
-  как на бланках клиента; подпись `{my name}` — вошедший. Экран — `views/md-mail-templates.js` (Master Data → Company &
-  print → Email templates, правит галочка Master Data).
-- Прогресс: `erp/sales/order-progress.js` — `salesOrderProgress(o)` → статус, Hold, срок, `units {total, shipped, ready,
-  inProduction, notStarted, done}` (четыре кучки в сумме всегда `total`, `done = shipped + ready`), товары склада
-  отдельно (`extras`), станции — клетки `prodBoard` и только пока стекло в цеху. Отгружено и готово — из
-  `shippingSummary`; «не начато» — юниты, у которых ни одно режущееся стекло не в батче и не порезано сканом
-  (`salesProgressNotStarted`): юнит с одним стеклом в батче уже в производстве. У квоты — статус, срок цен, число юнитов. Показывает расчёт панель Gmail; своего
-  экрана в ERP у него нет.
-- Адрес `…#order=<номер>` (`salesOrderHashOpen`): открывает заказ или квоту по номеру (архивный — `archiveOpen`),
-  адрес сразу снимается; вход включён, а человека нет — ждёт входа (`signinAs`); нет Sales — ничего; номера нет —
-  «Order … was not found.» и список Sales.
-- Мост панели Gmail: `erp/mail-bridge.js` слушает сообщения `window` `{gf:'mail', id, req}` только от своего окна и
-  адреса, отвечает `{gf:'mail-reply', id, res}`. Шаг 0 — `mailBridgeGate` (`signin` / `access`). Чтение (`readScopeNow`):
-  `lookup {from, threadId, messageId}` — клиент по точному адресу (у двух клиентов не выбирает), привязанное к ветке
-  (`linked`, `closed`, `archived`; заказ из открытого письма первым) либо до трёх открытых заказов клиента, счётчик и
-  `known` — номера и PO для поиска в тексте на стороне панели; `orders {ids}`; `search {q}`. Команды: `openOrder`,
-  `openCustomer` (Sales с фильтром по клиенту), `newOrder` (черновик с клиентом и письмом), `linkEmail`. Текст письма
-  мост не получает, сам ничего не привязывает, денег в ответах нет. Ответ: `templates`, `reply` (текст шаблона на заказе), `documents`, `document`
-  (имя и число частей, сами части — `part`, по 4 МБ base64; PDF бланка: Work order, Order confirmation, Proforma, Invoice — после последнего юнита, отправленные PS;
-  у квоты — Quote; настройки бланков из Master Data; **Drawings** — чертежи всех строк заказа одним PDF:
-  `erp/documents/drawings-pdf.js` (базовый вид Forms → Drawing: Metric detail на время сборки выключен) рисует каждый лист (`salesLineDrawing`, листы стёкол ступенчатого юнита, без Recut)
-  браузером в картинку 850 × 1100 с полем 34 px, как в окне Drawings, стили — правила страницы, что касаются листа;
-  альбомный лист — страница `/Rotate 90`; ответ моста — Promise, `erp.js` ждёт его до 2 мин; больше 40 МБ мост не
-  отдаёт), `mailLog` («Reply text», «Document attached»), `threadLog` —
-  письма привязанной переписки в журнал каждого её заказа: «Customer email» / «Reply sent» (`mailIsOurs`: письмо с
-  ящика, открытого в Gmail, или с адреса нашего домена, которого нет у клиента), только время, кто и тема, одна запись на письмо (id события `OEM-<заказ>-<письмо>`); `lookup`
-  у привязанного заказа несёт `talk` — последнее письмо клиента и наш ответ. «Открытый» — `mailIsOpen` (выданный — 14 дней).
-  Указатель архива несёт ветки заказа (`mail` в `archiveRowOf`). Правила — раздел «Логика панели» задания.
-- Панель в Gmail — расширение Chrome `extension/gmail/` (не модуль ERP, в `build/manifest.json` его нет; устройство и
-  правила — `extension/gmail/README.md`): `gmail.js` читает открытую ветку (разметка Gmail — объект `SEL`), ищет номера
-  из `known` в тексте сам, рисует панель (`createElement`, закрытый Shadow DOM); `background.js` находит вкладку ERP;
-  `erp.js` передаёт сообщения странице. Под карточкой — Open in ERP, конверт (текст в поле ответа:
-  `execCommand('insertText')` там, где курсор; поля нет — нажимает Reply) и скрепка (PDF «перетаскивается» в ответ
-  нажатием Attach files ответа — `gmail-attach.js` в мире страницы Gmail вместо окна выбора кладёт файл в его
-  input type=file; нет кнопки или файл не появился за 8 с — событием drop; и так нет — панель пишет «Gmail did not
-  take …», в Загрузки не сохраняет: владелец — «чтобы он ложился в письмо»; больше 25 МБ Gmail сам кладёт ссылкой на
-  Drive); кнопки не забирают фокус у Gmail. Время писем для
-  журнала — подсказка у даты (английский Gmail). Сети нет. Адреса ERP — `manifest.json` и `ERP_MATCH`, совпадают (тест);
-  старого `maksymprudnikov.github.io` в них нет: он переводит на сайт ERP, а на нём же — другие сайты владельца;
-  ERP файлом с диска — `file:///*GLASS_ERP*` и «Allow access to file URLs». Разметка настоящего Gmail проверяется
-  на пилоте — тест идёт по образцу.
+- Письма Gmail: `erp/sales/order-emails.js`, шаблоны ответов `mail-templates.js`, прогресс заказа `order-progress.js`,
+  адрес `#order=<номер>` (`salesOrderHashOpen`), мост для панели `erp/mail-bridge.js`, чертежи одним PDF
+  `erp/documents/drawings-pdf.js`; расширение `extension/gmail/`. Как устроено по шагам — `extension/gmail/README.md`,
+  раздел «Сторона ERP»; логика панели — задание `docs/ЗАДАЧА_ПОЧТА_ЗАКАЗЫ.md`.
 - Сторожа: `test/order-totals.js` + эталоны `order-totals-fixture.js`, `money`, `line-metrics`, `line-measure`,
   `shape-cut-billing`, `order-delete`, `order-draft`, `copy-order`, `unit-cancel`, `batched-line-qty`, `dxf-import`,
   `quotes`, `lifecycle`, `save-job`, `order-emails`, `order-progress`, `mail-bridge`, `mail-templates`,
@@ -304,8 +257,8 @@ Gmail открывает письмо в ящике, где его привяз�
 Маршрут стекла по станциям, сканы, экраны станций, доски, тара (долли и скиды), Skip, Unbatch, план цеха Floor.
 Код `src/erp/shopfloor/`, `views/station*.js`, `views/production*.js`, `views/carrier*.js`, `production/floor.js` +
 `views/floor.js`; данные `DB.stationScan`, `DB.productionRoute`, `DB.carrier`, `DB.carrierEvent`, `DB.carrierCount`,
-`DB.floorItem`, цвет станции `DB.station[].color`. Руководство `docs/manual/production.*`. Задание дальше (M, A2,
-A3, C) — `docs/ЗАДАЧА_КАРТА_ЦЕХА.md`.
+`DB.floorItem`, цвет станции `DB.station[].color`. Руководство `docs/manual/production.*`. Решения задания «Карта цеха»
+(A1–A3, M, C, «потом» по «да» владельца) — `docs/journal/решения-из-заданий.md`.
 
 **Правила владельца**
 - **Где стекло — считается** из последнего скана и маршрута (как в Spil); резка — отметка стекла, не позиции; скан
@@ -722,7 +675,9 @@ masterdata.*` и `forms.*`.
 **Открыто**: регистрация на Supabase открыта (`disable_signup`) — на решение; два настоящих ПК одновременно не
 проверены; переезд на новый домен — ближе к этапу 8 (владелец, 12.11: «есть ещё что в системе править»);
 `connect-src https://*.supabase.co` пускает на любой проект Supabase, не только наш (адрес вводят в Users → Cloud) —
-закрепить один адрес вместе с доменом, ближе к этапу 8. HTTPS обязателен (Enforce HTTPS, 12.11). Обязательная проверка CI для `main` не
+закрепить один адрес вместе с доменом, ближе к этапу 8. **Цены внутри заказа сервер не режет**: решение
+владельца 22.10 «цены не должны доходить до пользователя» (без Sales / Finance — заказ без цен и сумм, правку станции
+сервер сливает с ценами базы) не сделано — «База» → «Серверный контракт», п. 6, в `решения-из-заданий.md`. HTTPS обязателен (Enforce HTTPS, 12.11). Обязательная проверка CI для `main` не
 включена: автосборка пишет в `main` напрямую, правило её бы отклоняло.
 
 ## Overview

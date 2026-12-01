@@ -1,9 +1,5 @@
 /* Очередь Optimization: вкладки, выбор заказов, общий батч и On Hold.
    На узком экране горизонтально прокручивается только таблица. */
-.oq-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
-.oq-tabs button{border:0;background:transparent;font-weight:700;color:var(--text-2);padding:10px 14px;border-radius:7px}
-.oq-tabs button b{margin-left:6px;border-radius:12px;padding:1px 6px;background:var(--accent-soft);font-size:11px}
-.oq-tabs button.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
 .oq-card{min-width:0;padding:16px}
 .oq-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .oq-toolbar>b{font-size:12px;margin-right:8px;min-width:120px}
@@ -21,18 +17,14 @@
 .oq-hold td{background:var(--surface-3);color:var(--text-3)}
 .oq-hold td .pill:not(.hold){opacity:.65}
 .oq-hold button{color:var(--text)}
-.oq-table-wrap .oq-due{color:var(--danger)}
 .oq-batches{max-width:190px}
 .oq-batches .pill{margin:2px 0}
-.oq-actions{white-space:nowrap}
-.oq-actions button+button{margin-left:4px}
-.oq-hint{margin-top:12px;padding:10px 12px;background:var(--warning-soft);border:1px solid var(--warning-line);border-radius:8px;color:var(--warning);font-size:12px}
 .oq-notice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding:12px;background:var(--success-soft);border:1px solid var(--success-line);border-radius:8px;color:var(--success)}
 .oq-notice.bad{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger)}
 .oq-notice span{flex:1;min-width:180px;font-size:12px;overflow-wrap:anywhere}
 .sales-status-readonly{color:var(--text-3);font-size:10px;white-space:nowrap;margin-top:0}
 @media(max-width:900px){.sales-steps{width:100%}.sales-status-readonly{align-self:flex-end}}
-@media(max-width:600px){.oq-card{padding:10px}.oq-tabs{gap:2px}.oq-tabs button{padding:8px;font-size:12px}.oq-toolbar input[type=search]{width:100%}.oq-toolbar .sp{display:none}.oq-notice span{min-width:100%}.sales-step b{font-size:10px}.sales-step small{font-size:9px}.sales-dialog-actions{flex-wrap:wrap}}
+@media(max-width:600px){.oq-card{padding:10px}.oq-toolbar input[type=search]{width:100%}.oq-toolbar .sp{display:none}.oq-notice span{min-width:100%}.sales-step b{font-size:10px}.sales-step small{font-size:9px}.sales-dialog-actions{flex-wrap:wrap}}
 
 /* Выбор строк при Unbatch: известная начатая резка никогда не разблокируется. */
 .sales-dialog-lines{max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:10px 0}
@@ -51,10 +43,9 @@
 .sf-route-line .sf-route-step.always{background:var(--accent-soft)}.sf-route-line .sf-route-step .n{width:auto;height:auto;background:none;font-size:12px}.sf-route-line .sf-route-step b{font-size:12px}.sf-route-line .sf-route-step .codes{margin:0;font-size:11px}.sf-route-arrow{color:var(--text-3)}
 .cb-body{padding:0 20px 16px}.sales-list-card .cb-tools{margin-bottom:8px}
 .cb-seg .sl-quick-pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-solid)}
-.md-card .kpi-grid{margin:0 0 14px}
 .md-shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}.md-shell.md-shell-peek{grid-template-columns:200px minmax(0,1fr) 250px}
 .md-shell>.md-tree{border:1px solid var(--line);border-radius:16px;padding:6px 0 12px;position:sticky;top:12px}.md-tree-foot{padding:10px 14px 0}
-.md-catalog-main{padding:0;min-width:0}.md-catalog-main .md-catalog-head{padding:4px 20px 8px}.md-catalog-body{padding:0 20px 16px}
+.md-catalog-main{padding:0;min-width:0}.md-catalog-body{padding:0 20px 16px}
 .md-bar .stk-seg{display:inline-flex}.md-bar-search{width:280px;height:auto;min-height:30px;margin:0;padding:4px 10px}
 .md-catalog-main tr[data-md-row] td:last-child>button{display:none}.md-catalog-main tr[data-md-row]{cursor:pointer}
 @media (max-width:1100px){.md-shell.md-shell-peek{grid-template-columns:200px minmax(0,1fr)}.md-shell .md-peek{grid-column:1/-1}}

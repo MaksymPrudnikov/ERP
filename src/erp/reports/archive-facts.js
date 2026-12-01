@@ -118,7 +118,6 @@ function archColsJoin(parts){
  });
  return cols;
 }
-function archColsOf(rows){return archColsJoin([archColsPart(rows)]);}
 /* Версия правил подсчёта. Метка месяца — она и отпечаток его заказов:
    номер сборки, прайс, клиенты, каталог месяц не пересчитывают (владелец
    04.11.2026, вариант А: прошлое в отчётах как было). PR, который меняет

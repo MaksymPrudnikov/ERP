@@ -48,12 +48,10 @@ function salesRefId(v){const s=salesString(v);return SALES_ENTITY_ID.test(s)?s:'
 function salesPositiveInt(v,def){const n=Math.floor(+v);return Number.isFinite(n)&&n>0?n:(def==null?1:def);}
 function salesPriorityLabel(v){return ({normal:'Normal',rush:'Rush',critical:'Critical'})[v]||'Normal';}
 function salesDeliveryLabel(v){return v==='delivery'?'Delivery':'Pickup';}
-function salesUnitLabel(v){return ({single:'Single Lite',double:'Double',triple:'Triple'})[v]||'Double';}
 /* Кромка лайта: пусто = по правилу (пакет → арис, одиночное → по толщине,
    ламинат → по суммарной), либо выбранная руками. Нужна, когда у пакета одно
    стекло полируют, а второе только зачищают. */
 const SALES_PANE_EDGEWORK=['','arris','polish'];
-function salesLiteCategoryLabel(v){return ({vision:'Vision',spandrel:'Spandrel',laminated:'Laminated'})[v]||'Vision';}
 function salesVisionTypeLabel(v){return ({lowe:'Low-E',reflective:'Reflective',frit:'Frit',uncoated:'Uncoated'})[v]||'Uncoated';}
 function salesPaneCount(unitType){return unitType==='single'?1:unitType==='triple'?3:2;}
 
@@ -110,7 +108,6 @@ function salesMarginTo16(v){const r=fabParseDimStrict(v);return r.ok&&r.v>=0?Mat
 function salesMarginFrom16(v){return Number.isInteger(v)&&v>=0?frac64(v/16):'';}
 function salesStoredMargin16(v,def){if(v==null||v==='')return def;const n=+v;return Number.isInteger(n)&&n>=0?n:def;}
 function salesFritDotMm(v,def){const n=+v;return Number.isFinite(n)&&n>0?n:def;}
-function salesDimDisplay(v){return Number.isInteger(v)&&v>0?frac64(v/16)+'″':'—';}
 
 /* В выборе Lite первая позиция — Clear, затем всё, что реально есть на
    складе, и только после этого предзаказ. Для покрытого стекла Clear — это
@@ -434,7 +431,6 @@ function salesMakeupUnitPrice(m,order){
  });
  return {total:Math.round(total*100)/100,known:known};
 }
-function salesPriceValue(cat,over){return over!=null?over:cat;}
 function salesNonNegOrNull(v){const n=+v;return v===``||v==null||!isFinite(n)||n<0?null:Math.round(n*100)/100;}
 function salesActiveSpacerVariants(){return (DB.spacerVariant||[]).filter(x=>x.active!==false&&x.availability!=='inactive');}
 function salesCavitySpacer(c){return mdById('spacerVariant',c&&c.spacerVariantId)||salesActiveSpacerVariants()[0]||null;}

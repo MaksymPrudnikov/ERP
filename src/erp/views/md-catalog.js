@@ -23,7 +23,6 @@ const MD_CATALOG_TREE=[
  ['Services',[['serviceRate','Works','works'],['heatTreatment','Heat treatment','works'],['edgeAllowance','Cutting allowance','works']]],
  ['Recipes',[['surroundRecipe','IGU surround','materials','igu']]]
 ];
-const MD_CATALOG_TABS=['materials','works','hardware'];
 let mdCatalogQuery='',mdPeek='',mdCatalogAll=false,mdPreview=true;
 function mdCatalogNode(){
  if(mdTab==='hardware')return 'hardwareModel';

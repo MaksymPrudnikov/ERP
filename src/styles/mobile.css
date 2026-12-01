@@ -36,7 +36,7 @@
  main#app{padding:12px max(12px,env(safe-area-inset-right)) var(--bottom-bars) max(12px,env(safe-area-inset-left))}
  /* Под плавающей «+ New Sales Order» — место, чтобы она не закрывала последнюю строку. */
  body[data-tab="sales"] main#app:has(.sales-list-card){padding-bottom:calc(var(--bottom-bars) + 72px)}
- #app .sl-quiet,#app .sales-toolbar button,#app .sl-quick-pill,#app .oq-tabs button,#app .tabs button{min-height:40px}
+ #app .sl-quiet,#app .sales-toolbar button,#app .sl-quick-pill,#app .tabs button{min-height:40px}
  .card{border-radius:16px}
 
  /* ---- меню списков и правое меню — шторкой снизу ---- */
@@ -55,7 +55,7 @@
  #app .shipping-workspace{grid-template-columns:minmax(0,1fr)}
 
  /* ---- полосы над таблицами: тише и в несколько строк ---- */
- .sales-list-card .sales-toolbar,.sales-list-card .sl-view-controls,.sales-list-card .sl-quick,.sales-list-card .sl-chips,.sales-list-card .cust-foot{padding-left:12px;padding-right:12px}
+ .sales-list-card .sales-toolbar,.sales-list-card .sl-quick,.sales-list-card .sl-chips,.sales-list-card .cust-foot{padding-left:12px;padding-right:12px}
  #app .sales-toolbar{flex-wrap:wrap;gap:6px}
  #app .sales-toolbar .sales-toolbar-sp{display:none}
  /* Кнопкам выбора нужна отмеченная строка — без неё их не видно. */

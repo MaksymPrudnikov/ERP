@@ -1,5 +1,4 @@
 /* Список Sales: фильтры колонок, чипы, итоги, выбор строк, меню, On Hold. */
-.sales-list-card .sl-left{display:inline-flex;gap:8px;align-items:center}
 .sl-hold{border-color:var(--danger-line) !important;color:var(--danger) !important;font-weight:700 !important}
 .sl-hold:disabled{opacity:.55}
 .sl-chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
@@ -76,7 +75,6 @@
 .sales-list-card .sl-hold-quiet:disabled{opacity:.45}
 .sales-list-card .sl-delete-quiet:not(:disabled){color:var(--danger)}
 .sales-list-card .sl-quiet:disabled{opacity:.45}
-.sl-view-controls{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px;margin:0 0 9px}
 /* Шапка Sales: быстрые виды, статусы и Created одним рядом, кнопки одного размера. */
 .sl-filter-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:0 20px 10px}
 .sl-filter-row .sl-quick{display:contents}

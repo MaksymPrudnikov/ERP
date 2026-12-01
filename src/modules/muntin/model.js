@@ -26,13 +26,3 @@ function normalizeMuntinModel(M){
   M.flipped=!!M.flipped;
   return M;
 }
-function muntinColors(M){
-  M=normalizeMuntinModel(M);var P=muntinProduct(M.productId);
-  var ext={name:P.exteriorColor,hex:P.exteriorHex},inn={name:P.interiorColor,hex:P.interiorHex};
-  if(M.flipped){var t=ext;ext=inn;inn=t;}
-  return {exterior:ext,interior:inn};
-}
-function parsePosList(t,max,count){
-  var vals=String(t||'').split(/[,;]+/).map(function(x){return inch(x.trim());}).filter(function(x){return isFinite(x)&&x>0&&x<max;});
-  vals.sort(function(a,b){return a-b;});if(count!=null)vals=vals.slice(0,count);return vals;
-}

@@ -10,6 +10,8 @@ module.exports=async function({page,eq,ok}){
   window.gbPick=function(code){glassBatchMaterial(code||'');document.querySelector('[data-glass-all]').click();};
   window.gbText=function(){return document.getElementById('app').innerText;};
   window.gbIds=function(){return (DB.glassPiece||[]).flatMap(r=>r.ids);};
+  /* Сброс фильтров реестра батчей перед проверкой: номер, статус, дата. */
+  window.gbRegistryReset=function(){const p=salesListLoadPrefs();['number','status','created'].forEach(k=>delete p.filters[k]);glassBatchPage=1;salesListSavePrefs();render();};
   window.gbSetQty=function(id,index,qty){tab='sales';salesOrderEdit(id);soDraft.lines[index].qty=qty;if(!soDraft.customerPo)soDraft.customerPo='PO-QA';if(!salesOrderSave())throw new Error('Order did not save');soDraft=null;soEdit=null;};
  });};
  await helpers();
@@ -148,7 +150,7 @@ module.exports=async function({page,eq,ok}){
   oqReset();const id=oqOrder(oqCustomer());soDraft=null;soEdit=null;gbSetQty(id,0,11);salesSetRecordStatus(id,'verified');const rows=glassBatchRows([salesRecord(id)]);
   rows.slice(0,22).forEach(r=>{if(!glassBatchAssign([r],{deferTouch:true}))throw new Error('Batch creation failed');});
   DB.glassBatch[0].createdAt='2026-08-01T10:00:00Z';DB.glassBatch.slice(1).forEach(b=>{b.createdAt='2026-09-30T10:00:00Z';});DB.glassBatch[0].items.forEach(i=>{i.cutStartedAt='2026-09-30T11:00:00Z';});touch();
-  tab='optimization';optimizationSetTab('production');glassBatchRegistryReset();
+  tab='optimization';optimizationSetTab('production');gbRegistryReset();
   const bar={date:document.querySelector('.oq-toolbar [data-created-range]').textContent.trim(),old:document.querySelectorAll('[data-batch-filters],[data-batch-search],[data-batch-status-filter]').length,funnels:['number','status','created'].every(k=>!!document.querySelector(`thead [data-filter-col="${k}"]`))};
   const visible=()=>[...document.querySelectorAll('[data-glass-row]')].map(r=>r.dataset.glassRow),page1={count:visible().length,page:document.querySelector('[data-batch-page]').textContent};
   document.querySelector('[data-batch-next]').click();const page2={count:visible().length,page:document.querySelector('[data-batch-page]').textContent};
@@ -156,8 +158,8 @@ module.exports=async function({page,eq,ok}){
   salesListSetFilter('number',null);salesListSetFilter('status',{values:['Cutting complete']});const complete=visible();
   salesListSetFilter('status',null);salesListSetFilter('created',{conds:[{op:'between',v:'2026-09-01',v2:''}]});const september=+document.querySelector('.gb-footer').textContent.match(/^(\d+) batches/)[1];
   salesListSetFilter('created',{conds:[{op:'between',v:'2026-09-01',v2:'2026-09-29'}]});const empty=visible().length;
-  glassBatchRegistryReset();return {bar,page1,page2,search,back,complete,september,empty,reset:visible().length};
- }),{bar:{date:'Created: All time▾',old:0,funnels:true},page1:{count:20,page:'Page 1 of 2'},page2:{count:2,page:'Page 2 of 2'},search:['B-0001'],back:'Page 1 of 1',complete:['B-0001'],september:21,empty:0,reset:20});
+  return {bar,page1,page2,search,back,complete,september,empty};
+ }),{bar:{date:'Created: All time▾',old:0,funnels:true},page1:{count:20,page:'Page 1 of 2'},page2:{count:2,page:'Page 2 of 2'},search:['B-0001'],back:'Page 1 of 1',complete:['B-0001'],september:21,empty:0});
 
  eq('отменённый заказ: стекло в составе помечено, Restore и Verify не режут его повторно',await t.p.evaluate(()=>{
   oqReset();const id=oqOrder(oqCustomer());soDraft=null;soEdit=null;oqThrough(id,'batched');const ids=gbIds();salesSetRecordStatus(id,'cancelled');glassBatchOpen('B-0001');
@@ -229,14 +231,6 @@ module.exports=async function({page,eq,ok}){
   const other=salesListContextHTML({id:gbU[2]},'').includes('data-menu="unbatch"');oqThrough(gbU[2],'batched');oqReady(gbU[2]);const ready=salesListContextHTML({id:gbU[2]},'').includes('data-menu="unbatch"');
   return {item:menu.filter(x=>x.startsWith('unbatch')),other,ready};
  }),{item:['unbatch:Unbatch order…'],other:true,ready:true});
- await t.p.evaluate(()=>glassBatchUnbatchOrder(gbU[0]));
- eq('прежний Unbatch батчей остаётся доступен: снимает только непорезанные стёкла выбранного заказа',await t.p.evaluate(()=>{
-  const d=salesDialog,a=gbU[0],b=gbU[1],text=document.querySelector('.sales-dialog').innerText;
-  const shown={title:d.title===('Unbatch order '+salesRecord(a).businessNumber+'?'),choices:d.lineChoices.map(x=>x.label+' '+x.detail),noGlassIds:!/G-\d{7}/.test(text),confirm:text.includes('Cutting not started')};
-  salesDialogToggleLine('B-0002',false);salesDialogConfirm(true);oqChoose('Unbatch order');
-  const active=(n,id)=>glassBatchFind(n).items.filter(i=>!i.releasedAt&&glassBatchFind(n).parts[i.part].orderId===id).length;
-  return Object.assign(shown,{status:[salesRecord(a).status,salesRecord(b).status],a:[active('B-0001',a),active('B-0002',a)],b:[active('B-0001',b),active('B-0002',b)],selection:[...salesListSel].length,menuAfter:salesListContextHTML({id:a},'').includes('data-menu="unbatch"')});
- }),{title:true,choices:['B-0001 · 6CLEAR 3 pcs','B-0002 · 6Q240 3 pcs'],noGlassIds:true,confirm:true,status:['new','batched'],a:[0,3],b:[3,3],selection:2,menuAfter:true});
 
  eq('Glass ID не попадают в Sales: список, заказ и окна',await t.p.evaluate(()=>{
   salesDialog=null;soDraft=null;soEdit=null;tab='sales';render();const list=document.getElementById('app').innerText;salesOrderEdit(gbU[1]);const order=document.getElementById('app').innerText;

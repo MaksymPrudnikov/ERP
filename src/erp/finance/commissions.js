@@ -46,7 +46,6 @@ function normalizeCommissions(){
  DB.referrerPayout=(Array.isArray(DB.referrerPayout)?DB.referrerPayout:[]).filter(p=>p&&typeof p==='object').map(comPayoutClean).filter(p=>p.id&&live.has(p.referrerId)&&p.orders.length&&p.date);
 }
 function comFind(id){return (DB.referrer||[]).find(r=>r.id===id)||null;}
-function comOfCustomer(customerId){return (DB.referrer||[]).find(r=>r.customers.some(c=>c.customerId===customerId))||null;}
 
 /* Запись: имя обязательно; клиент, которого забрали у другого, у того
    пропадает (клиент — у одного человека). */

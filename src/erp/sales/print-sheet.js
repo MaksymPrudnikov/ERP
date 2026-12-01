@@ -85,11 +85,6 @@ function salesSheetFilmText(film){
   var mm=+film.thicknessMm;
   return (isFinite(mm)&&mm>0?mm+' mm ':'')+((pr&&(pr.code||pr.name))||'');
 }
-/* Каждая пометка принадлежит своей физической грани; обе грани могут быть
-   заняты. Текст и маршрут читают один и тот же контракт Makeup. */
-function salesSheetTreatmentText(treatments){
-  return (treatments||[]).map(function(t){return t.kind==='frit'?'Frit · '+t.where:t.summary;}).join(' · ');
-}
 /* Короткая подпись поверхности для верхней схемы. Полный рецепт остаётся в
    маршруте ниже листа; здесь нужны код материала и однозначная грань. */
 function salesSheetTreatmentCode(treatments){

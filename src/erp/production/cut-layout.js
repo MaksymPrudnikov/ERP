@@ -841,7 +841,6 @@ function* cutPackFillSteps(list,stock,paramsFor,fixed,urgent,seed,mix,variants,s
  return {sheets,unplaced};
 }
 function cutDrain(it){let r=it.next();while(!r.done)r=it.next();return r.value;}
-function cutPackFill(list,stock,paramsFor,fixed,urgent,seed,mix){return cutDrain(cutPackFillSteps(list,stock,paramsFor,fixed,urgent,seed,mix));}
 /* Лист крупнее, чем нужно его стеклу, — меньший размер склада прогона, если
    всё стекло листа на него ложится. Так полосы и столбики, которые берут
    листы по порядку склада, тоже доходят до смеси размеров. miss — какие

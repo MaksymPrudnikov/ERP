@@ -12,13 +12,6 @@
    склеенному пакету после. Попав в этот список, они автоматически получают и
    взаимное исключение, и переключение через shapeTogglePrimaryFinish. */
 const SHAPE_PRIMARY_FINISHES=['Rough Arris','Flat Polish','CNC Shape Polish','Lami Polish','CNC Lami Polish'];
-/* Перечисление финишей в тексте ошибки собирается из самого списка: добавили
-   финиш — сообщение обновилось само. Список и текст уже жили порознь в двух
-   файлах, и разойтись им было нечем помешать. */
-function shapePrimaryFinishList(){
-  var a=SHAPE_PRIMARY_FINISHES;
-  return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
-}
 
 function shapeStableHash(prefix,payload){
   var src=JSON.stringify(payload),h=2166136261;
@@ -91,9 +84,6 @@ function shapeFinishConflict(ops,edgeId){
   return 'Edge '+edgeId+': '+shapeFinishNames(all)+' are mutually exclusive finishes.';
 }
 function shapeEdgeHasFinish(ops,type){return (Array.isArray(ops)?ops:[]).some(function(op){return op&&op.type===type;});}
-function shapePrimaryFinish(ops){
-  return (Array.isArray(ops)?ops:[]).map(shapeNormalizeOp).filter(Boolean).find(function(op){return SHAPE_PRIMARY_FINISHES.indexOf(op.type)>=0;})||null;
-}
 
 function shapeTogglePrimaryFinish(ops,type,on){
   var list=(Array.isArray(ops)?ops:[]).map(shapeNormalizeOp).filter(Boolean).filter(function(op){return op.type!==type;});
