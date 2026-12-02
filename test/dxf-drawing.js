@@ -77,4 +77,13 @@ module.exports=async function({page,eq}){
   const tabOn=document.querySelector('.shape-view-tabs [data-shape-view="production"]').classList.contains('on');
   setShapeMetricDetail(false);return {inch,mm,cut,back,tabOn};
  }),{inch:true,mm:true,cut:'off',back:'on+mm',tabOn:true});
+ /* Владелец, 02.12.2026: «клемы и отверстия на фигуру добавить смогу?» — клик
+    точно по линии DXF при + Clamp ничего не ставил: его забирал выбор кромки. */
+ eq('DXF: + Clamp и клик мышкой точно по линии ставит клему; без установки клик по линии выбирает кромку',await (async()=>{
+  await t.p.evaluate(()=>{dxTri();sView='production';sManufacturingPlace=null;shapeProdSetDxfEdge('seg1');render();});
+  const at=()=>t.p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),T=shapeProdDxfTransform(),e=ShapeModule.dxfEdges(sDraft)[1],m=ShapeModule.dxfEdgePointAt(e,40),q=svg.createSVGPoint();q.x=T.X(m[0]);q.y=T.Y(m[1]);svg.scrollIntoView({block:'center'});const s=q.matrixTransform(svg.getScreenCTM());return [s.x,s.y];});
+  let c=await at();await t.p.mouse.click(c[0],c[1]);const picked=await t.p.evaluate(()=>shapeProdSelectedEdgeId);
+  await t.p.evaluate(()=>shapeStartManufacturingPlacement('clamp'));c=await at();await t.p.mouse.click(c[0],c[1]);
+  return t.p.evaluate(picked=>({picked,items:sDraft.manufacturingItems.map(i=>[i.type,i.edgeId,Math.abs(i.distance-40)<=.5])}),picked);
+ })(),{picked:'seg2',items:[['clamp','seg2',true]]});
 };

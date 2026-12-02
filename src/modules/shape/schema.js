@@ -255,7 +255,10 @@ function shapeNormalizeManufacturingItem(raw){
 
    `ref` — от какого конца меряем. У отверстия эту роль играют его собственные
    `hRef`/`vRef`: они там были с самого начала и переносить их сюда значило бы
-   тронуть отпечатки всех сохранённых фигур. */
+   тронуть отпечатки всех сохранённых фигур.
+
+   `by` — фурнитура на наклонной кромке: пусто — вдоль кромки, `h` и `v` — по
+   прямой (владелец, 02.12.2026: «опция и так и так»). */
 const SHAPE_DIM_AXES=['h','v','e','c','cv','ch'];
 const SHAPE_DIM_OFF_MIN=-4,SHAPE_DIM_OFF_MAX=12;
 function shapeNormalizeDims(raw){
@@ -269,6 +272,7 @@ function shapeNormalizeDims(raw){
       if(off)rec.off=Math.max(SHAPE_DIM_OFF_MIN,Math.min(SHAPE_DIM_OFF_MAX,off));
       var ref=shapeTextValue(a.ref,'').trim();
       if(ref)rec.ref=ref.slice(0,8);
+      if(a.by==='h'||a.by==='v')rec.by=a.by;
       if(Object.keys(rec).length)entry[axis]=rec;
     });
     if(Object.keys(entry).length)out[String(id)]=entry;
@@ -304,6 +308,7 @@ function shapeDimRec(def,id,axis){
 function shapeDimHidden(def,id,axis){return shapeDimRec(def,id,axis).hide===true;}
 function shapeDimOffset(def,id,axis){return Math.round(+shapeDimRec(def,id,axis).off||0);}
 function shapeDimRef(def,id,axis,fallback){var r=shapeDimRec(def,id,axis).ref;return r||fallback||'';}
+function shapeDimBy(def,id){return shapeDimRec(def,id,'e').by||'';}
 var SHAPE_MANUFACTURING_LIMIT=200;
 function shapeNormalizeManufacturingItems(raw){
   return (Array.isArray(raw)?raw:[]).map(shapeNormalizeManufacturingItem).slice(0,SHAPE_MANUFACTURING_LIMIT);

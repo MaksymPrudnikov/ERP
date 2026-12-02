@@ -558,7 +558,8 @@ function shapeProdDxfEdgesSvg(T,interactive){
     var pts=g.points||[g.p1,g.p2],d=pts.map(function(p,i){return (i?'L':'M')+T.X(p[0]).toFixed(2)+' '+T.Y(p[1]).toFixed(2);}).join(' ');
     if(interactive){
       if(g.id===shapeProdSelectedEdgeId)out+=`<path class='shape-prod-edge-line selected' d='${d}'/>`;
-      out+=`<path class='shape-prod-edge-hit' d='${d}' ${onActStop('click',shapeProdSetDxfEdge,String(g.id??''))}><title>${esc(g.id.toUpperCase())}</title></path>`;
+      /* Идёт установка метки — клик по самой линии ставит её, а не выбирает кромку. */
+      if(!sManufacturingPlace)out+=`<path class='shape-prod-edge-hit' d='${d}' ${onActStop('click',shapeProdSetDxfEdge,String(g.id??''))}><title>${esc(g.id.toUpperCase())}</title></path>`;
     }
     if(!g.ops.length)return;
     var m=ShapeModule.dxfEdgePointAt(g,g.length/2),a=pts[0],b=pts[pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
