@@ -467,7 +467,9 @@ function shapeCaptureMarkAnchors(){
       return;
     }
     var ed=shapeMiEdgeDefs(item,g,defs)[item.edge||'left'];
-    if(ed)snap.edges[item.id]={edge:item.edge||'left',shown:shapeMiShownDistance(item,ed.len)};
+    /* По прямой — без округления: на пологом скосе 1/32″ проекции сдвинула бы
+       фурнитуру на дюйм вдоль кромки. */
+    if(ed)snap.edges[item.id]={edge:item.edge||'left',shown:shapeMiBy(item,ed)?shapeMiEdgeDistance(item,ed.len)*shapeMiRun(item,ed):shapeMiShownDistance(item,ed.len)};
   });
   ((sDraft&&sDraft.features)||[]).forEach(function(f){
     if(shapeIsPointMark(f)){
@@ -517,7 +519,7 @@ function shapeApplyMarkAnchors(snap){
     }
     var e=snap.edges[item.id],ed=e&&shapeMiEdgeDefs(item,g,defs)[e.edge];
     if(!ed)return;
-    var d=shapeMiRefIsEnd(item.id)?ed.len-e.shown:e.shown;
+    var along=e.shown/shapeMiRun(item,ed),d=shapeMiRefIsEnd(item.id)?ed.len-along:along;
     d=shapeSnapManufacturing16(Math.max(0,Math.min(ed.len,d)));
     if(isFinite(d)&&Math.abs(d-(+item.distance||0))>1e-9){item.distance=d;moved=true;}
   });
@@ -650,10 +652,23 @@ function shapeManufacturingEdgeLabel(edge){return edge==='left'?'Left':edge==='r
    (`distance` от начала кромки, `x`/`y` у выреза), а привязка отвечает только
    на вопрос «от какого края мерить». Так у одного факта остаётся один хозяин. */
 function shapeMiRefIsEnd(id){return shapeDimRef(sDraft,id,'e','start')==='end';}
-function shapeMiShownDistance(item,edgeLen){
+/* Наклон заметен, когда длина кромки больше её проекции на 1/32″: до этого
+   размер вдоль кромки и по прямой — одно число в 1/16″. */
+function shapeMiEdgeSlanted(e){return !!e&&e.len-Math.max(Math.abs(e.end[0]-e.start[0]),Math.abs(e.end[1]-e.start[1]))>1/32;}
+/* Фурнитура на скосе (владелец, 02.12.2026): размер — вдоль кромки, по желанию
+   по прямой — горизонтально или вертикально. Хранится всегда вдоль кромки;
+   shapeMiRun — сколько прямого размера в дюйме кромки (вдоль — 1). */
+function shapeMiBy(item,e){return e&&!e.cutout&&shapeMiEdgeSlanted(e)?shapeDimBy(sDraft,item.id):'';}
+function shapeMiRun(item,e){
+  var by=shapeMiBy(item,e),k=by?Math.abs(by==='h'?e.end[0]-e.start[0]:e.end[1]-e.start[1])/e.len:1;
+  return k>1e-6?k:1;
+}
+function shapeMiEdgeDistance(item,edgeLen){
   var d=shapeSnapManufacturing16(+item.distance||0),len=+edgeLen;
-  if(!isFinite(len)||len<=0||!shapeMiRefIsEnd(item.id))return d;
-  return Math.max(0,shapeSnapManufacturing16(len-d));
+  return isFinite(len)&&len>0&&shapeMiRefIsEnd(item.id)?Math.max(0,len-d):d;
+}
+function shapeMiShownDistance(item,edgeLen,run){
+  return shapeSnapManufacturing16(shapeMiEdgeDistance(item,edgeLen)*(run||1));
 }
 function shapeMiOriginText(edge,fromEnd,cutout){
   if(cutout)return (edge==='left'||edge==='right'?(fromEnd?'from the cutout top corner':'from the cutout bottom corner'):(fromEnd?'from the cutout right corner':'from the cutout left corner'))+' to the center';
@@ -786,7 +801,7 @@ function shapeDimEntry(id,axis){var m=shapeDimsMap(),e=m[id]||(m[id]={});return 
 function shapeDimPrune(id,axis){
   var m=shapeDimsMap(),e=m[id];if(!e)return;
   var rec=e[axis];
-  if(rec&&rec.hide!==true&&!rec.off&&!rec.ref)delete e[axis];
+  if(rec&&rec.hide!==true&&!rec.off&&!rec.ref&&!rec.by)delete e[axis];
   if(!Object.keys(e).length)delete m[id];
 }
 function shapeSelectDim(id,axis){
@@ -815,6 +830,11 @@ function shapeSetDimRef(id,axis,ref){
   var rec=shapeDimEntry(id,axis);
   if(ref)rec.ref=String(ref);else delete rec.ref;
   shapeDimPrune(id,axis);render();
+}
+function shapeSetDimBy(id,by){
+  var rec=shapeDimEntry(id,'e');
+  if(by)rec.by=String(by);else delete rec.by;
+  shapeDimPrune(id,'e');render();
 }
 /* Те же кнопки, что и в панели на чертеже. Нужны обе: скрытый размер иначе
    было бы нечем вернуть, если элемент не выбран. */
@@ -862,10 +882,10 @@ function shapeSetManufacturingEdge(id,edge){
   item.edge=side;if(cutId)item.cutoutId=cutId;else delete item.cutoutId;if((+item.distance||0)>e.len)item.distance=shapeSnapManufacturing16(e.len);render();
 }
 function shapeSetManufacturingDistance(id,v){
-  var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry(),e=shapeMiEdgeDefs(item,g)[item.edge];if(!parsed.ok||!e){alert('Enter a valid distance in inches.');render();return;}var d=shapeSnapManufacturing16(parsed.v);if(!isFinite(d)||d<0||d>e.len+1e-9){alert('The distance must stay on the selected glass edge.');render();return;}
+  var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry(),e=shapeMiEdgeDefs(item,g)[item.edge];if(!parsed.ok||!e){alert('Enter a valid distance in inches.');render();return;}var run=shapeMiRun(item,e),d=shapeSnapManufacturing16(parsed.v)/run;if(!isFinite(d)||d<0||d>e.len+(run<1?1/32/run:1e-9)){alert('The distance must stay on the selected glass edge.');render();return;}
   /* Введено ОТ ПРИВЯЗКИ, хранится от начала кромки: у величины остаётся один
      смысл, как бы её ни показывали. */
-  item.distance=shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(e.len-d)):d;render();
+  item.distance=shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(e.len-d)):shapeSnapManufacturing16(Math.min(e.len,d));render();
 }
 /* Центр выреза задаётся так же, как центр отверстия: расстоянием от выбранной
    стороны. Хранится по-прежнему нижний левый угол — от него считается контур. */
@@ -1009,27 +1029,30 @@ function shapeDimArrowDefs(){
 function shapeDimIsActive(id,axis){return !!(sDimEdit&&sDimEdit.id===id&&sDimEdit.axis===axis);}
 /* Панель шириной ~130 держим внутри листа: у размера, отодвинутого к самому
    краю, она иначе уезжает за границу картинки и становится некликабельной. */
-function shapeDimMenuX(x,T){
-  var half=70,w=(T&&T.vw)||690;
+function shapeDimMenuX(x,T,by){
+  var half=by!=null?98:70,w=(T&&T.vw)||690;
   return Math.max(half,Math.min(w-half,x));
 }
 /* Панель у самого размера: владелец просил, чтобы опция появлялась по нажатию
    на измерение, а не пряталась в карточке. Те же кнопки есть и в карточке —
-   скрытый размер иначе было бы нечем вернуть. */
-function shapeDimMenuSvg(id,axis,cx,cy){
+   скрытый размер иначе было бы нечем вернуть.
+   У фурнитуры на скосе (by задан) — ещё три: вдоль кромки, ↔, ↕. */
+function shapeDimMenuSvg(id,axis,cx,cy,by){
   var hidden=shapeDimHidden(sDraft,id,axis);
   /* Знаки вместо слов: цифры размеров выросли до 14 px, и «closer / further /
      hide» перестали помещаться в свои кнопки — слова налезали друг на друга.
      − двигает размер ближе, + дальше, как в карточке Fabrication. */
   var btns=[{t:'−',a:shapeNudgeDim,v:-1},{t:'+',a:shapeNudgeDim,v:1},{t:hidden?'show':'hide',a:shapeToggleDimHide,v:null}];
-  var w=[24,24,hidden?46:38],total=w.reduce(function(n,x){return n+x;},0),h=20,x0=cx-total/2,run=0;
+  var w=[24,24,hidden?46:38];
+  if(by!=null)[['edge','',40],['↔','h',26],['↕','v',26]].forEach(function(b){btns.push({t:b[0],by:b[1]});w.push(b[2]);});
+  var total=w.reduce(function(n,x){return n+x;},0),h=20,x0=cx-total/2,run=0;
   /* Клик по самой панели дальше не идёт: она лежит ВНУТРИ группы метки, а у той
      свой обработчик — он сбрасывал выбор, и панель закрывалась от попадания по
      собственному фону. */
   return `<g class='shape-dim-menu' ${onAct('click',actStop,EVENT)}><rect x='${x0-4}' y='${cy-h/2-4}' width='${total+8}' height='${h+8}' rx='7'/>${btns.map(function(b,i){
     var bx=x0+run;run+=w[i];
-    var call=b.v==null?onActStop('click',b.a,String(id??''),String(axis??'')):onActStop('click',b.a,String(id??''),String(axis??''),b.v);
-    return `<g class='shape-dim-btn' ${call}><rect x='${bx}' y='${cy-h/2}' width='${w[i]}' height='${h}' rx='4'/><text x='${bx+w[i]/2}' y='${cy+4}' text-anchor='middle'>${b.t}</text></g>`;
+    var call=b.by!=null?onActStop('click',shapeSetDimBy,String(id??''),b.by):b.v==null?onActStop('click',b.a,String(id??''),String(axis??'')):onActStop('click',b.a,String(id??''),String(axis??''),b.v);
+    return `<g class='shape-dim-btn${b.by!=null&&b.by===by?' on':''}' ${call}><rect x='${bx}' y='${cy-h/2}' width='${w[i]}' height='${h}' rx='4'/><text x='${bx+w[i]/2}' y='${cy+4}' text-anchor='middle'>${b.t}</text></g>`;
   }).join('')}</g>`;
 }
 /* o = {id, axis, a:[x,y], b:[x,y], pos, dir, text, side, selected}
@@ -1037,7 +1060,8 @@ function shapeDimMenuSvg(id,axis,cx,cy){
    dir — в какую сторону «дальше от детали».
    turn = {x, y, ang} — цепочка вдоль наклонной кромки: a, b и pos заданы в
    повёрнутых осях (начало в x, y, ось X под ang°), чертится с тем же поворотом;
-   панель и след скрытого размера остаются прямыми. */
+   панель и след скрытого размера остаются прямыми.
+   witness — выносные от a и b до цепочки; by — панель с выбором «вдоль / ↔ / ↕». */
 function shapeDimChainSvg(o){
   /* Направление приходит ЯВНО, а не из ключа оси. Ключ `e` у фурнитуры говорит
      «цепочка вдоль кромки» и о направлении не знает ничего: на левой и правой
@@ -1056,7 +1080,7 @@ function shapeDimChainSvg(o){
     if(!o.selected||!shapeDimUi)return '';
     var ghost=at(vertical?pos:(o.a[0]+o.b[0])/2,vertical?(o.a[1]+o.b[1])/2:pos),gx=ghost[0],gy=ghost[1];
     return `<g class='shape-dim-ghost${o.cls?' '+o.cls:''}' ${pick}><circle cx='${gx}' cy='${gy}' r='7'/><text x='${gx}' y='${gy+3.5}' text-anchor='middle'>+</text></g>`+
-      (active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(gx,o.T),gy+(vertical?0:22)):'');
+      (active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(gx,o.T,o.by),gy+(vertical?0:22),o.by):'');
   }
   var body,menuX,menuY;
   /* Рыска на конце стрелки — короткая засечка поперёк размерной линии. По ней
@@ -1088,13 +1112,16 @@ function shapeDimChainSvg(o){
       <text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})'>${esc(o.text)}</text>`;
     menuX=pos+(o.side>0?64:-64);menuY=midY;
   }
+  /* Панель с выбором шире обычной: у прямого размера она встаёт мимо числа. */
+  if(o.by&&vertical){menuX=pos;menuY=Math.max(o.a[1],o.b[1])+26;}
+  else if(o.by&&!(o.side>0))menuY=Math.max(16,pos-44);
+  /* Выносные от кромки до цепочки: без них не видно, от какого угла мерить. */
+  if(o.witness)body=[o.a,o.b].map(function(p){return vertical?`<line class='shape-dim-tick' x1='${p[0]+o.dir*6}' y1='${p[1]}' x2='${pos}' y2='${p[1]}'/>`:`<line class='shape-dim-tick' x1='${p[0]}' y1='${p[1]+o.dir*6}' x2='${p[0]}' y2='${pos}'/>`;}).join('')+body;
   if(turn){
-    /* Выносные от кромки до цепочки: без них не видно, от какого угла мерить. */
-    body=[o.a[0],o.b[0]].map(function(x){return `<line class='shape-dim-tick' x1='${x}' y1='${o.dir*6}' x2='${x}' y2='${pos}'/>`;}).join('')+body;
     body=`<g transform='translate(${turn.x} ${turn.y}) rotate(${turn.ang})'>${body}</g>`;
     var menuAt=at(menuX,pos+o.dir*62);menuX=menuAt[0];menuY=menuAt[1];
   }
-  return `<g class='shape-mi-prod-dims${active?' active':''}${o.cls?' '+o.cls:''}' ${pick}>${body}</g>`+(active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(menuX,o.T),menuY):'');
+  return `<g class='shape-mi-prod-dims${active?' active':''}${o.cls?' '+o.cls:''}' ${pick}>${body}</g>`+(active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(menuX,o.T,o.by),menuY,o.by):'');
 }
 
 /* Внутренний C-C идёт ПРЯМО от центра к центру: линия сама и есть измеряемое
@@ -1115,10 +1142,6 @@ function shapeHoleInternalDimsSvg(item,centerPx,T,selected,sideRight,sideTop,r){
   var horizontalDim=shapeDimChainSvg({id:item.id,axis:'ch',vertical:false,a:upper,b:third,pos:upper[1],dir:hDir,side:hDir,trimA:r,trimB:r,text:shapeDrawingDim16(shapeHoleTripleHSpacing(item)),selected:selected,T:T});
   return `<g class='shape-hole-pair-dim'>${verticalDim}${horizontalDim}</g>`;
 }
-
-/* Наклон заметен, когда длина кромки больше её проекции на 1/32″: до этого
-   размер вдоль кромки и по прямой — одно число в 1/16″. */
-function shapeMiEdgeSlanted(e){return !!e&&e.len-Math.max(Math.abs(e.end[0]-e.start[0]),Math.abs(e.end[1]-e.start[1]))>1/32;}
 
 function shapeManufacturingMarkersSvg(source,T){
   var items=shapeManufacturingItems();if(!items.length)return '';var g={P:T.P,b:T.b};
@@ -1192,11 +1215,11 @@ function shapeManufacturingMarkersSvg(source,T){
        что именно стоит, говорит подпись с кодом вида и именем модели. */
     if(item.type==='clamp')mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
     else mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/><circle cx='-7' cy='0' r='2.4'/><circle cx='7' cy='0' r='2.4'/></g>`;
-    var edge=item.edge||e.edge,band=item.cutoutId?0:lane(edge==='left'||edge==='right'?edge:edge)%4;
+    var edge=item.edge||e.edge,by=shapeMiBy(item,e),band=item.cutoutId||by?0:lane(edge)%4;
     /* Откуда меряем — выбор оператора, как Left/Right у отверстия. Хранится в
        карте оформления: сама величина `distance` всегда считается от начала
        кромки и от привязки не зависит. */
-    var fromEnd=shapeMiRefIsEnd(item.id),origin=fromEnd?e.end:e.start,shown=shapeMiShownDistance(item,e.len);
+    var fromEnd=shapeMiRefIsEnd(item.id),origin=fromEnd?e.end:e.start,shown=shapeMiShownDistance(item,e.len,shapeMiRun(item,e));
     var dimSvg='',labelTextSvg='';
     if(item.cutoutId&&e.cutout){
       /* На краю выреза: размер — внутри проёма вдоль края от угла выреза, подпись —
@@ -1217,11 +1240,18 @@ function shapeManufacturingMarkersSvg(source,T){
       /* Наклонная кромка: размер — вдоль неё от угла (владелец, 02.12.2026:
          «вдоль кромки»). Раньше число шло вдоль скоса, а стрелка — по
          горизонтали или вертикали: у Raked 48 × 72 / 36 стрелка в 24″ была
-         подписана 30. Цепочка снаружи, за подписью длины кромки. */
+         подписана 30. Цепочка снаружи, за подписью длины кромки. По выбору
+         (by) — прямая стрелка за габаритом, число — по прямой. */
       var ox=T.X(origin[0]),oy=T.Y(origin[1]),flip=x<ox||x===ox&&y<oy,lx=flip?x:ox,ly=flip?y:oy,run=Math.hypot(x-ox,y-oy);
       var tang=Math.atan2(flip?oy-y:y-oy,flip?ox-x:x-ox)*180/Math.PI,tr=tang*Math.PI/180,mx=T.X((g.b.minX+g.b.maxX)/2),my=T.Y((g.b.minY+g.b.maxY)/2);
       var out=((mx-lx)*-Math.sin(tr)+(my-ly)*Math.cos(tr))>0?-1:1;
-      dimSvg=shapeDimChainSvg({id:item.id,axis:'e',vertical:false,a:[0,0],b:[run,0],pos:out*(42+band*CORRIDOR),dir:out,side:out,text:shapeDrawingDim16(shown),selected:chosen,T:T,turn:{x:lx,y:ly,ang:tang}});
+      var chain={id:item.id,axis:'e',vertical:by==='v',text:shapeDrawingDim16(shown),selected:chosen,T:T,by:by,witness:true};
+      if(by){
+        chain.a=[ox,oy];chain.b=[x,y];chain.dir=chain.side=(by==='h'?Math.cos(tr):-Math.sin(tr))*out>0?1:-1;
+        var bside=by==='h'?(chain.dir>0?'bottom':'top'):(chain.dir>0?'right':'left'),bgap=34+lane(bside)%4*CORRIDOR;
+        chain.pos=by==='h'?T.Y(chain.dir>0?g.b.minY:g.b.maxY)+chain.dir*bgap:T.X(chain.dir>0?g.b.maxX:g.b.minX)+chain.dir*bgap;
+      }else Object.assign(chain,{a:[0,0],b:[run,0],pos:out*(42+band*CORRIDOR),dir:out,side:out,turn:{x:lx,y:ly,ang:tang}});
+      dimSvg=shapeDimChainSvg(chain);
       var sw=String(label).length*LABEL_CH,inX=x+Math.sin(tr)*out*26,inY=y-Math.cos(tr)*out*26,sla=inX<x-4?'end':'start',sby=labelBaseline(inX,inY+(inY>y?12:-2),label,sla);
       labelTextSvg=shapeAnnItem(lay,'feat:'+item.id,`<text data-raw x='${inX}' y='${sby}' text-anchor='${sla}'>${esc(label)}</text>`,inX+(sla==='end'?-sw/2:sw/2),sby-6,{from:[x,y],inline:true});
     }else if(edge==='left'||edge==='right'){
@@ -1401,15 +1431,16 @@ function shapeMarksBodyHTML(){
          привязка и расстояние ДО ЦЕНТРА. Раньше край всегда мерился от низа или
          слева, и патч у верхнего угла приходилось задавать длинным числом от
          противоположного конца. */
-      var edge=item.edge||'left',cut=shapeMiCutout(item),ed=shapeMiEdgeDefs(item,g,defs)[edge],len=ed?ed.len:0,max=ed?shapeDim16(len):'—';
-      var vertical=(edge==='left'||edge==='right'),fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,len);
+      var edge=item.edge||'left',cut=shapeMiCutout(item),ed=shapeMiEdgeDefs(item,g,defs)[edge],len=ed?ed.len:0,max=ed?shapeDim16(len*shapeMiRun(item,ed)):'—';
+      var vertical=(edge==='left'||edge==='right'),fromEnd=shapeMiRefIsEnd(item.id),by=shapeMiBy(item,ed),run=shapeMiRun(item,ed),shown=shapeMiShownDistance(item,len,run);
       var refOpts=vertical?[['start','Bottom'],['end','Top']]:[['start','Left'],['end','Right']];
       var edgeVal=cut?'cut:'+cut.id+':'+edge:edge,edgeOpts=['left','right','bottom','top'].map(function(k){return [k,shapeManufacturingEdgeLabel(k)];})
         .concat(...shapeCutoutFeatures().map(function(f){return ['left','right','bottom','top'].map(function(k){return ['cut:'+f.id+':'+k,shapeCutoutTitle(f)+' · '+shapeManufacturingEdgeLabel(k)];});}));
-      summary=`<span data-raw>${esc(shapeMiEdgeTitle(item))}</span> · <span data-raw>${esc(shapeDim16(shown))}</span> <span>${esc(shapeMiOriginText(edge,fromEnd,!!cut))}</span>`;
+      summary=`<span data-raw>${esc(shapeMiEdgeTitle(item))}</span> · <span data-raw>${esc(shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':''))}</span> <span>${esc(shapeMiOriginText(edge,fromEnd,!!cut))}</span>`;
+      var byHTML=!cut&&shapeMiEdgeSlanted(ed)?`<label>Measure<select ${onAct('change',shapeSetDimBy,String(item.id??''),EL_VALUE)}>${[['','Along the edge'],['h','Horizontal ↔'],['v','Vertical ↕']].map(function(o){return `<option value='${o[0]}' ${by===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>`:'';
       fields=shapeMarkModelFieldHTML(item)+`<div class='shape-mi-hole-position-grid'>
         <div class='shape-mi-axis-card'><label>Edge<select ${onAct('change',shapeSetManufacturingEdge,String(item.id??''),EL_VALUE)}>${edgeOpts.map(function(o){return `<option value='${esc(o[0])}' ${edgeVal===o[0]?'selected':''}>${esc(o[1])}</option>`;}).join('')}</select><small>glass edge or cutout edge</small></label></div>
-        <div class='shape-mi-axis-card'><label>Reference<select ${onAct('change',shapeSetDimRef,String(item.id??''),'e',EL_VALUE)}>${refOpts.map(function(o){return `<option value='${o[0]}' ${(fromEnd?'end':'start')===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label><label>Distance to center<input value='${esc(shapeFrac16(shown))}' ${onAct('change',shapeSetManufacturingDistance,String(item.id??''),EL_VALUE)}><small><span>${esc(shapeMiOriginText(edge,fromEnd,!!cut))}</span> · <span>Edge length</span> <span data-raw>${esc(max)}</span></small></label></div>
+        <div class='shape-mi-axis-card'><label>Reference<select ${onAct('change',shapeSetDimRef,String(item.id??''),'e',EL_VALUE)}>${refOpts.map(function(o){return `<option value='${o[0]}' ${(fromEnd?'end':'start')===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>${byHTML}<label>Distance to center<input value='${esc(shapeFrac16(shown))}' ${onAct('change',shapeSetManufacturingDistance,String(item.id??''),EL_VALUE)}><small><span>${esc(shapeMiOriginText(edge,fromEnd,!!cut))}</span> · <span>${by==='h'?'Edge width':by==='v'?'Edge height':'Edge length'}</span> <span data-raw>${esc(max)}</span></small></label></div>
       </div>`+shapeDimControlsHTML(item.id,[{key:'e',label:'Dimension on the drawing'}]);
     }
     return `<div class='shape-mi-card${expanded?' selected expanded':''}'><div class='shape-mi-card-head'><button type='button' class='shape-mi-card-toggle' ${onAct('click',shapeMiCardSet,expanded?null:String(item.id??''))}><span class='shape-mi-kind ${esc(item.type)}'>${esc(shapeManufacturingShort(item.type,item))}</span><span><b>${shapeMarkTitleHTML(item)}</b><small>${shapeCutFlagHTML(false)}${summary}</small></span><i>${expanded?'−':'+'}</i></button>${shapeCardDeleteHTML(shapeRemoveManufacturingItem,String(item.id??''))}</div>${expanded?`<div class='shape-mi-card-body'>${fields}<label>Note<input data-raw value='${esc(item.note||'')}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'note',EL_VALUE)}></label><div class='shape-mi-actions'><button class='sm' ${onAct('click',shapeMoveManufacturingItem,String(item.id??''))}>Pick on drawing</button></div></div>`:''}</div>`;

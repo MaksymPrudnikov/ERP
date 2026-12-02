@@ -171,6 +171,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   corner. On the drawing and in print the arrow follows the same edge: measure that number with a tape on the edge.
 - A slope that adds less than 1/32″ over the edge length (such as 1/8″ over 72″) keeps a straight arrow: the number
   is the same.
+- **Straight works too:** click the dimension on the drawing — next to − + hide the panel has **edge** (along the
+  edge), **↔** (horizontal) and **↕** (vertical). The card's **Measure** list does the same. Each clamp and hinge keeps
+  its own choice, in print as well. **Distance to center** is typed the chosen way; the choice does not move hardware.
 - Where to measure from is **Reference** on the card: one end of the edge or the other.
 - A DXF shape: after **+ Clamp**, **+ Hinge**, **+ Patch** click on the line itself or next to it.
 

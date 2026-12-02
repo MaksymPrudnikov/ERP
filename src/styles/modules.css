@@ -367,7 +367,7 @@ svg.shape-mini.mirrored path{stroke:var(--warning);fill:color-mix(in srgb,var(--
 .shape-dim-menu>rect{fill:var(--inverse)!important;stroke:none!important;opacity:1}
 .shape-dim-btn{cursor:pointer}
 .shape-dim-btn rect{fill:transparent!important;stroke:none!important}
-.shape-dim-btn:hover rect{fill:rgba(255,255,255,.18)!important}
+.shape-dim-btn:hover rect,.shape-dim-btn.on rect{fill:rgba(255,255,255,.18)!important}
 .shape-dim-btn text{fill:var(--on-solid)!important;font:700 12px system-ui,-apple-system,'Segoe UI',sans-serif!important;paint-order:normal!important;stroke:none!important}
 .shape-cut-dims .shape-cut-center{fill:var(--danger);stroke:var(--line);stroke-width:1}
 /* Кнопки того же размера в карточке: скрытый размер возвращают отсюда. */

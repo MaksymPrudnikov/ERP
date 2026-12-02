@@ -56,5 +56,25 @@ module.exports=async function({page,eq}){
   return {raked,print,end,slant,eighth};
  }),{raked:['30 = 30 @36.9','10 = 10'],print:['30 = 30 @36.9','10 = 10'],end:'20 = 20 @36.9',slant:['8 = 8 @-71.6'],eighth:['8 = 8']});
 
+ /* Владелец, 02.12.2026: «было бы класно если была бы опция и так и так делать». */
+ eq('клема на скосе по прямой: кнопки edge ↔ ↕ у размера и список в карточке; ввод — по прямой, место то же; печать, смена размера фигуры, Save; прямая кромка — без выбора',await run(()=>{
+  tab='configurators';openShapeNew('raked');sDraft.thickness='10';sDraft.w='48';sDraft.h='72';sDraft.params.shortHeight='36';
+  sDraft.manufacturingItems=[['clamp','top',30],['hinge','left',10]].map((x,i)=>shapeNormalizeManufacturingItem({id:'m'+i,type:x[0],edge:x[1],distance:x[2]}));sView='production';sWorkspaceTab='cutout';render();
+  const dim=root=>{const g=root.querySelector('.shape-mi-marker.clamp .shape-mi-prod-dims'),l=g.querySelector('line.shape-dim-hit'),T=shapeDrawnPreviewTransform(shapeDraftResult()),d=['x','y'].map(a=>Math.round(Math.abs(l.getAttribute(a+'2')-l.getAttribute(a+'1'))/T.sc*16)/16);return g.textContent.trim()+' = '+d.join(' × ')+(g.querySelector('g[transform]')?' turned':'');};
+  const live=()=>dim(document.querySelector('#shapeLivePreview')),d0=()=>sDraft.manufacturingItems[0].distance;
+  const btn=t=>[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].find(b=>b.textContent.trim()===t);
+  shapeSelectDim('m0','e');const labels=[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' ');
+  btn('↔').dispatchEvent(new MouseEvent('click',{bubbles:true}));const h=live();btn('↕').dispatchEvent(new MouseEvent('click',{bubbles:true}));const v=live();
+  const sel=()=>[...document.querySelectorAll('.shape-mi-card.expanded select')].find(s=>/Horizontal ↔/.test(s.textContent)),picked=sel().value;
+  const sheet=document.createElement('div');sheet.innerHTML=shapeSheetSvgBody(shapeDraftResult(),false);const print=dim(sheet);
+  shapeSetManufacturingDistance('m0','27');const typed=d0();shapeSetDimRef('m0','e','end');const end=live();shapeSetDimRef('m0','e','start');
+  const s=sel();s.value='h';s.dispatchEvent(new Event('change',{bubbles:true}));shapeSetManufacturingDistance('m0','24');const back=d0();
+  shapeGeometryEdit(()=>{sDraft.w='60';});render();const wide=live();
+  const saved=shapeNormalizeDims(JSON.parse(JSON.stringify(sDraft.dims))).m0.e.by,bad=shapeNormalizeDims({m0:{e:{by:'x'}}}).m0;
+  const card=picked+' → '+sel().value;shapeSetDimBy('m0','');const along=live().replace(/ = .*(?= turned)/,''),clean=sDraft.dims.m0;
+  shapeSelectDim('m1','e');const straight=[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' ');
+  return {labels,h,v,card,print,typed,end,back,wide,saved,bad,along,clean,straight};
+ }),{labels:'− + hide edge ↔ ↕',h:'24 = 24 × 0',v:'18 = 0 × 18',card:'v → h',print:'18 = 0 × 18',typed:45,end:'9 = 0 × 9',back:30,wide:'24 = 24 × 0',saved:'h',bad:undefined,along:'28 turned',clean:{e:{ref:'start'}},straight:'− + hide'});
+
  eq('фурнитура в вырезе без ошибок страницы',t.errs,[]);await t.c.close();
 };
