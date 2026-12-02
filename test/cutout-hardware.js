@@ -37,5 +37,24 @@ module.exports=async function({page,eq}){
   return {r:(el.querySelector('[data-cutout-radius] text')||{}).textContent,none:!/data-cutout-radius/.test(svg0)};
  }),{r:'R 4',none:true});
 
+ /* Владелец, 02.12.2026: клему на скосе мерить «вдоль кромки». Raked 48 × 72 / 36:
+    скос 60″ под 36.87°; 30 вдоль него — это 24 по прямой. Раньше стрелка в 24
+    была подписана 30. */
+ eq('клема на скосе: число и стрелка вдоль кромки; от другого конца — тоже; прямая кромка и уход 1/8″ — прямой стрелкой; печать — так же',await run(()=>{
+  const open=(type,f)=>{tab='configurators';openShapeNew(type);sDraft.thickness='10';f();sView='production';render();};
+  const dims=root=>[...root.querySelectorAll('.shape-mi-prod-dims')].map(g=>{const l=g.querySelector('line.shape-dim-hit'),t=g.querySelector('g[transform]'),T=shapeDrawnPreviewTransform(shapeDraftResult());
+   const len=Math.hypot(l.getAttribute('x2')-l.getAttribute('x1'),l.getAttribute('y2')-l.getAttribute('y1'))/T.sc;
+   return g.textContent.trim()+' = '+Math.round(len*16)/16+(t?' @'+(+/rotate\(([-\d.]+)/.exec(t.getAttribute('transform'))[1]).toFixed(1):'');});
+  const live=()=>dims(document.querySelector('#shapeLivePreview'));
+  const hw=list=>list.map((x,i)=>shapeNormalizeManufacturingItem({id:'m'+i,type:x[0],edge:x[1],distance:x[2]}));
+  open('raked',()=>{sDraft.w='48';sDraft.h='72';sDraft.params.shortHeight='36';sDraft.manufacturingItems=hw([['clamp','top',30],['hinge','left',10]]);});
+  const raked=live(),sheet=document.createElement('div');sheet.innerHTML=shapeSheetSvgBody(shapeDraftResult(),false);const print=dims(sheet);
+  shapeSetDimRef('m0','e','end');shapeSetManufacturingDistance('m0','20');const end=live()[0];
+  const pts=p=>()=>{sDraft.polygon=p.map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));shapeCustomApplyResolved();sDraft.manufacturingItems=hw([['clamp','right',8]]);};
+  open('custom',pts([[0,0],[40,0],[56,48],[0,72]]));const slant=live();
+  open('custom',pts([[0,0],[40,0],[40.125,72],[0,72]]));const eighth=live();
+  return {raked,print,end,slant,eighth};
+ }),{raked:['30 = 30 @36.9','10 = 10'],print:['30 = 30 @36.9','10 = 10'],end:'20 = 20 @36.9',slant:['8 = 8 @-71.6'],eighth:['8 = 8']});
+
  eq('фурнитура в вырезе без ошибок страницы',t.errs,[]);await t.c.close();
 };

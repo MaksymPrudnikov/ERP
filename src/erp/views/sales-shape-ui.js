@@ -1034,7 +1034,10 @@ function shapeDimMenuSvg(id,axis,cx,cy){
 }
 /* o = {id, axis, a:[x,y], b:[x,y], pos, dir, text, side, selected}
    axis 'h' — линия горизонтальна на y=pos, 'v' и 'e' — вертикальна на x=pos.
-   dir — в какую сторону «дальше от детали». */
+   dir — в какую сторону «дальше от детали».
+   turn = {x, y, ang} — цепочка вдоль наклонной кромки: a, b и pos заданы в
+   повёрнутых осях (начало в x, y, ось X под ang°), чертится с тем же поворотом;
+   панель и след скрытого размера остаются прямыми. */
 function shapeDimChainSvg(o){
   /* Направление приходит ЯВНО, а не из ключа оси. Ключ `e` у фурнитуры говорит
      «цепочка вдоль кромки» и о направлении не знает ничего: на левой и правой
@@ -1046,11 +1049,12 @@ function shapeDimChainSvg(o){
   var pos=o.pos+o.dir*shapeDimOffset(sDraft,o.id,o.axis)*SHAPE_DIM_STEP;
   var active=shapeDimUi&&shapeDimIsActive(o.id,o.axis);
   var pick=`${onActStop('click',shapeSelectDim,String(o.id??''),String(o.axis??''))}`;
+  var turn=o.turn,rad=turn?turn.ang*Math.PI/180:0,at=function(x,y){return turn?[turn.x+x*Math.cos(rad)-y*Math.sin(rad),turn.y+x*Math.sin(rad)+y*Math.cos(rad)]:[x,y];};
   if(hidden){
     /* След скрытого размера. Видно только когда элемент выбран — иначе лист
        остаётся чистым, ради чего размер и убирали. На печати следа нет вообще. */
     if(!o.selected||!shapeDimUi)return '';
-    var gx=vertical?pos:(o.a[0]+o.b[0])/2,gy=vertical?(o.a[1]+o.b[1])/2:pos;
+    var ghost=at(vertical?pos:(o.a[0]+o.b[0])/2,vertical?(o.a[1]+o.b[1])/2:pos),gx=ghost[0],gy=ghost[1];
     return `<g class='shape-dim-ghost${o.cls?' '+o.cls:''}' ${pick}><circle cx='${gx}' cy='${gy}' r='7'/><text x='${gx}' y='${gy+3.5}' text-anchor='middle'>+</text></g>`+
       (active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(gx,o.T),gy+(vertical?0:22)):'');
   }
@@ -1084,6 +1088,12 @@ function shapeDimChainSvg(o){
       <text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})'>${esc(o.text)}</text>`;
     menuX=pos+(o.side>0?64:-64);menuY=midY;
   }
+  if(turn){
+    /* Выносные от кромки до цепочки: без них не видно, от какого угла мерить. */
+    body=[o.a[0],o.b[0]].map(function(x){return `<line class='shape-dim-tick' x1='${x}' y1='${o.dir*6}' x2='${x}' y2='${pos}'/>`;}).join('')+body;
+    body=`<g transform='translate(${turn.x} ${turn.y}) rotate(${turn.ang})'>${body}</g>`;
+    var menuAt=at(menuX,pos+o.dir*62);menuX=menuAt[0];menuY=menuAt[1];
+  }
   return `<g class='shape-mi-prod-dims${active?' active':''}${o.cls?' '+o.cls:''}' ${pick}>${body}</g>`+(active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(menuX,o.T),menuY):'');
 }
 
@@ -1105,6 +1115,10 @@ function shapeHoleInternalDimsSvg(item,centerPx,T,selected,sideRight,sideTop,r){
   var horizontalDim=shapeDimChainSvg({id:item.id,axis:'ch',vertical:false,a:upper,b:third,pos:upper[1],dir:hDir,side:hDir,trimA:r,trimB:r,text:shapeDrawingDim16(shapeHoleTripleHSpacing(item)),selected:selected,T:T});
   return `<g class='shape-hole-pair-dim'>${verticalDim}${horizontalDim}</g>`;
 }
+
+/* Наклон заметен, когда длина кромки больше её проекции на 1/32″: до этого
+   размер вдоль кромки и по прямой — одно число в 1/16″. */
+function shapeMiEdgeSlanted(e){return !!e&&e.len-Math.max(Math.abs(e.end[0]-e.start[0]),Math.abs(e.end[1]-e.start[1]))>1/32;}
 
 function shapeManufacturingMarkersSvg(source,T){
   var items=shapeManufacturingItems();if(!items.length)return '';var g={P:T.P,b:T.b};
@@ -1199,6 +1213,17 @@ function shapeManufacturingMarkersSvg(source,T){
         var cty=labelBaseline(x+20,cly,label,'start');
         labelTextSvg=shapeAnnItem(lay,'feat:'+item.id,`<text data-raw x='${x+20}' y='${cty}' text-anchor='start'>${esc(label)}</text>`,x+20+lw2/2,cty-6,{from:[x,y],inline:true});
       }
+    }else if(shapeMiEdgeSlanted(e)){
+      /* Наклонная кромка: размер — вдоль неё от угла (владелец, 02.12.2026:
+         «вдоль кромки»). Раньше число шло вдоль скоса, а стрелка — по
+         горизонтали или вертикали: у Raked 48 × 72 / 36 стрелка в 24″ была
+         подписана 30. Цепочка снаружи, за подписью длины кромки. */
+      var ox=T.X(origin[0]),oy=T.Y(origin[1]),flip=x<ox||x===ox&&y<oy,lx=flip?x:ox,ly=flip?y:oy,run=Math.hypot(x-ox,y-oy);
+      var tang=Math.atan2(flip?oy-y:y-oy,flip?ox-x:x-ox)*180/Math.PI,tr=tang*Math.PI/180,mx=T.X((g.b.minX+g.b.maxX)/2),my=T.Y((g.b.minY+g.b.maxY)/2);
+      var out=((mx-lx)*-Math.sin(tr)+(my-ly)*Math.cos(tr))>0?-1:1;
+      dimSvg=shapeDimChainSvg({id:item.id,axis:'e',vertical:false,a:[0,0],b:[run,0],pos:out*(42+band*CORRIDOR),dir:out,side:out,text:shapeDrawingDim16(shown),selected:chosen,T:T,turn:{x:lx,y:ly,ang:tang}});
+      var sw=String(label).length*LABEL_CH,inX=x+Math.sin(tr)*out*26,inY=y-Math.cos(tr)*out*26,sla=inX<x-4?'end':'start',sby=labelBaseline(inX,inY+(inY>y?12:-2),label,sla);
+      labelTextSvg=shapeAnnItem(lay,'feat:'+item.id,`<text data-raw x='${inX}' y='${sby}' text-anchor='${sla}'>${esc(label)}</text>`,inX+(sla==='end'?-sw/2:sw/2),sby-6,{from:[x,y],inline:true});
     }else if(edge==='left'||edge==='right'){
       var dimX=edge==='left'?T.X(g.b.minX)-(34+band*CORRIDOR):T.X(g.b.maxX)+(34+band*CORRIDOR),originY=T.Y(origin[1]),labelX=edge==='left'?x+24:x-24,labelAnchor=edge==='left'?'start':'end';
       dimSvg=shapeDimChainSvg({id:item.id,axis:'e',vertical:true,a:[T.X(origin[0]),originY],b:[x,y],pos:dimX,dir:edge==='left'?-1:1,side:edge==='left'?-1:1,text:shapeDrawingDim16(shown),selected:chosen,T:T});

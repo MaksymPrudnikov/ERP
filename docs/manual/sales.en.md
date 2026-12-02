@@ -165,6 +165,15 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   release the place is written to 1/16″, outside the glass the stamp is not dropped. A new stamp sits at the lower
   right corner so that the whole text is on the glass.
 
+## Hinges and clamps on a slanted edge
+
+- On a slope (Raked, Triangle, Parallelogram, Custom Shape) **Distance to center** runs **along the edge** from its
+  corner. On the drawing and in print the arrow follows the same edge: measure that number with a tape on the edge.
+- A slope that adds less than 1/32″ over the edge length (such as 1/8″ over 72″) keeps a straight arrow: the number
+  is the same.
+- Where to measure from is **Reference** on the card: one end of the edge or the other.
+- A DXF shape: after **+ Clamp**, **+ Hinge**, **+ Patch** click on the line itself or next to it.
+
 ## Hinges and clamps on a cutout edge
 
 - Hardware (Hinge, Clamp, Patch and your own kinds) sits on an edge: the card's **Edge** lists the glass edges (Left,
