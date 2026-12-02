@@ -194,14 +194,15 @@ do $$ declare r jsonb; begin
   assert pg_temp.fails($q$select public.erp_apply('adm-arch', 'b1', 'pc2', '[]', '[]')$q$, 'Command id is taken%'), 'чужой id команды отдал ответ';
 end $$;
 -- День архива (Н5): Production не занимает; администратор занял — другой ПК
--- ждёт, тот же ПК продлевает.
-do $$ begin assert not public.erp_archive_take('2026-11-24', 'pc2'), 'Production занял день архива'; end $$;
+-- ждёт, тот же ПК продлевает. День — сегодняшний, как у приложения: дни старше
+-- недели сервер забывает, и вписанное число через неделю делало проверку красной.
+do $$ begin assert not public.erp_archive_take(to_char(now(), 'YYYY-MM-DD'), 'pc2'), 'Production занял день архива'; end $$;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 do $$ begin
-  assert public.erp_archive_take('2026-11-24', 'pc1'), 'день архива не занят';
-  assert not public.erp_archive_take('2026-11-24', 'pc3'), 'второй ПК занял тот же день';
-  assert public.erp_archive_take('2026-11-24', 'pc1'), 'свой ПК не продлил день';
+  assert public.erp_archive_take(to_char(now(), 'YYYY-MM-DD'), 'pc1'), 'день архива не занят';
+  assert not public.erp_archive_take(to_char(now(), 'YYYY-MM-DD'), 'pc3'), 'второй ПК занял тот же день';
+  assert public.erp_archive_take(to_char(now(), 'YYYY-MM-DD'), 'pc1'), 'свой ПК не продлил день';
   assert pg_temp.fails($q$select public.erp_archive_take('bad', 'pc1')$q$, 'Bad archive day%'), 'день без формата';
 end $$;
 reset role;
