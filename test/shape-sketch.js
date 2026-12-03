@@ -86,25 +86,36 @@ module.exports=async function({page,eq}){
   await p.mouse.move(b.x+300,b.y+500);await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);r.push(await focus());await p.keyboard.press('Escape');
   await press('.sk [data-t="un!"]');r.push(await run(()=>shapeSketchWin.app.sketch().E.length),await on());return r;
  })(),['line','q-len',3,'sel']);
- eq('линия под мышью: чертёж под ней не перерисовывается, окошко размеров идёт за карандашом; Tab из окошка не уходит',await (async()=>{
-  await run(()=>{shapeSketchWin.app.set(SKEX.door());window.skMoves=0;window.skOver=0;});const b=await (await p.$("[data-sk='cv']")).boundingBox();
-  await p.keyboard.press('l');await p.mouse.click(b.x+60,b.y+500,{delay:90});await p.waitForTimeout(90);
+ eq('порядок владельца: первая точка — сразу окно (размер, угол, скос), 56 1/8 Enter, вверх 45 9/16 Enter; второй щелчок держит направление, щелчок дальше оставляет линию примерной; прямоугольник — так же',await (async()=>{
+  const r=[],b=await (await p.$("[data-sk='cv']")).boundingBox(),go=(x,y)=>p.mouse.move(b.x+x,b.y+y,{steps:6}),hit=async(x,y)=>{await go(x,y);await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);},type=async(...a)=>{for(const x of a)await (x[0]==='>'?p.keyboard.press(x.slice(1)):p.keyboard.type(x));await p.waitForTimeout(90);};
+  const pop=()=>run(()=>{const q=document.querySelector('.sk .pop');return q?[...q.querySelectorAll('input')].map(i=>i.dataset.sk).join():'';}),len=()=>run(()=>shapeSketchWin.app.sketch().D.filter(d=>d.k==='len').map(d=>d.v).join()),at=i=>run(i=>{const a=shapeSketchWin.app;return a.at(a.sketch().P[i].id);},i),n=()=>run(()=>shapeSketchWin.app.sketch().E.length);
+  await run(()=>{shapeSketchClose();skOpen();});await hit(200,600);r.push(await pop(),await focus());await go(500,606);await type('56 1/8','>Enter');r.push(await len(),await pop());
+  let q=await at(1);await go(q[0]+4,q[1]-120);await type('45 9/16','>Enter');r.push(await len());await p.keyboard.press('Escape');
+  await run(()=>{shapeSketchWin.app.set(ShapeSketch.empty());});await p.keyboard.press('l');await hit(200,600);await hit(500,600);r.push(await n(),await focus());await go(640,300);await type('40','>Enter');r.push(await len());
+  q=await at(1);await hit(q[0]+10,q[1]-200);await hit(q[0]-200,q[1]-230);r.push(await n(),await len());await p.keyboard.press('Escape');r.push(await n(),await pop());
+  await run(()=>{shapeSketchWin.app.set(ShapeSketch.empty());});await p.keyboard.press('l');await go(250,600);await p.mouse.down();await go(520,600);await p.waitForTimeout(60);await p.mouse.up();await p.waitForTimeout(90);await type('30','>Enter');r.push(await len());await p.keyboard.press('Escape');
+  await run(()=>{shapeSketchWin.app.set(ShapeSketch.empty());});await p.keyboard.press('r');await hit(250,600);r.push(await pop());await hit(600,300);r.push(await n());await type('48','>Tab','36','>Enter');r.push(await run(()=>document.querySelector("[data-sk='st']").textContent.includes('48″ × 36″')));
+  await run(()=>shapeSketchClose());return r;
+ })(),['q-len,q-ang,q-out','q-len','56.125','q-len,q-ang,q-out','56.125,45.5625',0,'q-len','40',2,'40',3,'','30','q-w,q-h',0,true]);
+ eq('линия под мышью: чертёж под ней не перерисовывается, окно стоит на месте и не на линии; Tab из окошка не уходит',await (async()=>{
+  await run(()=>{skOpen();shapeSketchWin.app.set(SKEX.door());window.skMoves=0;window.skOver=0;});const b=await (await p.$("[data-sk='cv']")).boundingBox();
+  await p.keyboard.press('l');await p.mouse.click(b.x+300,b.y+500,{delay:90});await p.waitForTimeout(90);
   await run(()=>{const w=(k,f)=>new MutationObserver(l=>f(l.length)).observe(document.querySelector(`[data-sk="${k}"]`),{subtree:true,childList:true,attributes:true});w('svg',n=>skMoves+=n);w('ov',n=>skOver+=n);});
-  const at=()=>run(()=>{const q=document.querySelector('.sk .pop').getBoundingClientRect();return [q.left,q.top];});
-  const far=async(x,y)=>{await p.mouse.move(b.x+x,b.y+y,{steps:8});await p.waitForTimeout(90);const q=await at();return Math.hypot(Math.max(q[0]-b.x-x,0,b.x+x-q[0]-196),Math.max(q[1]-b.y-y,0,b.y+y-q[1]-125))<140;};
-  const r=[await far(200,300),await far(700,620),await far(860,120)];r.push(await run(()=>[skMoves,skOver>0]));
+  const far=async(x,y)=>{await p.mouse.move(b.x+x,b.y+y,{steps:8});await p.waitForTimeout(60);return run(()=>{const q=document.querySelector('.sk .pop').getBoundingClientRect(),o=document.querySelector('[data-sk="cv"]').getBoundingClientRect(),c=[...document.querySelectorAll('[data-sk="ov"] circle')].slice(-2).map(e=>[+e.getAttribute('cx')+o.left,+e.getAttribute('cy')+o.top]);let on=0;for(let i=0;i<=60;i++){const x=c[0][0]+(c[1][0]-c[0][0])*i/60,y=c[0][1]+(c[1][1]-c[0][1])*i/60;if(x>q.left&&x<q.right&&y>q.top&&y<q.bottom)on++;}return [Math.round(q.left),Math.round(q.top),on];});};
+  const r=[],m=[await far(500,380),await far(640,300),await far(820,180)];r.push(new Set(m.map(q=>q[0]+','+q[1])).size,m.map(q=>q[2]).join());
+  r.push((await far(300,700))[2],(await far(120,620))[2],(await far(200,300))[2]);r.push(await run(()=>[skMoves,skOver>0]));
   await p.keyboard.press('Escape');await p.keyboard.press('r');await p.mouse.click(b.x+60,b.y+500,{delay:90});await p.waitForTimeout(90);
   for(let i=0;i<3;i++){await p.keyboard.press('Tab');r.push(await focus());}
   await p.keyboard.press('Escape');await run(()=>shapeSketchClose());return r;
- })(),[true,true,true,[0,true],'q-h','q-w','q-h']);
+ })(),[1,'0,0,0',0,0,0,[0,true],'q-h','q-w','q-h']);
 
  eq('линия и точка идут за мышью пиксель в пиксель (владелец: «выглядело рваной»); щелчок ставит на 1/16″',await (async()=>{
   await run(()=>{skOpen();});const b=await (await p.$("[data-sk='cv']")).boundingBox(),r=[];
   await p.mouse.click(b.x+300,b.y+600,{delay:90});await p.waitForTimeout(90);
   const tip=()=>run(()=>{const c=[...document.querySelectorAll('[data-sk="ov"] circle')].pop();return c?[+c.getAttribute('cx'),+c.getAttribute('cy')]:[0,0];}),node=()=>run(()=>{const a=shapeSketchWin.app;return a.at(a.sketch().P[1].id);});
   const walk=async(x,y,at)=>{let far=0,hop=0,was=null;for(let i=0;i<14;i++){await p.mouse.move(b.x+x+i,b.y+y-i*.5);await p.waitForTimeout(40);const q=await at();far=Math.max(far,Math.hypot(q[0]-x-i,q[1]-y+i*.5));if(was)hop=Math.max(hop,Math.hypot(q[0]-was[0],q[1]-was[1]));was=q;}return far<1&&hop<2;};
-  r.push(await walk(600,300,tip));await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);
-  const on16=()=>run(()=>shapeSketchWin.app.sketch().P.every(q=>Math.abs(q.x*16-Math.round(q.x*16))<1e-9&&Math.abs(q.y*16-Math.round(q.y*16))<1e-9));r.push(await on16());
+  r.push(await walk(600,300,tip));await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);await p.keyboard.press('Enter');await p.waitForTimeout(90);
+  const on16=()=>run(()=>shapeSketchWin.app.sketch().P.length===2&&shapeSketchWin.app.sketch().P.every(q=>Math.abs(q.x*16-Math.round(q.x*16))<1e-9&&Math.abs(q.y*16-Math.round(q.y*16))<1e-9));r.push(await on16());
   await p.keyboard.press('Escape');await p.keyboard.press('v');const q=await node();await p.mouse.move(b.x+q[0],b.y+q[1]);await p.mouse.down();await p.mouse.move(b.x+q[0]+20,b.y+q[1]+9);await p.waitForTimeout(60);
   r.push(await walk(q[0]+20,q[1]+9,node));await p.mouse.up();await p.waitForTimeout(90);r.push(await on16());await run(()=>shapeSketchClose());return r;
  })(),[true,true,true,true]);
