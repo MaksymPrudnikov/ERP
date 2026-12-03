@@ -92,6 +92,19 @@ module.exports=async function({page,eq}){
   return {tilt:Q.map((_,i)=>[tilt(i,0),tilt(i,1)]).filter(x=>Math.min(x[0],x[1])>.5).length,outs:[...new Set([...d.querySelectorAll('.shape-slope-out text')].map(x=>x.textContent))].sort(),dist:txt.filter(x=>x==='91 1/8').length,angle:txt.filter(x=>/269\.67/.test(x)).length,marks:far.length,on:far.every(x=>x<.2)};
  }),{tilt:3,outs:['1/16','1/4','1/8'],dist:1,angle:1,marks:6,on:true});
 
+ eq('три петли на любой стороне: габарит и размеры не уходят за край листа — 2D sketch, Custom и Smart-Shape, дюймы и мм',await run(()=>{
+  const out=[],figs={sketch:()=>skOpen(SKEX.door()),notch:()=>skOpen(SKEX.notch()),custom:()=>{tab='configurators';openShapeNew('custom');sDraft.thickness='6';sDraft.polygon=[['0','1/8'],['0','85 1/8'],['27 1/8','85 3/16'],['27 3/8','41 7/16'],['32 7/16','41 7/16'],['32 7/16','0']].map((q,i)=>({id:'PV'+(i+1),x:q[0],y:q[1]}));},
+   smart:()=>{tab='configurators';openShapeNew('smart');sDraft.w='32 7/16';sDraft.h='85 3/16';sDraft.thickness='6';}};
+  Object.keys(figs).forEach(f=>['left','right','top','bottom'].forEach(side=>[1,2,3].forEach(n=>[false,true].forEach(mm=>{
+   figs[f]();const ed=shapeIsDxfSource(sDraft)?ShapeModule.dxfEdges(sDraft).filter(e=>shapeDxfItemSide({edgeId:e.id},sDraft)===side).sort((a,b)=>b.length-a.length)[0]:{};if(!ed)return;
+   sDraft.manufacturingItems=Array.from({length:n},(_,i)=>skMark(ed.id?{type:'hinge',edgeId:ed.id,distance:2+4*i}:{type:'hinge',edge:side,distance:2+4*i}));
+   sMetricDetail=mm;sDraft=normalizeShapeDef(sDraft);sView='production';render();setShapeView('production');
+   const s=[...document.querySelectorAll('svg')].find(x=>x.querySelector('.shape-mi-marker')),vb=s.getAttribute('viewBox').split(' ').map(Number),b=s.getBoundingClientRect(),k=vb[2]/b.width;
+   if([...s.querySelectorAll('text')].some(x=>{const r=x.getBoundingClientRect();return r.width&&Math.min(r.left-b.left,r.top-b.top,b.right-r.right,b.bottom-r.bottom)*k<-2;}))out.push([f,side,n,mm]);
+  }))));
+  sMetricDetail=false;return out;
+ }),[]);
+
  eq('Inset стекла стеклопакета по дуге и Muntin на арке: второе стекло меньше на Inset, бары входят в контур',await run(()=>{
   const id=oqOrder(oqCustomer());salesOrderEdit(id);salesOrderConfigureShape(0);shapeSketchOpen();shapeSketchSave(SKEX.arch());
   shapeLiteGroups().forEach((g,i)=>setShapeLiteInsetFor(0,i,'1'));

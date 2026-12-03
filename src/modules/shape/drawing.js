@@ -431,19 +431,14 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
      dimension.  Put the overall bounding width (for example 1752.60 mm)
      on a clearly separate next row, so the two readings have an unambiguous
      order.  The compact print sheet keeps the shorter offset to stay in frame. */
-  var wideRow=104;
-  var overallWidthGap=cleanMetric?wideRow:((fullBottom||widthTop)?44:wideRow);
-  /* На скошенной фигуре габарит — за размерами фурнитуры своей стороны. */
-  if(F.px)overallWidthGap=Math.max(overallWidthGap,sides.base(widthTop?'T':'B'),rows[widthTop?'T':'B']&&rows[widthTop?'T':'B']+66);
+  var overallWidthGap=shapeOverallGap(F,sides,cleanMetric,rows,pushed,widthTop?'T':'B',fullBottom||fullTop);
   var overallWidthY=widthTop?box.top-overallWidthGap:box.bottom+overallWidthGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:width','h',box.left,box.right,overallWidthY,[extreme(0,false),extreme(0,true)],
     fmt(metric.bbox.widthMm),echo(metric.bbox.widthMm),'width',1);
   /* Up/Down puts the OOS dimension on a vertical end of the piece.  Keep the
      overall height beyond the edge-length dimension so labels never share the
      same side corridor. */
-  var wideSide=104;
-  var overallHeightGap=cleanMetric?wideSide:((fullLeft||fullRight)?48:wideSide),hKey=heightRight?'R':'L';
-  if(F.px)overallHeightGap=Math.max((fullLeft||fullRight)?48:overallHeightGap,sides.base(hKey),rows[hKey]&&rows[hKey]+66,48+pushed[hKey]);
+  var overallHeightGap=shapeOverallGap(F,sides,cleanMetric,rows,pushed,heightRight?'R':'L',fullLeft||fullRight);
   var heightEdge=heightRight?box.right:box.left,hSide=heightRight?-1:1;
   var overallHeightX=heightRight?heightEdge+overallHeightGap:heightEdge-overallHeightGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:height','v',box.top,box.bottom,overallHeightX,[extreme(1,false),extreme(1,true)],
@@ -833,7 +828,7 @@ function shapeProductionDrawingFrame(result,opts){
   var metric=opts.metric?shapeMetricAnnotations(result,opts.metric):null;
   var framePoints=(result.points||[]).slice();
   if(metric)metric.vertices.forEach(function(v){framePoints.push(v.point);});
-  var pT=shapeAnnNeedsOverhead(result)?210:150,pB=170,pL=170+(+opts.padL||0),pR=190+(+opts.padR||0);
+  var pT=(shapeAnnNeedsOverhead(result)?210:150)+(+opts.padT||0),pB=170+(+opts.padB||0),pL=170+(+opts.padL||0),pR=190+(+opts.padR||0);
   /* Скос (shape/slope): рамка вмещает и увеличенный контур, а габариты F.b,
      F.W, F.H остаются настоящими. У Smart-Shape усиление своё (shapeAnnDisplay). */
   var smart=shapeIsSmartResult(result),points=result.points||[],geo=result.geometry||{},ids=geo.pointEdgeIds||(geo.edges||[]).map(function(e){return e.id;}),
@@ -860,12 +855,12 @@ function shapeProductionDrawingFrame(result,opts){
   F.outs=[];
   ctx.lite=!!opts.sheetLite;ctx.noOuts=!F.px&&!opts.sheetLite&&['raked','parallelogram','triangle'].indexOf(def.type)>=0;ctx.angles=opts.anglesKey||null;
   if(eids&&eids.length===pts.length)shapeSlopePlan(pts,eids,F,mm?shapeMmText:shapeDrawingDim,own?null:geo,ctx);
-  /* Уход ушёл за размеры фурнитуры — поле листа с этой стороны шире, иначе
-     габарит за ним не помещается. */
+  /* Размеры фурнитуры или уход за ними отодвинули габарит — поле листа с этой
+     стороны шире, иначе он не помещается (shapeSlopePads). */
   if(opts.padL==null){
-    var pad=[0,0];
-    F.outs.forEach(function(o){var left=o.box.x<o.a[0]&&o.axis==='v';if(o.room>80)pad[left?0:1]=Math.max(pad[left?0:1],Math.ceil(o.room-70));});
-    if(pad[0]||pad[1])return shapeProductionDrawingFrame(result,Object.assign({},opts,{padL:pad[0],padR:pad[1]}));
+    var pad=eids&&eids.length===pts.length?shapeSlopePads(pts,eids,F,ctx):{L:0,R:0,T:0,B:0};
+    F.outs.forEach(function(o){var k=o.box.x<o.a[0]&&o.axis==='v'?'L':'R';if(o.room>80)pad[k]=Math.max(pad[k],Math.ceil(o.room-70));});
+    if(pad.L||pad.R||pad.T||pad.B)return shapeProductionDrawingFrame(result,Object.assign({},opts,{padL:pad.L,padR:pad.R,padT:pad.T,padB:pad.B}));
   }
   return F;
 }

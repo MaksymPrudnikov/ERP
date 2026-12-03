@@ -115,6 +115,35 @@ function shapeSlopeOverallFeet(E,F,ends){
   });
   return out;
 }
+/* Отступ общего габарита от стекла: за рядом размеров своей стороны и за
+   размерами её фурнитуры. full — сторона во всю фигуру есть, её число — габарит. */
+function shapeOverallGap(F,sides,clean,rows,pushed,key,full){
+  var v=key==='L'||key==='R',gap=clean||!full?104:v?48:44,base=sides.base(key),row=rows[key];
+  if(F.px)return Math.max(v&&full?48:gap,base,row&&row+66,v?48+pushed[key]:0);
+  return Math.max(gap,base>110?base:0,row>80?row+66:0);
+}
+/* Под шапкой листа (PRODUCTION DRAWING и строка под ней). */
+var SHAPE_TITLE_ROOM=64;
+/* Сколько полю листа не хватает: габарит за размерами двух-трёх петель уходил за
+   край листа. Дюймовый чертёж с пресетом вмещает две, дальше — по ряду на метку. */
+function shapeSlopePads(points,ids,F,ctx){
+  if(!ctx.mm&&!ctx.lite){var m=shapeEdgeSides(ctx.def).mfg,p={};Object.keys(m).forEach(function(k){p[k]=m[k]>2?(m[k]-2)*SHAPE_MARK_ROW+(k==='T'?SHAPE_TITLE_ROOM:0):0;});return p;}
+  var E=shapeSlopeEdges(points,ids,F,shapeSlopeStraight(points,ids),ctx),box=shapeBoxPx(F),sides=shapeEdgeSides(ctx.def),rows={L:0,R:0,T:0,B:0},pushed={L:0,R:0},full={},row=ctx.clean?50:44;
+  E.forEach(function(e){
+    if(!e.near)return;
+    var room=e.flat?0:shapeSlopeRoom(F,e.id);
+    if(Math.abs(shapeNearAxisRun(e.p,e.q)-(e.flat?F.W:F.H))<1/1600){full[e.key]=true;if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],room-48);return;}
+    if(!e.dim)return;
+    var off=Math.max(row,room,e.base-(F.px?0:8));
+    rows[e.key]=Math.max(rows[e.key],off);if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],off-row);
+  });
+  var h=!full.L&&full.R?'R':'L',w=!full.B&&full.T?'T':'B',has={L:box.left,R:F.vw-box.right,T:box.top,B:F.vh-box.bottom},num={L:30,R:34,T:28,B:ctx.mm?28:12},pad={};
+  ['L','R','T','B'].forEach(function(k){
+    var need=k===h||k===w?shapeOverallGap(F,sides,ctx.clean,rows,pushed,k,k===h?full.L||full.R:full.B||full.T)+num[k]:rows[k]+(ctx.mm?42:26);
+    pad[k]=need>has[k]?Math.ceil(need-has[k])+(k==='T'?SHAPE_TITLE_ROOM:0):0;
+  });
+  return pad;
+}
 /* Что уже занято на листе: числа размеров на своих местах, метки и числа их
    размеров, отверстия, вырезы, штампы. */
 function shapeSlopeBlocks(E,F,ctx){
