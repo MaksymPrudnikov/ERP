@@ -2,13 +2,14 @@
    shape/drawing · schema-v2
    Production Drawing и Cutting Shape из одного Component/Shape revision.
    IN : фигура (shape/schema, shape/features), размеры (shape/metric),
-        контур реза (shape/cutting), пометки (shape/annotate)
+        скос (shape/slope), контур реза (shape/cutting), пометки (shape/annotate)
    OUT: SVG чертежа — shapeProductionSvg, shapeProductionDrawingFrame,
         shapeLiteSheetSvg, shapeStampDrawingSpec, shapeSandblastDrawingSpec
    ===================================================================== */
 
 function shapeXml(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function shapeSvgPath(P,X,Y){return (P||[]).map(function(p,i){return (i?'L ':'M ')+X(p[0])+' '+Y(p[1]);}).join(' ')+' Z';}
+function shapeSvgPathAt(P,at){return (P||[]).map(function(p,i){var q=at(p);return (i?'L ':'M ')+q[0]+' '+q[1];}).join(' ')+' Z';}
 /* На самом листе единицы уже объявлены один раз в примечании. Повторять знак
    дюйма у каждого числа — визуальный шум, особенно вокруг фурнитуры. */
 function shapeDrawingDim(v){return dimPrint(v,String(dimIn16(v)).replace(/[″”"]/g,'').trim());}
@@ -40,7 +41,7 @@ function shapeDimV(x,y1,y2,label,color,opts,key){color=color||'#344054';var cy=(
    exaggerates a very small slope. */
 function shapeParallelogramOosSvg(result,F,L,opts,metricMode){
   var d=result&&result.definition;
-  if(!d||d.type!=='parallelogram'||!L)return '';
+  if(!d||d.type!=='parallelogram'||!L||(F.outs||[]).length)return '';
   var q=shapeParallelogramValues(d.w,d.h,d.params||{});
   if(!q.ok||!(q.outOfSquare>1/64))return '';
   /* Rounded corners make the sampled contour longer than four points.  The
@@ -60,6 +61,8 @@ function shapeParallelogramOosSvg(result,F,L,opts,metricMode){
   var units=metricMode?'mm':'in',ref='#98a2b3',out='',kp=metricMode?shapeMetricKeyPrefix(opts):'';
   function refV(x){return '<line class="shape-para-oos-reference" x1="'+x+'" y1="'+box.top+'" x2="'+x+'" y2="'+box.bottom+'" stroke="'+ref+'" stroke-width=".9" stroke-dasharray="7 5"/>';}
   function refH(y){return '<line class="shape-para-oos-reference" x1="'+box.left+'" y1="'+y+'" x2="'+box.right+'" y2="'+y+'" stroke="'+ref+'" stroke-width=".9" stroke-dasharray="7 5"/>';}
+  /* Число шире своего зазора встаёт рядом с ним, за углом габарита. */
+  var tw=label.length*9.4,beside=function(a,b,low){return Math.abs(b-a)>=tw+8?(a+b)/2:low?Math.min(a,b)-6-tw/2:Math.max(a,b)+6+tw/2;};
   function dimH(x1,x2,fromY,y,pos,key,sign){
     /* Keep the OOS datum on the corresponding top/bottom line.  A nudge may
        still move it forward/backward, but the default drawing reads directly
@@ -67,7 +70,8 @@ function shapeParallelogramOosSvg(result,F,L,opts,metricMode){
     y+=sign*shapeAnnUiShift(opts,key);y=Math.max(box.top,Math.min(box.bottom,y));var mid=(x1+x2)/2,span=Math.abs(x2-x1),dim='';
     if(span>=.5)dim='<line x1="'+x1+'" y1="'+y+'" x2="'+x2+'" y2="'+y+'" stroke="#101828" stroke-width="1" marker-start="url(#shpArr)" marker-end="url(#shpArr)"/>'+shapeAnnTickH(x1,y)+shapeAnnTickH(x2,y);
     else dim='<line x1="'+x1+'" y1="'+y+'" x2="'+x2+'" y2="'+y+'" stroke="#101828" stroke-width="1"/>'+shapeAnnTickH(mid,y);
-    dim+=shapeAnnItem(opts,key+':label',shapeAnnText(mid,y-8,label,{size:SHAPE_DIM_FONT,weight:700}),mid,y-14,{from:[mid,y],vw:F&&F.vw});
+    var tx=beside(x1,x2,/left$/.test(pos)),ty=tx!==mid&&/^bottom/.test(pos)?y+19:y-8;
+    dim+=shapeAnnItem(opts,key+':label',shapeAnnText(tx,ty,label,{size:SHAPE_DIM_FONT,weight:700}),tx,ty-6,{from:[mid,y],vw:F&&F.vw});
     var body='<g class="shape-para-oos-dimension horizontal" data-oos-role="value" data-oos-position="'+pos+'" data-oos-value="'+shapeXml(q.outOfSquare)+'" data-units="'+units+'"><line x1="'+x1+'" y1="'+fromY+'" x2="'+x1+'" y2="'+y+'" stroke="'+ref+'" stroke-width=".8"/><line x1="'+x2+'" y1="'+fromY+'" x2="'+x2+'" y2="'+y+'" stroke="'+ref+'" stroke-width=".8"/>'+dim+'</g>';
     return shapeAnnUiWrap(opts,key,body,mid,y-28,F);
   }
@@ -75,7 +79,8 @@ function shapeParallelogramOosSvg(result,F,L,opts,metricMode){
     x+=sign*shapeAnnUiShift(opts,key);x=Math.max(box.left,Math.min(box.right,x));var mid=(y1+y2)/2,span=Math.abs(y2-y1),dim='';
     if(span>=.5)dim='<line x1="'+x+'" y1="'+y1+'" x2="'+x+'" y2="'+y2+'" stroke="#101828" stroke-width="1" marker-start="url(#shpArr)" marker-end="url(#shpArr)"/>'+shapeAnnTickV(x,y1)+shapeAnnTickV(x,y2);
     else dim='<line x1="'+x+'" y1="'+y1+'" x2="'+x+'" y2="'+y2+'" stroke="#101828" stroke-width="1"/>'+shapeAnnTickV(x,mid);
-    dim+=shapeAnnItem(opts,key+':label',shapeAnnText(x-10,mid,label,{size:SHAPE_DIM_FONT,weight:700,rot:-90}),x-16,mid,{from:[x,mid],vw:F&&F.vw});
+    var ty=beside(y1,y2,/^top/.test(pos)),tx=ty!==mid&&/right$/.test(pos)?x+20:x-10;
+    dim+=shapeAnnItem(opts,key+':label',shapeAnnText(tx,ty,label,{size:SHAPE_DIM_FONT,weight:700,rot:-90}),tx-6,ty,{from:[x,mid],vw:F&&F.vw});
     var body='<g class="shape-para-oos-dimension vertical" data-oos-role="value" data-oos-position="'+pos+'" data-oos-value="'+shapeXml(q.outOfSquare)+'" data-units="'+units+'"><line x1="'+fromX+'" y1="'+y1+'" x2="'+x+'" y2="'+y1+'" stroke="'+ref+'" stroke-width=".8"/><line x1="'+fromX+'" y1="'+y2+'" x2="'+x+'" y2="'+y2+'" stroke="'+ref+'" stroke-width=".8"/>'+dim+'</g>';
     return shapeAnnUiWrap(opts,key,body,x-28,mid,F);
   }
@@ -99,7 +104,8 @@ function shapeParallelogramOosSvg(result,F,L,opts,metricMode){
    Кнопки −/+ двигают его внутрь детали, как и остальные размеры. */
 function shapeRakedDifferenceSvg(result,F,L,opts,metricMode){
   var d=result&&result.definition;
-  if(!d||d.type!=='raked'||!L)return '';
+  /* Малый уход подписан, как у всех фигур (shape/slope-outs). */
+  if(!d||d.type!=='raked'||!L||(F.outs||[]).length)return '';
   var q=shapeRakedValues(d.w,d.h,d.params||{}),sideways=q.rakeSide==='left'||q.rakeSide==='right',delta=(sideways?q.width:q.longHeight)-q.shortHeight;
   if(!q.ok||!(delta>1/64))return '';
   var byId={},vertices=(result.geometry&&result.geometry.vertices)||[];
@@ -147,7 +153,7 @@ function shapeRakedDifferenceSvg(result,F,L,opts,metricMode){
    габарита, на уровне вершины, с движением по −/+. */
 function shapeTriangleOffsetSvg(result,F,L,opts,metricMode){
   var d=result&&result.definition;
-  if(!d||d.type!=='triangle'||!L)return '';
+  if(!d||d.type!=='triangle'||!L||(F.outs||[]).length)return '';
   var q=shapeTriangleValues(d.w,d.h,d.params||{});
   if(!q.ok||!(q.topOffset>1/64))return '';
   var byId={},vertices=(result.geometry&&result.geometry.vertices)||[];
@@ -194,12 +200,16 @@ function shapeMetricInchText(x,y,label,size,cls,extra,rot){
 function shapeMetricOverallSvg(mo,key,dir,a,b,pos,feet,mmText,inText,role,side){
   var c='#111827',mid=(a+b)/2,label,cx,cy,line,fs=mo&&mo.inchSheet?SHAPE_DIM_FONT+'" font-weight="700':'16" font-weight="600';
   if(dir==='h'){
+    /* Узкая деталь: число шире своей линии — встаёт за её правым концом. */
+    var tw=String(mmText).length*9.4;if(b-a<tw+6)mid=b+14+tw/2;
     label='<text data-metric-role="'+role+'" x="'+mid+'" y="'+(pos-9)+'" text-anchor="middle" font-size="'+fs+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill">'+shapeXml(mmText)+'</text>'+
       (inText?'<g class="shape-inch-reference-layer shape-inch-overall" data-units="in">'+shapeMetricInchText(mid,pos+15,inText,15,'shape-inch-compact',' data-inch-role="'+role+'"')+'</g>':'');
     cx=mid;cy=pos+2;
     line='<line x1="'+a+'" y1="'+pos+'" x2="'+b+'" y2="'+pos+'" stroke="'+c+'" stroke-width="1.15" marker-start="url(#shapeMetricArrow)" marker-end="url(#shapeMetricArrow)"/>';
   }else{
-    var tx=pos-11*side,hx=pos+11*side;
+    /* Повёрнутое число растёт от своей линии влево: справа от размерной линии
+       ему нужен отступ на высоту цифр, иначе линия идёт сквозь него. */
+    var tx=side>0?pos-11:pos+22,hx=side>0?pos+20:pos-11;
     label='<text data-metric-role="'+role+'" x="'+tx+'" y="'+mid+'" text-anchor="middle" font-size="'+fs+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate(-90 '+tx+' '+mid+')">'+shapeXml(mmText)+'</text>'+
       (inText?'<g class="shape-inch-reference-layer shape-inch-overall" data-units="in"><text class="shape-inch-reference shape-inch-compact" data-inch-role="'+role+'" x="'+hx+'" y="'+mid+'" text-anchor="middle" font-size="15" font-weight="600" fill="#98a2b3" stroke="#fff" stroke-width="3" paint-order="stroke fill" transform="rotate(-90 '+hx+' '+mid+')">'+shapeXml(inText)+'″</text></g>':'');
     cx=pos;cy=mid;
@@ -207,7 +217,7 @@ function shapeMetricOverallSvg(mo,key,dir,a,b,pos,feet,mmText,inText,role,side){
   }
   var hid=shapeAnnDimHidden(mo,key);
   if(hid)return shapeAnnItem(mo,hid,label,cx,cy);
-  var num=shapeAnnItem(mo,key,label,cx,cy,{from:dir==='h'?[mid,pos]:[pos,mid],axis:'dim',vw:mo.vw});
+  var num=shapeAnnItem(mo,key,label,cx,cy,{from:dir==='h'?[(a+b)/2,pos]:[pos,mid],axis:'dim',vw:mo.vw});
   return shapeAnnLineItem(mo,key,line+num,a,b,pos,dir,null,{pts:feet,over:8,color:c,width:1});
 }
 /* Ребро, стоящее по оси, подписывается настоящей размерной линией со
@@ -215,11 +225,14 @@ function shapeMetricOverallSvg(mo,key,dir,a,b,pos,feet,mmText,inText,role,side){
    углом читается хуже самой цифры вдоль него, поэтому там линии нет. */
 function shapeMetricEdgeDimSvg(a,b,nx,ny,off,c,inch){
   var e=5,w=inch?'.75':'1',lw=inch?'.8':'1.15',arrow=inch?'shapeInchArrow':'shapeMetricArrow';
-  var x1=a[0]+nx*off,y1=a[1]+ny*off,x2=b[0]+nx*off,y2=b[1]+ny*off;
-  return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+(a[0]+nx*(off+e))+'" y2="'+(a[1]+ny*(off+e))+'" stroke="'+c+'" stroke-width="'+w+'"/>'+
-    '<line x1="'+b[0]+'" y1="'+b[1]+'" x2="'+(b[0]+nx*(off+e))+'" y2="'+(b[1]+ny*(off+e))+'" stroke="'+c+'" stroke-width="'+w+'"/>'+
+  /* Почти ровная кромка: линия прямая, у дальнего её конца (shape/slope). */
+  var x=nx>0?Math.max(a[0],b[0]):Math.min(a[0],b[0]),y=ny>0?Math.max(a[1],b[1]):Math.min(a[1],b[1]);
+  var x1=nx?x+nx*off:a[0],y1=ny?y+ny*off:a[1],x2=nx?x1:b[0],y2=ny?y1:b[1];
+  return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+(x1+nx*e)+'" y2="'+(y1+ny*e)+'" stroke="'+c+'" stroke-width="'+w+'"/>'+
+    '<line x1="'+b[0]+'" y1="'+b[1]+'" x2="'+(x2+nx*e)+'" y2="'+(y2+ny*e)+'" stroke="'+c+'" stroke-width="'+w+'"/>'+
     '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+lw+'" marker-start="url(#'+arrow+')" marker-end="url(#'+arrow+')"/>';
 }
+function shapeMmText(v){return shapeMetricFormat(v*SHAPE_MM_PER_INCH);}
 function shapeMetricPositiveAngle(v){while(v<0)v+=Math.PI*2;while(v>=Math.PI*2)v-=Math.PI*2;return v;}
 /* Дуга в контуре разложена на сотни отрезков. Подписывать каждый нельзя: у
    круга в метрике выходило больше двух тысяч чисел друг на друге. Кривая
@@ -264,6 +277,11 @@ function shapeMetricCurvesSvg(metric,arcSeg,DP,c,mo,F){
       out+='<g class="shape-metric-diameter" data-edge-id="'+shapeXml(id)+'" data-diameter-mm="'+shapeMetricFormat(rMm*2)+'"><line x1="'+(C[0]-rd)+'" y1="'+C[1]+'" x2="'+(C[0]+rd)+'" y2="'+C[1]+'" stroke="'+c+'" stroke-width="1.15" marker-start="url(#shapeMetricArrow)" marker-end="url(#shapeMetricArrow)"/>'+shapeAnnItem(mo,kp+'diameter:'+safe,dText,C[0],C[1]-14,{from:[C[0],C[1]],vw:F&&F.vw})+'</g>';
     }else{
       var mid=segs[Math.floor(segs.length/2)].p1,M=DP(mid),tx=(C[0]+M[0])/2,ty=(C[1]+M[1])/2;
+      /* Малый радиус: число в дуге не помещается и ложится на контур — снаружи, за
+         стрелкой, как R на дюймовом чертеже. */
+      if(rd<90){var ux=(M[0]-C[0])/(rd||1),uy=(M[1]-C[1])/(rd||1);tx=M[0]+ux*62;ty=M[1]+uy*34+8;C=[M[0]+ux*26,M[1]+uy*26];}
+      /* Число — рядом с линией радиуса, не на ней. */
+      else{var rx=-(M[1]-C[1])/rd,ry=(M[0]-C[0])/rd,rs=rx<0?-1:1,rw=('R '+fmt(rMm)).length*4+8;tx+=rs*rx*(Math.abs(rx)*rw+Math.abs(ry)*12);ty+=rs*ry*(Math.abs(rx)*rw+Math.abs(ry)*12)+13;}
       var rText='<text class="shape-metric-length" data-edge-id="'+shapeXml(id)+'" x="'+tx+'" y="'+(ty-8)+'" text-anchor="middle" font-size="14" font-weight="600" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill">R '+fmt(rMm)+'</text>';
       out+='<g class="shape-metric-radius" data-edge-id="'+shapeXml(id)+'" data-radius-mm="'+shapeMetricFormat(rMm)+'"><line x1="'+C[0]+'" y1="'+C[1]+'" x2="'+M[0]+'" y2="'+M[1]+'" stroke="'+c+'" stroke-width="1.15" marker-end="url(#shapeMetricArrow)"/>'+shapeAnnItem(mo,kp+'radius:'+safe,rText,tx,ty-13,{from:[tx,ty],vw:F&&F.vw})+'</g>';
     }
@@ -278,7 +296,28 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
      габарит, и налезала на размер нижнего ребра (владелец, 20.10.2026). */
   /* units 'in' — лист одного стекла ступенчатого юнита в дюймах (у лайта с
      отступом формы нет, только контур): те же размеры, без мм и без эха. */
-  var cleanMetric=!!opts.cleanParallelogram,kp=shapeMetricKeyPrefix(opts),P=metric.vertices.map(function(v){return v.point;}),DP=opts.points?function(p){return [F.X(p[0]),F.Y(p[1])];}:L.DP;
+  var cleanMetric=!!opts.cleanParallelogram,kp=shapeMetricKeyPrefix(opts),P=metric.vertices.map(function(v){return v.point;}),DP=opts.points?function(p){return shapeAt(F,p);}:L.DP;
+  var mb=fabEdgeBounds(P),msize=Math.max(mb.maxX-mb.minX,mb.maxY-mb.minY);
+  /* Размер почти ровной кромки — прямо, от точки до точки (shape/slope). */
+  var near=metric.segments.map(function(seg){return shapeNearAxisOf(seg.p1,seg.p2,msize);});
+  function runMm(seg,i){return near[i]?shapeMetricRound(shapeNearAxisRun(seg.p1,seg.p2)*SHAPE_MM_PER_INCH):seg.lengthMm;}
+  /* Прямой размер наклонной кромки — за размерами её фурнитуры. */
+  var sides=shapeEdgeSides(result&&result.definition);
+  /* Размер, отодвинутый подписью ухода, отодвигает и общий габарит. */
+  var pushed={L:0,R:0},rows={L:0,R:0,T:0,B:0};
+  /* Габарит скрыт — число остаётся у наклонной кромки: раньше стояли оба. */
+  function repeats(seg,i,axis,full){
+    return near[i]===axis&&Math.abs(runMm(seg,i)-full)<.015&&!(shapeSlopeLean(seg.p1,seg.p2)&&shapeLayoutHidden(opts,kp+'overall:'+(axis==='h'?'width':'height')));
+  }
+  /* Длина вдоль почти ровной кромки — на стекле, у самой кромки (shapeSlopeDiag). */
+  function diagonal(seg,i,a,b,text){
+    var dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,nx=-dy/len,ny=dx/len,ang=Math.atan2(dy,dx)*180/Math.PI;
+    if(!fabPointInPoly([mx+nx*2,my+ny*2],Q)){nx=-nx;ny=-ny;}
+    if(ang>90)ang-=180;if(ang<-90)ang+=180;
+    var ready=(F.plan?F.plan.diag:[]).filter(function(d){return Math.hypot(d.from[0]-mx,d.from[1]-my)<.5;})[0],at=ready?ready.spot:[mx+nx*15,my+ny*15];
+    if(at.lead)ang=0;
+    return (at.lead&&!shapeLayoutMoved(mo,kp+'diag:'+ek[i])?shapeSlopeLeader([mx,my],at.lead):'')+shapeAnnItem(mo,kp+'diag:'+ek[i],'<text class="shape-metric-diagonal" data-edge-id="'+shapeXml(seg.edgeId)+'" x="'+at[0]+'" y="'+(at[1]+4.5)+'" text-anchor="middle" font-size="14.5" font-weight="600" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate('+ang+' '+at[0]+' '+at[1]+')">'+text+'</text>',at[0],at[1],{from:[mx,my],vw:mo.vw});
+  }
   var inUnits=opts.units==='in',fmt=function(mm){return inUnits?shapeDrawingDim(mm/SHAPE_MM_PER_INCH):shapeMetricFormat(mm);},echo=function(mm){return inUnits?null:shapeDrawingDim(mm/SHAPE_MM_PER_INCH);};
   var Q=P.map(DP),orient=fabSignedArea(Q)>=0?1:-1,c='#111827',ek=shapeMetricEdgeKeys(metric.segments),n=Q.length;
   var mo=Object.assign({},opts,{vw:opts.vw||F.vw});
@@ -287,7 +326,7 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
   o+=opts.inchSheet?'<path class="shape-metric-contour" d="'+path+'" fill="none" stroke="#101828" stroke-width="1.9"/>'
                    :'<path class="shape-metric-contour" d="'+path+'" fill="#f2f4f7" fill-opacity=".72" stroke="#344054" stroke-width="1.2"/>';
   /* Дюймовый лист: размер — кеглем чертежа (SHAPE_DIM_FONT, владелец 28.09.2026). */
-  var lenFont=opts.inchSheet?SHAPE_DIM_FONT:14.5,lenWeight=opts.inchSheet?700:600,square=[],skewed=0;
+  var lenFont=opts.inchSheet?SHAPE_DIM_FONT:14.5,lenWeight=opts.inchSheet?700:600,corners=[];
   /* Отрезки одной дуги идут подряд под общим id ребра. Если их набралось
      много, это тесселяция кривой, а не настоящие рёбра: подписи по отрезкам
      не рисуем вовсе, кривая получит одну свою ниже. */
@@ -297,31 +336,43 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
   metric.segments.forEach(function(seg,i){
     if(arcSeg[i])return;
     var a=Q[i],b=Q[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+    var diag=inUnits||!near[i]?'':shapeSlopeDiag(seg.lengthMm,runMm(seg,i));
+    if(diag)o+=diagonal(seg,i,a,b,diag);
     /* Горизонтальное/вертикальное ребро, равное полному W/H, уже подписано
        габаритной цепочкой. Вторую такую же цифру возле кромки не рисуем. */
-    var pdx=Math.abs(seg.p2[0]-seg.p1[0]),pdy=Math.abs(seg.p2[1]-seg.p1[1]);
-    var repeatsWidth=pdy<1e-7&&Math.abs(seg.lengthMm-metric.bbox.widthMm)<.015;
-    var repeatsHeight=pdx<1e-7&&Math.abs(seg.lengthMm-metric.bbox.heightMm)<.015;
-    if(repeatsWidth||repeatsHeight)return;
+    if(repeats(seg,i,'h',metric.bbox.widthMm)||repeats(seg,i,'v',metric.bbox.heightMm))return;
+    var value=runMm(seg,i);
     var nx=orient>0?-dy/len:dy/len,ny=orient>0?dx/len:-dx/len;
     var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
     if(fabPointInPoly([mx+nx*2,my+ny*2],Q)){nx=-nx;ny=-ny;}
     /* Ребро по оси получает размерную линию, и число отходит от неё дальше;
-       у косого ребра число по-прежнему лежит вдоль самого ребра. */
-    var axis=Math.abs(dx)<1e-7||Math.abs(dy)<1e-7;
-    var key=kp+'edge:'+ek[i],off=axis?(cleanMetric?50:44):(cleanMetric?23:15);
+       у косого ребра число по-прежнему лежит вдоль самого ребра. Почти ровное
+       ребро меряют прямо: линия — у дальнего его конца, по оси. */
+    var horiz=near[i]==='h',axis=!!near[i]&&(!shapeSlopeLean(seg.p1,seg.p2)||!F.px||shapeSlopeFree(F.px,a,b,horiz?[0,ny>0?1:-1]:[nx>0?1:-1,0],SHAPE_SLOPE_MM_ROW)),af=a,bf=b;
+    if(axis){
+      nx=horiz?0:nx>0?1:-1;ny=horiz?(ny>0?1:-1):0;
+      if(horiz){af=[a[0],ny>0?Math.max(a[1],b[1]):Math.min(a[1],b[1])];bf=[b[0],af[1]];}
+      else{af=[nx>0?Math.max(a[0],b[0]):Math.min(a[0],b[0]),a[1]];bf=[af[0],b[1]];}
+      mx=(af[0]+bf[0])/2;my=(af[1]+bf[1])/2;dx=bf[0]-af[0];dy=bf[1]-af[1];
+    }
+    var key=kp+'edge:'+ek[i],base=cleanMetric?50:44,off=axis?Math.max(base,horiz?0:shapeSlopeRoom(F,seg.edgeId),sides.base(horiz?(ny>0?'B':'T'):(nx>0?'R':'L'))-(F.px?0:8)):(cleanMetric?23:15);
+    if(axis&&!horiz)pushed[nx>0?'R':'L']=Math.max(pushed[nx>0?'R':'L'],off-base);
+    if(axis){var rk=horiz?(ny>0?'B':'T'):(nx>0?'R':'L');rows[rk]=Math.max(rows[rk],off);}
     var lead=axis?off+11:off,inchLead=axis?off+27:lead+16;
-    var x=mx+nx*lead,y=my+ny*lead,ix=mx+nx*inchLead,iy=my+ny*inchLead,ang=Math.atan2(dy,dx)*180/Math.PI;
+    var slide=F.plan&&(axis?F.plan.slide:F.plan.num)[seg.edgeId]||[0,0],sx=!axis?slide[0]:horiz?slide[0]:nx*slide[1],sy=!axis?slide[1]:horiz?ny*slide[1]:slide[0];
+    var x=mx+nx*lead+sx,y=my+ny*lead+sy,ix=mx+nx*inchLead+sx,iy=my+ny*inchLead+sy,ang=Math.atan2(dy,dx)*180/Math.PI;
     if(ang>90)ang-=180;if(ang<-90)ang+=180;
-    var label='<text class="shape-metric-length" data-edge-id="'+shapeXml(seg.edgeId)+'" data-length-mm="'+shapeMetricFormat(seg.lengthMm)+'" x="'+x+'" y="'+(y+4.5)+'" text-anchor="middle" font-size="'+lenFont+'" font-weight="'+lenWeight+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate('+ang+' '+x+' '+y+')">'+(inUnits?fmt(seg.lengthMm):'('+fmt(seg.lengthMm)+')')+'</text>'+
-      (inUnits?'':shapeMetricInchText(ix,iy+3.5,echo(seg.lengthMm),13.5,'shape-inch-edge-reference shape-inch-compact',' data-edge-id="'+shapeXml(seg.edgeId)+'"',ang));
+    /* Слева число читают снизу вверх, справа — сверху вниз, как бы ни шёл контур. */
+    if(axis&&!horiz)ang=nx>0?90:-90;
+    var label='<text class="shape-metric-length" data-edge-id="'+shapeXml(seg.edgeId)+'" data-length-mm="'+shapeMetricFormat(seg.lengthMm)+'" x="'+x+'" y="'+(y+4.5)+'" text-anchor="middle" font-size="'+lenFont+'" font-weight="'+lenWeight+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate('+ang+' '+x+' '+y+')">'+(inUnits?fmt(value):'('+fmt(value)+')')+'</text>'+
+      (inUnits?'':shapeMetricInchText(ix,iy+3.5,echo(value),13.5,'shape-inch-edge-reference shape-inch-compact',' data-edge-id="'+shapeXml(seg.edgeId)+'"',ang));
     var cx=(x+ix)/2,cy=(y+iy)/2;
     if(!axis){o+=shapeAnnItem(mo,key,label,cx,cy,{from:[mx,my],vw:mo.vw});return;}
     var hid=shapeAnnDimHidden(mo,key);
     if(hid){o+=shapeAnnItem(mo,hid,label,cx,cy);return;}
-    var lx1=a[0]+nx*off,ly1=a[1]+ny*off,lx2=b[0]+nx*off,ly2=b[1]+ny*off,horiz=Math.abs(dy)<1e-7;
+    var lx1=af[0]+nx*off,ly1=af[1]+ny*off,lx2=bf[0]+nx*off,ly2=bf[1]+ny*off;
     var line='<line x1="'+lx1+'" y1="'+ly1+'" x2="'+lx2+'" y2="'+ly2+'" stroke="'+c+'" stroke-width="1.15" marker-start="url(#shapeMetricArrow)" marker-end="url(#shapeMetricArrow)"/>';
-    var num=shapeAnnItem(mo,key,label,cx,cy,{from:[(lx1+lx2)/2,(ly1+ly2)/2],axis:'dim',vw:mo.vw});
+    var num=(axis&&slide[1]?shapeSlopeLeader([(lx1+lx2)/2,(ly1+ly2)/2],[x-nx*9,y-ny*9]):'')+shapeAnnItem(mo,key,label,cx,cy,{from:[(lx1+lx2)/2,(ly1+ly2)/2],axis:'dim',vw:mo.vw});
     o+=shapeAnnLineItem(mo,key,line+num,horiz?Math.min(lx1,lx2):Math.min(ly1,ly2),horiz?Math.max(lx1,lx2):Math.max(ly1,ly2),horiz?ly1:lx1,horiz?'h':'v',null,{pts:[a,b],over:5,color:c,width:1});
   });
   metric.vertices.forEach(function(v,i){
@@ -329,28 +380,25 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
      подписывать нечем. */
     if(arcSeg[i]&&arcSeg[(i-1+arcSeg.length)%arcSeg.length])return;
     if(Math.abs(v.angleDeg-180)<.5)return;
+    /* Касательный стык дуги с прямой: на ломаной дуге он недобирает полшага. */
+    if(arcSeg[i]!==arcSeg[(i-1+n)%n]){var nb=metric.vertices[arcSeg[i]?(i+1)%n:(i-1+n)%n];if(Math.abs(v.angleDeg-180)<=Math.abs(nb.angleDeg-180)*.6+.05)return;}
     var b=Q[i],prev=Q[(i-1+n)%n],next=Q[(i+1)%n];
-    /* Прямой угол дюймового листа — уголок, как у обычного чертежа
-       (shapeAnnRightAngles), и только если у фигуры есть не прямые углы. */
-    if(opts.inchSheet&&(Math.abs(v.angleDeg-90)<.5||Math.abs(v.angleDeg-270)<.5)){square.push([prev,b,next]);return;}
-    skewed++;
+    /* Дюймовый лист: угол ставит только сам владелец (shapeAnnAngleSvg). */
+    if(opts.inchSheet){corners.push([kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],prev,b,next,v.angleDeg]);return;}
     var a0=Math.atan2(next[1]-b[1],next[0]-b[0]),a1=Math.atan2(prev[1]-b[1],prev[0]-b[0]);
     var span=orient>0?shapeMetricPositiveAngle(a1-a0):shapeMetricPositiveAngle(a0-a1),delta=orient*span;
     var r=Math.max(12,Math.min(30,Math.min(Math.hypot(prev[0]-b[0],prev[1]-b[1]),Math.hypot(next[0]-b[0],next[1]-b[1]))*.24));
-    var mid=a0+delta/2,key=kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],lr=r+15+(cleanMetric?10:0),lx=b[0]+Math.cos(mid)*lr,ly=b[1]+Math.sin(mid)*lr;
-    var angleText='<text class="shape-metric-angle" data-vertex-index="'+i+'" data-convex="'+(v.convex?'true':'false')+'" x="'+lx+'" y="'+(ly+4.5)+'" text-anchor="middle" font-size="13.5" font-weight="600" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill">('+shapeMetricFormat(v.angleDeg)+'°)</text>';
+    var mid=a0+delta/2,key=kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],angText='('+shapeMetricFormat(v.angleDeg)+'°)',spot=shapeAngleSpot(mo,b,mid,r,15+(cleanMetric||F.px?10:0),angText.length*13.5*.56,Math.abs(delta)),lx=spot[0],ly=spot[1];
+    var angleText='<text class="shape-metric-angle" data-vertex-index="'+i+'" data-convex="'+(v.convex?'true':'false')+'" x="'+lx+'" y="'+(ly+4.5)+'" text-anchor="middle" font-size="13.5" font-weight="600" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill">'+angText+'</text>';
     /* Скрытый угол уходит вместе с дугой: дуга без числа ничего не говорит. */
     if(shapeLayoutHidden(mo,key)){o+=shapeAnnItem(mo,key,angleText,lx,ly);return;}
     var steps=Math.max(5,Math.ceil(span/(Math.PI/12))),arc='';
     for(var j=0;j<=steps;j++){var t=a0+delta*j/steps,ax=b[0]+Math.cos(t)*r,ay=b[1]+Math.sin(t)*r;arc+=(j?' L ':'M ')+ax+' '+ay;}
+    if(spot.lead)o+=shapeSlopeLeader([b[0]+Math.cos(mid)*r,b[1]+Math.sin(mid)*r],spot.lead);
     o+='<path class="shape-metric-angle-arc" data-vertex-index="'+i+'" d="'+arc+'" fill="none" stroke="'+c+'" stroke-width="1.15"/>';
     o+=shapeAnnItem(mo,key,angleText,lx,ly,{from:[b[0],b[1]],vw:mo.vw});
   });
-  if(skewed)square.forEach(function(t){
-    var q=t[1],s1=[t[0][0]-q[0],t[0][1]-q[1]],s2=[t[2][0]-q[0],t[2][1]-q[1]],l1=Math.hypot(s1[0],s1[1])||1,l2=Math.hypot(s2[0],s2[1])||1,z=8;
-    var pA=[q[0]+s1[0]/l1*z,q[1]+s1[1]/l1*z],pB=[pA[0]+s2[0]/l2*z,pA[1]+s2[1]/l2*z],pC=[q[0]+s2[0]/l2*z,q[1]+s2[1]/l2*z];
-    o+='<path class="shape-right-angle" d="M'+pA[0]+' '+pA[1]+' L'+pB[0]+' '+pB[1]+' L'+pC[0]+' '+pC[1]+'" fill="none" stroke="#101828" stroke-width=".7"/>';
-  });
+  o+=shapeAnnAnglesSvg(mo,corners,orient);
   o+=shapeMetricCurvesSvg(metric,arcSeg,DP,c,mo,F);
   var xs=Q.map(function(p){return p[0];}),ys=Q.map(function(p){return p[1];});
   var box={left:Math.min.apply(null,xs),right:Math.max.apply(null,xs),top:Math.min.apply(null,ys),bottom:Math.max.apply(null,ys)};
@@ -364,12 +412,12 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
      (владелец, 20.10.2026: «она там должна быть базово»). */
   var fullLeft=false,fullRight=false,fullBottom=false,fullTop=false;
   metric.segments.forEach(function(seg,i){
-    var a=Q[i],pdx=Math.abs(seg.p2[0]-seg.p1[0]),pdy=Math.abs(seg.p2[1]-seg.p1[1]);
-    if(pdx<1e-7&&Math.abs(seg.lengthMm-metric.bbox.heightMm)<.015){
-      if(Math.abs(a[0]-box.left)<.5)fullLeft=true;else if(Math.abs(a[0]-box.right)<.5)fullRight=true;
+    var a=Q[i],b=Q[(i+1)%n];
+    if(repeats(seg,i,'v',metric.bbox.heightMm)){
+      if(Math.abs(Math.min(a[0],b[0])-box.left)<.5){fullLeft=true;pushed.L=Math.max(pushed.L,shapeSlopeRoom(F,seg.edgeId)-48);}else if(Math.abs(Math.max(a[0],b[0])-box.right)<.5){fullRight=true;pushed.R=Math.max(pushed.R,shapeSlopeRoom(F,seg.edgeId)-48);}
     }
-    if(pdy<1e-7&&Math.abs(seg.lengthMm-metric.bbox.widthMm)<.015){
-      if(Math.abs(a[1]-box.bottom)<.5)fullBottom=true;else if(Math.abs(a[1]-box.top)<.5)fullTop=true;
+    if(repeats(seg,i,'h',metric.bbox.widthMm)){
+      if(Math.abs(Math.max(a[1],b[1])-box.bottom)<.5)fullBottom=true;else if(Math.abs(Math.min(a[1],b[1])-box.top)<.5)fullTop=true;
     }
   });
   var heightRight=!fullLeft&&fullRight,widthTop=!fullBottom&&fullTop;
@@ -385,6 +433,8 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
      order.  The compact print sheet keeps the shorter offset to stay in frame. */
   var wideRow=104;
   var overallWidthGap=cleanMetric?wideRow:((fullBottom||widthTop)?44:wideRow);
+  /* На скошенной фигуре габарит — за размерами фурнитуры своей стороны. */
+  if(F.px)overallWidthGap=Math.max(overallWidthGap,sides.base(widthTop?'T':'B'),rows[widthTop?'T':'B']&&rows[widthTop?'T':'B']+66);
   var overallWidthY=widthTop?box.top-overallWidthGap:box.bottom+overallWidthGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:width','h',box.left,box.right,overallWidthY,[extreme(0,false),extreme(0,true)],
     fmt(metric.bbox.widthMm),echo(metric.bbox.widthMm),'width',1);
@@ -392,7 +442,8 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
      overall height beyond the edge-length dimension so labels never share the
      same side corridor. */
   var wideSide=104;
-  var overallHeightGap=cleanMetric?wideSide:((fullLeft||fullRight)?48:wideSide);
+  var overallHeightGap=cleanMetric?wideSide:((fullLeft||fullRight)?48:wideSide),hKey=heightRight?'R':'L';
+  if(F.px)overallHeightGap=Math.max((fullLeft||fullRight)?48:overallHeightGap,sides.base(hKey),rows[hKey]&&rows[hKey]+66,48+pushed[hKey]);
   var heightEdge=heightRight?box.right:box.left,hSide=heightRight?-1:1;
   var overallHeightX=heightRight?heightEdge+overallHeightGap:heightEdge-overallHeightGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:height','v',box.top,box.bottom,overallHeightX,[extreme(1,false),extreme(1,true)],
@@ -435,11 +486,19 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode){
     var k=ks[Math.floor(ks.length/2)],a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
     var nx=area>0?-dy/len:dy/len,ny=area>0?dx/len:-dx/len,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
     if(!fabPointInPoly([mx+nx*2,my+ny*2],P)){nx=-nx;ny=-ny;}
-    var d=((e.min||0)+e.step/2)*F.sc,x=mx+nx*d,y=my+ny*d,ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
-    var t='STEP '+fmt(e.step);
-    out+=shapeAnnItem(ann,kp+'step:'+String(e.id).replace(/[^A-Za-z0-9_:.-]/g,'_'),shapeAnnText(x,y+4,t,{size:size,weight:700,rot:ang}),x,y,{from:[mx,my],vw:F.vw});
+    var d=((e.min||0)+e.step/2)*F.sc,ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+    /* Узкая ступенька: подпись не помещается между кромками и закрыла бы их —
+       она на стекле, рядом с размером меньшего лайта (владелец, 03.12.2026). */
+    if(e.step*F.sc<size+3){d=((e.min||0)+e.step)*F.sc+25;mx-=dx*.22;my-=dy*.22;}
+    var t='STEP '+fmt(e.step),x=mx+nx*d,y=my+ny*d;
+    out+=shapeAnnItem(ann,kp+'step:'+String(e.id).replace(/[^A-Za-z0-9_:.-]/g,'_'),shapeStepText(x,y,t,size,ang),x,y,{from:[mx,my],vw:F.vw});
   });
   return out?'<g class="shape-step-layer" aria-label="Step unit">'+out+'</g>':'';
+}
+/* Середина строки — в точке, как бы она ни была повёрнута: вертикальное число
+   вставало на свою размерную линию. */
+function shapeStepText(x,y,text,size,ang){
+  var r=ang*Math.PI/180;return shapeAnnText(x-Math.sin(r)*4,y+Math.cos(r)*4,text,{size:size,weight:700,rot:ang});
 }
 /* Размеры меньшего лайта на чертеже юнита (владелец, 20.10.2026: «вижу
    чёрточку маленького стекла, а какой размер по ширине, по высоте и по
@@ -467,7 +526,7 @@ function shapeStepLiteDimsSvg(F,P,Q,ids,l,pre,ann,kp,fmt,size,metricMode){
     var lx=mx+nx*(g+11),ly=my+ny*(g+11);
     var ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
     var id=ids.length===n?ids[k]:'',key=kp+'step:lite'+l.index+':'+(id&&ids.indexOf(id)===ids.lastIndexOf(id)?id:k);
-    out+='<g class="shape-step-dim" data-lite-index="'+l.index+'">'+shapeStepDimSvg(ann,key,a,b,nx,ny,g,shapeAnnText(lx,ly+4,pre+fmt(tl),{size:size,weight:700,rot:ang}),lx,ly,mark,F)+'</g>';
+    out+='<g class="shape-step-dim" data-lite-index="'+l.index+'">'+shapeStepDimSvg(ann,key,a,b,nx,ny,g,shapeStepText(lx,ly,pre+fmt(tl),size,ang),lx,ly,mark,F)+'</g>';
   });
   return out;
 }
@@ -491,26 +550,42 @@ function shapeStepDimSvg(ann,key,a,b,nx,ny,g,text,lx,ly,mark,F){
    лайта с отступом формы нет — только контур, поэтому его рисует тот же
    контурный слой, что и мм-чертёж: в дюймах, а с Metric detail — в мм.
    Рамка — по контуру лайта, отверстия и прочее — в той же системе координат. */
+/* Лист меньшего стекла только печатается, кружков ∠ на нём нет: угол, включённый
+   у формы, стоит и на нём. Ключ там — пара кромок у вершины. */
+function shapeLiteAngles(result,layout,kp){
+  var geo=result&&result.geometry||{},V=geo.vertices||[],ids=geo.pointEdgeIds||[],more={};
+  Object.keys(layout).forEach(function(key){
+    var m=/^(?:in:litedxf:)?angle:(.+)$/.exec(key),i,pair;if(!m||!layout[key]||layout[key].show!==true)return;
+    i=V.findIndex(function(v){return v.id===m[1];});
+    if(i>=0)pair=V[(i-1+V.length)%V.length].outEdge+'~'+V[i].outEdge;
+    else if(/^p\d+$/.test(m[1])){i=+m[1].slice(1);pair=ids[(i-1+ids.length)%ids.length]+'~'+ids[i];}
+    else pair=m[1];
+    if(!layout[kp+'angle:'+pair])more[kp+'angle:'+pair]={show:true};
+  });
+  return Object.assign({},layout,more);
+}
 function shapeLiteSheetSvg(result,opts){
   var lite=opts.lite,pts=lite.points,units=lite.units==='mm'?'mm':'in';
-  var F=shapeProductionDrawingFrame(result,{lite:lite});
+  var F=shapeProductionDrawingFrame(result,{lite:lite,busy:opts.busy});
   var metric=shapeMetricAnnotations(result,{points:pts,edgeIds:lite.edgeIds});
-  var disp=pts.map(function(p){return [F.X(p[0]),F.Y(p[1])];}),path=disp.map(function(p,i){return (i?'L ':'M ')+p[0]+' '+p[1];}).join(' ')+' Z';
+  var disp=pts.map(function(p){return shapeAt(F,p);}),path=disp.map(function(p,i){return (i?'L ':'M ')+p[0]+' '+p[1];}).join(' ')+' Z';
   var xs=disp.map(function(p){return p[0];}),ys=disp.map(function(p){return p[1];});
   /* В дюймах редактор шлёт опции подписей в annotation, в мм — в metric: без
      annotation подписи дюймового листа не тянулись мышкой и не открывали меню
      (владелец, 25.11.2026: «мм можно тянуть, а инчи нельзя»). */
   var src=opts.metric||opts.annotation||{};
-  var mo=Object.assign({},src,{keyPrefix:units+':lite'+lite.index+':',layout:src.layout||(result.definition&&result.definition.drawingLayout)||{},vw:F.vw,sheet:!!opts.sheet,units:units,points:pts,cleanParallelogram:true});
+  var mo=Object.assign({},src,{keyPrefix:units+':lite'+lite.index+':',layout:src.layout||(result.definition&&result.definition.drawingLayout)||{},vw:F.vw,plan:F,sheet:!!opts.sheet,units:units,points:pts,cleanParallelogram:true});
   /* В дюймах — оформление обычного дюймового чертежа (пункт 1 плана v1.16,
      листы 4/7/15 контрольного заказа): белое стекло с чёрным контуром, без
      заливки, знака стекла и подписей прямых углов — их нет и у листа
-     большего стекла. Углы фигуры не прямые остаются. Metric detail — как был. */
+     большего стекла. Углы — те, что включены. Metric detail — как был. */
   mo.inchSheet=units==='in';
+  if(mo.inchSheet)mo.layout=shapeLiteAngles(result,mo.layout,mo.keyPrefix);
   var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(opts.sheet?'':shapeTitleBlock(result,'PRODUCTION DRAWING'+(lite.label?' · '+lite.label:''),F));
   o+='<path class="shape-sheet-glass" d="'+path+'" fill="#fff" stroke="none"/>';
   o+=shapeMetricLayerSvg(result,F,null,metric,mo)+(mo.inchSheet?'':shapeGlassHatchSvg({path:path,points:disp,box:{left:Math.min.apply(null,xs),right:Math.max.apply(null,xs),top:Math.min.apply(null,ys),bottom:Math.max.apply(null,ys)}}));
   if(lite.apex)o+=shapeApexOffsetSvg(F,pts,lite.edgeIds||[],units,mo);
+  o+=shapeSlopeOutsSvg(F.outs,mo,mo.keyPrefix,F.vw);
   if(result.featureGeometry)o+=shapeProductionFeaturesSvg(result,F);
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+F.vw+' '+F.vh+'" aria-label="Production Drawing">'+o+'</svg>';
 }
@@ -522,15 +597,18 @@ function shapeLiteSheetSvg(result,opts){
 function shapeApexOffsetSvg(F,pts,ids,units,mo){
   var n=pts.length,b=F.b,eps=1/64,out='',kp=(mo&&mo.keyPrefix)||'';
   if(n<3)return '';
+  var straight=ids.length===n?shapeSlopeStraight(pts,ids):null,flat=function(i){return straight&&straight[i]&&shapeNearAxis(pts[i],pts[(i+1)%n])==='h';};
   var fmt=function(v){return units==='mm'?shapeMetricFormat(v*SHAPE_MM_PER_INCH):shapeDrawingDim(v);};
-  var left=pts.reduce(function(a,p){return p[0]<a[0]?p:a;},pts[0]);
+  var left=pts.reduce(function(a,p){return p[0]<a[0]?p:a;},pts[0]),lp=shapeAt(F,left);
   [['top',b.maxY,-1],['bottom',b.minY,1]].forEach(function(side){
     var at=[];for(var i=0;i<n;i++)if(Math.abs(pts[i][1]-side[1])<eps)at.push(i);
     if(at.length!==1)return;
     var i0=at[0],p=pts[i0];
     if(Math.abs(p[0]-b.minX)<eps||Math.abs(p[0]-b.maxX)<eps)return;
     if(ids.length===n&&String(ids[i0])===String(ids[(i0-1+n)%n]))return;
-    var x1=F.X(b.minX),x2=F.X(p[0]),ay=F.Y(p[1]),y=ay+side[2]*34,ly=F.Y(left[1]);
+    /* Почти ровная кромка от самого левого края: её размер — то же число. */
+    if([[i0,(i0+1)%n],[(i0-1+n)%n,(i0-1+n)%n]].some(function(e){return flat(e[0])&&Math.abs(pts[e[1]][0]-b.minX)<eps;}))return;
+    var ap=shapeAt(F,p),x1=lp[0],x2=ap[0],ay=ap[1],y=ay+side[2]*34,ly=lp[1];
     out+='<line x1="'+x1+'" y1="'+ly+'" x2="'+x1+'" y2="'+(y+side[2]*6)+'" stroke="#98a2b3" stroke-width="1" stroke-dasharray="4 4"/>'+
       '<line x1="'+x2+'" y1="'+(ay+side[2]*4)+'" x2="'+x2+'" y2="'+(y+side[2]*6)+'" stroke="#98a2b3" stroke-width="1"/>';
     out+=shapeDimH(x1,x2,y,fmt(p[0]-b.minX),'#101828',mo,kp+'apex:'+side[0]);
@@ -565,6 +643,20 @@ function shapeOpText(o){
   if(o.type==='CNC Lami Polish')return 'CNC LP';
   return o.type;
 }
+/* Сколько рядов размеров фурнитуры и раскладки стоит у каждой стороны; base —
+   где за ними встаёт длина стороны (wide — на скошенной фигуре чуть дальше). */
+/* Шаг рядов размеров фурнитуры у одной стороны: число ряда не ложится на соседнюю
+   линию (владелец, 03.12.2026: «число затмило линию»). */
+var SHAPE_MARK_ROW=36,SHAPE_MUNTIN_ROW=28;
+function shapeEdgeSides(def){
+  var mfg={L:0,R:0,T:0,B:0},keys={left:'L',right:'R',top:'T',bottom:'B'},mun={T:0,R:0},m=def&&def.muntin;
+  ((def&&def.manufacturingItems)||[]).forEach(function(it){var k=it&&it.type!=='hole'&&!it.cutoutId&&keys[it.edge||it.edgeId&&shapeDxfItemSide(it,def)];if(k)mfg[k]=Math.min(4,mfg[k]+1);});
+  /* Раскладка ставит «лесенку» накопительных размеров над стеклом (ряд на
+     каждый вертикальный бар со второго) и справа (горизонтальные), шаг до
+     SHAPE_MUNTIN_ROW и подпись над линией. Размер стороны — снаружи лесенки. */
+  if(m&&m.enabled){mun.T=Math.max(0,(+m.verticalBars||0)-1);mun.R=Math.max(0,(+m.horizontalBars||0)-1);}
+  return {mfg:mfg,mun:mun,base:function(key){var base=32;if(mfg[key])base=Math.max(base,74+(mfg[key]-1)*SHAPE_MARK_ROW);if(mun[key])base=Math.max(base,mun[key]*SHAPE_MUNTIN_ROW+31);return base;}};
+}
 function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext){
   /* ext — насколько подписи сторон, размеры фурнитуры и «лесенка» раскладки
      выходят за деталь с каждой стороны: по нему общий габарит встаёт сразу
@@ -575,19 +667,12 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
     var hl=String(txt).length*size*.31+3,hh=size*.62,r=(angDeg||0)*Math.PI/180,ex=Math.abs(Math.cos(r))*hl+Math.abs(Math.sin(r))*hh,ey=Math.abs(Math.sin(r))*hl+Math.abs(Math.cos(r))*hh;
     ext.L=Math.max(ext.L,bx.left-(cx-ex));ext.R=Math.max(ext.R,(cx+ex)-bx.right);ext.T=Math.max(ext.T,bx.top-(cy-ey));ext.B=Math.max(ext.B,(cy+ey)-bx.bottom);};
   /* Размеры позиций фурнитуры по кромке (петля, патч, клэмп) стоят у своей
-     стороны: ряд 34 px + 22 на следующий, подпись ещё на 19 px наружу. Длина
+     стороны: ряд 34 px + SHAPE_MARK_ROW на следующий, подпись ещё на 19 px наружу. Длина
      стороны — общий размер — уходит за них: крупная подпись иначе ложилась
      на их подписи (28.09.2026, кегль 18). */
-  var mfgSide={L:0,R:0,T:0,B:0},mfgKey={left:'L',right:'R',top:'T',bottom:'B'};
-  ((result.definition&&result.definition.manufacturingItems)||[]).forEach(function(it){var k=it&&it.type!=='hole'&&!it.cutoutId&&mfgKey[it.edge];if(k)mfgSide[k]=Math.min(4,mfgSide[k]+1);});
-  /* Раскладка ставит «лесенку» накопительных размеров над стеклом (ряд на
-     каждый вертикальный бар со второго) и справа (горизонтальные), шаг до
-     22 px и подпись над линией. Размер стороны — снаружи лесенки. */
-  var mun=result.definition&&result.definition.muntin,munRows={T:0,R:0};
-  if(mun&&mun.enabled){munRows.T=Math.max(0,(+mun.verticalBars||0)-1);munRows.R=Math.max(0,(+mun.horizontalBars||0)-1);}
-  var sideBase=function(key){var base=32;if(mfgSide[key])base=Math.max(base,66+(mfgSide[key]-1)*22);if(munRows[key])base=Math.max(base,munRows[key]*22+31);return base;};
-  ['L','R','T','B'].forEach(function(k){if(mfgSide[k])ext[k]=Math.max(ext[k],62+(mfgSide[k]-1)*22);if(munRows[k])ext[k]=Math.max(ext[k],munRows[k]*22+25);});
-  var orient=fabSignedArea(result.points),lanes={},out='',DP=(layer&&layer.DP)||function(p){return [F.X(p[0]),F.Y(p[1])];};
+  var sides=shapeEdgeSides(result.definition),mfgSide=sides.mfg,munRows=sides.mun,sideBase=sides.base;
+  ['L','R','T','B'].forEach(function(k){if(mfgSide[k])ext[k]=Math.max(ext[k],62+(mfgSide[k]-1)*SHAPE_MARK_ROW);if(munRows[k])ext[k]=Math.max(ext[k],munRows[k]*22+25);});
+  var orient=fabSignedArea(result.points),lanes={},out='',DP=(layer&&layer.DP)||function(p){return shapeAt(F,p);};
   shapeEdgeGroups(result.geometry).forEach(function(g){
     var total=g.length/2,walk=0,seg=g.segments[0],t=.5;for(var i=0;i<g.segments.length;i++){var L=g.segments[i].length||0;if(walk+L>=total){seg=g.segments[i];t=L?(total-walk)/L:.5;break;}walk+=L;}
     var dx=seg.p2[0]-seg.p1[0],dy=seg.p2[1]-seg.p1[1],L=Math.hypot(dx,dy)||1,n=orient<0?[-dy/L,dx/L]:[dy/L,-dx/L],key=Math.abs(n[0])>Math.abs(n[1])?(n[0]>0?'R':'L'):(n[1]>0?'T':'B'),lane=lanes[key]||0;lanes[key]=lane+1;
@@ -604,7 +689,11 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
     /* На чертеже оставляем размер и обработку; id и буквенное имя ребра
        нужны только в редакторе, где ими выбирают сторону. */
     var named='';
-    var txt=metricMode?ops.join(' + '):(operationsOnly?ops.join(' + '):((named+shapeDrawingDim(g.length)).split(' ').filter(Boolean).concat(ops).join(' ')));
+    /* Почти ровная кромка — прямой размер; в тесном вырезе (напротив своя стена
+       со своим размером) число лежит вдоль кромки, как у косой. */
+    var near=g.segments.length===1?shapeNearAxisOf(seg.p1,seg.p2,Math.max(F.W,F.H)):'',lean=!!near&&shapeSlopeLean(seg.p1,seg.p2),length=lean?shapeNearAxisRun(seg.p1,seg.p2):g.length,
+        axisEdge=!!near&&(!lean||!F.px||shapeSlopeFree(F.px,a,b,near==='h'?[0,n[1]>0?-1:1]:[n[0]>0?1:-1,0],sideBase(key)));
+    var txt=metricMode?ops.join(' + '):(operationsOnly?ops.join(' + '):((named+shapeDrawingDim(length)).split(' ').filter(Boolean).concat(ops).join(' ')));
     if(!txt)return;
     /* Размер и обработка всегда стоят СНАРУЖИ контура. Короткая подпись
        поворачивается вдоль ребра и не отнимает место у отверстий и петель. */
@@ -614,59 +703,78 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
        стоит в 23 — обработку уводим за него, иначе FP садится прямо на
        (304.80). Дорожки lane здесь не нужны: подписи и так стоят каждая у
        своего ребра, а сдвиг по дорожкам уводил их в габаритную цепочку. */
-    var axisEdge=g.segments.length===1&&(Math.abs(dx)<1e-7||Math.abs(dy)<1e-7);
     var moveKey='inch:edge:'+g.id;
     if(!metricMode&&!operationsOnly&&axisEdge){
       /* В дюймовом режиме осевое ребро получает такую же CAD-размерную линию,
          как в метрике. Буква и длина стоят у стрелки, операция — отдельной
          короткой меткой ближе к кромке. */
-      var dn=[n[0],-n[1]],shift=shapeAnnUiShift(layoutOpts,moveKey),dimOff=Math.max(18,sideBase(key)+lane*16+shift);
-      var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dimLead=dimOff+14,dimX=mx+dn[0]*dimLead,dimY=my+dn[1]*dimLead;
-      var dimAng=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(dimAng>90)dimAng-=180;if(dimAng<-90)dimAng+=180;
-      var lenKey='edge:'+g.id,lenText=shapeLabelBg(dimX,dimY+6,named+shapeDrawingDim(g.length),SHAPE_DIM_FONT,'rotate('+dimAng+' '+dimX+' '+dimY+')')+'<text class="shape-inch-edge-length" data-edge-id="'+shapeXml(g.id)+'" x="'+dimX+'" y="'+(dimY+6)+'" text-anchor="middle" font-size="'+SHAPE_DIM_FONT+'" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="rotate('+dimAng+' '+dimX+' '+dimY+')">'+shapeXml(named+shapeDrawingDim(g.length))+'</text>';
-      var dimBody=shapeLayoutHidden(layoutOpts,lenKey)?shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY):'<g class="shape-inch-edge-dimension" data-edge-id="'+shapeXml(g.id)+'">'+shapeMetricEdgeDimSvg(a,b,dn[0],dn[1],dimOff,'#344054',true)+shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY,{from:[(a[0]+b[0])/2+dn[0]*dimOff,(a[1]+b[1])/2+dn[1]*dimOff],axis:'dim',vw:F.vw})+'</g>';
+      var dn=near==='h'?[0,n[1]>0?-1:1]:[n[0]>0?1:-1,0],shift=shapeAnnUiShift(layoutOpts,moveKey),outRoom=near==='v'?shapeSlopeRoom(F,g.id):0,dimOff=Math.max(18,Math.max(sideBase(key),outRoom)+lane*16+shift);
+      /* Линия — по оси, у дальнего конца кромки; обработка — вдоль самой кромки. */
+      var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,fx=dn[0]?(dn[0]>0?Math.max(a[0],b[0]):Math.min(a[0],b[0])):mx,fy=dn[1]?(dn[1]>0?Math.max(a[1],b[1]):Math.min(a[1],b[1])):my,dimLead=dimOff+14,dimX=fx+dn[0]*dimLead,dimY=fy+dn[1]*dimLead,slide=F.plan&&F.plan.slide[g.id]||[0,0],lead='';
+      dimX+=near==='h'?slide[0]:dn[0]*slide[1];dimY+=near==='h'?dn[1]*slide[1]:slide[0];
+      if(slide[1])lead=shapeSlopeLeader([fx+dn[0]*dimOff,fy+dn[1]*dimOff],[dimX-dn[0]*8,dimY-dn[1]*8]);
+      var opAng=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(opAng>90)opAng-=180;if(opAng<-90)opAng+=180;
+      var dimAng=near==='h'?0:dn[0]>0?90:-90;
+      var lenKey='edge:'+g.id,lenText=shapeLabelBg(dimX,dimY+6,named+shapeDrawingDim(length),SHAPE_DIM_FONT,'rotate('+dimAng+' '+dimX+' '+dimY+')')+'<text class="shape-inch-edge-length" data-edge-id="'+shapeXml(g.id)+'" x="'+dimX+'" y="'+(dimY+6)+'" text-anchor="middle" font-size="'+SHAPE_DIM_FONT+'" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="rotate('+dimAng+' '+dimX+' '+dimY+')">'+shapeXml(named+shapeDrawingDim(length))+'</text>';
+      var dimBody=shapeLayoutHidden(layoutOpts,lenKey)?shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY):'<g class="shape-inch-edge-dimension" data-edge-id="'+shapeXml(g.id)+'">'+shapeMetricEdgeDimSvg(a,b,dn[0],dn[1],dimOff,'#344054',true)+lead+shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY,{from:[fx+dn[0]*dimOff,fy+dn[1]*dimOff],axis:'dim',vw:F.vw})+'</g>';
       /* Осевая сторона во всю ширину или высоту детали уже даёт габарит:
          общий размер рядом повторял бы её («A 48» и «48»). */
-      if(Math.abs(dimAng)<1&&Math.abs(g.length-F.W)<1/32)ext.fullW=true;
-      if(Math.abs(Math.abs(dimAng)-90)<1&&Math.abs(g.length-F.H)<1/32)ext.fullH=true;
-      out+=shapeAnnUiWrap(layoutOpts,moveKey,dimBody,dimX,dimY+27,F);track(dimX,dimY,named+shapeDrawingDim(g.length),dimAng,SHAPE_DIM_FONT);
+      var gone=lean&&shapeLayoutHidden(layoutOpts,lenKey);
+      if(near==='h'&&!gone&&Math.abs(length-F.W)<1/32)ext.fullW=true;
+      if(near==='v'&&!gone&&Math.abs(length-F.H)<1/32)ext.fullH=true;
+      out+=shapeAnnUiWrap(layoutOpts,moveKey,dimBody,dimX,dimY+27,F);track(dimX,dimY,named+shapeDrawingDim(length),dimAng,SHAPE_DIM_FONT);
       if(ops.length){
-        var opOff=14,opX=mx+dn[0]*opOff,opY=my+dn[1]*opOff;
-        out+=shapeAnnItem(layoutOpts,'op:'+g.id,'<text class="shape-edge-label-outside shape-edge-operation-label" data-edge-id="'+shapeXml(g.id)+'" x="'+opX+'" y="'+(opY+4.5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="rotate('+dimAng+' '+opX+' '+opY+')">'+shapeXml(ops.join(' + '))+'</text>',opX,opY,{from:[mx,my],vw:F.vw});
+        var opOff=14,spot=F.plan&&F.plan.op[g.id],opX=spot?spot[0]:mx+dn[0]*opOff,opY=spot?spot[1]:my+dn[1]*opOff;
+        out+=shapeAnnItem(layoutOpts,'op:'+g.id,'<text class="shape-edge-label-outside shape-edge-operation-label" data-edge-id="'+shapeXml(g.id)+'" x="'+opX+'" y="'+(opY+4.5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="rotate('+opAng+' '+opX+' '+opY+')">'+shapeXml(ops.join(' + '))+'</text>',opX,opY,{from:[mx,my],vw:F.vw});
       }
       return;
     }
     var metricOff=axisEdge?18:(metricClean?40:52);
-    var off=metricMode?metricOff:Math.max(6,20+lane*20+(operationsOnly?0:shapeAnnUiShift(layoutOpts,moveKey))),x=ax+n[0]*off,y=ay-n[1]*off;
+    var off=metricMode?metricOff:Math.max(6,20+lane*20+(operationsOnly?0:shapeAnnUiShift(layoutOpts,moveKey))),x=ax+n[0]*off,y=ay-n[1]*off,opSpot=(metricMode||operationsOnly)&&F.plan&&F.plan.op[g.id];
+    var numShift=!metricMode&&!operationsOnly&&F.plan&&F.plan.num[g.id];
+    if(numShift){x+=numShift[0];y+=numShift[1];}
+    var rx=x,ry=y;
+    if(opSpot){x=rx=opSpot[0];ry=opSpot[1];y=ry+(metricMode?3:SHAPE_DIM_FONT*.35);}
     var ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
     if(ang>90)ang-=180;if(ang<-90)ang+=180;
-    var body=(metricMode?'':shapeLabelBg(x,y,txt,SHAPE_DIM_FONT,'rotate('+ang+' '+x+' '+y+')'))+'<text class="shape-edge-label-outside" data-edge-id="'+shapeXml(g.id)+'" x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+(metricMode?9:SHAPE_DIM_FONT)+'" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="rotate('+ang+' '+x+' '+y+')">'+shapeXml(txt)+'</text>';
+    /* У параллелограмма снаружи стоит пунктир: число — посередине между кромкой и ним, не помещается — за ним. */
+    if(!metricMode&&!operationsOnly&&bx&&result.definition&&result.definition.type==='parallelogram'&&!(F.outs||[]).length){
+      var gap=key==='L'?ax-bx.left:key==='R'?bx.right-ax:key==='T'?ay-bx.top:bx.bottom-ay,skew=txt.length*5*Math.min(Math.abs(n[0]),Math.abs(n[1])),c=gap/2>=9.5+skew?gap/2:gap+skew+12,ra=ang*Math.PI/180;
+      c+=shapeAnnUiShift(layoutOpts,moveKey);
+      x=rx=ax+n[0]*c-Math.sin(ra)*SHAPE_DIM_FONT*.35;y=ry=ay-n[1]*c+Math.cos(ra)*SHAPE_DIM_FONT*.35;
+    }
+    var body=(metricMode?'':shapeLabelBg(x,y,txt,SHAPE_DIM_FONT,'rotate('+ang+' '+rx+' '+ry+')'))+'<text class="shape-edge-label-outside" data-edge-id="'+shapeXml(g.id)+'" x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+(metricMode?9:SHAPE_DIM_FONT)+'" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="rotate('+ang+' '+rx+' '+ry+')">'+shapeXml(txt)+'</text>';
     /* Подпись ребра (FP, длина с обработкой) двигается мышью; старый сдвиг
        −/+ остаётся в расчёте места. */
     /* В мм подпись обработки двигается так же, своим ключом mm:op:… */
     out+=metricMode?shapeAnnItem(layoutOpts,shapeMetricKeyPrefix(layoutOpts)+'op:'+g.id,body,x,y-3,{from:[ax,ay],vw:F.vw}):shapeAnnItem(layoutOpts,(operationsOnly?'op:':'edge:')+g.id,body,x,y-SHAPE_DIM_FONT*.35,{from:[ax,ay],vw:F.vw});if(!metricMode)track(x,y-SHAPE_DIM_FONT*.35,txt,ang,SHAPE_DIM_FONT);
   });return out;
 }
+function shapeCutoutText(c,F){var inch=F.metric?'″':'';return 'CUTOUT '+shapeDrawingDim(c.width)+inch+' × '+shapeDrawingDim(c.height)+inch;}
 function shapeProductionFeaturesSvg(result,F){
-  var fg=result.featureGeometry,out='';
-  fg.holes.forEach(function(h,i){var x=F.X(h.center[0]),y=F.Y(h.center[1]),r=Math.max(3,h.diameter/2*F.sc),right=h.center[0]<(F.b.minX+F.b.maxX)/2,lx=x+(right?55:-55),anchor=right?'start':'end';out+='<circle class="shape-feature" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff" stroke="#101828" stroke-width="1.5"/><line x1="'+(x+(right?r:-r))+'" y1="'+(y-r)+'" x2="'+lx+'" y2="'+(y-28-i*4)+'" stroke="#667085"/><text x="'+(lx+(right?4:-4))+'" y="'+(y-30-i*4)+'" class="shape-feature-text" text-anchor="'+anchor+'" font-size="13" fill="#101828">Ø '+shapeXml(shapeDrawingDim(h.diameter))+' · X '+shapeXml(shapeDrawingDim(h.center[0]))+' · Y '+shapeXml(shapeDrawingDim(h.center[1]))+'</text>';});
-  fg.cutouts.forEach(function(c,i){out+='<path class="shape-feature" d="'+shapeSvgPath(c.points,F.X,F.Y)+'" fill="#fff" stroke="#101828" stroke-width="1.5"/><text x="'+F.X(c.x+c.width/2)+'" y="'+(F.Y(c.y+c.height)-8-i*3)+'" class="shape-feature-text" text-anchor="middle" font-size="13" fill="#101828">CUTOUT '+shapeXml(shapeDrawingDim(c.width))+' × '+shapeXml(shapeDrawingDim(c.height))+'</text>'+shapeCutoutRadiusSvg(c,F);});
-  fg.hardware.forEach(function(h,i){if(h.invalid)return;out+='<path class="shape-feature" d="'+shapeSvgPath(h.points,F.X,F.Y)+'" fill="#fff" stroke="#7f56d9" stroke-width="1.7"/><circle cx="'+F.X(h.center[0])+'" cy="'+F.Y(h.center[1])+'" r="'+Math.max(2,h.holeDia/2*F.sc)+'" fill="#fff" stroke="#7f56d9"/><text x="'+(F.X(h.center[0])+12)+'" y="'+(F.Y(h.center[1])-12-i*3)+'" class="shape-feature-text" font-size="13" fill="#6941c6">'+shapeXml(h.name)+' · '+shapeXml(h.edgeId)+'</text>';});
+  var fg=result.featureGeometry,out='',inch=F.metric?'″':'';
+  fg.holes.forEach(function(h,i){var at=shapeAt(F,h.center),x=at[0],y=at[1],r=Math.max(3,h.diameter/2*F.sc),right=h.center[0]<(F.b.minX+F.b.maxX)/2,lx=x+(right?55:-55),anchor=right?'start':'end';out+='<circle class="shape-feature" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff" stroke="#101828" stroke-width="1.5"/><line x1="'+(x+(right?r:-r))+'" y1="'+(y-r)+'" x2="'+lx+'" y2="'+(y-28-i*4)+'" stroke="#667085"/><text x="'+(lx+(right?4:-4))+'" y="'+(y-30-i*4)+'" class="shape-feature-text" text-anchor="'+anchor+'" font-size="13" fill="#101828">Ø '+shapeXml(shapeDrawingDim(h.diameter))+' · X '+shapeXml(shapeDrawingDim(h.center[0]))+' · Y '+shapeXml(shapeDrawingDim(h.center[1]))+'</text>';});
+  fg.cutouts.forEach(function(c,i){var R=shapeCutoutAt(F,c),spot=F.plan&&F.plan.cut[c.id],top=spot?[spot[0],spot[1]+8+i*3]:R([c.x+c.width/2,c.y+c.height]);out+='<path class="shape-feature" d="'+shapeSvgPathAt(c.points,R)+'" fill="#fff" stroke="#101828" stroke-width="1.5"/><text x="'+top[0]+'" y="'+(top[1]-8-i*3)+'" class="shape-feature-text" text-anchor="middle" font-size="13" fill="#101828">'+shapeXml(shapeCutoutText(c,F))+'</text>'+shapeCutoutRadiusSvg(c,F);});
+  fg.hardware.forEach(function(h,i){if(h.invalid)return;var R=shapeRigidAt(F,h.center),c=R(h.center);out+='<path class="shape-feature" d="'+shapeSvgPathAt(h.points,R)+'" fill="#fff" stroke="#7f56d9" stroke-width="1.7"/><circle cx="'+c[0]+'" cy="'+c[1]+'" r="'+Math.max(2,h.holeDia/2*F.sc)+'" fill="#fff" stroke="#7f56d9"/><text x="'+(c[0]+12)+'" y="'+(c[1]-12-i*3)+'" class="shape-feature-text" font-size="13" fill="#6941c6">'+shapeXml(h.name)+' · '+shapeXml(h.edgeId)+'</text>';});
   /* Штамп — только надпись: рамки вокруг нет (владелец, 25.11.2026: «штампу
      не нужна обводка»). Белая подложка без линии прячет контур под буквами. */
-  fg.stamps.forEach(function(s){var x=F.X(s.point[0]),y=F.Y(s.point[1]),spec=shapeStampDrawingSpec(s.source);out+='<g class="shape-temper-stamp" data-stamp-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="none"/><text x="'+x+'" y="'+(y+spec.font*.4)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#101828">'+shapeXml(s.text)+'</text></g>';});
-  (fg.sandblasts||[]).forEach(function(s){var x=F.X(s.point[0]),y=F.Y(s.point[1]),spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1.4" stroke-dasharray="5 3"/><text x="'+x+'" y="'+(y-2)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#075e68"><tspan x="'+x+'">'+shapeXml(spec.lines[0])+'</tspan><tspan x="'+x+'" dy="'+(spec.font+2)+'">'+shapeXml(spec.lines[1])+'</tspan></text></g>';});return out;
+  fg.stamps.forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeStampDrawingSpec(s.source);out+='<g class="shape-temper-stamp" data-stamp-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="none"/><text x="'+x+'" y="'+(y+spec.font*.4)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#101828">'+shapeXml(s.text)+'</text></g>';});
+  (fg.sandblasts||[]).forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1.4" stroke-dasharray="5 3"/><text x="'+x+'" y="'+(y-2)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#075e68"><tspan x="'+x+'">'+shapeXml(spec.lines[0])+'</tspan><tspan x="'+x+'" dy="'+(spec.font+2)+'">'+shapeXml(spec.lines[1])+'</tspan></text></g>';});return out;
 }
 /* The radius is a feature of the finished contour, not the length of its
    sampled arc.  Place one R callout at the displayed arc for every fillet. */
 /* Радиус углов выреза — выноской «R 4» от середины дуги верхнего правого угла
    наружу, как у скруглённого угла стекла (владелец, 26.11.2026: «задал
    радиус, а на чертеже его не видно»). Углы выреза одинаковые — подпись одна. */
+function shapeCutoutRadiusSpot(c,F){
+  var r=+c.cornerRadius,k=Math.SQRT1_2;if(!(r>0))return null;
+  return {at:shapeCutoutAt(F,c)([c.x+c.width-r+r*k,c.y+c.height-r+r*k]),text:'R '+shapeDrawingDim(r)+(F.metric?'″':'')};
+}
 function shapeCutoutRadiusSvg(c,F){
-  var r=+c.cornerRadius;if(!(r>0))return '';
-  var k=Math.SQRT1_2,px=F.X(c.x+c.width-r+r*k),py=F.Y(c.y+c.height-r+r*k);
+  var R=shapeCutoutRadiusSpot(c,F);if(!R)return '';
+  var px=R.at[0],py=R.at[1];
   return '<g class="shape-cutout-radius" data-cutout-radius="'+shapeXml(c.id)+'"><line class="shape-feature" x1="'+px+'" y1="'+py+'" x2="'+(px+16)+'" y2="'+(py-16)+'" stroke="#344054" stroke-width="1"/>'+
-    '<text x="'+(px+19)+'" y="'+(py-19)+'" class="shape-feature-text" font-size="13" font-weight="700" fill="#101828">R '+shapeXml(shapeDrawingDim(r))+'</text></g>';
+    '<text x="'+(px+19)+'" y="'+(py-19)+'" class="shape-feature-text" font-size="13" font-weight="700" fill="#101828">'+shapeXml(R.text)+'</text></g>';
 }
 function shapeRadiusCalloutsSvg(result,L,opts){
   var meta=result.geometry&&result.geometry.radiusMeta||{},edges=result.geometry&&result.geometry.edges||[],out='',box=L.box,cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2;
@@ -718,19 +826,47 @@ function shapeTitleBlock(result,kind,F){
 function shapeProductionDrawingFrame(result,opts){
   opts=opts||{};
   /* Лист одного стекла — рамка по его контуру (shapeLiteSheetSvg). */
-  if(opts.lite&&opts.lite.points&&opts.lite.points.length>=3)return shapeProductionDrawingFrame({points:opts.lite.points,definition:result&&result.definition},{});
+  if(opts.lite&&opts.lite.points&&opts.lite.points.length>=3)return shapeProductionDrawingFrame({points:opts.lite.points,definition:result&&result.definition,geometry:{pointEdgeIds:opts.lite.edgeIds||[]}},{sheetLite:true,units:opts.lite.units,busy:opts.busy,anglesKey:(opts.lite.units==='mm'?'mm':'in')+':lite'+opts.lite.index+':'});
   var metric=opts.metric?shapeMetricAnnotations(result,opts.metric):null;
   var framePoints=(result.points||[]).slice();
   if(metric)metric.vertices.forEach(function(v){framePoints.push(v.point);});
-  var pT=shapeAnnNeedsOverhead(result)?210:150,pB=170,pL=170,pR=190;
+  var pT=shapeAnnNeedsOverhead(result)?210:150,pB=170,pL=170+(+opts.padL||0),pR=190+(+opts.padR||0);
+  /* Скос (shape/slope): рамка вмещает и увеличенный контур, а габариты F.b,
+     F.W, F.H остаются настоящими. У Smart-Shape усиление своё (shapeAnnDisplay). */
+  var smart=shapeIsSmartResult(result),points=result.points||[],geo=result.geometry||{},ids=geo.pointEdgeIds||(geo.edges||[]).map(function(e){return e.id;}),
+      disp=smart?null:shapeSlopeDisplay(points,ids),trueB=fabEdgeBounds(framePoints);
+  if(disp)framePoints=framePoints.concat(disp);
   var pb=fabEdgeBounds(framePoints),pw=Math.max(.001,pb.maxX-pb.minX),ph=Math.max(.001,pb.maxY-pb.minY),ar=pw/ph;
   /* Экран и печать используют один кадр. Печатный лист масштабирует готовый
      SVG целиком, поэтому ручная расстановка не сжимается повторно. */
   var LONG=660,SHORT=260;
   var aw=ar>=1?LONG:Math.max(SHORT,LONG*ar),ah=ar>=1?Math.max(SHORT,LONG/ar):LONG;
   var F=shapeDrawingFrame(framePoints,{vw:Math.round(aw+pL+pR),vh:Math.round(ah+pT+pB),pL:pL,pR:pR,pT:pT,pB:pB});
-  F.metric=metric;return F;
+  if(disp){
+    F.b=trueB;F.W=Math.max(.001,trueB.maxX-trueB.minX);F.H=Math.max(.001,trueB.maxY-trueB.minY);
+    F.x0=F.X(trueB.minX);F.y0=F.Y(trueB.maxY);F.dw=F.W*F.sc;F.dh=F.H*F.sc;
+    shapeSlopeFrame(F,points,disp.map(function(p){return [F.X(p[0]),F.Y(p[1])];}));
+  }else if(smart&&points.length>=3){
+    var px=points.map(shapeAnnDisplay(result,result.line,F));
+    if(px.some(function(q,i){return Math.abs(q[0]-F.X(points[i][0]))>.05||Math.abs(q[1]-F.Y(points[i][1]))>.05;}))shapeSlopeFrame(F,points,px);
+  }
+  F.metric=metric;
+  /* Уходы — у всех, у кого нет своей подписи разницы. */
+  var def=result.definition||{},own=opts.metric&&opts.metric.points?opts.metric:null,mm=metric||opts.units==='mm',pts=own?own.points:points,eids=own?own.edgeIds:ids,
+      ctx={def:def,result:result,mm:!!mm,smart:smart&&!mm,clean:!!opts.sheetLite||SHAPE_METRIC_CLEAN_TYPES.indexOf(def.type)>=0,busy:opts.busy};
+  F.outs=[];
+  ctx.lite=!!opts.sheetLite;ctx.noOuts=!F.px&&!opts.sheetLite&&['raked','parallelogram','triangle'].indexOf(def.type)>=0;ctx.angles=opts.anglesKey||null;
+  if(eids&&eids.length===pts.length)shapeSlopePlan(pts,eids,F,mm?shapeMmText:shapeDrawingDim,own?null:geo,ctx);
+  /* Уход ушёл за размеры фурнитуры — поле листа с этой стороны шире, иначе
+     габарит за ним не помещается. */
+  if(opts.padL==null){
+    var pad=[0,0];
+    F.outs.forEach(function(o){var left=o.box.x<o.a[0]&&o.axis==='v';if(o.room>80)pad[left?0:1]=Math.max(pad[left?0:1],Math.ceil(o.room-70));});
+    if(pad[0]||pad[1])return shapeProductionDrawingFrame(result,Object.assign({},opts,{padL:pad[0],padR:pad[1]}));
+  }
+  return F;
 }
+function shapeIsSmartResult(result){var s=result&&result.line&&result.line.shape;return !!(s&&s.type==='smart');}
 function shapeProductionSvg(result,opts){
   /* Лист одного стекла рисуется по его контуру — у DXF-формы тоже. */
   if(result&&opts&&opts.lite&&opts.lite.points&&opts.lite.points.length>=3)return shapeLiteSheetSvg(result,opts);
@@ -744,7 +880,7 @@ function shapeProductionSvg(result,opts){
   var sheet=!!opts.sheet,ann=Object.assign({},opts.annotation||{},{mono:sheet||!!opts.mono});
   /* Ручная раскладка подписей приходит из самой формы — печать, станции и
      другой компьютер видят то же, что редактор. */
-  if(!ann.layout)ann.layout=(result.definition&&result.definition.drawingLayout)||{};ann.vw=F.vw;
+  if(!ann.layout)ann.layout=(result.definition&&result.definition.drawingLayout)||{};ann.vw=F.vw;ann.plan=F;
   var L=shapeAnnotationLayer(result,F,null,ann);
   var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(sheet?'':shapeTitleBlock(result,'PRODUCTION DRAWING',F));
   /* Белое поле и цветные рёбра — производственная договорённость чертежа:
@@ -758,13 +894,14 @@ function shapeProductionSvg(result,opts){
   if(!F.metric)o+=L.annotations;
   var metricClean=SHAPE_METRIC_CLEAN_TYPES.indexOf(result.definition.type)>=0;
   /* Опции мм-слоя: та же раскладка формы, что у дюймов, но свои ключи. */
-  var metricOpts=F.metric?Object.assign({keyPrefix:'mm:'},opts.metric,{sheet:sheet,cleanParallelogram:metricClean,vw:F.vw}):null;
+  var metricOpts=F.metric?Object.assign({keyPrefix:'mm:'},opts.metric,{sheet:sheet,cleanParallelogram:metricClean,vw:F.vw,plan:F}):null;
   if(metricOpts&&!metricOpts.layout)metricOpts.layout=ann.layout;
   if(F.metric)o+=shapeMetricLayerSvg(result,F,L,F.metric,metricOpts)+shapeGlassHatchSvg(L);
   o+=shapeStepOverlaySvg(result,F,L,opts.step,metricOpts||ann,!!F.metric);
   o+=shapeParallelogramOosSvg(result,F,L,metricOpts||ann,!!F.metric);
   o+=shapeRakedDifferenceSvg(result,F,L,metricOpts||ann,!!F.metric);
   o+=shapeTriangleOffsetSvg(result,F,L,metricOpts||ann,!!F.metric);
+  o+=shapeSlopeOutsSvg(F.outs,metricOpts||ann,F.metric?shapeMetricKeyPrefix(metricOpts):'',F.vw);
   /* Габаритная пара нужна только там, где нет цепочек по сторонам. У Smart-Shape
      каждая сторона уже расписана по участкам, и общий размер вставал вторым
      числом рядом с той же цепочкой: снизу читалось «48» и тут же «48″», слева

@@ -132,7 +132,7 @@ function salesFritSampleSvg(record,x,y,note,k){
 /* Размеры W / H от кромки до первой точки — крупно и жирно (владелец
    27.11.2026: «там, где 1″ от края, — увеличить, чтобы чётко и ясно»). */
 function salesFritSetoutSvg(dot,T,ids){
- var x=T.X(dot.x),y=T.Y(dot.y),ex=T.X(dot.edgeX),ey=T.Y(dot.edgeY);
+ var at=shapeAt(T,[dot.x,dot.y]),x=at[0],y=at[1],ex=shapeAt(T,[dot.edgeX,dot.y])[0],ey=shapeAt(T,[dot.x,dot.edgeY])[1];
  var dx=dot.right?-1:1,dy=dot.top?1:-1,hY=y+dy*62,vX=x+dx*86;
  var line=function(a,b,c,d,dashed){return '<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="#24313b" stroke-width="'+(dashed?1:1.3)+'"'+(dashed?' stroke-dasharray="4 3"':'')+'/>';};
  var arrow=function(a,b,c,d){
@@ -149,7 +149,7 @@ function salesFritSetoutSvg(dot,T,ids){
  /* Первая точка — крупно и жирно: место начала видно сразу. */
  out+='<circle class="frit-first-dot" data-x="'+dot.x+'" data-y="'+dot.y+'" cx="'+x+'" cy="'+y+'" r="5" fill="#9aa3aa" stroke="#111" stroke-width="1.5"/>';
  out+=line(x-9,y,x+9,y,false)+line(x,y-9,x,y+9,false);
- out+=salesFritSvgText(x+dx*9,y-dy*11,ids,14,dx<0?'end':'start');
+ out+=salesFritSvgText(x+dx*9,y+dy*10+(dy>0?11:0),ids,14,dx<0?'end':'start');
  return '<g class="frit-setout" pointer-events="none">'+out+'</g>';
 }
 /* Образец паттерна — в середине стекла (владелец 27.11.2026: «квадрат
@@ -158,12 +158,12 @@ function salesFritSetoutSvg(dot,T,ids){
    стекло, узкая фигура, рядом точка начала) — стоит справа, как раньше. */
 function salesFritSampleFit(T,P,w,h,avoid){
  if(!P||P.length<3)return null;
- var Q=P.map(function(q){return [T.X(q[0]),T.Y(q[1])];}),b=fabEdgeBounds(Q),pad=12;
+ var Q=P.map(function(q){return shapeAt(T,q);}),b=fabEdgeBounds(Q),pad=12;
  var x=(b.minX+b.maxX)/2-w/2,y=(b.minY+b.maxY)/2-h/2,x0=x-pad,y0=y-pad,x1=x+w+pad,y1=y+h+pad,pts=[];
  for(var i=0;i<=4;i++){pts.push([x0+(x1-x0)*i/4,y0],[x0+(x1-x0)*i/4,y1],[x0,y0+(y1-y0)*i/4],[x1,y0+(y1-y0)*i/4]);}
  if(!pts.every(function(q){return fabPointInPoly(q,Q);}))return null;
  if(Q.some(function(q){return q[0]>x0&&q[0]<x1&&q[1]>y0&&q[1]<y1;}))return null;
- if((avoid||[]).some(function(d){var px=T.X(d.x),py=T.Y(d.y);return px>x0-150&&px<x1+150&&py>y0-110&&py<y1+110;}))return null;
+ if((avoid||[]).some(function(d){var q=shapeAt(T,[d.x,d.y]),px=q[0],py=q[1];return px>x0-150&&px<x1+150&&py>y0-110&&py<y1+110;}))return null;
  return {x:x,y:y};
 }
 function salesFritDecorateSvg(svg,shape,result,T){

@@ -1,8 +1,8 @@
 /* Форма из DXF, 25.11.2026 (владелец тестировал треугольник из файла):
    - «где сверху бордер?» — вершина треугольника даёт бордер сверху, число,
      введённое на прямую сторону, остаётся;
-   - чертёж DXF — как у обычной формы: длины кромок, углы, отступ вершины,
-     в дюймах и в мм; печать — тот же чертёж;
+   - чертёж DXF — как у обычной формы: длины кромок, отступ вершины, в мм —
+     ещё углы (в дюймах углы по выбору, drawing-slope); печать — тот же чертёж;
    - Cutting allowance до 10″;
    - штамп без рамки, тянется мышкой, по умолчанию весь на стекле; клик
      считается в той же рамке, что и чертёж («штамп поплыл»);
@@ -28,15 +28,15 @@ module.exports=async function({page,eq}){
   const rp=ShapeModule.compute(rect).cutting.footprint;
   return {auto,manual,preset:[fp.pad.top,fp.pad.bottom],rect:rp.sides.length+':'+Object.values(rp.pad).sort().join(',')};
  }),{auto:[1,1,1,0],manual:[20,20,20,20],preset:[1,0],rect:'1:0,0,0,2'});
- eq('чертёж DXF: длины кромок, отступ вершины, углы; мм — мм и углы; печать — тот же чертёж',await t.p.evaluate(()=>{
+ eq('чертёж DXF: длины кромок, отступ вершины, углов сами не ставим; мм — мм и углы; печать — тот же чертёж',await t.p.evaluate(()=>{
   dxTri();setShapeMetricDetail(false);sView='production';render();
   const txt=s=>{const d=document.createElement('div');d.innerHTML=s;return d.textContent;};
   const inch=txt(document.getElementById('shapeLivePreview').innerHTML),print=txt(shapeSheetSvgBody(shapeDraftResult(),false));
   setShapeMetricDetail(true);const mm=txt(document.getElementById('shapeLivePreview').innerHTML);setShapeMetricDetail(false);
-  return {sides:(inch.match(/93 1\/8/g)||[]).length,apex:inch.includes('39 7/16'),angle:inch.includes('50.06°'),file:inch.includes('Tri · DXF'),
+  return {sides:(inch.match(/93 1\/8/g)||[]).length,apex:inch.includes('39 7/16'),angle:[...document.querySelectorAll('#shapeLivePreview .shape-angle-arc')].length,file:inch.includes('Tri · DXF'),
    oldRed:!!document.querySelector('#shapeLivePreview .shape-dxf-dim-line'),print:print.includes('39 7/16')&&print.includes('93 1/8'),
-   mm:mm.includes('2365.34')&&mm.includes('1000.92'),mmButton:!document.querySelector('.shape-metric-toggle').disabled};
- }),{sides:2,apex:true,angle:true,file:true,oldRed:false,print:true,mm:true,mmButton:true});
+   mm:mm.includes('2365.34')&&mm.includes('1000.92')&&mm.includes('(50.06°)'),mmButton:!document.querySelector('.shape-metric-toggle').disabled};
+ }),{sides:2,apex:true,angle:0,file:true,oldRed:false,print:true,mm:true,mmButton:true});
  eq('Cutting allowance: 5″ принимается, 12″ — нет',await t.p.evaluate(()=>{
   dxTri();setShapeEdgeAllowanceEdge('seg1','5');const a=(sDraft.edgeAllowances||{}).seg1;setShapeEdgeAllowanceEdge('seg2','12');
   return [a,(sDraft.edgeAllowances||{}).seg2||null,SHAPE_ALLOWANCE_MAX_IN];

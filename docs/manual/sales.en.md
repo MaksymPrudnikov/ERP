@@ -158,12 +158,35 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 ## Shape from DXF: drawing and stamp
 
 - The **Production Drawing** of a DXF shape is the same drawing as for a regular shape: the length of every edge of
-  the file, angles, overall size and the apex offset from the left edge (a triangle's "39 7/16"). Edge processing is
+  the file, overall size and the apex offset from the left edge (a triangle's "39 7/16"). Edge processing is
   labelled inside the contour; a click on an edge selects it in Edge processing. **Print / PDF** prints this drawing.
 - The **mm** button (next to the tabs) works for DXF too: sizes in mm, inches in grey, angles.
 - The **stamp** is text only, no frame, on screen and on paper. Drag it with the mouse right on the drawing (DXF and regular shapes); on
   release the place is written to 1/16″, outside the glass the stamp is not dropped. A new stamp sits at the lower
   right corner so that the whole text is on the glass.
+
+## Slopes and outs on the shape drawing
+
+- A side is out by 1/16″, 1/8″, 1/4″ — the slope **shows** on the drawing (screen, Print / PDF, Work Order, station):
+  it is drawn larger than it is, the dashed line is true level or plumb. This works for every shape: Custom, Smart-Shape,
+  Raked, DXF, the smaller lite of a unit. Straight sides and big slopes (Raked 48 × 72 / 36) stay to scale, as before.
+- The dashed plumb or level line is always **outside** the glass, in inches and in mm. The **out** (1/8, 1/4) is at the
+  end of the slope, at the corner, between the dashed line and the glass. Drag the number wherever it suits you.
+- The **size** of such a side is straight, from point to point: 32 7/16, the way a tape measures it.
+- **Mm:** the main size is straight too; the length **along the slope** is in brackets next to the edge: (1219.22) for a
+  straight 1219.20. The same hundredths are not written twice. The number can be moved and removed (**hide**) like any other.
+- Numbers do not sit on lines; a hinge or clamp label is centred on it, inside the glass, and the offset to its centre is
+  on the sheet (DXF too). A size or label you moved by hand stays where you put it.
+- Holes, hinges, clamps, cutouts, frit and the stamp sit on the drawn edge; their numbers are true. Cutting, area,
+  price and machine files do not depend on the picture.
+- **Muntin** bars are always plumb and level, 90°; a clear size stands in its own cell, turned when the cell is narrow.
+  **Layout**: Grid — the usual grid (Vertical, Horizontal); **Prairie** — a frame along the edge with one number,
+  **From edge**: from the glass edge to the middle of the bar on all four sides. When the glass size changes, the frame
+  keeps that distance. The price is for 9 sections. A number too big for the glass — a red line
+  "From edge does not fit this glass", and no bars on the drawing.
+- **Angles** are your choice: move the mouse over the drawing and **∠** appears at the corners (hint: degrees); click —
+  the angle stays on the drawing and in print (a square mark for a right angle). To remove it click the angle →
+  **hide**. In mm the angles are there as before.
 
 ## Hinges and clamps on a slanted edge
 

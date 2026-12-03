@@ -425,7 +425,7 @@ shapeManufacturingEdgePoint=function(item,g){
 const __shapeProdPlaceManufacturing=shapePlaceManufacturingFromEvent;
 shapePlaceManufacturingFromEvent=function(ev,svg){
   if(!sManufacturingPlace||!sDraft||!shapeIsDxfSource(sDraft)||sManufacturingPlace.type==='hole')return __shapeProdPlaceManufacturing(ev,svg);
-  var T=shapeProdDxfTransform();if(!T)return;var pt=svg.createSVGPoint(),M=svg.getScreenCTM();if(!M)return;pt.x=ev.clientX;pt.y=ev.clientY;pt=pt.matrixTransform(M.inverse());var vx=pt.x,vy=pt.y,x=T.b.minX+(vx-T.x0)/T.sc,y=T.b.minY+(T.y0+T.dh-vy)/T.sc,snap=shapeProdNearestDxfEdge(x,y);if(!snap){alert('No valid DXF segment is available for this item.');return;}
+  var T=shapeProdDxfTransform();if(!T)return;var pt=svg.createSVGPoint(),M=svg.getScreenCTM();if(!M)return;pt.x=ev.clientX;pt.y=ev.clientY;pt=pt.matrixTransform(M.inverse());var glass=shapeInv(T,[pt.x,pt.y]),snap=shapeProdNearestDxfEdge(glass[0],glass[1]);if(!snap){alert('No valid DXF segment is available for this item.');return;}
   if(sManufacturingPlace.moveId){var moving=shapeManufacturingItems().find(function(v){return v.id===sManufacturingPlace.moveId;});if(moving){moving.edgeId=snap.edgeId;delete moving.edge;moving.distance=snap.distance;}}
   else shapeManufacturingItems().push(shapeNormalizeManufacturingItem({id:shapeNewEntityId('mi-'),type:sManufacturingPlace.type,note:'',edgeId:snap.edgeId,distance:snap.distance}));
   sManufacturingSelected=null;sManufacturingPlace=null;render();
@@ -457,7 +457,7 @@ function shapeProdDxfHolesSvg(holes,T){
     if(!groups[key]){groups[key]={n:0,dia:dia};order.push(key);}
     groups[key].n+=px.length;
     var r=Math.max(4,Math.min(14,dia*T.sc/2)),sel=item.id===sManufacturingSelected?' selected':'';
-    out+=`<g class='shape-mi-marker hole${sel}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${px.map(function(c){return `<circle cx='${T.X(c[0])}' cy='${T.Y(c[1])}' r='${r}'/>`;}).join('')}</g>`;
+    out+=`<g class='shape-mi-marker hole${sel}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${px.map(function(c){var q=shapeAt(T,c);return `<circle cx='${q[0]}' cy='${q[1]}' r='${r}'/>`;}).join('')}</g>`;
   });
   /* Каждый диаметр — своей строкой, от меньшего к большему. */
   order.sort(function(a,c){return groups[a].dia-groups[c].dia;});
@@ -468,15 +468,17 @@ shapeManufacturingMarkersSvg=function(source,T){
   if(!sDraft||!shapeIsDxfSource(sDraft))return __shapeProdManufacturingMarkers(source,T);
   var items=shapeManufacturingItems();if(!items.length)return'';
   /* До 6 отверстий — рисунок обычной фигуры (владелец, 18.10: «как в обычной
-     нашей фигуре с отверстиями»): прежняя функция по списку только из
-     отверстий, фурнитура DXF привязана к сегментам файла и рисуется ниже.
-     Больше — без размеров (shapeProdDxfHolesSvg). */
-  var holes=items.filter(function(item){return item.type==='hole';}),holesSvg='',centers=holes.reduce(function(n,item){return n+shapeHoleCenters(item).length;},0);
+     нашей фигуре с отверстиями»), больше — без размеров (shapeProdDxfHolesSvg).
+     Фурнитура на прямой кромке — тоже как у обычной: размер стрелкой от угла до
+     центра (03.12.2026: «куда делись отступы от края до центра клемы?»); на дуге
+     угла нет — подпись с отрезком. */
+  var holes=items.filter(function(item){return item.type==='hole';}),holesSvg='',centers=holes.reduce(function(n,item){return n+shapeHoleCenters(item).length;},0),
+      onEdge=items.filter(function(item){return item.type!=='hole'&&shapeDxfItemSide(item,sDraft);}),drawn=(centers>SHAPE_DXF_HOLES_AS_SHAPE?[]:holes).concat(onEdge.map(function(item){return Object.assign({},item,{edge:shapeDxfItemSide(item,sDraft)});}));
   if(centers>SHAPE_DXF_HOLES_AS_SHAPE)holesSvg=shapeProdDxfHolesSvg(holes,T);
-  else if(holes.length){var all=sDraft.manufacturingItems;try{sDraft.manufacturingItems=holes;holesSvg=__shapeProdManufacturingMarkers(source,T);}finally{sDraft.manufacturingItems=all;}}
-  return shapeDimArrowDefs()+holesSvg+items.filter(function(item){return item.type!=='hole';}).map(function(item,i){
+  if(drawn.length){var all=sDraft.manufacturingItems;try{sDraft.manufacturingItems=drawn;holesSvg+=__shapeProdManufacturingMarkers(source,T);}finally{sDraft.manufacturingItems=all;}}
+  return shapeDimArrowDefs()+holesSvg+items.filter(function(item){return item.type!=='hole'&&onEdge.indexOf(item)<0;}).map(function(item,i){
     var chosen=item.id===sManufacturingSelected,selected=chosen?' selected':'',label=shapeMarkDrawingLabel(item);
-    var pt=shapeManufacturingEdgePoint(item,{P:T.P,b:T.b});if(!pt)return'';var e=pt.edge,x=T.X(pt.x),y=T.Y(pt.y),ang=Math.atan2(T.Y(e.end[1])-T.Y(e.start[1]),T.X(e.end[0])-T.X(e.start[0]))*180/Math.PI,mark=item.type==='clamp'?`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`:`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/></g>`;return `<g class='shape-mi-marker ${item.type}${selected}' ${onActStop('click',shapeMiCardSet,String(item.id??''))}>${mark}<text data-raw x='${x+20}' y='${y-16}'>${esc(label+' · '+item.edgeId+' @ '+shapeDrawingDim16(shapeMiShownDistance(item,pt.edge&&pt.edge.len)))}</text></g>`;
+    var pt=shapeManufacturingEdgePoint(item,{P:T.P,b:T.b});if(!pt)return'';var e=pt.edge,q=shapeAt(T,[pt.x,pt.y]),x=q[0],y=q[1],q1=shapeAt(T,e.start),q2=shapeAt(T,e.end),ang=Math.atan2(q2[1]-q1[1],q2[0]-q1[0])*180/Math.PI,mark=item.type==='clamp'?`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`:`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/></g>`;return `<g class='shape-mi-marker ${item.type}${selected}' ${onActStop('click',shapeMiCardSet,String(item.id??''))}>${mark}<text data-raw x='${x+20}' y='${y-16}'>${esc(label+' · '+item.edgeId+' @ '+shapeDrawingDim16(shapeMiShownDistance(item,pt.edge&&pt.edge.len)))}</text></g>`;
   }).join('');
 };
 /* Список меток для фигуры из DXF. Отличие одно: метка привязана к конкретному
@@ -555,16 +557,16 @@ function shapeProdDxfTransform(){
 function shapeProdDxfEdgesSvg(T,interactive){
   var P=T.P,ccw=fabSignedArea(P)>=0,out='';
   shapeProdDxfGroups().forEach(function(g){
-    var pts=g.points||[g.p1,g.p2],d=pts.map(function(p,i){return (i?'L':'M')+T.X(p[0]).toFixed(2)+' '+T.Y(p[1]).toFixed(2);}).join(' ');
+    var pts=g.points||[g.p1,g.p2],px=pts.map(function(p){return shapeAt(T,p);}),d=px.map(function(q,i){return (i?'L':'M')+q[0].toFixed(2)+' '+q[1].toFixed(2);}).join(' ');
     if(interactive){
       if(g.id===shapeProdSelectedEdgeId)out+=`<path class='shape-prod-edge-line selected' d='${d}'/>`;
       /* Идёт установка метки — клик по самой линии ставит её, а не выбирает кромку. */
       if(!sManufacturingPlace)out+=`<path class='shape-prod-edge-hit' d='${d}' ${onActStop('click',shapeProdSetDxfEdge,String(g.id??''))}><title>${esc(g.id.toUpperCase())}</title></path>`;
     }
     if(!g.ops.length)return;
-    var m=ShapeModule.dxfEdgePointAt(g,g.length/2),a=pts[0],b=pts[pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
-    var nx=(ccw?-dy:dy)/L,ny=(ccw?dx:-dx)/L,k=18/T.sc,x=T.X(m[0]+nx*k),y=T.Y(m[1]+ny*k);
-    var ang=Math.atan2(T.Y(b[1])-T.Y(a[1]),T.X(b[0])-T.X(a[0]))*180/Math.PI;if(ang>90)ang-=180;if(ang<=-90)ang+=180;
+    var m=shapeAt(T,ShapeModule.dxfEdgePointAt(g,g.length/2)),a=px[0],b=px[px.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+    var nx=(ccw?dy:-dy)/L,ny=(ccw?-dx:dx)/L,x=m[0]+nx*18,y=m[1]+ny*18;
+    var ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<=-90)ang+=180;
     out+=`<text class='shape-prod-edge-ops' x='${x.toFixed(1)}' y='${y.toFixed(1)}' text-anchor='middle' dominant-baseline='middle' font-size='11' font-weight='700' fill='#344054' stroke='#fff' stroke-width='4' paint-order='stroke fill' transform='rotate(${ang.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})'>${esc(g.ops.map(shapeOpText).join(' + '))}</text>`;
   });
   return out;

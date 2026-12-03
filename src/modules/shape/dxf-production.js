@@ -271,6 +271,13 @@ function shapeDxfManufacturingPoint(item,def){
   var d=Math.max(0,+item.distance||0);
   return {edge:edge,distance:Math.min(d,edge.length),point:shapeDxfEdgePointAt(edge,d)};
 }
+/* Сторона фигуры, на которую смотрит прямая кромка метки ('left'…); у дуги — ''. */
+function shapeDxfItemSide(item,def){
+  var p=shapeDxfManufacturingPoint(item,def);if(!p)return '';
+  var e=p.edge,dx=e.p2[0]-e.p1[0],dy=e.p2[1]-e.p1[1];if(e.length-Math.hypot(dx,dy)>1/64)return '';
+  var k=fabSignedArea(shapeDxfPhysicalEdges(def).map(function(x){return x.p1;}))>0?1:-1,nx=dy*k,ny=-dx*k;
+  return Math.abs(nx)>Math.abs(ny)?(nx>0?'right':'left'):(ny>0?'top':'bottom');
+}
 
 function shapeDxfRequirements(def){
   var req=[],groups=Object.create(null);

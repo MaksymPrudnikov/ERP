@@ -29,12 +29,13 @@ function shapeAnnDim(v){
    уклона, смещения, буквы сторон. */
 var SHAPE_DIM_FONT=18,SHAPE_NOTE_FONT=16;
 /* Белая подложка под подписью, которая садится на линии чертежа: пунктир
-   габарита уходит под число, подпись не двигается (владелец, 28.09.2026). */
+   габарита уходит под число, подпись не двигается (владелец, 28.09.2026). У
+   каждой строки своя и по ширине числа: общая стирала и контур стекла рядом. */
 function shapeAnnBg(boxes){
-  var b=boxes.filter(Boolean);if(!b.length)return '';
-  var x1=Math.min.apply(null,b.map(function(q){return q.x1;})),y1=Math.min.apply(null,b.map(function(q){return q.y1;})),
-      x2=Math.max.apply(null,b.map(function(q){return q.x2;})),y2=Math.max.apply(null,b.map(function(q){return q.y2;}));
-  return '<rect class="shape-ann-bg" x="'+(x1-1.5).toFixed(1)+'" y="'+(y1+1).toFixed(1)+'" width="'+(x2-x1+3).toFixed(1)+'" height="'+(y2-y1-2).toFixed(1)+'" fill="#fff" stroke="none"/>';
+  return boxes.filter(Boolean).map(function(q){
+    var w=(q.x2-q.x1)*.8-4;
+    return '<rect class="shape-ann-bg" x="'+((q.x1+q.x2-w)/2).toFixed(1)+'" y="'+(q.y1+1).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+(q.y2-q.y1-2).toFixed(1)+'" fill="#fff" stroke="none"/>';
+  }).join('');
 }
 function shapeAnnText(x,y,txt,o){
   o=o||{};var rot=o.rot?' transform="rotate('+o.rot+' '+x+' '+y+')"':'';
@@ -106,7 +107,12 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
     return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>';
   }
   var sh=shapeAnnAxisShift(o,+rec.dx||0,+rec.dy||0),dx=sh[0],dy=sh[1],sc=o.noScale?1:(+rec.scale||1),tf=shapeLayoutTransform(dx,dy,sc,ax,ay),out='';
-  if(o.from&&Math.hypot(dx,dy)>12)out+='<line class="shape-layout-leader" x1="'+o.from[0]+'" y1="'+o.from[1]+'" x2="'+(ax+dx)+'" y2="'+(ay+dy)+'" stroke="#98a2b3" stroke-width=".8"/>';
+  if(o.from&&Math.hypot(dx,dy)>12){
+    /* Выноска доходит до края подписи, а не до её середины: линия не под числом. */
+    var ex=ax+dx,ey=ay+dy,lx=o.from[0]-ex,ly=o.from[1]-ey,hw=SHAPE_LAYOUT_TEXT[key].length*5+5,hh=11,side=/rotate\(-?90[ )]/.test(label),
+        edge=Math.min((side?hh:hw)/(Math.abs(lx)||1e-9),(side?hw:hh)/(Math.abs(ly)||1e-9))*sc;
+    if(edge<1)out+='<line class="shape-layout-leader" x1="'+o.from[0]+'" y1="'+o.from[1]+'" x2="'+Math.round((ex+lx*edge)*10)/10+'" y2="'+Math.round((ey+ly*edge)*10)/10+'" stroke="#98a2b3" stroke-width=".8"/>';
+  }
   var sel=ui&&opts.layoutSelected===key;
   var attrs='class="shape-layout-item'+(sel?' active':'')+'" data-layout-key="'+k+'"'+(tf?' transform="'+tf+'"':'')+
     (ui?' data-layout-ax="'+ax+'" data-layout-ay="'+ay+'" data-layout-dx="'+dx+'" data-layout-dy="'+dy+'" data-layout-s="'+sc+'" data-layout-axis="'+(o.axis||'free')+'"'+(o.axis==='n'?' data-layout-nx="'+o.nx+'" data-layout-ny="'+o.ny+'"':'')+' '+onAct('pointerdown',shapeLayoutPointerDown,EVENT,EL)+' '+onAct('click',actStop,EVENT)+'':'');
@@ -341,7 +347,7 @@ function shapeAnnMag(v,damp){
 }
 /* Возвращает функцию DP: точка инженерная → точка экранная (с усилением). */
 function shapeAnnDisplay(r,S,F){
-  var ident=function(p){return [F.X(p[0]),F.Y(p[1])];};
+  var ident=function(p){return shapeAt(F,p);};
   var N=shapeAnnNeutralGeometry(S);
   if(!N)return ident;
   var AE=r.geometry.edges||[],NE=N.edges||[],map={},k;
@@ -404,15 +410,17 @@ function shapeAnnDisplay(r,S,F){
 
   return function(p){
     var v=map[p[0].toFixed(8)+','+p[1].toFixed(8)];
-    return v?v:[F.X(p[0]),F.Y(p[1])];
+    return v?v:shapeAt(F,p);
   };
 }
 
+/* Малый уход участка уже подписан стрелкой (shape/slope-outs). */
+function shapeAnnOutOf(outs,id,sg){return (outs||[]).some(function(o){return o.id===String(id)&&(shapeAnnEqP(o.p,sg.p1)||shapeAnnEqP(o.p,sg.p2));});}
 /* ---------- пунктирная база отвеса / уровня ----------
    Линия ложится на ВНЕШНЮЮ огибающую стороны (слева min X, справа max X,
    сверху min Y, снизу max Y). Именно поэтому малый размер уклона сам
    переезжает на нужный конец, когда направление наклона меняется. */
-function shapeAnnRefLines(r,S,DP){
+function shapeAnnRefLines(r,S,DP,outs){
   var out='';
   (r.edges||[]).forEach(function(g){
     if(!g.segments||!g.segments.length)return;
@@ -429,7 +437,7 @@ function shapeAnnRefLines(r,S,DP){
     }
     lo=Math.min.apply(null,vals);hi=Math.max.apply(null,vals);
     dev=Math.max.apply(null,sp.map(function(q){return Math.abs((vert?q[0]:q[1])-ref);}));
-    if(dev<1.2)return;
+    if(dev<1.2||g.segments.every(function(sg){return shapeAnnOutOf(outs,g.id,sg);}))return;
     out+=vert
       ? '<line x1="'+ref+'" y1="'+lo+'" x2="'+ref+'" y2="'+hi+'" stroke="#101828" stroke-width=".8" stroke-dasharray="8 5"/>'
       : '<line x1="'+lo+'" y1="'+ref+'" x2="'+hi+'" y2="'+ref+'" stroke="#101828" stroke-width=".8" stroke-dasharray="8 5"/>';
@@ -494,36 +502,56 @@ function shapeAnnOverhead(r,F,left,right){
     +shapeAnnText((bl+br)/2,yB+14,'Overhead View',{size:11,weight:700});
 }
 
-/* ---------- прямоугольные метки угла (чертёжная договорённость) ----------
-   Метка ставится ТОЛЬКО там, где угол действительно прямой, и только если в
-   фигуре есть хоть один непрямой. На чистом прямоугольнике четыре квадратика —
-   шум: отмечать нечего, когда прямое всё. Смысл метки в том, чтобы среди
-   скошенных углов показать те, что остались точными.
-
-   Допуск фактически нулевой. Метка утверждает «этот угол прямой», и уход даже
-   в 1/16″ делает утверждение ложным: угол уже не прямой, а на увеличенном
-   чертеже это ещё и видно. Прежние 0.08 объявляли прямым угол в 85°, а 0.02 —
-   угол в 89.28°. Настоящие прямые углы дают косинус ровно 0, поэтому 1e-6
-   отсекает всё скошенное и ничего не теряет на дробях дюйма. */
-function shapeAnnRightAngles(r,DP){
-  var radii=r.geometry&&r.geometry.radiusMeta||{},rounded=Object.keys(radii).length>0,V=rounded&&r.geometry.vertices||[],P=V.length?V.map(function(v){return [v.x,v.y];}):r.points,out='',square=[],skewed=rounded?1:0;
-  for(var i=0;i<P.length;i++){
-    if(V.length&&radii['R:'+V[i].id])continue;
-    var a=P[(i-1+P.length)%P.length],b=P[i],c=P[(i+1)%P.length];
-    var v1=[a[0]-b[0],a[1]-b[1]],v2=[c[0]-b[0],c[1]-b[1]],l1=Math.hypot(v1[0],v1[1]),l2=Math.hypot(v2[0],v2[1]);
-    if(l1<1e-6||l2<1e-6)continue;
-    if(Math.abs((v1[0]*v2[0]+v1[1]*v2[1])/(l1*l2))>1e-6){skewed++;continue;}
-    square.push([a,b,c]);
+/* ---------- углы — только по выбору ----------
+   Владелец, 03.12.2026: «чтобы я решал, когда нужно видеть углы внутри фигуры,
+   а не система их выставляла автоматически». На дюймовом чертеже угол стоит,
+   только если его включили: клик по кружку ∠ у вершины (в редакторе, под
+   мышью), убрать — Hide в меню угла. Лежит в раскладке формы (show:true),
+   печать и станции видят то же. Прямой угол — уголок, остальные — дуга и
+   градусы; углы берутся из настоящих точек. У фигуры, где все углы прямые
+   и нет скруглённых, отмечать нечего. Metric detail показывает углы сам, как раньше.
+   Уголок ставится, только когда угол прямой до сотой градуса: метка утверждает
+   «этот угол прямой», и уход даже в 1/16″ делает её ложной. */
+function shapeAngleByChoice(key){return /(^|:)angle:/.test(key)&&key.indexOf('mm:')!==0;}
+/* corners — [ключ, соседняя, вершина, соседняя (точки листа), градусы]. */
+function shapeAnnAnglesSvg(opts,corners,orient,rounded){
+  var skewed=rounded||corners.some(function(c){return Math.abs(c[4]-90)>=.005&&Math.abs(c[4]-270)>=.005;});
+  return skewed?corners.map(function(c){return shapeAnnAngleSvg(opts,c[0],c[1],c[2],c[3],c[4],orient);}).join(''):'';
+}
+function shapeAnnAngleSvg(opts,key,prev,b,next,deg,orient){
+  var l0=Math.hypot(next[0]-b[0],next[1]-b[1]),l1=Math.hypot(prev[0]-b[0],prev[1]-b[1]);if(l0<1e-6||l1<1e-6)return '';
+  var a0=Math.atan2(next[1]-b[1],next[0]-b[0]),a1=Math.atan2(prev[1]-b[1],prev[0]-b[0]),
+      span=shapeMetricPositiveAngle(orient>0?a1-a0:a0-a1),delta=orient*span,mid=a0+delta/2,
+      right=Math.abs(deg-90)<.005||Math.abs(deg-270)<.005,text=shapeMetricFormat(deg)+'°';
+  if(shapeLayoutRec(opts,key).show!==true){
+    if(!opts||!opts.interactive)return '';
+    var k=shapeXml(key),gx=Math.round((b[0]+Math.cos(mid)*14)*10)/10,gy=Math.round((b[1]+Math.sin(mid)*14)*10)/10;
+    return '<g class="shape-dim-ghost shape-angle-spot" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(key))+'><title>'+text+'</title><circle cx="'+gx+'" cy="'+gy+'" r="8"/><text x="'+gx+'" y="'+(gy+3.5)+'" text-anchor="middle">∠</text></g>';
   }
-  if(!skewed)return '';
-  square.forEach(function(t){
-    var a=t[0],b=t[1],c=t[2],q=DP(b),qa=DP(a),qc=DP(c);
-    var s1=[qa[0]-q[0],qa[1]-q[1]],s2=[qc[0]-q[0],qc[1]-q[1]],sl1=Math.hypot(s1[0],s1[1])||1,sl2=Math.hypot(s2[0],s2[1])||1,z=8;
-    var u1=[s1[0]/sl1,s1[1]/sl1],u2=[s2[0]/sl2,s2[1]/sl2];
-    var pA=[q[0]+u1[0]*z,q[1]+u1[1]*z],pB=[pA[0]+u2[0]*z,pA[1]+u2[1]*z],pC=[q[0]+u2[0]*z,q[1]+u2[1]*z];
-    out+='<path d="M'+pA[0]+' '+pA[1]+' L'+pB[0]+' '+pB[1]+' L'+pC[0]+' '+pC[1]+'" fill="none" stroke="#101828" stroke-width=".7"/>';
+  var u0=[(next[0]-b[0])/l0,(next[1]-b[1])/l0],u1=[(prev[0]-b[0])/l1,(prev[1]-b[1])/l1],mark,r;
+  if(right){
+    r=8;mark='<path class="shape-right-angle" d="M'+(b[0]+u1[0]*r)+' '+(b[1]+u1[1]*r)+' L'+(b[0]+(u1[0]+u0[0])*r)+' '+(b[1]+(u1[1]+u0[1])*r)+' L'+(b[0]+u0[0]*r)+' '+(b[1]+u0[1]*r)+'" fill="none" stroke="#101828" stroke-width=".7"/>';
+    return shapeAnnItem(opts,key,mark,b[0],b[1],{noScale:true,vw:opts.vw});
+  }
+  r=Math.max(12,Math.min(30,Math.min(l0,l1)*.24));
+  var steps=Math.max(5,Math.ceil(span/(Math.PI/12))),arc='',w=text.length*SHAPE_NOTE_FONT*.56,spot=shapeAngleSpot(opts,b,mid,r,Math.max(22,Math.abs(Math.cos(mid))*w/2+Math.abs(Math.sin(mid))*8+5),w,span),lx=spot[0],ly=spot[1];
+  for(var j=0;j<=steps;j++){var t=a0+delta*j/steps;arc+=(j?' L ':'M ')+(b[0]+Math.cos(t)*r)+' '+(b[1]+Math.sin(t)*r);}
+  return (spot.lead?shapeSlopeLeader([b[0]+Math.cos(mid)*r,b[1]+Math.sin(mid)*r],spot.lead):'')+'<path class="shape-angle-arc" d="'+arc+'" fill="none" stroke="#101828" stroke-width="1"/>'+
+    shapeAnnItem(opts,key,'<g class="shape-angle-label">'+shapeAnnText(lx,ly+5,text,{size:SHAPE_NOTE_FONT,weight:700,halo:4})+'</g>',lx,ly,{from:[b[0],b[1]],vw:opts.vw});
+}
+/* Вершины дюймового чертежа: у скруглённого угла и внутри дуги угла нет. */
+function shapeAnnCornersSvg(r,DP,opts){
+  var geo=r.geometry||{},radii=geo.radiusMeta||{},ids=geo.pointEdgeIds||[],V=(geo.vertices||[]).length>=3?geo.vertices:null,
+      P=V?V.map(function(v){return [v.x,v.y];}):r.points,n=P.length,ccw=fabSignedArea(P)>=0?1:-1,corners=[];
+  P.forEach(function(p,i){
+    var prev=P[(i-1+n)%n],next=P[(i+1)%n];
+    if(V?radii['R:'+V[i].id]:ids[i]!=null&&ids[i]===ids[(i-1+n)%n])return;
+    var turn=shapeMetricAngleDelta((Math.atan2(next[1]-p[1],next[0]-p[0])-Math.atan2(p[1]-prev[1],p[0]-prev[0]))*180/Math.PI),deg=180-ccw*turn;
+    if(Math.abs(turn)<.5)return;
+    corners.push(['angle:'+(V?V[i].id:'p'+i),DP(prev),DP(p),DP(next),deg]);
   });
-  return out;
+  /* Ось Y листа смотрит вниз — обход на листе обратный. */
+  return shapeAnnAnglesSvg(opts,corners,-ccw,Object.keys(radii).length>0);
 }
 
 /* ---------- цепочки размеров по сторонам ----------
@@ -555,6 +583,13 @@ function shapeAnnExtent(r,S,side,DP){
   if(!pts.length)return null;
   if(shapeAnnSideAxis(side)==='x'){var xs=pts.map(function(p){return p[0];});return {min:Math.min.apply(null,xs),max:Math.max.apply(null,xs)};}
   var ys=pts.map(function(p){return p[1];});return {min:Math.min.apply(null,ys),max:Math.max.apply(null,ys)};
+}
+/* Отступ цепочки от стекла: за рядами размеров фурнитуры своей стороны (справа и
+   снизу число цепочки стоит перед линией) и за подписью ухода. */
+function shapeAnnChainOff(def,box,outs,near){
+  var n=shapeEdgeSides(def).mfg,rows=function(k,first){return n[k]?first+(n[k]-1)*SHAPE_MARK_ROW:0;},
+      past=function(dir){return Math.max.apply(null,[78*near].concat((outs||[]).map(function(o){return o.axis==='v'&&dir*(o.cx-(dir<0?box.left:box.right))>0?dir*((dir<0?o.box.x:o.box.x+o.box.w)-(dir<0?box.left:box.right))+(dir<0?10:34):0;})));};
+  return {L:Math.max(past(-1),rows('L',74)),R:Math.max(past(1),rows('R',94)),T:Math.max(66*near,rows('T',62)),B:Math.max(66*near,rows('B',78))};
 }
 function shapeAnnChains(r,S,DP,box,opts,F){
   var out='';
@@ -599,8 +634,9 @@ function shapeAnnChains(r,S,DP,box,opts,F){
   /* На печатном листе цепочки стоят ближе к детали: поле там одно, и пустые
      поля вокруг фигуры съедают её размер. На экране расстояния прежние. */
   var near=(opts&&opts.tight)?.5:1;
-  hChain('top',box.top-66*near);hChain('bottom',box.bottom+66*near);
-  vChain('left',box.left-78*near);vChain('right',box.right+78*near);
+  var off=shapeAnnChainOff(r.definition,box,F&&F.outs,near);
+  hChain('top',box.top-off.T);hChain('bottom',box.bottom+off.B);
+  vChain('left',box.left-off.L);vChain('right',box.right+off.R);
   return out;
 }
 
@@ -635,7 +671,7 @@ function shapeAnnCallouts(r,S,DP,opts,F){
           : Math.max.apply(null,sp.map(function(q){return q[ax];}));
     g.segments.forEach(function(sg,si){
       var k=shapeAnnSkewOf(sg.p1,sg.p2,vert);
-      if(!(k.off>1/64))return;
+      if(!(k.off>1/64)||shapeAnnOutOf(F&&F.outs,g.id,sg))return;
       /* Подпись садится на СЕРЕДИНУ своего участка и выносится наружу. У конца
          она наезжала на вершину и на соседние размеры — особенно на крутом
          скосе, где оба конца заняты. Середина принадлежит только этому участку,
@@ -652,6 +688,8 @@ function shapeAnnCallouts(r,S,DP,opts,F){
           x=ax===0?(ref+far[0])/2:far[0],
           y=ax===0?far[1]:(ref+far[1])/2,
           anchor='middle',step=ax===0?[sg0,0]:[0,sg0];
+      /* Подложка подписи не закрывает вершину: число — у конца, но мимо него. */
+      if(ax===0)y+=(far===d1?d2[1]>d1[1]:d1[1]>d2[1])?SHAPE_NOTE_FONT+4:-SHAPE_NOTE_FONT;
       /* A short horizontal skew is labelled beside its end.  Centering the
          white label on that end erased the first inches of the colored edge. */
       if(ax===1){
@@ -725,12 +763,12 @@ function shapeAnnotationLayer(result,F,active,opts){
   shapeAnnResetBoxes();shapeAnnSeedContour(disp);
   var ann='';
   if(smart){
-    ann+=shapeAnnRefLines(result,S,DP);
+    ann+=shapeAnnRefLines(result,S,DP,F.outs);
     ann+=shapeAnnChains(result,S,DP,box,opts,F);
     ann+=shapeAnnCallouts(result,S,DP,opts,F);
   }
   ann+=shapeAnnWitness(result,S,DP);
-  ann+=shapeAnnRightAngles(result,DP);
+  ann+=shapeAnnCornersSvg(result,DP,opts);
   ann+=shapeAnnOverhead(result,F,box.left,box.right);
   /* Рёбер немного — рисуем цветной контур по рёбрам (как в Designer);
      у круга/многоугольника рёбер много, там цветная россыпь читается хуже. */
