@@ -110,8 +110,14 @@ var TAU=Math.PI*2;
   var out=[],lk=SK.lockedPts(s);s.P.forEach(function(p,i){if((i===0&&!fixed)||lk[p.id])return;if(fixed&&p.id===fixed)return;out.push([p,'x'],[p,'y']);});
   s.E.forEach(function(e){if(e.t==='arc'&&!e.lock)out.push([e,'h']);});return out;
  }
+ /* what a size stands on; the rest of the row is zero. A smooth spline end looks at its neighbour */
+ function holds(s,d){
+  var o={},all=false;[d.e,d.f].forEach(function(id){var e=id&&SK.side(s,id);if(!e)return;if(e.sa||e.sb)all=true;[e.id,e.a,e.b].concat(e.via||[]).forEach(function(i){o[i]=1;});});
+  if(d.p)o[d.p]=1;if(d.q)o[d.q]=1;return all?null:o;
+ }
  function jac(s,D,X){
-  return D.map(function(d){return X.map(function(v){
+  return D.map(function(d){var on=holds(s,d);return X.map(function(v){
+   if(on&&!on[v[0].id])return 0;
    var o=v[0][v[1]],h=1e-5;v[0][v[1]]=o+h;var a=residual(s,d,d.v);v[0][v[1]]=o-h;var b=residual(s,d,d.v);v[0][v[1]]=o;return (a-b)/(2*h);
   });});
  }
@@ -119,9 +125,9 @@ var TAU=Math.PI*2;
  /* Levenberg–Marquardt; minimum-norm step, so what is free moves the least */
  SK.lm=function(s,D,X,maxIt){
   var n=X.length;if(!n||!D.length)return Math.sqrt(norm2(D.map(function(d){return residual(s,d,d.v);})));
-  var lam=1e-6,f=D.map(function(d){return residual(s,d,d.v);}),c=norm2(f);
+  var J=null,lam=1e-6,f=D.map(function(d){return residual(s,d,d.v);}),c=norm2(f);
   for(var it=0;it<(maxIt||80)&&c>1e-22;it++){
-   var J=jac(s,D,X),m=D.length,A=[],i,j,k,r,q;
+   if(!J)J=jac(s,D,X);var m=D.length,A=[],i,j,k,r,q;
    /* (J Jt + lam I) y = -f ; dx = Jt y */
    for(r=0;r<m;r++){A.push([]);for(q=0;q<m;q++){var t=0;for(k=0;k<n;k++)t+=J[r][k]*J[q][k];A[r].push(t+(r===q?lam:0));}A[r].push(-f[r]);}
    for(i=0;i<m;i++){var mx=i;for(r=i+1;r<m;r++)if(Math.abs(A[r][i])>Math.abs(A[mx][i]))mx=r;var tmp=A[i];A[i]=A[mx];A[mx]=tmp;if(Math.abs(A[i][i])<1e-18)continue;
@@ -129,7 +135,7 @@ var TAU=Math.PI*2;
    var y=A.map(function(row,i){return Math.abs(row[i])<1e-18?0:row[m]/row[i];}),dx=X.map(function(_,k){var t=0;for(var r=0;r<m;r++)t+=J[r][k]*y[r];return t;});
    var sv=X.map(function(v){return v[0][v[1]];});X.forEach(function(v,k){v[0][v[1]]+=dx[k];});
    var f2=D.map(function(d){return residual(s,d,d.v);}),c2=norm2(f2);
-   if(c2<c){f=f2;c=c2;lam=Math.max(lam/8,1e-12);}else{X.forEach(function(v,k){v[0][v[1]]=sv[k];});lam*=10;if(lam>1e8)break;}
+   if(c2<c){f=f2;c=c2;J=null;lam=Math.max(lam/8,1e-12);}else{X.forEach(function(v,k){v[0][v[1]]=sv[k];});lam*=10;if(lam>1e8)break;}
   }
   return Math.sqrt(c);
  };

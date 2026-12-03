@@ -5,7 +5,7 @@
    IN : чертёж ShapeSketch (shape/sketch-engine), нормализация источника
         (shape/schema), раскладка дуги (shape/dxf-import)
    OUT: shapeIsSketch, shapeSourceName, shapeNormalizeSketch, shapeSketchPreview,
-        shapeSketchRect, shapeSketchEdgeMap, shapeSketchMoveEdges
+        shapeSketchEdgeMap, shapeSketchMoveEdges
 
    Контур фигуры из чертежа хранится так же, как у DXF: точный, дуга — одна
    кромка (source.preview). Сам чертёж — source.sketch, keys — какой линии
@@ -39,13 +39,6 @@ function shapeNormalizeSketch(raw){
   return out.P.length>=3&&out.E.length>=2?out:null;
 }
 
-/* Прямоугольник W × H — начало нового чертежа. */
-function shapeSketchRect(w,h){
-  var s=ShapeSketch.empty();if(!(w>0&&h>0))return s;
-  var p=[[0,0],[w,0],[w,h],[0,h]].map(function(q){return ShapeSketch.addPt(s,q[0],q[1]).id;}),e=[0,1,2,3].map(function(i){return ShapeSketch.addSide(s,p[i],p[(i+1)%4]).id;});
-  [['out',0,0,'h'],['out',1,0,'v'],['out',2,0,'h'],['out',3,0,'v'],['len',0,w],['len',1,h]].forEach(function(d){var k={k:d[0],e:e[d[1]]};if(d[3])k.ax=d[3];ShapeSketch.set(s,k,d[2]);});
-  return s;
-}
 /* Точки куска стороны: дуга — по стрелке прогиба раскладки DXF, сплайн —
    шагом около 1/4″. */
 function shapeSketchPiecePoints(s,o){
