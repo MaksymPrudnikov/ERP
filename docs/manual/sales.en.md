@@ -171,6 +171,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. The small
   button next to the length: along the line or straight (horizontal, vertical).
 - **The size of a side with a small out is straight, point to point.** An angle is on the drawing only if you put it there.
+- Plumb and level are dashed lines outside the glass, the out is at the end of the slope, at the corner, as on the shop drawing. The
+  arrow next to it is there only while the slope is not visible (without **Slopes ×20**). Any number can be dragged; a click edits it.
 - At the bottom — **Fully defined** or how many sizes are missing, overall size, area, perimeter. **Slopes ×20** makes small outs
   visible. With sizes missing it still saves: the outline is taken as drawn. It does not save when the outline is open or crosses
   itself, has a loose piece, or a corner does not fit — the bottom line says which.
