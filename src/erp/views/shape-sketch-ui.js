@@ -127,10 +127,12 @@ function shapeSketchMount(root,opts){
  function sideName(o){if(o.e.t==='arc')return 'Arc';if(o.e.t==='spl')return 'Spline';if(o.li<0)return 'Line';var a=pt(o.from),b=pt(o.to),dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,x=dy/l,y=-dx/l;return x>.94?'Right':x<-.94?'Left':y>.94?'Top':y<-.94?'Bottom':'Slope';}
  /* the gap of an out on the screen: the dashed line through the outer end, the number at the other one */
  function outGap(e,q,nx,ny){
-  var a=sp(e.a),b=sp(e.b),h=q.ax==='h',c=h?1:0,sd=(h?ny:nx)<0?-1:1,outer=sd*(b[c]-a[c])>0?b:a,far=outer===a?b:a,gap=Math.abs(far[c]-outer[c]),num=SK.num(Math.abs(q.v),true),text=gap>=4?num:outText(q.v,q.ax);
+  var a=sp(e.a),b=sp(e.b),h=q.ax==='h',c=h?1:0,sd=(h?ny:nx)<0?-1:1,outer=sd*(b[c]-a[c])>0?b:a,far=outer===a?b:a,gap=Math.abs(far[c]-outer[c]),num=outNum(q.v,q.drv),text=gap>=4?num:outText(q.v,q.ax,q.drv);
   return {ref:outer[c],near:outer,far:far,side:sd,gap:gap,text:text,fits:gap>=(h?30:(text.length+(q.drv?0:2))*8.6+14)};
  }
- function outText(v,ax){if(Math.abs(v)<1/64)return ax==='h'?'level':'plumb';return SK.num(Math.abs(v),true)+(ax==='h'?(v>0?' ↑':' ↓'):(v>0?' →':' ←'));}
+ /* an out as it was set; one that is not — in sixteenths */
+ function outNum(v,set){v=Math.abs(v);var t=SK.num(v,set);return t==='0'?SK.num(v,true):t;}
+ function outText(v,ax,set){if(Math.abs(v)<1/64)return ax==='h'?'level':'plumb';return outNum(v,set)+(ax==='h'?(v>0?' ↑':' ↓'):(v>0?' →':' ←'));}
  /* Out is read the way the side was drawn: where its tip goes */
  function outVal(e){var ax=SK.axis(S,e),v=SK.measure(S,{k:'out',e:e.id,ax:ax});return {ax:ax,v:v,drv:S.D.some(function(d){return d.k==='out'&&d.e===e.id;})};}
  /* what the size of a side measures: along the line, or straight up / across */
@@ -169,7 +171,7 @@ function shapeSketchMount(root,opts){
  function setCorner(c,v){var m=SK.measure(S,c.key),same=Math.abs(m-c.v)<1e-6;return apply(c.key,same?v:360-v);}
  /* ---- set a size with conflict question ---- */
  function nameDim(d){var n=function(id){var i=numOf(id);return i?'Side '+i:'';};
-  if(d.k==='len')return n(d.e)+' · length '+SK.frac(d.v);if(d.k==='run')return n(d.e)+(d.ax==='v'?' · height ':' · width ')+SK.frac(d.v);if(d.k==='inc')return n(d.e)+' · slope '+incOf(side(d.e)).toFixed(2)+'°';if(d.k==='ov')return n(d.f)+' · to its top '+SK.frac(Math.abs(d.v));if(d.hid&&(d.k==='dx'||d.k==='dy'))return d.k==='dy'?'Two ends level':'Two ends plumb';if(d.k==='out')return n(d.e)+' · out '+outText(SK.measure(S,d),d.ax);if(d.k==='ang')return n(d.e)+' / '+n(d.f)+' · angle '+Math.min(d.v,360-d.v).toFixed(2)+'°';
+  if(d.k==='len')return n(d.e)+' · length '+SK.frac(d.v);if(d.k==='run')return n(d.e)+(d.ax==='v'?' · height ':' · width ')+SK.frac(d.v);if(d.k==='inc')return n(d.e)+' · slope '+incOf(side(d.e)).toFixed(2)+'°';if(d.k==='ov')return n(d.f)+' · to its top '+SK.frac(Math.abs(d.v));if(d.hid&&(d.k==='dx'||d.k==='dy'))return d.k==='dy'?'Two ends level':'Two ends plumb';if(d.k==='out')return n(d.e)+' · out '+outText(SK.measure(S,d),d.ax,true);if(d.k==='ang')return n(d.e)+' / '+n(d.f)+' · angle '+Math.min(d.v,360-d.v).toFixed(2)+'°';
   if(d.k==='rise')return n(d.e)+' · rise '+SK.frac(d.v);if(d.k==='rad')return n(d.e)+' · radius '+SK.frac(d.v);if(d.k==='par')return n(d.e)+' ∥ '+n(d.f).toLowerCase();if(d.k==='on')return n(d.e)+' · point on it';if(d.k==='pl'||d.k==='pm')return n(d.e)+' · offset '+SK.frac(Math.abs(d.v));return 'Size '+SK.frac(Math.abs(d.v));}
  function ask(title,list,yes,no,ref){
   var ord=rows().map(function(o){return o.e.id;}),seen={};list=list.filter(function(d){if(!d.g)return true;if(seen[d.g])return false;return seen[d.g]=1;});
@@ -262,7 +264,7 @@ function shapeSketchMount(root,opts){
    if(e.t==='spl')h+='<td class="mut">('+SK.frac(curveLen(e))+')</td><td class="mut" colspan="2">'+((e.via||[]).length+(e.a===e.b?1:2))+' points</td>';
    else{var vp=hasOffset(e)&&o.li>=0?{k:'dist',p:o.from,q:o.to}:null,lk0=lenKey(e),lkd=lk?'':kindOf(lk0),t=vp?SK.frac(SK.measure(S,vp)):numT(lk0);h+=vp?'<td class="mut" style="padding-left:12px">('+t+')</td>':cell(i,'len',wrapT(t,lkd),lkd,lk).replace(/^<td>(.*)<\/td>$/,function(z,q){var ml=modes(e);return ml.length>1&&(e.m||ml.length>2||Math.abs(SK.measure(S,{k:'len',e:e.id})-SK.measure(S,{k:'run',e:e.id,ax:ml[1]}))>1/64)?'<td class="md">'+q+'<button class="mb" tabindex="-1" data-m="'+e.id+'" title="'+MN[e.m||'']+'">'+MD[e.m||'']+'</button></td>':z;}).replace(/<\/td>$/,cut&&!vp?'<small title="'+esc(cut.join(' + '))+'">'+(cut.length>1?cut.length+' pieces':'cut to '+cut[0])+'</small></td>':'</td>').replace(/^<td>/,'<td class="td2">');
     if(e.t==='arc'){var kr={k:'rise',e:e.id},kR={k:'rad',e:e.id},k1=lk?'':kindOf(kr),k2=lk?'':kindOf(kR);h+=cell(i,'rise',wrapT('rise '+numT(kr),k1),k1,lk)+cell(i,'rad',wrapT('R '+numT(kR),k2),k2,lk);}
-    else{var q=outVal(e),sl=slanted(e),ko=lk?'':kindOf(sl?{k:'inc',e:e.id}:{k:'out',e:e.id,ax:q.ax}),ot=sl?incOf(e).toFixed(2)+'°':outText(q.v,q.ax)+(Math.abs(q.v)<1/64?'':' '+endOf(e,q.ax)),oc=cell(i,'out',wrapT(ot,ko),ko,lk),ka=c?(c.drv?'':kindOf(c.key)):'';if(!lk&&!sl&&q.drv&&Math.abs(q.v)>=1/64)oc=oc.replace('<td>','<td class="md">').replace('</td>','<button class="mb" tabindex="-1" data-flip="'+e.id+'" title="Other way">⇄</button></td>');h+=oc+(c?cell(i,'ang',wrapT(c.v.toFixed(2)+'°',ka),ka):'<td></td>');}}
+    else{var q=outVal(e),sl=slanted(e),ko=lk?'':kindOf(sl?{k:'inc',e:e.id}:{k:'out',e:e.id,ax:q.ax}),ot=sl?incOf(e).toFixed(2)+'°':outText(q.v,q.ax,q.drv)+(Math.abs(q.v)<1/64?'':' '+endOf(e,q.ax)),oc=cell(i,'out',wrapT(ot,ko),ko,lk),ka=c?(c.drv?'':kindOf(c.key)):'';if(!lk&&!sl&&q.drv&&Math.abs(q.v)>=1/64)oc=oc.replace('<td>','<td class="md">').replace('</td>','<button class="mb" tabindex="-1" data-flip="'+e.id+'" title="Other way">⇄</button></td>');h+=oc+(c?cell(i,'ang',wrapT(c.v.toFixed(2)+'°',ka),ka):'<td></td>');}}
    h+='<td style="white-space:nowrap"><button class="ic '+(lk?'on':'')+'" data-lock="'+e.id+'" title="'+(lk?'Unlock':'Lock')+'">'+svgI(lk?'lock':'open')+'</button><button class="ic x" data-x="'+e.id+'" title="Delete">'+svgI('x')+'</button></td></tr>';});
   shapeSketchPatch($('tbl'),R.length?h:'<tr><td class="mut" style="border:0">No sides yet</td></tr>');$('all').hidden=!R.length;
 
@@ -527,7 +529,7 @@ function shapeSketchMount(root,opts){
  }
  function status(){
   var g=SK.graph(S),L=g.loop,st=SK.state(S),f=L&&SK.facts(S),h='',n=S.E.filter(function(e){return !e.c;}).length;
-  if(!S.E.length)h='<span>Click anywhere to start</span>';
+  if(!S.E.length)h=draw?'':'<span>Click anywhere to start</span>';
   else if(!L)h=(g.branch?'<span class="wn">● Extra lines inside · Trim':!g.ends.length?'<span class="bd">● The outline crosses itself':'<span class="wn">● Not closed · '+(g.ends.length===2&&n>1?'gap '+SK.frac(Math.hypot(pt(g.ends[0]).x-pt(g.ends[1]).x,pt(g.ends[0]).y-pt(g.ends[1]).y)):g.ends.length===1?'1 free end':g.ends.length+' free ends'))+'</span><span>'+n+(n===1?' side':' sides')+'</span>';
   else if(f.bad.length)h='<span class="bd">● Corner does not fit</span>';
   else if(f.cross)h='<span class="bd">● The outline crosses itself</span>';
