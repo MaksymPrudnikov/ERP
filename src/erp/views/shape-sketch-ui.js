@@ -104,7 +104,9 @@ function shapeSketchMount(root,opts){
  function scr(P){return P.map(function(q){return [X(q[0]),Y(q[1])];});}
  function pathD(P){return 'M'+P.map(function(q){return q[0].toFixed(2)+' '+q[1].toFixed(2);}).join('L');}
  function world(m){return {x:(m[0]-view.x)/view.s,y:(view.y-m[1])/view.s};}
- function nice(v){var st=[1/16,1/8,1/4,1/2,1].filter(function(k){return k*view.s>=5;})[0]||1;return Math.round(v/st)*st;}
+ /* on the move everything goes exactly with the mouse; a sixteenth is taken when the button says so */
+ var smooth=false;
+ function nice(v){return smooth?v:Math.round(v*16)/16;}
  var cvSize=null;
  function area(){return cvSize||(cvSize=$('cv').getBoundingClientRect());}
  function fit(){var r=area();buildDisp();var pts=Object.keys(disp).map(function(k){return disp[k];});S.E.forEach(function(e){if(e.t!=='line')SK.sidePts(DS,e,e.a,24).forEach(function(p){pts.push(p);});});
@@ -572,7 +574,7 @@ function shapeSketchMount(root,opts){
   var h=hitPt(m,11,draw&&draw.fromId?[draw.fromId]:null);if(h){var p=pt(h.p);out.x=p.x;out.y=p.y;out.pid=h.p;return out;}
   var lev=null;if(from){var dx=w.x-from.x,dy=w.y-from.y,a=Math.abs(Math.atan2(dy,dx)*180/Math.PI),pu=draw&&draw.kind==='line'?parDir(dx,dy):null;
    if(pu){var pl=(dx*pu.x+dy*pu.y);pl=(pl<0?-1:1)*Math.max(1/16,nice(Math.abs(pl)));out.x=from.x+pu.x*pl;out.y=from.y+pu.y*pl;out.snap='p';out.par=pu.id;}
-   else if(a<4||a>176){out.y=from.y;out.x=from.x+(dx<0?-1:1)*nice(Math.abs(dx));out.snap='h';}else if(Math.abs(a-90)<4){out.x=from.x;out.y=from.y+(dy<0?-1:1)*nice(Math.abs(dy));out.snap='v';}}
+   else if((a<4||a>176)&&Math.abs(dy)*view.s<14){out.y=from.y;out.x=from.x+(dx<0?-1:1)*nice(Math.abs(dx));out.snap='h';}else if(Math.abs(a-90)<4&&Math.abs(dx)*view.s<14){out.x=from.x;out.y=from.y+(dy<0?-1:1)*nice(Math.abs(dy));out.snap='v';}}
   var sk=draw&&draw.onE?[draw.onE.e]:[],hs=hitSide(m,10,sk);
   if(hs){var e=side(hs.e),ge=SK.geo(S,e).at(hs.t);out.onE=hs.e;out.x=ge[0];out.y=ge[1];
    if(out.snap&&from){/* keep level / plumb: go to the crossing */var T={P:[{id:'a',x:from.x,y:from.y},out.snap==='p'?{id:'b',x:from.x+(out.x-from.x)*1e4,y:from.y+(out.y-from.y)*1e4}:{id:'b',x:out.snap==='h'?w.x+(w.x<from.x?-9:9):from.x,y:out.snap==='v'?w.y+(w.y<from.y?-9:9):from.y}].concat(S.P),E:S.E,D:[],V:{}},c=SK.cross(T,{t:'line',a:'a',b:'b'},e).sort(function(p,q){return Math.hypot(p.x-w.x,p.y-w.y)-Math.hypot(q.x-w.x,q.y-w.y);})[0];if(c){out.x=c.x;out.y=c.y;}else out.snap=null;}
@@ -659,7 +661,7 @@ function shapeSketchMount(root,opts){
  }
  function between(a,b){return S.E.some(function(e){return e.t==='line'&&((e.a===a&&e.b===b)||(e.a===b&&e.b===a));});}
  function placeLine(){
-  if(!draw)return;if(pop&&badField(pop))return;calc();if(!draw.cur)return;if(!isNaN(draw.r.len)&&!isNaN(draw.r.out)&&!draw.r.m&&Math.abs(draw.r.out)>=Math.abs(draw.r.len)-1e-9)return complain($('q-out'),'Out is longer than the side');var r=draw.r,c=draw.cur,typed=!isNaN(r.len)||!isNaN(r.out)||!isNaN(r.ang),to=!typed&&draw.pid||null,endE=!typed&&!to&&draw.endE||null;
+  if(!draw)return;if(pop&&badField(pop))return;if(draw.mouse&&mouse)draw.mouse=snap(basePt(),mouse,draw.shift);calc();if(!draw.cur)return;if(!isNaN(draw.r.len)&&!isNaN(draw.r.out)&&!draw.r.m&&Math.abs(draw.r.out)>=Math.abs(draw.r.len)-1e-9)return complain($('q-out'),'Out is longer than the side');var r=draw.r,c=draw.cur,typed=!isNaN(r.len)||!isNaN(r.out)||!isNaN(r.ang),to=!typed&&draw.pid||null,endE=!typed&&!to&&draw.endE||null;
   var a=startPt();if(Math.hypot(c.x-a.x,c.y-a.y)<1e-6)return;
   if(to&&to===draw.fromId)return;if(to&&draw.fromId&&between(to,draw.fromId))return toast('Already a line here');
   push();var chain=(draw.chain||[]).concat([draw.fromId||'']),raw={len:$('q-len')&&$('q-len').value,out:$('q-out')&&$('q-out').value};var f=makeStart();if(!to)to=SK.addPt(S,c.x,c.y).id;
@@ -696,7 +698,7 @@ function shapeSketchMount(root,opts){
   setTimeout(function(){if($('q-off'))$('q-off').focus();},0);moveOffset(m);posPop(m);render();
  }
  function moveOffset(m){var w=world(m),pr=SK.project(S,side(draw.e),w.x,w.y);if(Math.abs(pr.d)*view.s>3){draw.sign=pr.d<0?-1:1;draw.d=nice(Math.abs(pr.d));}prevOffset();}
- function offVal(){var v=val('q-off');return (isNaN(v)?draw.d:Math.abs(v))*draw.sign;}
+ function offVal(){var v=val('q-off');return (isNaN(v)?nice(draw.d):Math.abs(v))*draw.sign;}
  function offSign(T){/* whole outline: + is inside */var L=SK.loop(T);if(!L)return 0;var o=L.filter(function(x){return x.e.id===draw.e;})[0];return o?(o.t1>o.t0?1:-1):0;}
  function runOffset(T,d){if(draw.all){var s=offSign(T);return s?SK.offsetAll(T,d*s):null;}var f=SK.offset(T,draw.e,d);return f?[f]:null;}
  function prevOffset(){var d=offVal();draw.prev=null;if($('q-off'))$('q-off').placeholder=SK.frac(Math.abs(draw.d));if(Math.abs(d)<1e-4)return;var T=SK.clone(S),f=runOffset(T,d);if(f)draw.prev=f.map(function(e){return SK.sidePts(T,e,e.a,40);});}
@@ -803,7 +805,7 @@ function shapeSketchMount(root,opts){
   if(ev.button===1||ev.button===2||ev.altKey||space){drag={pan:m,x:view.x,y:view.y,rc:ev.button===2,ev:m};svg.setPointerCapture(ev.pointerId);return;}
   if(draw){ev.preventDefault();
    if(draw.kind==='line'&&draw.parPick){var hp=hitSide(m,10);if(!hp||side(hp.e).t!=='line')return toast('Click a straight line');draw.parPick=false;draw.parTo=hp.e;if($('q-ang'))$('q-ang').value='';if($('q-out'))$('q-out').value='';draw.mouse=snap(basePt(),m,false);calc();render();return;}
-   if(draw.kind==='line'){draw.mouse=snap(basePt(),m,ev.shiftKey);calc();placeLine();return;}
+   if(draw.kind==='line'){draw.shift=ev.shiftKey;draw.mouse=snap(basePt(),m,ev.shiftKey);placeLine();return;}
    if(draw.kind==='spl')return clickSpline(m,ev.shiftKey);
    if(draw.kind==='off'){moveOffset(m);placeOffset();return;}
    if(draw.kind==='arc'){if(!draw.end){var w0=snap(startPt(),m,ev.shiftKey);draw.end={x:w0.x,y:w0.y,onE:w0.onE};if(w0.pid)draw.endId=w0.pid;smallPop('<div class="r"><span>Rise</span><input data-sk="q-rise" autocomplete="off"></div><div class="r"><span>Radius</span><input data-sk="q-rad" autocomplete="off"></div>',function(){arcCalc();paintOv();},placeArc);draw.mw=world(m);arcCalc();posPop(m);paint();}else{draw.mw=world(m);placeArc();}return;}
@@ -834,7 +836,7 @@ function shapeSketchMount(root,opts){
  /* one move per frame, however often the mouse reports */
  var moveEv=null,frame=0;
  function nextFrame(){if(!frame)frame=requestAnimationFrame(function(){frame=0;if(!root.isConnected)return;if(viewNew){viewNew=false;paint();}moveNow();});}
- function moveNow(){var ev=moveEv;moveEv=null;if(ev)move(ev);}
+ function moveNow(){var ev=moveEv;moveEv=null;if(!ev)return;smooth=true;try{move(ev);}finally{smooth=false;}}
  svg.addEventListener('pointermove',function(ev){moveEv=ev;nextFrame();});
  function move(ev){
   var m=pos(ev);mouse=m;var xy=$('xy');if(xy&&S.P.length){var w0=world(m),o=S.P[0];xy.textContent='X '+SK.frac(w0.x-o.x)+'  Y '+SK.frac(w0.y-o.y);}
@@ -852,7 +854,7 @@ function shapeSketchMount(root,opts){
    drag.target=best&&best.t;if(best){ddx=best.dx;ddy=best.dy;}
    var k2={};ids.forEach(function(i){k2[i]=[drag.ids[i][0]+ddx,drag.ids[i][1]+ddy];});SK.drag(S,k2);paint();table();status();return;}
   if(draw){
-   if(draw.kind==='line'){draw.mouse=snap(basePt(),m,ev.shiftKey);calc();posPop(m);return paintOv();}
+   if(draw.kind==='line'){draw.shift=ev.shiftKey;draw.mouse=snap(basePt(),m,ev.shiftKey);calc();posPop(m);return paintOv();}
    if(draw.kind==='spl'){var sq=splinePt(m,ev.shiftKey);draw.cur=sq.id?{x:pt(sq.id).x,y:pt(sq.id).y}:sq;draw.mag=sq.id?{p:sq.id}:sq.e?{e:sq.e}:null;return paintOv();}
    if(draw.kind==='off'){moveOffset(m);posPop(m);return paintOv();}
    if(draw.kind==='arc'){if(draw.end){draw.mw=world(m);arcCalc();posPop(m);}else{var q=snap(startPt(),m,ev.shiftKey);draw.cur={x:q.x,y:q.y};draw.mag=q.pid?{p:q.pid}:q.onE?{e:q.onE}:null;}return paintOv();}
@@ -864,7 +866,7 @@ function shapeSketchMount(root,opts){
  var S0;
  function tableSel(){root.querySelectorAll('[data-sk="tbl"] tr[data-e]').forEach(function(r){r.classList.toggle('sel',!!sel[r.dataset.e]);});}
  svg.addEventListener('pointerup',function(ev){
-  moveNow();
+  moveNow();if(drag&&drag.moved&&(drag.p||drag.s))move(ev);
   var d=drag;drag=null;
   if(box){box=null;return render();}
   if(d&&!d.moved&&(d.p||d.s))return paintOv();

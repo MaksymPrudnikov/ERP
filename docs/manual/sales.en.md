@@ -166,7 +166,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   **Chamfer** C, **Mirror** M, **Size** D (any size between points and lines), **Lock** K, **Undo / Redo** Ctrl Z / Ctrl Y,
   **Fit** Z. All keys — the **Keys** button or «?». Right click on a line, a point or a number — a menu. A notch is Rectangle (or
   Offset) and Trim. Sizes of a line, a rectangle, an arc and an Offset are typed at once: the small window follows the pencil, Tab is
-  the next field, Enter puts it. When all sides are deleted the tool is **Line** again and a click starts a new figure.
+  the next field, Enter puts it. A line follows the mouse without steps, a click puts it on 1/16″. When all sides are deleted the tool is **Line** again and a click starts a new figure.
 - **The table of sides.** Length; **Out / slope** — «1/4 →» (the arrow — which way, top/bottom/left/right — at which end), plumb and
   level — straight; **⇄** — the other way; an angle «2.5°» works instead of an out. Angle — with the previous side. A black number is
   set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. Enter and Tab go to the next cell. The small

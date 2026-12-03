@@ -98,6 +98,17 @@ module.exports=async function({page,eq}){
   await p.keyboard.press('Escape');await run(()=>shapeSketchClose());return r;
  })(),[true,true,true,[0,true],'q-h','q-w','q-h']);
 
+ eq('линия и точка идут за мышью пиксель в пиксель (владелец: «выглядело рваной»); щелчок ставит на 1/16″',await (async()=>{
+  await run(()=>{skOpen();});const b=await (await p.$("[data-sk='cv']")).boundingBox(),r=[];
+  await p.mouse.click(b.x+300,b.y+600,{delay:90});await p.waitForTimeout(90);
+  const tip=()=>run(()=>{const c=[...document.querySelectorAll('[data-sk="ov"] circle')].pop();return c?[+c.getAttribute('cx'),+c.getAttribute('cy')]:[0,0];}),node=()=>run(()=>{const a=shapeSketchWin.app;return a.at(a.sketch().P[1].id);});
+  const walk=async(x,y,at)=>{let far=0,hop=0,was=null;for(let i=0;i<14;i++){await p.mouse.move(b.x+x+i,b.y+y-i*.5);await p.waitForTimeout(40);const q=await at();far=Math.max(far,Math.hypot(q[0]-x-i,q[1]-y+i*.5));if(was)hop=Math.max(hop,Math.hypot(q[0]-was[0],q[1]-was[1]));was=q;}return far<1&&hop<2;};
+  r.push(await walk(600,300,tip));await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);
+  const on16=()=>run(()=>shapeSketchWin.app.sketch().P.every(q=>Math.abs(q.x*16-Math.round(q.x*16))<1e-9&&Math.abs(q.y*16-Math.round(q.y*16))<1e-9));r.push(await on16());
+  await p.keyboard.press('Escape');await p.keyboard.press('v');const q=await node();await p.mouse.move(b.x+q[0],b.y+q[1]);await p.mouse.down();await p.mouse.move(b.x+q[0]+20,b.y+q[1]+9);await p.waitForTimeout(60);
+  r.push(await walk(q[0]+20,q[1]+9,node));await p.mouse.up();await p.waitForTimeout(90);r.push(await on16());await run(()=>shapeSketchClose());return r;
+ })(),[true,true,true,true]);
+
  /* Владелец, 03.12.2026: «чтобы вообще не было ни одной задержки». Считаем лишнюю работу, а не миллисекунды. */
  eq('без лишней работы: щелчок по стороне — один базис размеров, «отпустил» ничего не считает; цифра в окошке чертёж не трогает; кнопки без плавных переходов',await (async()=>{
   await run(()=>{skOpen();shapeSketchWin.app.set(SKEX.notch());window.skN={b:0,s:0};['basis','state'].forEach(k=>{const f=ShapeSketch[k];ShapeSketch[k]=function(){skN[k[0]]++;return f.apply(this,arguments);};});});
