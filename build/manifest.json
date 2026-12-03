@@ -46,6 +46,8 @@
   "src/modules/shape/validate.js",
   "src/modules/shape/geometry.js",
   "src/modules/shape/metric.js",
+  "src/modules/shape/slope.js",
+    "src/modules/shape/slope-outs.js",
   "src/modules/shape/cutting.js",
   "src/modules/shape/annotate.js",
   "src/modules/shape/drawing.js",

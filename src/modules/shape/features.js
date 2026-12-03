@@ -204,6 +204,9 @@ function shapeNormalizeMuntinPositions(raw){
     var t=dim(raw[k]);if(t)out[k]=t;
   });
   if(raw.edgeMode==='axis')out.edgeMode='axis';
+  /* Prairie (владелец, 03.12.2026) — рамка 2 × 2 на fromEdge от края стекла до
+     середины бара: места осей считаются по размеру, а не хранятся. */
+  var edge=dim(raw.fromEdge);if(edge&&fabParseDimStrict(edge).v>0){out.fromEdge=edge;out.verticalBars=out.horizontalBars=2;delete out.vertical;delete out.horizontal;}
   return out;
 }
 function shapeNormalizeAllowanceEdges(raw){

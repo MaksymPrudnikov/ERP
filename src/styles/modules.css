@@ -363,6 +363,12 @@ svg.shape-mini.mirrored path{stroke:var(--warning);fill:color-mix(in srgb,var(--
 .shape-layout-item.active,.shape-layout-item.dragging{filter:drop-shadow(0 0 2px #1570ef) drop-shadow(0 0 1px #1570ef)}
 .shape-layout-leader{pointer-events:none}
 .shape-dim-ghost circle{fill:var(--surface);stroke:var(--text-3);stroke-width:1.2;stroke-dasharray:2.5 2.5}
+/* Кружок ∠ у вершины виден, пока мышь на чертеже; при установке метки не мешает. */
+.shape-angle-spot{opacity:0;transition:opacity .12s}
+svg:hover>.shape-angle-spot,svg:hover .shape-metric-layer>.shape-angle-spot{opacity:.75}
+.shape-drawn-production-interactive.placing .shape-angle-spot{display:none}
+/* Ставят метку — клик по выносной линии размера тоже ставит. */
+.shape-drawn-production-interactive.placing [data-layout-key]{pointer-events:none}
 .shape-dim-ghost text{fill:var(--text-2);font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace}
 .shape-dim-menu>rect{fill:var(--inverse)!important;stroke:none!important;opacity:1}
 .shape-dim-btn{cursor:pointer}
@@ -839,15 +845,15 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
    списки занимают строку целиком, счётчики и итоги встают парами. */
 .shape-muntin-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:9px}
 .shape-muntin-row>.pick{flex:1 1 100%;min-width:0}
-.shape-muntin-row>.num{flex:1 1 96px;min-width:82px}
-.shape-muntin-row>.out{flex:1 1 76px;min-width:64px}
+.shape-muntin-row>.num{flex:1 1 64px;min-width:60px}
+.shape-muntin-row>.out{flex:0 1 52px;min-width:44px}.shape-muntin-row>.out.price{flex:1 0 72px}
 /* Подпись в одну строку и значение той же высоты, что поле ввода: иначе
    ячейка становится выше соседних и вся строка идёт лесенкой. */
 .shape-muntin-row>.shape-muntin-field{margin:0}
 .shape-muntin-row>.shape-muntin-field>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shape-muntin-row>.out>b{display:flex;align-items:center;height:23px;padding:0;font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text)}
 .shape-muntin-row>.out.price>b{color:var(--accent)}
-.shape-muntin-row select,.shape-muntin-row input{width:100%}
+.shape-muntin-row select,.shape-muntin-row input{width:100%;height:24px;box-sizing:border-box}
 /* Оси и раскрой — рядом со строкой, а не под ней столбиком. */
 .shape-muntin-tune{display:flex;flex-wrap:wrap;align-items:flex-start;gap:2px 18px}
 .shape-muntin-tune .shape-muntin-axis{margin-top:8px}

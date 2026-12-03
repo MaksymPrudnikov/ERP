@@ -64,9 +64,8 @@ module.exports=async function({page,eq}){
   {angles:0,layer:false,hatch:false,dims:4,bigDims:4,size:'Finished 40 7/16″ × 92 1/2″',route:'40 7/16″ × 92 1/2″',same:true}],mm:true,back:true});
 
  /* Фигура: свой контур меньшего стекла остаётся, но в дюймах — без заливки
-    и подписей прямых углов (уголок, как у обычного чертежа), углы фигуры
-    остаются; кегль размеров 18. Metric detail — как был. */
- eq('пункт 1: меньшее стекло фигуры в дюймах — без «(90.00°)», заливки и значка стекла, прямой угол — уголок, острые углы подписаны, размер кеглем 18; в Metric detail — как был',await t.p.evaluate(()=>{
+    и углов (углы в дюймах ставит сам владелец, 03.12.2026); кегль размеров 18. Metric detail — как был. */
+ eq('пункт 1: меньшее стекло фигуры в дюймах — без углов, заливки и значка стекла, размер кеглем 18; в Metric detail — как был',await t.p.evaluate(()=>{
   oqReset();const id=oqOrder(oqCustomer());salesOrderEdit(id);const sh=salesLineGeometryShape(soDraft.lines[0]);
   sh.type='triangle';sh.w='25 1/8';sh.h='33 1/4';sh.params=Object.assign({},sh.params,{topOffset:'0'});Object.assign(sh,normalizeShapeDef(sh));
   sh.lites={'0':{inset:{A:'10'},edgeOps:{},mirror:false}};salesOrderSave();const o=salesRecord(id),l=o.lines[0];soDraft=null;soEdit=null;
@@ -75,7 +74,7 @@ module.exports=async function({page,eq}){
     fill:d.querySelector('.shape-metric-contour').getAttribute('fill'),hatch:!!d.querySelector('.shape-glass-hatch'),font:(d.querySelector('.shape-metric-length')||{getAttribute:()=>''}).getAttribute('font-size')};};
   const inchSheet=read(dpDoc(dpDraw(o,l,0).html));sMetricDetail=true;const mm=read(dpDoc(dpDraw(o,l,0).html));sMetricDetail=false;
   return {inch:inchSheet,mm};
- }),{inch:{right:0,other:2,mark:1,fill:'none',hatch:false,font:'18'},mm:{right:1,other:2,mark:0,fill:'#f2f4f7',hatch:true,font:'14.5'}});
+ }),{inch:{right:0,other:0,mark:0,fill:'none',hatch:false,font:'18'},mm:{right:1,other:2,mark:0,fill:'#f2f4f7',hatch:true,font:'14.5'}});
 
  /* Пункт 1, P1-R5…R7: название вторичного герметика на каждом листе юнита
     и каждом листе стекла — у каждой камеры свой, вариант 2 владельца. */
