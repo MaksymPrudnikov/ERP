@@ -94,9 +94,12 @@ module.exports=async function({page,eq}){
   await run(()=>{shapeSketchWin.app.set(ShapeSketch.empty());});await p.keyboard.press('l');await hit(200,600);await hit(500,600);r.push(await n(),await focus());await go(640,300);await type('40','>Enter');r.push(await len());
   q=await at(1);await hit(q[0]+10,q[1]-200);await hit(q[0]-200,q[1]-230);r.push(await n(),await len());await p.keyboard.press('Escape');r.push(await n(),await pop());
   await run(()=>{shapeSketchWin.app.set(ShapeSketch.empty());});await p.keyboard.press('l');await go(250,600);await p.mouse.down();await go(520,600);await p.waitForTimeout(60);await p.mouse.up();await p.waitForTimeout(90);await type('30','>Enter');r.push(await len());await p.keyboard.press('Escape');
+  await run(()=>{shapeSketchWin.app.set(ShapeSketch.empty());});await p.keyboard.press('l');await hit(250,600);await go(500,500);await p.mouse.down({button:'middle'});await go(520,520);await p.mouse.up({button:'middle'});await p.waitForTimeout(90);r.push(await focus());await type('30','>Enter','>Escape');
+  await p.keyboard.press('l');await hit(300,200);await hit(650,160);await press('[data-sk="q-par"]');q=[await at(0),await at(1)];await hit((q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2);await type('25','>Enter');r.push(await run(()=>shapeSketchWin.app.sketch().D.filter(d=>d.k==='par'||d.k==='len').map(d=>d.k+(d.v||'')).join()));
+  await go(500,330);await press('[data-sk="c-0-len"]');r.push(await focus(),await pop(),await n());await p.keyboard.press('Escape');
   await run(()=>{shapeSketchWin.app.set(ShapeSketch.empty());});await p.keyboard.press('r');await hit(250,600);r.push(await pop());await hit(600,300);r.push(await n());await type('48','>Tab','36','>Enter');r.push(await run(()=>document.querySelector("[data-sk='st']").textContent.includes('48″ × 36″')));
   await run(()=>shapeSketchClose());return r;
- })(),['q-len,q-ang,q-out','q-len','56.125','q-len,q-ang,q-out','56.125,45.5625',0,'q-len','40',2,'40',3,'','30','q-w,q-h',0,true]);
+ })(),['q-len,q-ang,q-out','q-len','56.125','q-len,q-ang,q-out','56.125,45.5625',0,'q-len','40',2,'40',3,'','30','q-len','len30,len25,par','c-0-len','',2,'q-w,q-h',0,true]);
  eq('линия под мышью: чертёж под ней не перерисовывается, окно стоит на месте и не на линии; Tab из окошка не уходит',await (async()=>{
   await run(()=>{skOpen();shapeSketchWin.app.set(SKEX.door());window.skMoves=0;window.skOver=0;});const b=await (await p.$("[data-sk='cv']")).boundingBox();
   await p.keyboard.press('l');await p.mouse.click(b.x+300,b.y+500,{delay:90});await p.waitForTimeout(90);

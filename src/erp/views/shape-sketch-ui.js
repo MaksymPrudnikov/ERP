@@ -951,7 +951,10 @@ function shapeSketchMount(root,opts){
   if(ev.code==='KeyJ')return doJoin();if(ev.code==='KeyX')return helper(selIds());if(ev.code==='KeyH')return straight(selIds());if(ev.code==='KeyY')return;
   var t=TOOLS.filter(function(t){return t&&t[2]&&'Key'+t[2]===ev.code;})[0];if(t){if(t[0]==='lock!'&&!selIds().length)return toast('Select a side');act(t[0]);}
  }
- $('L').addEventListener('pointerdown',settle,true);
+ /* the table takes over: the held line stays, the pencil is put down */
+ $('L').addEventListener('pointerdown',function(){settle();if(draw)stopDraw();},true);
+ /* a click on the canvas or on a button of the window leaves the caret in its field */
+ $('cv').addEventListener('mousedown',function(ev){if(pop&&pop.classList.contains('live')&&ev.target.tagName!=='INPUT')ev.preventDefault();});
  $('clr').addEventListener('click',function(){dimStop();push();S=SK.empty();ex20=false;tool='line';sel={};draw=null;closePop();fit();render();this.blur();});
  $('cancel').addEventListener('click',function(){opts.onCancel(JSON.stringify(S)!==first);});
  $('save').addEventListener('click',function(){var g=SK.graph(S),f=g.loop&&SK.facts(S);this.blur();
