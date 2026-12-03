@@ -171,10 +171,13 @@ var TAU=Math.PI*2;
   if(!ex){var c=SK.conflict(s,d);if(c.length&&Math.abs(SK.measure(s,d)-v)>1e-6)return {conflict:c};if(c.length)return {same:true};
    ex=Object.assign({},d,{v:SK.measure(s,d)});if(!ex.id)ex.id='d'+(s.n++);s.D.push(ex);}
   if(ex.ax!=null&&d.ax)ex.ax=d.ax;
-  var grp=ex.g?s.D.filter(function(q){return q.g===ex.g;}):[ex],fr=grp.map(function(q){return q.v;}),sgn=grp.map(function(q){return q.v<0?-1:1;}),N=12,err=0;
+  var grp=ex.g?s.D.filter(function(q){return q.g===ex.g;}):[ex],fr=grp.map(function(q){return q.v;}),sgn=grp.map(function(q){return q.v<0?-1:1;}),err=0;
   if(d.k==='inc'){fr[0]=v-((v-SK.measure(s,ex)+540)%360+360)%360+180;}
-  function put(k){grp.forEach(function(q,j){var to=q===ex?v:sgn[j]*Math.abs(v);q.v=fr[j]+(to-fr[j])*k;});}
-  /* small steps keep the figure on the side it was drawn on */
+  var to=grp.map(function(q,j){return q===ex?v:sgn[j]*Math.abs(v);}),xs=s.P.map(function(p){return p.x;}),ys=s.P.map(function(p){return p.y;});
+  function put(k){grp.forEach(function(q,j){q.v=fr[j]+(to[j]-fr[j])*k;});}
+  /* small steps keep the figure on the side it was drawn on: each within 4 % of the figure or 5°, up to 12 */
+  var one=d.k==='ang'||d.k==='inc'?5:.04*Math.max(1,Math.max.apply(null,xs)-Math.min.apply(null,xs),Math.max.apply(null,ys)-Math.min.apply(null,ys)),
+   N=Math.max(1,Math.min(12,Math.ceil(Math.max.apply(null,to.map(function(t,j){return Math.abs(t-fr[j]);}))/one)));
   for(var i=1;i<=N;i++){put(i/N);err=SK.solve(s);}
   put(1);err=SK.solve(s);
   if(err>1e-6){restore(s,keep);return {fail:true};}
@@ -407,8 +410,23 @@ var TAU=Math.PI*2;
  };
  /* the side is read from its other end */
  SK.turn=function(s,id){var e=SK.side(s,id);if(!e||e.t==='spl')return;var a=e.a;e.a=e.b;e.b=a;if(e.t==='arc')e.h=-e.h;s.D.concat(s.R||[]).forEach(function(d){if(d.e!==id)return;if(d.v!=null&&/^(out|pl|pm|on|ov)$/.test(d.k))d.v=-d.v;if(d.k==='inc'&&d.v!=null)d.v=(d.v+180)%360;});};
+ /* all the sizes of the figure as one orthonormal basis: made once for the many questions about it */
+ SK.basis=function(s){
+  var X=vars(s),Q=[];
+  jac(s,s.D,X).forEach(function(r){
+   var l=norm2(r);if(l<1e-14)return;
+   for(var n=0;n<2;n++)Q.forEach(function(q){var t=0,k;for(k=0;k<r.length;k++)t+=r[k]*q[k];if(t)for(k=0;k<r.length;k++)r[k]-=t*q[k];});
+   var z=norm2(r);if(z<l*1e-12)return;z=Math.sqrt(z);Q.push(r.map(function(v){return v/z;}));
+  });
+  return {X:X,Q:Q};
+ };
  /* is a size still undecided (not set and not given by the others) */
- SK.open=function(s,d){if(SK.find(s,d))return false;if(SK.conflict(s,d).length)return false;var X=vars(s),r=jac(s,[Object.assign({},d,{v:SK.measure(s,d)})],X)[0];return r.reduce(function(q,v){return q+v*v;},0)>1e-10;};
+ SK.open=function(s,d,B){
+  if(SK.find(s,d))return false;
+  B=B||SK.basis(s);var r=jac(s,[Object.assign({},d,{v:SK.measure(s,d)})],B.X)[0],l=norm2(r),z=l;if(l<1e-10)return false;
+  B.Q.forEach(function(q){var t=0,k;for(k=0;k<r.length;k++)t+=r[k]*q[k];z-=t*t;});
+  return z/l>1e-7;
+ };
  SK.axis=function(s,e){var a=SK.pt(s,e.a),b=SK.pt(s,e.b);return Math.abs(b.x-a.x)>=Math.abs(b.y-a.y)?'h':'v';};
 return SK;
 })();

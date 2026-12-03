@@ -1,7 +1,7 @@
 /* Окно 2D sketch (view/shape-sketch-ui): таблица сторон слева, холст справа,
    на всё окно поверх ERP. Все правила — внутри .sk. */
 .sk{position:fixed;inset:0;z-index:60;display:flex;gap:10px;padding:10px 16px;background:var(--bg);color:var(--text);font:13px/1.35 var(--font);overflow:hidden;--ok:var(--success);--bad:var(--danger);--warn:var(--warning);--warn-soft:var(--warning-soft);--lock:var(--violet);--on:var(--on-solid);--ax:var(--danger);--ay:var(--success)}
-.sk *{box-sizing:border-box}
+.sk *{box-sizing:border-box;transition:none!important}
 .sk .sk-pane{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0;min-height:0}
 .sk [data-sk="L"]{width:496px;flex:none;display:flex;flex-direction:column;gap:10px;padding:12px;overflow:auto}
 .sk [data-sk="R"]{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}

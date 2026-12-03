@@ -98,6 +98,18 @@ module.exports=async function({page,eq}){
   await p.keyboard.press('Escape');await run(()=>shapeSketchClose());return r;
  })(),[true,true,true,[0,true],'q-h','q-w','q-h']);
 
+ /* Владелец, 03.12.2026: «чтобы вообще не было ни одной задержки». Считаем лишнюю работу, а не миллисекунды. */
+ eq('без лишней работы: щелчок по стороне — один базис размеров, «отпустил» ничего не считает; цифра в окошке чертёж не трогает; кнопки без плавных переходов',await (async()=>{
+  await run(()=>{skOpen();shapeSketchWin.app.set(SKEX.notch());window.skN={b:0,s:0};['basis','state'].forEach(k=>{const f=ShapeSketch[k];ShapeSketch[k]=function(){skN[k[0]]++;return f.apply(this,arguments);};});});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),m=await run(()=>{const a=shapeSketchWin.app,e=a.sketch().E[0],q=a.at(e.a),w=a.at(e.b);return [(q[0]*.7+w[0]*.3),(q[1]*.7+w[1]*.3)];}),r=[];
+  await p.keyboard.press('v');await p.mouse.move(b.x+m[0],b.y+m[1]);await p.waitForTimeout(90);await run(()=>{skN.b=skN.s=0;});
+  await p.mouse.down();await p.waitForTimeout(90);r.push(await run(()=>({...skN})));await p.mouse.up();await p.waitForTimeout(90);r.push(await run(()=>({...skN})));
+  await p.keyboard.press('l');await p.mouse.click(b.x+40,b.y+40,{delay:90});await p.waitForTimeout(90);
+  await run(()=>{window.skMoves=0;new MutationObserver(l=>{skMoves+=l.length;}).observe(document.querySelector('[data-sk="svg"]'),{subtree:true,childList:true,attributes:true});skN.b=skN.s=0;});
+  await p.keyboard.type('48');await p.waitForTimeout(90);r.push(await run(()=>[skN.b,skN.s,skMoves,getComputedStyle(document.querySelector('.sk .t')).transitionDuration]));
+  await p.keyboard.press('Escape');await run(()=>shapeSketchClose());return r;
+ })(),[{b:1,s:2},{b:1,s:2},[0,0,0,'0s']]);
+
  eq('клемма, петля, отверстие и полировка вдоль наклонной кромки; после среза угла в чертеже остаются на своих линиях',await run(()=>{
   skOpen(SKEX.door());const ed=ShapeModule.dxfEdges(sDraft),top=ed.find(e=>Math.abs(e.length-27.125)<.01).id,left=ed.find(e=>Math.abs(e.length-85)<.01).id,key=id=>sDraft.source.keys[+id.slice(3)-1],kt=key(top),kl=key(left);
   sDraft.manufacturingItems=[skMark({type:'clamp',edgeId:top,distance:8}),skMark({type:'hinge',edgeId:left,distance:10}),skMark({type:'hole',x:10,y:12,diameter:'1/2'})];
