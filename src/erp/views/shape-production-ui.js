@@ -256,24 +256,26 @@ shapeAttachDxf=function(input){
 };
 removeShapeDxf=function(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return;
-  if(shapeProdHasGeometryBoundData()&&!confirm('Removing the DXF will clear edge processing, Manufacturing Items and geometry modifiers tied to this contour. Continue?')){render();return;}
+  if(shapeProdHasGeometryBoundData()&&!confirm('Removing the '+shapeSourceName(sDraft)+' will clear edge processing, Manufacturing Items and geometry modifiers tied to this contour. Continue?')){render();return;}
   shapeProdClearGeometryBoundData();sDraft.source=shapeNormalizeSource(null);sView='setup';render();
 };
 
 /* ---------- Compact master/source ---------- */
 function shapeProdTypeOptions(){
   return shapePresetChoices(sDraft.type).map(function(p){return `<option value='${esc(p.id)}' ${!shapeIsDxfSource(sDraft)&&p.id===sDraft.type?'selected':''}>${esc(p.code+' · '+p.label)}</option>`;}).join('')+
-    `<option value='__DXF__' ${shapeIsDxfSource(sDraft)?'selected':''}>DXF file</option>`;
+    `<option value='__SKETCH__' ${shapeIsSketch(sDraft)?'selected':''}>2D sketch</option><option value='__DXF__' ${shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft)?'selected':''}>DXF file</option>`;
 }
 function shapeProdChooseType(value){
+  if(value==='__SKETCH__'){shapeSketchOpen();return;}
   if(value==='__DXF__'){
-    if(shapeIsDxfSource(sDraft))return;
+    if(shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft))return;
     var input=document.getElementById('shape_prod_dxf_pick');if(input)input.click();return;
   }
   setShapeType(value);
 }
 function shapeProdDxfFileRow(){
   if(!shapeIsDxfSource(sDraft))return `<input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}>`;
+  if(shapeIsSketch(sDraft))return shapeSketchFileRow();
   var src=shapeNormalizeSource(sDraft.source);
   return `<div class='shape-prod-source-line'><span>DXF</span><b class='shape-dxf-name'>${raw(src.fileName||'—')}</b><span>${esc(shapeFileSizeText(src.fileSize))}</span><span class='sp'></span><label class='shape-file-pick'><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' ${onAct('change',shapeAttachDxf,EL)}><span>Replace</span></label><button type='button' ${onAct('click',removeShapeDxf)}>Remove</button></div>`;
 }
@@ -402,7 +404,7 @@ function shapeProdDxfParams(edge){
 function shapeProdDxfEdgeProcessing(){
   var groups=shapeProdDxfGroups(),selected=shapeProdSelectedDxfGroup(),th=shapeThicknessMm(sDraft),count=groups.reduce(function(n,g){return n+g.ops.length;},0);
   return `<div class='shape-subsection shape-accordion shape-prod-edge'>
-    <button type='button' class='shape-accordion-head' ${onAct('click',shapeProdEdgeworkToggle)}><span><b>Edge processing</b><small>Shape-owned processing · finished DXF → derived cutting allowance</small></span><span class='shape-accordion-state'>${count?count+' operations':'no processing'}<i>${sEdgeworkOpen?'−':'+'}</i></span></button>
+    <button type='button' class='shape-accordion-head' ${onAct('click',shapeProdEdgeworkToggle)}><span><b>Edge processing</b><small>Shape-owned processing · finished ${shapeSourceName(sDraft)} → derived cutting allowance</small></span><span class='shape-accordion-state'>${count?count+' operations':'no processing'}<i>${sEdgeworkOpen?'−':'+'}</i></span></button>
     ${sEdgeworkOpen?`<div class='shape-accordion-body'><div class='shape-prod-thickness'><label>Shape thickness<select ${onAct('change',shapeProdThickness,EL_VALUE)}>${[3,4,5,6,8,10,12,15,19].map(function(n){return `<option value='${n}' ${th===n?'selected':''}>${n} mm</option>`;}).join('')}</select></label><small>Standalone Shape cutting only. Sales Makeup supplies runtime thickness later.</small></div>
       <div class='shape-prod-ar'><div class='shape-prod-ar-head'><b>AR · ALL AROUND</b><span>${groups.length} physical segments</span></div><div class='shape-prod-ar-actions'><button class='${shapeProdDxfUniform('Rough Arris')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'Rough Arris')}>AR · Arris</button><button class='${shapeProdDxfUniform('Flat Polish')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'Flat Polish')}>AR · Polish</button><button class='${shapeProdDxfUniform('CNC Shape Polish')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'CNC Shape Polish')}>AR · CNC</button><button data-ar-clean class='${shapeEdgesAllClean(groups.map(function(g){return g.id;}))?'on':''}' ${onAct('click',shapeProdClearDxfAR)}>AR · Clean cut</button></div>${shapeCleanCutNote(groups.map(function(g){return g.id;}))}</div>
       ${selected?`<div class='shape-prod-selected'><span>Selected</span><b>${esc(selected.id.toUpperCase())} · ${esc(dimIn16(selected.length))}</b><span>${selected.allowance==null?'BLOCKED':selected.allowance?'+'+esc(dimIn16(selected.allowance)):'0″'}</span></div>`:''}
@@ -538,8 +540,8 @@ function shapeProdDxfFrame(){
    масштабе, а клик пересчитывался по другому, и метки «плыли». */
 function shapeProdDxfDrawExtra(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return null;
-  var pts=shapeNormalizeSource(sDraft.source).preview.points||[];if(pts.length<3)return null;
-  return {lite:{points:pts,edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
+  var source=shapeNormalizeSource(sDraft.source),pts=source.preview.points||[];if(pts.length<3)return null;
+  return {lite:{points:pts,notes:source.sketch?shapeSketchNotes(source.sketch):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
 }
 /* Чертёж нужен и тогда, когда рез заблокирован (например, кромка без
    правила припуска): готовая форма от этого не меняется. */
@@ -571,9 +573,10 @@ function shapeProdDxfEdgesSvg(T,interactive){
   });
   return out;
 }
-function shapeProdDxfDrawingSvg(interactive,sheet){
+function shapeProdDxfDrawingSvg(interactive,sheet,noStep){
   var r=shapeProdDxfDrawResult(),x=shapeProdDxfDrawExtra();if(!r||!x)return '';
   if(sheet)x.sheet=true;
+  if(noStep)x.noStep=true;
   var svg=shapeDrawnProductionSvg(r,interactive,x),T=shapeDrawnPreviewTransform(r,x);if(!T)return svg;
   var at=svg.lastIndexOf('</svg>');
   return at<0?svg:svg.slice(0,at)+shapeProdDxfEdgesSvg(T,interactive)+svg.slice(at);
@@ -596,7 +599,7 @@ const __shapeProdDerivedHTML=shapeDerivedHTML;
 shapeDerivedHTML=function(r){
   if(!sDraft||!shapeIsDxfSource(sDraft))return __shapeProdDerivedHTML(r);
   var pr=ShapeModule.dxfProductionResult(sDraft);
-  if(!pr.sourceValid){var errors=pr.errors&&pr.errors.length?pr.errors:[pr.reason||'Invalid DXF source'];return `<div class='validation-box badbox'><b>Invalid DXF</b>${errors.map(function(x){return `<div>${esc(x)}</div>`;}).join('')}</div>`;}
+  if(!pr.sourceValid){var errors=pr.errors&&pr.errors.length?pr.errors:[pr.reason||'Invalid DXF source'];return `<div class='validation-box badbox'><b>Invalid ${shapeSourceName(sDraft)}</b>${errors.map(function(x){return `<div>${esc(x)}</div>`;}).join('')}</div>`;}
   if(!pr.valid){var errs=pr.errors&&pr.errors.length?pr.errors:[pr.reason||'Invalid production input'];return `<div class='smart-kpis'><div><span>Finished</span><b>${esc(dimIn16(pr.width))} × ${esc(dimIn16(pr.height))}</b></div><div><span>Thickness</span><b>${esc(String(shapeThicknessMm(sDraft)))} mm</b></div></div><div class='validation-box badbox'><b>Cutting blocked</b>${errs.map(function(x){return `<div>${esc(x)}</div>`;}).join('')}</div>`;}
   var req=pr.requirements||[],cutFields=sView==='cutting'?shapeProdBorderField()+shapeProdAllowanceField():'';return `<div class='smart-kpis'><div><span>Finished</span><b>${esc(dimIn16(pr.width))} × ${esc(dimIn16(pr.height))}</b></div><div><span>Thickness</span><b>${esc(String(shapeThicknessMm(sDraft)))} mm</b></div><div><span>Cut size</span><b>${esc(dimIn16(pr.cutting.width))} × ${esc(dimIn16(pr.cutting.height))}</b></div><div><span>Perimeter</span><b>${esc(dimIn16(pr.perimeter))}</b></div>${pr.cutting.safetyBorder&&pr.cutting.safetyBorder.applies?`<div><span>Safety Border</span><b>${esc(dimIn16(pr.cutting.safetyBorder.value))} · ${esc(pr.cutting.safetyBorder.state)}</b></div>`:''}</div>${cutFields}<div class='shape-requirements ${req.length?'':'empty'}'><b>Production requirements</b>${req.length?shapeRequirementRows(req).map(function(q){return `<span><i>${esc(q.stationClass)}</i> ${esc(q.label)}${q.n>1?' × '+q.n:''}</span>`;}).join(''):'<span>No additional operations</span>'}</div><div class='validation-box okbox'>Finished DXF, edge processing and Cutting geometry are synchronized · ${esc(pr.fingerprint)}</div>`;
 };
@@ -623,7 +626,7 @@ shapeForm=function(){
   shapeProdStripStaleSegments();setTimeout(function(){shapeMarkFields();shapeFitPreview();},0);
   var r=shapeDraftResult(),external=shapeIsDxfSource(sDraft),geo=external?{ok:false,points:[],edges:[],vertices:[]}:shapeDraftGeometry();
   var designer=external
-    ? `<div class='shape-prod-external-note'>DXF is the <b>FINISHED</b> contour. Geometry is read-only; processing remains editable.</div>${shapeProdDxfEdgeProcessing()}`
+    ? `<div class='shape-prod-external-note'>${shapeIsSketch(sDraft)?'2D sketch is the <b>FINISHED</b> contour.':'DXF is the <b>FINISHED</b> contour. Geometry is read-only; processing remains editable.'}</div>${shapeLiteSplitEditor()}${shapeProdDxfEdgeProcessing()}`
     : `${sDraft.type==='smart'?shapeSmartControls():shapeGenericControls()}${shapeLiteSplitEditor()}${shapeEdgeworkEditor()}`;
   /* Раскладка — изготовление, а не геометрия: живёт во Fabrication
      (владелец, 27.09.2026: «ему в дизайне шейпа не место»). */
@@ -632,7 +635,7 @@ shapeForm=function(){
   var cutoutCount=shapeCutoutItemCount()+(muntinOn?1:0);
   var workspaceTabs=`<div class='shape-workspace-tabs' role='tablist' aria-label='Shape workflow'><button type='button' role='tab' aria-selected='${sWorkspaceTab==='designer'}' class='${sWorkspaceTab==='designer'?'on':''}' ${onAct('click',setShapeWorkspaceTab,'designer')}><span>1</span><b>Shape Designer</b><small>Geometry · Lites · Edge processing</small></button><button type='button' role='tab' aria-selected='${sWorkspaceTab==='cutout'}' class='${sWorkspaceTab==='cutout'?'on':''}' ${onAct('click',setShapeWorkspaceTab,'cutout')}><span>2</span><b>Fabrication</b><small>Hole · Hardware · Muntin · Stamp · Sandblast · Cut shape</small>${cutoutCount?`<i>${cutoutCount}</i>`:''}</button></div>`;
   var tabs=external
-    ? `<div class='shape-view-tabs'><button data-shape-view='production' class='${sView!=='cutting'?'on':''}' ${onAct('click',setShapeView,'production')}>Production Drawing</button><button data-shape-view='cutting' class='${sView==='cutting'?'on':''}' ${onAct('click',setShapeView,'cutting')}>Cutting DXF</button>${shapeMetricToggleButton(sView==='cutting')}${shapePrintButtonHTML()}</div>`
+    ? `<div class='shape-view-tabs'><button data-shape-view='production' class='${sView!=='cutting'?'on':''}' ${onAct('click',setShapeView,'production')}>Production Drawing</button><button data-shape-view='cutting' class='${sView==='cutting'?'on':''}' ${onAct('click',setShapeView,'cutting')}>${shapeIsSketch(sDraft)?'Cutting Shape':'Cutting DXF'}</button>${shapeMetricToggleButton(sView==='cutting')}${shapePrintButtonHTML()}</div>`
     : `<div class='shape-view-tabs'><button data-shape-view='production' class='${sView!=='cutting'?'on':''}' ${onAct('click',setShapeView,'production')}>Production Drawing</button><button data-shape-view='cutting' class='${sView==='cutting'?'on':''}' ${onAct('click',setShapeView,'cutting')}>Cutting Shape</button>${shapeMetricToggleButton(sView==='cutting')}${shapePrintButtonHTML()}</div>`;
   return `<div class='module-editor shape-workspace-editor' id='shapeEditorRoot'>${shapeLiteBanner()}<div class='shape-workspace-toolbar'><div class='shape-workspace-identity'><b>${typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.recutId?'Recut drawing':sEdit==='new'?'New Production Shape':'Edit Production Shape'}</b><span data-raw>${esc(sDraft.name||shapePresetInfo(sDraft.type).label)}</span></div><span class='sp'></span><div class='shape-workspace-actions'><button ${onAct('click',cancelShapeEdit)}>Cancel</button><button class='pri' ${onAct('click',saveShape)}>Save revision</button></div></div><div class='err' id='e_shape'></div><div class='shape-editor-layout'><div class='shape-workspace-left'>${workspaceTabs}<div class='shape-controls'>${controls}</div></div><div class='shape-preview-side'>${tabs}<div id='shapeHiddenMetricControls'>${shapeMetricHiddenControlsHTML(r)}</div><div id='shapeLivePreview' class='shape-drawing-preview'>${shapePreviewMarkup(r)}</div><div id='shapeLiveDerived'>${shapeDerivedHTML(r)}</div>${shapeArtifacts(r)}</div></div></div>`;
 };

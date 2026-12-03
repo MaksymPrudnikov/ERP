@@ -231,8 +231,8 @@ function viewShapeSkill(){
   var rows=DB.shapeDef.map(function(s,i){return {s:s,i:i};}).filter(function(x){return !salesShapeIsLineOwned(x.s);}).map(function(x){
     var s=x.s,i=x.i;
     var r=ShapeModule.compute(s),p=shapePresetInfo(s.type),external=shapeIsDxfSource(s),featureCount=(s.features||[]).filter(function(f){return f.type!=='radius';}).length;
-    var state=external?(r.sourceValid?'<span class="pill info">DXF · external file</span>':'<span class="pill bad">'+esc(String(r&&r.reason||''))+'</span>'):(r.valid?'<span class="pill ok">ready to export</span>':'<span class="pill bad">'+esc(String(r&&r.reason||''))+'</span>');
-    return `<tr><td><div class='shape-name-line'><b>${raw(s.name)}</b>${external?'<span class="pill info shape-source-pill">DXF</span>':''}</div><small class='shape-row-meta'>${esc(p.code+' · '+p.label)} · Rev ${s.revision||0}</small></td><td class='mono'>${external?(r.sourceValid?dimIn16(r.width)+' × '+dimIn16(r.height):'<span class="bad pill">invalid</span>'):(r.valid?dimIn16(r.width)+' × '+dimIn16(r.height):'<span class="bad pill">invalid</span>')}</td><td class='mono'>${external?'—':(r.valid?r.edges.length:'—')}</td><td class='mono'>${external?'—':featureCount}</td><td>${state}</td><td class='shape-actions'><button class='sm' ${onAct('click',openShapeEdit,i)}>Edit</button><button class='sm dl' ${onAct('click',delShape,i)}>×</button></td></tr>`;
+    var state=external?(r.sourceValid?'<span class="pill info">'+(shapeIsSketch(s)?'2D sketch':'DXF · external file')+'</span>':'<span class="pill bad">'+esc(String(r&&r.reason||''))+'</span>'):(r.valid?'<span class="pill ok">ready to export</span>':'<span class="pill bad">'+esc(String(r&&r.reason||''))+'</span>');
+    return `<tr><td><div class='shape-name-line'><b>${raw(s.name)}</b>${external?'<span class="pill info shape-source-pill">'+shapeSourceName(s)+'</span>':''}</div><small class='shape-row-meta'>${esc(p.code+' · '+p.label)} · Rev ${s.revision||0}</small></td><td class='mono'>${external?(r.sourceValid?dimIn16(r.width)+' × '+dimIn16(r.height):'<span class="bad pill">invalid</span>'):(r.valid?dimIn16(r.width)+' × '+dimIn16(r.height):'<span class="bad pill">invalid</span>')}</td><td class='mono'>${external?'—':(r.valid?r.edges.length:'—')}</td><td class='mono'>${external?'—':featureCount}</td><td>${state}</td><td class='shape-actions'><button class='sm' ${onAct('click',openShapeEdit,i)}>Edit</button><button class='sm dl' ${onAct('click',delShape,i)}>×</button></td></tr>`;
   }).join('');
   var presetOptions=shapePresetChoices().map(function(p){return `<option value='${esc(p.id)}'>${esc(p.code+' · '+p.label)}</option>`;}).join('');
   return `${sEdit!==null?'':`<div class='real-module-note'><b>Shape schema v2</b><span>Finished Geometry, Production Drawing and Cutting Geometry come from one revision. For a Fusion 360 DXF, ERP stores metadata, a lightweight 2D preview contour and bounding dimensions; the original DXF contents are not stored in localStorage.</span></div>`}
@@ -972,7 +972,7 @@ function shapeSheetBusy(P){
   /* Размеры меток, как они встанут: накладка проходит вхолостую и отдаёт их. */
   busy.dims=function(F,points){
     var T=Object.assign({},F,{P:points,collect:[]});
-    shapeManufacturingMarkersSvg(null,T);shapeCutoutDimsSvg(T);shapeAnnotationDimsSvg(T);if(!T.lite)shapeMuntinBarsSvg(T);
+    shapeManufacturingMarkersSvg(null,T);shapeCutoutDimsSvg(T);shapeAnnotationDimsSvg(T);if(!T.lite||T.unit)shapeMuntinBarsSvg(T);
     return T.collect;
   };
   busy.bars=function(F,points){return shapeMuntinBoxes(Object.assign({},F,{P:points,b:fabEdgeBounds(points)}));};
@@ -983,7 +983,7 @@ function shapeSheetBusy(P){
 function shapeDrawnPreviewTransform(result,extra){
   if(!result||!result.valid||!(result.points||[]).length)return null;
   var P=(extra&&extra.lite&&extra.lite.points)||result.points,F=shapeProductionDrawingFrame(result,Object.assign({busy:shapeSheetBusy(P)},shapeMetricProductionOptions(result),extra||{}));
-  F.P=P;F.lite=!!(extra&&extra.lite);return F;
+  F.P=P;F.lite=!!(extra&&extra.lite);F.unit=!F.lite||extra.lite.index==='dxf';return F;
 }
 function shapePlaceManufacturingFromEvent(ev,svg){
   if(!sManufacturingPlace)return;
@@ -1589,7 +1589,7 @@ function shapeDrawnProductionSvg(result,interactive,extra){
   /* Ступенчатый юнит: меньший лайт пунктиром на чертеже юнита (sales/
      step-unit). На вкладке одного лайта и на листе стекла (noStep — лист
      стекла размером с форму) — без пунктира. */
-  if(!metricOpts.lite&&!metricOpts.noStep&&sEdgeLite==null&&typeof salesShapeStepInfo==='function'){
+  if((!metricOpts.lite||metricOpts.lite.index==='dxf')&&!metricOpts.noStep&&sEdgeLite==null&&typeof salesShapeStepInfo==='function'){
     var stepLine=shapeBridgeLine(),stepInfo=stepLine?salesShapeStepInfo(sDraft||result.definition,stepLine,salesSheetOrder()):null;
     if(stepInfo&&stepInfo.step)metricOpts.step=salesStepDrawingData(stepInfo,shapeEdgeNames(result.geometry));
   }
@@ -1831,7 +1831,7 @@ function shapeDrawnProductionBody(svg,T,interactive){
      нет — её объявляет блок выреза, иначе линии остались бы без наконечников. */
   var marks=shapeManufacturingMarkersSvg(null,T),cuts=shapeCutoutDimsSvg(T),annotations=shapeAnnotationDimsSvg(T),dims=cuts+annotations;
   /* Бары — в камере юнита: на листе одного стекла их нет. */
-  var extra=(T.lite?'':shapeMuntinBarsSvg(T))+marks+(dims?(marks?'':shapeDimArrowDefs())+dims:'');
+  var extra=(T.lite&&!T.unit?'':shapeMuntinBarsSvg(T))+marks+(dims?(marks?'':shapeDimArrowDefs())+dims:'');
   if(extra)svg=svg.replace('</svg>',extra+'</svg>');
   if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace?' placing':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
   return svg;
@@ -2137,7 +2137,7 @@ function shapeSheetSvgBody(r,cutting,extra){
   if(!cutting&&extra&&extra.noStep&&!r.externalFile)return shapeDrawnProductionSvg(r,false,{sheet:true,noStep:true});
   if(r.externalFile){
     /* Лист DXF — тот же чертёж, что на экране (shape-production-ui). */
-    if(!cutting&&typeof shapeProdDxfDrawingSvg==='function'){var drawn=shapeProdDxfDrawingSvg(false,true);if(drawn)return drawn;}
+    if(!cutting&&typeof shapeProdDxfDrawingSvg==='function'){var drawn=shapeProdDxfDrawingSvg(false,true,!!(extra&&extra.noStep));if(drawn)return drawn;}
     /* Frit на печатном листе DXF — тот же образец и та же точка, что на экране. */
     var src=(r.definition&&r.definition.source)||sDraft.source,svg=shapeDxfPreviewSvg(src,!cutting,true);
     return cutting?svg:salesFritDecorateSvg(svg,sDraft,r,shapeDxfPreviewTransform(src));
@@ -2167,7 +2167,7 @@ function shapePrintDrawing(which){
   if(e)e.style.display='none';
   if(!shapeSheetOk(r)){if(e)fail(e,'Invalid geometry cannot be printed: '+(r.errors&&r.errors[0]||r.reason||''));return;}
   var cutting=sView==='cutting';
-  var kind=cutting?(r.externalFile?'CUTTING DXF':'CUTTING SHAPE'):'PRODUCTION DRAWING';
+  var kind=cutting?(r.externalFile&&!shapeIsSketch(sDraft)?'CUTTING DXF':'CUTTING SHAPE'):'PRODUCTION DRAWING';
   var unit=salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,cutting),kind);
   if(which==null||which==='unit'||cutting){printSheet(unit,'',salesSheetFitDrawing);return;}
   var line=shapeBridgeLine(),step=line?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
@@ -2499,12 +2499,11 @@ function shapeMiniContourSvg(points,cls){
 function shapeLiteContourPoints(liteIndex){
   var line=shapeBridgeLine();
   var own=line?salesLineLiteShape(line,liteIndex):null;
-  var def=own||sDraft,r=def?ShapeModule.compute(def):null;
-  if(!r||!r.valid||!r.cutting||!r.cutting.finishedPoints)return null;
-  var pts=r.cutting.finishedPoints.map(function(p){return p.slice();});
+  var base=salesStepBaseContour(own||sDraft);if(!base)return null;
+  var pts=base.points;
   if(!own){
-    var insets=(r.geometry.edges||[]).map(function(e){return shapeLiteInsetFor(sDraft,liteIndex,e.id);});
-    if(insets.some(function(v){return v>0;})&&insets.length===pts.length){
+    var insets=base.ids.map(function(id){return shapeLiteInsetFor(sDraft,liteIndex,id);});
+    if(insets.some(function(v){return v>0;})){
       var inner=shapeInsetVariable(pts,insets);
       if(inner.valid)pts=inner.points;
     }
@@ -2515,6 +2514,8 @@ function shapeLiteContourPoints(liteIndex){
   }
   return pts;
 }
+/* Кромки для отступа лайта: у контура из точек (DXF, 2D sketch) — его кромки. */
+function shapeLiteGroups(){return shapeIsDxfSource(sDraft)?shapeProdDxfGroups():shapeGroups();}
 function shapeLiteSplitEditor(){
   if(salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null)return '';
   var lites=shapeEditorLites();
@@ -2522,7 +2523,7 @@ function shapeLiteSplitEditor(){
   /* У чертежа Recut свои формы лайтов позиции не отделяются и не
      возвращаются: эти кнопки правят строку заказа. */
   var line=shapeBridgeLine(),act=line&&!salesBridge.recutId;
-  var groups=shapeGroups(),changed=0;
+  var groups=shapeLiteGroups(),changed=0;
   var rows=lites.map(function(l){
     var spec=(sDraft.lites||{})[String(l.index)]||{},own=line?salesLineLiteShape(line,l.index):null;
     var insetCount=Object.keys(spec.inset||{}).length;
@@ -2535,7 +2536,7 @@ function shapeLiteSplitEditor(){
         +(act?`<button type='button' class='sm' ${onAct('click',salesOpenLiteShape,String(line.id??''),l.index)}>Own shape</button>`:'');
     var insets=own?'':`<div class='shape-lite-insets'><span>Inset per edge</span>${groups.map(function(g,gi){
       var v=(spec.inset||{})[g.id]||'';
-      return `<label><b>${esc(g.id)}</b><input value='${esc(v)}' placeholder='0' ${onAct('change',setShapeLiteInsetFor,l.index,gi,EL_VALUE)}></label>`;
+      return `<label title='${esc(dimIn16(g.length))}'><b>${esc(shapeIsDxfSource(sDraft)?g.id.toUpperCase():g.id)}</b><input value='${esc(v)}' placeholder='0' ${onAct('change',setShapeLiteInsetFor,l.index,gi,EL_VALUE)}></label>`;
      }).join('')}</div>`;
     var thumb=shapeMiniContourSvg(shapeLiteContourPoints(l.index),(spec.mirror?'mirrored':''));
     return `<div class='shape-lite-card'><div class='shape-lite-card-head'>${thumb}<b>${esc(l.label)}</b><small>${l.mm?esc(l.mm)+' mm':''}</small>${state}<span class='sp'></span>${actions}</div>${insets}</div>`;
@@ -2554,7 +2555,7 @@ function setShapeStepSeal(v){if(!sDraft)return;if(v&&v!=='flat'&&Object.prototyp
 /* Отступ конкретного лайта: тот же ввод, что и в колонке кромок, но заданный
    явно для лайта — вкладку переключать не нужно. */
 function setShapeLiteInsetFor(liteIndex,groupIndex,value){
-  var g=shapeGroupAt(groupIndex);if(!g)return;
+  var g=shapeLiteGroups()[groupIndex];if(!g)return;
   var spec=shapeLiteOpsDraft(liteIndex,g.id),t=String(value==null?'':value).trim();
   if(t)spec.inset[g.id]=t;else delete spec.inset[g.id];
   render();

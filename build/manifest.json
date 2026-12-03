@@ -29,7 +29,8 @@
   "src/styles/inventory.css",
   "src/styles/busy.css",
   "src/styles/motion.css",
-  "src/styles/mobile.css"
+  "src/styles/mobile.css",
+  "src/styles/sketch.css"
  ],
  "scripts": [
   "src/vendor/jsqr.js",
@@ -54,6 +55,9 @@
   "src/modules/shape/index.js",
   "src/modules/shape/dxf-production.js",
   "src/modules/shape/dxf-import.js",
+  "src/modules/shape/sketch-engine.js",
+  "src/modules/shape/sketch-source.js",
+  "src/modules/shape/sketch-notes.js",
   "src/modules/muntin/catalog.js",
   "src/modules/muntin/model.js",
   "src/modules/muntin/layout.js",
@@ -131,6 +135,8 @@
   "src/erp/views/sales-line-metrics-ui.js",
   "src/erp/views/sales-shape-ui.js",
   "src/erp/views/shape-production-ui.js",
+  "src/erp/views/shape-sketch-ui.js",
+  "src/erp/views/shape-sketch.js",
   "src/erp/views/configurators.js",
   "src/erp/views/sales-service-sets-ui.js",
   "src/erp/views/optimization.js",

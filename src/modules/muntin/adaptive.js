@@ -14,8 +14,9 @@ function productionGeometryForLine(M,S){
   fallback.horizontalSegments=fallback.h.map(function(pos,bar){return {bar:bar,segment:0,segments:1,pos:pos,y:pos,x1:fallback.ix+fallback.ec,x2:fallback.W-fallback.ix-fallback.ec,cut:fallback.horizontalCut};});
   fallback.missedVertical=[];fallback.missedHorizontal=[];fallback.edgeMode='axis';fallback.edgeModeForced=false;fallback.offsetInset=0;
   if(typeof shapeGeometry!=='function'||typeof fabOutlinePoints!=='function')return fallback;
-  var G;try{G=shapeGeometry(S);}catch(e){return fallback;}if(!G||!G.ok)return fallback;
-  var outline;try{outline=fabOutlinePoints(S,G);}catch(e2){outline=(G.pts||[]).slice();}
+  /* Контур 2D sketch уже готов: S.outline. */
+  var G;try{G=S.outline?{ok:true,type:'dxf'}:shapeGeometry(S);}catch(e){return fallback;}if(!G||!G.ok)return fallback;
+  var outline;try{outline=S.outline||fabOutlinePoints(S,G);}catch(e2){outline=(G.pts||[]).slice();}
   if(!outline||outline.length<3)return fallback;
   var xs=outline.map(function(p){return p[0];}),ys=outline.map(function(p){return p[1];});
   var minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs),minY=Math.min.apply(null,ys),maxY=Math.max.apply(null,ys),spanW=Math.max(.001,maxX-minX),spanH=Math.max(.001,maxY-minY);

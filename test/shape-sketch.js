@@ -1,0 +1,117 @@
+/* 2D sketch (владелец, 02–03.12.2026: «2д чертёж со скосами и углами»; «подготовить
+   чертёж, как я его вижу, с ×20 и просто сохранить, потом добавить клемы»; «клемы и
+   отверстия на фигуру добавить смогу?» — да, вдоль кромки). Числа проверяются по
+   настоящему контуру: рез, площадь, кромки; на чертеже — только вид. */
+module.exports=async function({page,eq}){
+ console.log('shape-sketch');
+ const t=await page(undefined,{width:1500,height:1000}),p=t.p;await require('./optimization-fixture')(p);
+ const run=(fn,a)=>p.evaluate(fn,a).catch(e=>({error:String(e.message).split('\n')[0]}));
+ await run(()=>{
+  function build(pts,sides,dims){var s=ShapeSketch.empty(),p=pts.map(function(q){return ShapeSketch.addPt(s,q[0],q[1]).id;}),e=sides.map(function(q){return ShapeSketch.addSide(s,p[q[0]],p[q[1]],q[2]?{t:'arc',h:q[2]}:null).id;});dims.forEach(function(d){var k={k:d[0],e:e[d[1]]};if(d[0]==='out')k.ax=d[3];ShapeSketch.set(s,k,d[2]);});return {s:s,p:p,e:e};}
+  const RC=[['out',0,0,'h'],['out',1,0,'v'],['out',2,0,'h'],['out',3,0,'v']],SQ=[[0,1],[1,2],[2,3],[3,0]];
+  window.SKEX={
+   arch:function(){return build([[0,0],[36,0],[36,48],[0,48]],[[0,1],[1,2],[2,3,-10],[3,0]],[['out',0,0,'h'],['len',0,36],['out',1,0,'v'],['len',1,48],['out',3,0,'v'],['out',2,0,'h'],['rise',2,12]]).s;},
+   corner:function(){var b=build([[0,0],[48,0],[48,30],[0,30]],SQ,RC.concat([['len',0,48],['len',1,30]]));b.s.V[b.p[2]]={r:6};b.s.V[b.p[3]]={c1:8,c2:5,e1:b.e[2]};return b.s;},
+   notch:function(){var b=build([[0,0],[60,0],[60,42],[0,42]],SQ,RC.concat([['len',0,60],['len',1,42]])),s=b.s,a=ShapeSketch.offset(s,b.e[1],9),c=ShapeSketch.offset(s,b.e[2],12),T=function(id,x,y){ShapeSketch.trim(s,id,ShapeSketch.project(s,ShapeSketch.side(s,id),x,y).t);};T(a.id,51,10);T(c.id,20,30);T(b.e[2],57,42);T(b.e[1],60,38);return s;},
+   slant:function(){var b=build([[0,0],[40,0],[58,50],[0,78]],SQ,[['out',0,0,'h'],['len',0,40],['out',3,0,'v']]),s=b.s,e=ShapeSketch.side(s,b.e[1]);e.m='v';ShapeSketch.set(s,{k:'run',e:e.id,ax:'v'},48);ShapeSketch.set(s,{k:'run',e:e.id,ax:'h'},16);ShapeSketch.set(s,{k:'len',e:b.e[3]},72);s.R=[{k:'len',e:e.id},{k:'run',e:b.e[2],ax:'h'}];return s;},
+   door:function(){var b=build([[32.4375,0],[0,.125],[0,85.125],[27.125,85.1875],[27.375,41.4375],[32.4375,41.4375]],[[0,1],[1,2],[2,3],[4,3],[4,5],[0,5]],[['out',0,.125,'h'],['out',1,0,'v'],['out',2,.0625,'h'],['out',3,-.25,'v'],['out',4,0,'h'],['out',5,0,'v'],['len',4,5.0625],['len',5,41.4375],['len',1,85]]),s=b.s,e=ShapeSketch.side(s,b.e[2]),f=ShapeSketch.side(s,b.e[3]);e.m='h';ShapeSketch.set(s,{k:'run',e:e.id,ax:'h'},27.125);f.m='v';s.R=[{k:'run',e:f.id,ax:'v'}];return s;}
+  };
+  window.skOpen=sketch=>{tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';render();shapeSketchOpen();if(sketch){shapeSketchWin.app.set(sketch);document.querySelector("[data-sk='save']").click();}};
+  window.skRes=()=>shapeDxfProductionResult(sDraft);
+  window.skMark=o=>shapeNormalizeManufacturingItem(Object.assign({id:shapeNewEntityId('mi-'),note:''},o));
+  window.skNum=v=>Math.round(v*1000)/1000;
+  window.skSvg=s=>{const d=document.createElement('div');d.innerHTML=s;return d;};
+ });
+
+ eq('новый чертёж — прямоугольник W × H фигуры, все размеры заданы; Cancel ничего не меняет',await run(()=>{
+  skOpen();const a=shapeSketchWin.app,s=a.sketch(),r={open:!!document.querySelector('.sk[role="dialog"]'),pts:s.P.map(q=>[q.x,q.y]),facts:document.querySelector("[data-sk='st']").textContent.includes('Fully defined')};
+  document.querySelector("[data-sk='cancel']").click();
+  r.closed=!document.querySelector('.sk')&&!shapeSketchWin;r.src=shapeIsSketch(sDraft);return r;
+ }),{open:true,pts:[[0,0],[48,0],[48,60],[0,60]],facts:true,closed:true,src:false});
+
+
+ eq('дверь 32 7/16 × 85 3/16 с уходами: рез, площадь и кромки — по точкам; чертёж сохраняется с фигурой и переживает JSON',await run(()=>{
+  skOpen(SKEX.door());const r=skRes(),n=normalizeShapeDef(JSON.parse(JSON.stringify(sDraft)));
+  return {win:!!shapeSketchWin,size:[sDraft.w,sDraft.h],valid:r.valid,cut:[r.cutting.width,r.cutting.height],area:skNum(r.area),edges:ShapeModule.dxfEdges(sDraft).map(e=>skNum(e.length)).sort((a,b)=>a-b),
+   keys:sDraft.source.keys.length,same:JSON.stringify(n.source)===JSON.stringify(normalizeShapeDef(sDraft).source),sketch:shapeIsSketch(n)};
+ }),{win:false,size:['32 7/16','85 3/16'],valid:true,cut:[32.4375,85.1875],area:2533.441,edges:[5.063,27.125,32.438,41.438,43.751,85],keys:6,same:true,sketch:true});
+
+ eq('арка, радиус и срез угла, вырез, наклон: габарит и площадь стекла; дуга и радиус — одна кромка',await run(()=>['arch','corner','notch','slant'].map(k=>{
+  skOpen(SKEX[k]());const r=skRes();return [k,r.valid,skNum(r.cutting.width),skNum(r.cutting.height),skNum(r.area),sDraft.source.preview.segments.map(x=>x.kind[0]).join('')];
+ })),[['arch',true,36,60,2040.161,'llal'],['corner',true,48,30,1412.273,'llalll'],['notch',true,60,42,2412,'llllll'],['slant',true,56,72,2976,'llll']]);
+
+ await run(()=>{skOpen();});await p.click('.sk tr[data-e]:nth-of-type(3) .ic.x');
+ eq('незамкнутый контур не сохраняется: окно остаётся, фигура прежняя',await run(()=>{
+  document.querySelector("[data-sk='save']").click();
+  const r={said:(document.querySelector("[data-sk='toast']")||{}).textContent,open:!!shapeSketchWin,src:shapeIsSketch(sDraft)};shapeSketchClose();return r;
+ }),{said:'Not closed',open:true,src:false});
+
+ await run(()=>{skOpen();});
+ const cell=async(n,k,v)=>{const i=await run(n=>[...document.querySelectorAll('.sk tr[data-e]')].findIndex(r=>r.querySelector('.nm').textContent.startsWith(n)),n);await p.click(`[data-sk="c-${i}-${k}"]`);await p.keyboard.press('ControlOrMeta+A');await p.keyboard.type(v);await p.keyboard.press('Enter');await p.waitForTimeout(80);};
+ await cell('Bottom','len','50');await cell('Right','out','1/4 →');
+ eq('таблица: ширина 50 и уход правой стороны 1/4 — чертёж меняется сразу; Undo и Redo; Save — рез по точкам',await run(()=>{
+  const a=shapeSketchWin.app,pts=()=>a.sketch().P.map(q=>[skNum(q.x),skNum(q.y)]),r={now:pts()};
+  document.querySelector(".sk [data-t='un!']").click();r.undo=pts();document.querySelector(".sk [data-t='re!']").click();r.redo=JSON.stringify(pts())===JSON.stringify(r.now);
+  document.querySelector("[data-sk='save']").click();r.size=[sDraft.w,sDraft.h,skNum(skRes().area)];return r;
+ }),{now:[[0,0],[50,0],[50.25,59.999],[0,59.999]],undo:[[0,0],[50,0],[50,60],[0,60]],redo:true,size:['50 1/4','60',3007.474]});
+
+ eq('Shape type → 2D sketch открывает окно; мышью и числами: прямоугольник 30 × 20, Undo, Redo; клавиши ERP до окна не доходят; Cancel с правкой переспрашивает',await (async()=>{
+  const r={};await run(()=>{tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';render();window.skKeys=0;document.addEventListener('keydown',()=>{skKeys++;});});
+  await p.selectOption('select:has(option[value="__SKETCH__"])','__SKETCH__');await p.click("[data-sk='clr']");r.clear=await run(()=>shapeSketchWin.app.sketch().P.length);
+  await p.keyboard.press('r');const b=await (await p.$("[data-sk='cv']")).boundingBox();
+  await p.mouse.click(b.x+300,b.y+600);await p.mouse.move(b.x+600,b.y+300);await p.waitForTimeout(80);
+  await p.keyboard.type('30');await p.keyboard.press('Tab');await p.keyboard.type('20');await p.keyboard.press('Enter');await p.waitForTimeout(80);
+  const pts=()=>run(()=>shapeSketchWin.app.sketch().P.map(q=>[q.x,q.y]));
+  r.drawn=await pts();await p.keyboard.press('Escape');await p.keyboard.press('Escape');await p.keyboard.press('ControlOrMeta+z');r.undo=await pts();await p.keyboard.press('ControlOrMeta+Shift+z');r.redo=(await pts()).length;
+  r.keys=await run(()=>skKeys);
+  const said=[];p.once('dialog',d=>said.push(d.message()));await p.click("[data-sk='cancel']");await p.waitForTimeout(80);r.said=said;
+  r.after=await run(()=>[!!shapeSketchWin,shapeIsSketch(sDraft),sDraft.type,sDraft.w]);return r;
+ })(),{clear:0,drawn:[[0,0],[30,0],[30,20],[0,20]],undo:[],redo:4,keys:0,said:['Discard the changes?'],after:[false,false,'smart','48']});
+
+ eq('клемма, петля, отверстие и полировка вдоль наклонной кромки; после среза угла в чертеже остаются на своих линиях',await run(()=>{
+  skOpen(SKEX.door());const ed=ShapeModule.dxfEdges(sDraft),top=ed.find(e=>Math.abs(e.length-27.125)<.01).id,left=ed.find(e=>Math.abs(e.length-85)<.01).id,key=id=>sDraft.source.keys[+id.slice(3)-1],kt=key(top),kl=key(left);
+  sDraft.manufacturingItems=[skMark({type:'clamp',edgeId:top,distance:8}),skMark({type:'hinge',edgeId:left,distance:10}),skMark({type:'hole',x:10,y:12,diameter:'1/2'})];
+  sDraft.edgeClean=[left];sDraft.edgeAllowances={[top]:'1/8'};
+  shapeSketchOpen();const s=shapeSketchWin.app.sketch(),L=ShapeSketch.loop(s);s.V[L[0].from]={c1:3,c2:3,e1:L[0].e.id};shapeSketchWin.app.set(s);document.querySelector("[data-sk='save']").click();
+  return {edges:ShapeModule.dxfEdges(sDraft).length,items:sDraft.manufacturingItems.map(m=>[m.type,m.edgeId?key(m.edgeId)===(m.type==='clamp'?kt:kl):'',m.distance||'']),clean:sDraft.edgeClean.map(key).join()===kl,allow:Object.keys(sDraft.edgeAllowances).map(key).join()===kt,valid:skRes().valid};
+ }),{edges:7,items:[['clamp',true,8],['hinge',true,10],['hole','','']],clean:true,allow:true,valid:true});
+
+ eq('убрал сторону с клеммой — об этом сказано, остальное на месте',await run(()=>{
+  skOpen(SKEX.corner());const at=sDraft.source.keys.findIndex(k=>k.startsWith('c:'))+1;sDraft.edgeClean=['seg'+at];const other=sDraft.source.keys.findIndex(k=>!k.startsWith('c:'))+1,k2=sDraft.source.keys[other-1];
+  sDraft.manufacturingItems=[skMark({type:'clamp',edgeId:'seg'+at,distance:2}),skMark({type:'clamp',edgeId:'seg'+other,distance:6})];
+  shapeSketchOpen();const s=shapeSketchWin.app.sketch();s.V={};shapeSketchWin.app.set(s);const said=[],was=window.alert;window.alert=m=>said.push(m);document.querySelector("[data-sk='save']").click();window.alert=was;
+  return {said,left:sDraft.manufacturingItems.map(m=>sDraft.source.keys[+m.edgeId.slice(3)-1]===k2),clean:sDraft.edgeClean===undefined};
+ }),{said:['1 edge setting or hardware mark was on a removed side and cleared.'],left:[true],clean:true});
+
+ eq('чертёж цеха: скос виден, размеры и углы, поставленные в чертеже, — на листе, настоящие; в шапке 2D sketch; клеммы на нарисованной кромке',await run(()=>{
+  const ex=SKEX.door();const P=ex.P.map(x=>x.id);ex.R=ex.R.concat([{k:'dist',p:P[0],q:P[2]}]);ex.A={};ex.A[P[4]]=1;skOpen(ex);
+  sDraft.manufacturingItems=ShapeModule.dxfEdges(sDraft).map(e=>skMark({type:'clamp',edgeId:e.id,distance:2}));
+  const d=skSvg(shapeProdDxfDrawingSvg(false,true)),T=shapeProdDxfTransform(),Q=T.P.map(q=>shapeAt(T,q)),tilt=(i,k)=>Math.abs(Q[i][k]-Q[(i+1)%Q.length][k])/T.sc;
+  const far=[...d.querySelectorAll('.shape-mi-marker:not(.hole) > g[transform^="translate"]')].map(g=>g.getAttribute('transform').match(/translate\(([-\d.e]+) ([-\d.e]+)\)/).slice(1).map(Number)).map(m=>Math.min(...Q.map((a,i)=>{const b=Q[(i+1)%Q.length],dx=b[0]-a[0],dy=b[1]-a[1],u=Math.max(0,Math.min(1,((m[0]-a[0])*dx+(m[1]-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(m[0]-a[0]-dx*u,m[1]-a[1]-dy*u);})));
+  const txt=[...d.querySelectorAll('text')].map(x=>x.textContent.trim());
+  return {tilt:Q.map((_,i)=>[tilt(i,0),tilt(i,1)]).filter(x=>Math.min(x[0],x[1])>.5).length,outs:[...new Set([...d.querySelectorAll('.shape-slope-out text')].map(x=>x.textContent))].sort(),dist:txt.filter(x=>x==='91 1/8').length,angle:txt.filter(x=>/269\.67/.test(x)).length,marks:far.length,on:far.every(x=>x<.2)};
+ }),{tilt:3,outs:['1/16','1/4','1/8'],dist:1,angle:1,marks:6,on:true});
+
+ eq('Inset стекла стеклопакета по дуге и Muntin на арке: второе стекло меньше на Inset, бары входят в контур',await run(()=>{
+  const id=oqOrder(oqCustomer());salesOrderEdit(id);salesOrderConfigureShape(0);shapeSketchOpen();shapeSketchSave(SKEX.arch());
+  shapeLiteGroups().forEach((g,i)=>setShapeLiteInsetFor(0,i,'1'));
+  const pl=salesShapeStepInfo(sDraft,shapeBridgeLine(),soDraft),r={lites:pl.lites.map(x=>[skNum(x.w),skNum(x.h)])};
+  setShapeMuntinEnabled(true);const g=shapeMuntinGeoForDraft();r.bars=g.geo.verticalSegments.concat(g.geo.horizontalSegments).map(x=>x.cut).map(skNum);
+  saveShape();const l=soDraft.lines[0];r.size=[l.width16/16,l.height16/16];r.keep=shapeIsSketch(salesLineGeometryShape(l));return r;
+ }),{lites:[[34,58],[36,60]],bars:[59.125,35.125],size:[36,60],keep:true});
+
+ eq('Offset, Extend, Trim, Radius движка: два отступа и обрезка — вырез, площадь точная',await run(()=>{
+  const s=SKEX.notch(),L=ShapeSketch.loop(s),m=shapeSketchPreview(s);return {sides:L.length,area:skNum(Math.abs(fabSignedArea(m.preview.points)))};
+ }),{sides:6,area:2412});
+ eq('окно 2D sketch: без ошибок страницы',t.errs,[]);
+ await t.c.close();
+
+ /* Радиус на выступающем углу у выреза (владелец, 03.12.2026: «согласен, нужно исправить»). */
+ const z=await page(undefined,{width:1400,height:900});
+ eq('радиус у выреза справа сверху, на любом выступающем углу: режущий габарит остаётся 48 × 60; внутренний угол — как был, нельзя',await z.p.evaluate(()=>{
+  tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';setShapeCorner('tr','single');setShapeExtra('E','14');setShapeExtra('F','10');setShapeC('46');
+  const ids=ShapeModule.compute(sDraft).geometry.vertices.map(v=>v.id),cut=(set,rad)=>{sDraft.features=set.map((v,i)=>({id:'f'+i,type:'radius',vertexId:v,radius:String(rad)}));const r=ShapeModule.compute(sDraft);return r.valid?r.cutting.width.toFixed(3)+' × '+r.cutting.height.toFixed(3):'no';};
+  return ids.map(v=>v+' '+cut([v],1)+' · '+cut([v],2)).concat(cut(['V3','V5'],2),cut(ids.filter(v=>v!=='V4'),1.5));
+ }).catch(e=>e.message),['BL','TL','V3'].map(v=>v+' 48.000 × 60.000 · 48.000 × 60.000').concat('V4 no · no',['V5','BR'].map(v=>v+' 48.000 × 60.000 · 48.000 × 60.000'),'48.000 × 60.000','48.000 × 60.000'));
+ await z.c.close();
+};
