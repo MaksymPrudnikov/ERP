@@ -955,6 +955,12 @@ function shapeSketchMount(root,opts){
  $('L').addEventListener('pointerdown',function(){settle();if(draw)stopDraw();},true);
  /* a click on the canvas or on a button of the window leaves the caret in its field */
  $('cv').addEventListener('mousedown',function(ev){if(pop&&pop.classList.contains('live')&&ev.target.tagName!=='INPUT')ev.preventDefault();});
+ /* Linux pastes the selected text on the middle button: here that button only moves the canvas */
+ var middle=false;
+ $('cv').addEventListener('mouseup',function(ev){if(ev.button===1)ev.preventDefault();});
+ root.addEventListener('pointerdown',function(ev){middle=ev.button===1;},true);
+ root.addEventListener('keydown',function(){middle=false;},true);
+ root.addEventListener('paste',function(ev){if(middle)ev.preventDefault();},true);
  $('clr').addEventListener('click',function(){dimStop();push();S=SK.empty();ex20=false;tool='line';sel={};draw=null;closePop();fit();render();this.blur();});
  $('cancel').addEventListener('click',function(){opts.onCancel(JSON.stringify(S)!==first);});
  $('save').addEventListener('click',function(){var g=SK.graph(S),f=g.loop&&SK.facts(S);this.blur();
