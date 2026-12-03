@@ -154,7 +154,12 @@ function shapeNormalizeDxfPreview(raw){
 }
 function shapeNormalizeSource(raw){
   raw=shapePlainObject(raw);var kind=raw.kind==='dxf'?'dxf':'drawn',out={kind:kind,fileName:kind==='dxf'?shapeTextValue(raw.fileName,''):'',fileSize:kind==='dxf'?Math.max(0,Math.floor(+raw.fileSize||0)):0,uploadedAt:kind==='dxf'?shapeTextValue(raw.uploadedAt,''):'',note:shapeTextValue(raw.note,'')};
-  if(kind==='dxf')out.preview=shapeNormalizeDxfPreview(raw.preview);return out;
+  if(kind==='dxf'){
+    out.preview=shapeNormalizeDxfPreview(raw.preview);
+    var sketch=raw.sketch?shapeNormalizeSketch(raw.sketch):null;
+    if(sketch){out.sketch=sketch;out.keys=(Array.isArray(raw.keys)?raw.keys:[]).map(function(k){return shapeTextValue(k,'').slice(0,24);});}
+  }
+  return out;
 }
 function shapeIsDxfSource(def){return !!(def&&def.source&&def.source.kind==='dxf');}
 

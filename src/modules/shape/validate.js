@@ -144,8 +144,11 @@ function shapeValidateDefinitionInputs(def){
 function shapeValidateSource(def){
   var source=shapeNormalizeSource(def&&def.source),errors=[],warns=[],preview=source.preview||shapeNormalizeDxfPreview(null);
   if(source.kind!=='dxf')return {errors:errors,warns:warns};
-  if(!source.fileName||!/\.dxf$/i.test(source.fileName))errors.push('DXF source requires a .dxf file.');
-  if(!(source.fileSize>0))errors.push('DXF source file is empty.');
+  /* 2D sketch лежит там же, но файла у него нет. */
+  if(!source.sketch){
+    if(!source.fileName||!/\.dxf$/i.test(source.fileName))errors.push('DXF source requires a .dxf file.');
+    if(!(source.fileSize>0))errors.push('DXF source file is empty.');
+  }
   if(!source.uploadedAt||isNaN(Date.parse(source.uploadedAt)))errors.push('DXF source upload timestamp is missing or invalid.');
   if(preview.units!=='in')errors.push('DXF preview units must be inches.');
   if(!Array.isArray(preview.points)||preview.points.length<3)errors.push('DXF preview contour is missing.');

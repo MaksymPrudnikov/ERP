@@ -106,7 +106,8 @@ bounding size.
 - Example: raked 40 × 60 (short side 54), 6 mm — border on top 1″ → 40 × 61 = **17.0 ft²** (16.7 by the bounding
   size); 10 mm — border 1 1/2″ → 40 × 61 1/2 → 40 × 62 = **17.3 ft²**.
 - CNC processing (polish and so on) — by the shape contour, up to a whole inch, as before.
-- A shape is anything that is not a rectangle, and DXF. A rectangle with holes, cutouts and radii — by its size.
+- A shape is anything that is not a rectangle, DXF and 2D sketch. A rectangle with holes, cutouts and radii — by its size.
+- A radius on a corner next to a notch does not change the cutting rectangle: 48 × 60 with a notch and radii is cut from 48 × 60.
 - In the line, under the Rounded Area number — `cut 40 × 61`; the area window (click the cell) shows the math:
   finished size + border by side → cutting rectangle.
 - An order created before 9 Nov 2026 still counts by the bounding size — its amounts do not change.
@@ -155,6 +156,35 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   **This batch** column shows for each size: sheets · % used · % waste. Price the quote from these rows. One size
   alone: **Reset**, tick only it, **Build**.
 
+## 2D sketch — a shape from your own drawing
+
+- **Shape type → 2D sketch** opens a full-screen window: the table of sides on the left, the drawing on the right. A new sketch
+  starts from the W × H rectangle of the shape; **Clear** — from an empty sheet. **Save** — the outline becomes the shape of the
+  line, **Cancel** — as it was (asks if something changed). Open it again with **Edit** in the «2D» row.
+- **Tools** (the letter is the key): **Line** L, **Arc** A, **Spline** S, **Rectangle** R, **Offset** O (a parallel line at a
+  distance), **Parallel** P, **Trim** T (cut off a piece), **Extend** E (run to the next line), **Break** B (a kink), **Radius** F,
+  **Chamfer** C, **Mirror** M, **Size** D (any size between points and lines), **Lock** K, **Undo / Redo** Ctrl Z / Ctrl Y,
+  **Fit** Z. All keys — the **Keys** button or «?». Right click on a line, a point or a number — a menu. A notch is Rectangle (or
+  Offset) and Trim.
+- **The table of sides.** Length; **Out / slope** — «1/4 →» (the arrow — which way, top/bottom/left/right — at which end), plumb and
+  level — straight; **⇄** — the other way; an angle «2.5°» works instead of an out. Angle — with the previous side. A black number is
+  set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. The small
+  button next to the length: along the line or straight (horizontal, vertical).
+- **The size of a side with a small out is straight, point to point.** An angle is on the drawing only if you put it there.
+- Plumb and level are dashed lines outside the glass, the out is at the end of the slope, at the corner, as on the shop drawing. The
+  arrow next to it is there only while the slope is not visible (without **Slopes ×20**). Any number can be dragged; a click edits it.
+- At the bottom — **Fully defined** or how many sizes are missing, overall size, area, perimeter. **Slopes ×20** makes small outs
+  visible. With sizes missing it still saves: the outline is taken as drawn. It does not save when the outline is open or crosses
+  itself, has a loose piece, or a corner does not fit — the bottom line says which.
+- **After Save** it is a regular shape: Edge processing, Hinge, Clamp, Patch, Hole, cutouts, frit, stamp — **along the edge**, on an arc
+  too; Safety Border, Inset and the step of a unit, Muntin, mm, Print / PDF, stations, sticker, price. Cut exactly by the sketch, sold
+  rounded to 1/16″. An arc, a radius and a cut corner are one edge each. The sheet header says **2D sketch**.
+- **Sizes and angles put on the sketch are on the shop drawing too**: a diagonal, a height between points, an angle. There they can be
+  dragged and hidden (**hide**). An angle removed in the sketch leaves the sheet.
+- **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
+  deleted line takes its marks away, and the system says how many.
+- Switching another shape type to 2D sketch clears its processing, holes and hardware (it asks first).
+
 ## Shape from DXF: drawing and stamp
 
 - The **Production Drawing** of a DXF shape is the same drawing as for a regular shape: the length of every edge of
@@ -169,7 +199,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 
 - A side is out by 1/16″, 1/8″, 1/4″ — the slope **shows** on the drawing (screen, Print / PDF, Work Order, station):
   it is drawn larger than it is, the dashed line is true level or plumb. This works for every shape: Custom, Smart-Shape,
-  Raked, DXF, the smaller lite of a unit. Straight sides and big slopes (Raked 48 × 72 / 36) stay to scale, as before.
+  Raked, DXF, 2D sketch, the smaller lite of a unit. Straight sides and big slopes (Raked 48 × 72 / 36) stay to scale, as before.
 - The dashed plumb or level line is always **outside** the glass, in inches and in mm. The **out** (1/8, 1/4) is at the
   end of the slope, at the corner, between the dashed line and the glass. Drag the number wherever it suits you.
 - The **size** of such a side is straight, from point to point: 32 7/16, the way a tape measures it.

@@ -313,31 +313,31 @@ function shapeValidateDxfProduction(def,edges){
   var errors=[],warns=[],preview=shapeNormalizeSource(def.source).preview,points=preview.points||[],ids=Object.create(null),th=shapeThicknessMm(def);
   edges.forEach(function(e){ids[e.id]=true;});
   Object.keys(def.edgeOps||{}).forEach(function(id){
-    if(!ids[id]){errors.push('Edge processing references missing DXF edge '+id+'.');return;}
+    if(!ids[id]){errors.push('Edge processing references missing edge '+id+'.');return;}
     var v=shapeValidateEdgeOperations(shapeEdgeOps(def,id),id);if(!v.ok)errors.push(v.reason);
     if(isFinite(th)&&shapeEdgeAllowanceOverride(def,id)==null)shapeEdgeOps(def,id).forEach(function(op){var r=shapeProductionAllowanceRule(op,th);if(!r.ok)errors.push('Edge '+id+': '+r.reason);});
   });
-  if(!isFinite(th)||!(th>0))errors.push('Shape thickness must be a positive number for DXF cutting.');
+  if(!isFinite(th)||!(th>0))errors.push('Shape thickness must be a positive number.');
   (def.manufacturingItems||[]).forEach(function(item){
     if(item.type==='hole'){
       var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=count===3?'Hole Triple ':count===2?'Hole Double ':'Hole ';
       if(!d.ok||!(d.v>0))errors.push('Hole '+item.id+': diameter must be greater than zero.');
       if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-1e-8)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
       else if(count===3){var vs=shapeHoleTripleVSpacing(item),hs=shapeHoleTripleHSpacing(item);if(!isFinite(vs)||!(vs>0))errors.push(name+item.id+': vertical center-to-center distance must be greater than zero.');else if(d.ok&&vs<d.v-1e-8)errors.push(name+item.id+': vertical center-to-center distance cannot be smaller than the diameter.');if(!isFinite(hs)||!(hs>0))errors.push(name+item.id+': horizontal center-to-center distance must be greater than zero.');else if(d.ok&&hs<d.v-1e-8)errors.push(name+item.id+': horizontal center-to-center distance cannot be smaller than the diameter.');}
-      if(!centers.every(function(c){return fabPointInPoly(c,points);}))errors.push(name+item.id+': '+(count>1?'all centers must':'center must')+' stay inside the finished DXF contour.');
+      if(!centers.every(function(c){return fabPointInPoly(c,points);}))errors.push(name+item.id+': '+(count>1?'all centers must':'center must')+' stay inside the finished contour.');
       return;
     }
-    if(!item.edgeId||!ids[item.edgeId]){errors.push(shapeMiOperationName(item.type)+' '+item.id+': referenced physical DXF segment does not exist.');return;}
+    if(!item.edgeId||!ids[item.edgeId]){errors.push(shapeMiOperationName(item.type)+' '+item.id+': referenced physical segment does not exist.');return;}
     var e=edges.find(function(x){return x.id===item.edgeId;}),distance=+item.distance||0;
     if(distance<0||distance>e.length+1e-8)errors.push(shapeMiOperationName(item.type)+' '+item.id+': distance must stay on '+item.edgeId+'.');
   });
   (def.features||[]).filter(function(f){return f.type==='stamp';}).forEach(function(stamp){
     var point=[inch(stamp.x),inch(stamp.y)];
-    if(!isFinite(point[0])||!isFinite(point[1])||!fabPointInPoly(point,points))errors.push('Stamp '+stamp.id+': annotation must stay inside the finished DXF contour.');
+    if(!isFinite(point[0])||!isFinite(point[1])||!fabPointInPoly(point,points))errors.push('Stamp '+stamp.id+': annotation must stay inside the finished contour.');
   });
   (def.features||[]).filter(function(f){return f.type==='sandblast';}).forEach(function(mark){
     var point=[inch(mark.x),inch(mark.y)];
-    if(!isFinite(point[0])||!isFinite(point[1])||!fabPointInPoly(point,points))errors.push('Sandblast '+mark.id+': annotation must stay inside the finished DXF contour.');
+    if(!isFinite(point[0])||!isFinite(point[1])||!fabPointInPoly(point,points))errors.push('Sandblast '+mark.id+': annotation must stay inside the finished contour.');
   });
   return {errors:errors,warns:warns};
 }

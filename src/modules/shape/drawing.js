@@ -358,13 +358,13 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
     var key=kp+'edge:'+ek[i],base=cleanMetric?50:44,off=axis?Math.max(base,horiz?0:shapeSlopeRoom(F,seg.edgeId),sides.base(horiz?(ny>0?'B':'T'):(nx>0?'R':'L'))-(F.px?0:8)):(cleanMetric?23:15);
     if(axis&&!horiz)pushed[nx>0?'R':'L']=Math.max(pushed[nx>0?'R':'L'],off-base);
     if(axis){var rk=horiz?(ny>0?'B':'T'):(nx>0?'R':'L');rows[rk]=Math.max(rows[rk],off);}
-    var lead=axis?off+11:off,inchLead=axis?off+27:lead+16;
+    var lead=axis?off+(opts.inchSheet?13:11):off,inchLead=axis?off+27:lead+16;
     var slide=F.plan&&(axis?F.plan.slide:F.plan.num)[seg.edgeId]||[0,0],sx=!axis?slide[0]:horiz?slide[0]:nx*slide[1],sy=!axis?slide[1]:horiz?ny*slide[1]:slide[0];
     var x=mx+nx*lead+sx,y=my+ny*lead+sy,ix=mx+nx*inchLead+sx,iy=my+ny*inchLead+sy,ang=Math.atan2(dy,dx)*180/Math.PI;
     if(ang>90)ang-=180;if(ang<-90)ang+=180;
     /* Слева число читают снизу вверх, справа — сверху вниз, как бы ни шёл контур. */
     if(axis&&!horiz)ang=nx>0?90:-90;
-    var label='<text class="shape-metric-length" data-edge-id="'+shapeXml(seg.edgeId)+'" data-length-mm="'+shapeMetricFormat(seg.lengthMm)+'" x="'+x+'" y="'+(y+4.5)+'" text-anchor="middle" font-size="'+lenFont+'" font-weight="'+lenWeight+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate('+ang+' '+x+' '+y+')">'+(inUnits?fmt(value):'('+fmt(value)+')')+'</text>'+
+    var label='<text class="shape-metric-length" data-edge-id="'+shapeXml(seg.edgeId)+'" data-length-mm="'+shapeMetricFormat(seg.lengthMm)+'" x="'+x+'" y="'+(y+(opts.inchSheet?SHAPE_DIM_FONT*.35:4.5))+'" text-anchor="middle" font-size="'+lenFont+'" font-weight="'+lenWeight+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate('+ang+' '+x+' '+y+')">'+(inUnits?fmt(value):'('+fmt(value)+')')+'</text>'+
       (inUnits?'':shapeMetricInchText(ix,iy+3.5,echo(value),13.5,'shape-inch-edge-reference shape-inch-compact',' data-edge-id="'+shapeXml(seg.edgeId)+'"',ang));
     var cx=(x+ix)/2,cy=(y+iy)/2;
     if(!axis){o+=shapeAnnItem(mo,key,label,cx,cy,{from:[mx,my],vw:mo.vw});return;}
@@ -431,19 +431,14 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
      dimension.  Put the overall bounding width (for example 1752.60 mm)
      on a clearly separate next row, so the two readings have an unambiguous
      order.  The compact print sheet keeps the shorter offset to stay in frame. */
-  var wideRow=104;
-  var overallWidthGap=cleanMetric?wideRow:((fullBottom||widthTop)?44:wideRow);
-  /* На скошенной фигуре габарит — за размерами фурнитуры своей стороны. */
-  if(F.px)overallWidthGap=Math.max(overallWidthGap,sides.base(widthTop?'T':'B'),rows[widthTop?'T':'B']&&rows[widthTop?'T':'B']+66);
+  var overallWidthGap=shapeOverallGap(F,sides,cleanMetric,rows,pushed,widthTop?'T':'B',fullBottom||fullTop);
   var overallWidthY=widthTop?box.top-overallWidthGap:box.bottom+overallWidthGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:width','h',box.left,box.right,overallWidthY,[extreme(0,false),extreme(0,true)],
     fmt(metric.bbox.widthMm),echo(metric.bbox.widthMm),'width',1);
   /* Up/Down puts the OOS dimension on a vertical end of the piece.  Keep the
      overall height beyond the edge-length dimension so labels never share the
      same side corridor. */
-  var wideSide=104;
-  var overallHeightGap=cleanMetric?wideSide:((fullLeft||fullRight)?48:wideSide),hKey=heightRight?'R':'L';
-  if(F.px)overallHeightGap=Math.max((fullLeft||fullRight)?48:overallHeightGap,sides.base(hKey),rows[hKey]&&rows[hKey]+66,48+pushed[hKey]);
+  var overallHeightGap=shapeOverallGap(F,sides,cleanMetric,rows,pushed,heightRight?'R':'L',fullLeft||fullRight);
   var heightEdge=heightRight?box.right:box.left,hSide=heightRight?-1:1;
   var overallHeightX=heightRight?heightEdge+overallHeightGap:heightEdge-overallHeightGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:height','v',box.top,box.bottom,overallHeightX,[extreme(1,false),extreme(1,true)],
@@ -477,13 +472,15 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode){
     var Q=inner.points,path=Q.map(function(p,i){return (i?'L ':'M ')+p[0]+' '+p[1];}).join(' ')+' Z';
     out+='<path class="shape-step-lite" data-lite-index="'+l.index+'" d="'+path+'" fill="none" stroke="#101828" stroke-width="1.3" stroke-dasharray="8 5"/>';
     var cx=Q.reduce(function(a,p){return a+p[0];},0)/Q.length,cy=Q.reduce(function(a,p){return a+p[1];},0)/Q.length;
+    /* У дуги точек много — номер лайта посередине стекла, а не у дуги. */
+    if(ids.length>new Set(ids).size){var qb=fabEdgeBounds(Q);cx=qb.minX+(qb.maxX-qb.minX)*.3;cy=qb.minY+(qb.maxY-qb.minY)*.6;}
     out+=shapeAnnItem(ann,kp+'step:lite'+l.index,shapeAnnText(cx,cy+5,l.label,{size:size,weight:700}),cx,cy,{vw:F.vw});
     out+=shapeStepLiteDimsSvg(F,P,Q,ids,l,step.lites.length>1?'L'+(l.index+1)+' ':'',ann,kp,fmt,size,metricMode);
   });
   var area=fabSignedArea(P);
   step.edges.forEach(function(e){
     var ks=[];ids.forEach(function(id,k){if(id===e.id)ks.push(k);});if(!ks.length)return;
-    var k=ks[Math.floor(ks.length/2)],a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+    var k=ks[Math.floor(ks.length*(ks.length>2?.3:.5))],a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
     var nx=area>0?-dy/len:dy/len,ny=area>0?dx/len:-dx/len,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
     if(!fabPointInPoly([mx+nx*2,my+ny*2],P)){nx=-nx;ny=-ny;}
     var d=((e.min||0)+e.step/2)*F.sc,ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
@@ -584,8 +581,9 @@ function shapeLiteSheetSvg(result,opts){
   var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(opts.sheet?'':shapeTitleBlock(result,'PRODUCTION DRAWING'+(lite.label?' · '+lite.label:''),F));
   o+='<path class="shape-sheet-glass" d="'+path+'" fill="#fff" stroke="none"/>';
   o+=shapeMetricLayerSvg(result,F,null,metric,mo)+(mo.inchSheet?'':shapeGlassHatchSvg({path:path,points:disp,box:{left:Math.min.apply(null,xs),right:Math.max.apply(null,xs),top:Math.min.apply(null,ys),bottom:Math.max.apply(null,ys)}}));
+  o+=shapeStepOverlaySvg({geometry:{edges:(lite.edgeIds||[]).map(function(id){return {id:id};})}},F,{points:disp},opts.step,mo,units==='mm');
   if(lite.apex)o+=shapeApexOffsetSvg(F,pts,lite.edgeIds||[],units,mo);
-  o+=shapeSlopeOutsSvg(F.outs,mo,mo.keyPrefix,F.vw);
+  o+=shapeSlopeOutsSvg(F.outs,mo,mo.keyPrefix,F.vw)+shapeSketchNotesSvg(lite.notes,F,mo,units==='mm');
   if(result.featureGeometry)o+=shapeProductionFeaturesSvg(result,F);
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+F.vw+' '+F.vh+'" aria-label="Production Drawing">'+o+'</svg>';
 }
@@ -814,10 +812,10 @@ function shapeSandblastDrawingSpec(f,glassPixelWidth){
   return {lines:lines,w:Math.round(w*10)/10,h:Math.round((font*2+10)*10)/10,font:Math.round(font*10)/10,scale:k};
 }
 function shapeTitleBlock(result,kind,F){
-  /* У формы из файла пресета нет: в шапке «DXF», а не «RECT / Rectangle», с
+  /* У формы из файла пресета нет: в шапке «DXF» (или «2D sketch»), а не «RECT / Rectangle», с
      которого форма начиналась. Имя файла — данные клиента, оно в панели слева. */
   var d=result.definition,p=shapePresetInfo(d.type),rx=(F&&F.vw?F.vw:960)-24,dxf=typeof shapeIsDxfSource==='function'&&shapeIsDxfSource(d);
-  var kindText=dxf?'DXF':p.code+' / '+p.label;
+  var kindText=dxf?shapeSourceName(d):p.code+' / '+p.label;
   return '<g font-family="Arial,sans-serif"><text x="24" y="28" font-size="19" font-weight="700" fill="#101828">'+shapeXml(kind)+'</text><text x="24" y="50" font-size="12" fill="#475467">'+shapeXml(d.name||'(unnamed)')+' · '+shapeXml(kindText)+'</text><text x="'+rx+'" y="28" text-anchor="end" font-size="11" fill="#475467">Shape '+shapeXml(d.id)+' · Rev '+shapeXml(d.revision||0)+'</text><text x="'+rx+'" y="48" text-anchor="end" font-size="11" fill="#475467">Area '+(result.area/144).toFixed(2)+' ft²</text></g>';
 }
 /* Производственный чертёж. Контур берётся из слоя аннотаций: скошенные края
@@ -826,11 +824,11 @@ function shapeTitleBlock(result,kind,F){
 function shapeProductionDrawingFrame(result,opts){
   opts=opts||{};
   /* Лист одного стекла — рамка по его контуру (shapeLiteSheetSvg). */
-  if(opts.lite&&opts.lite.points&&opts.lite.points.length>=3)return shapeProductionDrawingFrame({points:opts.lite.points,definition:result&&result.definition,geometry:{pointEdgeIds:opts.lite.edgeIds||[]}},{sheetLite:true,units:opts.lite.units,busy:opts.busy,anglesKey:(opts.lite.units==='mm'?'mm':'in')+':lite'+opts.lite.index+':'});
+  if(opts.lite&&opts.lite.points&&opts.lite.points.length>=3)return shapeProductionDrawingFrame({points:opts.lite.points,definition:result&&result.definition,geometry:{pointEdgeIds:opts.lite.edgeIds||[]}},{sheetLite:true,units:opts.lite.units,notes:opts.lite.notes,busy:opts.busy,anglesKey:(opts.lite.units==='mm'?'mm':'in')+':lite'+opts.lite.index+':'});
   var metric=opts.metric?shapeMetricAnnotations(result,opts.metric):null;
   var framePoints=(result.points||[]).slice();
   if(metric)metric.vertices.forEach(function(v){framePoints.push(v.point);});
-  var pT=shapeAnnNeedsOverhead(result)?210:150,pB=170,pL=170+(+opts.padL||0),pR=190+(+opts.padR||0);
+  var pT=(shapeAnnNeedsOverhead(result)?210:150)+(+opts.padT||0),pB=170+(+opts.padB||0),pL=170+(+opts.padL||0),pR=190+(+opts.padR||0);
   /* Скос (shape/slope): рамка вмещает и увеличенный контур, а габариты F.b,
      F.W, F.H остаются настоящими. У Smart-Shape усиление своё (shapeAnnDisplay). */
   var smart=shapeIsSmartResult(result),points=result.points||[],geo=result.geometry||{},ids=geo.pointEdgeIds||(geo.edges||[]).map(function(e){return e.id;}),
@@ -853,16 +851,16 @@ function shapeProductionDrawingFrame(result,opts){
   F.metric=metric;
   /* Уходы — у всех, у кого нет своей подписи разницы. */
   var def=result.definition||{},own=opts.metric&&opts.metric.points?opts.metric:null,mm=metric||opts.units==='mm',pts=own?own.points:points,eids=own?own.edgeIds:ids,
-      ctx={def:def,result:result,mm:!!mm,smart:smart&&!mm,clean:!!opts.sheetLite||SHAPE_METRIC_CLEAN_TYPES.indexOf(def.type)>=0,busy:opts.busy};
+      ctx={def:def,result:result,mm:!!mm,smart:smart&&!mm,clean:!!opts.sheetLite||SHAPE_METRIC_CLEAN_TYPES.indexOf(def.type)>=0,busy:opts.busy,notes:opts.notes};
   F.outs=[];
   ctx.lite=!!opts.sheetLite;ctx.noOuts=!F.px&&!opts.sheetLite&&['raked','parallelogram','triangle'].indexOf(def.type)>=0;ctx.angles=opts.anglesKey||null;
   if(eids&&eids.length===pts.length)shapeSlopePlan(pts,eids,F,mm?shapeMmText:shapeDrawingDim,own?null:geo,ctx);
-  /* Уход ушёл за размеры фурнитуры — поле листа с этой стороны шире, иначе
-     габарит за ним не помещается. */
+  /* Размеры фурнитуры или уход за ними отодвинули габарит — поле листа с этой
+     стороны шире, иначе он не помещается (shapeSlopePads). */
   if(opts.padL==null){
-    var pad=[0,0];
-    F.outs.forEach(function(o){var left=o.box.x<o.a[0]&&o.axis==='v';if(o.room>80)pad[left?0:1]=Math.max(pad[left?0:1],Math.ceil(o.room-70));});
-    if(pad[0]||pad[1])return shapeProductionDrawingFrame(result,Object.assign({},opts,{padL:pad[0],padR:pad[1]}));
+    var pad=eids&&eids.length===pts.length?shapeSlopePads(pts,eids,F,ctx):{L:0,R:0,T:0,B:0};
+    F.outs.forEach(function(o){var k=o.box.x<o.a[0]&&o.axis==='v'?'L':'R';if(o.room>80)pad[k]=Math.max(pad[k],Math.ceil(o.room-70));});
+    if(pad.L||pad.R||pad.T||pad.B)return shapeProductionDrawingFrame(result,Object.assign({},opts,{padL:pad.L,padR:pad.R,padT:pad.T,padB:pad.B}));
   }
   return F;
 }

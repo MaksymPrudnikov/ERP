@@ -60,10 +60,10 @@ function shapeSlopeEdges(points,ids,F,straight,ctx){
   ids.forEach(function(id){count[id]=(count[id]||0)+1;});
   return points.map(function(p,i){
     var k=(i+1)%n,a=Q[i],b=Q[k],s=side(i),flat=Math.abs(b[0]-a[0])>Math.abs(b[1]-a[1]),lean=shapeSlopeLean(p,points[k]),near=straight[i]?shapeNearAxisOf(p,points[k],Math.max(F.W,F.H)):'';
-    if(lane[ids[i]]==null){var g=side((i+Math.floor(count[ids[i]]/2))%n).key;lane[ids[i]]=ctx.mm||ctx.smart?0:lanes[g]||0;lanes[g]=(lanes[g]||0)+1;}
+    if(lane[ids[i]]==null){var g=side((i+Math.floor(count[ids[i]]/2))%n).key;lane[ids[i]]=ctx.mm||ctx.lite||ctx.smart?0:lanes[g]||0;lanes[g]=(lanes[g]||0)+1;}
     var e={i:i,id:String(ids[i]),p:p,q:points[k],a:a,b:b,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2,nx:s.nx,ny:s.ny,key:s.key,flat:flat,lane:lane[ids[i]],near:near,base:sides.base(s.key),
       ops:shapeEdgeOps(ctx.def,ids[i]).map(shapeOpText).join(' + '),side:flat?(s.ny>0?1:-1):(s.nx>0?1:-1)};
-    e.dim=!!near&&straight[i]&&!(!ctx.smart&&lean&&F.px&&!shapeSlopeFree(Q,a,b,flat?[0,e.side]:[e.side,0],ctx.mm?SHAPE_SLOPE_MM_ROW:e.base));
+    e.dim=!!near&&straight[i]&&!(!ctx.smart&&lean&&F.px&&!shapeSlopeFree(Q,a,b,flat?[0,e.side]:[e.side,0],ctx.mm||ctx.lite?SHAPE_SLOPE_MM_ROW:e.base));
     return e;
   });
 }
@@ -71,11 +71,11 @@ function shapeSlopeEdges(points,ids,F,straight,ctx){
    стороны — от габарита листа (shapeAnnChains). full — сторона во всю фигуру: в мм
    её число — общий габарит. */
 function shapeSlopeDim(e,F,ctx){
-  var run=shapeNearAxisRun(e.p,e.q),full=ctx.mm&&Math.abs(run-(e.flat?F.W:F.H))<1/1600,room=e.flat?0:shapeSlopeRoom(F,e.id),c=e.flat?1:0,
-      off=full?112:ctx.mm?Math.max(ctx.clean?50:44,room,e.base):Math.max(18,Math.max(e.base,room)+e.lane*16),
+  var run=shapeNearAxisRun(e.p,e.q),full=(ctx.mm||ctx.lite)&&Math.abs(run-(e.flat?F.W:F.H))<1/1600,room=e.flat?0:shapeSlopeRoom(F,e.id),c=e.flat?1:0,
+      off=full?112:ctx.mm||ctx.lite?Math.max(ctx.clean?50:44,room,e.base-(F.px?0:8)):Math.max(18,Math.max(e.base,room)+e.lane*16),
       from=e.side>0?Math.max(e.a[c],e.b[c]):Math.min(e.a[c],e.b[c]),at=from+e.side*off,
       put=function(v,w){return e.flat?[v,w]:[w,v];},x1=e.a[1-c],x2=e.b[1-c],text=ctx.mm?'('+shapeMmText(run)+')':shapeDrawingDim(run),
-      w=text.length*(ctx.mm?14.5:SHAPE_DIM_FONT)*.56+6,h=ctx.mm?28:14,lead=at+e.side*(ctx.mm?19:14),mid=(x1+x2)/2;
+      w=text.length*(ctx.mm?14.5:SHAPE_DIM_FONT)*.56+6,h=ctx.mm?28:14,lead=at+e.side*(ctx.mm?19:ctx.lite?13:14),mid=(x1+x2)/2;
   if(ctx.smart){
     /* Цепочка Smart-Shape: число левее или выше своей линии. */
     var bx=shapeBoxPx(F),C=shapeAnnChainOff(ctx.def,bx,F.outs,1);
@@ -100,7 +100,12 @@ function shapeSlopeLines(E,F,ctx){
   });
   ((ctx.result&&ctx.result.featureGeometry||{}).cutouts||[]).forEach(function(c){var r=shapeCutoutRadiusSpot(c,F);if(r)out.push({p:r.at,q:[r.at[0]+16,r.at[1]-16]});});
   /* Выносные общего габарита в мм — от крайних точек стекла влево и вниз. */
-  if(ctx.mm)['v','h'].forEach(function(axis){
+  if(ctx.mm||ctx.lite)out=out.concat(shapeSlopeOverallFeet(E,F,ends));
+  return out;
+}
+function shapeSlopeOverallFeet(E,F,ends){
+  var out=[];
+  ['v','h'].forEach(function(axis){
     if(ends[axis])return;
     var k=axis==='v'?1:0,P=E.map(function(e){return e.a;});
     [1,-1].forEach(function(s){
@@ -109,6 +114,35 @@ function shapeSlopeLines(E,F,ctx){
     });
   });
   return out;
+}
+/* Отступ общего габарита от стекла: за рядом размеров своей стороны и за
+   размерами её фурнитуры. full — сторона во всю фигуру есть, её число — габарит. */
+function shapeOverallGap(F,sides,clean,rows,pushed,key,full){
+  var v=key==='L'||key==='R',gap=clean||!full?104:v?48:44,base=sides.base(key),row=rows[key];
+  if(F.px)return Math.max(v&&full?48:gap,base,row&&row+66,v?48+pushed[key]:0);
+  return Math.max(gap,base>110?base:0,row>80?row+66:0);
+}
+/* Под шапкой листа (PRODUCTION DRAWING и строка под ней). */
+var SHAPE_TITLE_ROOM=64;
+/* Сколько полю листа не хватает: габарит за размерами двух-трёх петель уходил за
+   край листа. Дюймовый чертёж с пресетом вмещает две, дальше — по ряду на метку. */
+function shapeSlopePads(points,ids,F,ctx){
+  if(!ctx.mm&&!ctx.lite){var m=shapeEdgeSides(ctx.def).mfg,p={};Object.keys(m).forEach(function(k){p[k]=m[k]>2?(m[k]-2)*SHAPE_MARK_ROW+(k==='T'?SHAPE_TITLE_ROOM:0):0;});return p;}
+  var E=shapeSlopeEdges(points,ids,F,shapeSlopeStraight(points,ids),ctx),box=shapeBoxPx(F),sides=shapeEdgeSides(ctx.def),rows={L:0,R:0,T:0,B:0},pushed={L:0,R:0},full={},row=ctx.clean?50:44;
+  E.forEach(function(e){
+    if(!e.near)return;
+    var room=e.flat?0:shapeSlopeRoom(F,e.id);
+    if(Math.abs(shapeNearAxisRun(e.p,e.q)-(e.flat?F.W:F.H))<1/1600){full[e.key]=true;if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],room-48);return;}
+    if(!e.dim)return;
+    var off=Math.max(row,room,e.base-(F.px?0:8));
+    rows[e.key]=Math.max(rows[e.key],off);if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],off-row);
+  });
+  var h=!full.L&&full.R?'R':'L',w=!full.B&&full.T?'T':'B',has={L:box.left,R:F.vw-box.right,T:box.top,B:F.vh-box.bottom},num={L:30,R:34,T:28,B:ctx.mm?28:12},pad={};
+  ['L','R','T','B'].forEach(function(k){
+    var need=k===h||k===w?shapeOverallGap(F,sides,ctx.clean,rows,pushed,k,k===h?full.L||full.R:full.B||full.T)+num[k]:rows[k]+(ctx.mm?42:26);
+    pad[k]=need>has[k]?Math.ceil(need-has[k])+(k==='T'?SHAPE_TITLE_ROOM:0):0;
+  });
+  return pad;
 }
 /* Что уже занято на листе: числа размеров на своих местах, метки и числа их
    размеров, отверстия, вырезы, штампы. */
@@ -200,7 +234,7 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
   var straight=shapeSlopeStraight(points,ids),own=points.map(function(p,i){return straight[i]&&!!shapeSlopeOut(p,points[(i+1)%points.length]);});
   /* Фигура без малого ухода — как раньше; угол, включённый на ней, тоже обходит занятое. */
   var layout=ctx.def&&ctx.def.drawingLayout||{},angle=!ctx.mm&&!ctx.angles&&Object.keys(layout).some(function(k){return k.indexOf('angle:')===0&&layout[k].show===true;});
-  if(!F.px&&(ctx.noOuts||!own.some(Boolean))&&!angle)return;
+  if(!F.px&&(ctx.noOuts||!own.some(Boolean))&&!angle&&!(ctx.notes||[]).length)return;
   var E=shapeSlopeEdges(points,ids,F,straight,ctx),plan={slide:{},num:{},diag:[],op:{},angle:[],cut:{},dim:{}};
   F.dims=ctx.busy&&ctx.busy.dims?ctx.busy.dims(F,points):[];F.bars=ctx.busy&&ctx.busy.bars?ctx.busy.bars(F,points):[];
   F.blocks=shapeSlopeBlocks(E,F,ctx);F.lines=shapeSlopeLines(E,F,ctx);F.plan=plan;
@@ -223,18 +257,21 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
   });
   if(ctx.mm)E.forEach(function(e){if(e.near)shapeSlopeDiagSpot(e,F);});
   F.dims.forEach(function(o){shapeSlopeChainSpot(o,F,E.map(function(e){return e.a;}));});
+  /* Размеры 2D sketch: прямая между точками — раньше углов, остальные — последними. */
+  var notes=ctx.notes||[];if(notes.length)shapeSketchNotePlan(notes.filter(function(x){return x.k==='dist';}),F,ctx.mm);
   E.forEach(function(e){if(e.ops)shapeSlopeOpSpot(e,F,ctx);});
   shapeSlopeAngles(points,F,ctx);
   ((ctx.result&&ctx.result.featureGeometry||{}).cutouts||[]).forEach(function(c,i){shapeSlopeCutSpot(c,i,F,ctx);});
+  if(notes.length)shapeSketchNotePlan(notes.filter(function(x){return x.k!=='dist';}),F,ctx.mm);
 }
 /* Число вдоль почти ровной кромки (тесный вырез): на обычном месте, дальше по
    кромке или с её другой стороны, на стекле. Место — сдвиг от обычного. */
 function shapeSlopeNumSpot(e,F,ctx){
-  var len=Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])||1,ux=(e.b[0]-e.a[0])/len,uy=(e.b[1]-e.a[1])/len,ang=Math.atan2(uy,ux),off=ctx.mm?(ctx.clean?23:15)+8:20+e.lane*20,
+  var len=Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])||1,ux=(e.b[0]-e.a[0])/len,uy=(e.b[1]-e.a[1])/len,ang=Math.atan2(uy,ux),off=ctx.mm?(ctx.clean?23:15)+8:ctx.lite?23:20+e.lane*20,
       w=ctx.mm?('('+shapeMmText(shapeNearAxisRun(e.p,e.q))+')').length*14.5*.56+4:(shapeDrawingDim(shapeNearAxisRun(e.p,e.q))+(e.ops?' '+e.ops:'')).length*SHAPE_DIM_FONT*.56+4,h=ctx.mm?28:15,own=F.blocks.filter(function(b){return b.own===e.i&&b.num;})[0],hit=null;
   /* Повёрнутый текст растёт от базовой линии: его середина — в стороне от точки. */
   if(ang>Math.PI/2)ang-=Math.PI;if(ang<-Math.PI/2)ang+=Math.PI;
-  var up=ctx.mm?0:SHAPE_DIM_FONT*.35,cx=e.mx+e.nx*off+Math.sin(ang)*up,cy=e.my+e.ny*off-Math.cos(ang)*up,dist=(cx-e.mx)*e.nx+(cy-e.my)*e.ny;
+  var up=ctx.mm||ctx.lite?0:SHAPE_DIM_FONT*.35,cx=e.mx+e.nx*off+Math.sin(ang)*up,cy=e.my+e.ny*off-Math.cos(ang)*up,dist=(cx-e.mx)*e.nx+(cy-e.my)*e.ny;
   [0,-2*dist,16,-2*dist-16].some(function(d){
     for(var k=0;k*4<=Math.max(16,len/2)&&!hit;k++)[1,-1].forEach(function(s){
       if(hit)return;

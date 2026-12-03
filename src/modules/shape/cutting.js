@@ -79,7 +79,20 @@ function shapeConcaveVertex(P,i,orient){
 /* Вогнутый участок заполняется ПРОДОЛЖЕНИЕМ соседних кромок до их
    пересечения, а не хордой от точки до точки: заготовка под нотчем в углу
    должна остаться прямоугольной, а не срезанной по диагонали. */
-function shapeFillNotches(points,dist,ids){
+/* Скругление рядом с вырезом — снова острый угол (владелец, 03.12.2026): продлевают
+   сами кромки, а не последний отрезок дуги, иначе заготовка выходила в доли дюйма.
+   corner — {at, edges:[до, после], dist:[до, после]}. */
+function shapeFillSharpCorner(P,D,I,rid,corner){
+  var n=P.length,s=I.indexOf(rid),i,e;while(I[(s-1+n)%n]===rid)s=(s-1+n)%n;
+  for(e=s;I[(e+1)%n]===rid;)e=(e+1)%n;
+  var arc=function(id){return /^R:/.test(String(id));},from=(e+1)%n,out={P:[],D:[],I:[]},put=function(p,d,id){out.P.push(p);out.D.push(d);out.I.push(id);};
+  put(corner.at.slice(),corner.dist[1],corner.edges[1]);
+  /* За дугой сразу другая дуга — точка касания остаётся. */
+  for(i=arc(I[from])?from:(from+1)%n;i!==s;i=(i+1)%n)put(P[i],+D[i]||0,I[i]);
+  if(arc(I[(s-1+n)%n]))put(P[s],corner.dist[0],corner.edges[0]);
+  return out;
+}
+function shapeFillNotches(points,dist,ids,corners){
   var P=points.map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice();
   if(P.length<4)return {points:P,dist:D,ids:I,reduced:false,removed:0};
   var orient=fabSignedArea(P)>=0?1:-1,guard=0,removed=0,i,n;
@@ -89,6 +102,8 @@ function shapeFillNotches(points,dist,ids){
     for(i=0;i<n;i++)if(shapeConcaveVertex(P,i,orient)){found=i;break;}
     if(found<0)break;
     var pm2=(found-2+n)%n,pm=(found-1+n)%n,pp=(found+1)%n,pp2=(found+2)%n;
+    var round=[I[pm2],I[pp]].filter(function(id){return corners&&corners[id];})[0];
+    if(round){var sharp=shapeFillSharpCorner(P,D,I,round,corners[round]);P=sharp.P;D=sharp.D;I=sharp.I;continue;}
     if(pm2===pp||pm2===pp2||pm===pp2)break;
     var hit=fabLineIntersection(P[pm2],P[pm],P[pp],P[pp2]);
     if(!hit)break;
@@ -131,13 +146,20 @@ function shapeFillNotches(points,dist,ids){
    вырезать станок, и может многократно увеличить путь реза. Исторические
    preset-notch остаются в режиме post-edge, поэтому для них по-прежнему нужна
    shapeFillNotches(). */
-function shapePrepareCuttingContour(points,dist,ids,preserveConcave){
+function shapePrepareCuttingContour(points,dist,ids,preserveConcave,corners){
   if(preserveConcave)return {points:(points||[]).map(function(p){return p.slice();}),dist:(dist||[]).slice(),ids:(ids||[]).slice(),reduced:false,removed:0};
-  return shapeFillNotches(points,dist,ids);
+  return shapeFillNotches(points,dist,ids,corners);
+}
+function shapeRadiusCorners(def,geo){
+  var out={};Object.keys(geo.radiusMeta||{}).forEach(function(rid){
+    var m=geo.radiusMeta[rid],v=(geo.vertices||[]).filter(function(x){return x.id===m.vertexId;})[0];
+    if(v)out[rid]={at:[v.x,v.y],edges:m.parentEdges.slice(),dist:m.parentEdges.map(function(id){return shapeEdgeAllowance(def,{id:id});})};
+  });
+  return out;
 }
 function shapeCuttingGeometry(def,geo,fg){
   var points=(geo.points||[]).map(function(p){return p.slice();}),ids=geo.pointEdgeIds||[],dist=points.map(function(_,i){var e=(geo.edges||[])[i]||{id:ids[i]};return shapeEdgeAllowance(def,e);});
-  var contour=shapePrepareCuttingContour(points,dist,ids,def&&def.type==='custom');
+  var contour=shapePrepareCuttingContour(points,dist,ids,def&&def.type==='custom',shapeRadiusCorners(def,geo));
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,finishedPoints:points,points:[],holes:[],cutouts:[],hardware:[],warnings:[]};
   var b=fabEdgeBounds(off.points),curves=(geo.edges||[]).some(function(e){return e.type!=='line';}),warnings=[];
   if(curves)warnings.push('Curved cutting contour is tessellated to the Shape sampling tolerance; verify the target machine postprocessor.');

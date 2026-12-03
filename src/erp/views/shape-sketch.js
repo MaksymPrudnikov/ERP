@@ -1,0 +1,52 @@
+/* =====================================================================
+   view/shape-sketch
+   2D sketch в окне Shape: открыть чертёж, сохранить его в фигуру.
+   IN : фигура в редакторе (sDraft), окно чертежа (view/shape-sketch-ui),
+        контур и перенос кромок (shape/sketch-source)
+   OUT: shapeSketchOpen, shapeSketchClose, shapeSketchFileRow
+
+   Новый чертёж начинается с W × H фигуры. Save кладёт контур туда же, где
+   лежит контур DXF, поэтому рез, бордер, цена, стикер и станок считаются
+   теми же функциями; кромки и фурнитура остаются на своих линиях.
+   ===================================================================== */
+let shapeSketchWin=null;
+function shapeSketchClose(){
+  if(!shapeSketchWin)return;
+  shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;
+}
+function shapeSketchOpen(){
+  if(!sDraft||shapeSketchWin)return;
+  var own=shapeIsSketch(sDraft),sketch=own?shapeNormalizeSource(sDraft.source).sketch:shapeSketchRect(inch(sDraft.w),inch(sDraft.h));
+  var root=document.createElement('div');root.className='sk';root.setAttribute('role','dialog');root.setAttribute('aria-label','2D sketch');
+  document.body.appendChild(root);
+  shapeSketchWin={root:root,app:shapeSketchMount(root,{sketch:sketch,title:'2D Sketch',
+    onCancel:function(changed){if(changed&&!confirm('Discard the changes?'))return;shapeSketchClose();render();},
+    onSave:shapeSketchSave})};
+}
+function shapeSketchSave(sketch){
+  var made=shapeSketchPreview(sketch);if(!made.ok){alert(made.error);return;}
+  var own=shapeIsSketch(sDraft),old=own?shapeNormalizeSource(sDraft.source):null,now={kind:'dxf',fileName:SHAPE_SKETCH_NAME,preview:made.preview};
+  var same=own&&ShapeModule.dxfTopologyFingerprint(old)===ShapeModule.dxfTopologyFingerprint(now),lost=0;
+  if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
+  if(!own)shapeProdClearGeometryBoundData();
+  else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
+  shapeSketchAngles(old,sketch,made.keys);
+  sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
+  sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
+  if(!sDraft.thickness)sDraft.thickness='6';
+  sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
+  shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
+  shapeSketchClose();render();
+  if(lost)alert(lost+(lost>1?' edge settings or hardware marks were':' edge setting or hardware mark was')+' on a removed side and cleared.');
+}
+/* Угол, включённый в чертеже, стоит и на чертеже цеха; выключенный уходит. */
+function shapeSketchAngles(old,sketch,keys){
+  var pre='in:litedxf:angle:',on=shapeSketchAngleKeys(sketch,keys),layout=Object.assign({},sDraft.drawingLayout||{});
+  var was=old?shapeSketchAngleKeys(old.sketch,old.keys):[],map=old?shapeSketchEdgeMap(old.keys,keys):{};
+  was.forEach(function(pair){var k=pre+pair.split('~').map(function(id){return map[id];}).join('~');if(on.indexOf(k.slice(pre.length))<0)delete layout[k];});
+  on.forEach(function(pair){layout[pre+pair]=Object.assign({},layout[pre+pair],{show:true});});
+  if(Object.keys(layout).length||sDraft.drawingLayout)sDraft.drawingLayout=layout;
+}
+function shapeSketchFileRow(){
+  return `<div class='shape-prod-source-line'><span>2D</span><b class='shape-dxf-name'>${esc(SHAPE_SKETCH_NAME)}</b><span class='sp'></span><button type='button' ${onAct('click',shapeSketchOpen)}>Edit</button><button type='button' ${onAct('click',removeShapeDxf)}>Remove</button><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}></div>`;
+}

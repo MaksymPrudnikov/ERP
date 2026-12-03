@@ -375,19 +375,24 @@ function salesMirrorContour(points){
 function salesEffectiveInsetContour(line,shape,groups,mm,insets){
   var base=salesEffectiveLiteContour(line,shape,groups.map(function(g){return {id:g.id,length:g.length,side:g.side,ops:[],source:g.source,allowance:0};}),mm,null);
   if(!base.valid)return base;
-  var inner=shapeInsetVariable(base.finishedPoints,insets);
+  /* У контура из точек (DXF, 2D sketch) дуга — много точек одной кромки: отступ
+     и припуск кромки — у каждой её точки. */
+  var ids=shapeIsDxfSource(shape)?ShapeModule.dxfPointEdgeIds(shape):groups.map(function(g){return g.id;}),per=function(values){var by={};groups.forEach(function(g,i){by[g.id]=values[i];});return ids.map(function(id){return by[id]||0;});};
+  var inner=shapeInsetVariable(base.finishedPoints,per(insets));
+  if(inner.valid&&inner.points.length!==ids.length)inner={valid:false,error:'an arc is smaller than the inset.'};
   if(!inner.valid)return {valid:false,reason:'Lite inset failed: '+inner.error};
-  var cut=shapeOffsetVariable(inner.points,groups.map(function(g){return g.allowance||0;}));
+  var cut=shapeOffsetVariable(inner.points,per(groups.map(function(g){return g.allowance||0;})));
   if(!cut.valid)return {valid:false,reason:'Effective cutting offset failed: '+cut.error};
   /* У сдвинутого внутрь контура кромки КОРОЧЕ — по ним и считается счёт, иначе
      клиент платил бы за длину кромки соседнего стекла. */
-  inner.points.forEach(function(pt,i){
-    var next=inner.points[(i+1)%inner.points.length];
-    if(groups[i])groups[i].length=Math.hypot(next[0]-pt[0],next[1]-pt[1]);
+  groups.forEach(function(g){
+    var sum=0;inner.points.forEach(function(pt,i){var next=inner.points[(i+1)%inner.points.length];if(ids[i]===g.id)sum+=Math.hypot(next[0]-pt[0],next[1]-pt[1]);});
+    g.length=sum;
   });
   var fb=fabEdgeBounds(inner.points),cb=fabEdgeBounds(cut.points);
   var types={};groups.forEach(function(g){types[g.id]='line';});
-  var border=salesEffectiveBorderPlan(shape,mm,inner.points,groups.map(function(g){return g.id;}),types,cut.points);
+  if(shapeIsDxfSource(shape))ShapeModule.dxfEdges(shape).forEach(function(e){types[e.id]=e.type;});
+  var border=salesEffectiveBorderPlan(shape,mm,inner.points,ids,types,cut.points);
   return {valid:true,inset:true,finishedPoints:inner.points,cuttingPoints:cut.points,
     finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,
     perimeter:fabPolylineLength(inner.points,true),safetyBorder:border.border,footprint:border.footprint};
