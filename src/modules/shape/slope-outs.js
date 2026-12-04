@@ -161,12 +161,14 @@ function shapeSlopePads(points,ids,F,ctx){
 /* Что уже занято на листе: числа размеров на своих местах, метки и числа их
    размеров, отверстия, вырезы, штампы. */
 function shapeSlopeBlocks(E,F,ctx){
+  /* Число стороны, которое заменил размер 2D sketch, места не держит. */
+  var noted=function(e){return (ctx.notes||[]).some(function(n){return n.hide==='edge:'+e.id;});};
   var boxes=[],busy=ctx.busy||{},fg=ctx.result&&ctx.result.featureGeometry||{},
       at=function(x,y,w,h,own){boxes.push({x:x-w/2,y:y-h/2,w:w,h:h,own:own});};
   E.forEach(function(e){
     if(e.dim){
       var d=shapeSlopeDim(e,F,ctx);if(!d.full)boxes.push(Object.assign(d.box(0),{num:true}));
-    }else if(e.near||shapeNearAxisRun(e.p,e.q)>Math.max(F.W,F.H)*.03){
+    }else if(!noted(e)&&(e.near||shapeNearAxisRun(e.p,e.q)>Math.max(F.W,F.H)*.03)){
       at(e.mx+e.nx*22,e.my+e.ny*22,e.flat?70:34,e.flat?34:70,e.i);if(e.near)boxes[boxes.length-1].num=true;
     }
   });
@@ -259,7 +261,7 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
      дальше от стекла с тонкой выноской. Число вдоль кромки — с другой её стороны. */
   E.forEach(function(e){
     if(ctx.smart||!e.near&&!(ctx.dxf&&straight[e.i]))return;
-    if(!e.near){shapeSlopeSlantSpot(e,F,ctx,E);return;}
+    if(!e.near){if(!(ctx.notes||[]).some(function(n){return n.hide==='edge:'+e.id;}))shapeSlopeSlantSpot(e,F,ctx,E);return;}
     var own=F.blocks.filter(function(b){return b.own===e.i&&b.num;})[0],hit=null;
     if(!e.dim){plan.num[e.id]=shapeSlopeNumSpot(e,F,ctx);return;}
     var d=shapeSlopeDim(e,F,ctx),lim=d.span/2+d.w/2+14;if(d.full)return;

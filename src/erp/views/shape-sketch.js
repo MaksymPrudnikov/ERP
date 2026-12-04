@@ -13,6 +13,8 @@
    линию… для телефона такая опция не нужна»): готовую фигуру и её чертёж видно.
    ===================================================================== */
 let shapeSketchWin=null;
+/* Единицы нового чертежа — как в прошлый раз (переключатель in | mm в углу окна). */
+let shapeSketchUnitsLast='in';
 function shapeSketchClose(){
   if(!shapeSketchWin)return;
   shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;document.body.classList.remove('sk-open');
@@ -22,6 +24,7 @@ function shapeSketchHere(){return !(typeof mobilePhone==='function'&&mobilePhone
 function shapeSketchOpen(){
   if(!sDraft||shapeSketchWin||!shapeSketchHere())return;
   var own=shapeIsSketch(sDraft),sketch=own?shapeNormalizeSource(sDraft.source).sketch:ShapeSketch.empty();
+  if(!own&&shapeSketchUnitsLast==='mm')sketch.u='mm';
   var root=document.createElement('div');root.className='sk';root.setAttribute('role','dialog');root.setAttribute('aria-label','2D sketch');
   /* Клавиши — чертежу: список Shape type под окном от буквы менял бы фигуру. */
   if(document.activeElement)document.activeElement.blur();

@@ -105,7 +105,9 @@ function shapeSlopeDisplay(points,ids){
   function root(g,i){while(g[i]!==i)i=g[i];return i;}
   points.forEach(function(p,i){
     if(!straight[i])return;
-    var k=(i+1)%n,q=points[k],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]),axis=dx<dy*.04?0:dy<dx*.04?1:-1,g=axis?gy:gx;
+    /* Стена — та же, у которой лист подписывает уход (shapeSlopeOut): 5/8 на стене 15 3/8 (2.3°) раньше рисовалась в масштабе и
+       выходила меньше увеличенного 1/8 (владелец, 04.12.2026: «скос 5/8 выглядит меньше 1/8»). */
+    var k=(i+1)%n,q=points[k],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]),na=shapeNearAxis(p,q),axis=dx<dy*.04||na==='v'?0:dy<dx*.04||na==='h'?1:-1,g=axis?gy:gx;
     used[i]=used[k]=true;if(axis>=0){g[root(g,i)]=root(g,k);held[axis][i]=held[axis][k]=true;}
   });
   if(!used.some(Boolean))return null;

@@ -9,32 +9,54 @@
    Длины сторон, уходы, радиусы и габарит лист ставит сам. Здесь то, чего у
    него нет: размер между двумя точками, прямой ↕ ↔ размер косой стороны и
    включённые углы. Подпись двигается и скрывается, как остальные.
+   Размер, поставленный инструментом Size (D), остаётся на листе всегда, даже если
+   то же число лист поставил бы сам (владелец, 04.12.2026: «добавил размер, который
+   меня интересует, — хочу, чтобы он остался»): тогда прячется число листа — hide,
+   ключ его подписи (габарит или длина стороны), второй раз число не стоит.
    ===================================================================== */
-/* [{id, k:'dx'|'dy'|'dist', p, q}] — точки в координатах контура фигуры. */
+/* [{id, k:'dx'|'dy'|'dist', p, q, hide?}] — точки в координатах контура фигуры. */
 function shapeSketchNotes(sketch){
   var loop=sketch&&ShapeSketch.loop(sketch),made=loop&&shapeSketchEdges(sketch);if(!made)return [];
   var all=[],on={},ends={};made.forEach(function(e){all=all.concat(e.pts);});
   var b=fabEdgeBounds(all),W=b.maxX-b.minX,H=b.maxY-b.minY,at=function(id){var p=ShapeSketch.pt(sketch,id);return [p.x-b.minX,p.y-b.minY];},seen={},straight=[],out=[];
+  /* Кромка листа — segN по порядку кромок контура (shape/sketch-source). */
+  var seg=function(eid){var k=made.findIndex(function(m){return m.key===eid;});return k<0?'':'seg'+(k+1);};
   loop.forEach(function(o){
     on[o.from]=on[o.to]=true;if(o.e.t!=='line')return;
-    var a=at(o.from),c=at(o.to),axis=shapeNearAxisOf(a,c,Math.max(W,H));
-    ends[o.from+o.to]=ends[o.to+o.from]=true;if(axis&&!(sketch.V||{})[o.from]&&!(sketch.V||{})[o.to])straight.push({a:a,b:c,axis:axis});
+    var a=at(o.from),c=at(o.to),axis=shapeNearAxisOf(a,c,Math.max(W,H)),sg=seg(o.e.id)||true;
+    ends[o.from+o.to]=ends[o.to+o.from]=sg;if(axis&&!(sketch.V||{})[o.from]&&!(sketch.V||{})[o.to])straight.push({a:a,b:c,axis:axis,seg:sg});
   });
-  var add=function(k,p,q){
+  /* mine — поставлен инструментом Size: остаётся, а повтор листа прячется. */
+  var add=function(k,p,q,mine){
     if(!on[p]||!on[q]||p===q)return;
-    var a=at(p),c=at(q),dx=Math.abs(a[0]-c[0]),dy=Math.abs(a[1]-c[1]),v=k==='dx'?dx:k==='dy'?dy:Math.hypot(dx,dy),id=k+':'+[p,q].sort().join(':');
+    var a=at(p),c=at(q),dx=Math.abs(a[0]-c[0]),dy=Math.abs(a[1]-c[1]),v=k==='dx'?dx:k==='dy'?dy:Math.hypot(dx,dy),id=k+':'+[p,q].sort().join(':'),hide='';
     if(v<1/32||seen[id])return;
     /* Это число на листе уже стоит: габарит или сторона. */
-    if(k==='dx'&&Math.abs(v-W)<1/128||k==='dy'&&Math.abs(v-H)<1/128)return;
-    if(ends[p+q]&&(k==='dist'||shapeNearAxisOf(a,c,Math.max(W,H))))return;
-    if(k!=='dist'&&straight.some(function(s){var i=k==='dx'?0:1;return s.axis===(i?'v':'h')&&Math.abs(Math.min(s.a[i],s.b[i])-Math.min(a[i],c[i]))<1/128&&Math.abs(Math.max(s.a[i],s.b[i])-Math.max(a[i],c[i]))<1/128;}))return;
-    if(k==='dist'&&(dx<1/128&&Math.abs(v-H)<1/128||dy<1/128&&Math.abs(v-W)<1/128))return;
-    seen[id]=true;out.push({id:id,k:k==='dist'&&dx<1/128?'dy':k==='dist'&&dy<1/128?'dx':k,p:a,q:c});
+    var run=k!=='dist'&&straight.filter(function(s){var i=k==='dx'?0:1;return s.axis===(i?'v':'h')&&Math.abs(Math.min(s.a[i],s.b[i])-Math.min(a[i],c[i]))<1/128&&Math.abs(Math.max(s.a[i],s.b[i])-Math.max(a[i],c[i]))<1/128;})[0];
+    if(k==='dx'&&Math.abs(v-W)<1/128||k==='dist'&&dy<1/128&&Math.abs(v-W)<1/128)hide='overall:width';
+    else if(k==='dy'&&Math.abs(v-H)<1/128||k==='dist'&&dx<1/128&&Math.abs(v-H)<1/128)hide='overall:height';
+    else if(ends[p+q]&&(k==='dist'||shapeNearAxisOf(a,c,Math.max(W,H))))hide=ends[p+q]===true?'-':'edge:'+ends[p+q];
+    else if(run)hide=run.seg===true?'-':'edge:'+run.seg;
+    if(hide&&!mine)return;
+    seen[id]=true;out.push(Object.assign({id:id,k:k==='dist'&&dx<1/128?'dy':k==='dist'&&dy<1/128?'dx':k,p:a,q:c},hide&&hide!=='-'?{hide:hide}:null));
   };
-  (sketch.D||[]).concat(sketch.R||[]).forEach(function(d){
+  (sketch.D||[]).forEach(function(d){
     if(d.hid)return;
-    if(d.k==='dist'||d.k==='dx'||d.k==='dy')add(d.k,d.p,d.q);
+    if(d.k==='dist'||d.k==='dx'||d.k==='dy')add(d.k,d.p,d.q,true);
     else if(d.k==='run'){var e=ShapeSketch.side(sketch,d.e);if(e&&!e.c)add(d.ax==='v'?'dy':'dx',e.a,e.b);}
+  });
+  /* Справочные размеры ставит только Size: и длина прямой стороны тоже. */
+  (sketch.R||[]).forEach(function(d){
+    if(d.hid)return;var e=d.e&&ShapeSketch.side(sketch,d.e);
+    if(d.k==='dist'||d.k==='dx'||d.k==='dy')add(d.k,d.p,d.q,true);
+    else if(d.k==='run'&&e&&!e.c)add(d.ax==='v'?'dy':'dx',e.a,e.b,true);
+    else if(d.k==='len'&&e&&e.t==='line'&&!e.c)add('dist',e.a,e.b,true);
+  });
+  /* Косая прямая сторона — размером от края до края, как в окне чертежа (владелец, 04.12.2026: «22 13/16 нет отображения от
+     края до края»). Сторона со скруглённым или срезанным углом — числом, как была: её кромка короче точек чертежа. */
+  loop.forEach(function(o){
+    if(o.e.t!=='line'||(sketch.V||{})[o.from]||(sketch.V||{})[o.to])return;
+    if(!shapeNearAxisOf(at(o.from),at(o.to),Math.max(W,H)))add('dist',o.from,o.to,true);
   });
   return out;
 }
@@ -80,7 +102,7 @@ function shapeSketchNotePlan(notes,F,mm){
       var L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux,ang=Math.atan2(uy,ux);
       if(ang>Math.PI/2)ang-=Math.PI;if(ang<=-Math.PI/2)ang+=Math.PI;
       (direct.indexOf(n.id)>=0||L<24?[0]:[24,-24,44,-44,68,-68]).forEach(function(off){
-        var p=[a[0]+nx*off,a[1]+ny*off],q=[b[0]+nx*off,b[1]+ny*off],base=Math.abs(off)*1.2+(off?block(p,q)*30+along(p,q)*60+cross(p,q)*3:0);
+        var p=[a[0]+nx*off,a[1]+ny*off],q=[b[0]+nx*off,b[1]+ny*off],base=Math.abs(off)*1.2+(off?block(p,q)*30+along(p,q)*60+cross(p,q)*3+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?25:0):0);
         [.5,.4,.6,.3,.7,.2,.8].forEach(function(t,ti){[1,-1].forEach(function(s,si){
           var c=[p[0]+(q[0]-p[0])*t+nx*s*13,p[1]+(q[1]-p[1])*t+ny*s*13],m=Math.max(2,Math.round(w/11)),boxes=[],i;
           for(i=0;i<m;i++){var k=-w/2+w*(i+.5)/m;boxes.push({x:c[0]+Math.cos(ang)*k-7,y:c[1]+Math.sin(ang)*k-7,w:14,h:14});}
@@ -95,7 +117,8 @@ function shapeSketchNotePlan(notes,F,mm){
       lines.forEach(function(l){if(l.dim&&Math.abs(l.p[c]-l.q[c])<.5)levels.push(l.p[c]);});
       levels.forEach(function(pos){
         var put=function(x,y){return h?[x,y]:[y,x];},p=put(a[k],pos),q=put(b[k],pos),reach=Math.abs(pos-a[c])+Math.abs(pos-b[c]);
-        var base=(reach-Math.abs(a[c]-b[c]))*.12+(block(p,q)+block(a,p)+block(b,q))*30+along(p,q)*60+cross(p,q)*6+(pos>lo&&pos<hi?6:0)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?8:0)+(Math.abs(pos-a[c])>3?cross(a,put(a[k],pos+(a[c]>pos?4:-4)))*2:0);
+        /* Через стекло, поперёк его кромок, размер не идёт, если есть место снаружи (владелец, 04.12.2026: 49 3/8 лёг поперёк фигуры). */
+        var base=(reach-Math.abs(a[c]-b[c]))*.12+(block(p,q)+block(a,p)+block(b,q))*30+along(p,q)*60+cross(p,q)*40+(pos>lo&&pos<hi?6:0)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?30:0)+(Math.abs(pos-a[c])>3?cross(a,put(a[k],pos+(a[c]>pos?4:-4)))*2:0);
         var slide=[0],d;for(d=8;d<=Math.max(0,(span-w)/2);d+=8)slide.push(d,-d);
         if(span<w+14)slide=[0,(span+w)/2+12,-(span+w)/2-12];
         slide.forEach(function(d,di){[-1,1].forEach(function(s,si){
