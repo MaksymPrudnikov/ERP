@@ -1590,7 +1590,8 @@ function salesRemoveEdgeCharge(lineId,key){
 }
 function salesChargeGroupKey(row){
  const p=String(row&&row.key||'').split(':');if(p[0]==='MI'){if(p[1]==='hole')return 'MI:hole:'+(p[2]||'unpriced');return 'MI:'+(p[1]||'');}
- if(p[0]==='EDGE'){if(p[1]==='bevel')return 'EDGE:bevel:'+(p[2]||'');return 'EDGE:'+(p[1]||'');}
+ /* Лами-полировка за N панелей — своя ставка за дюйм, своя группа цены заказа. */
+ if(p[0]==='EDGE'){if(p[1]==='bevel')return 'EDGE:bevel:'+(p[2]||'');const x=/x\d+$/.exec(p[2]||'');return 'EDGE:'+(p[1]||'')+(x?':'+x[0]:'');}
  if(p[0]==='FEATURE')return 'FEATURE:'+(p[1]||'');
  /* Добавленный руками сервис (sales/extra-services): группа — до «|». */
  if(p[0]==='EXTRA')return String(row.key).split('|')[0];

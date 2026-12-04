@@ -3601,11 +3601,11 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       solo(6);ops('Flat Polish');out.solo=edge();
       return out;
     })()`), {plain:[['EDGE:flatPolish:6',256,0.07]],
-             lami:[['EDGE:lamiPolish:flat',256,0.28]],
-             cncLami:[['EDGE:cncLamiPolish:flat',256,0.28]],
+             lami:[['EDGE:lamiPolish:flatx2',128,0.56]],
+             cncLami:[['EDGE:cncLamiPolish:flatx2',128,0.56]],
              mixed:[['EDGE:flatPolish:6',128,0.07],['EDGE:flatPolish:8-10',128,0.1]],
-             thick:[['EDGE:lamiPolish:flat',256,0.28]],
-             triple:[['EDGE:lamiPolish:flat',384,0.28]],
+             thick:[['EDGE:lamiPolish:flatx2',128,0.56]],
+             triple:[['EDGE:lamiPolish:flatx3',128,0.84]],
              solo:[['EDGE:flatPolish:6',128,0.07]]});
 
     /* Владелец, 04.12.2026: «каждое стекло ломается отдельно» — бордер ламината по плите, и в счёте, и в форме. */

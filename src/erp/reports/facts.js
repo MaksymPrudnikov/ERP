@@ -113,9 +113,9 @@ function repGlassWork(g,station,visit){
   if(only){const p=String(x.row.key).split(':'),w=p[0]==='EDGE'?p[1]:'';if(w&&only.any.has(w)?!only.mine.has(w):!only.first)return;}
   const mates=lw.comps.filter(c=>repRowFits(x.row,c)&&stationRouteOf({o:g.o,l:g.l,c,unit:g.unit}).codes.includes(station)).length||1;
   const qty=x.row.basis/mates;
-  /* Операция без хвоста толщины («Flat Polish · 10 mm» → «Flat Polish»):
+  /* Операция без хвоста толщины («Flat Polish · 10 mm» → «Flat Polish») и числа панелей лами-полировки:
      толщина — своё поле, по ней и так можно разбить. */
-  works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,''),unit:x.row.unit,qty,usd:x.rate==null?null:qty*x.rate});
+  works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,''),unit:x.row.unit,qty,usd:x.rate==null?null:qty*x.rate});
  });
  return {area:area>0?area:null,mm:me.mm,heat:me.heat,unitType:lw.unitType,maker:repMaker(me.glassId),works};
 }

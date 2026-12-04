@@ -443,9 +443,10 @@ function salesEffectiveCuttingPlan(line,shape,order){
 
 /* По каким стёклам фактически идёт операция кромки.
 
-   Лами-полировка работает по СКЛЕЕННОЙ кромке, банд прайса — по толщине
-   пакета, а оплата — за каждую панель (руководство, владелец 04.12.2026: «0.28
-   за панель, для тройного 0.28 × 3 = 84 цента за инч»). Всё остальное на
+   Лами-полировка работает по СКЛЕЕННОЙ кромке: один проход, банд прайса — по
+   толщине пакета, а ставка за дюйм — за каждую панель (руководство, владелец
+   04.12.2026: «0.28 за панель, для тройного 0.28 × 3 = 84 цента за инч»):
+   panels. Дюймы — настоящие, их же засчитывает станция. Всё остальное на
    ламинате делается ДО склейки — по каждой плите отдельно, банд по толщине
    ПЛИТЫ: «аррисинг и полировка плиты — по отдельности».
 
@@ -455,7 +456,7 @@ function salesEdgeOpThicknessTargets(lite,op){
   var packMm=lite&&lite.thicknessMm!=null?lite.thicknessMm:null;
   if(!lite)return [{thicknessMm:null,count:1}];
   var plies=(Array.isArray(lite.plies)?lite.plies:[]).filter(function(p){return Number.isFinite(p.mm)&&p.mm>0;});
-  if(shapeIsLamiOnlyOp(op&&op.type))return [{thicknessMm:packMm,count:Math.max(1,plies.length)}];
+  if(shapeIsLamiOnlyOp(op&&op.type))return [{thicknessMm:packMm,count:1,panels:Math.max(1,plies.length)}];
   if(!plies.length)return [{thicknessMm:packMm,count:1}];
   var seen={},out=[];
   plies.forEach(function(p){
@@ -566,8 +567,8 @@ salesLineChargeRowsRaw=function(line,draft,order){
           var tCtx=target.thicknessMm==null?ctx:salesPricingBandFor(target.thicknessMm,order);
           var meta=salesEdgeChargeMetaForServiceSet(op,tCtx);
           if(!meta)return;
-          var key=meta.id+':'+meta.bandKey;
-          if(!acc[key]){acc[key]={id:meta.id,label:meta.label,band:meta.bandKey,mm:target.thicknessMm,rate:meta.rate,from:meta.from,svc:meta.svc,length:0};seq.push(key);}
+          var panels=target.panels||1,band=meta.bandKey+(panels>1?'x'+panels:''),key=meta.id+':'+band;
+          if(!acc[key]){acc[key]={id:meta.id,label:meta.label+(panels>1?' · '+panels+' panels':''),band:band,mm:target.thicknessMm,rate:meta.rate==null?null:Math.round(meta.rate*panels*1e6)/1e6,from:meta.from,svc:meta.svc,length:0};seq.push(key);}
           /* Как в Spiel: у прямоугольника каждая сторона вверх до целого
              дюйма; у фигуры контур целиком — ниже, при записи строки. */
           acc[key].length+=(salesPlainRect(saved)?salesWholeInches(group.length):group.length)*(target.count||1);
