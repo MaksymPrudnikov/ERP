@@ -124,6 +124,12 @@ module.exports=async function({page,eq}){
   return r;
  }),[3,3,2,2].map(n=>({outs:n,out:true,end:true,clear:true,arrow:0})));
 
+ /* Аудит 04.12.2026: в мм «15.88» стояло снаружи пунктира, в дюймах «5/8» — в зазоре. Фигура владельца. */
+ eq('число ухода у отвесной стены — между стеклом и пунктиром и в дюймах, и в мм (фигура владельца, 5/8 = 15.88)',await run(()=>{
+  const see=()=>{const T=shapeDrawnPreviewTransform(shapeDraftResult()),Q=T.P.map(p=>shapeAt(T,p)),cx=Q.reduce((a,q)=>a+q[0],0)/Q.length,o=T.outs.find(x=>x.axis==='v'),c=[o.box.x+o.box.w/2,o.box.y+o.box.h/2];
+   return [o.text,!fabPointInPoly(c,Q)&&Math.sign(c[0]-o.corner[0])===Math.sign(cx-o.corner[0])];};
+  slOpen('custom',slCustom([[0,0],[50,'1/8'],['49 3/8','15 1/2'],['28 1/2','24 5/8'],[0,15]]));const r=[see()];setShapeMetricDetail(true);r.push(see());setShapeMetricDetail(false);return r;
+ }),[['5/8',true],['15.88',true]]);
  eq('подпись метки — по её центру и на стекле, у прямой фигуры и у скошенной; в узком стекле — повёрнута; ряды размеров двух меток не накрывают друг друга',await run(()=>{
   const see=()=>{const T=shapeDrawnPreviewTransform(shapeDraftResult()),Q=T.P.map(p=>shapeAt(T,p)),d=slPrint();
    return [...d.querySelectorAll('.shape-mi-marker:not(.hole)')].map(g=>{const p=g.querySelector('g[transform^="translate"]').getAttribute('transform').match(/translate\(([-\d.e]+) ([-\d.e]+)\)/).slice(1).map(Number),x=[...g.querySelectorAll('text[data-raw]')].pop(),tx=+x.getAttribute('x'),ty=+x.getAttribute('y')-6,a=x.getAttribute('text-anchor'),turn=/rotate/.test(x.getAttribute('transform')||''),w=x.textContent.length*10.8,cx=turn?tx-5:a==='start'?tx+w/2:a==='end'?tx-w/2:tx;

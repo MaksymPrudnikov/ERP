@@ -167,16 +167,18 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 
 - **Shape type → 2D sketch** opens a full-screen window: the table of sides on the left, the drawing on the right. A new sketch
   is empty with the **Line** tool on: a click on the canvas puts the first point. **in | mm** in the corner sets the window units, as in
-  Paste Excel: in mm you type and see mm (to a tenth), the shape is kept exact, the order line is in inches; angles are always degrees.
-  **Clear** — start again. **Save** — the outline becomes the shape of the
-  line, **Cancel** — as it was (asks if something changed). Open it again with **Edit** in the «2D» row.
+  Paste Excel: every number of the window (table, labels, bottom line) is in the units chosen, set and calculated alike; mm to a tenth.
+  The shape is kept exact, the order line is in inches; angles are always degrees. In mm «5 →» and «(900)» are millimetres too.
+  **Clear** — start again. **Save** — the outline becomes the shape of the line, **Cancel** — as it was (asks if something changed).
+  When a PC window is narrowed down to a phone, the sketch window closes as by Cancel. Open it again with **Edit** in the «2D» row.
 - **Tools** (the letter is the key): **Line** L, **Arc** A, **Spline** S, **Rectangle** R, **Offset** O (a parallel line at a
   distance), **Parallel** P, **Trim** T (cut off a piece), **Extend** E (run to the next line), **Break** B (a kink), **Radius** F,
   **Chamfer** C, **Mirror** M, **Size** D (any size between points and lines), **Lock** K, **Undo / Redo** Ctrl Z / Ctrl Y,
   **Fit** Z. All keys — the **Keys** button or «?». Right click on a line, a point or a number — a menu. A notch is Rectangle (or
   Offset) and Trim. **A line:** click the first point and the window opens at once — Length, Angle, Out; the mouse shows
   the direction, type 56 1/8, Tab is the next field, Enter puts the line and the window opens at the new point. A second click (or
-  press, drag, release) holds the direction while you type; a click further without a number leaves the line rough (~). A
+  press, drag, release) holds the direction while you type; a click further without a number leaves the line rough (~). A closed
+  outline (lines or a spline) leaves nothing selected. A
   rectangle: Width, Tab, Height, Enter. The window stands at the point, off the line; the line follows the mouse smoothly, without a
   number it is put on 1/16″. When all sides are deleted the tool is **Line** again and a click starts a new figure.
 - **The table of sides.** Length; **Out / slope** — «1/4 →» (the arrow — which way, top/bottom/left/right — at which end), plumb and
@@ -197,8 +199,10 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Cutting** is there to check the border: which sides and how much. A semicircle (a line and an arc) and a closed spline are shapes too.
 - **Sizes and angles put on the sketch are on the shop drawing too**: a diagonal, a height between points, an angle. There they can be
   dragged and hidden (**hide**). An angle removed in the sketch leaves the sheet. A size put with the Size tool stays on the sheet even when
-  it equals the overall size or a side: the sheet then hides its own equal number. A slanted side is an edge-to-edge dimension on the
-  sheet, as in the window. **Delete** on a size (under the mouse or in its edit box) removes it.
+  it equals the overall size or a side: the sheet then hides its own equal number, and the **+** in its place brings it back (and
+  remembers). A Size dimension stands on the sheet where it stands in the window: the line at the same offset, the number moved
+  along it the same way; if there it would cover another number or line, the sheet places it itself. A slanted side is an
+  edge-to-edge dimension on the sheet, as in the window. **Delete** on a size (under the mouse or in its edit box) removes it.
 - A rectangle on the drawing has the width at the top and bottom and the height left and right (in mm and for a 2D sketch too).
 - A hinge or clamp on a slanted segment has **Measure**: along the edge, ↔ or ↕ (an arc — along).
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
@@ -222,7 +226,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   Raked, DXF, 2D sketch, the smaller lite of a unit. Straight sides and big slopes (Raked 48 × 72 / 36) stay to scale, as before.
 - The dashed plumb or level line is always **outside** the glass, in inches and in mm. The **out** (1/8, 1/4) is at the
   end of the slope, at the corner, between the dashed line and the glass: the slope is drawn wide enough for the number to fit
-  there (no narrower than on Smart-Shape). Drag the number wherever it suits you.
+  there (no narrower than on Smart-Shape). In mm the number is wider («15.88» instead of «5/8»): the slope is drawn a little steeper
+  and the number takes the size of mm side lengths. Drag the number wherever it suits you.
 - The **size** of such a side is straight, from point to point: 32 7/16, the way a tape measures it.
 - **Mm:** the main size is straight too; the length **along the slope** is in brackets next to the edge: (1219.22) for a
   straight 1219.20. The same hundredths are not written twice. The number can be moved and removed (**hide**) like any other.

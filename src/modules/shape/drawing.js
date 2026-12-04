@@ -611,8 +611,9 @@ function shapeLiteSheetSvg(result,opts){
      заливки, знака стекла и подписей прямых углов — их нет и у листа
      большего стекла. Углы — те, что включены. Metric detail — как был. */
   mo.inchSheet=units==='in';
-  /* Размер из 2D sketch, равный числу листа, стоит сам — число листа прячется (свою запись владельца не трогаем). */
-  (lite.notes||[]).forEach(function(n){var k=n.hide&&mo.keyPrefix+n.hide;if(k&&!mo.layout[k]){mo.layout=Object.assign({},mo.layout);mo.layout[k]={hide:true,auto:true};}});
+  /* Размер из 2D sketch, равный числу листа, стоит сам — число листа прячется (свою запись владельца не трогаем): повтор
+     размера Size — с кружком «+», число вдоль косой стороны — совсем (auto). */
+  (lite.notes||[]).forEach(function(n){var k=n.hide&&mo.keyPrefix+n.hide;if(k&&!mo.layout[k]){mo.layout=Object.assign({},mo.layout);mo.layout[k]=n.slant?{hide:true,auto:true}:{hide:true};}});
   if(mo.inchSheet)mo.layout=shapeLiteAngles(result,mo.layout,mo.keyPrefix);
   var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(opts.sheet?'':shapeTitleBlock(result,'PRODUCTION DRAWING'+(lite.label?' · '+lite.label:''),F));
   o+='<path class="shape-sheet-glass" d="'+path+'" fill="#fff" stroke="none"/>';

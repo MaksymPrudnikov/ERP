@@ -5,7 +5,8 @@
    IN : движок ShapeSketch (shape/sketch-engine), root — узел окна,
         opts {sketch, title, onSave(sketch), onCancel(changed)}
    OUT: shapeSketchMount(root, opts) — рисует окно и вешает обработчики,
-        возвращает {sketch(), close()}; shapeSketchPatch(узел, html)
+        возвращает {sketch(), set(), cancel(), close()}; shapeSketchPatch(узел, html);
+        shapeSketchWarmSoon() — значки окна ищутся заранее, пока браузер свободен
 
    Решения владельца (02–03.12.2026): вид D; подсказок нет; кнопки Step/Notch
    нет (вырез = Rectangle и Trim); D — как во Fusion; размер при малом уходе —
@@ -18,6 +19,7 @@
    Чертёж ничего не знает о базе: сохраняет его view/shape-sketch.
    Кнопку мыши держат ~90 мс: узлы под ней не пересоздаются (shapeSketchPatch). За
    мышью идёт только слой paintOv — иначе без видеокарты кадр стоит 80 мс (03.12.2026).
+   Единицы (04.12.2026, «да, всё в выбранных»): все числа окна — в выбранных, мм до десятой.
    ===================================================================== */
 function shapeSketchFrame(title){
  return `<div class='sk-pane' data-sk='L'>
