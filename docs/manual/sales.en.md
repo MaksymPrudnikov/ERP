@@ -199,6 +199,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   dragged and hidden (**hide**). An angle removed in the sketch leaves the sheet. A size put with the Size tool stays on the sheet even when
   it equals the overall size or a side: the sheet then hides its own equal number. A slanted side is an edge-to-edge dimension on the
   sheet, as in the window. **Delete** on a size (under the mouse or in its edit box) removes it.
+- A rectangle on the drawing has the width at the top and bottom and the height left and right (in mm and for a 2D sketch too).
 - A hinge or clamp on a slanted segment has **Measure**: along the edge, ↔ or ↕ (an arc — along).
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
   deleted line takes its marks away, and the system says how many.

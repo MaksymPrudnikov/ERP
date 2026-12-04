@@ -449,6 +449,15 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
   var overallHeightX=heightRight?heightEdge+overallHeightGap:heightEdge-overallHeightGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:height','v',box.top,box.bottom,overallHeightX,[extreme(1,false),extreme(1,true)],
     fmt(metric.bbox.heightMm),echo(metric.bbox.heightMm),'height',hSide);
+  /* Прямоугольник — ширина и высота со всех четырёх сторон, как у дюймового листа Rectangle (владелец, 04.12.2026: «пусть
+     показывает ширину и высоту со всех 4 сторон»): в мм и у прямоугольника 2D sketch / DXF они стояли только снизу и слева.
+     Габарит, который убрали (hide) или заменили размером из 2D sketch, второй раз не ставится. */
+  if(n===4&&metric.segments.every(function(seg,i){return !!near[i]&&!shapeSlopeLean(seg.p1,seg.p2);})){
+    if(!shapeLayoutHidden(mo,kp+'overall:width'))o+=shapeMetricOverallSvg(mo,kp+'overall:width2','h',box.left,box.right,widthTop?box.bottom+shapeOverallGap(F,sides,cleanMetric,rows,pushed,'B',true):box.top-shapeOverallGap(F,sides,cleanMetric,rows,pushed,'T',true),
+      [extreme(0,false),extreme(0,true)],fmt(metric.bbox.widthMm),echo(metric.bbox.widthMm),'width',1);
+    if(!shapeLayoutHidden(mo,kp+'overall:height'))o+=shapeMetricOverallSvg(mo,kp+'overall:height2','v',box.top,box.bottom,heightRight?box.left-shapeOverallGap(F,sides,cleanMetric,rows,pushed,'L',true):box.right+shapeOverallGap(F,sides,cleanMetric,rows,pushed,'R',true),
+      [extreme(1,false),extreme(1,true)],fmt(metric.bbox.heightMm),echo(metric.bbox.heightMm),'height',heightRight?1:-1);
+  }
   /* На печатном листе своя шапка: периметр и толщина там уже есть, а сводка
      садилась поверх чертежа вторым набором тех же чисел. */
   if(opts.sheet)return o+'</g>';

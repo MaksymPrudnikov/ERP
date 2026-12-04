@@ -142,9 +142,11 @@ function shapeSlopePads(points,ids,F,ctx){
     var off=Math.max(row,room,e.base-(F.px?0:8));
     rows[e.key]=Math.max(rows[e.key],off);if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],off-row);
   });
+  var rect=E.length===4&&E.every(function(e){return e.near&&!shapeSlopeLean(e.p,e.q);});
   var h=!full.L&&full.R?'R':'L',w=!full.B&&full.T?'T':'B',has={L:box.left,R:F.vw-box.right,T:box.top,B:F.vh-box.bottom},num={L:30,R:34,T:28,B:ctx.mm?28:12},pad={};
   ['L','R','T','B'].forEach(function(k){
-    var need=k===h||k===w?shapeOverallGap(F,sides,ctx.clean,rows,pushed,k,k===h?full.L||full.R:full.B||full.T)+num[k]:rows[k]+(ctx.mm?42:26);
+    /* У прямоугольника габарит — с четырёх сторон (shapeMetricLayerSvg): место нужно и сверху, и справа. */
+    var need=k===h||k===w||rect?shapeOverallGap(F,sides,ctx.clean,rows,pushed,k,k===h||k===w?(k===h?full.L||full.R:full.B||full.T):true)+num[k]:rows[k]+(ctx.mm?42:26);
     pad[k]=need>has[k]?Math.ceil(need-has[k])+(k==='T'?SHAPE_TITLE_ROOM:0):0;
   });
   /* Узкая высокая фигура: верхний размер ложился на шапку листа. */

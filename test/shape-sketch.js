@@ -293,6 +293,15 @@ module.exports=async function({page,eq}){
   return r;
  })(),{hover:'dx',pop:true,after:0,R:0,sheet:2,outs:[true,true]});
 
+ /* Владелец, 04.12.2026: «пусть показывает ширину и высоту со всех 4 сторон». */
+ eq('прямоугольник: ширина и высота с четырёх сторон — в мм и у 2D sketch; косая фигура — по-прежнему с двух',await run(()=>{
+  const count=(d,t)=>[...d.querySelectorAll('text')].filter(x=>x.textContent.trim()===t).length;
+  tab='configurators';openShapeNew('rectangle');sDraft.w='48';sDraft.h='36';sDraft.thickness='10';sDraft=normalizeShapeDef(sDraft);
+  sMetricDetail=true;const mm=skSvg(shapeProductionSvg(ShapeModule.compute(sDraft),{metric:shapeMetricProductionOptions(ShapeModule.compute(sDraft)).metric}));sMetricDetail=false;
+  skOpen(SKEX.rect());const sk=skSvg(shapeProdDxfDrawingSvg(false,true));skOpen(SKEX.slant());const sl=skSvg(shapeProdDxfDrawingSvg(false,true));
+  return {mm:[count(mm,'1219.20'),count(mm,'914.40')],sketch:[count(sk,'48'),count(sk,'60')],slant:[count(sl,'56'),count(sl,'72')]};
+ }),{mm:[2,2],sketch:[2,2],slant:[1,1]});
+
  eq('окно 2D sketch: без ошибок страницы',t.errs,[]);
  await t.c.close();
 
