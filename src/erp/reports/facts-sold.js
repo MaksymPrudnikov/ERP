@@ -33,7 +33,7 @@ function repSoldCharge(row){
  const p=String(row.key||'').split(':'),f=p[0]==='FEATURE'?p[1]||'':'';
  const category=p[0]==='FEATURE'?(/^sandblast-/.test(f)?'Sandblasting':/^mirror-/.test(f)?'Mirror':'Fabrication'):REP_SOLD_KIND[p[0]]||'Other services';
  const id=row.svc||(p[0]==='MI'&&p[1]!=='hole'?p[1]:p[0]==='FEATURE'?REP_FEATURE_WORK[f]:p[0]==='EDGE'?p[1]:p[0]==='HEATSOAK'?'heat_soak':p[0]==='MUNTIN'?'muntinSection':'');
- const w=id?salesServiceRateRow(id):null,product=String(row.label||'').replace(/ · [\d.]+ mm$/,'').replace(/ × \d+ glass layers?$/,'');
+ const w=id?salesServiceRateRow(id):null,product=String(row.label||'').replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,'').replace(/ × \d+ glass layers?$/,'');
  const fam=w&&w.family?w.family.charAt(0).toUpperCase()+w.family.slice(1):'';
  return {category,type:fam||(w&&w.name)||product,product,station:w&&w.station||''};
 }

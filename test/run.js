@@ -3553,9 +3553,10 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       salesExcelPasteText('1\t20\t44\tX',0);salesExcelApply();
       const line=soDraft.lines[0],m=salesMakeupById(soDraft,line.makeupId);
       const g=mm=>(DB.glassProduct||[]).find(x=>+x.thicknessMm===mm);
-      const lam=(a,b)=>{const p=salesDefaultPane(0);p.category='laminated';
+      const lam=(a,b,c)=>{const p=salesDefaultPane(0);p.category='laminated';
         p.laminated.outer.glassProductId=g(a).id;p.laminated.outer.thicknessMm=a;
         p.laminated.inner.glassProductId=g(b).id;p.laminated.inner.thicknessMm=b;
+        if(c)p.laminated.m1=Object.assign({},p.laminated.inner,{glassProductId:g(c).id,thicknessMm:c});
         m.unitType='single';m.panes=[normalizeSalesPane(p,0)];};
       const solo=mm=>{m.unitType='single';m.panes=[normalizeSalesPane({category:'vision',glassProductId:g(mm).id,thicknessMm:mm},0)];};
       const ops=t=>{const s=salesLineGeometryShape(line);['A','B','C','D'].forEach(id=>{s.edgeOps[id]=[shapeNormalizeOp({type:t})];});};
@@ -3587,22 +3588,34 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     })()`), {m6:[20.125,44.125],m12:[20.375,44.375],m16:[21,45],cnc:[20.5,44.5],arris:[20,44]});
 
     /* Цена владельца: 6+6 обычной полировкой — 0.07 по каждой плите, то есть
-       два прохода по периметру; Lami Polish — один проход по 0.28. */
-    eq('обычная полировка ламината считается по плитам, лами — по склейке', await t.p.evaluate(`(()=>{${LAM_SETUP}
+       два прохода по периметру. Lami Polish — 0.28 за каждую панель (руководство,
+       владелец 04.12.2026: «для тройного 0.28 × 3 = 84 цента за инч»). */
+    eq('обычная полировка ламината считается по плитам, лами — за каждую панель склейки', await t.p.evaluate(`(()=>{${LAM_SETUP}
       const out={};
       lam(6,6);ops('Flat Polish');out.plain=edge();
       lam(6,6);ops('Lami Polish');out.lami=edge();
       lam(6,6);ops('CNC Lami Polish');out.cncLami=edge();
       lam(6,10);ops('Flat Polish');out.mixed=edge();
       lam(10,10);ops('Lami Polish');out.thick=edge();
+      lam(6,6,6);ops('Lami Polish');out.triple=edge();
       solo(6);ops('Flat Polish');out.solo=edge();
       return out;
     })()`), {plain:[['EDGE:flatPolish:6',256,0.07]],
-             lami:[['EDGE:lamiPolish:flat',128,0.28]],
-             cncLami:[['EDGE:cncLamiPolish:flat',128,0.28]],
+             lami:[['EDGE:lamiPolish:flatx2',128,0.56]],
+             cncLami:[['EDGE:cncLamiPolish:flatx2',128,0.56]],
              mixed:[['EDGE:flatPolish:6',128,0.07],['EDGE:flatPolish:8-10',128,0.1]],
-             thick:[['EDGE:lamiPolish:flat',128,0.28]],
+             thick:[['EDGE:lamiPolish:flatx2',128,0.56]],
+             triple:[['EDGE:lamiPolish:flatx3',128,0.84]],
              solo:[['EDGE:flatPolish:6',128,0.07]]});
+
+    /* Владелец, 04.12.2026: «каждое стекло ломается отдельно» — бордер ламината по плите, и в счёте, и в форме. */
+    eq('бордер ламината — по толщине плиты: 6+6 и 8+8+8 как одно стекло 6 и 8; форма показывает то же', await t.p.evaluate(`(()=>{${LAM_SETUP}
+      const out={};
+      const shape=()=>{const s=salesLineGeometryShape(line);s.type='custom';s.polygon=[['0','0'],['20','0'],['20','40'],['10','44'],['0','40']].map((q,i)=>({id:'PV'+(i+1),x:q[0],y:q[1]}));return s;};
+      const border=()=>{const s=shape(),p=salesEffectiveCuttingPlan(line,s,soDraft),f=p.valid&&p.footprint;salesApplyLineGlassThicknessToShape(line,s);return [f?f.pad.top:'blocked',s.thickness];};
+      lam(6,6);out.l66=border();solo(6);out.s6=border();lam(8,8,8);out.l888=border();solo(8);out.s8=border();
+      return out;
+    })()`), {l66:[1,'6'],s6:[1,'6'],l888:[1.5,'8'],s8:[1.5,'8']});
 
     /* Полировать склейку там, где склеивать нечего, цех не может. Молча
        выбросить операцию нельзя — она оплачиваемая. */

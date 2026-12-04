@@ -1590,7 +1590,8 @@ function salesRemoveEdgeCharge(lineId,key){
 }
 function salesChargeGroupKey(row){
  const p=String(row&&row.key||'').split(':');if(p[0]==='MI'){if(p[1]==='hole')return 'MI:hole:'+(p[2]||'unpriced');return 'MI:'+(p[1]||'');}
- if(p[0]==='EDGE'){if(p[1]==='bevel')return 'EDGE:bevel:'+(p[2]||'');return 'EDGE:'+(p[1]||'');}
+ /* Лами-полировка за N панелей — своя ставка за дюйм, своя группа цены заказа. */
+ if(p[0]==='EDGE'){if(p[1]==='bevel')return 'EDGE:bevel:'+(p[2]||'');const x=/x\d+$/.exec(p[2]||'');return 'EDGE:'+(p[1]||'')+(x?':'+x[0]:'');}
  if(p[0]==='FEATURE')return 'FEATURE:'+(p[1]||'');
  /* Добавленный руками сервис (sales/extra-services): группа — до «|». */
  if(p[0]==='EXTRA')return String(row.key).split('|')[0];
@@ -1690,13 +1691,15 @@ function salesLineGlassThicknesses(line,order){
 function salesApplyLineGlassThicknessToShape(line,shape,liteIndex,order){
  if(!shape)return null;
  const lites=salesLineLites(line,order);
+ /* Ламинат режут и ломают по плите: в форме его толщина — плиты (бордер и припуск, владелец 04.12.2026). */
+ const cutMm=function(l){return l.laminated&&+l.allowanceMm>0?+l.allowanceMm:+l.thicknessMm;};
  if(liteIndex!=null){
   const one=lites.find(function(l){return l.index===liteIndex;});
-  if(one&&+one.thicknessMm>0){shape.thickness=String(one.thicknessMm);return +one.thicknessMm;}
+  if(one&&cutMm(one)>0){shape.thickness=String(cutMm(one));return cutMm(one);}
  }
  const values=salesLineGlassThicknesses(line,order);
  if(values.length===1){shape.thickness=String(values[0]);return values[0];}
- const shared=lites.filter(function(l){return !salesLineLiteShape(line,l.index);}).map(function(l){return +l.thicknessMm;}).filter(function(v){return v>0;});
+ const shared=lites.filter(function(l){return !salesLineLiteShape(line,l.index);}).map(cutMm).filter(function(v){return v>0;});
  const pool=shared.length?shared:values.filter(function(v){return +v>0;});
  if(pool.length){const mx=Math.max.apply(null,pool);shape.thickness=String(mx);return mx;}
  shape.thickness='';

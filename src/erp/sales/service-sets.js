@@ -271,6 +271,9 @@ function salesEffectiveProductionSnapshot(line,shape,order){
    знать: это отступ до соседней детали. И она входит в оплачиваемый габарит —
    лист расходуется из-за скоса, который заказал клиент. До этой правки бордер
    считался только внутри Shape и в заказной payload не попадал вовсе. */
+/* Бордер ламината — по толщине плиты: «каждое стекло ломается отдельно», юнитом оно становится только на склейке
+   (владелец, 04.12.2026). Плиты разные — по толстой, как припуск. */
+function salesBorderMm(lite,mm){return lite&&lite.laminated&&+lite.allowanceMm>0?+lite.allowanceMm:mm;}
 function salesEffectiveBorderPlan(shape,mm,finishedPoints,edgeIds,edgeTypes,cuttingPoints){
   var def=Object.assign({},shape||{},{thickness:String(mm)});
   var plan=shapeSafetyBorderPlan(def,finishedPoints||[],edgeIds||[],edgeTypes||{});
@@ -326,13 +329,14 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
   /* Ступенчатый пакет: у лайта свой отступ внутрь от контура формы, и дальше
      припуск кромки считается уже от ЕГО контура, а не от общего. */
   var insets=groups.map(function(g){return liteIndex==null?0:shapeLiteInsetFor(shape,liteIndex,g.id);});
-  if(insets.some(function(v){return v>0;}))return salesEffectiveInsetContour(line,shape,groups,mm,insets);
+  var bmm=salesBorderMm(lite,mm);
+  if(insets.some(function(v){return v>0;}))return salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm);
   var byId=function(id){return groups.find(function(g){return g.id===id;})||{allowance:0};};
   if(String(shape.id||'').indexOf('IMPLICIT-RECT-')===0){
     var w=(+line.width16||0)/16,h=(+line.height16||0)/16;
     var a=byId('A').allowance||0,b=byId('B').allowance||0,c=byId('C').allowance||0,d=byId('D').allowance||0;
     var rectFinished=[[0,0],[w,0],[w,h],[0,h]],rectCut=[[-a,-b],[w+c,-b],[w+c,h+d],[-a,h+d]];
-    var rectB=salesEffectiveBorderPlan(shape,mm,rectFinished,['B','C','D','A'],{A:'line',B:'line',C:'line',D:'line'},rectCut);
+    var rectB=salesEffectiveBorderPlan(shape,bmm,rectFinished,['B','C','D','A'],{A:'line',B:'line',C:'line',D:'line'},rectCut);
     return {valid:true,implicitRect:true,finishedPoints:rectFinished,cuttingPoints:rectCut,finishedW:w,finishedH:h,cutW:w+a+c,cutH:h+b+d,perimeter:2*(w+h),safetyBorder:rectB.border,footprint:rectB.footprint};
   }
   if(shapeIsDxfSource(shape)){
@@ -347,10 +351,11 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
     if(!off.valid)return {valid:false,reason:'Effective cutting offset failed: '+off.error};
     var fb=fabEdgeBounds(points),cb=fabEdgeBounds(off.points);
     var dxfTypes={};ShapeModule.dxfEdges(shape).forEach(function(e){if(e&&e.id!=null)dxfTypes[e.id]=e.type;});
-    var dxfB=salesEffectiveBorderPlan(shape,mm,points,pointIds,dxfTypes,off.points);
+    var dxfB=salesEffectiveBorderPlan(shape,bmm,points,pointIds,dxfTypes,off.points);
     return {valid:true,external:true,finishedPoints:points,cuttingPoints:off.points,finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,perimeter:fabPolylineLength(points,true),safetyBorder:dxfB.border,footprint:dxfB.footprint};
   }
-  var effective=normalizeShapeDef(salesServiceClone(shape));effective.thickness=String(mm);effective.edgeOps={};
+  /* Толщина формы здесь даёт только бордер: припуск каждой кромки задан ниже по плите. */
+  var effective=normalizeShapeDef(salesServiceClone(shape));effective.thickness=String(bmm);effective.edgeOps={};
   groups.forEach(function(group){if(group.ops.length)effective.edgeOps[group.id]=salesServiceOps(group.ops);});
   /* ShapeModule считает контур реза сам и берёт припуск от ОДНОЙ скалярной
      толщины — посчитанные выше значения по плите иначе никуда бы не доехали.
@@ -372,7 +377,7 @@ function salesMirrorContour(points){
 /* Контур лайта со ступенькой: сначала уводим готовый контур внутрь на отступ
    этого лайта, потом раздуваем на припуск его кромки. Обе операции — тот же
    переменный офсет, которым считается рез. */
-function salesEffectiveInsetContour(line,shape,groups,mm,insets){
+function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   var base=salesEffectiveLiteContour(line,shape,groups.map(function(g){return {id:g.id,length:g.length,side:g.side,ops:[],source:g.source,allowance:0};}),mm,null);
   if(!base.valid)return base;
   /* У контура из точек (DXF, 2D sketch) дуга — много точек одной кромки: отступ
@@ -392,7 +397,7 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets){
   var fb=fabEdgeBounds(inner.points),cb=fabEdgeBounds(cut.points);
   var types={};groups.forEach(function(g){types[g.id]='line';});
   if(shapeIsDxfSource(shape))ShapeModule.dxfEdges(shape).forEach(function(e){types[e.id]=e.type;});
-  var border=salesEffectiveBorderPlan(shape,mm,inner.points,ids,types,cut.points);
+  var border=salesEffectiveBorderPlan(shape,bmm==null?mm:bmm,inner.points,ids,types,cut.points);
   return {valid:true,inset:true,finishedPoints:inner.points,cuttingPoints:cut.points,
     finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,
     perimeter:fabPolylineLength(inner.points,true),safetyBorder:border.border,footprint:border.footprint};
@@ -438,18 +443,20 @@ function salesEffectiveCuttingPlan(line,shape,order){
 
 /* По каким стёклам фактически идёт операция кромки.
 
-   Лами-полировка работает по СКЛЕЕННОЙ кромке: один проход по периметру, и
-   толщина у неё пакетная. Всё остальное на ламинате делается ДО склейки — по
-   каждой плите отдельно, то есть два прохода и банд прайса по толщине ПЛИТЫ.
-   Для 6+6 это 0.07+0.07 против 0.28 у Lami Polish, ровно как в прайсе.
+   Лами-полировка работает по СКЛЕЕННОЙ кромке: один проход, банд прайса — по
+   толщине пакета, а ставка за дюйм — за каждую панель (руководство, владелец
+   04.12.2026: «0.28 за панель, для тройного 0.28 × 3 = 84 цента за инч»):
+   panels. Дюймы — настоящие, их же засчитывает станция. Всё остальное на
+   ламинате делается ДО склейки — по каждой плите отдельно, банд по толщине
+   ПЛИТЫ: «аррисинг и полировка плиты — по отдельности».
 
    У обычного лайта список из одной цели с прежней толщиной, поэтому в расчёте
    начислений нет ветки «если ламинат»: сегодняшний счёт — её частный случай. */
 function salesEdgeOpThicknessTargets(lite,op){
   var packMm=lite&&lite.thicknessMm!=null?lite.thicknessMm:null;
   if(!lite)return [{thicknessMm:null,count:1}];
-  if(shapeIsLamiOnlyOp(op&&op.type))return [{thicknessMm:packMm,count:1}];
   var plies=(Array.isArray(lite.plies)?lite.plies:[]).filter(function(p){return Number.isFinite(p.mm)&&p.mm>0;});
+  if(shapeIsLamiOnlyOp(op&&op.type))return [{thicknessMm:packMm,count:1,panels:Math.max(1,plies.length)}];
   if(!plies.length)return [{thicknessMm:packMm,count:1}];
   var seen={},out=[];
   plies.forEach(function(p){
@@ -560,8 +567,8 @@ salesLineChargeRowsRaw=function(line,draft,order){
           var tCtx=target.thicknessMm==null?ctx:salesPricingBandFor(target.thicknessMm,order);
           var meta=salesEdgeChargeMetaForServiceSet(op,tCtx);
           if(!meta)return;
-          var key=meta.id+':'+meta.bandKey;
-          if(!acc[key]){acc[key]={id:meta.id,label:meta.label,band:meta.bandKey,mm:target.thicknessMm,rate:meta.rate,from:meta.from,svc:meta.svc,length:0};seq.push(key);}
+          var panels=target.panels||1,band=meta.bandKey+(panels>1?'x'+panels:''),key=meta.id+':'+band;
+          if(!acc[key]){acc[key]={id:meta.id,label:meta.label+(panels>1?' · '+panels+' panels':''),band:band,mm:target.thicknessMm,rate:meta.rate==null?null:Math.round(meta.rate*panels*1e6)/1e6,from:meta.from,svc:meta.svc,length:0};seq.push(key);}
           /* Как в Spiel: у прямоугольника каждая сторона вверх до целого
              дюйма; у фигуры контур целиком — ниже, при записи строки. */
           acc[key].length+=(salesPlainRect(saved)?salesWholeInches(group.length):group.length)*(target.count||1);
@@ -574,7 +581,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
     var manyThickness=new Set(seq.map(function(k){return acc[k].mm;})).size>1;
     seq.forEach(function(key){
       var x=acc[key];
-      rows.push(salesChargeRow('EDGE:'+x.id+':'+x.band,x.label+(manyThickness&&x.mm?' · '+x.mm+' mm':''),salesWholeInches(x.length),'in',x.rate,'Effective Edge Processing',x.from,x.svc));
+      rows.push(salesChargeRow('EDGE:'+x.id+':'+x.band,x.label+(manyThickness&&x.mm?' · '+Math.round(x.mm*100)/100+' mm':''),salesWholeInches(x.length),'in',x.rate,'Effective Edge Processing',x.from,x.svc));
     });
   }
   if(saved&&!shapeIsDxfSource(saved)){

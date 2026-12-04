@@ -91,6 +91,9 @@ line: lites joined by " / " with the cavity (spacer and gas) between them.
   has no frit. After every glass there is its own interlayer gap ("INTERLAYER 2 · 1b / 1c") with its own
   **+ Add Film**.
 - **×** on a middle glass removes it with its interlayers; the next middle glass takes its place.
+- Arrissing and polishing of the plies before lamination are charged per ply. **Lami Polish** and **CNC Lami Polish** are a rate per
+  inch for every panel: 0.28 × 3 = 0.84 per inch on a triple; the invoice line reads "Lami Polish · 3 panels", the inches are the
+  perimeter once.
 - The lite price is the sum of all glasses and interlayers; cutting, route, drawing and sticker go glass by glass.
 
 ## Shape area — by the cutting rectangle
@@ -120,7 +123,8 @@ cutting and breaking along angled edges and arcs. It is not part of the cut cont
 sheet.
 
 - **Base** — empty = **AUTO** by thickness: 3–8 mm — 1″, 8–15 mm — 1 1/2″, from 15 mm — 3″. A number in Base is
-  an **OVERRIDE** for all angled edges of the shape.
+  an **OVERRIDE** for all angled edges of the shape. Laminated glass goes by the **ply** thickness: every glass is broken on its own
+  (6+6 — 1″, 8+8+8 — 1 1/2″).
 - The field at each edge is that edge's own border, empty — as Base. A straight edge on the bounding edge gets none
   by itself (OFF), but a number typed into its field goes on that side. **Reset** returns everything to AUTO.
 - The border lies on a side of the bounding box (left, right, top, bottom) from the farthest point of the angled
