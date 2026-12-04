@@ -190,8 +190,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   visible. With sizes missing it still saves: the outline is taken as drawn. It does not save when the outline is open or crosses
   itself, has a loose piece, or a corner does not fit — the bottom line says which.
 - **After Save** it is a regular shape: Edge processing, Hinge, Clamp, Patch, Hole, cutouts, frit, stamp — **along the edge**, on an arc
-  too; Safety Border, Inset and the step of a unit, Muntin, mm, Print / PDF, stations, sticker, price. Cut exactly by the sketch, sold
-  rounded to 1/16″. An arc, a radius and a cut corner are one edge each. The sheet header says **2D sketch**.
+  too; Safety Border, Inset and the step of a unit, Muntin, mm, Print / PDF, stations, sticker, price. Cut exactly by the sketch; sold
+  with each side up to a whole inch (see «Shape area»), a tail under 1/256″ is not an inch. An arc, a radius and a cut corner are one edge each. The sheet header says **2D sketch**.
 - **On the shop drawing:** an arc radius is a short arrow (`R 74`), with the chord (`R 55 1/2 · chord 36`) when no other size gives it; a cut
   corner is its length and legs `9 7/16 (8 × 5)`; holes of one row each have their own line from the edge; a clamp on a notch edge is measured at the notch.
 - **Cutting** is there to check the border: which sides and how much. A semicircle (a line and an arc) and a closed spline are shapes too.
