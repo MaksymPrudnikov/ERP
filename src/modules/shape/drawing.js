@@ -313,7 +313,7 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
   var pushed={L:0,R:0},rows={L:0,R:0,T:0,B:0};
   /* Габарит скрыт — число остаётся у наклонной кромки: раньше стояли оба. */
   function repeats(seg,i,axis,full){
-    return near[i]===axis&&Math.abs(runMm(seg,i)-full)<(opts.points?.1:.015)&&!(shapeSlopeLean(seg.p1,seg.p2)&&shapeLayoutHidden(opts,kp+'overall:'+(axis==='h'?'width':'height')));
+    return near[i]===axis&&Math.abs(runMm(seg,i)-full)<(!opts.points?.015:opts.units==='in'?.4:.1)&&!(shapeSlopeLean(seg.p1,seg.p2)&&shapeLayoutHidden(opts,kp+'overall:'+(axis==='h'?'width':'height')));
   }
   /* Длина вдоль почти ровной кромки — на стекле, у самой кромки (shapeSlopeDiag). */
   function diagonal(seg,i,a,b,text){
@@ -480,30 +480,35 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode){
     var cx=Q.reduce(function(a,p){return a+p[0];},0)/Q.length,cy=Q.reduce(function(a,p){return a+p[1];},0)/Q.length;
     /* У дуги точек много — номер лайта посередине стекла, а не у дуги. */
     if(ids.length>new Set(ids).size){var qb=fabEdgeBounds(Q);cx=qb.minX+(qb.maxX-qb.minX)*.3;cy=qb.minY+(qb.maxY-qb.minY)*.6;}
-    out+=shapeAnnItem(ann,kp+'step:lite'+l.index,shapeAnnText(cx,cy+5,l.label,{size:size,weight:700}),cx,cy,{vw:F.vw});
-    out+=shapeStepLiteDimsSvg(F,P,Q,inner.from.map(function(k){return ids[k];}),l,step.lites.length>1?'L'+(l.index+1)+' ':'',ann,kp,fmt,size,metricMode);
+    var dims=shapeStepLiteDimsSvg(F,P,Q,inner.from.map(function(k){return ids[k];}),l,step.lites.length>1?'L'+(l.index+1)+' ':'',ann,kp,fmt,size,metricMode);
+    if(F.plan&&F.plan.dxf)shapeStepSpot(F,l.label,size,[[0,0],[30,0],[-30,0],[60,0],[-60,0],[0,30],[0,-30],[30,40],[-30,40],[60,-40],[-60,-40],[100,0],[-100,0]].map(function(v){return [cx+v[0],cy+v[1],0];}),function(p){cx=p[0];cy=p[1];});
+    out+=shapeAnnItem(ann,kp+'step:lite'+l.index,shapeAnnText(cx,cy+5,l.label,{size:size,weight:700}),cx,cy,{vw:F.vw})+dims;
   });
   var area=fabSignedArea(P);
   step.edges.forEach(function(e){
     var ks=[];ids.forEach(function(id,k){if(id===e.id)ks.push(k);});if(!ks.length)return;
-    var k=ks[Math.floor(ks.length*(ks.length>2?.3:.5))],a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
-    var nx=area>0?-dy/len:dy/len,ny=area>0?dx/len:-dx/len,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
-    if(!fabPointInPoly([mx+nx*2,my+ny*2],P)){nx=-nx;ny=-ny;}
-    var d=((e.min||0)+e.step/2)*F.sc,ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+    var seg=function(f){
+      var k=ks[Math.floor(ks.length*f)],a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=area>0?-dy/len:dy/len,ny=area>0?dx/len:-dx/len,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,ang=Math.atan2(dy,dx)*180/Math.PI;
+      if(!fabPointInPoly([mx+nx*2,my+ny*2],P)){nx=-nx;ny=-ny;}
+      return {dx:dx,dy:dy,len:len,nx:nx,ny:ny,mx:mx,my:my,ang:ang>90?ang-180:ang<-90?ang+180:ang};
+    };
+    var arc=ks.length>2,g=seg(arc?.3:.5),dx=g.dx,dy=g.dy,len=g.len,nx=g.nx,ny=g.ny,mx=g.mx,my=g.my,ang=g.ang,d=((e.min||0)+e.step/2)*F.sc;
     /* Узкая ступенька: подпись не помещается между кромками и закрыла бы их —
        она на стекле, рядом с размером меньшего лайта (владелец, 03.12.2026). */
     var t='STEP '+fmt(e.step);
     /* Короткая кромка: рядом с размером лайта STEP не помещается — строкой глубже. */
     if(e.step*F.sc<size+3){d=((e.min||0)+e.step)*F.sc+25;if(len*.44<(t.length+8)*size*.3+16)d+=size+8;else{mx-=dx*.22;my-=dy*.22;}}
     var x=mx+nx*d,y=my+ny*d;
-    if(F.plan&&F.plan.dxf)shapeStepSpot(F,t,size,ang,[0,size+6,2*size+12].reduce(function(list,deep){return list.concat([0,.12,-.12,.24,-.24,.36].map(function(k){return [x+nx*deep+dx*k,y+ny*deep+dy*k];}));},[]),function(p){x=p[0];y=p[1];});
+    if(F.plan&&F.plan.dxf)shapeStepSpot(F,t,size,[0,size+6,2*size+12].reduce(function(list,deep){
+      return list.concat(arc?[.3,.7,.2,.8,.12,.88].map(function(f){var q=seg(f);return [q.mx+q.nx*(d+deep),q.my+q.ny*(d+deep),q.ang];}):[0,.12,-.12,.24,-.24,.36].map(function(k){return [x+nx*deep+dx*k,y+ny*deep+dy*k,ang];}));
+    },[]),function(p){x=p[0];y=p[1];ang=p[2];});
     out+=shapeAnnItem(ann,kp+'step:'+String(e.id).replace(/[^A-Za-z0-9_:.-]/g,'_'),shapeStepText(x,y,t,size,ang),x,y,{from:[mx,my],vw:F.vw});
   });
   return out?'<g class="shape-step-layer" aria-label="Step unit">'+out+'</g>':'';
 }
-/* Первое место строки, где она никого не закрывает; оно же занято для следующих. */
-function shapeStepSpot(F,text,size,ang,spots,take){
-  var w=shapeSlopeWide(text,size),r=ang*Math.PI/180,at=function(p){return shapeSlopeTurned(p[0],p[1],w,size+2,r);},hit=spots.filter(function(p){return at(p).every(function(b){return shapeSlopeClear(F,b);});})[0]||spots[0];
+/* Первое место строки [x, y, наклон], где она никого не закрывает; оно же занято для следующих. */
+function shapeStepSpot(F,text,size,spots,take){
+  var w=shapeSlopeWide(text,size),at=function(p){return shapeSlopeTurned(p[0],p[1],w,size+2,p[2]*Math.PI/180);},hit=spots.filter(function(p){return at(p).every(function(b){return shapeSlopeClear(F,b);});})[0]||spots[0];
   take(hit);F.blocks=F.blocks.concat(at(hit));
 }
 /* Середина строки — в точке, как бы она ни была повёрнута: вертикальное число
@@ -539,7 +544,7 @@ function shapeStepLiteDimsSvg(F,P,Q,ids,l,pre,ann,kp,fmt,size,metricMode){
     var lx=mx+nx*(g+11),ly=my+ny*(g+11);
     var ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
     if(dxf){
-      shapeStepSpot(F,pre+fmt(tl),size,ang,[0,.1,-.1,.2,-.2,.3,-.3].map(function(t){return [lx+dx*t,ly+dy*t];}),function(p){lx=p[0];ly=p[1];});
+      shapeStepSpot(F,pre+fmt(tl),size,[0,.1,-.1,.2,-.2,.3,-.3].map(function(t){return [lx+dx*t,ly+dy*t,ang];}),function(p){lx=p[0];ly=p[1];});
       F.lines=F.lines.concat([{p:[a[0]+nx*g,a[1]+ny*g],q:[b[0]+nx*g,b[1]+ny*g],dim:true}]);
     }
     var id=ids.length===n?ids[k]:'',key=kp+'step:lite'+l.index+':'+(id&&ids.indexOf(id)===ids.lastIndexOf(id)?id:k);
