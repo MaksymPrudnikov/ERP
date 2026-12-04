@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sFGbxWzLcbk6knhS+H6MfAMOVFb37FeeU5OMSGDyLxU=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Dhna/wkS9C9gFLEwzcGRAbypvDHw72auhrqo5TothfY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5051,7 +5051,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='37ffdbda34d6';
+var ERP_BUILD='a7164c733269';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -17540,7 +17540,9 @@ function shapeSlopeDisplay(points,ids){
   function root(g,i){while(g[i]!==i)i=g[i];return i;}
   points.forEach(function(p,i){
     if(!straight[i])return;
-    var k=(i+1)%n,q=points[k],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]),axis=dx<dy*.04?0:dy<dx*.04?1:-1,g=axis?gy:gx;
+    /* Стена — та же, у которой лист подписывает уход (shapeSlopeOut): 5/8 на стене 15 3/8 (2.3°) раньше рисовалась в масштабе и
+       выходила меньше увеличенного 1/8 (владелец, 04.12.2026: «скос 5/8 выглядит меньше 1/8»). */
+    var k=(i+1)%n,q=points[k],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]),na=shapeNearAxis(p,q),axis=dx<dy*.04||na==='v'?0:dy<dx*.04||na==='h'?1:-1,g=axis?gy:gx;
     used[i]=used[k]=true;if(axis>=0){g[root(g,i)]=root(g,k);held[axis][i]=held[axis][k]=true;}
   });
   if(!used.some(Boolean))return null;
@@ -17822,12 +17824,14 @@ function shapeSlopePads(points,ids,F,ctx){
 /* Что уже занято на листе: числа размеров на своих местах, метки и числа их
    размеров, отверстия, вырезы, штампы. */
 function shapeSlopeBlocks(E,F,ctx){
+  /* Число стороны, которое заменил размер 2D sketch, места не держит. */
+  var noted=function(e){return (ctx.notes||[]).some(function(n){return n.hide==='edge:'+e.id;});};
   var boxes=[],busy=ctx.busy||{},fg=ctx.result&&ctx.result.featureGeometry||{},
       at=function(x,y,w,h,own){boxes.push({x:x-w/2,y:y-h/2,w:w,h:h,own:own});};
   E.forEach(function(e){
     if(e.dim){
       var d=shapeSlopeDim(e,F,ctx);if(!d.full)boxes.push(Object.assign(d.box(0),{num:true}));
-    }else if(e.near||shapeNearAxisRun(e.p,e.q)>Math.max(F.W,F.H)*.03){
+    }else if(!noted(e)&&(e.near||shapeNearAxisRun(e.p,e.q)>Math.max(F.W,F.H)*.03)){
       at(e.mx+e.nx*22,e.my+e.ny*22,e.flat?70:34,e.flat?34:70,e.i);if(e.near)boxes[boxes.length-1].num=true;
     }
   });
@@ -17920,7 +17924,7 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
      дальше от стекла с тонкой выноской. Число вдоль кромки — с другой её стороны. */
   E.forEach(function(e){
     if(ctx.smart||!e.near&&!(ctx.dxf&&straight[e.i]))return;
-    if(!e.near){shapeSlopeSlantSpot(e,F,ctx,E);return;}
+    if(!e.near){if(!(ctx.notes||[]).some(function(n){return n.hide==='edge:'+e.id;}))shapeSlopeSlantSpot(e,F,ctx,E);return;}
     var own=F.blocks.filter(function(b){return b.own===e.i&&b.num;})[0],hit=null;
     if(!e.dim){plan.num[e.id]=shapeSlopeNumSpot(e,F,ctx);return;}
     var d=shapeSlopeDim(e,F,ctx),lim=d.span/2+d.w/2+14;if(d.full)return;
@@ -18655,7 +18659,8 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
   SHAPE_LAYOUT_TEXT[key]=shapeLayoutPlain(label).slice(0,40);
   ax=Math.round(ax*10)/10;ay=Math.round(ay*10)/10;
   if(rec.hide===true){
-    if(!ui)return '';
+    /* auto — число листа, которое заменил размер из 2D sketch: кружка «вернуть» у него нет. */
+    if(!ui||rec.auto)return '';
     return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>';
   }
   var sh=shapeAnnAxisShift(o,+rec.dx||0,+rec.dy||0),dx=sh[0],dy=sh[1],sc=o.noScale?1:(+rec.scale||1),tf=shapeLayoutTransform(dx,dy,sc,ax,ay),out='';
@@ -19934,6 +19939,8 @@ function shapeLiteSheetSvg(result,opts){
      заливки, знака стекла и подписей прямых углов — их нет и у листа
      большего стекла. Углы — те, что включены. Metric detail — как был. */
   mo.inchSheet=units==='in';
+  /* Размер из 2D sketch, равный числу листа, стоит сам — число листа прячется (свою запись владельца не трогаем). */
+  (lite.notes||[]).forEach(function(n){var k=n.hide&&mo.keyPrefix+n.hide;if(k&&!mo.layout[k]){mo.layout=Object.assign({},mo.layout);mo.layout[k]={hide:true,auto:true};}});
   if(mo.inchSheet)mo.layout=shapeLiteAngles(result,mo.layout,mo.keyPrefix);
   var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(opts.sheet?'':shapeTitleBlock(result,'PRODUCTION DRAWING'+(lite.label?' · '+lite.label:''),F));
   o+='<path class="shape-sheet-glass" d="'+path+'" fill="#fff" stroke="none"/>';
@@ -21699,6 +21706,7 @@ function shapeNormalizeSketch(raw){
   if(Array.isArray(raw.R))out.R=JSON.parse(JSON.stringify(raw.R));
   if(raw.L&&typeof raw.L==='object')out.L=JSON.parse(JSON.stringify(raw.L));
   if(raw.X===1)out.X=1;
+  if(raw.u==='mm')out.u='mm';
   var angles=shapePlainObject(raw.A);if(Object.keys(angles).length)out.A=JSON.parse(JSON.stringify(angles));
   var pts={},sides={};
   out.P=out.P.filter(function(p){if(!p||!shapeSketchId(p.id)||!isFinite(+p.x)||!isFinite(+p.y)||pts[p.id])return false;return pts[p.id]=true;});
@@ -21803,32 +21811,54 @@ function shapeSketchMoveEdges(def,map){
    Длины сторон, уходы, радиусы и габарит лист ставит сам. Здесь то, чего у
    него нет: размер между двумя точками, прямой ↕ ↔ размер косой стороны и
    включённые углы. Подпись двигается и скрывается, как остальные.
+   Размер, поставленный инструментом Size (D), остаётся на листе всегда, даже если
+   то же число лист поставил бы сам (владелец, 04.12.2026: «добавил размер, который
+   меня интересует, — хочу, чтобы он остался»): тогда прячется число листа — hide,
+   ключ его подписи (габарит или длина стороны), второй раз число не стоит.
    ===================================================================== */
-/* [{id, k:'dx'|'dy'|'dist', p, q}] — точки в координатах контура фигуры. */
+/* [{id, k:'dx'|'dy'|'dist', p, q, hide?}] — точки в координатах контура фигуры. */
 function shapeSketchNotes(sketch){
   var loop=sketch&&ShapeSketch.loop(sketch),made=loop&&shapeSketchEdges(sketch);if(!made)return [];
   var all=[],on={},ends={};made.forEach(function(e){all=all.concat(e.pts);});
   var b=fabEdgeBounds(all),W=b.maxX-b.minX,H=b.maxY-b.minY,at=function(id){var p=ShapeSketch.pt(sketch,id);return [p.x-b.minX,p.y-b.minY];},seen={},straight=[],out=[];
+  /* Кромка листа — segN по порядку кромок контура (shape/sketch-source). */
+  var seg=function(eid){var k=made.findIndex(function(m){return m.key===eid;});return k<0?'':'seg'+(k+1);};
   loop.forEach(function(o){
     on[o.from]=on[o.to]=true;if(o.e.t!=='line')return;
-    var a=at(o.from),c=at(o.to),axis=shapeNearAxisOf(a,c,Math.max(W,H));
-    ends[o.from+o.to]=ends[o.to+o.from]=true;if(axis&&!(sketch.V||{})[o.from]&&!(sketch.V||{})[o.to])straight.push({a:a,b:c,axis:axis});
+    var a=at(o.from),c=at(o.to),axis=shapeNearAxisOf(a,c,Math.max(W,H)),sg=seg(o.e.id)||true;
+    ends[o.from+o.to]=ends[o.to+o.from]=sg;if(axis&&!(sketch.V||{})[o.from]&&!(sketch.V||{})[o.to])straight.push({a:a,b:c,axis:axis,seg:sg});
   });
-  var add=function(k,p,q){
+  /* mine — поставлен инструментом Size: остаётся, а повтор листа прячется. */
+  var add=function(k,p,q,mine){
     if(!on[p]||!on[q]||p===q)return;
-    var a=at(p),c=at(q),dx=Math.abs(a[0]-c[0]),dy=Math.abs(a[1]-c[1]),v=k==='dx'?dx:k==='dy'?dy:Math.hypot(dx,dy),id=k+':'+[p,q].sort().join(':');
+    var a=at(p),c=at(q),dx=Math.abs(a[0]-c[0]),dy=Math.abs(a[1]-c[1]),v=k==='dx'?dx:k==='dy'?dy:Math.hypot(dx,dy),id=k+':'+[p,q].sort().join(':'),hide='';
     if(v<1/32||seen[id])return;
     /* Это число на листе уже стоит: габарит или сторона. */
-    if(k==='dx'&&Math.abs(v-W)<1/128||k==='dy'&&Math.abs(v-H)<1/128)return;
-    if(ends[p+q]&&(k==='dist'||shapeNearAxisOf(a,c,Math.max(W,H))))return;
-    if(k!=='dist'&&straight.some(function(s){var i=k==='dx'?0:1;return s.axis===(i?'v':'h')&&Math.abs(Math.min(s.a[i],s.b[i])-Math.min(a[i],c[i]))<1/128&&Math.abs(Math.max(s.a[i],s.b[i])-Math.max(a[i],c[i]))<1/128;}))return;
-    if(k==='dist'&&(dx<1/128&&Math.abs(v-H)<1/128||dy<1/128&&Math.abs(v-W)<1/128))return;
-    seen[id]=true;out.push({id:id,k:k==='dist'&&dx<1/128?'dy':k==='dist'&&dy<1/128?'dx':k,p:a,q:c});
+    var run=k!=='dist'&&straight.filter(function(s){var i=k==='dx'?0:1;return s.axis===(i?'v':'h')&&Math.abs(Math.min(s.a[i],s.b[i])-Math.min(a[i],c[i]))<1/128&&Math.abs(Math.max(s.a[i],s.b[i])-Math.max(a[i],c[i]))<1/128;})[0];
+    if(k==='dx'&&Math.abs(v-W)<1/128||k==='dist'&&dy<1/128&&Math.abs(v-W)<1/128)hide='overall:width';
+    else if(k==='dy'&&Math.abs(v-H)<1/128||k==='dist'&&dx<1/128&&Math.abs(v-H)<1/128)hide='overall:height';
+    else if(ends[p+q]&&(k==='dist'||shapeNearAxisOf(a,c,Math.max(W,H))))hide=ends[p+q]===true?'-':'edge:'+ends[p+q];
+    else if(run)hide=run.seg===true?'-':'edge:'+run.seg;
+    if(hide&&!mine)return;
+    seen[id]=true;out.push(Object.assign({id:id,k:k==='dist'&&dx<1/128?'dy':k==='dist'&&dy<1/128?'dx':k,p:a,q:c},hide&&hide!=='-'?{hide:hide}:null));
   };
-  (sketch.D||[]).concat(sketch.R||[]).forEach(function(d){
+  (sketch.D||[]).forEach(function(d){
     if(d.hid)return;
-    if(d.k==='dist'||d.k==='dx'||d.k==='dy')add(d.k,d.p,d.q);
+    if(d.k==='dist'||d.k==='dx'||d.k==='dy')add(d.k,d.p,d.q,true);
     else if(d.k==='run'){var e=ShapeSketch.side(sketch,d.e);if(e&&!e.c)add(d.ax==='v'?'dy':'dx',e.a,e.b);}
+  });
+  /* Справочные размеры ставит только Size: и длина прямой стороны тоже. */
+  (sketch.R||[]).forEach(function(d){
+    if(d.hid)return;var e=d.e&&ShapeSketch.side(sketch,d.e);
+    if(d.k==='dist'||d.k==='dx'||d.k==='dy')add(d.k,d.p,d.q,true);
+    else if(d.k==='run'&&e&&!e.c)add(d.ax==='v'?'dy':'dx',e.a,e.b,true);
+    else if(d.k==='len'&&e&&e.t==='line'&&!e.c)add('dist',e.a,e.b,true);
+  });
+  /* Косая прямая сторона — размером от края до края, как в окне чертежа (владелец, 04.12.2026: «22 13/16 нет отображения от
+     края до края»). Сторона со скруглённым или срезанным углом — числом, как была: её кромка короче точек чертежа. */
+  loop.forEach(function(o){
+    if(o.e.t!=='line'||(sketch.V||{})[o.from]||(sketch.V||{})[o.to])return;
+    if(!shapeNearAxisOf(at(o.from),at(o.to),Math.max(W,H)))add('dist',o.from,o.to,true);
   });
   return out;
 }
@@ -21874,7 +21904,7 @@ function shapeSketchNotePlan(notes,F,mm){
       var L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux,ang=Math.atan2(uy,ux);
       if(ang>Math.PI/2)ang-=Math.PI;if(ang<=-Math.PI/2)ang+=Math.PI;
       (direct.indexOf(n.id)>=0||L<24?[0]:[24,-24,44,-44,68,-68]).forEach(function(off){
-        var p=[a[0]+nx*off,a[1]+ny*off],q=[b[0]+nx*off,b[1]+ny*off],base=Math.abs(off)*1.2+(off?block(p,q)*30+along(p,q)*60+cross(p,q)*3:0);
+        var p=[a[0]+nx*off,a[1]+ny*off],q=[b[0]+nx*off,b[1]+ny*off],base=Math.abs(off)*1.2+(off?block(p,q)*30+along(p,q)*60+cross(p,q)*3+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?25:0):0);
         [.5,.4,.6,.3,.7,.2,.8].forEach(function(t,ti){[1,-1].forEach(function(s,si){
           var c=[p[0]+(q[0]-p[0])*t+nx*s*13,p[1]+(q[1]-p[1])*t+ny*s*13],m=Math.max(2,Math.round(w/11)),boxes=[],i;
           for(i=0;i<m;i++){var k=-w/2+w*(i+.5)/m;boxes.push({x:c[0]+Math.cos(ang)*k-7,y:c[1]+Math.sin(ang)*k-7,w:14,h:14});}
@@ -21889,7 +21919,8 @@ function shapeSketchNotePlan(notes,F,mm){
       lines.forEach(function(l){if(l.dim&&Math.abs(l.p[c]-l.q[c])<.5)levels.push(l.p[c]);});
       levels.forEach(function(pos){
         var put=function(x,y){return h?[x,y]:[y,x];},p=put(a[k],pos),q=put(b[k],pos),reach=Math.abs(pos-a[c])+Math.abs(pos-b[c]);
-        var base=(reach-Math.abs(a[c]-b[c]))*.12+(block(p,q)+block(a,p)+block(b,q))*30+along(p,q)*60+cross(p,q)*6+(pos>lo&&pos<hi?6:0)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?8:0)+(Math.abs(pos-a[c])>3?cross(a,put(a[k],pos+(a[c]>pos?4:-4)))*2:0);
+        /* Через стекло, поперёк его кромок, размер не идёт, если есть место снаружи (владелец, 04.12.2026: 49 3/8 лёг поперёк фигуры). */
+        var base=(reach-Math.abs(a[c]-b[c]))*.12+(block(p,q)+block(a,p)+block(b,q))*30+along(p,q)*60+cross(p,q)*40+(pos>lo&&pos<hi?6:0)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?30:0)+(Math.abs(pos-a[c])>3?cross(a,put(a[k],pos+(a[c]>pos?4:-4)))*2:0);
         var slide=[0],d;for(d=8;d<=Math.max(0,(span-w)/2);d+=8)slide.push(d,-d);
         if(span<w+14)slide=[0,(span+w)/2+12,-(span+w)/2-12];
         slide.forEach(function(d,di){[-1,1].forEach(function(s,si){
@@ -45215,6 +45246,9 @@ function shapeProdDxfEdgeProcessing(){
 
 /* ---------- Exact DXF Manufacturing Items ---------- */
 function shapeProdDxfEdgeById(id){return ShapeModule.dxfEdges(sDraft).find(function(e){return e.id===id;})||null;}
+/* Прямой сегмент как край метки: размер на скосе — вдоль или по прямой ↔ ↕, как у обычной фигуры (shapeMiBy; владелец,
+   04.12.2026: «делали разные направления по горизонтали и вертикали, а для сегментов такое не работает»). Дуга — только вдоль. */
+function shapeProdDxfMiEdge(edge){return edge&&edge.type==='line'&&edge.p1&&edge.p2?{start:edge.p1,end:edge.p2,len:edge.length}:null;}
 function shapeProdNearestDxfEdge(x,y){
   /* По точкам кромки: у дуги расстояние идёт вдоль неё, а не по хорде. */
   var best=null;ShapeModule.dxfEdges(sDraft).forEach(function(e){var P=e.points||[e.p1,e.p2],run=0;for(var i=1;i<P.length;i++){var a=P[i-1],dx=P[i][0]-a[0],dy=P[i][1]-a[1],L2=dx*dx+dy*dy;if(!(L2>1e-12))continue;var t=((x-a[0])*dx+(y-a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));var err=Math.hypot(x-(a[0]+dx*t),y-(a[1]+dy*t)),L=Math.sqrt(L2);if(!best||err<best.error)best={edgeId:e.id,distance:shapeSnapManufacturing16(Math.min(e.length,run+t*L)),error:err};run+=L;}});return best;
@@ -45239,8 +45273,8 @@ const __shapeProdSetManufacturingDistance=shapeSetManufacturingDistance;
 shapeSetManufacturingDistance=function(id,value){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});
   if(item&&item.type!=='hole'&&item.edgeId&&sDraft&&shapeIsDxfSource(sDraft)){
-    var parsed=fabParseDimStrict(value),edge=shapeProdDxfEdgeById(item.edgeId);if(!parsed.ok||!edge){alert('Enter a valid distance in inches.');render();return;}var d=shapeSnapManufacturing16(parsed.v);if(!isFinite(d)||d<0||d>edge.length+1e-9){alert('The distance must stay on the selected physical segment.');render();return;}
-    item.distance=shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(edge.length-d)):d;render();return;
+    var parsed=fabParseDimStrict(value),edge=shapeProdDxfEdgeById(item.edgeId),me=shapeProdDxfMiEdge(edge),run=me?shapeMiRun(item,me):1;if(!parsed.ok||!edge){alert('Enter a valid distance in inches.');render();return;}var d=shapeSnapManufacturing16(parsed.v)/run;if(!isFinite(d)||d<0||d>edge.length+(run<1?1/32/run:1e-9)){alert('The distance must stay on the selected physical segment.');render();return;}
+    item.distance=shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(edge.length-d)):shapeSnapManufacturing16(Math.min(edge.length,d));render();return;
   }
   return __shapeProdSetManufacturingDistance(id,value);
 };
@@ -45300,12 +45334,13 @@ shapeMarksBodyHTML=function(){
       summary='Ø '+(d&&d.ok?dimIn16(d.v):item.diameter)+pair+' · '+shapeManufacturingEdgeLabel(pos.hRef)+' '+shapeDim16(pos.hDistance)+' · '+shapeManufacturingEdgeLabel(pos.vRef)+' '+shapeDim16(pos.vDistance);
       fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'><div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}><option value='left' ${pos.hRef==='left'?'selected':''}>Left</option><option value='right' ${pos.hRef==='right'?'selected':''}>Right</option></select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}></label></div><div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}><option value='bottom' ${pos.vRef==='bottom'?'selected':''}>Bottom</option><option value='top' ${pos.vRef==='top'?'selected':''}>Top</option></select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}></label></div></div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(count===2?[{key:'c',label:'C-C'}]:count===3?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
     }else{
-      var edge=shapeProdDxfEdgeById(item.edgeId),len=edge?edge.length:0,max=edge?shapeDim16(len):'—';
-      var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,len);
-      summary=(item.edgeId||'Missing SEG')+' · '+shapeDim16(shown)+' to center from segment '+(fromEnd?'end':'start');
+      var edge=shapeProdDxfEdgeById(item.edgeId),len=edge?edge.length:0,me=shapeProdDxfMiEdge(edge),by=me?shapeMiBy(item,me):'',run=me?shapeMiRun(item,me):1,max=edge?shapeDim16(len*run):'—';
+      var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,len,run);
+      summary=(item.edgeId||'Missing SEG')+' · '+shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':'')+' to center from segment '+(fromEnd?'end':'start');
+      var byHTML=me&&shapeMiEdgeSlanted(me)?`<label>Measure<select ${onAct('change',shapeSetDimBy,String(item.id??''),EL_VALUE)}>${[['','Along the edge'],['h','Horizontal ↔'],['v','Vertical ↕']].map(function(o){return `<option value='${o[0]}' ${by===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>`:'';
       fields=shapeMarkModelFieldHTML(item)+`<div class='shape-mi-hole-position-grid'>
         <div class='shape-mi-axis-card'><label>Physical segment<select ${onAct('change',shapeProdSetManufacturingSegment,String(item.id??''),EL_VALUE)}>${edges.map(function(x){return `<option value='${esc(x.id)}' ${item.edgeId===x.id?'selected':''}>${esc(x.id.toUpperCase())} · ${esc(dimIn16(x.length))}</option>`;}).join('')}</select><small>Exact finished DXF segment</small></label></div>
-        <div class='shape-mi-axis-card'><label>Measured from<select ${onAct('change',shapeSetDimRef,String(item.id??''),'e',EL_VALUE)}><option value='start' ${fromEnd?'':'selected'}>Segment start</option><option value='end' ${fromEnd?'selected':''}>Segment end</option></select></label><label>Distance to center<input value='${esc(shapeFrac16(shown))}' ${onAct('change',shapeSetManufacturingDistance,String(item.id??''),EL_VALUE)}><small>Segment length ${esc(max)} · 1/16″</small></label></div>
+        <div class='shape-mi-axis-card'><label>Measured from<select ${onAct('change',shapeSetDimRef,String(item.id??''),'e',EL_VALUE)}><option value='start' ${fromEnd?'':'selected'}>Segment start</option><option value='end' ${fromEnd?'selected':''}>Segment end</option></select></label>${byHTML}<label>Distance to center<input value='${esc(shapeFrac16(shown))}' ${onAct('change',shapeSetManufacturingDistance,String(item.id??''),EL_VALUE)}><small>Segment length ${esc(max)} · 1/16″</small></label></div>
       </div>`;
     }
     return `<div class='shape-mi-card${expanded?' selected expanded':''}'><div class='shape-mi-card-head'><button type='button' class='shape-mi-card-toggle' ${onAct('click',shapeMiCardSet,expanded?null:String(item.id??''))}><span class='shape-mi-kind ${esc(item.type)}'>${esc(shapeManufacturingShort(item.type,item))}</span><span><b>${shapeMarkTitleHTML(item)}</b><small>${shapeCutFlagHTML(false)}<span data-raw>${esc(summary)}</span></small></span><i>${expanded?'−':'+'}</i></button>${shapeCardDeleteHTML(shapeRemoveManufacturingItem,String(item.id??''))}</div>${expanded?`<div class='shape-mi-card-body'>${fields}<label>Note<input data-raw value='${esc(item.note||'')}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'note',EL_VALUE)}></label><div class='shape-mi-actions'><button class='sm' ${onAct('click',shapeMoveManufacturingItem,String(item.id??''))}>Pick on drawing</button></div></div>`:''}</div>`;
@@ -45467,7 +45502,7 @@ shapeForm=function(){
    ===================================================================== */
 function shapeSketchFrame(title){
  return `<div class='sk-pane' data-sk='L'>
-  <div class='sk-row sk-head'><h1>${esc(title)}</h1><span class='sk-row'><button type='button' class='sk-btn' data-sk='clr'>Clear</button><button type='button' class='sk-btn' data-sk='cancel'>Cancel</button><button type='button' class='sk-btn pri' data-sk='save'>Save</button></span></div>
+  <div class='sk-row sk-head'><h1>${esc(title)}</h1><span class='sk-row'><span class='stk-seg sk-units' data-sk='units' title='Units'><button type='button' data-sk='u-in'>in</button><button type='button' data-sk='u-mm'>mm</button></span><button type='button' class='sk-btn' data-sk='clr'>Clear</button><button type='button' class='sk-btn' data-sk='cancel'>Cancel</button><button type='button' class='sk-btn pri' data-sk='save'>Save</button></span></div>
   <div><div class='sk-row sk-head'><b>Sides</b><span class='sk-row'><span class='mut'>(grey) calculated · <span class='opnk'>~ not set</span></span><button type='button' class='lnk' data-sk='all'>Select all</button></span></div><div class='sk-scroll'><table data-sk='tbl'></table></div></div>
   <div data-sk='extra'></div>
  </div>
@@ -45527,7 +45562,7 @@ function shapeSketchMount(root,opts){
  /* the message stands at the field */
  function complain(i,t){var o=$('msg');if(o)o.remove();if(!i){toast(t);return false;}i.classList.add('bad');var r=i.getBoundingClientRect();o=document.createElement('div');o.dataset.sk='msg';o.textContent=t;root.appendChild(o);o.style.left=r.left+'px';o.style.top=(r.bottom+3)+'px';var off=function(){if(o.parentNode)o.remove();i.classList.remove('bad');i.removeEventListener('input',off);i.removeEventListener('blur',off);};i.addEventListener('input',off);i.addEventListener('blur',off);setTimeout(off,4000);return false;}
  /* first field of a window that is not a size */
- function badField(el,zero){var l=[].slice.call(el.querySelectorAll('input')).filter(function(i){return i.value.trim()!==''&&(isNaN(SK.parse(i.value))||(!zero&&Math.abs(SK.parse(i.value))<1/64));})[0];if(!l)return false;complain(l,'Not a size');l.focus();l.select();return true;}
+ function badField(el,zero){var l=[].slice.call(el.querySelectorAll('input')).filter(function(i){var f=i.dataset.sk==='q-ang'?SK.parse:parseU;return i.value.trim()!==''&&(isNaN(f(i.value))||(!zero&&Math.abs(f(i.value))<1/64));})[0];if(!l)return false;complain(l,'Not a size');l.focus();l.select();return true;}
  function only(id){sel={};if(id)sel[id]=1;}
  function side(id){return SK.side(S,id);}
  function pt(id){return SK.pt(S,id);}
@@ -45554,7 +45589,16 @@ function shapeSketchMount(root,opts){
  function world(m){return {x:(m[0]-view.x)/view.s,y:(view.y-m[1])/view.s};}
  /* on the move everything goes exactly with the mouse; a sixteenth is taken when the button says so */
  var smooth=false;
- function nice(v){return smooth?v:Math.round(v*16)/16;}
+ /* Единицы окна (владелец, 04.12.2026: «как с фишкой Excel — переключатель в углу; в итоге даст инчи, но чертёж строится в
+    мм»): в мм вводят и видят мм, до десятой; фигура хранит дюймы точно, без шага 1/16. Углы — всегда градусы. */
+ function mmOn(){return S.u==='mm';}
+ function plainNum(t){return /^[-+]?\s*\d*[.,]?\d+\.?$/.test(String(t==null?'':t).trim());}
+ function parseU(t){return SK.parse(mmOn()&&plainNum(t)?String(t).trim()+'mm':t);}
+ function mmText(v){var x=Math.round(v*254)/10;return String(x===0?0:x);}
+ function fracU(v){return mmOn()?mmText(v):SK.frac(v);}
+ function numU(v,set,u){return mmOn()&&!(set&&u==='mm')?mmText(v):SK.num(v,set,u);}
+ function unitMark(){return mmOn()?' mm':'″';}
+ function nice(v){return smooth?v:mmOn()?Math.round(v*25.4)/25.4:Math.round(v*16)/16;}
  var cvSize=null;
  function area(){return cvSize||(cvSize=$('cv').getBoundingClientRect());}
  function fit(){var r=area();buildDisp();var pts=Object.keys(disp).map(function(k){return disp[k];});S.E.forEach(function(e){if(e.t!=='line')SK.sidePts(DS,e,e.a,24).forEach(function(p){pts.push(p);});});
@@ -45568,7 +45612,7 @@ function shapeSketchMount(root,opts){
  var KC={},KB=null;
  function kindOf(d){var x=dkey(d);if(KC[x]==null)KC[x]=dimOf(d)?'':SK.open(S,d,KB=KB||SK.basis(S))?'opn':'ref';return KC[x];}
  function wrapT(t,k){return k==='opn'?'~'+t:k?'('+t+')':t;}
- function numT(d){if(d.k==='ang')return SK.measure(S,d).toFixed(2)+'°';var x=dimOf(d),v=Math.abs(SK.measure(S,d));return SK.num(v,!!x,x&&x.u);}
+ function numT(d){if(d.k==='ang')return SK.measure(S,d).toFixed(2)+'°';var x=dimOf(d),v=Math.abs(SK.measure(S,d));return numU(v,!!x,x&&x.u);}
  function endOf(e,ax){var a=pt(e.a),b=pt(e.b);return ax==='h'?(b.x>=a.x?'right':'left'):(b.y>=a.y?'top':'bottom');}
  /* slope in degrees, from level */
  function incOf(e){var t=SK.measure(S,{k:'inc',e:e.id})%180;return t>90?180-t:t;}
@@ -45584,7 +45628,7 @@ function shapeSketchMount(root,opts){
   return {ref:outer[c],near:outer,far:far,side:sd,gap:gap,text:text,fits:gap>=(h?30:(text.length+(q.drv?0:2))*8.6+14)};
  }
  /* an out as it was set; one that is not — in sixteenths */
- function outNum(v,set){v=Math.abs(v);var t=SK.num(v,set);return t==='0'?SK.num(v,true):t;}
+ function outNum(v,set){v=Math.abs(v);var t=numU(v,set);return t==='0'?numU(v,true):t;}
  function outText(v,ax,set){if(Math.abs(v)<1/64)return ax==='h'?'level':'plumb';return outNum(v,set)+(ax==='h'?(v>0?' ↑':' ↓'):(v>0?' →':' ←'));}
  /* Out is read the way the side was drawn: where its tip goes */
  function outVal(e){var ax=SK.axis(S,e),v=SK.measure(S,{k:'out',e:e.id,ax:ax});return {ax:ax,v:v,drv:S.D.some(function(d){return d.k==='out'&&d.e===e.id;})};}
@@ -45630,8 +45674,8 @@ function shapeSketchMount(root,opts){
  function setCorner(c,v){var m=SK.measure(S,c.key),same=Math.abs(m-c.v)<1e-6;return apply(c.key,same?v:360-v);}
  /* ---- set a size with conflict question ---- */
  function nameDim(d){var n=function(id){var i=numOf(id);return i?'Side '+i:'';};
-  if(d.k==='len')return n(d.e)+' · length '+SK.frac(d.v);if(d.k==='run')return n(d.e)+(d.ax==='v'?' · height ':' · width ')+SK.frac(d.v);if(d.k==='inc')return n(d.e)+' · slope '+incOf(side(d.e)).toFixed(2)+'°';if(d.k==='ov')return n(d.f)+' · to its top '+SK.frac(Math.abs(d.v));if(d.hid&&(d.k==='dx'||d.k==='dy'))return d.k==='dy'?'Two ends level':'Two ends plumb';if(d.k==='out')return n(d.e)+' · out '+outText(SK.measure(S,d),d.ax,true);if(d.k==='ang')return n(d.e)+' / '+n(d.f)+' · angle '+Math.min(d.v,360-d.v).toFixed(2)+'°';
-  if(d.k==='rise')return n(d.e)+' · rise '+SK.frac(d.v);if(d.k==='rad')return n(d.e)+' · radius '+SK.frac(d.v);if(d.k==='par')return n(d.e)+' ∥ '+n(d.f).toLowerCase();if(d.k==='on')return n(d.e)+' · point on it';if(d.k==='pl'||d.k==='pm')return n(d.e)+' · offset '+SK.frac(Math.abs(d.v));return 'Size '+SK.frac(Math.abs(d.v));}
+  if(d.k==='len')return n(d.e)+' · length '+fracU(d.v);if(d.k==='run')return n(d.e)+(d.ax==='v'?' · height ':' · width ')+fracU(d.v);if(d.k==='inc')return n(d.e)+' · slope '+incOf(side(d.e)).toFixed(2)+'°';if(d.k==='ov')return n(d.f)+' · to its top '+fracU(Math.abs(d.v));if(d.hid&&(d.k==='dx'||d.k==='dy'))return d.k==='dy'?'Two ends level':'Two ends plumb';if(d.k==='out')return n(d.e)+' · out '+outText(SK.measure(S,d),d.ax,true);if(d.k==='ang')return n(d.e)+' / '+n(d.f)+' · angle '+Math.min(d.v,360-d.v).toFixed(2)+'°';
+  if(d.k==='rise')return n(d.e)+' · rise '+fracU(d.v);if(d.k==='rad')return n(d.e)+' · radius '+fracU(d.v);if(d.k==='par')return n(d.e)+' ∥ '+n(d.f).toLowerCase();if(d.k==='on')return n(d.e)+' · point on it';if(d.k==='pl'||d.k==='pm')return n(d.e)+' · offset '+fracU(Math.abs(d.v));return 'Size '+fracU(Math.abs(d.v));}
  function ask(title,list,yes,no,ref){
   var ord=rows().map(function(o){return o.e.id;}),seen={};list=list.filter(function(d){if(!d.g)return true;if(seen[d.g])return false;return seen[d.g]=1;});
   list.sort(function(a,b){return ord.indexOf(a.e)-ord.indexOf(b.e);});
@@ -45643,7 +45687,7 @@ function shapeSketchMount(root,opts){
  function noFit(){var lk=S.E.some(function(e){return e.lock;});return lk?'Does not fit: a locked side holds it':'Does not close with the other sizes';}
  /* a size may not flatten the figure */
  function flat(){var f=SK.facts(S);return (f&&f.area<.0015)||S.E.some(function(e){if(e.a===e.b)return false;var a=pt(e.a),b=pt(e.b);return Math.hypot(a.x-b.x,a.y-b.y)<1/64;});}
- function unit(d,raw){var x=dimOf(d);if(x&&raw!=null){if(/mm\s*$/i.test(raw))x.u='mm';else delete x.u;}}
+ function unit(d,raw){var x=dimOf(d);if(x&&raw!=null){if(/mm\s*$/i.test(raw)||mmOn()&&plainNum(raw))x.u='mm';else delete x.u;}}
  function apply(d,v,raw){
   var was=flat(),had=!!SK.loop(S);if(d.k==='out'&&Math.abs(v)>=SK.measure(S,{k:'len',e:d.e})-1e-6&&dimOf({k:'len',e:d.e})){toast('Out is longer than the side');return false;}
   push();var r=SK.set(S,d,v);
@@ -45651,7 +45695,7 @@ function shapeSketchMount(root,opts){
   if(r.ok){unit(d,raw);S.R=(S.R||[]).filter(function(q){return !SK.same(q,d);});fitIf();render();return true;}
   if(r.fail||r.same){back();if(r.fail)toast(noFit());render();return !!r.same;}
   var tries=0,step=function(c){removeDim(c);var q=SK.set(S,d,v);if(q.conflict&&tries++<6)return ask('Still fixed by other sizes.',q.conflict,step,cancel);if(!q.ok||(!was&&flat())){back();toast(noFit());}else unit(d,raw);fitIf();render();},cancel=function(){back();render();};
-  ask('Already fixed by other sizes.',r.conflict,step,cancel,['run','dist','dx','dy','pl','ov'].indexOf(d.k)>=0&&!isRef(d)?{t:SK.frac(Math.abs(SK.measure(S,d))),go:function(){showRef(d);}}:null);return false;
+  ask('Already fixed by other sizes.',r.conflict,step,cancel,['run','dist','dx','dy','pl','ov'].indexOf(d.k)>=0&&!isRef(d)?{t:fracU(Math.abs(SK.measure(S,d))),go:function(){showRef(d);}}:null);return false;
  }
  /* several constraints in a row (join, touch), each may ask */
  function chain(list,done,title){
@@ -45718,21 +45762,21 @@ function shapeSketchMount(root,opts){
  function table(){
   var R=rows(),h='<colgroup><col style="width:26px"><col class="c1"><col class="c2"><col><col class="c3"><col style="width:52px"></colgroup><tr><th></th><th>Side</th><th>Length</th><th>Out / slope</th><th>Angle</th><th></th></tr>',grp='';
   R.forEach(function(o,i){var e=o.e,g=o.helper?'Helper lines':o.extra?'Not in the outline':'';if(g&&g!==grp)h+='<tr class="grp"><td colspan="6">'+g+'</td></tr>';grp=g;
-   var a=pt(e.a),b=pt(e.b),dx=b.x-a.x,dy=b.y-a.y,pcs=o.L?o.L.filter(function(x){return x.e===e;}):[],cut=pcs.length&&pcs.some(function(x){return Math.abs(x.t1-x.t0)<.9999;})&&e.t==='line'?pcs.map(function(x){return SK.num(SK.measure(S,{k:'dist',p:x.from,q:x.to}));}):null,lk=e.lock,c=corner(o);
+   var a=pt(e.a),b=pt(e.b),dx=b.x-a.x,dy=b.y-a.y,pcs=o.L?o.L.filter(function(x){return x.e===e;}):[],cut=pcs.length&&pcs.some(function(x){return Math.abs(x.t1-x.t0)<.9999;})&&e.t==='line'?pcs.map(function(x){return numU(SK.measure(S,{k:'dist',p:x.from,q:x.to}));}):null,lk=e.lock,c=corner(o);
    h+='<tr class="'+(sel[e.id]?'sel':'')+'" data-e="'+e.id+'"><td><span class="n">'+(i+1)+'</span></td><td class="nm">'+sideName(o)+'</td>';
-   if(e.t==='spl')h+='<td class="mut">('+SK.frac(curveLen(e))+')</td><td class="mut" colspan="2">'+((e.via||[]).length+(e.a===e.b?1:2))+' points</td>';
-   else{var vp=hasOffset(e)&&o.li>=0?{k:'dist',p:o.from,q:o.to}:null,lk0=lenKey(e),lkd=lk?'':kindOf(lk0),t=vp?SK.frac(SK.measure(S,vp)):numT(lk0);h+=vp?'<td class="mut" style="padding-left:12px">('+t+')</td>':cell(i,'len',wrapT(t,lkd),lkd,lk).replace(/^<td>(.*)<\/td>$/,function(z,q){var ml=modes(e);return ml.length>1&&(e.m||ml.length>2||Math.abs(SK.measure(S,{k:'len',e:e.id})-SK.measure(S,{k:'run',e:e.id,ax:ml[1]}))>1/64)?'<td class="md">'+q+'<button class="mb" tabindex="-1" data-m="'+e.id+'" title="'+MN[e.m||'']+'">'+MD[e.m||'']+'</button></td>':z;}).replace(/<\/td>$/,cut&&!vp?'<small title="'+esc(cut.join(' + '))+'">'+(cut.length>1?cut.length+' pieces':'cut to '+cut[0])+'</small></td>':'</td>').replace(/^<td>/,'<td class="td2">');
+   if(e.t==='spl')h+='<td class="mut">('+fracU(curveLen(e))+')</td><td class="mut" colspan="2">'+((e.via||[]).length+(e.a===e.b?1:2))+' points</td>';
+   else{var vp=hasOffset(e)&&o.li>=0?{k:'dist',p:o.from,q:o.to}:null,lk0=lenKey(e),lkd=lk?'':kindOf(lk0),t=vp?fracU(SK.measure(S,vp)):numT(lk0);h+=vp?'<td class="mut" style="padding-left:12px">('+t+')</td>':cell(i,'len',wrapT(t,lkd),lkd,lk).replace(/^<td>(.*)<\/td>$/,function(z,q){var ml=modes(e);return ml.length>1&&(e.m||ml.length>2||Math.abs(SK.measure(S,{k:'len',e:e.id})-SK.measure(S,{k:'run',e:e.id,ax:ml[1]}))>1/64)?'<td class="md">'+q+'<button class="mb" tabindex="-1" data-m="'+e.id+'" title="'+MN[e.m||'']+'">'+MD[e.m||'']+'</button></td>':z;}).replace(/<\/td>$/,cut&&!vp?'<small title="'+esc(cut.join(' + '))+'">'+(cut.length>1?cut.length+' pieces':'cut to '+cut[0])+'</small></td>':'</td>').replace(/^<td>/,'<td class="td2">');
     if(e.t==='arc'){var kr={k:'rise',e:e.id},kR={k:'rad',e:e.id},k1=lk?'':kindOf(kr),k2=lk?'':kindOf(kR);h+=cell(i,'rise',wrapT('rise '+numT(kr),k1),k1,lk)+cell(i,'rad',wrapT('R '+numT(kR),k2),k2,lk);}
     else{var q=outVal(e),sl=slanted(e),ko=lk?'':kindOf(sl?{k:'inc',e:e.id}:{k:'out',e:e.id,ax:q.ax}),ot=sl?incOf(e).toFixed(2)+'°':outText(q.v,q.ax,q.drv)+(Math.abs(q.v)<1/64?'':' '+endOf(e,q.ax)),oc=cell(i,'out',wrapT(ot,ko),ko,lk),ka=c?(c.drv?'':kindOf(c.key)):'';if(!lk&&!sl&&q.drv&&Math.abs(q.v)>=1/64)oc=oc.replace('<td>','<td class="md">').replace('</td>','<button class="mb" tabindex="-1" data-flip="'+e.id+'" title="Other way">⇄</button></td>');h+=oc+(c?cell(i,'ang',wrapT(c.v.toFixed(2)+'°',ka),ka):'<td></td>');}}
    h+='<td style="white-space:nowrap"><button class="ic '+(lk?'on':'')+'" data-lock="'+e.id+'" title="'+(lk?'Unlock':'Lock')+'">'+svgI(lk?'lock':'open')+'</button><button class="ic x" data-x="'+e.id+'" title="Delete">'+svgI('x')+'</button></td></tr>';});
   shapeSketchPatch($('tbl'),R.length?h:'<tr><td class="mut" style="border:0">No sides yet</td></tr>');$('all').hidden=!R.length;
 
-  var cs=Object.keys(S.V);shapeSketchPatch($('extra'),cs.length?'<b>Corners</b>'+cs.map(function(k){var f=S.V[k],t=f.r?'R '+SK.num(f.r,1):'';if(f.c1)t=legText(k);return '<div class="sk-row" style="margin-top:4px"><span>'+(f.r?'Radius':'Chamfer')+' <b>'+t+'</b> <span class="mut">'+cornerName(k)+'</span></span><button class="ic x" data-v="'+k+'" title="Delete">'+svgI('x')+'</button></div>';}).join(''):'');
+  var cs=Object.keys(S.V);shapeSketchPatch($('extra'),cs.length?'<b>Corners</b>'+cs.map(function(k){var f=S.V[k],t=f.r?'R '+numU(f.r,1):'';if(f.c1)t=legText(k);return '<div class="sk-row" style="margin-top:4px"><span>'+(f.r?'Radius':'Chamfer')+' <b>'+t+'</b> <span class="mut">'+cornerName(k)+'</span></span><button class="ic x" data-v="'+k+'" title="Delete">'+svgI('x')+'</button></div>';}).join(''):'');
  }
  /* the two sides of a corner, the more level one first */
  function legs(pid){var L=SK.loop(S),k=L?L.findIndex(function(o){return o.from===pid;}):-1,es=k>=0?[L[(k-1+L.length)%L.length].e,L[k].e]:SK.at(S,pid).filter(function(e){return !e.c;}),ax=es.map(function(e){return SK.axis(S,e);});if(es.length!==2||ax[0]===ax[1])return {es:es,nm:es.map(function(e){return 'Side '+numOf(e.id);}),sg:es.map(function(e){return 'side '+numOf(e.id)+' ';})};var w=ax[0]==='h'?es:[es[1],es[0]];return {es:w,nm:['Width ↔','Height ↕'],sg:['↔ ','↕ ']};}
  function legVal(pid,e){var f=S.V[pid]||{};if(!f.c1)return 0;if(f.e1)return f.e1===e.id?f.c1:f.c2;var L=SK.loop(S),k=L?L.findIndex(function(o){return o.from===pid;}):-1;return k>=0&&L[k].e===e?f.c2:f.c1;}
- function legText(pid){var g=legs(pid);if(g.es.length!==2||!g.es[0]||!g.es[1]){var v=S.V[pid];return SK.num(v.c1,1)+' × '+SK.num(v.c2,1);}return g.es.map(function(e,i){return g.sg[i]+SK.num(legVal(pid,e),1);}).join(' ');}
+ function legText(pid){var g=legs(pid);if(g.es.length!==2||!g.es[0]||!g.es[1]){var v=S.V[pid];return numU(v.c1,1)+' × '+numU(v.c2,1);}return g.es.map(function(e,i){return g.sg[i]+numU(legVal(pid,e),1);}).join(' ');}
  function cornerName(pid){var R=rows(),es=legs(pid).es;return es.map(function(e){var o=R.filter(function(q){return q.e===e;})[0];return o?sideName(o):'';}).join(' / ');}
  function commitCell(inp){
   var o=rows()[+inp.dataset.i],k=inp.dataset.k,t=inp.value.trim();if(!o||inp.value===inp._was)return true;
@@ -45741,18 +45785,18 @@ function shapeSketchMount(root,opts){
   if(k==='out'){
    if(/^[~(]*(0|level|plumb)[°)]*$/i.test(t.trim())){straight([o.e.id],/level/i.test(t)?'h':/plumb/i.test(t)?'v':null);return true;}
    if(isInc(t)||(slanted(o.e)&&!/[→←↑↓]|level|plumb/i.test(t))){var iv=parseInc(t.replace(/[~()]/g,''));if(!(iv>=0&&iv<=90))return complain(inp,'0 – 90°');if(dimOf({k:'out',e:o.e.id})&&iv>0){push();removeDim({k:'out',e:o.e.id});var ir=SK.set(S,{k:'inc',e:o.e.id},incTo(o.e,iv));if(!ir.ok){back();toast(noFit());}fitIf();render();return !!ir.ok;}return apply({k:'inc',e:o.e.id},incTo(o.e,iv));}
-   var q=outVal(o.e),vert=q.ax==='v',tl=t.toLowerCase(),en=vert?/top/.test(tl)?'top':/bottom|btm/.test(tl)?'bottom':'':/right/.test(tl)?'right':/left/.test(tl)?'left':'',dr=/[→↑]/.test(t)||(vert?/right/.test(tl):/\bup/.test(tl))?1:/[←↓]/.test(t)||(vert?/left/.test(tl):/down/.test(tl))?-1:0,tt=tl.replace(/top|bottom|btm|right|left|up|down|out|in\b|[~()]/g,'').trim(),v=/level|plumb/.test(tl)?0:SK.parse(tt);
+   var q=outVal(o.e),vert=q.ax==='v',tl=t.toLowerCase(),en=vert?/top/.test(tl)?'top':/bottom|btm/.test(tl)?'bottom':'':/right/.test(tl)?'right':/left/.test(tl)?'left':'',dr=/[→↑]/.test(t)||(vert?/right/.test(tl):/\bup/.test(tl))?1:/[←↓]/.test(t)||(vert?/left/.test(tl):/down/.test(tl))?-1:0,tt=tl.replace(/top|bottom|btm|right|left|up|down|out|in\b|[~()]/g,'').trim(),v=/level|plumb/.test(tl)?0:parseU(tt);
    if(isNaN(v))return complain(inp,'Not a size');
    if(dr)v=dr*Math.abs(v);else if(tt[0]==='+')v=Math.abs(v);else if(tt[0]==='-')v=-Math.abs(v);else if(q.v<-1e-9)v=-v;
    if(en&&en!==endOf(o.e,q.ax)){push();SK.turn(S,o.e.id);hist.pop();}
    if(dimOf({k:'inc',e:o.e.id}))removeDim({k:'inc',e:o.e.id});
    return apply({k:'out',e:o.e.id,ax:q.ax},v,t);}
-  var v2=SK.parse(t.replace(/^[~(]*\s*(rise|r)?\s*/i,''));if(isNaN(v2)||v2<1/64)return complain(inp,'Not a size');
+  var v2=(k==='ang'?SK.parse:parseU)(t.replace(/^[~(]*\s*(rise|r)?\s*/i,''));if(isNaN(v2)||v2<1/64)return complain(inp,'Not a size');
   if(k==='ang')return setCorner(c,v2);return apply(key,v2,t);
  }
  $('tbl').addEventListener('focusin',function(ev){var i=ev.target.closest('input');if(!i)return;editing=true;i._was=i.value;only(rows()[+i.dataset.i].e.id);root.querySelectorAll('[data-sk="tbl"] tr').forEach(function(r){r.classList.toggle('sel',!!sel[r.dataset.e]);});i.select();paint();selbar();});
  $('tbl').addEventListener('keydown',function(ev){var i=ev.target.closest('input');if(!i)return;if(ev.key==='Escape'){i.value=i._was;i.blur();return;}
-  var ar={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}[ev.key];if(ar&&i.dataset.k==='out'){var oq=outVal(rows()[+i.dataset.i].e),num=SK.parse(i.value);if((oq.ax==='h')===(ar==='↑'||ar==='↓')&&num){ev.preventDefault();i.value=SK.frac(Math.abs(num))+' '+ar;}return;}
+  var ar={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}[ev.key];if(ar&&i.dataset.k==='out'){var oq=outVal(rows()[+i.dataset.i].e),num=parseU(i.value);if((oq.ax==='h')===(ar==='↑'||ar==='↓')&&num){ev.preventDefault();i.value=fracU(Math.abs(num))+' '+ar;}return;}
   if(ev.key==='Enter'||ev.key==='Tab'){ev.preventDefault();var all=[].slice.call($('tbl').querySelectorAll('input:not(:disabled)')),ix=all.indexOf(i),nx=all[ix+(ev.shiftKey?-1:1)],nid=nx&&nx.dataset.sk;var ok=commitCell(i);if(!ok&&$('msg'))return i.select();editing=false;i._was=i.value;table();if(ok&&nid&&$(nid)&&!pop)$(nid).focus();}});
  /* the first click takes the whole value */
  $('tbl').addEventListener('mouseup',function(ev){var i=ev.target.closest('input');if(!i||i.disabled||i._hit||i.value!==i._was)return;i._hit=1;ev.preventDefault();i.select();});
@@ -45776,7 +45820,7 @@ function shapeSketchMount(root,opts){
  function selbar(){
   var ids=selIds().filter(function(i){return side(i)||pt(i);}),b=$('sb');if(!ids.length||draw||tool!=='sel'){b.hidden=true;return;}
   var es=ids.filter(side),ps=ids.filter(pt),h='',btn=function(k,t,c){return '<button data-k="'+k+'" class="'+(c||'')+'">'+t+'</button>';};
-  if(ps.length===1&&!es.length&&S.P[0].id!==ps[0]){['dx','dy'].forEach(function(k){var d={k:k,p:S.P[0].id,q:ps[0]},x=dimOf(d),kk=kindOf(d),vv=SK.measure(S,d),t=(vv<0?'-':'')+SK.num(Math.abs(vv),!!x,x&&x.u);h+='<span class="mut">'+(k==='dx'?'X':'Y')+'</span><input data-sk="sb-'+k+'" data-d="'+k+'" class="'+kk+'" value="'+wrapT(t,kk)+'" autocomplete="off">';});}
+  if(ps.length===1&&!es.length&&S.P[0].id!==ps[0]){['dx','dy'].forEach(function(k){var d={k:k,p:S.P[0].id,q:ps[0]},x=dimOf(d),kk=kindOf(d),vv=SK.measure(S,d),t=(vv<0?'-':'')+numU(Math.abs(vv),!!x,x&&x.u);h+='<span class="mut">'+(k==='dx'?'X':'Y')+'</span><input data-sk="sb-'+k+'" data-d="'+k+'" class="'+kk+'" value="'+wrapT(t,kk)+'" autocomplete="off">';});}
   else h+='<span class="mut">'+ids.length+' selected</span>';
   if((ps.length===2&&!es.length)||(ps.length===1&&es.length===1)||(es.length===2&&!ps.length))h+=btn('join','Join');
   if(es.length===2&&!ps.length&&es.every(function(i){return side(i).t==='line';}))h+=btn('par',parOf(es[0],es[1])?'Parallel ✓':'Parallel');
@@ -45786,7 +45830,7 @@ function shapeSketchMount(root,opts){
  }
  function doJoin(){var ids=selIds(),es=ids.filter(side),ps=ids.filter(pt);if(ps.length===2&&!es.length){push();sel={};joinPts(ps[0],ps[1]);}else if(ps.length===1&&es.length===1){push();sel={};touchPt(ps[0],es[0]);}else if(es.length===2&&!ps.length){joinSides(es[0],es[1]);}else toast('Select two lines or two points');}
  $('sb').addEventListener('click',function(ev){var b=ev.target.closest('[data-k]');if(!b)return;var k=b.dataset.k,ids=selIds();if(k==='del')delIds(ids);else if(k==='lock')lock(ids);else if(k==='helper')helper(ids);else if(k==='join')doJoin();else if(k==='par'){if(parOf(ids[0],ids[1]))unPar(ids[0],ids[1]);else doPar(ids[0],ids[1]);}else if(k==='smooth'){push();SK.at(S,ids[0]).forEach(function(e){if(e.t==='spl'){var f=e.a===ids[0]?'sa':'sb';if(e[f])delete e[f];else e[f]=true;}});SK.solve(S);render();}});
- $('sb').addEventListener('keydown',function(ev){ev.stopPropagation();var i=ev.target.closest('input');if(!i)return;if(ev.key==='Escape'){sel={};render();}if(ev.key!=='Enter'&&ev.key!=='Tab')return;ev.preventDefault();var p=selIds()[0],d={k:i.dataset.d,p:S.P[0].id,q:p},t=i.value.trim(),nid=i.dataset.sk==='sb-dx'?'sb-dy':'sb-dx';if(t==='')drop(d);else if(t!==i.defaultValue){var v=SK.parse(t);if(isNaN(v))return complain(i,'Not a size');apply(d,v,t);}selbar();if(!pop&&$(nid)){$(nid).focus();$(nid).select();}});
+ $('sb').addEventListener('keydown',function(ev){ev.stopPropagation();var i=ev.target.closest('input');if(!i)return;if(ev.key==='Escape'){sel={};render();}if(ev.key!=='Enter'&&ev.key!=='Tab')return;ev.preventDefault();var p=selIds()[0],d={k:i.dataset.d,p:S.P[0].id,q:p},t=i.value.trim(),nid=i.dataset.sk==='sb-dx'?'sb-dy':'sb-dx';if(t==='')drop(d);else if(t!==i.defaultValue){var v=parseU(t);if(isNaN(v))return complain(i,'Not a size');apply(d,v,t);}selbar();if(!pop&&$(nid)){$(nid).focus();$(nid).select();}});
  $('sb').addEventListener('focusout',function(){setTimeout(selbar,0);});
  $('sb').addEventListener('focusin',function(ev){if(ev.target.select){ev.target._was=ev.target.value;ev.target.select();}});
  /* ---- drawing ---- */
@@ -45824,7 +45868,7 @@ function shapeSketchMount(root,opts){
    lpart(e).forEach(function(o){vis[o.from]=vis[o.to]=1;var P=scr(SK.segPts(DS,o,48));
     if(e.t==='line'){var ix=L.indexOf(o),pv=L[(ix-1+L.length)%L.length],nx=L[(ix+1)%L.length],ca=SK.corner(DS,pv,o),cb=SK.corner(DS,o,nx),a=P[0],b=P[P.length-1];
      if(ca){var q=ca.pts[ca.pts.length-1],w=sp(o.from),f=S.V[o.from];a=[X(q[0]),Y(q[1])];g+='<path d="'+pathD(scr(ca.pts))+'" fill="none" stroke="var(--text)" stroke-width="2"/><path d="M'+a.join(' ')+'L'+w.join(' ')+'L'+X(ca.pts[0][0])+' '+Y(ca.pts[0][1])+'" fill="none" stroke="var(--text-3)" stroke-dasharray="4 4"/>';
-      var q0=ca.pts[0],mm=f.r?ca.pts[Math.floor(ca.pts.length/2)]:[(q0[0]+q[0])/2,(q0[1]+q[1])/2],vx=X(mm[0])-w[0],vy=Y(mm[1])-w[1],vl=Math.hypot(vx,vy)||1;if(f.r)free(X(mm[0])+vx/vl*36,Y(mm[1])+vy/vl*24,'R '+SK.num(f.r,1),false,'V|'+o.from,{corner:o.from},[[X(mm[0])+vx/vl*64,Y(mm[1])+vy/vl*52]],1);else legMarks(o,w,[[X(ca.pts[0][0]),Y(ca.pts[0][1])],a],ca,cx,cy);}
+      var q0=ca.pts[0],mm=f.r?ca.pts[Math.floor(ca.pts.length/2)]:[(q0[0]+q[0])/2,(q0[1]+q[1])/2],vx=X(mm[0])-w[0],vy=Y(mm[1])-w[1],vl=Math.hypot(vx,vy)||1;if(f.r)free(X(mm[0])+vx/vl*36,Y(mm[1])+vy/vl*24,'R '+numU(f.r,1),false,'V|'+o.from,{corner:o.from},[[X(mm[0])+vx/vl*64,Y(mm[1])+vy/vl*52]],1);else legMarks(o,w,[[X(ca.pts[0][0]),Y(ca.pts[0][1])],a],ca,cx,cy);}
      if(cb)b=[X(cb.pts[0][0]),Y(cb.pts[0][1])];P=[a,b];}
     var ld=pathD(P);paths[e.id]=(paths[e.id]||'')+ld;g+='<path d="'+ld+'" fill="none" stroke="'+col+'" stroke-width="'+wd+'" stroke-linecap="round"/>';});
   });
@@ -45845,7 +45889,7 @@ function shapeSketchMount(root,opts){
       if(!dd&&sg.every(function(s){return s.off;})&&S.D.some(function(q){return q.g&&Math.abs(Math.abs(q.v)-val)<1e-4;}))continue;
       along1(e,A,B,nx,ny,off,dd||d1,numT(dd||d1),!dd);}
      off+=36;}
-    var lk0=lenKey(e),ld=dimOf(lk0),lv=SK.frac(SK.measure(S,lk0));
+    var lk0=lenKey(e),ld=dimOf(lk0),lv=fracU(SK.measure(S,lk0));
     var gv=go&&lp&&SK.measure(S,{k:'dist',p:lp.from,q:lp.to}),gd=go&&lp&&(dimOf({k:'dist',p:lp.from,q:lp.to})||dimOf({k:'dist',p:lp.to,q:lp.from}));
     if(go&&lp&&!gd&&S.D.some(function(q){return q.g&&Math.abs(Math.abs(q.v)-gv)<1e-4;})){}
     else if(go&&lp)along1(e,LP[0],LP[LP.length-1],nx,ny,off,{k:'dist',p:lp.from,q:lp.to},numT({k:'dist',p:lp.from,q:lp.to}),!dimOf({k:'dist',p:lp.from,q:lp.to}));
@@ -45929,7 +45973,7 @@ function shapeSketchMount(root,opts){
    g+='<path d="M'+a.join(' ')+'H'+(a[0]+sx*Math.min(90,ln*.6))+'" stroke="var(--text-3)" stroke-dasharray="5 5"/><path d="M'+(a[0]+sx*r)+' '+a[1]+'A'+r+' '+r+' 0 0 '+((uy<0)===(sx>0)?0:1)+' '+(a[0]+ux*r)+' '+(a[1]+uy*r)+'" fill="none" stroke="var(--text-2)" stroke-width="1.4"/>';
    var mx=sx+ux,my=uy,ml=Math.hypot(mx,my)||1;free(a[0]+mx/ml*86,a[1]+my/ml*86+5,wrapT(incOf(e).toFixed(2)+'°',k),k,dkey(d),{d:d},[[a[0]+mx/ml*116,a[1]+my/ml*116],[a[0]+mx/ml*66,a[1]+my/ml*66]],1);}
   /* both cuts of a chamfer, each along its side */
-  function legMarks(o,w,P,ca,cx,cy){var pv=L[(L.indexOf(o)-1+L.length)%L.length];[[pv.e,P[0],ca.ta],[o.e,P[1],ca.tb]].forEach(function(z){var q=z[1],dx=q[0]-w[0],dy=q[1]-w[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,mx=(q[0]+w[0])/2,my=(q[1]+w[1])/2;if(pip([mx+nx*5,my+ny*5],out)||(mx-cx)*nx+(my-cy)*ny<0){nx=-nx;ny=-ny;}var h=Math.abs(dx)>=Math.abs(dy),t=SK.num(z[2],1),tw=t.length*8.6+12,d0=h?14:tw/2+4,M=function(d,k){return [mx+nx*d+dx/l*k,my+ny*d+dy/l*k];};
+  function legMarks(o,w,P,ca,cx,cy){var pv=L[(L.indexOf(o)-1+L.length)%L.length];[[pv.e,P[0],ca.ta],[o.e,P[1],ca.tb]].forEach(function(z){var q=z[1],dx=q[0]-w[0],dy=q[1]-w[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,mx=(q[0]+w[0])/2,my=(q[1]+w[1])/2;if(pip([mx+nx*5,my+ny*5],out)||(mx-cx)*nx+(my-cy)*ny<0){nx=-nx;ny=-ny;}var h=Math.abs(dx)>=Math.abs(dy),t=numU(z[2],1),tw=t.length*8.6+12,d0=h?14:tw/2+4,M=function(d,k){return [mx+nx*d+dx/l*k,my+ny*d+dy/l*k];};
     free(M(d0,0)[0],M(d0,0)[1],t,false,'V|'+o.from+z[0].id,{corner:o.from,o:1},[M(d0+14,0),M(d0,-22),M(d0+26,0),M(d0+14,22),M(-d0-6,0)],1);});}
   /* the whole label stands on the glass */
   function roomy(x,y,w){return [[-1,-1],[1,-1],[1,1],[-1,1]].every(function(k){return pip([x+k[0]*(w/2-4),y+k[1]*8],out);});}
@@ -45991,12 +46035,13 @@ function shapeSketchMount(root,opts){
  function status(){
   var g=graph(),L=g.loop,st=state(),f=L&&SK.facts(S),h='',n=S.E.filter(function(e){return !e.c;}).length;
   if(!S.E.length)h=draw?'':'<span>Click anywhere to start</span>';
-  else if(!L)h=(g.branch?'<span class="wn">● Extra lines inside · Trim':!g.ends.length?'<span class="bd">● The outline crosses itself':'<span class="wn">● Not closed · '+(g.ends.length===2&&n>1?'gap '+SK.frac(Math.hypot(pt(g.ends[0]).x-pt(g.ends[1]).x,pt(g.ends[0]).y-pt(g.ends[1]).y)):g.ends.length===1?'1 free end':g.ends.length+' free ends'))+'</span><span>'+n+(n===1?' side':' sides')+'</span>';
+  else if(!L)h=(g.branch?'<span class="wn">● Extra lines inside · Trim':!g.ends.length?'<span class="bd">● The outline crosses itself':'<span class="wn">● Not closed · '+(g.ends.length===2&&n>1?'gap '+fracU(Math.hypot(pt(g.ends[0]).x-pt(g.ends[1]).x,pt(g.ends[0]).y-pt(g.ends[1]).y)):g.ends.length===1?'1 free end':g.ends.length+' free ends'))+'</span><span>'+n+(n===1?' side':' sides')+'</span>';
   else if(f.bad.length)h='<span class="bd">● Corner does not fit</span>';
   else if(f.cross)h='<span class="bd">● The outline crosses itself</span>';
   else h=(st.dof?'<span class="wn">● Closed · '+st.dof+(st.dof===1?' size':' sizes')+' missing</span>':'<span class="ok">● Fully defined</span>')+(g.tails.length?'<span class="wn">'+(g.tails.length===1?'1 loose piece':g.tails.length+' loose pieces')+' · Trim</span>':'')+(g.loops.length>1?'<span class="wn">'+g.loops.length+' shapes · delete one</span>':'');
-  if(f)h+='<span><b>'+SK.frac(f.w)+'″ × '+SK.frac(f.h)+'″</b></span><span>Area <b>'+f.area.toFixed(2)+' ft²</b></span><span>Perimeter <b>'+SK.frac(f.per)+'″</b></span>';
+  if(f)h+='<span><b>'+fracU(f.w)+unitMark()+' × '+fracU(f.h)+unitMark()+'</b></span><span>Area <b>'+f.area.toFixed(2)+' ft²</b></span><span>Perimeter <b>'+fracU(f.per)+unitMark()+'</b></span>';
   shapeSketchPatch($('st'),h);
+  $('u-in').classList.toggle('on',!mmOn());$('u-mm').classList.toggle('on',mmOn());
  }
  function tools(){shapeSketchPatch($('tb'),TOOLS.map(function(t){if(!t)return '<div class="sep"></div>';var k=t[0].replace('!',''),dis=(k==='un'&&!hist.length)||(k==='re'&&!fut.length)||((k==='del'||k==='lock')&&!selIds().length);return '<button class="t '+(tool===k?'on':'')+'" data-t="'+t[0]+'" '+(dis?'disabled':'')+' title="'+t[1]+(t[2]?' ('+t[2]+')':'')+(WHAT[t[0]]?' · '+WHAT[t[0]]:'')+'">'+svgI(k)+t[1]+(t[2]&&t[2]!=='⌫'?'<span class="k">'+t[2]+'</span>':'')+'</button>';}).join(''));$('ex20').checked=ex20;}
  function render(){KC={};KB=null;if(!S.E.length&&tool==='sel')tool='line';pass={};tools();table();paint();status();selbar();pass=null;}
@@ -46108,7 +46153,7 @@ function shapeSketchMount(root,opts){
  }
  /* Tab stays in the window; a letter in an empty field is a hot key */
  function popKey(ev){if(ev.key==='Tab'&&pop){var f=[].slice.call(pop.querySelectorAll('input')),i=f.indexOf(ev.target);if(i>=0){ev.preventDefault();ev.stopPropagation();i=f[(i+(ev.shiftKey?f.length-1:1))%f.length];i.focus();i.select();return true;}}if((ev.metaKey||ev.ctrlKey)&&ev.code==='KeyZ'&&ev.target.tagName==='INPUT'&&ev.target.value===ev.target.defaultValue){ev.preventDefault();ev.stopPropagation();popUndo();return true;}if(ev.target.tagName==='INPUT'&&ev.target.value===''&&/^Key/.test(ev.code)&&!ev.metaKey&&!ev.ctrlKey){var t=TOOLS.filter(function(t){return t&&'Key'+t[2]===ev.code;})[0];if(t){ev.preventDefault();ev.stopPropagation();act(t[0]);return true;}}return false;}
- function val(id){var i=$(id);return i?SK.parse(i.value):NaN;}
+ function val(id){var i=$(id);return i?(id==='q-ang'?SK.parse:parseU)(i.value):NaN;}
  function keepIn(el){var r=area(),x=parseFloat(el.style.left)||0,y=parseFloat(el.style.top)||0;el.style.left=Math.max(6,Math.min(x,r.width-el.offsetWidth-6))+'px';el.style.top=Math.max(6,Math.min(y,r.height-el.offsetHeight-6))+'px';}
  /* how much of the figure a window at px, py would cover */
  function overLines(px,py,W,H){
@@ -46136,8 +46181,8 @@ function shapeSketchMount(root,opts){
   else if(!isNaN(len)){var k=L/(Math.hypot(dx,dy)||1);dx*=k;dy*=k;}
   draw.cur={x:f.x+dx,y:f.y+dy};draw.r=r;draw.snap=isNaN(out)&&isNaN(ang)?m.snap:null;draw.par=draw.snap==='p'?m.par:null;draw.guide=free?m.guide:null;draw.pid=free?m.pid:null;draw.endE=free?m.onE:null;draw.mag=draw.pid?{p:draw.pid}:draw.endE?{e:draw.endE}:null;
   var show=function(i,t){var f=$(i);if(f&&f.placeholder!==t)f.placeholder=t;},held=!!draw.at;
-  if(draw.onE&&$('q-from')){var n=nearNode(),pn=n&&pt(n.id);if(pn)show('q-from',SK.frac(Math.hypot(f.x-pn.x,f.y-pn.y)));}
-  show('q-len',held?SK.frac(draw.m==='v'?Math.abs(dy):draw.m==='h'?Math.abs(dx):Math.hypot(dx,dy)):'');show('q-out',held?SK.frac(Math.abs(ax==='h'?dy:dx)):'');var a2=prev?Math.abs((((Math.atan2(dy,dx)-pd)*180/Math.PI)%360+540)%360-180):Math.abs(Math.atan2(dy,dx)*180/Math.PI);show('q-ang',a2.toFixed(2)+'°');
+  if(draw.onE&&$('q-from')){var n=nearNode(),pn=n&&pt(n.id);if(pn)show('q-from',fracU(Math.hypot(f.x-pn.x,f.y-pn.y)));}
+  show('q-len',held?fracU(draw.m==='v'?Math.abs(dy):draw.m==='h'?Math.abs(dx):Math.hypot(dx,dy)):'');show('q-out',held?fracU(Math.abs(ax==='h'?dy:dx)):'');var a2=prev?Math.abs((((Math.atan2(dy,dx)-pd)*180/Math.PI)%360+540)%360-180):Math.abs(Math.atan2(dy,dx)*180/Math.PI);show('q-ang',a2.toFixed(2)+'°');
   var go=$('q-dir'),gl=ax==='h'?((r.outV!=null?r.outV:dy)<0?'↓':'↑'):((r.outV!=null?r.outV:dx)<0?'←':'→');if(go&&go.textContent!==gl)go.textContent=gl;
  }
  function between(a,b){return S.E.some(function(e){return e.t==='line'&&((e.a===a&&e.b===b)||(e.a===b&&e.b===a));});}
@@ -46182,19 +46227,19 @@ function shapeSketchMount(root,opts){
  function offVal(){var v=val('q-off');return (isNaN(v)?nice(draw.d):Math.abs(v))*draw.sign;}
  function offSign(T){/* whole outline: + is inside */var L=SK.loop(T);if(!L)return 0;var o=L.filter(function(x){return x.e.id===draw.e;})[0];return o?(o.t1>o.t0?1:-1):0;}
  function runOffset(T,d){if(draw.all){var s=offSign(T);return s?SK.offsetAll(T,d*s):null;}var f=SK.offset(T,draw.e,d);return f?[f]:null;}
- function prevOffset(){var d=offVal();draw.prev=null;if($('q-off'))$('q-off').placeholder=SK.frac(Math.abs(draw.d));if(Math.abs(d)<1e-4)return;var T=SK.clone(S),f=runOffset(T,d);if(f)draw.prev=f.map(function(e){return SK.sidePts(T,e,e.a,40);});}
+ function prevOffset(){var d=offVal();draw.prev=null;if($('q-off'))$('q-off').placeholder=fracU(Math.abs(draw.d));if(Math.abs(d)<1e-4)return;var T=SK.clone(S),f=runOffset(T,d);if(f)draw.prev=f.map(function(e){return SK.sidePts(T,e,e.a,40);});}
  function placeOffset(){var d=offVal();if(Math.abs(d)<1e-4)return;push();var T=SK.clone(S),f=runOffset(T,d);if(!f){back();return toast(draw.all?'Close the outline first':'Does not fit');}SK.restore(S,T);draw=null;closePop();fitIf();render();}
  /* ---- arc / rectangle popovers ---- */
  function smallPop(html,onInput,onEnter){closePop();var el=document.createElement('div');el.className='pop live';el.innerHTML=html;$('cv').appendChild(el);pop=el;el.addEventListener('input',onInput);el.addEventListener('keydown',function(ev){if(popKey(ev))return;if(ev.key==='Enter'){ev.preventDefault();if(badField(el))return;onEnter();}else if(ev.key==='Escape')stopDraw();ev.stopPropagation();});setTimeout(function(){var i=el.querySelector('input');if(i&&pop===el){i.focus();i.select();}},0);keepIn(el);}
  function arcCalc(){var a=startPt(),b=draw.end,c=Math.hypot(b.x-a.x,b.y-a.y)||1,ri=val('q-rise'),ra=val('q-rad'),w=draw.mw||{x:(a.x+b.x)/2,y:(a.y+b.y)/2+1},h=((w.x-a.x)*-(b.y-a.y)+(w.y-a.y)*(b.x-a.x))/c,sg=h<0?-1:1;
   if(!isNaN(ri))h=sg*Math.abs(ri);else if(!isNaN(ra)){var R=Math.max(Math.abs(ra),c/2);h=sg*(R-Math.sqrt(R*R-c*c/4));}else h=sg*nice(Math.abs(h));
-  draw.h=h;draw.sx=a.x;draw.sy=a.y;draw.cur=w;var R2=(c*c/4+h*h)/(2*(Math.abs(h)||1e-9));if($('q-rise'))$('q-rise').placeholder=SK.frac(Math.abs(h));if($('q-rad'))$('q-rad').placeholder=R2<1e5?SK.frac(R2):'—';}
+  draw.h=h;draw.sx=a.x;draw.sy=a.y;draw.cur=w;var R2=(c*c/4+h*h)/(2*(Math.abs(h)||1e-9));if($('q-rise'))$('q-rise').placeholder=fracU(Math.abs(h));if($('q-rad'))$('q-rad').placeholder=R2<1e5?fracU(R2):'—';}
  function placeArc(){arcCalc();var ri=val('q-rise'),ra=val('q-rad');if(Math.abs(draw.h)<1e-6)return;push();var f=makeStart(),to=draw.endId;if(!to){to=SK.addPt(S,draw.end.x,draw.end.y).id;if(draw.end.onE)SK.put(S,{k:'on',e:draw.end.onE,p:to});}
   var old=S.E.filter(function(e){return e.t==='line'&&((e.a===f&&e.b===to)||(e.a===to&&e.b===f));})[0],e;
   if(old&&!old.lock){old.t='arc';old.h=old.a===f?draw.h:-draw.h;S.D=S.D.filter(function(d){return !(d.k==='ang'&&(d.e===old.id||d.f===old.id))&&!(d.k==='on'&&d.e===old.id);});SK.tidy(S);e=old;}else e=SK.addSide(S,f,to,{t:'arc',h:draw.h});
   if(!isNaN(ri))SK.set(S,{k:'rise',e:e.id},Math.abs(ri));else if(!isNaN(ra))SK.set(S,{k:'rad',e:e.id},Math.abs(ra));
   SK.solve(S);draw=null;closePop();var L=SK.loop(S);if(L){tool='sel';sel={};}fitIf(!!L);render();}
- function rectCalc(){var wh=$('q-w')&&$('q-w').value.match(/^(.*\d.*?)\s*[x×х*]\s*(\d.*)$/i);if(wh&&!isNaN(SK.parse(wh[1]))&&!isNaN(SK.parse(wh[2]))){$('q-w').value=wh[1];$('q-h').value=wh[2];$('q-h').focus();}var w=val('q-w'),h=val('q-h'),m=draw.mw||{x:draw.x+10,y:draw.y+10},dx=nice(m.x-draw.x),dy=nice(m.y-draw.y);if(!isNaN(w))dx=(dx<0?-1:1)*Math.abs(w);if(!isNaN(h))dy=(dy<0?-1:1)*Math.abs(h);draw.cur={x:draw.x+dx,y:draw.y+dy};if($('q-w'))$('q-w').placeholder=draw.at?SK.frac(Math.abs(dx)):'';if($('q-h'))$('q-h').placeholder=draw.at?SK.frac(Math.abs(dy)):'';}
+ function rectCalc(){var wh=$('q-w')&&$('q-w').value.match(/^(.*\d.*?)\s*[x×х*]\s*(\d.*)$/i);if(wh&&!isNaN(parseU(wh[1]))&&!isNaN(parseU(wh[2]))){$('q-w').value=wh[1];$('q-h').value=wh[2];$('q-h').focus();}var w=val('q-w'),h=val('q-h'),m=draw.mw||{x:draw.x+10,y:draw.y+10},dx=nice(m.x-draw.x),dy=nice(m.y-draw.y);if(!isNaN(w))dx=(dx<0?-1:1)*Math.abs(w);if(!isNaN(h))dy=(dy<0?-1:1)*Math.abs(h);draw.cur={x:draw.x+dx,y:draw.y+dy};if($('q-w'))$('q-w').placeholder=draw.at?fracU(Math.abs(dx)):'';if($('q-h'))$('q-h').placeholder=draw.at?fracU(Math.abs(dy)):'';}
  /* bottom and top run left to right, left and right run up: Out is always at the right or top end */
  function placeRect(){rectCalc();var c=draw.cur,x0=Math.min(draw.x,c.x),x1=Math.max(draw.x,c.x),y0=Math.min(draw.y,c.y),y1=Math.max(draw.y,c.y),w=val('q-w'),h=val('q-h'),rw=$('q-w')&&$('q-w').value,rh=$('q-h')&&$('q-h').value;if(x1-x0<1/64||y1-y0<1/64)return;push();
   var P=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],on=[],q=P.map(function(v,i){var p=S.P.filter(function(z){return Math.hypot(z.x-v[0],z.y-v[1])<1e-4;})[0];on[i]=p?S.E.filter(function(e){return e.a===p.id||e.b===p.id||dimOf({k:'on',e:e.id,p:p.id});}).map(function(e){return e.id;}):[];if(p)return p.id;
@@ -46204,21 +46249,24 @@ function shapeSketchMount(root,opts){
   es.forEach(function(e,i){if(e)add({k:'out',e:e.id,ax:i%2?'v':'h'},0);});SK.solve(S);
   var W=es[0]||es[2],H=es[1]||es[3];if(!isNaN(w)&&W){add({k:'len',e:W.id},Math.abs(w));unit({k:'len',e:W.id},rw);}if(!isNaN(h)&&H){add({k:'len',e:H.id},Math.abs(h));unit({k:'len',e:H.id},rh);}draw=null;closePop();tool='sel';fit();render();}
  /* ---- edit a size on the drawing ---- */
+ /* Убрать размер: справочный — совсем, поставленный — становится вычисленным; угол — с чертежа. */
+ function forget(l){var key=l.ang?l.c.key:l.d;if(l.ang&&!l.c.drv)setAng([l.c.w],false);else if(!l.ang&&isRef(l.d))hideRef(l.d);else{if(l.ang){S.A=S.A||{};delete S.A[l.c.w];}drop(key);}}
  function editLabel(l){
   var t,fn;
   if(l.corner){return cornerPop(l.corner);}
   if(l.ang){t=l.c.v.toFixed(2);fn=function(v){return setCorner(l.c,Math.abs(v));};}
   else{var d=l.d,m=SK.measure(S,d);if(d.k==='ang'){t=m.toFixed(2);fn=function(v){return apply(d,Math.abs(v));};}else if(d.k==='inc'){t=incOf(side(d.e)).toFixed(2);fn=function(v){if(v<0||v>90)return toast('0 – 90°');apply(d,incTo(side(d.e),v));};}else{if((d.k==='len'||d.k==='run'||d.k==='rise'||d.k==='rad'||d.k==='out')&&side(d.e).lock)return toast('Locked');t=numT(d);fn=function(v,raw){if(d.k==='out'){var base=SK.measure(S,d);if(v>=0&&base<0)v=-v;else if(raw[0]==='-')v=base<0?Math.abs(v):-Math.abs(v);}if(d.k!=='out')v=(m<0?-1:1)*Math.abs(v);return apply(d,v,raw);};}}
   var oo=!l.ang&&l.d.k==='out',sg=oo?(SK.measure(S,l.d)<0?-1:1):1,gl=function(){return l.d.ax==='h'?(sg>0?'↑':'↓'):(sg>0?'→':'←');};if(oo)fn=function(v,raw){return apply(l.d,sg*Math.abs(v),raw);};
-  var key=l.ang?l.c.key:l.d,sg0=sg,fin=function(raw,away){if(raw===t&&sg===sg0){closePop();return true;}if(raw===''){closePop();if(l.ang&&!l.c.drv)setAng([l.c.w],false);else if(!l.ang&&isRef(l.d))hideRef(l.d);else{if(l.ang){S.A=S.A||{};delete S.A[l.c.w];}drop(key);}return true;}var v=!l.ang&&l.d.k==='inc'?parseInc(raw):SK.parse(raw);if(isNaN(v)||(!oo&&!(l.d&&(l.d.k==='dx'||l.d.k==='dy'||l.d.k==='inc'))&&Math.abs(v)<1/64)){if(away){closePop();toast('Not a size');}else{complain(i,'Not a size');i.select();}return false;}closePop();fn(v,raw);return true;};
+  var key=l.ang?l.c.key:l.d,sg0=sg,fin=function(raw,away){if(raw===t&&sg===sg0){closePop();return true;}if(raw===''){closePop();forget(l);return true;}var v=l.ang?SK.parse(raw):l.d.k==='inc'?parseInc(raw):parseU(raw);if(isNaN(v)||(!oo&&!(l.d&&(l.d.k==='dx'||l.d.k==='dy'||l.d.k==='inc'))&&Math.abs(v)<1/64)){if(away){closePop();toast('Not a size');}else{complain(i,'Not a size');i.select();}return false;}closePop();fn(v,raw);return true;};
   closePop();var el=document.createElement('div');el.className='pop';el.style.width=oo?'150px':'130px';el.style.left=Math.max(4,l.x-65)+'px';el.style.top=Math.max(4,l.y-20)+'px';el.innerHTML='<div class="r" style="margin:0"><input data-sk="q-edit" value="'+esc(t)+'" autocomplete="off" style="width:100%">'+(oo?'<button class="ar" data-sk="q-flip" type="button">'+gl()+'</button>':'')+'</div>';$('cv').appendChild(el);pop=el;keepIn(el);el._away=function(){fin(i.value.trim(),true);};var i=$('q-edit');if(oo){$('q-flip').addEventListener('click',function(){sg=-sg;this.textContent=gl();i.focus();});i.addEventListener('keydown',function(ev){var k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[ev.key],vv=ev.key==='ArrowUp'||ev.key==='ArrowDown';if(!k||(l.d.ax==='h')!==vv)return;ev.preventDefault();sg=k;$('q-flip').textContent=gl();});}setTimeout(function(){i.focus();i.select();},0);
-  i.addEventListener('keydown',function(ev){if((ev.metaKey||ev.ctrlKey)&&ev.code==='KeyZ'&&i.value===t){ev.preventDefault();ev.stopPropagation();closePop();return undo();}ev.stopPropagation();if(ev.key==='Tab')ev.preventDefault();if(ev.key==='Escape'){closePop();return;}if(ev.key!=='Enter')return;var raw=i.value.trim();fin(raw);});
+  /* Delete при выделенном числе — размер уходит (владелец, 04.12.2026: «хотел удалить, нажав Delete, — не получилось»). */
+  i.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&(i.value===''||i.selectionStart===0&&i.selectionEnd===i.value.length)){ev.preventDefault();ev.stopPropagation();return fin('');}if((ev.metaKey||ev.ctrlKey)&&ev.code==='KeyZ'&&i.value===t){ev.preventDefault();ev.stopPropagation();closePop();return undo();}ev.stopPropagation();if(ev.key==='Tab')ev.preventDefault();if(ev.key==='Escape'){closePop();return;}if(ev.key!=='Enter')return;var raw=i.value.trim();fin(raw);});
  }
  function cornerPop(pid){
   var L=SK.loop(S),k=L?L.findIndex(function(o){return o.from===pid;}):-1,es=SK.at(S,pid).filter(function(e){return !e.c;}),ok=k>=0?L[k].e.t==='line'&&L[(k-1+L.length)%L.length].e.t==='line':es.length===2&&es[0].t==='line'&&es[1].t==='line';
   if(!ok)return toast('Straight corner only');var f=S.V[pid]||{},was=S.V[pid],ch=tool==='cham'||f.c1,q=sp(pid),g=legs(pid);
   var read=function(){var v;if(ch){var a=val('q-c1'),b=val('q-c2');if($('q-c2').value.trim()==='')b=a;v=a>0&&b>0?{c1:a,c2:b,e1:g.es[0].id}:null;}else{var r=val('q-r');v=r>0?{r:r}:null;}return v;},put=function(v){if(v)S.V[pid]=v;else delete S.V[pid];},fits=function(){var c=SK.facts(S);return !c||!c.bad.length;};
-  smallPop(ch?g.nm.map(function(n,i){return '<div class="r"><span style="width:58px">'+n+'</span><input data-sk="q-c'+(i+1)+'"'+(i?' placeholder="same"':'')+' value="'+(f.c1?SK.num(legVal(pid,g.es[i]),1):'')+'" autocomplete="off"></div>';}).join(''):'<div class="r"><span>Radius</span><input data-sk="q-r" value="'+(f.r?SK.num(f.r,1):'')+'" autocomplete="off"></div>',
+  smallPop(ch?g.nm.map(function(n,i){return '<div class="r"><span style="width:58px">'+n+'</span><input data-sk="q-c'+(i+1)+'"'+(i?' placeholder="same"':'')+' value="'+(f.c1?numU(legVal(pid,g.es[i]),1):'')+'" autocomplete="off"></div>';}).join(''):'<div class="r"><span>Radius</span><input data-sk="q-r" value="'+(f.r?numU(f.r,1):'')+'" autocomplete="off"></div>',
    function(){var v=read();if(!v)return;var old=S.V[pid];put(v);if(!fits())put(old);paint();},
    function(){var i0=$('q-c1')||$('q-r');if(badField(pop))return;var v=read(),empty=i0.value.trim()==='';put(was);if(!empty&&!v)return complain(i0,'Not a size');if(!v&&!was){closePop();return render();}push();put(v);if(v&&!fits()){back();complain(i0,'Does not fit this corner');i0.select();return paint();}pop._off=null;closePop();render();});
   pop._off=function(){put(was);paint();};
@@ -46228,7 +46276,7 @@ function shapeSketchMount(root,opts){
  function sizePop(m,kinds){
   closePop();var el=document.createElement('div');el.className='pop ask';el.style.width='196px';el.style.left=Math.max(6,Math.min(m[0]+10,$('cv').clientWidth-206))+'px';el.style.top=Math.max(6,m[1]+8)+'px';
   el.innerHTML=kinds.map(function(k,i){return '<div class="r"><span style="width:66px">'+k.name+'</span><input data-i="'+i+'" placeholder="'+k.show+'"></div>';}).join('');$('cv').appendChild(el);pop=el;keepIn(el);setTimeout(function(){var i=el.querySelector('input');if(i&&pop===el)i.focus();},0);
-  el.addEventListener('keydown',function(ev){if(popKey(ev))return;ev.stopPropagation();if(ev.key==='Escape'){dimPick=[];closePop();return render();}if(ev.key!=='Enter')return;var k=kinds[+ev.target.dataset.i],raw=ev.target.value.trim(),v=k.inc?parseInc(raw):SK.parse(raw);if(raw!==''&&(isNaN(v)||(!k.zero&&Math.abs(v)<1/64)))return complain(ev.target,'Not a size');dimPick=[];closePop();if(isNaN(v))return k.d?showRef(k.d):render();k.go(v,raw);});
+  el.addEventListener('keydown',function(ev){if(popKey(ev))return;ev.stopPropagation();if(ev.key==='Escape'){dimPick=[];closePop();return render();}if(ev.key!=='Enter')return;var k=kinds[+ev.target.dataset.i],raw=ev.target.value.trim(),v=k.inc?parseInc(raw):parseU(raw);if(raw!==''&&(isNaN(v)||(!k.zero&&Math.abs(v)<1/64)))return complain(ev.target,'Not a size');dimPick=[];closePop();if(isNaN(v))return k.d?showRef(k.d):render();k.go(v,raw);});
  }
  /* like Fusion: a line shows its length; point – point the way the mouse goes (straight ↔ ↕ or direct); line – line the angle; a click puts the size there */
  var dimKeep=null,dimNow=null;
@@ -46325,7 +46373,7 @@ function shapeSketchMount(root,opts){
  function moveNow(){var ev=moveEv;moveEv=null;if(!ev)return;smooth=true;try{move(ev);}finally{smooth=false;}}
  svg.addEventListener('pointermove',function(ev){moveEv=ev;nextFrame();});
  function move(ev){
-  var m=pos(ev);mouse=m;var xy=$('xy');if(xy&&S.P.length){var w0=world(m),o=S.P[0];xy.textContent='X '+SK.frac(w0.x-o.x)+'  Y '+SK.frac(w0.y-o.y);}
+  var m=pos(ev);mouse=m;var xy=$('xy');if(xy&&S.P.length){var w0=world(m),o=S.P[0];xy.textContent='X '+fracU(w0.x-o.x)+'  Y '+fracU(w0.y-o.y);}
   if(box){box.b=m;var was=selIds().join();boxPick();if(selIds().join()===was)return paintOv();paint();tableSel();return;}
   if(drag&&drag.pan){if(Math.hypot(m[0]-drag.pan[0],m[1]-drag.pan[1])>3)drag.moved=true;view.x=drag.x+m[0]-drag.pan[0];view.y=drag.y+m[1]-drag.pan[1];return paint();}
   if(drag&&!drag.moved&&Math.hypot(m[0]-drag.m[0],m[1]-drag.m[1])<4)return;
@@ -46393,7 +46441,7 @@ function shapeSketchMount(root,opts){
   if(inp||cmd)return;
   if(ev.code==='Space'){ev.preventDefault();space=true;return;}
   if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();sel={};closePop();tool='sel';return render();}
-  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();return delIds(selIds());}
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l&&!under.l.corner)return forget(under.l);return delIds(selIds());}
   if(ev.key==='Enter'){if(draw&&draw.kind==='spl')return endSpline(false);if(ev.target.tagName!=='BUTTON'){return act(lastTool);}return;}
   if(ev.key==='?'||(ev.code==='Slash'&&ev.shiftKey))return keysPane();
   if(ev.code==='KeyJ')return doJoin();if(ev.code==='KeyX')return helper(selIds());if(ev.code==='KeyH')return straight(selIds());if(ev.code==='KeyY')return;
@@ -46409,7 +46457,8 @@ function shapeSketchMount(root,opts){
  root.addEventListener('pointerdown',function(ev){middle=ev.button===1;},true);
  root.addEventListener('keydown',function(){middle=false;},true);
  root.addEventListener('paste',function(ev){if(middle)ev.preventDefault();},true);
- $('clr').addEventListener('click',function(){dimStop();push();S=SK.empty();ex20=false;tool='line';sel={};draw=null;closePop();fit();render();this.blur();});
+ ['in','mm'].forEach(function(u){$('u-'+u).addEventListener('click',function(){S.u=u==='mm'?'mm':undefined;if(!S.u)delete S.u;shapeSketchUnitsLast=u;closePop();render();this.blur();});});
+ $('clr').addEventListener('click',function(){dimStop();push();var u=S.u;S=SK.empty();if(u)S.u=u;ex20=false;tool='line';sel={};draw=null;closePop();fit();render();this.blur();});
  $('cancel').addEventListener('click',function(){opts.onCancel(JSON.stringify(S)!==first);});
  $('save').addEventListener('click',function(){var g=SK.graph(S),f=g.loop&&SK.facts(S);this.blur();
   if(!g.loop)return toast(g.branch?'Extra lines inside · Trim':'Not closed');
@@ -46448,6 +46497,8 @@ function shapeSketchMount(root,opts){
    линию… для телефона такая опция не нужна»): готовую фигуру и её чертёж видно.
    ===================================================================== */
 let shapeSketchWin=null;
+/* Единицы нового чертежа — как в прошлый раз (переключатель in | mm в углу окна). */
+let shapeSketchUnitsLast='in';
 function shapeSketchClose(){
   if(!shapeSketchWin)return;
   shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;document.body.classList.remove('sk-open');
@@ -46457,6 +46508,7 @@ function shapeSketchHere(){return !(typeof mobilePhone==='function'&&mobilePhone
 function shapeSketchOpen(){
   if(!sDraft||shapeSketchWin||!shapeSketchHere())return;
   var own=shapeIsSketch(sDraft),sketch=own?shapeNormalizeSource(sDraft.source).sketch:ShapeSketch.empty();
+  if(!own&&shapeSketchUnitsLast==='mm')sketch.u='mm';
   var root=document.createElement('div');root.className='sk';root.setAttribute('role','dialog');root.setAttribute('aria-label','2D sketch');
   /* Клавиши — чертежу: список Shape type под окном от буквы менял бы фигуру. */
   if(document.activeElement)document.activeElement.blur();
