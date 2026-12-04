@@ -89,9 +89,16 @@ function shapeSlopeBad(points,disp,straight){
 }
 /* Место точек на чертеже, дюймы; null — показывать крупнее нечего.
    Вершины одной почти отвесной стены сравниваются с её нижней точкой, почти
-   ровной — с её левой; отклонение растёт во всех одинаково (до ×20, но не
-   больше 7% фигуры), поэтому доли и направление ухода сохраняются. Уход,
-   который портит короткую соседнюю кромку, растёт меньше — только он. */
+   ровной — с её левой. Уход растёт так, чтобы его число встало между стеклом и
+   пунктиром: у отвесной стены зазор шире строки «1/16», у ровной — выше неё, и
+   не уже, чем у Smart-Shape (владелец, 04.12.2026: «скосы как будто уменьшил…
+   размеры скосов должны быть между солид и доттед линией»; ×20 давало 1/16″ на
+   80″ всего 10 точек). Больший уход и показан шире — доли и направление
+   сохраняются; потолок — 10% фигуры. Уход, который портит короткую соседнюю
+   кромку, растёт меньше — только он. */
+/* Чертёж листа — 660 точек по длинной стороне (shapeProductionDrawingFrame). Зазор у угла скоса, точки: у отвесной
+   стены вмещает «1/16» шириной, у ровной — высотой строки. */
+var SHAPE_SLOPE_LONG=660,SHAPE_SLOPE_GAP={v:40,h:26};
 function shapeSlopeDisplay(points,ids){
   var n=(points||[]).length;if(n<3||n>4096||!ids||ids.length!==n)return null;
   var straight=shapeSlopeStraight(points,ids),gx=points.map(function(p,i){return i;}),gy=gx.slice(),used=gx.map(function(){return false;}),held=[used.slice(),used.slice()];
@@ -114,8 +121,11 @@ function shapeSlopeDisplay(points,ids){
     var v=Math.abs(dev(i,axis));most[keys[i][axis]]=Math.max(most[keys[i][axis]]||0,v);max=Math.max(max,v);
   });});
   if(!shapeSlopeSeen(max))return null;
-  var top=Math.min(20,Math.max(b.maxX-b.minX,b.maxY-b.minY)*.07/max),live=0;
-  Object.keys(most).forEach(function(key){gain[key]=shapeSlopeSeen(most[key])?Math.max(1,top):1;if(gain[key]>1)live++;});
+  var size=Math.max(b.maxX-b.minX,b.maxY-b.minY),px=SHAPE_SLOPE_LONG/size,top=Math.min(20,size*.07/max),live=0;
+  Object.keys(most).forEach(function(key){
+    var v=most[key],room=key.charAt(0)==='0'?SHAPE_SLOPE_GAP.v:SHAPE_SLOPE_GAP.h;
+    gain[key]=shapeSlopeSeen(v)?Math.max(1,top,Math.min(room/(v*px)+8,size*.1/v)):1;if(gain[key]>1)live++;
+  });
   for(var tries=0;live&&tries<60;tries++){
     var shift=points.map(function(p,i){return [0,1].map(function(axis){return dev(i,axis)*(gain[keys[i][axis]]-1);});});
     if(used.some(function(u){return !u;}))shapeSlopeArcs(points,used,held,shift);
