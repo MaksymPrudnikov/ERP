@@ -158,6 +158,23 @@ module.exports=async function({page,eq,ok}){
   const q=repQuery({source:'edgework',date:{preset:'all'},dims:['person','op'],metrics:['inches'],sort:{by:'label',dir:'asc'}});
   return q.keys.flatMap(k=>q.keys2.filter(k2=>(q.cells.get(k+'\u0001'+k2)||[])[0]).map(k2=>k+' '+k2+' '+q.cells.get(k+'\u0001'+k2)[0]));
  }),['Andrei Flat Polish 304','Vasyl Lami Polish 152']);
+ /* Аудит Codex 04.12.2026: тест выше — один лайт. У пакета с разной кромкой лайтов строка Lami Polish и строка Flat Polish
+    шли всем плитам станции: плита лайта 2 получала 43.2″ Lami Polish, плита лайта 1 — 129.6″ чужой Flat Polish. */
+ eq('Пакет: лайт 1 — ламинат 6+6 с Lami Polish, лайт 2 — 6+6+6 с Flat Polish; POLISH засчитывает каждой плите только работу её маршрута',await t.p.evaluate(()=>{
+  oqReset();const c=oqCustomer({legalName:'Railpro Systems'}),who={id:'u1',name:'Andrei'},g=glassProductByCode('6CLEAR');
+  tab='sales';salesOrderNew('order');salesSetUnitType('double');
+  const lam=(m,i,n)=>{const pn=m.panes[i];pn.category='laminated';const sides=['outer','inner'];if(n>2){pn.laminated.m1=Object.assign({},pn.laminated.inner);sides.push('m1');}
+   sides.forEach(k=>Object.assign(pn.laminated[k],{glassProductId:g.id,thicknessMm:6,heatTreatmentId:'HT-FT'}));};
+  const m=soDraft.makeups[0];lam(m,0,2);lam(m,1,3);soDraft.makeups[0]=normalizeOrderMakeup(m,0);
+  const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:37*16,height16:71*16,qty:1});soDraft.lines=[l];const s=salesEnsureLineShape(l);
+  const ops=t=>{const o={};ShapeModule.compute(s).edges.forEach(e=>{o[e.id]=[shapeNormalizeOp({type:t})];});return o;};
+  s.lites={'0':{inset:{},edgeOps:ops('Lami Polish'),mirror:false},'1':{inset:{},edgeOps:ops('Flat Polish'),mirror:false}};
+  salesApplyCustomerDefaults(c.id);soDraft.customerPo='PO-QA';salesOrderSave();const A=soDraft.id;soDraft=null;soEdit=null;rbBatch([A]);
+  const ids=rbIds(A),order=(DB.station||[]).slice().sort((a,b)=>(+a.seq||0)-(+b.seq||0)).map(x=>x.code).filter(x=>x!=='IGU');
+  for(let k=0;k<4;k++)order.forEach(st=>ids.forEach(p=>{const ch=stationCheck(st,p);if(ch&&ch.kind==='ok')stationRecord(st,ch,who,{});}));
+  const sum={};repWorkFacts().filter(f=>f.station==='POLISH').forEach(f=>f.works.forEach(w=>{const k='lite '+String(f.lite)[0]+' '+w.op;sum[k]=Math.round(((sum[k]||0)+w.qty)*100)/100;}));
+  return Object.keys(sum).sort().map(k=>k+' '+sum[k]);
+ }),['lite 1 Lami Polish 216','lite 2 Flat Polish 648']);
 
  eq('Shipping handout: юнит — собранный стеклопакет, а не номер стекла в позиции (лайты одного пакета из разных юнитов позиции)',await t.p.evaluate(()=>{
   oqReset();const c=oqCustomer({legalName:'Northview Windows'}),op={id:'u1',name:'Andrei K.'},vlad={id:'u2',name:'Vlad'},ruslan={id:'u3',name:'Ruslan'};
