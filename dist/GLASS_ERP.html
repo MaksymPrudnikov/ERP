@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6QAtwgP7aJy+daT8PvxrnKl3Y2BKoB2hQV4tXTj1FHI=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sFGbxWzLcbk6knhS+H6MfAMOVFb37FeeU5OMSGDyLxU=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5051,7 +5051,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='480b3d08532a';
+var ERP_BUILD='37ffdbda34d6';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -45061,10 +45061,12 @@ removeShapeDxf=function(){
 /* ---------- Compact master/source ---------- */
 function shapeProdTypeOptions(){
   return shapePresetChoices(sDraft.type).map(function(p){return `<option value='${esc(p.id)}' ${!shapeIsDxfSource(sDraft)&&p.id===sDraft.type?'selected':''}>${esc(p.code+' · '+p.label)}</option>`;}).join('')+
-    `<option value='__SKETCH__' ${shapeIsSketch(sDraft)?'selected':''}>2D sketch</option><option value='__DXF__' ${shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft)?'selected':''}>DXF file</option>`;
+    /* На телефоне 2D sketch не чертят (владелец, 04.12.2026: «каждое касание сразу создавало линию… пальцем мало вероятно,
+       что удобно»): нового нет, готовый — только виден. */
+    (shapeSketchHere()||shapeIsSketch(sDraft)?`<option value='__SKETCH__' ${shapeIsSketch(sDraft)?'selected':''}>2D sketch</option>`:'')+`<option value='__DXF__' ${shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft)?'selected':''}>DXF file</option>`;
 }
 function shapeProdChooseType(value){
-  if(value==='__SKETCH__'){shapeSketchOpen();return;}
+  if(value==='__SKETCH__'){if(shapeSketchHere())shapeSketchOpen();else render();return;}
   if(value==='__DXF__'){
     if(shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft))return;
     var input=document.getElementById('shape_prod_dxf_pick');if(input)input.click();return;
@@ -46436,20 +46438,24 @@ function shapeSketchMount(root,opts){
    2D sketch в окне Shape: открыть чертёж, сохранить его в фигуру.
    IN : фигура в редакторе (sDraft), окно чертежа (view/shape-sketch-ui),
         контур и перенос кромок (shape/sketch-source)
-   OUT: shapeSketchOpen, shapeSketchClose, shapeSketchFileRow
+   OUT: shapeSketchOpen, shapeSketchClose, shapeSketchFileRow, shapeSketchHere
 
    Новый чертёж пустой (владелец, 03.12.2026: «зашёл строить новую фигуру, мне
    нужна пустота»). Save кладёт контур туда же, где
    лежит контур DXF, поэтому рез, бордер, цена, стикер и станок считаются
    теми же функциями; кромки и фурнитура остаются на своих линиях.
+   На телефоне не чертят (владелец, 04.12.2026: «каждое касание сразу создавало
+   линию… для телефона такая опция не нужна»): готовую фигуру и её чертёж видно.
    ===================================================================== */
 let shapeSketchWin=null;
 function shapeSketchClose(){
   if(!shapeSketchWin)return;
   shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;document.body.classList.remove('sk-open');
 }
+/* Чертят на ПК и планшете; на телефоне готовый чертёж только смотрят (mobilePhone). */
+function shapeSketchHere(){return !(typeof mobilePhone==='function'&&mobilePhone());}
 function shapeSketchOpen(){
-  if(!sDraft||shapeSketchWin)return;
+  if(!sDraft||shapeSketchWin||!shapeSketchHere())return;
   var own=shapeIsSketch(sDraft),sketch=own?shapeNormalizeSource(sDraft.source).sketch:ShapeSketch.empty();
   var root=document.createElement('div');root.className='sk';root.setAttribute('role','dialog');root.setAttribute('aria-label','2D sketch');
   /* Клавиши — чертежу: список Shape type под окном от буквы менял бы фигуру. */
@@ -46484,7 +46490,7 @@ function shapeSketchAngles(old,sketch,keys){
   if(Object.keys(layout).length||sDraft.drawingLayout)sDraft.drawingLayout=layout;
 }
 function shapeSketchFileRow(){
-  return `<div class='shape-prod-source-line'><span>2D</span><b class='shape-dxf-name'>${esc(SHAPE_SKETCH_NAME)}</b><span class='sp'></span><button type='button' ${onAct('click',shapeSketchOpen)}>Edit</button><button type='button' ${onAct('click',removeShapeDxf)}>Remove</button><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}></div>`;
+  return `<div class='shape-prod-source-line'><span>2D</span><b class='shape-dxf-name'>${esc(SHAPE_SKETCH_NAME)}</b><span class='sp'></span>${shapeSketchHere()?`<button type='button' ${onAct('click',shapeSketchOpen)}>Edit</button>`:''}<button type='button' ${onAct('click',removeShapeDxf)}>Remove</button><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}></div>`;
 }
 
 /* ==== src/erp/views/configurators.js ==== */
