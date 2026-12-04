@@ -17,7 +17,9 @@ module.exports=async function({eq}){
   {hand:vHand,map:vMap,guide:vGuide,readme:vReadme,whole:/\.$/.test(line.trim()),long:line.length>40},
   {hand:vHand,map:vHand,guide:vHand,readme:vHand,whole:true,long:true});
  /* Ссылки на файлы репозитория из живых документов не должны висеть. */
- const live=['README.md','КАРТА-ПРОЕКТА.md','docs/GLASS_ERP_HANDOFF.md','docs/ДЛЯ_ЧАТГПТ.md'];
+ /* Хендофф — оглавление и файлы разделов docs/handoff/ (владелец, 04.12.2026: «если нужно разбить — давай разобьём, но правильно»). */
+ const handDir=path.join(root,'docs/handoff'),handFiles=fs.readdirSync(handDir).filter(f=>f.endsWith('.md')).sort();
+ const live=['README.md','КАРТА-ПРОЕКТА.md','docs/GLASS_ERP_HANDOFF.md','docs/ДЛЯ_ЧАТГПТ.md'].concat(handFiles.map(f=>'docs/handoff/'+f));
  const dead=[];
  live.forEach(f=>{const s=read(f);
   (s.match(/`(docs\/[^`\s]+\.md|docs\/[a-z-]+\/)`/g)||[]).forEach(m=>{
@@ -26,15 +28,18 @@ module.exports=async function({eq}){
    if(!/[*<]/.test(p)&&!fs.existsSync(path.join(root,p)))dead.push(f+' → '+p);});});
  eq('документы: живые документы не ссылаются на удалённые файлы',dead,[]);
  /* Хендофф — «как устроено сейчас», журнал по датам — docs/journal/ (этап 7
-    плана «до 10», 12.11.2026). Хендофф читают первым: он короткий и на
-    каждый раздел из таблицы «Разделы» карты есть свой раздел. Вырос — значит
-    в него снова пишут историю; её место — журнал месяца. */
+    плана «до 10», 12.11.2026). С 04.12.2026 хендофф — оглавление
+    docs/GLASS_ERP_HANDOFF.md («Общее» и ссылки) и файл на каждый раздел
+    таблицы «Разделы» карты: docs/handoff/<раздел>.md с заголовком «# <Раздел>».
+    Раздел своей задачи читают целиком — каждый файл короткий. Вырос — значит
+    в него снова пишут историю (её место — журнал месяца) или код (шапки модулей). */
  {const rows=((map.split('## Разделы: как устроено сейчас')[1]||'').split('\n## ')[0].match(/^\| [^|\-][^|]*\|/gm)||[])
    .map(r=>r.slice(1,-1).trim()).filter(n=>n!=='Раздел');
-  const heads=(hand.match(/^## .+$/gm)||[]).map(h=>h.slice(3).trim());
-  eq('хендофф: раздел на каждую строку «Разделы» карты, не больше 100 КБ (история — в docs/journal/)',
-   {missing:rows.filter(n=>!heads.includes(n)),rows:rows.length>10,small:Buffer.byteLength(hand)<=100*1024},
-   {missing:[],rows:true,small:true});}
+  const heads=handFiles.map(f=>(read('docs/handoff/'+f).match(/^# (.+)$/m)||[])[1]);
+  const all=['docs/GLASS_ERP_HANDOFF.md'].concat(handFiles.map(f=>'docs/handoff/'+f));
+  eq('хендофф: файл docs/handoff/ на каждую строку «Разделы» карты, оглавление ссылается на каждый, каждый файл не больше 20 КБ (история — в docs/journal/)',
+   {missing:rows.filter(n=>!heads.includes(n)),extra:heads.filter(n=>!rows.includes(n)),rows:rows.length>10,unlinked:handFiles.filter(f=>!hand.includes('(handoff/'+f+')')),big:all.filter(f=>Buffer.byteLength(read(f))>20*1024)},
+   {missing:[],extra:[],rows:true,unlinked:[],big:[]});}
  /* Файл журнала в 469 КБ GitHub показывает сырым текстом, в 348 КБ — с разметкой
     (октябрь 2026 весил 817 КБ, 15.11.2026). Подходит к пределу — делить месяц по
     датам на части (docs/journal/README.md, «Размер файла»). */
