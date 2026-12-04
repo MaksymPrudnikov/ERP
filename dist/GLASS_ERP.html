@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Dhna/wkS9C9gFLEwzcGRAbypvDHw72auhrqo5TothfY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sTGwSRTcx3lOgSB+wIymAWNy4B0mBEkzWsV1OzL3khk=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5051,7 +5051,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='a7164c733269';
+var ERP_BUILD='a9291bd2f36a';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -17805,9 +17805,11 @@ function shapeSlopePads(points,ids,F,ctx){
     var off=Math.max(row,room,e.base-(F.px?0:8));
     rows[e.key]=Math.max(rows[e.key],off);if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],off-row);
   });
+  var rect=E.length===4&&E.every(function(e){return e.near&&!shapeSlopeLean(e.p,e.q);});
   var h=!full.L&&full.R?'R':'L',w=!full.B&&full.T?'T':'B',has={L:box.left,R:F.vw-box.right,T:box.top,B:F.vh-box.bottom},num={L:30,R:34,T:28,B:ctx.mm?28:12},pad={};
   ['L','R','T','B'].forEach(function(k){
-    var need=k===h||k===w?shapeOverallGap(F,sides,ctx.clean,rows,pushed,k,k===h?full.L||full.R:full.B||full.T)+num[k]:rows[k]+(ctx.mm?42:26);
+    /* У прямоугольника габарит — с четырёх сторон (shapeMetricLayerSvg): место нужно и сверху, и справа. */
+    var need=k===h||k===w||rect?shapeOverallGap(F,sides,ctx.clean,rows,pushed,k,k===h||k===w?(k===h?full.L||full.R:full.B||full.T):true)+num[k]:rows[k]+(ctx.mm?42:26);
     pad[k]=need>has[k]?Math.ceil(need-has[k])+(k==='T'?SHAPE_TITLE_ROOM:0):0;
   });
   /* Узкая высокая фигура: верхний размер ложился на шапку листа. */
@@ -19786,6 +19788,15 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
   var overallHeightX=heightRight?heightEdge+overallHeightGap:heightEdge-overallHeightGap;
   o+=shapeMetricOverallSvg(mo,kp+'overall:height','v',box.top,box.bottom,overallHeightX,[extreme(1,false),extreme(1,true)],
     fmt(metric.bbox.heightMm),echo(metric.bbox.heightMm),'height',hSide);
+  /* Прямоугольник — ширина и высота со всех четырёх сторон, как у дюймового листа Rectangle (владелец, 04.12.2026: «пусть
+     показывает ширину и высоту со всех 4 сторон»): в мм и у прямоугольника 2D sketch / DXF они стояли только снизу и слева.
+     Габарит, который убрали (hide) или заменили размером из 2D sketch, второй раз не ставится. */
+  if(n===4&&metric.segments.every(function(seg,i){return !!near[i]&&!shapeSlopeLean(seg.p1,seg.p2);})){
+    if(!shapeLayoutHidden(mo,kp+'overall:width'))o+=shapeMetricOverallSvg(mo,kp+'overall:width2','h',box.left,box.right,widthTop?box.bottom+shapeOverallGap(F,sides,cleanMetric,rows,pushed,'B',true):box.top-shapeOverallGap(F,sides,cleanMetric,rows,pushed,'T',true),
+      [extreme(0,false),extreme(0,true)],fmt(metric.bbox.widthMm),echo(metric.bbox.widthMm),'width',1);
+    if(!shapeLayoutHidden(mo,kp+'overall:height'))o+=shapeMetricOverallSvg(mo,kp+'overall:height2','v',box.top,box.bottom,heightRight?box.left-shapeOverallGap(F,sides,cleanMetric,rows,pushed,'L',true):box.right+shapeOverallGap(F,sides,cleanMetric,rows,pushed,'R',true),
+      [extreme(1,false),extreme(1,true)],fmt(metric.bbox.heightMm),echo(metric.bbox.heightMm),'height',heightRight?1:-1);
+  }
   /* На печатном листе своя шапка: периметр и толщина там уже есть, а сводка
      садилась поверх чертежа вторым набором тех же чисел. */
   if(opts.sheet)return o+'</g>';
