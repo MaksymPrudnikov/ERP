@@ -209,7 +209,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   it is drawn larger than it is, the dashed line is true level or plumb. This works for every shape: Custom, Smart-Shape,
   Raked, DXF, 2D sketch, the smaller lite of a unit. Straight sides and big slopes (Raked 48 × 72 / 36) stay to scale, as before.
 - The dashed plumb or level line is always **outside** the glass, in inches and in mm. The **out** (1/8, 1/4) is at the
-  end of the slope, at the corner, between the dashed line and the glass. Drag the number wherever it suits you.
+  end of the slope, at the corner, between the dashed line and the glass: the slope is drawn wide enough for the number to fit
+  there (no narrower than on Smart-Shape). Drag the number wherever it suits you.
 - The **size** of such a side is straight, from point to point: 32 7/16, the way a tape measures it.
 - **Mm:** the main size is straight too; the length **along the slope** is in brackets next to the edge: (1219.22) for a
   straight 1219.20. The same hundredths are not written twice. The number can be moved and removed (**hide**) like any other.

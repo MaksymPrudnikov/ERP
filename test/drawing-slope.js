@@ -27,8 +27,16 @@ module.exports=async function({page,eq}){
    outs:[...d.querySelectorAll('.shape-slope-out text')].map(x=>x.textContent),lines:d.querySelectorAll('.shape-slope-ref').length,
    angles:d.querySelectorAll('.shape-right-angle,.shape-angle-arc,.shape-metric-angle,.shape-angle-spot').length,scale:/to scale/i.test(d.textContent),
    size:[r.width,r.height],frame:[T.W,T.H],cut:[r.cutting.width,r.cutting.height,Math.round(r.area*1000)/1000,r.fingerprint]};
- }),{tilt:[1.25,5,2.5,0],nums:['1/16','1/4','1/8','27 1/8','32 7/16','41 7/16','43 3/4','5 1/16','85','85 3/16'].sort(),outs:['1/16','1/4','1/8'],lines:3,
+ }),{tilt:[3.86,7.16,4.36,0],nums:['1/16','1/4','1/8','27 1/8','32 7/16','41 7/16','43 3/4','5 1/16','85','85 3/16'].sort(),outs:['1/16','1/4','1/8'],lines:3,
   angles:0,scale:false,size:[32.4375,85.1875],frame:[32.4375,85.1875],cut:[32.4375,85.1875,2533.441,'shp-a2b23b43']});
+
+ /* Владелец, 04.12.2026: «скосы как будто уменьшил… размеры скосов должны быть между солид и доттед линией». */
+ eq('число ухода — между стеклом и пунктиром, у отвесной стены и у ровной; скос не уже, чем у Smart-Shape',await run(()=>{
+  const gap=(type,set)=>{slOpen(type,set);const T=shapeDrawnPreviewTransform(shapeDraftResult()),Q=T.P.map(p=>shapeAt(T,p));
+   return (T.outs||[]).map(o=>{const far=Q.reduce((m,q)=>Math.hypot(q[0]-o.corner[0],q[1]-o.corner[1])<Math.hypot(m[0]-o.corner[0],m[1]-o.corner[1])?q:m,Q[0]),c=[o.box.x+o.box.w/2,o.box.y+o.box.h/2];
+    return [o.text,fabPointInPoly(c,[o.a,o.corner,far]),Math.round(Math.hypot(far[0]-o.corner[0],far[1]-o.corner[1]))>=20];});};
+  return {door:gap('custom',slCustom(slDoor)),tall:gap('custom',slCustom([[0,0],[36,0],['36 1/16',80],[0,80]]))};
+ }),{door:[['1/16',true,true],['1/4',true,true],['1/8',true,true]],tall:[['1/16',true,true]]});
 
  eq('прямая фигура не меняется: рамка без отображения, уходов нет; большой наклон (Raked 72 / 36) и вырез — в масштабе; овал и круг — как были',await run(()=>{
   const at=(type,set)=>{slOpen(type,set);const T=shapeDrawnPreviewTransform(shapeDraftResult());return [!!T.at,(T.outs||[]).length];};
