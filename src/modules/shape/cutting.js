@@ -77,22 +77,21 @@ function shapeInsetTrim(P,D){
       one=turn>0?tp>=0&&tp<=prev.l&&tc>=0&&tc<=cur.l:same&&Math.hypot(hit[0]-P[i][0],hit[1]-P[i][1])<=Math.max(.25,D[i]*10);
     }else one=same;
     if(one){put(hit||cur.a,i);return;}
-    /* Иначе вокруг вершины — граница отступа каждой из двух кромок у её конца: дуга радиуса отступа (прежняя кромка —
-       от своей нормали к направлению новой, новая — от обратного направления прежней к своей нормали), обе чуть
-       дальше, чтобы пересечь соседа, а не коснуться. У острого вогнутого угла стекло обходит конец кромки, и дуга
-       кончается на её внешней нормали — дальше граница идёт линией отступа по другую сторону кромки. Углы — от
-       направления прежней кромки, по ходу обхода. */
-    var th=Math.atan2(turn,dot),ext=Math.min(.15,(Math.PI+th)/3),ap=Math.atan2(prev.u[1],prev.u[0]),c=P[i],R=Math.PI/2;
+    /* Иначе вокруг вершины — граница отступа каждой из двух кромок у её конца: полуокружность радиуса отступа вокруг
+       вершины (прежняя кромка — от своей нормали внутрь до нормали наружу, новая — наоборот). У вогнутого угла стекло
+       обходит конец кромки, и граница идёт дальше линией отступа по другую сторону кромки — до её середины, вторую
+       половину даёт другой конец. Углы — от направления прежней кромки, по ходу обхода. */
+    var th=Math.atan2(turn,dot),ap=Math.atan2(prev.u[1],prev.u[0]),c=P[i],R=Math.PI/2;
     var dir=function(t,r){var g=ap+orient*t;return [c[0]+r*Math.cos(g),c[1]+r*Math.sin(g)];};
     put(prev.b,j);
-    if(arc(c,D[j],ap+orient*R,R-Math.max(th-ext,-R),j)){
-      if(th-ext<-R){var q=dir(-R,D[j]);put([q[0]-prev.l*prev.u[0],q[1]-prev.l*prev.u[1]],j);}
+    if(arc(c,D[j],ap+orient*R,Math.PI,j)){
+      if(th<0){var q=dir(-R,D[j]);put([q[0]-prev.l/2*prev.u[0],q[1]-prev.l/2*prev.u[1]],j);}
       put(c,i);
     }
-    var s2=Math.min(Math.PI+ext,3*R+th);
-    if(D[i]>1e-9&&s2>R+th+1e-9){
-      if(Math.PI+ext>3*R+th){var w=dir(s2,D[i]);put([w[0]+cur.l*cur.u[0],w[1]+cur.l*cur.u[1]],i);}
-      put(dir(s2,D[i]),i);arc(c,D[i],ap+orient*s2,s2-R-th,i);
+    if(D[i]>1e-9){
+      var w=dir(3*R+th,D[i]);
+      if(th<0)put([w[0]+cur.l/2*cur.u[0],w[1]+cur.l/2*cur.u[1]],i);
+      put(w,i);arc(c,D[i],ap+orient*(3*R+th),Math.PI,i);
     }
     put(cur.a,i);
   });
@@ -110,13 +109,16 @@ function shapeInsetTrim(P,D){
     else if(inT)cuts[i].push([t,v<.5?j:(j+1)%m]);
     else if(inV)cuts[j].push([v,t<.5?i:(i+1)%m]);
   }
+  /* Одна точка — один узел: концы двух половин линии отступа и соседние точки сходятся. */
+  var at={},same=nodes.map(function(q,k){var key=Math.round(q[0]*1e8)+','+Math.round(q[1]*1e8);return key in at?at[key]:(at[key]=k);});
   var pieces=[];
   for(i=0;i<m;i++){
     var row=[[0,i]].concat(cuts[i].sort(function(p,q){return p[0]-q[0];}),[[1,(i+1)%m]]);
     for(j=0;j+1<row.length;j++){
       var p=nodes[row[j][1]],q=nodes[row[j+1][1]],len=Math.hypot(p[0]-q[0],p[1]-q[1]);
       /* Нулевой кусок — переход, а не кромка. */
-      pieces.push({a:row[j][1],b:row[j+1][1],src:raw[i].src,nil:len<1e-7,ok:len<1e-7||shapeInsetFits([(p[0]+q[0])/2,(p[1]+q[1])/2],P,D)});
+      var ea=same[row[j][1]],eb=same[row[j+1][1]];if(ea===eb)continue;
+      pieces.push({a:ea,b:eb,src:raw[i].src,nil:len<1e-7,ok:len<1e-7||shapeInsetFits([(p[0]+q[0])/2,(p[1]+q[1])/2],P,D)});
     }
   }
   var out={};pieces.forEach(function(e){if(e.ok)(out[e.a]=out[e.a]||[]).push(e);});

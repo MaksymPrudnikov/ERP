@@ -134,6 +134,10 @@ filled; **Glass · distinct** counts different glass types.
 | Shop now | a glass in the shop now | where it is, days waiting, overdue |
 | Customers | a customer | last order, new customers, sales |
 
+Edge work (Edgework) is credited to a glass whose route has that work at the station, and is split among such glasses of the
+unit. A unit «lite 1 — laminated 6+6 with Lami Polish, lite 2 — 6+6+6 with Flat Polish», 37 × 71: at POLISH the plies of
+lite 1 get all 216″ of Lami Polish, the plies of lite 2 — all 648″ of Flat Polish; no ply gets another lite's work (Dec 4, 2026).
+
 ### 5.1 Plan vs actual
 
 A row is a batch and a glass. It compares what the cut plan intended with what really happened in the shop.
