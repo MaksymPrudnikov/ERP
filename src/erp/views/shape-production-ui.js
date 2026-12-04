@@ -263,10 +263,12 @@ removeShapeDxf=function(){
 /* ---------- Compact master/source ---------- */
 function shapeProdTypeOptions(){
   return shapePresetChoices(sDraft.type).map(function(p){return `<option value='${esc(p.id)}' ${!shapeIsDxfSource(sDraft)&&p.id===sDraft.type?'selected':''}>${esc(p.code+' · '+p.label)}</option>`;}).join('')+
-    `<option value='__SKETCH__' ${shapeIsSketch(sDraft)?'selected':''}>2D sketch</option><option value='__DXF__' ${shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft)?'selected':''}>DXF file</option>`;
+    /* На телефоне 2D sketch не чертят (владелец, 04.12.2026: «каждое касание сразу создавало линию… пальцем мало вероятно,
+       что удобно»): нового нет, готовый — только виден. */
+    (shapeSketchHere()||shapeIsSketch(sDraft)?`<option value='__SKETCH__' ${shapeIsSketch(sDraft)?'selected':''}>2D sketch</option>`:'')+`<option value='__DXF__' ${shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft)?'selected':''}>DXF file</option>`;
 }
 function shapeProdChooseType(value){
-  if(value==='__SKETCH__'){shapeSketchOpen();return;}
+  if(value==='__SKETCH__'){if(shapeSketchHere())shapeSketchOpen();else render();return;}
   if(value==='__DXF__'){
     if(shapeIsDxfSource(sDraft)&&!shapeIsSketch(sDraft))return;
     var input=document.getElementById('shape_prod_dxf_pick');if(input)input.click();return;

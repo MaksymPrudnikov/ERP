@@ -246,6 +246,20 @@ module.exports=async function({page,eq}){
  eq('окно 2D sketch: без ошибок страницы',t.errs,[]);
  await t.c.close();
 
+ /* Владелец, 04.12.2026: «телефоном сделать 2D фигуру очень сложно — каждое касание сразу создавало линию… для телефона такая опция не нужна». */
+ const ph=await page(undefined,{width:390,height:844});
+ eq('телефон: 2D sketch нового нет и окно не открывается; готовая фигура и её чертёж видны, Edit нет',await ph.p.evaluate(()=>{
+  tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';render();
+  const opts=()=>[...document.querySelectorAll('select option')].map(o=>o.value).filter(v=>v==='__SKETCH__').length;
+  const r={offer:opts()};shapeSketchOpen();r.win=!!shapeSketchWin;shapeProdChooseType('__SKETCH__');r.win2=!!document.querySelector('.sk[role="dialog"]');
+  const s=ShapeSketch.empty(),P=[[0,0],[40,0],[40,30],[0,30]].map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);P.forEach((p,i)=>ShapeSketch.addSide(s,p,P[(i+1)%4]));
+  shapeSketchSave(s);render();
+  r.kept=shapeIsSketch(sDraft);r.shown=opts();r.edit=[...document.querySelectorAll('.shape-prod-source-line button')].map(b=>b.textContent.trim()).join(',');
+  r.drawing=!!shapeProdDxfDrawingSvg(false,true);return r;
+ }).catch(e=>e.message),{offer:0,win:false,win2:false,kept:true,shown:1,edit:'Remove',drawing:true});
+ eq('телефон: 2D sketch — без ошибок страницы',ph.errs,[]);
+ await ph.c.close();
+
  /* Радиус на выступающем углу у выреза (владелец, 03.12.2026: «согласен, нужно исправить»). */
  const z=await page(undefined,{width:1400,height:900});
  eq('радиус у выреза справа сверху, на любом выступающем углу: режущий габарит остаётся 48 × 60; внутренний угол — как был, нельзя',await z.p.evaluate(()=>{

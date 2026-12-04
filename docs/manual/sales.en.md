@@ -20,6 +20,8 @@ another makeup. On a computer the order does not change.
 - **Close and Save (Update)** — a bar above the bottom menu, always in one place; Documents, Copy, Recut, NCR stay in
   the header.
 - Fields on a phone use 16-point text: smaller makes the iPhone zoom in on a tap.
+- **2D sketch** is not drawn on a phone — a finger is too clumsy for it: Shape type does not offer it and a saved sketch
+  has no Edit. A saved sketch shape and its drawing are shown; draw on a computer or a tablet.
 
 ## Order header: Priority and Due date
 

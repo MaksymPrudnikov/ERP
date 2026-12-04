@@ -3,20 +3,24 @@
    2D sketch в окне Shape: открыть чертёж, сохранить его в фигуру.
    IN : фигура в редакторе (sDraft), окно чертежа (view/shape-sketch-ui),
         контур и перенос кромок (shape/sketch-source)
-   OUT: shapeSketchOpen, shapeSketchClose, shapeSketchFileRow
+   OUT: shapeSketchOpen, shapeSketchClose, shapeSketchFileRow, shapeSketchHere
 
    Новый чертёж пустой (владелец, 03.12.2026: «зашёл строить новую фигуру, мне
    нужна пустота»). Save кладёт контур туда же, где
    лежит контур DXF, поэтому рез, бордер, цена, стикер и станок считаются
    теми же функциями; кромки и фурнитура остаются на своих линиях.
+   На телефоне не чертят (владелец, 04.12.2026: «каждое касание сразу создавало
+   линию… для телефона такая опция не нужна»): готовую фигуру и её чертёж видно.
    ===================================================================== */
 let shapeSketchWin=null;
 function shapeSketchClose(){
   if(!shapeSketchWin)return;
   shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;document.body.classList.remove('sk-open');
 }
+/* Чертят на ПК и планшете; на телефоне готовый чертёж только смотрят (mobilePhone). */
+function shapeSketchHere(){return !(typeof mobilePhone==='function'&&mobilePhone());}
 function shapeSketchOpen(){
-  if(!sDraft||shapeSketchWin)return;
+  if(!sDraft||shapeSketchWin||!shapeSketchHere())return;
   var own=shapeIsSketch(sDraft),sketch=own?shapeNormalizeSource(sDraft.source).sketch:ShapeSketch.empty();
   var root=document.createElement('div');root.className='sk';root.setAttribute('role','dialog');root.setAttribute('aria-label','2D sketch');
   /* Клавиши — чертежу: список Shape type под окном от буквы менял бы фигуру. */
@@ -51,5 +55,5 @@ function shapeSketchAngles(old,sketch,keys){
   if(Object.keys(layout).length||sDraft.drawingLayout)sDraft.drawingLayout=layout;
 }
 function shapeSketchFileRow(){
-  return `<div class='shape-prod-source-line'><span>2D</span><b class='shape-dxf-name'>${esc(SHAPE_SKETCH_NAME)}</b><span class='sp'></span><button type='button' ${onAct('click',shapeSketchOpen)}>Edit</button><button type='button' ${onAct('click',removeShapeDxf)}>Remove</button><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}></div>`;
+  return `<div class='shape-prod-source-line'><span>2D</span><b class='shape-dxf-name'>${esc(SHAPE_SKETCH_NAME)}</b><span class='sp'></span>${shapeSketchHere()?`<button type='button' ${onAct('click',shapeSketchOpen)}>Edit</button>`:''}<button type='button' ${onAct('click',removeShapeDxf)}>Remove</button><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}></div>`;
 }
