@@ -1,7 +1,7 @@
 /* Окно 2D sketch (view/shape-sketch-ui): таблица сторон слева, холст справа,
    на всё окно поверх ERP. Все правила — внутри .sk. */
 .sk{position:fixed;inset:0;z-index:60;display:flex;gap:10px;padding:10px 16px;background:var(--bg);color:var(--text);font:13px/1.35 var(--font);overflow:hidden;--ok:var(--success);--bad:var(--danger);--warn:var(--warning);--warn-soft:var(--warning-soft);--lock:var(--violet);--on:var(--on-solid);--ax:var(--danger);--ay:var(--success)}
-.sk *{box-sizing:border-box}
+.sk *{box-sizing:border-box;transition:none!important}
 .sk .sk-pane{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0;min-height:0}
 .sk [data-sk="L"]{width:496px;flex:none;display:flex;flex-direction:column;gap:10px;padding:12px;overflow:auto}
 .sk [data-sk="R"]{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
@@ -41,7 +41,12 @@
 .sk .sep{width:1px;height:32px;background:var(--line);margin:0 3px}
 .sk .sw{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);margin-left:auto;padding:0 6px;cursor:pointer}
 .sk [data-sk="cv"]{flex:1;position:relative;overflow:hidden;min-height:0;touch-action:none}
-.sk [data-sk="svg"]{position:absolute;inset:0;width:100%;height:100%;display:block;font-family:var(--font);user-select:none;-webkit-user-select:none}
+.sk [data-sk="svg"],.sk [data-sk="ov"]{position:absolute;inset:0;width:100%;height:100%;display:block;font-family:var(--font);user-select:none;-webkit-user-select:none}
+/* Слой под курсором — отдельный: чертёж под ним не перерисовывается. Где мышь,
+   считает окно само, элементы её не ловят. */
+.sk [data-sk="ov"]{pointer-events:none;will-change:transform}
+.sk [data-sk="svg"] *{pointer-events:none}
+body.sk-open .shell{visibility:hidden}
 .sk .st{display:flex;gap:16px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--text-2);flex-wrap:wrap;min-height:37px}
 .sk .st .sw{margin:0}
 .sk [data-sk="st"]{gap:16px;flex:1}

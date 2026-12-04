@@ -110,8 +110,14 @@ var TAU=Math.PI*2;
   var out=[],lk=SK.lockedPts(s);s.P.forEach(function(p,i){if((i===0&&!fixed)||lk[p.id])return;if(fixed&&p.id===fixed)return;out.push([p,'x'],[p,'y']);});
   s.E.forEach(function(e){if(e.t==='arc'&&!e.lock)out.push([e,'h']);});return out;
  }
+ /* what a size stands on; the rest of the row is zero. A smooth spline end looks at its neighbour */
+ function holds(s,d){
+  var o={},all=false;[d.e,d.f].forEach(function(id){var e=id&&SK.side(s,id);if(!e)return;if(e.sa||e.sb)all=true;[e.id,e.a,e.b].concat(e.via||[]).forEach(function(i){o[i]=1;});});
+  if(d.p)o[d.p]=1;if(d.q)o[d.q]=1;return all?null:o;
+ }
  function jac(s,D,X){
-  return D.map(function(d){return X.map(function(v){
+  return D.map(function(d){var on=holds(s,d);return X.map(function(v){
+   if(on&&!on[v[0].id])return 0;
    var o=v[0][v[1]],h=1e-5;v[0][v[1]]=o+h;var a=residual(s,d,d.v);v[0][v[1]]=o-h;var b=residual(s,d,d.v);v[0][v[1]]=o;return (a-b)/(2*h);
   });});
  }
@@ -119,9 +125,9 @@ var TAU=Math.PI*2;
  /* Levenberg–Marquardt; minimum-norm step, so what is free moves the least */
  SK.lm=function(s,D,X,maxIt){
   var n=X.length;if(!n||!D.length)return Math.sqrt(norm2(D.map(function(d){return residual(s,d,d.v);})));
-  var lam=1e-6,f=D.map(function(d){return residual(s,d,d.v);}),c=norm2(f);
+  var J=null,lam=1e-6,f=D.map(function(d){return residual(s,d,d.v);}),c=norm2(f);
   for(var it=0;it<(maxIt||80)&&c>1e-22;it++){
-   var J=jac(s,D,X),m=D.length,A=[],i,j,k,r,q;
+   if(!J)J=jac(s,D,X);var m=D.length,A=[],i,j,k,r,q;
    /* (J Jt + lam I) y = -f ; dx = Jt y */
    for(r=0;r<m;r++){A.push([]);for(q=0;q<m;q++){var t=0;for(k=0;k<n;k++)t+=J[r][k]*J[q][k];A[r].push(t+(r===q?lam:0));}A[r].push(-f[r]);}
    for(i=0;i<m;i++){var mx=i;for(r=i+1;r<m;r++)if(Math.abs(A[r][i])>Math.abs(A[mx][i]))mx=r;var tmp=A[i];A[i]=A[mx];A[mx]=tmp;if(Math.abs(A[i][i])<1e-18)continue;
@@ -129,7 +135,7 @@ var TAU=Math.PI*2;
    var y=A.map(function(row,i){return Math.abs(row[i])<1e-18?0:row[m]/row[i];}),dx=X.map(function(_,k){var t=0;for(var r=0;r<m;r++)t+=J[r][k]*y[r];return t;});
    var sv=X.map(function(v){return v[0][v[1]];});X.forEach(function(v,k){v[0][v[1]]+=dx[k];});
    var f2=D.map(function(d){return residual(s,d,d.v);}),c2=norm2(f2);
-   if(c2<c){f=f2;c=c2;lam=Math.max(lam/8,1e-12);}else{X.forEach(function(v,k){v[0][v[1]]=sv[k];});lam*=10;if(lam>1e8)break;}
+   if(c2<c){f=f2;c=c2;J=null;lam=Math.max(lam/8,1e-12);}else{X.forEach(function(v,k){v[0][v[1]]=sv[k];});lam*=10;if(lam>1e8)break;}
   }
   return Math.sqrt(c);
  };
@@ -165,10 +171,13 @@ var TAU=Math.PI*2;
   if(!ex){var c=SK.conflict(s,d);if(c.length&&Math.abs(SK.measure(s,d)-v)>1e-6)return {conflict:c};if(c.length)return {same:true};
    ex=Object.assign({},d,{v:SK.measure(s,d)});if(!ex.id)ex.id='d'+(s.n++);s.D.push(ex);}
   if(ex.ax!=null&&d.ax)ex.ax=d.ax;
-  var grp=ex.g?s.D.filter(function(q){return q.g===ex.g;}):[ex],fr=grp.map(function(q){return q.v;}),sgn=grp.map(function(q){return q.v<0?-1:1;}),N=12,err=0;
+  var grp=ex.g?s.D.filter(function(q){return q.g===ex.g;}):[ex],fr=grp.map(function(q){return q.v;}),sgn=grp.map(function(q){return q.v<0?-1:1;}),err=0;
   if(d.k==='inc'){fr[0]=v-((v-SK.measure(s,ex)+540)%360+360)%360+180;}
-  function put(k){grp.forEach(function(q,j){var to=q===ex?v:sgn[j]*Math.abs(v);q.v=fr[j]+(to-fr[j])*k;});}
-  /* small steps keep the figure on the side it was drawn on */
+  var to=grp.map(function(q,j){return q===ex?v:sgn[j]*Math.abs(v);}),xs=s.P.map(function(p){return p.x;}),ys=s.P.map(function(p){return p.y;});
+  function put(k){grp.forEach(function(q,j){q.v=fr[j]+(to[j]-fr[j])*k;});}
+  /* small steps keep the figure on the side it was drawn on: each within 4 % of the figure or 5°, up to 12 */
+  var one=d.k==='ang'||d.k==='inc'?5:.04*Math.max(1,Math.max.apply(null,xs)-Math.min.apply(null,xs),Math.max.apply(null,ys)-Math.min.apply(null,ys)),
+   N=Math.max(1,Math.min(12,Math.ceil(Math.max.apply(null,to.map(function(t,j){return Math.abs(t-fr[j]);}))/one)));
   for(var i=1;i<=N;i++){put(i/N);err=SK.solve(s);}
   put(1);err=SK.solve(s);
   if(err>1e-6){restore(s,keep);return {fail:true};}
@@ -401,8 +410,23 @@ var TAU=Math.PI*2;
  };
  /* the side is read from its other end */
  SK.turn=function(s,id){var e=SK.side(s,id);if(!e||e.t==='spl')return;var a=e.a;e.a=e.b;e.b=a;if(e.t==='arc')e.h=-e.h;s.D.concat(s.R||[]).forEach(function(d){if(d.e!==id)return;if(d.v!=null&&/^(out|pl|pm|on|ov)$/.test(d.k))d.v=-d.v;if(d.k==='inc'&&d.v!=null)d.v=(d.v+180)%360;});};
+ /* all the sizes of the figure as one orthonormal basis: made once for the many questions about it */
+ SK.basis=function(s){
+  var X=vars(s),Q=[];
+  jac(s,s.D,X).forEach(function(r){
+   var l=norm2(r);if(l<1e-14)return;
+   for(var n=0;n<2;n++)Q.forEach(function(q){var t=0,k;for(k=0;k<r.length;k++)t+=r[k]*q[k];if(t)for(k=0;k<r.length;k++)r[k]-=t*q[k];});
+   var z=norm2(r);if(z<l*1e-12)return;z=Math.sqrt(z);Q.push(r.map(function(v){return v/z;}));
+  });
+  return {X:X,Q:Q};
+ };
  /* is a size still undecided (not set and not given by the others) */
- SK.open=function(s,d){if(SK.find(s,d))return false;if(SK.conflict(s,d).length)return false;var X=vars(s),r=jac(s,[Object.assign({},d,{v:SK.measure(s,d)})],X)[0];return r.reduce(function(q,v){return q+v*v;},0)>1e-10;};
+ SK.open=function(s,d,B){
+  if(SK.find(s,d))return false;
+  B=B||SK.basis(s);var r=jac(s,[Object.assign({},d,{v:SK.measure(s,d)})],B.X)[0],l=norm2(r),z=l;if(l<1e-10)return false;
+  B.Q.forEach(function(q){var t=0,k;for(k=0;k<r.length;k++)t+=r[k]*q[k];z-=t*t;});
+  return z/l>1e-7;
+ };
  SK.axis=function(s,e){var a=SK.pt(s,e.a),b=SK.pt(s,e.b);return Math.abs(b.x-a.x)>=Math.abs(b.y-a.y)?'h':'v';};
 return SK;
 })();

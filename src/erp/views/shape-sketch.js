@@ -5,20 +5,23 @@
         контур и перенос кромок (shape/sketch-source)
    OUT: shapeSketchOpen, shapeSketchClose, shapeSketchFileRow
 
-   Новый чертёж начинается с W × H фигуры. Save кладёт контур туда же, где
+   Новый чертёж пустой (владелец, 03.12.2026: «зашёл строить новую фигуру, мне
+   нужна пустота»). Save кладёт контур туда же, где
    лежит контур DXF, поэтому рез, бордер, цена, стикер и станок считаются
    теми же функциями; кромки и фурнитура остаются на своих линиях.
    ===================================================================== */
 let shapeSketchWin=null;
 function shapeSketchClose(){
   if(!shapeSketchWin)return;
-  shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;
+  shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;document.body.classList.remove('sk-open');
 }
 function shapeSketchOpen(){
   if(!sDraft||shapeSketchWin)return;
-  var own=shapeIsSketch(sDraft),sketch=own?shapeNormalizeSource(sDraft.source).sketch:shapeSketchRect(inch(sDraft.w),inch(sDraft.h));
+  var own=shapeIsSketch(sDraft),sketch=own?shapeNormalizeSource(sDraft.source).sketch:ShapeSketch.empty();
   var root=document.createElement('div');root.className='sk';root.setAttribute('role','dialog');root.setAttribute('aria-label','2D sketch');
-  document.body.appendChild(root);
+  /* Клавиши — чертежу: список Shape type под окном от буквы менял бы фигуру. */
+  if(document.activeElement)document.activeElement.blur();
+  document.body.appendChild(root);document.body.classList.add('sk-open');
   shapeSketchWin={root:root,app:shapeSketchMount(root,{sketch:sketch,title:'2D Sketch',
     onCancel:function(changed){if(changed&&!confirm('Discard the changes?'))return;shapeSketchClose();render();},
     onSave:shapeSketchSave})};

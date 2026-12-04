@@ -159,16 +159,20 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 ## 2D sketch — a shape from your own drawing
 
 - **Shape type → 2D sketch** opens a full-screen window: the table of sides on the left, the drawing on the right. A new sketch
-  starts from the W × H rectangle of the shape; **Clear** — from an empty sheet. **Save** — the outline becomes the shape of the
+  is empty with the **Line** tool on: a click on the canvas puts the first point. **Clear** — start again. **Save** — the outline becomes the shape of the
   line, **Cancel** — as it was (asks if something changed). Open it again with **Edit** in the «2D» row.
 - **Tools** (the letter is the key): **Line** L, **Arc** A, **Spline** S, **Rectangle** R, **Offset** O (a parallel line at a
   distance), **Parallel** P, **Trim** T (cut off a piece), **Extend** E (run to the next line), **Break** B (a kink), **Radius** F,
   **Chamfer** C, **Mirror** M, **Size** D (any size between points and lines), **Lock** K, **Undo / Redo** Ctrl Z / Ctrl Y,
   **Fit** Z. All keys — the **Keys** button or «?». Right click on a line, a point or a number — a menu. A notch is Rectangle (or
-  Offset) and Trim.
+  Offset) and Trim. **A line:** click the first point and the window opens at once — Length, Angle, Out; the mouse shows
+  the direction, type 56 1/8, Tab is the next field, Enter puts the line and the window opens at the new point. A second click (or
+  press, drag, release) holds the direction while you type; a click further without a number leaves the line rough (~). A
+  rectangle: Width, Tab, Height, Enter. The window stands at the point, off the line; the line follows the mouse smoothly, without a
+  number it is put on 1/16″. When all sides are deleted the tool is **Line** again and a click starts a new figure.
 - **The table of sides.** Length; **Out / slope** — «1/4 →» (the arrow — which way, top/bottom/left/right — at which end), plumb and
   level — straight; **⇄** — the other way; an angle «2.5°» works instead of an out. Angle — with the previous side. A black number is
-  set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. The small
+  set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. Enter and Tab go to the next cell. The small
   button next to the length: along the line or straight (horizontal, vertical).
 - **The size of a side with a small out is straight, point to point.** An angle is on the drawing only if you put it there.
 - Plumb and level are dashed lines outside the glass, the out is at the end of the slope, at the corner, as on the shop drawing. The
