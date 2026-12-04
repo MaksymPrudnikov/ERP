@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-USWkwE8PKkqVt0oWfTlzQ3Q3I1zzERsBAmJBOYfjWek=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-C+bN4I5iKB7Ln1El8rwVotu7qNm06hd39DN4ELcdyZA=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5051,7 +5051,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='45c9e7427e3a';
+var ERP_BUILD='23b0094f6b24';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -17524,9 +17524,16 @@ function shapeSlopeBad(points,disp,straight){
 }
 /* Место точек на чертеже, дюймы; null — показывать крупнее нечего.
    Вершины одной почти отвесной стены сравниваются с её нижней точкой, почти
-   ровной — с её левой; отклонение растёт во всех одинаково (до ×20, но не
-   больше 7% фигуры), поэтому доли и направление ухода сохраняются. Уход,
-   который портит короткую соседнюю кромку, растёт меньше — только он. */
+   ровной — с её левой. Уход растёт так, чтобы его число встало между стеклом и
+   пунктиром: у отвесной стены зазор шире строки «1/16», у ровной — выше неё, и
+   не уже, чем у Smart-Shape (владелец, 04.12.2026: «скосы как будто уменьшил…
+   размеры скосов должны быть между солид и доттед линией»; ×20 давало 1/16″ на
+   80″ всего 10 точек). Больший уход и показан шире — доли и направление
+   сохраняются; потолок — 10% фигуры. Уход, который портит короткую соседнюю
+   кромку, растёт меньше — только он. */
+/* Чертёж листа — 660 точек по длинной стороне (shapeProductionDrawingFrame). Зазор у угла скоса, точки: у отвесной
+   стены вмещает «1/16» шириной, у ровной — высотой строки. */
+var SHAPE_SLOPE_LONG=660,SHAPE_SLOPE_GAP={v:40,h:26};
 function shapeSlopeDisplay(points,ids){
   var n=(points||[]).length;if(n<3||n>4096||!ids||ids.length!==n)return null;
   var straight=shapeSlopeStraight(points,ids),gx=points.map(function(p,i){return i;}),gy=gx.slice(),used=gx.map(function(){return false;}),held=[used.slice(),used.slice()];
@@ -17549,8 +17556,11 @@ function shapeSlopeDisplay(points,ids){
     var v=Math.abs(dev(i,axis));most[keys[i][axis]]=Math.max(most[keys[i][axis]]||0,v);max=Math.max(max,v);
   });});
   if(!shapeSlopeSeen(max))return null;
-  var top=Math.min(20,Math.max(b.maxX-b.minX,b.maxY-b.minY)*.07/max),live=0;
-  Object.keys(most).forEach(function(key){gain[key]=shapeSlopeSeen(most[key])?Math.max(1,top):1;if(gain[key]>1)live++;});
+  var size=Math.max(b.maxX-b.minX,b.maxY-b.minY),px=SHAPE_SLOPE_LONG/size,top=Math.min(20,size*.07/max),live=0;
+  Object.keys(most).forEach(function(key){
+    var v=most[key],room=key.charAt(0)==='0'?SHAPE_SLOPE_GAP.v:SHAPE_SLOPE_GAP.h;
+    gain[key]=shapeSlopeSeen(v)?Math.max(1,top,Math.min(room/(v*px)+8,size*.1/v)):1;if(gain[key]>1)live++;
+  });
   for(var tries=0;live&&tries<60;tries++){
     var shift=points.map(function(p,i){return [0,1].map(function(axis){return dev(i,axis)*(gain[keys[i][axis]]-1);});});
     if(used.some(function(u){return !u;}))shapeSlopeArcs(points,used,held,shift);
@@ -20187,7 +20197,7 @@ function shapeProductionDrawingFrame(result,opts){
   var pb=fabEdgeBounds(framePoints),pw=Math.max(.001,pb.maxX-pb.minX),ph=Math.max(.001,pb.maxY-pb.minY),ar=pw/ph;
   /* Экран и печать используют один кадр. Печатный лист масштабирует готовый
      SVG целиком, поэтому ручная расстановка не сжимается повторно. */
-  var LONG=660,SHORT=260;
+  var LONG=SHAPE_SLOPE_LONG,SHORT=260;
   var aw=ar>=1?LONG:Math.max(SHORT,LONG*ar),ah=ar>=1?Math.max(SHORT,LONG/ar):LONG;
   var F=shapeDrawingFrame(framePoints,{vw:Math.round(aw+pL+pR),vh:Math.round(ah+pT+pB),pL:pL,pR:pR,pT:pT,pB:pB});
   if(disp){
