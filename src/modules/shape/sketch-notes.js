@@ -52,6 +52,12 @@ function shapeSketchNotes(sketch){
     else if(d.k==='run'&&e&&!e.c)add(d.ax==='v'?'dy':'dx',e.a,e.b,true);
     else if(d.k==='len'&&e&&e.t==='line'&&!e.c)add('dist',e.a,e.b,true);
   });
+  /* Косая прямая сторона — размером от края до края, как в окне чертежа (владелец, 04.12.2026: «22 13/16 нет отображения от
+     края до края»). Сторона со скруглённым или срезанным углом — числом, как была: её кромка короче точек чертежа. */
+  loop.forEach(function(o){
+    if(o.e.t!=='line'||(sketch.V||{})[o.from]||(sketch.V||{})[o.to])return;
+    if(!shapeNearAxisOf(at(o.from),at(o.to),Math.max(W,H)))add('dist',o.from,o.to,true);
+  });
   return out;
 }
 /* Углы, включённые на чертеже: пары кромок «seg2~seg3» для раскладки листа. */
@@ -111,7 +117,8 @@ function shapeSketchNotePlan(notes,F,mm){
       lines.forEach(function(l){if(l.dim&&Math.abs(l.p[c]-l.q[c])<.5)levels.push(l.p[c]);});
       levels.forEach(function(pos){
         var put=function(x,y){return h?[x,y]:[y,x];},p=put(a[k],pos),q=put(b[k],pos),reach=Math.abs(pos-a[c])+Math.abs(pos-b[c]);
-        var base=(reach-Math.abs(a[c]-b[c]))*.12+(block(p,q)+block(a,p)+block(b,q))*30+along(p,q)*60+cross(p,q)*6+(pos>lo&&pos<hi?6:0)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?8:0)+(Math.abs(pos-a[c])>3?cross(a,put(a[k],pos+(a[c]>pos?4:-4)))*2:0);
+        /* Через стекло, поперёк его кромок, размер не идёт, если есть место снаружи (владелец, 04.12.2026: 49 3/8 лёг поперёк фигуры). */
+        var base=(reach-Math.abs(a[c]-b[c]))*.12+(block(p,q)+block(a,p)+block(b,q))*30+along(p,q)*60+cross(p,q)*40+(pos>lo&&pos<hi?6:0)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?30:0)+(Math.abs(pos-a[c])>3?cross(a,put(a[k],pos+(a[c]>pos?4:-4)))*2:0);
         var slide=[0],d;for(d=8;d<=Math.max(0,(span-w)/2);d+=8)slide.push(d,-d);
         if(span<w+14)slide=[0,(span+w)/2+12,-(span+w)/2-12];
         slide.forEach(function(d,di){[-1,1].forEach(function(s,si){

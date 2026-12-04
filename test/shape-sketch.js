@@ -278,6 +278,21 @@ module.exports=async function({page,eq}){
   await run(()=>{document.querySelector("[data-sk='u-in']").click();shapeSketchClose();});return r;
  })(),{st:true,rect:[1000,762.5],leg:300,on:true,saved:['39 3/8','30',1181.877],next:true});
 
+ /* Владелец, 04.12.2026: «выбрал размер 21 1/2 и хотел удалить, нажав Delete, — не получилось»; «22 13/16 нет отображения от
+    края до края»; «скос 5/8 выглядит меньше 1/8». */
+ eq('Delete убирает размер: под мышью и в окошке правки; косая сторона на листе — размером от края до края; уход 5/8 на стене 15 3/8 виден шире 1/8',await (async()=>{
+  await run(()=>{shapeSketchClose();const s=SKEX.slant(),P=s.P.map(q=>q.id);s.R=[{k:'dx',p:P[0],q:P[2]},{k:'dy',p:P[0],q:P[3]}];skOpen();shapeSketchWin.app.set(s);});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),labs=()=>run(()=>{const h=document.querySelector('[data-sk="cv"]').clientHeight,w=document.querySelector('[data-sk="cv"]').clientWidth;return shapeSketchWin.app.labels().filter(l=>l.d&&(l.d.k==='dx'||l.d.k==='dy')).map(l=>[l.d.k,l.x,l.y,l.x>20&&l.x<w-20&&l.y>20&&l.y<h-20]).sort((a,b)=>b[3]-a[3]);});
+  let L=await labs();await p.mouse.move(b.x+L[0][1],b.y+L[0][2],{steps:3});await p.waitForTimeout(60);await p.keyboard.press('Delete');await p.waitForTimeout(90);
+  const r={hover:(await labs()).map(x=>x[0]).join()};await p.keyboard.press('v');await p.keyboard.press('z');await p.waitForTimeout(90);L=await labs();
+  await p.mouse.move(b.x+L[0][1],b.y+L[0][2],{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);
+  r.pop=await run(()=>!!document.querySelector('[data-sk="q-edit"]'));await p.keyboard.press('Delete');await p.waitForTimeout(90);r.after=(await labs()).length;r.R=await run(()=>(shapeSketchWin.app.sketch().R||[]).length);
+  await run(()=>shapeSketchClose());
+  r.sheet=await run(()=>{skOpen(SKEX.slant());const d=skSvg(shapeProdDxfDrawingSvg(false,true));return [...d.querySelectorAll('.shape-sketch-note text,.shape-sketch-note')].length>0&&shapeSketchNotes(shapeNormalizeSource(sDraft.source).sketch).filter(n=>n.k==='dist'&&/^edge:/.test(n.hide||'')).length;});
+  r.outs=await run(()=>{const P=[[0,0],[50,0.125],[49.375,15.5],[28.5,24.625]],d=shapeSlopeDisplay(P,['seg1','seg2','seg3','seg4']);return [Math.round((P[1][0]-P[2][0])*100)/100<Math.round((d[1][0]-d[2][0])*100)/100,(d[1][0]-d[2][0])>(d[1][1]-d[0][1])];});
+  return r;
+ })(),{hover:'dx',pop:true,after:0,R:0,sheet:2,outs:[true,true]});
+
  eq('окно 2D sketch: без ошибок страницы',t.errs,[]);
  await t.c.close();
 

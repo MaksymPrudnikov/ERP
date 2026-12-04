@@ -768,15 +768,18 @@ function shapeSketchMount(root,opts){
   es.forEach(function(e,i){if(e)add({k:'out',e:e.id,ax:i%2?'v':'h'},0);});SK.solve(S);
   var W=es[0]||es[2],H=es[1]||es[3];if(!isNaN(w)&&W){add({k:'len',e:W.id},Math.abs(w));unit({k:'len',e:W.id},rw);}if(!isNaN(h)&&H){add({k:'len',e:H.id},Math.abs(h));unit({k:'len',e:H.id},rh);}draw=null;closePop();tool='sel';fit();render();}
  /* ---- edit a size on the drawing ---- */
+ /* Убрать размер: справочный — совсем, поставленный — становится вычисленным; угол — с чертежа. */
+ function forget(l){var key=l.ang?l.c.key:l.d;if(l.ang&&!l.c.drv)setAng([l.c.w],false);else if(!l.ang&&isRef(l.d))hideRef(l.d);else{if(l.ang){S.A=S.A||{};delete S.A[l.c.w];}drop(key);}}
  function editLabel(l){
   var t,fn;
   if(l.corner){return cornerPop(l.corner);}
   if(l.ang){t=l.c.v.toFixed(2);fn=function(v){return setCorner(l.c,Math.abs(v));};}
   else{var d=l.d,m=SK.measure(S,d);if(d.k==='ang'){t=m.toFixed(2);fn=function(v){return apply(d,Math.abs(v));};}else if(d.k==='inc'){t=incOf(side(d.e)).toFixed(2);fn=function(v){if(v<0||v>90)return toast('0 – 90°');apply(d,incTo(side(d.e),v));};}else{if((d.k==='len'||d.k==='run'||d.k==='rise'||d.k==='rad'||d.k==='out')&&side(d.e).lock)return toast('Locked');t=numT(d);fn=function(v,raw){if(d.k==='out'){var base=SK.measure(S,d);if(v>=0&&base<0)v=-v;else if(raw[0]==='-')v=base<0?Math.abs(v):-Math.abs(v);}if(d.k!=='out')v=(m<0?-1:1)*Math.abs(v);return apply(d,v,raw);};}}
   var oo=!l.ang&&l.d.k==='out',sg=oo?(SK.measure(S,l.d)<0?-1:1):1,gl=function(){return l.d.ax==='h'?(sg>0?'↑':'↓'):(sg>0?'→':'←');};if(oo)fn=function(v,raw){return apply(l.d,sg*Math.abs(v),raw);};
-  var key=l.ang?l.c.key:l.d,sg0=sg,fin=function(raw,away){if(raw===t&&sg===sg0){closePop();return true;}if(raw===''){closePop();if(l.ang&&!l.c.drv)setAng([l.c.w],false);else if(!l.ang&&isRef(l.d))hideRef(l.d);else{if(l.ang){S.A=S.A||{};delete S.A[l.c.w];}drop(key);}return true;}var v=l.ang?SK.parse(raw):l.d.k==='inc'?parseInc(raw):parseU(raw);if(isNaN(v)||(!oo&&!(l.d&&(l.d.k==='dx'||l.d.k==='dy'||l.d.k==='inc'))&&Math.abs(v)<1/64)){if(away){closePop();toast('Not a size');}else{complain(i,'Not a size');i.select();}return false;}closePop();fn(v,raw);return true;};
+  var key=l.ang?l.c.key:l.d,sg0=sg,fin=function(raw,away){if(raw===t&&sg===sg0){closePop();return true;}if(raw===''){closePop();forget(l);return true;}var v=l.ang?SK.parse(raw):l.d.k==='inc'?parseInc(raw):parseU(raw);if(isNaN(v)||(!oo&&!(l.d&&(l.d.k==='dx'||l.d.k==='dy'||l.d.k==='inc'))&&Math.abs(v)<1/64)){if(away){closePop();toast('Not a size');}else{complain(i,'Not a size');i.select();}return false;}closePop();fn(v,raw);return true;};
   closePop();var el=document.createElement('div');el.className='pop';el.style.width=oo?'150px':'130px';el.style.left=Math.max(4,l.x-65)+'px';el.style.top=Math.max(4,l.y-20)+'px';el.innerHTML='<div class="r" style="margin:0"><input data-sk="q-edit" value="'+esc(t)+'" autocomplete="off" style="width:100%">'+(oo?'<button class="ar" data-sk="q-flip" type="button">'+gl()+'</button>':'')+'</div>';$('cv').appendChild(el);pop=el;keepIn(el);el._away=function(){fin(i.value.trim(),true);};var i=$('q-edit');if(oo){$('q-flip').addEventListener('click',function(){sg=-sg;this.textContent=gl();i.focus();});i.addEventListener('keydown',function(ev){var k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[ev.key],vv=ev.key==='ArrowUp'||ev.key==='ArrowDown';if(!k||(l.d.ax==='h')!==vv)return;ev.preventDefault();sg=k;$('q-flip').textContent=gl();});}setTimeout(function(){i.focus();i.select();},0);
-  i.addEventListener('keydown',function(ev){if((ev.metaKey||ev.ctrlKey)&&ev.code==='KeyZ'&&i.value===t){ev.preventDefault();ev.stopPropagation();closePop();return undo();}ev.stopPropagation();if(ev.key==='Tab')ev.preventDefault();if(ev.key==='Escape'){closePop();return;}if(ev.key!=='Enter')return;var raw=i.value.trim();fin(raw);});
+  /* Delete при выделенном числе — размер уходит (владелец, 04.12.2026: «хотел удалить, нажав Delete, — не получилось»). */
+  i.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&(i.value===''||i.selectionStart===0&&i.selectionEnd===i.value.length)){ev.preventDefault();ev.stopPropagation();return fin('');}if((ev.metaKey||ev.ctrlKey)&&ev.code==='KeyZ'&&i.value===t){ev.preventDefault();ev.stopPropagation();closePop();return undo();}ev.stopPropagation();if(ev.key==='Tab')ev.preventDefault();if(ev.key==='Escape'){closePop();return;}if(ev.key!=='Enter')return;var raw=i.value.trim();fin(raw);});
  }
  function cornerPop(pid){
   var L=SK.loop(S),k=L?L.findIndex(function(o){return o.from===pid;}):-1,es=SK.at(S,pid).filter(function(e){return !e.c;}),ok=k>=0?L[k].e.t==='line'&&L[(k-1+L.length)%L.length].e.t==='line':es.length===2&&es[0].t==='line'&&es[1].t==='line';
@@ -957,7 +960,7 @@ function shapeSketchMount(root,opts){
   if(inp||cmd)return;
   if(ev.code==='Space'){ev.preventDefault();space=true;return;}
   if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();sel={};closePop();tool='sel';return render();}
-  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();return delIds(selIds());}
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l&&!under.l.corner)return forget(under.l);return delIds(selIds());}
   if(ev.key==='Enter'){if(draw&&draw.kind==='spl')return endSpline(false);if(ev.target.tagName!=='BUTTON'){return act(lastTool);}return;}
   if(ev.key==='?'||(ev.code==='Slash'&&ev.shiftKey))return keysPane();
   if(ev.code==='KeyJ')return doJoin();if(ev.code==='KeyX')return helper(selIds());if(ev.code==='KeyH')return straight(selIds());if(ev.code==='KeyY')return;

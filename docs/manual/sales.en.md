@@ -197,7 +197,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Cutting** is there to check the border: which sides and how much. A semicircle (a line and an arc) and a closed spline are shapes too.
 - **Sizes and angles put on the sketch are on the shop drawing too**: a diagonal, a height between points, an angle. There they can be
   dragged and hidden (**hide**). An angle removed in the sketch leaves the sheet. A size put with the Size tool stays on the sheet even when
-  it equals the overall size or a side: the sheet then hides its own equal number.
+  it equals the overall size or a side: the sheet then hides its own equal number. A slanted side is an edge-to-edge dimension on the
+  sheet, as in the window. **Delete** on a size (under the mouse or in its edit box) removes it.
 - A hinge or clamp on a slanted segment has **Measure**: along the edge, ↔ or ↕ (an arc — along).
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
   deleted line takes its marks away, and the system says how many.
