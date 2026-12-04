@@ -1,6 +1,6 @@
 # ERP для производства стекла — хендофф-документ
 
-Версия 5.364 · 4 декабря 2026 — чертёж цеха: скос не меньше Smart-Shape, уход между стеклом и пунктиром.
+Версия 5.365 · 4 декабря 2026 — ламинат: бордер по плите, лами-полировка за каждую панель.
 
 ## Как читать
 
@@ -158,6 +158,8 @@
   за ними — вопрос при Save (`salesMiterWarnings`). Две прежние работы сводит `serviceRateMiterMerge`.
 - **Ламинат** 2–4 стекла (26.11): m1/m2, `m1Films`/`m2Films` (`salesLamSides`). Плиты на 1/4″ больше, CNC сразу в
   чистовой (29.09); «LAM 12.76 (6CLEAR + 0.76 EVA-CL + 6CLEAR)» (08.11). Финиши — две группы, в группе одна (29.09).
+  Бордер, припуск и толщина в форме — по плите (`salesBorderMm`, `salesApplyLineGlassThicknessToShape`); Lami Polish и CNC Lami
+  Polish — один проход, ставка за дюйм × панели, ключ `EDGE:lamiPolish:flatx3` (`salesEdgeOpThicknessTargets`, 04.12).
 - **Вес** всегда: неизвестное — «Partial» у нас, «≈» на бумаге; ничего — «—» (06.11). Stock item в заказе — строка
   Measurements «Weight» (kg / lb) за штуку, без неё — «… weight not included» (01.12). Строка Total под Order Lines.
 - **Количества работ — в строке при Save** (`line.measure`, 27.10): Save всегда считает по фигуре, отпечаток
