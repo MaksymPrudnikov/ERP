@@ -11,7 +11,69 @@
    контур уводит shapeInsetVariable — она нужна ступенчатому пакету, где второе
    стекло меньше первого на заданный отступ. */
 function shapeOffsetVariable(points,distances){return shapeOffsetSigned(points,(distances||[]).map(function(d){return Math.max(0,+d||0);}),true);}
-function shapeInsetVariable(points,distances){return shapeOffsetSigned(points,(distances||[]).map(function(d){return -Math.max(0,+d||0);}));}
+/* Отступ внутрь: каждая точка не ближе своего отступа к кромке и внутри детали. Пока углы простые, хватает
+   пересечения соседних линий. У острого стыка с дугой её короткие отрезки уходят под соседа: контур выходил
+   неверным молча или отказывал (проверка 192 фигур, 04.12.2026) — тогда он собирается из годных кусков.
+   from[k] — какой кромке исходного контура принадлежит кромка k. */
+function shapeInsetVariable(points,distances){
+  var D=(distances||[]).map(function(d){return Math.max(0,+d||0);}),r=shapeOffsetSigned(points,D.map(function(d){return -d;}));
+  if(r.valid&&!D.some(function(d){return d>0;})||r.valid&&r.points.every(function(q,i){var z=r.points[(i+1)%r.points.length];return shapeInsetFits(q,points,D)&&shapeInsetFits([(q[0]+z[0])/2,(q[1]+z[1])/2],points,D);})){
+    r.from=r.points.map(function(_,k){return k;});return r;
+  }
+  return points&&points.length>=3&&points.every(function(p,i){var q=points[(i+1)%points.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>=1e-9;})?shapeInsetTrim(points,D):r;
+}
+function shapeInsetFits(q,P,D){
+  var edge=false;
+  for(var k=0;k<P.length;k++){var d=fabPointSegDistance(q,P[k],P[(k+1)%P.length]);if(d<D[k]-1e-6)return false;if(d<1e-6)edge=true;}
+  return edge||fabPointInPoly(q,P);
+}
+function shapeInsetTrim(P,D){
+  var n=P.length,orient=fabSignedArea(P)<0?-1:1,L=P.map(function(a,i){
+    var b=P[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],x=-u[1]*orient*D[i],y=u[0]*orient*D[i];
+    return {u:u,l:l,a:[a[0]+x,a[1]+y],b:[b[0]+x,b[1]+y]};
+  });
+  /* Сдвинутые отрезки по порядку; где соседние не встретились — перемычка, её отсеет расстояние. */
+  var raw=[],put=function(p,src){raw.push({p:p,src:src});};
+  L.forEach(function(cur,i){
+    var prev=L[(i-1+n)%n],turn=(prev.u[0]*cur.u[1]-prev.u[1]*cur.u[0])*orient,hit=Math.abs(turn)<1e-9?null:fabLineIntersection(prev.a,prev.b,cur.a,cur.b),one=false;
+    if(hit){
+      var along=function(s){return (hit[0]-s.a[0])*s.u[0]+(hit[1]-s.a[1])*s.u[1];},tp=along(prev),tc=along(cur);
+      one=turn>0?tp>=0&&tp<=prev.l&&tc>=0&&tc<=cur.l:Math.hypot(hit[0]-P[i][0],hit[1]-P[i][1])<=Math.max(.25,Math.max(D[(i-1+n)%n],D[i])*10);
+    }else one=Math.abs(D[(i-1+n)%n]-D[i])<1e-9;
+    if(one)put(hit||cur.a,i);else{put(prev.b,i);put(cur.a,i);}
+  });
+  var m=raw.length,cuts=raw.map(function(){return [];}),nodes=raw.map(function(r){return r.p;}),i,j;
+  for(i=0;i<m;i++)for(j=i+2;j<m;j++){
+    if(!i&&j===m-1)continue;
+    var a=raw[i].p,b=raw[(i+1)%m].p,c=raw[j].p,d=raw[(j+1)%m].p,r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],x=r[0]*s[1]-r[1]*s[0];
+    if(Math.abs(x)<1e-14)continue;
+    var t=((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/x,v=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/x;
+    if(t<=0||t>=1||v<=0||v>=1)continue;
+    nodes.push([a[0]+r[0]*t,a[1]+r[1]*t]);cuts[i].push([t,nodes.length-1]);cuts[j].push([v,nodes.length-1]);
+  }
+  var pieces=[];
+  for(i=0;i<m;i++){
+    var row=[[0,i]].concat(cuts[i].sort(function(p,q){return p[0]-q[0];}),[[1,(i+1)%m]]);
+    for(j=0;j+1<row.length;j++){
+      var p=nodes[row[j][1]],q=nodes[row[j+1][1]],len=Math.hypot(p[0]-q[0],p[1]-q[1]);
+      /* Нулевой кусок — переход, а не кромка. */
+      pieces.push({a:row[j][1],b:row[j+1][1],src:raw[i].src,nil:len<1e-7,ok:len<1e-7||shapeInsetFits([(p[0]+q[0])/2,(p[1]+q[1])/2],P,D)});
+    }
+  }
+  var out={};pieces.forEach(function(e){if(e.ok)(out[e.a]=out[e.a]||[]).push(e);});
+  var loops=[];
+  pieces.forEach(function(start){
+    if(!start.ok||start.nil||start.used)return;
+    var path=[],e=start;
+    while(e&&!e.used&&path.length<=pieces.length){e.used=true;path.push(e);if(e.b===start.a)break;e=(out[e.b]||[]).filter(function(f){return !f.used;})[0];}
+    if(!e||e.b!==start.a)return;
+    var edges=path.filter(function(f){return !f.nil;}),pts=edges.map(function(f){return nodes[f.a];});
+    if(pts.length>=3&&fabSignedArea(pts)*orient>1e-6&&!fabPolySelfIntersects(pts))loops.push({points:pts,from:edges.map(function(f){return f.src;})});
+  });
+  if(!loops.length)return {valid:false,error:'the inset is larger than the glass.'};
+  if(loops.length>1)return {valid:false,error:'the inset splits the glass.'};
+  return {valid:true,points:loops[0].points,from:loops[0].from};
+}
 /* Петли отступа наружу. Дуга DXF разложена на сотни коротких отрезков; на
    вогнутом стыке «ус» продлевает соседей дальше их длины, и отрезок
    выворачивается назад — контур реза делает петлю. Так же выворачивается

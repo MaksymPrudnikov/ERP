@@ -19,7 +19,7 @@ function shapeSketchNum(v){var n=+v;return isFinite(n)?n:0;}
 function shapeSketchId(v){return /^[a-z]\d{1,6}$/.test(String(v))?String(v):'';}
 /* Чертёж из базы или файла: только известные поля, битые ссылки уходят. */
 function shapeNormalizeSketch(raw){
-  raw=shapePlainObject(raw);if(!Array.isArray(raw.P)||!Array.isArray(raw.E)||raw.P.length<3||raw.P.length>1000||raw.E.length>1000)return null;
+  raw=shapePlainObject(raw);if(!Array.isArray(raw.P)||!Array.isArray(raw.E)||raw.P.length<2||raw.P.length>1000||raw.E.length>1000)return null;
   var out=JSON.parse(JSON.stringify({P:raw.P,E:raw.E,D:Array.isArray(raw.D)?raw.D:[],V:shapePlainObject(raw.V),n:Math.max(1,Math.floor(shapeSketchNum(raw.n)))}));
   if(Array.isArray(raw.R))out.R=JSON.parse(JSON.stringify(raw.R));
   if(raw.L&&typeof raw.L==='object')out.L=JSON.parse(JSON.stringify(raw.L));
@@ -36,7 +36,8 @@ function shapeNormalizeSketch(raw){
   if(out.R)out.R=out.R.filter(known);
   Object.keys(out.V).forEach(function(k){if(!pts[k])delete out.V[k];});
   Object.keys(out.A||{}).forEach(function(k){if(!pts[k])delete out.A[k];else out.A[k]=out.A[k]?1:0;});
-  return out.P.length>=3&&out.E.length>=2?out:null;
+  /* Полукруг — две точки и две стороны, замкнутый сплайн — одна сторона. */
+  return out.P.length>=2&&out.E.length>=1?out:null;
 }
 
 /* Точки куска стороны: дуга — по стрелке прогиба раскладки DXF, сплайн —
@@ -71,7 +72,12 @@ function shapeSketchEdges(s){
 function shapeSketchPreview(s){
   var edges=shapeSketchEdges(s);if(!edges)return {ok:false,error:'The outline is not closed.'};
   var points=[],segments=[],keys=[];
-  edges.forEach(function(e){segments.push({at:points.length,kind:e.kind});keys.push(e.key);for(var j=0;j<e.pts.length-1;j++)points.push(e.pts[j]);});
+  edges.forEach(function(e){
+    segments.push({at:points.length,kind:e.kind});keys.push(e.key);
+    /* Экстремум дуги, попавший на её конец, второй раз не ставится: кромка нулевой длины рез не проходит. */
+    var last=e.pts[e.pts.length-1],far=function(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])>1e-5;};
+    for(var j=0;j<e.pts.length-1;j++)if(!j||far(e.pts[j],points[points.length-1])&&far(e.pts[j],last))points.push(e.pts[j]);
+  });
   if(points.length>SHAPE_DXF_PREVIEW_MAX_POINTS)return {ok:false,error:'The outline has too many points.'};
   var b=fabEdgeBounds(points);
   points=points.map(function(p){return [shapeDxfCoord(p[0]-b.minX),shapeDxfCoord(p[1]-b.minY)];});
