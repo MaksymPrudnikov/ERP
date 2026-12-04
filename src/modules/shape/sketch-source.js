@@ -24,6 +24,7 @@ function shapeNormalizeSketch(raw){
   if(Array.isArray(raw.R))out.R=JSON.parse(JSON.stringify(raw.R));
   if(raw.L&&typeof raw.L==='object')out.L=JSON.parse(JSON.stringify(raw.L));
   if(raw.X===1)out.X=1;
+  if(raw.u==='mm')out.u='mm';
   var angles=shapePlainObject(raw.A);if(Object.keys(angles).length)out.A=JSON.parse(JSON.stringify(angles));
   var pts={},sides={};
   out.P=out.P.filter(function(p){if(!p||!shapeSketchId(p.id)||!isFinite(+p.x)||!isFinite(+p.y)||pts[p.id])return false;return pts[p.id]=true;});

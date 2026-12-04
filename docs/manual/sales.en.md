@@ -166,7 +166,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 ## 2D sketch — a shape from your own drawing
 
 - **Shape type → 2D sketch** opens a full-screen window: the table of sides on the left, the drawing on the right. A new sketch
-  is empty with the **Line** tool on: a click on the canvas puts the first point. **Clear** — start again. **Save** — the outline becomes the shape of the
+  is empty with the **Line** tool on: a click on the canvas puts the first point. **in | mm** in the corner sets the window units, as in
+  Paste Excel: in mm you type and see mm (to a tenth), the shape is kept exact, the order line is in inches; angles are always degrees.
+  **Clear** — start again. **Save** — the outline becomes the shape of the
   line, **Cancel** — as it was (asks if something changed). Open it again with **Edit** in the «2D» row.
 - **Tools** (the letter is the key): **Line** L, **Arc** A, **Spline** S, **Rectangle** R, **Offset** O (a parallel line at a
   distance), **Parallel** P, **Trim** T (cut off a piece), **Extend** E (run to the next line), **Break** B (a kink), **Radius** F,
@@ -194,7 +196,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   corner is its length and legs `9 7/16 (8 × 5)`; holes of one row each have their own line from the edge; a clamp on a notch edge is measured at the notch.
 - **Cutting** is there to check the border: which sides and how much. A semicircle (a line and an arc) and a closed spline are shapes too.
 - **Sizes and angles put on the sketch are on the shop drawing too**: a diagonal, a height between points, an angle. There they can be
-  dragged and hidden (**hide**). An angle removed in the sketch leaves the sheet.
+  dragged and hidden (**hide**). An angle removed in the sketch leaves the sheet. A size put with the Size tool stays on the sheet even when
+  it equals the overall size or a side: the sheet then hides its own equal number.
+- A hinge or clamp on a slanted segment has **Measure**: along the edge, ↔ or ↕ (an arc — along).
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
   deleted line takes its marks away, and the system says how many.
 - Switching another shape type to 2D sketch clears its processing, holes and hardware (it asks first).

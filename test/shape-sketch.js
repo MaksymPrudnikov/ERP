@@ -243,6 +243,41 @@ module.exports=async function({page,eq}){
   await run(()=>shapeSketchClose());return r;
  })(),[[56.99,24.72],[3,0],[56.99,24.72],[3,0]]);
 
+ /* Владелец, 04.12.2026 (проверка на Windows): «добавил размер, который меня интересует, — хочу, чтобы он остался»;
+    «делали разные направления петель и клем по горизонтали и вертикали, а для сегментов такое не работает»;
+    «мм — как с фишкой Excel, переключатель в углу: в итоге даст инчи, но чертёж строится в мм». */
+ eq('размер Size, равный габариту или стороне, остаётся на листе, а число листа прячется; размер стороны из таблицы — как был',await run(()=>{
+  const s=SKEX.rect(),P=s.P.map(q=>q.id);s.R=[{k:'dy',p:P[1],q:P[2]},{k:'dx',p:P[3],q:P[2]}];skOpen(s);
+  const notes=shapeSketchNotes(shapeNormalizeSource(sDraft.source).sketch).map(n=>n.k+' '+(n.hide||''));
+  const d=skSvg(shapeProdDxfDrawingSvg(false,true)),txt=[...d.querySelectorAll('text')].map(x=>x.textContent.trim());
+  const plain=SKEX.rect();skOpen(plain);const none=shapeSketchNotes(shapeNormalizeSource(sDraft.source).sketch).length;
+  return {notes,lines:d.querySelectorAll('.shape-sketch-note').length,w:txt.filter(x=>x==='48').length,h:txt.filter(x=>x==='60').length,none};
+ }),{notes:['dy overall:height','dx overall:width'],lines:2,w:1,h:1,none:0});
+
+ eq('петля на косом сегменте 2D sketch: Measure — вдоль, ↔ или ↕; число в карточке и на листе — по выбору, хранится вдоль кромки',await run(()=>{
+  skOpen(SKEX.slant());const ed=ShapeModule.dxfEdges(sDraft).find(e=>e.type==='line'&&Math.abs(e.p2[0]-e.p1[0])>1&&Math.abs(e.p2[1]-e.p1[1])>1);
+  sDraft.manufacturingItems=[skMark({type:'hinge',edgeId:ed.id,distance:10})];const id=sDraft.manufacturingItems[0].id;sManufacturingSelected=id;sManufacturingOpen=true;sView='production';render();
+  const card=()=>{const d=skSvg(shapeMarksBodyHTML()),c=d.querySelector('.shape-mi-card.expanded')||d.querySelector('.shape-mi-card');return {measure:[...c.querySelectorAll('select')].some(x=>[...x.options].some(o=>o.textContent==='Vertical ↕')),sum:c.querySelector('small').textContent.replace(/\s+/g,' ').trim()};};
+  const r={along:card()};shapeSetDimBy(id,'v');r.v=card();
+  const k=Math.abs(ed.p2[1]-ed.p1[1])/ed.length;shapeSetManufacturingDistance(id,'8');r.stored=Math.round(sDraft.manufacturingItems[0].distance*k*16)/16;
+  r.sheet=[...skSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('text')].some(x=>x.textContent.trim()==='8');return r;
+ }),{along:{measure:true,sum:'drawing onlyseg2 · 10″ to center from segment start'},v:{measure:true,sum:'drawing onlyseg2 · 9 1/2″ ↕ to center from segment start'},stored:8,sheet:true});
+
+ eq('единицы in | mm в углу окна: в мм вводят 1000 и 762.5 — фигура точно 1000 × 762.5 мм, строка в дюймах; углы — градусы; новый чертёж помнит мм',await (async()=>{
+  await run(()=>{shapeSketchClose();skOpen();});const b=await (await p.$("[data-sk='cv']")).boundingBox(),hit=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);};
+  const u=await (await p.$("[data-sk='u-mm']")).boundingBox();await hit(u.x+u.width/2,u.y+u.height/2);
+  await p.keyboard.press('r');await hit(b.x+200,b.y+600);await p.mouse.move(b.x+600,b.y+300,{steps:4});await p.keyboard.type('1000');await p.keyboard.press('Tab');await p.keyboard.type('762.5');await p.keyboard.press('Enter');await p.waitForTimeout(90);await p.keyboard.press('Escape');
+  await p.keyboard.press('l');await hit(b.x+800,b.y+600);await p.mouse.move(b.x+1000,b.y+600,{steps:4});await p.keyboard.type('500');await p.keyboard.press('Enter');await p.waitForTimeout(90);
+  const q=await run(()=>{const a=shapeSketchWin.app,P=a.sketch().P;return a.at(P[P.length-1].id);});await p.mouse.move(b.x+q[0]+60,b.y+q[1]-120,{steps:4});await p.keyboard.type('300');await p.keyboard.press('Tab');await p.keyboard.type('90');await p.keyboard.press('Enter');await p.waitForTimeout(90);await p.keyboard.press('Escape');
+  const r=await run(()=>{const s=shapeSketchWin.app.sketch(),P=s.P;return {st:document.querySelector("[data-sk='st']").textContent.includes('1000 mm × 762.5 mm'),rect:[P[1].x-P[0].x,P[2].y-P[1].y].map(v=>Math.round(v*25.4*100)/100),
+   leg:Math.round(Math.hypot(P[6].x-P[5].x,P[6].y-P[5].y)*25.4*100)/100,on:document.querySelector("[data-sk='u-mm']").classList.contains('on')};});
+  await run(()=>{const s=shapeSketchWin.app.sketch();s.P=s.P.slice(0,4);s.E=s.E.slice(0,4);s.D=s.D.filter(d=>!d.e||s.E.some(e=>e.id===d.e));shapeSketchWin.app.set(s);});
+  await run(()=>document.querySelector("[data-sk='save']").click());
+  r.saved=await run(()=>[sDraft.w,sDraft.h,skNum(shapeDxfProductionResult(sDraft).area)]);
+  await run(()=>{skOpen();});r.next=await run(()=>document.querySelector("[data-sk='u-mm']").classList.contains('on'));
+  await run(()=>{document.querySelector("[data-sk='u-in']").click();shapeSketchClose();});return r;
+ })(),{st:true,rect:[1000,762.5],leg:300,on:true,saved:['39 3/8','30',1181.877],next:true});
+
  eq('окно 2D sketch: без ошибок страницы',t.errs,[]);
  await t.c.close();
 
