@@ -262,6 +262,7 @@ removeShapeDxf=function(){
 
 /* ---------- Compact master/source ---------- */
 function shapeProdTypeOptions(){
+  if(shapeSketchHere())shapeSketchWarmSoon();
   return shapePresetChoices(sDraft.type).map(function(p){return `<option value='${esc(p.id)}' ${!shapeIsDxfSource(sDraft)&&p.id===sDraft.type?'selected':''}>${esc(p.code+' · '+p.label)}</option>`;}).join('')+
     /* На телефоне 2D sketch не чертят (владелец, 04.12.2026: «каждое касание сразу создавало линию… пальцем мало вероятно,
        что удобно»): нового нет, готовый — только виден. */

@@ -60,6 +60,14 @@ function shapeSketchSync(to,from){
  }
  while(a){next=a.nextSibling;to.removeChild(a);a=next;}
 }
+/* Значки окна (⟋ ↕ ↔ ⇄ → ← ↑ ↓) рисует системный шрифт: первый раз браузер ищет его 0,1 с на слабом ПК, и это стояло
+   сразу после открытия окна (аудит 04.12.2026). Ищем заранее, пока окно Shape ждёт выбора, — раз за жизнь страницы. */
+var shapeSketchGlyphsReady=false,shapeSketchPopSize={};
+function shapeSketchWarmGlyphs(){
+ if(shapeSketchGlyphsReady||!document.body)return;shapeSketchGlyphsReady=true;
+ var w=document.createElement('span');w.textContent='⟋↕↔⇄→←↑↓';w.style.cssText='position:fixed;visibility:hidden;font:13px/1.35 var(--font)';document.body.appendChild(w);w.offsetWidth;w.remove();
+}
+function shapeSketchWarmSoon(){if(!shapeSketchGlyphsReady)(window.requestIdleCallback||function(f){setTimeout(f,300);})(shapeSketchWarmGlyphs);}
 function shapeSketchMount(root,opts){
  root.innerHTML=shapeSketchFrame(opts.title||'2D Sketch');
  var SK=ShapeSketch,$=function(i){return root.querySelector('[data-sk="'+i+'"]');},S=SK.clone(opts.sketch),hist=[],fut=[],tool='line',sel={},view={s:6,x:140,y:480},ex20=false,draw=null,hover=null,pop=null,labels=[],dimPick=[],drag=null,mouse=null,box=null,space=false,dimSegs=[],G=null,vis={},disp={},DS=null,lastTool='line',moved=false;
@@ -112,10 +120,14 @@ function shapeSketchMount(root,opts){
     мм»): в мм вводят и видят мм, до десятой; фигура хранит дюймы точно, без шага 1/16. Углы — всегда градусы. */
  function mmOn(){return S.u==='mm';}
  function plainNum(t){return /^[-+]?\s*\d*[.,]?\d+\.?$/.test(String(t==null?'':t).trim());}
- function parseU(t){return SK.parse(mmOn()&&plainNum(t)?String(t).trim()+'mm':t);}
+ /* the window's own marks around a number — arrow of an out, brackets of a calculated size, ~ — do not make it inches
+    (audit 04.12.2026: «5 →» and «(900)» in mm were read as 5″ and 900″) */
+ function bare(t){return String(t==null?'':t).replace(/[()~→←↑↓]/g,'').trim();}
+ function parseU(t){var b=bare(t);return SK.parse(mmOn()&&plainNum(b)?b+'mm':t);}
  function mmText(v){var x=Math.round(v*254)/10;return String(x===0?0:x);}
  function fracU(v){return mmOn()?mmText(v):SK.frac(v);}
- function numU(v,set,u){return mmOn()&&!(set&&u==='mm')?mmText(v):SK.num(v,set,u);}
+ /* every number of the window is in the units chosen, a set one too (owner, 04.12.2026: «да, всё в выбранных»); mm to a tenth */
+ function numU(v,set){return mmOn()?mmText(v):SK.num(v,set);}
  function unitMark(){return mmOn()?' mm':'″';}
  function nice(v){return smooth?v:mmOn()?Math.round(v*25.4)/25.4:Math.round(v*16)/16;}
  var cvSize=null;
@@ -131,7 +143,7 @@ function shapeSketchMount(root,opts){
  var KC={},KB=null;
  function kindOf(d){var x=dkey(d);if(KC[x]==null)KC[x]=dimOf(d)?'':SK.open(S,d,KB=KB||SK.basis(S))?'opn':'ref';return KC[x];}
  function wrapT(t,k){return k==='opn'?'~'+t:k?'('+t+')':t;}
- function numT(d){if(d.k==='ang')return SK.measure(S,d).toFixed(2)+'°';var x=dimOf(d),v=Math.abs(SK.measure(S,d));return numU(v,!!x,x&&x.u);}
+ function numT(d){if(d.k==='ang')return SK.measure(S,d).toFixed(2)+'°';var x=dimOf(d),v=Math.abs(SK.measure(S,d));return numU(v,!!x);}
  function endOf(e,ax){var a=pt(e.a),b=pt(e.b);return ax==='h'?(b.x>=a.x?'right':'left'):(b.y>=a.y?'top':'bottom');}
  /* slope in degrees, from level */
  function incOf(e){var t=SK.measure(S,{k:'inc',e:e.id})%180;return t>90?180-t:t;}
@@ -206,14 +218,13 @@ function shapeSketchMount(root,opts){
  function noFit(){var lk=S.E.some(function(e){return e.lock;});return lk?'Does not fit: a locked side holds it':'Does not close with the other sizes';}
  /* a size may not flatten the figure */
  function flat(){var f=SK.facts(S);return (f&&f.area<.0015)||S.E.some(function(e){if(e.a===e.b)return false;var a=pt(e.a),b=pt(e.b);return Math.hypot(a.x-b.x,a.y-b.y)<1/64;});}
- function unit(d,raw){var x=dimOf(d);if(x&&raw!=null){if(/mm\s*$/i.test(raw)||mmOn()&&plainNum(raw))x.u='mm';else delete x.u;}}
- function apply(d,v,raw){
+ function apply(d,v){
   var was=flat(),had=!!SK.loop(S);if(d.k==='out'&&Math.abs(v)>=SK.measure(S,{k:'len',e:d.e})-1e-6&&dimOf({k:'len',e:d.e})){toast('Out is longer than the side');return false;}
   push();var r=SK.set(S,d,v);
   if(r.ok&&!was&&(flat()||(had&&!SK.loop(S)))){back();toast('Does not fit');render();return false;}
-  if(r.ok){unit(d,raw);S.R=(S.R||[]).filter(function(q){return !SK.same(q,d);});fitIf();render();return true;}
+  if(r.ok){S.R=(S.R||[]).filter(function(q){return !SK.same(q,d);});fitIf();render();return true;}
   if(r.fail||r.same){back();if(r.fail)toast(noFit());render();return !!r.same;}
-  var tries=0,step=function(c){removeDim(c);var q=SK.set(S,d,v);if(q.conflict&&tries++<6)return ask('Still fixed by other sizes.',q.conflict,step,cancel);if(!q.ok||(!was&&flat())){back();toast(noFit());}else unit(d,raw);fitIf();render();},cancel=function(){back();render();};
+  var tries=0,step=function(c){removeDim(c);var q=SK.set(S,d,v);if(q.conflict&&tries++<6)return ask('Still fixed by other sizes.',q.conflict,step,cancel);if(!q.ok||(!was&&flat())){back();toast(noFit());}fitIf();render();},cancel=function(){back();render();};
   ask('Already fixed by other sizes.',r.conflict,step,cancel,['run','dist','dx','dy','pl','ov'].indexOf(d.k)>=0&&!isRef(d)?{t:fracU(Math.abs(SK.measure(S,d))),go:function(){showRef(d);}}:null);return false;
  }
  /* several constraints in a row (join, touch), each may ask */
@@ -309,9 +320,9 @@ function shapeSketchMount(root,opts){
    if(dr)v=dr*Math.abs(v);else if(tt[0]==='+')v=Math.abs(v);else if(tt[0]==='-')v=-Math.abs(v);else if(q.v<-1e-9)v=-v;
    if(en&&en!==endOf(o.e,q.ax)){push();SK.turn(S,o.e.id);hist.pop();}
    if(dimOf({k:'inc',e:o.e.id}))removeDim({k:'inc',e:o.e.id});
-   return apply({k:'out',e:o.e.id,ax:q.ax},v,t);}
+   return apply({k:'out',e:o.e.id,ax:q.ax},v);}
   var v2=(k==='ang'?SK.parse:parseU)(t.replace(/^[~(]*\s*(rise|r)?\s*/i,''));if(isNaN(v2)||v2<1/64)return complain(inp,'Not a size');
-  if(k==='ang')return setCorner(c,v2);return apply(key,v2,t);
+  if(k==='ang')return setCorner(c,v2);return apply(key,v2);
  }
  $('tbl').addEventListener('focusin',function(ev){var i=ev.target.closest('input');if(!i)return;editing=true;i._was=i.value;only(rows()[+i.dataset.i].e.id);root.querySelectorAll('[data-sk="tbl"] tr').forEach(function(r){r.classList.toggle('sel',!!sel[r.dataset.e]);});i.select();paint();selbar();});
  $('tbl').addEventListener('keydown',function(ev){var i=ev.target.closest('input');if(!i)return;if(ev.key==='Escape'){i.value=i._was;i.blur();return;}
@@ -339,7 +350,7 @@ function shapeSketchMount(root,opts){
  function selbar(){
   var ids=selIds().filter(function(i){return side(i)||pt(i);}),b=$('sb');if(!ids.length||draw||tool!=='sel'){b.hidden=true;return;}
   var es=ids.filter(side),ps=ids.filter(pt),h='',btn=function(k,t,c){return '<button data-k="'+k+'" class="'+(c||'')+'">'+t+'</button>';};
-  if(ps.length===1&&!es.length&&S.P[0].id!==ps[0]){['dx','dy'].forEach(function(k){var d={k:k,p:S.P[0].id,q:ps[0]},x=dimOf(d),kk=kindOf(d),vv=SK.measure(S,d),t=(vv<0?'-':'')+numU(Math.abs(vv),!!x,x&&x.u);h+='<span class="mut">'+(k==='dx'?'X':'Y')+'</span><input data-sk="sb-'+k+'" data-d="'+k+'" class="'+kk+'" value="'+wrapT(t,kk)+'" autocomplete="off">';});}
+  if(ps.length===1&&!es.length&&S.P[0].id!==ps[0]){['dx','dy'].forEach(function(k){var d={k:k,p:S.P[0].id,q:ps[0]},x=dimOf(d),kk=kindOf(d),vv=SK.measure(S,d),t=(vv<0?'-':'')+numU(Math.abs(vv),!!x);h+='<span class="mut">'+(k==='dx'?'X':'Y')+'</span><input data-sk="sb-'+k+'" data-d="'+k+'" class="'+kk+'" value="'+wrapT(t,kk)+'" autocomplete="off">';});}
   else h+='<span class="mut">'+ids.length+' selected</span>';
   if((ps.length===2&&!es.length)||(ps.length===1&&es.length===1)||(es.length===2&&!ps.length))h+=btn('join','Join');
   if(es.length===2&&!ps.length&&es.every(function(i){return side(i).t==='line';}))h+=btn('par',parOf(es[0],es[1])?'Parallel ✓':'Parallel');
@@ -349,7 +360,7 @@ function shapeSketchMount(root,opts){
  }
  function doJoin(){var ids=selIds(),es=ids.filter(side),ps=ids.filter(pt);if(ps.length===2&&!es.length){push();sel={};joinPts(ps[0],ps[1]);}else if(ps.length===1&&es.length===1){push();sel={};touchPt(ps[0],es[0]);}else if(es.length===2&&!ps.length){joinSides(es[0],es[1]);}else toast('Select two lines or two points');}
  $('sb').addEventListener('click',function(ev){var b=ev.target.closest('[data-k]');if(!b)return;var k=b.dataset.k,ids=selIds();if(k==='del')delIds(ids);else if(k==='lock')lock(ids);else if(k==='helper')helper(ids);else if(k==='join')doJoin();else if(k==='par'){if(parOf(ids[0],ids[1]))unPar(ids[0],ids[1]);else doPar(ids[0],ids[1]);}else if(k==='smooth'){push();SK.at(S,ids[0]).forEach(function(e){if(e.t==='spl'){var f=e.a===ids[0]?'sa':'sb';if(e[f])delete e[f];else e[f]=true;}});SK.solve(S);render();}});
- $('sb').addEventListener('keydown',function(ev){ev.stopPropagation();var i=ev.target.closest('input');if(!i)return;if(ev.key==='Escape'){sel={};render();}if(ev.key!=='Enter'&&ev.key!=='Tab')return;ev.preventDefault();var p=selIds()[0],d={k:i.dataset.d,p:S.P[0].id,q:p},t=i.value.trim(),nid=i.dataset.sk==='sb-dx'?'sb-dy':'sb-dx';if(t==='')drop(d);else if(t!==i.defaultValue){var v=parseU(t);if(isNaN(v))return complain(i,'Not a size');apply(d,v,t);}selbar();if(!pop&&$(nid)){$(nid).focus();$(nid).select();}});
+ $('sb').addEventListener('keydown',function(ev){ev.stopPropagation();var i=ev.target.closest('input');if(!i)return;if(ev.key==='Escape'){sel={};render();}if(ev.key!=='Enter'&&ev.key!=='Tab')return;ev.preventDefault();var p=selIds()[0],d={k:i.dataset.d,p:S.P[0].id,q:p},t=i.value.trim(),nid=i.dataset.sk==='sb-dx'?'sb-dy':'sb-dx';if(t==='')drop(d);else if(t!==i.defaultValue){var v=parseU(t);if(isNaN(v))return complain(i,'Not a size');apply(d,v);}selbar();if(!pop&&$(nid)){$(nid).focus();$(nid).select();}});
  $('sb').addEventListener('focusout',function(){setTimeout(selbar,0);});
  $('sb').addEventListener('focusin',function(ev){if(ev.target.select){ev.target._was=ev.target.value;ev.target.select();}});
  /* ---- drawing ---- */
@@ -627,11 +638,14 @@ function shapeSketchMount(root,opts){
  function tipAt(){return [X(draw.cur.x),Y(draw.cur.y)];}
  function near(a,b,d){return Math.hypot(a[0]-b[0],a[1]-b[1])<d;}
  function typed(){return [].some.call(pop.querySelectorAll('input'),function(i){return i.value.trim()!=='';});}
+ /* The size of a window at the pencil is the same every time: it is measured once (warm), not at each click — a measurement
+    lays the page out at once (audit 04.12.2026: 32 ms on a slow PC, 92 ms in Safari). */
+ function popSize(el,kind){var k=kind+el.querySelectorAll('input').length,v=shapeSketchPopSize[k];if(!v){v=[el.offsetWidth,el.offsetHeight];if(v[0]&&v[1])shapeSketchPopSize[k]=v;}return v;}
  /* the window keeps off the lines and off the way the mouse goes; it moves only when that way turns */
  function posStart(){
   if(!pop||!draw)return;var a=draw.kind==='rect'?draw:startPt(),A=[X(a.x),Y(a.y)],m=pen()||A,dx=m[0]-A[0],dy=m[1]-A[1],l=Math.hypot(dx,dy),turn=l<12?'':Math.round(Math.atan2(dy,dx)/Math.PI*4)+'|'+A.map(Math.round).join();
   if(pop._turn!=null&&(turn===pop._turn||turn===''))return;pop._turn=turn;
-  var r=area(),W=pop._w||(pop._w=pop.offsetWidth),H=pop._h||(pop._h=pop.offsetHeight),best=1e9,x=0,y=0;
+  var r=area(),wh=popSize(pop,draw.kind),W=wh[0],H=wh[1],best=1e9,x=0,y=0;
   [[26,22],[-26-W,22],[26,-22-H],[-26-W,-22-H]].forEach(function(o,i){
    var px=Math.max(6,Math.min(A[0]+o[0],r.width-W-6)),py=Math.max(6,Math.min(A[1]+o[1],r.height-H-6)),box={x:px-6,y:py-6,w:W+12,h:H+12},c=i*.5+overLines(px,py,W,H),u=l<12?null:[A[0]+dx/l*700,A[1]+dy/l*700];
    if(u&&(shapeSlopeSegHit(A,u,box)||draw.kind==='rect'&&(dx<0)===(o[0]<0)&&(dy<0)===(o[1]<0)))c+=400;
@@ -651,8 +665,9 @@ function shapeSketchMount(root,opts){
  function settle(){if(draw&&draw.at){if(draw.kind==='rect')placeRect();else placeLine();}}
  function unpark(){if(draw.kind==='rect'){draw=null;closePop();return render();}draw.at=draw.next=null;linePop();if(mouse){draw.mouse=snap(basePt(),mouse,false);calc();}render();posStart();}
  /* ---- line popover ---- */
+ function lineHtml(corner){return (corner?'<div class="r"><span>Corner</span><input data-sk="q-from" autocomplete="off"></div>':'')+'<div class="r"><span>Length</span><input data-sk="q-len" autocomplete="off"><button class="ar" data-sk="q-mode" type="button" tabindex="-1" title="Along the line · straight">⟋</button></div><div class="r"><span>Angle</span><input data-sk="q-ang" autocomplete="off"><button class="ar" data-sk="q-par" type="button" tabindex="-1" title="Parallel to a line · P">//</button></div><div class="r"><span>Out</span><input data-sk="q-out" autocomplete="off"><button class="ar" data-sk="q-dir" type="button" tabindex="-1">→</button></div>';}
  function linePop(){
-  closePop();var el=document.createElement('div');el.className='pop live';el.innerHTML=(draw.onE?'<div class="r"><span>Corner</span><input data-sk="q-from" autocomplete="off"></div>':'')+'<div class="r"><span>Length</span><input data-sk="q-len" autocomplete="off"><button class="ar" data-sk="q-mode" type="button" tabindex="-1" title="Along the line · straight">⟋</button></div><div class="r"><span>Angle</span><input data-sk="q-ang" autocomplete="off"><button class="ar" data-sk="q-par" type="button" tabindex="-1" title="Parallel to a line · P">//</button></div><div class="r"><span>Out</span><input data-sk="q-out" autocomplete="off"><button class="ar" data-sk="q-dir" type="button" tabindex="-1">→</button></div>';
+  closePop();var el=document.createElement('div');el.className='pop live';el.innerHTML=lineHtml(!!draw.onE);
   $('cv').appendChild(el);pop=el;
   el.addEventListener('input',function(ev){if(ev.target.value!==''){if(ev.target.dataset.sk==='q-out'&&$('q-ang').value!=='')$('q-ang').value='';if(ev.target.dataset.sk==='q-ang'&&$('q-out').value!=='')$('q-out').value='';}calc();paintOv();});
   el.addEventListener('keydown',function(ev){if(popKey(ev))return;if(ev.key==='Enter'){ev.preventDefault();placeLine();}else if(ev.key==='Escape'){ev.preventDefault();stopDraw();}ev.stopPropagation();});
@@ -709,11 +724,11 @@ function shapeSketchMount(root,opts){
   if(!draw)return;if(pop&&badField(pop))return;if(draw.mouse&&mouse)draw.mouse=snap(basePt(),pen(),draw.shift);calc();if(!draw.cur)return;if(!isNaN(draw.r.len)&&!isNaN(draw.r.out)&&!draw.r.m&&Math.abs(draw.r.out)>=Math.abs(draw.r.len)-1e-9)return complain($('q-out'),'Out is longer than the side');var r=draw.r,c=draw.cur,typed=!isNaN(r.len)||!isNaN(r.out)||!isNaN(r.ang),to=!typed&&draw.pid||null,endE=!typed&&!to&&draw.endE||null;
   var a=startPt();if(Math.hypot(c.x-a.x,c.y-a.y)<1e-6)return;
   if(to&&to===draw.fromId)return;if(to&&draw.fromId&&between(to,draw.fromId))return toast('Already a line here');
-  push();var chain=(draw.chain||[]).concat([draw.fromId||'']),raw={len:$('q-len')&&$('q-len').value,out:$('q-out')&&$('q-out').value};var f=makeStart();if(!to)to=SK.addPt(S,c.x,c.y).id;
+  push();var chain=(draw.chain||[]).concat([draw.fromId||'']);var f=makeStart();if(!to)to=SK.addPt(S,c.x,c.y).id;
   var e=SK.addSide(S,f,to),add=function(d,v){if(SK.conflict(S,d).length)return;SK.set(S,d,v);},joined=endE||SK.at(S,to).length>1;
   if(endE)SK.put(S,{k:'on',e:endE,p:to});
-  if(draw.m){e.m=draw.m;}if(!isNaN(r.len)){add(lenKey(e),Math.abs(r.len));unit(lenKey(e),raw.len);}
-  if(!isNaN(r.out)){add({k:'out',e:e.id,ax:r.ax},r.outV);unit({k:'out',e:e.id},raw.out);}
+  if(draw.m){e.m=draw.m;}if(!isNaN(r.len))add(lenKey(e),Math.abs(r.len));
+  if(!isNaN(r.out))add({k:'out',e:e.id,ax:r.ax},r.outV);
   else if(!isNaN(r.ang)){if(r.prev)add({k:'ang',e:r.prev.id,f:e.id,w:f},r.angV);else add({k:'inc',e:e.id},SK.measure(S,{k:'inc',e:e.id}));}
   else if(draw.par&&!draw.pid){if(side(draw.par))add({k:'par',e:draw.par,f:e.id},0);}
   else if(draw.snap&&!draw.pid)add({k:'out',e:e.id,ax:draw.snap},0);
@@ -731,7 +746,8 @@ function shapeSketchMount(root,opts){
   var l=draw.pts[draw.pts.length-1],Lp=l.id?sp(l.id):[X(l.x),Y(l.y)];if(Math.hypot(Lp[0]-m[0],Lp[1]-m[1])<5)return endSpline(false);
   var q=splinePt(m,shift);draw.pts.push(q);if((q.id||q.e)&&draw.pts.length>1)return endSpline(false);render();
  }
- function endSpline(close){var P=draw.pts;if(P.length<2||(close&&P.length<3)){draw=null;return render();}push();var ids=P.map(function(q){if(q.id)return q.id;var p=SK.addPt(S,q.x,q.y).id;if(q.e)SK.put(S,{k:'on',e:q.e,p:p});return p;}),e=close?SK.addSide(S,ids[0],ids[0],{t:'spl',via:ids.slice(1)}):SK.addSide(S,ids[0],ids[ids.length-1],{t:'spl',via:ids.slice(1,-1)});SK.solve(S);draw=null;closePop();tool='sel';only(e.id);fitIf();render();}
+ /* a closed outline leaves nothing selected, as with lines: Delete then takes nothing (audit 04.12.2026) */
+ function endSpline(close){var P=draw.pts;if(P.length<2||(close&&P.length<3)){draw=null;return render();}push();var ids=P.map(function(q){if(q.id)return q.id;var p=SK.addPt(S,q.x,q.y).id;if(q.e)SK.put(S,{k:'on',e:q.e,p:p});return p;}),e=close?SK.addSide(S,ids[0],ids[0],{t:'spl',via:ids.slice(1)}):SK.addSide(S,ids[0],ids[ids.length-1],{t:'spl',via:ids.slice(1,-1)});SK.solve(S);draw=null;closePop();tool='sel';if(close||SK.loop(S))sel={};else only(e.id);fitIf();render();}
  /* ---- offset ---- */
  function startOffset(m){
   var hs=hitSide(m,10);if(!hs)return toast('Click a line');var e=side(hs.e);if(e.t==='spl')return toast('No offset for a spline yet');
@@ -760,13 +776,13 @@ function shapeSketchMount(root,opts){
   SK.solve(S);draw=null;closePop();var L=SK.loop(S);if(L){tool='sel';sel={};}fitIf(!!L);render();}
  function rectCalc(){var wh=$('q-w')&&$('q-w').value.match(/^(.*\d.*?)\s*[x×х*]\s*(\d.*)$/i);if(wh&&!isNaN(parseU(wh[1]))&&!isNaN(parseU(wh[2]))){$('q-w').value=wh[1];$('q-h').value=wh[2];$('q-h').focus();}var w=val('q-w'),h=val('q-h'),m=draw.mw||{x:draw.x+10,y:draw.y+10},dx=nice(m.x-draw.x),dy=nice(m.y-draw.y);if(!isNaN(w))dx=(dx<0?-1:1)*Math.abs(w);if(!isNaN(h))dy=(dy<0?-1:1)*Math.abs(h);draw.cur={x:draw.x+dx,y:draw.y+dy};if($('q-w'))$('q-w').placeholder=draw.at?fracU(Math.abs(dx)):'';if($('q-h'))$('q-h').placeholder=draw.at?fracU(Math.abs(dy)):'';}
  /* bottom and top run left to right, left and right run up: Out is always at the right or top end */
- function placeRect(){rectCalc();var c=draw.cur,x0=Math.min(draw.x,c.x),x1=Math.max(draw.x,c.x),y0=Math.min(draw.y,c.y),y1=Math.max(draw.y,c.y),w=val('q-w'),h=val('q-h'),rw=$('q-w')&&$('q-w').value,rh=$('q-h')&&$('q-h').value;if(x1-x0<1/64||y1-y0<1/64)return;push();
+ function placeRect(){rectCalc();var c=draw.cur,x0=Math.min(draw.x,c.x),x1=Math.max(draw.x,c.x),y0=Math.min(draw.y,c.y),y1=Math.max(draw.y,c.y),w=val('q-w'),h=val('q-h');if(x1-x0<1/64||y1-y0<1/64)return;push();
   var P=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],on=[],q=P.map(function(v,i){var p=S.P.filter(function(z){return Math.hypot(z.x-v[0],z.y-v[1])<1e-4;})[0];on[i]=p?S.E.filter(function(e){return e.a===p.id||e.b===p.id||dimOf({k:'on',e:e.id,p:p.id});}).map(function(e){return e.id;}):[];if(p)return p.id;
     var n=SK.addPt(S,v[0],v[1]).id;S.E.forEach(function(e){var g=SK.project(S,e,v[0],v[1]);if(Math.abs(g.d)<1e-4&&g.t>1e-6&&g.t<1-1e-6){SK.put(S,{k:'on',e:e.id,p:n});on[i].push(e.id);}});return n;});
   /* a side that lies on a drawn one is not drawn twice */
   var es=[[0,1],[1,2],[3,2],[0,3]].map(function(z,i){if(on[z[0]].some(function(id){return on[z[1]].indexOf(id)>=0&&side(id).t==='line';}))return null;return SK.addSide(S,q[z[0]],q[z[1]]);}),add=function(d,v){if(!SK.conflict(S,d).length)SK.set(S,d,v);};
   es.forEach(function(e,i){if(e)add({k:'out',e:e.id,ax:i%2?'v':'h'},0);});SK.solve(S);
-  var W=es[0]||es[2],H=es[1]||es[3];if(!isNaN(w)&&W){add({k:'len',e:W.id},Math.abs(w));unit({k:'len',e:W.id},rw);}if(!isNaN(h)&&H){add({k:'len',e:H.id},Math.abs(h));unit({k:'len',e:H.id},rh);}draw=null;closePop();tool='sel';fit();render();}
+  var W=es[0]||es[2],H=es[1]||es[3];if(!isNaN(w)&&W)add({k:'len',e:W.id},Math.abs(w));if(!isNaN(h)&&H)add({k:'len',e:H.id},Math.abs(h));draw=null;closePop();tool='sel';fit();render();}
  /* ---- edit a size on the drawing ---- */
  /* Убрать размер: справочный — совсем, поставленный — становится вычисленным; угол — с чертежа. */
  function forget(l){var key=l.ang?l.c.key:l.d;if(l.ang&&!l.c.drv)setAng([l.c.w],false);else if(!l.ang&&isRef(l.d))hideRef(l.d);else{if(l.ang){S.A=S.A||{};delete S.A[l.c.w];}drop(key);}}
@@ -774,8 +790,8 @@ function shapeSketchMount(root,opts){
   var t,fn;
   if(l.corner){return cornerPop(l.corner);}
   if(l.ang){t=l.c.v.toFixed(2);fn=function(v){return setCorner(l.c,Math.abs(v));};}
-  else{var d=l.d,m=SK.measure(S,d);if(d.k==='ang'){t=m.toFixed(2);fn=function(v){return apply(d,Math.abs(v));};}else if(d.k==='inc'){t=incOf(side(d.e)).toFixed(2);fn=function(v){if(v<0||v>90)return toast('0 – 90°');apply(d,incTo(side(d.e),v));};}else{if((d.k==='len'||d.k==='run'||d.k==='rise'||d.k==='rad'||d.k==='out')&&side(d.e).lock)return toast('Locked');t=numT(d);fn=function(v,raw){if(d.k==='out'){var base=SK.measure(S,d);if(v>=0&&base<0)v=-v;else if(raw[0]==='-')v=base<0?Math.abs(v):-Math.abs(v);}if(d.k!=='out')v=(m<0?-1:1)*Math.abs(v);return apply(d,v,raw);};}}
-  var oo=!l.ang&&l.d.k==='out',sg=oo?(SK.measure(S,l.d)<0?-1:1):1,gl=function(){return l.d.ax==='h'?(sg>0?'↑':'↓'):(sg>0?'→':'←');};if(oo)fn=function(v,raw){return apply(l.d,sg*Math.abs(v),raw);};
+  else{var d=l.d,m=SK.measure(S,d);if(d.k==='ang'){t=m.toFixed(2);fn=function(v){return apply(d,Math.abs(v));};}else if(d.k==='inc'){t=incOf(side(d.e)).toFixed(2);fn=function(v){if(v<0||v>90)return toast('0 – 90°');apply(d,incTo(side(d.e),v));};}else{if((d.k==='len'||d.k==='run'||d.k==='rise'||d.k==='rad'||d.k==='out')&&side(d.e).lock)return toast('Locked');t=numT(d);fn=function(v,raw){if(d.k==='out'){var base=SK.measure(S,d);if(v>=0&&base<0)v=-v;else if(raw[0]==='-')v=base<0?Math.abs(v):-Math.abs(v);}if(d.k!=='out')v=(m<0?-1:1)*Math.abs(v);return apply(d,v);};}}
+  var oo=!l.ang&&l.d.k==='out',sg=oo?(SK.measure(S,l.d)<0?-1:1):1,gl=function(){return l.d.ax==='h'?(sg>0?'↑':'↓'):(sg>0?'→':'←');};if(oo)fn=function(v){return apply(l.d,sg*Math.abs(v));};
   var key=l.ang?l.c.key:l.d,sg0=sg,fin=function(raw,away){if(raw===t&&sg===sg0){closePop();return true;}if(raw===''){closePop();forget(l);return true;}var v=l.ang?SK.parse(raw):l.d.k==='inc'?parseInc(raw):parseU(raw);if(isNaN(v)||(!oo&&!(l.d&&(l.d.k==='dx'||l.d.k==='dy'||l.d.k==='inc'))&&Math.abs(v)<1/64)){if(away){closePop();toast('Not a size');}else{complain(i,'Not a size');i.select();}return false;}closePop();fn(v,raw);return true;};
   closePop();var el=document.createElement('div');el.className='pop';el.style.width=oo?'150px':'130px';el.style.left=Math.max(4,l.x-65)+'px';el.style.top=Math.max(4,l.y-20)+'px';el.innerHTML='<div class="r" style="margin:0"><input data-sk="q-edit" value="'+esc(t)+'" autocomplete="off" style="width:100%">'+(oo?'<button class="ar" data-sk="q-flip" type="button">'+gl()+'</button>':'')+'</div>';$('cv').appendChild(el);pop=el;keepIn(el);el._away=function(){fin(i.value.trim(),true);};var i=$('q-edit');if(oo){$('q-flip').addEventListener('click',function(){sg=-sg;this.textContent=gl();i.focus();});i.addEventListener('keydown',function(ev){var k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[ev.key],vv=ev.key==='ArrowUp'||ev.key==='ArrowDown';if(!k||(l.d.ax==='h')!==vv)return;ev.preventDefault();sg=k;$('q-flip').textContent=gl();});}setTimeout(function(){i.focus();i.select();},0);
   /* Delete при выделенном числе — размер уходит (владелец, 04.12.2026: «хотел удалить, нажав Delete, — не получилось»). */
@@ -822,7 +838,7 @@ function shapeSketchMount(root,opts){
   var key=dkey(d),l;hist.push(dimKeep);fut=[];dimKeep=null;dimNow=null;dimPick=[];hover=null;render();l=labels.filter(function(q){return q.key===key;})[0];if(l&&!(d.e&&side(d.e).lock))editLabel(l);
  }
  function dimClick(h,m){
-  var id=h&&(h.p||h.e),e=id&&side(id),mk=function(d,n){return {name:n,d:d,show:numT(d),go:function(v,raw){apply(d,(SK.measure(S,d)<0?-1:1)*Math.abs(v),raw);}};};
+  var id=h&&(h.p||h.e),e=id&&side(id),mk=function(d,n){return {name:n,d:d,show:numT(d),go:function(v){apply(d,(SK.measure(S,d)<0?-1:1)*Math.abs(v));}};};
   if(!dimPick.length){if(!id)return render();if(e&&e.t==='spl')return toast('Not for a spline');dimKeep=JSON.stringify(S);dimPick=[id];if(e&&e.t==='arc'){sizePop(m,[mk({k:'len',e:id},'Chord'),mk({k:'rise',e:id},'Rise'),mk({k:'rad',e:id},'Radius')]);return paint();}return dimShow(m);}
   var sa=side(dimPick[0]);
   if(dimPick.length===1&&id&&id!==dimPick[0]&&!(sa&&!e&&(sa.a===id||sa.b===id))&&!(e&&!sa&&(e.a===dimPick[0]||e.b===dimPick[0]))){
@@ -944,10 +960,12 @@ function shapeSketchMount(root,opts){
  $('cv').addEventListener('wheel',function(ev){ev.preventDefault();var m=pos(ev);if(!ev.ctrlKey&&(ev.shiftKey||Math.abs(ev.deltaX)>Math.abs(ev.deltaY))){view.x-=ev.deltaX||ev.deltaY;view.y-=ev.shiftKey?0:ev.deltaY;return zoomed();}var k=Math.exp(-ev.deltaY*(ev.ctrlKey?.01:.0016)),w=world(m);view.s=Math.max(.3,Math.min(400,view.s*k));view.x=m[0]-w.x*view.s;view.y=m[1]+w.y*view.s;zoomed();},{passive:false});
  var viewNew=false;
  function zoomed(){viewNew=true;nextFrame();}
- /* what a browser does once (a font for the signs, compiling) is done before the first click, not in it */
+ /* what a browser does once (a font for the signs, the size of the line window, compiling) is done before the first click,
+    not in it; the font is usually found already, while the Shape window waited (shapeSketchWarmSoon) */
  function warm(){
   if(!root.isConnected||draw||drag||S.E.length)return;
-  var w=document.createElement('span');w.textContent='⟋↕↔⇄→←↑↓';w.style.cssText='position:absolute;visibility:hidden';root.appendChild(w);w.offsetWidth;w.remove();
+  shapeSketchWarmGlyphs();
+  [false,true].forEach(function(c){var el=document.createElement('div');el.className='pop live';el.style.visibility='hidden';el.innerHTML=lineHtml(c);$('cv').appendChild(el);popSize(el,'line');el.remove();});
   var real=S,t=SK.empty(),p=[[0,0],[9,0],[9,7],[0,7]].map(function(q){return SK.addPt(t,q[0],q[1]).id;}),e=p.map(function(q,i){return SK.addSide(t,q,p[(i+1)%4]).id;});
   SK.set(t,{k:'out',e:e[0],ax:'h'},0);SK.set(t,{k:'len',e:e[0]},8);S=t;KC={};KB=null;paint(true);rows();SK.facts(S);S=real;KC={};KB=null;paint(true);
  }
@@ -978,7 +996,8 @@ function shapeSketchMount(root,opts){
  root.addEventListener('paste',function(ev){if(middle)ev.preventDefault();},true);
  ['in','mm'].forEach(function(u){$('u-'+u).addEventListener('click',function(){S.u=u==='mm'?'mm':undefined;if(!S.u)delete S.u;shapeSketchUnitsLast=u;closePop();render();this.blur();});});
  $('clr').addEventListener('click',function(){dimStop();push();var u=S.u;S=SK.empty();if(u)S.u=u;ex20=false;tool='line';sel={};draw=null;closePop();fit();render();this.blur();});
- $('cancel').addEventListener('click',function(){opts.onCancel(JSON.stringify(S)!==first);});
+ function cancel(){opts.onCancel(JSON.stringify(S)!==first);}
+ $('cancel').addEventListener('click',cancel);
  $('save').addEventListener('click',function(){var g=SK.graph(S),f=g.loop&&SK.facts(S);this.blur();
   if(!g.loop)return toast(g.branch?'Extra lines inside · Trim':'Not closed');
   if(g.tails.length)return toast('Loose piece · Trim');
@@ -996,6 +1015,6 @@ function shapeSketchMount(root,opts){
  var first=JSON.stringify(S);
  ex20=S.X===1;tool=S.E.length?'sel':'line';fit();render();
  requestAnimationFrame(function(){setTimeout(warm,0);});
- return {sketch:function(){return SK.clone(S);},set:function(s){S=SK.clone(s);fit();render();},view:function(){return view;},at:function(i){buildDisp();return sp(i);},labels:function(){return labels;},
+ return {sketch:function(){return SK.clone(S);},set:function(s){S=SK.clone(s);fit();render();},cancel:cancel,view:function(){return view;},at:function(i){buildDisp();return sp(i);},labels:function(){return labels;},
   close:function(){closePop();document.removeEventListener('keydown',keysIn,true);document.removeEventListener('keyup',keyUp);window.removeEventListener('resize',resized);watch.disconnect();}};
 }

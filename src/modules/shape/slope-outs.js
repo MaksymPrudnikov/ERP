@@ -22,7 +22,7 @@
    не должно». «В мм пропал размер по диагонали» — в мм рядом с прямым размером стоит
    длина вдоль скоса, когда её сотые другие (shapeSlopeDiag).
    ===================================================================== */
-function shapeSlopeTextWidth(text){return String(text).length*SHAPE_NOTE_FONT*.56;}
+function shapeSlopeTextWidth(text,size){return String(text).length*(size||SHAPE_NOTE_FONT)*.56;}
 /* Сколько места снаружи отвесной кромки занимает подпись ухода: размер стороны
    встаёт за ней. */
 function shapeSlopeRoom(F,id){
@@ -256,7 +256,7 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
   var E=shapeSlopeEdges(points,ids,F,straight,ctx),plan={dxf:!!ctx.dxf,slide:{},num:{},diag:[],op:{},angle:[],cut:{},dim:{},arc:{},legs:{}};
   F.dims=ctx.busy&&ctx.busy.dims?ctx.busy.dims(F,points):[];F.bars=ctx.busy&&ctx.busy.bars?ctx.busy.bars(F,points):[];
   F.blocks=shapeSlopeBlocks(E,F,ctx);F.lines=shapeSlopeLines(E,F,ctx);F.plan=plan;
-  if(!ctx.noOuts)F.outs=shapeSlopeOuts(points,ids,F,fmt,geo,straight);
+  if(!ctx.noOuts)F.outs=shapeSlopeOuts(points,ids,F,fmt,geo,straight,ctx.mm);
   F.blocks=shapeSlopeBlocks(E,F,ctx);F.lines=shapeSlopeLines(E,F,ctx);
   F.outs.forEach(function(o){F.blocks.push(Object.assign({mark:true},o.box));F.lines.push({p:o.a,q:o.corner});if(o.lead)F.lines.push({p:o.at,q:o.lead});});
   /* Число размера скользит вдоль своей линии, встаёт за её концом, а негде и там —
@@ -517,9 +517,11 @@ var SHAPE_SLOPE_END=[3,12,24,40,60,90,130];
    метки, обработку и другие уходы; дальше от угла (с тонкой выноской) и на стекло —
    только если у угла его негде поставить. У скруглённого угла уход — от вершины
    до вершины. */
-function shapeSlopeOuts(points,ids,F,fmt,geo,straight){
+function shapeSlopeOuts(points,ids,F,fmt,geo,straight,mm){
   var n=points.length;if(n<3||!ids||ids.length!==n)return [];
-  var V=geo&&geo.radiusMeta&&Object.keys(geo.radiusMeta).length?geo.vertices||[]:[],out=[],cw=fabSignedArea(points)<0,size=SHAPE_NOTE_FONT,
+  /* В мм число ухода — кеглем длин сторон в мм (14.5): «15.88» шире «5/8», и только так оно встаёт в зазор у отвесной
+     стены, как в дюймах (аудит 04.12.2026, фигура владельца). Скос в мм показан чуть круче — shapeSlopeDisplay. */
+  var V=geo&&geo.radiusMeta&&Object.keys(geo.radiusMeta).length?geo.vertices||[]:[],out=[],cw=fabSignedArea(points)<0,size=mm?14.5:SHAPE_NOTE_FONT,
       rows=points.map(function(p,i){
         if(!straight[i])return null;
         var q=points[(i+1)%n],vi=V.findIndex(function(v){return v.outEdge===ids[i];}),w=vi>=0?V[(vi+1)%V.length]:null,o=w?shapeSlopeOut([V[vi].x,V[vi].y],[w.x,w.y]):shapeSlopeOut(p,q);
@@ -531,7 +533,7 @@ function shapeSlopeOuts(points,ids,F,fmt,geo,straight){
     var i=row.i,p=points[i],q=row.q,v=row.o.axis==='v',c=v?0:1,k=1-c,a=Q[i],b=Q[(i+1)%n],best=null,
         side=(v?q[1]-p[1]:p[0]-q[0])*(cw?-1:1)>0?1:-1,sign=v?side:-side,
         ref=sign>0?Math.max(a[c],b[c]):Math.min(a[c],b[c]),near=Math.abs(a[c]-ref)<=Math.abs(b[c]-ref)?a:b,far=near===a?b:a,
-        text=fmt(Math.abs(row.o.off)),tw=shapeSlopeTextWidth(text),end=far[k]>near[k]?1:-1,run=Math.abs(far[k]-near[k])||1,
+        text=fmt(Math.abs(row.o.off)),tw=shapeSlopeTextWidth(text,size),end=far[k]>near[k]?1:-1,run=Math.abs(far[k]-near[k])||1,
         /* Размер числа вдоль кромки и поперёк неё. */
         A=v?size:tw,C=v?tw:size,
         put=function(along,cross){return v?[cross,along]:[along,cross];},

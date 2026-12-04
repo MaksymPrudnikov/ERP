@@ -97,13 +97,19 @@ function shapeSketchNotePlan(notes,F,mm){
       });
   notes.forEach(function(n){
     var a=shapeAt(F,n.p),b=shapeAt(F,n.q),text=shapeSketchNoteText(n,mm),size=mm?14.5:SHAPE_DIM_FONT,w=text.length*size*.58+4,best=null,
-        take=function(c){if(!best||c.cost<best.cost)best=c;};
+        take=function(c){if(!best||c.cost<best.cost)best=c;},
+        /* Место дороже или равно найденному не выиграет (выигрывает первое самое дешёвое): его не проверяем. Цена места
+           = основа ряда + сдвиги + штрафы; штрафы не отрицательны, поэтому «основа + сдвиги» — нижняя граница. Выбор
+           тот же, что при полном переборе, а проверок в десятки раз меньше (аудит 04.12.2026: тысячи мест на размер). */
+        lost=function(low){return best&&low>=best.cost;};
     if(n.k==='dist'){
       var L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux,ang=Math.atan2(uy,ux);
       if(ang>Math.PI/2)ang-=Math.PI;if(ang<=-Math.PI/2)ang+=Math.PI;
       (direct.indexOf(n.id)>=0||L<24?[0]:[24,-24,44,-44,68,-68]).forEach(function(off){
+        if(lost(Math.abs(off)*1.2))return;
         var p=[a[0]+nx*off,a[1]+ny*off],q=[b[0]+nx*off,b[1]+ny*off],base=Math.abs(off)*1.2+(off?block(p,q)*30+along(p,q)*60+cross(p,q)*3+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?25:0):0);
         [.5,.4,.6,.3,.7,.2,.8].forEach(function(t,ti){[1,-1].forEach(function(s,si){
+          if(lost(base+ti*2+si))return;
           var c=[p[0]+(q[0]-p[0])*t+nx*s*13,p[1]+(q[1]-p[1])*t+ny*s*13],m=Math.max(2,Math.round(w/11)),boxes=[],i;
           for(i=0;i<m;i++){var k=-w/2+w*(i+.5)/m;boxes.push({x:c[0]+Math.cos(ang)*k-7,y:c[1]+Math.sin(ang)*k-7,w:14,h:14});}
           var bad=boxes.filter(function(x){return !shapeSlopeClear(F,x,n.id);}).length;
@@ -117,11 +123,13 @@ function shapeSketchNotePlan(notes,F,mm){
       lines.forEach(function(l){if(l.dim&&Math.abs(l.p[c]-l.q[c])<.5)levels.push(l.p[c]);});
       levels.forEach(function(pos){
         var put=function(x,y){return h?[x,y]:[y,x];},p=put(a[k],pos),q=put(b[k],pos),reach=Math.abs(pos-a[c])+Math.abs(pos-b[c]);
+        if(lost((reach-Math.abs(a[c]-b[c]))*.12+(pos>lo&&pos<hi?6:0)))return;
         /* Через стекло, поперёк его кромок, размер не идёт, если есть место снаружи (владелец, 04.12.2026: 49 3/8 лёг поперёк фигуры). */
         var base=(reach-Math.abs(a[c]-b[c]))*.12+(block(p,q)+block(a,p)+block(b,q))*30+along(p,q)*60+cross(p,q)*40+(pos>lo&&pos<hi?6:0)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?30:0)+(Math.abs(pos-a[c])>3?cross(a,put(a[k],pos+(a[c]>pos?4:-4)))*2:0);
         var slide=[0],d;for(d=8;d<=Math.max(0,(span-w)/2);d+=8)slide.push(d,-d);
         if(span<w+14)slide=[0,(span+w)/2+12,-(span+w)/2-12];
         slide.forEach(function(d,di){[-1,1].forEach(function(s,si){
+          if(lost(base+Math.min(di,8)*.5+(span<w+14&&!di?6:0)+si*1.5))return;
           var x=mid+d,y=pos+s*13,r=h?{x:x-w/2,y:y-8,w:w,h:16}:{x:y-8,y:x-w/2,w:16,h:w},out=r.x<6||r.y<6||r.x+r.w>F.vw-6||r.y+r.h>F.vh-6;
           take({cost:base+Math.min(di,8)*.5+(span<w+14&&!di?6:0)+si*1.5+(shapeSlopeClear(F,r)?0:400)+(out?600:0),p:p,q:q,x:h?x:y,y:h?y:x,rot:h?0:-90,boxes:[r],w:w,tail:span<w+14&&di?Math.sign(d):0});
         });});

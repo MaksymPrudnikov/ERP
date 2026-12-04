@@ -857,13 +857,38 @@ function shapeTitleBlock(result,kind,F){
   var kindText=dxf?shapeSourceName(d):p.code+' / '+p.label;
   return '<g font-family="Arial,sans-serif"><text x="24" y="28" font-size="19" font-weight="700" fill="#101828">'+shapeXml(kind)+'</text><text x="24" y="50" font-size="12" fill="#475467">'+shapeXml(d.name||'(unnamed)')+' · '+shapeXml(kindText)+'</text><text x="'+rx+'" y="28" text-anchor="end" font-size="11" fill="#475467">Shape '+shapeXml(d.id)+' · Rev '+shapeXml(d.revision||0)+'</text><text x="'+rx+'" y="48" text-anchor="end" font-size="11" fill="#475467">Area '+(result.area/144).toFixed(2)+' ft²</text></g>';
 }
+/* Рамка листа одного стекла с планом мест — одна на перерисовку. Её просят сам лист
+   (shapeLiteSheetSvg) и накладка меток экрана (дважды): без памяти план строился трижды,
+   и у фигуры 2D sketch с размерами Size щелчок по подписи стоял 0,2–0,3 с на слабом ПК
+   (аудит 04.12.2026). Память живёт до конца текущей задачи браузера: между её вызовами
+   ничего не меняется; ключ — контур, единицы, размеры 2D sketch и сама фигура. Каждый
+   берёт свою копию: подписи, вставая, дописывают занятые места. */
+var shapeLiteFrames=null;
+function shapeLiteFrame(result,opts){
+  var lite=opts.lite,key=null;
+  try{key=JSON.stringify([lite.points,lite.edgeIds||[],lite.units,lite.notes||[],!!lite.stepped,lite.index,!!opts.busy,result&&result.definition||null]);}catch(e){}
+  if(key&&shapeLiteFrames&&shapeLiteFrames[key])return shapeFrameCopy(shapeLiteFrames[key]);
+  var F=shapeProductionDrawingFrame({points:lite.points,definition:result&&result.definition,geometry:{pointEdgeIds:lite.edgeIds||[]}},{sheetLite:true,dxf:lite.index==='dxf',units:lite.units,notes:lite.notes,stepped:lite.stepped,busy:opts.busy,anglesKey:(lite.units==='mm'?'mm':'in')+':lite'+lite.index+':'});
+  if(key){
+    if(!shapeLiteFrames){shapeLiteFrames={};Promise.resolve().then(function(){shapeLiteFrames=null;});}
+    shapeLiteFrames[key]=shapeFrameCopy(F);
+  }
+  return F;
+}
+/* Копия рамки: свои списки занятых мест и свой план, общие только неизменные точки. */
+function shapeFrameCopy(F){
+  var c=Object.assign({},F);
+  Object.keys(c).forEach(function(k){if(Array.isArray(c[k]))c[k]=c[k].slice();});
+  if(F.plan){c.plan={};Object.keys(F.plan).forEach(function(k){var v=F.plan[k];c.plan[k]=Array.isArray(v)?v.slice():v&&typeof v==='object'?Object.assign({},v):v;});}
+  return c;
+}
 /* Производственный чертёж. Контур берётся из слоя аннотаций: скошенные края
    показываются с усиленным уклоном, чтобы читались в цеху, но ВСЕ подписанные
    размеры остаются истинными. Раскрой (shapeCuttingSvg) усиления не использует. */
 function shapeProductionDrawingFrame(result,opts){
   opts=opts||{};
   /* Лист одного стекла — рамка по его контуру (shapeLiteSheetSvg). */
-  if(opts.lite&&opts.lite.points&&opts.lite.points.length>=3)return shapeProductionDrawingFrame({points:opts.lite.points,definition:result&&result.definition,geometry:{pointEdgeIds:opts.lite.edgeIds||[]}},{sheetLite:true,dxf:opts.lite.index==='dxf',units:opts.lite.units,notes:opts.lite.notes,stepped:opts.lite.stepped,busy:opts.busy,anglesKey:(opts.lite.units==='mm'?'mm':'in')+':lite'+opts.lite.index+':'});
+  if(opts.lite&&opts.lite.points&&opts.lite.points.length>=3)return shapeLiteFrame(result,opts);
   var metric=opts.metric?shapeMetricAnnotations(result,opts.metric):null;
   var framePoints=(result.points||[]).slice();
   if(metric)metric.vertices.forEach(function(v){framePoints.push(v.point);});
@@ -871,7 +896,7 @@ function shapeProductionDrawingFrame(result,opts){
   /* Скос (shape/slope): рамка вмещает и увеличенный контур, а габариты F.b,
      F.W, F.H остаются настоящими. У Smart-Shape усиление своё (shapeAnnDisplay). */
   var smart=shapeIsSmartResult(result),points=result.points||[],geo=result.geometry||{},ids=geo.pointEdgeIds||(geo.edges||[]).map(function(e){return e.id;}),
-      disp=smart?null:shapeSlopeDisplay(points,ids),trueB=fabEdgeBounds(framePoints);
+      disp=smart?null:shapeSlopeDisplay(points,ids,!!(metric||opts.units==='mm')),trueB=fabEdgeBounds(framePoints);
   if(disp)framePoints=framePoints.concat(disp);
   var pb=fabEdgeBounds(framePoints),pw=Math.max(.001,pb.maxX-pb.minX),ph=Math.max(.001,pb.maxY-pb.minY),ar=pw/ph;
   /* Экран и печать используют один кадр. Печатный лист масштабирует готовый

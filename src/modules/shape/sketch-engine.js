@@ -70,9 +70,8 @@ var TAU=Math.PI*2;
   if(m&&!/^(2|4|8|16|32|64)$/.test(m[3]))return NaN;if(m)v=+m[1]+m[2]/m[3];else if((m=t.match(/^(\d+)\s*\/\s*(2|4|8|16|32|64)$/)))v=m[1]/m[2];else if(/^\d*\.?\d+$/.test(t)||/^\d+\.$/.test(t))v=parseFloat(t);else return NaN;
   if(!isFinite(v))return NaN;return sg*(mm?v/25.4:v);
  };
- /* a size as it is: sixteenths, 1/32 and 1/64 when it falls on them; a set size also as it was typed */
- SK.num=function(v,set,u){
-  if(set&&u==='mm')return String(+(Math.abs(v)*25.4).toFixed(2))+' mm';
+ /* a size as it is: sixteenths, 1/32 and 1/64 when it falls on them; a set size off them — to 1/10000 */
+ SK.num=function(v,set){
   var a=Math.abs(v),i,d;for(i=0;i<3;i++){d=[16,32,64][i];var n=Math.round(a*d);if(Math.abs(n/d-a)<1e-4){if(d===16)return SK.frac(v);var w=Math.floor(n/d),r=n-w*d;while(r%2===0&&r){r/=2;d/=2;}return (v<0?'-':'')+(w?w+' ':'')+r+'/'+d;}}
   return set?(v<0?'-':'')+String(+a.toFixed(4)):SK.frac(v);
  };

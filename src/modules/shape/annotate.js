@@ -103,8 +103,9 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
   SHAPE_LAYOUT_TEXT[key]=shapeLayoutPlain(label).slice(0,40);
   ax=Math.round(ax*10)/10;ay=Math.round(ay*10)/10;
   if(rec.hide===true){
-    /* auto — число листа, которое заменил размер из 2D sketch: кружка «вернуть» у него нет. */
-    if(!ui||rec.auto)return '';
+    /* auto — число листа, которое заменил размер из 2D sketch: кружок «вернуть» у него тоже есть, как у любой скрытой
+       подписи (журнал v5.367; аудит 04.12.2026 — кружок пропадал, и габарит было не вернуть). */
+    if(!ui)return '';
     return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>';
   }
   var sh=shapeAnnAxisShift(o,+rec.dx||0,+rec.dy||0),dx=sh[0],dy=sh[1],sc=o.noScale?1:(+rec.scale||1),tf=shapeLayoutTransform(dx,dy,sc,ax,ay),out='';
