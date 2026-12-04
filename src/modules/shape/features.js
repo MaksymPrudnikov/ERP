@@ -148,6 +148,7 @@ function shapeEdgeAllowance(def,edge){
    в шесть раз меньше, чем режет цех. */
 function shapeSafetyBorderAuto(th){if(th>=3&&th<8)return 1;if(th>=8&&th<15)return 1.5;if(th>=15)return 3;return 0;}
 function shapeBorderStep(v){return Math.round((+v||0)*16)/16;}
+const SHAPE_BORDER_FLAT=1/256;
 function shapeEdgeNeedsBorder(edge,a,b){
   if(edge&&edge.type&&edge.type!=='line')return true;
   /* Скос — любое отклонение от вертикали/горизонтали больше 1/256″: та же
@@ -156,7 +157,7 @@ function shapeEdgeNeedsBorder(edge,a,b){
      Угловой допуск здесь не годится: уклон 1/8″ на высоте 40″ — всего 0.18°,
      но ломать вдоль такой кромки уже небезопасно. */
   var dx=Math.abs(b[0]-a[0]),dy=Math.abs(b[1]-a[1]);
-  return Math.min(dx,dy)>1/256;
+  return Math.min(dx,dy)>SHAPE_BORDER_FLAT;
 }
 /* Бордер задаётся по кромкам, как обработка в Edge Set: базовое значение
    ставится автоматически на скосы и дуги, а любую кромку — включая прямую —
@@ -276,7 +277,8 @@ function shapeBorderFootprint(points,plan){
   for(i=0;i<n;i++){
     v=(plan.segValues||[])[i]||0;if(!(v>0))continue;
     var a=points[i],c=points[(i+1)%n],mx=(a[0]+c[0])/2,my=(a[1]+c[1])/2;
-    if(Math.abs(c[1]-a[1])>=Math.abs(c[0]-a[0]))key=mx>=cx?'right':'left';
+    /* Кромка ровно 45° — боковая: у симметричной детали верх и низ не решает шум (04.12.2026). */
+    if(Math.abs(c[1]-a[1])>=Math.abs(c[0]-a[0])-SHAPE_BORDER_FLAT)key=mx>=cx?'right':'left';
     else key=my>=cy?'top':'bottom';
     if(v>sides[key])sides[key]=v;
     /* Конец скошенной кромки на стороне габарита отодвигает и эту сторону,
@@ -288,8 +290,8 @@ function shapeBorderFootprint(points,plan){
        стороне), прямой рез по стороне уже отсекает выход — бордера нет. */
     if(!shapeEdgeNeedsBorder(null,a,c))continue;
     [[a,a[0]-c[0],a[1]-c[1],points[(i-1+n)%n]],[c,c[0]-a[0],c[1]-a[1],points[(i+2)%n]]].forEach(function(e){
-      var p=e[0],dx=e[1],dy=e[2],q=e[3],on=function(k,val){return Math.abs(p[k]-val)<1e-6;},
-          along=function(k,val){return Math.abs(q[k]-val)<1e-6;},
+      var p=e[0],dx=e[1],dy=e[2],q=e[3],on=function(k,val){return Math.abs(p[k]-val)<SHAPE_BORDER_FLAT;},
+          along=function(k,val){return Math.abs(q[k]-val)<SHAPE_BORDER_FLAT;},
           hit=function(side){if(v>sides[side])sides[side]=v;};
       if(on(0,b.minX)&&dx<0&&!along(0,b.minX))hit('left');
       if(on(0,b.maxX)&&dx>0&&!along(0,b.maxX))hit('right');
@@ -301,7 +303,8 @@ function shapeBorderFootprint(points,plan){
      кромка, пришедшая в её угол, второй полосы за ней не добавляет. Но число,
      введённое на САМУ эту сторону, остаётся (владелец, 25.11.2026: «я
      самостоятельно ввожу» — 20 на основание треугольника пропадало). */
-  var eps=1e-6,straight={left:null,right:null,top:null,bottom:null},own=function(side,k){var t=(plan.segValues||[])[k]||0;straight[side]=Math.max(straight[side]||0,t);};
+  /* Прямая — с тем же допуском, что и косая: сторона с уходом 0.00005″ не была ни той, ни другой и получала бордер. */
+  var eps=SHAPE_BORDER_FLAT,straight={left:null,right:null,top:null,bottom:null},own=function(side,k){var t=(plan.segValues||[])[k]||0;straight[side]=Math.max(straight[side]||0,t);};
   for(i=0;i<n;i++){
     var from=points[i],to=points[(i+1)%n];
     if(Math.abs(from[0]-to[0])<eps&&Math.min(from[1],to[1])<=b.minY+eps&&Math.max(from[1],to[1])>=b.maxY-eps){

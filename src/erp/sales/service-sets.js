@@ -379,8 +379,8 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets){
      и припуск кромки — у каждой её точки. */
   var ids=shapeIsDxfSource(shape)?ShapeModule.dxfPointEdgeIds(shape):groups.map(function(g){return g.id;}),per=function(values){var by={};groups.forEach(function(g,i){by[g.id]=values[i];});return ids.map(function(id){return by[id]||0;});};
   var inner=shapeInsetVariable(base.finishedPoints,per(insets));
-  if(inner.valid&&inner.points.length!==ids.length)inner={valid:false,error:'an arc is smaller than the inset.'};
   if(!inner.valid)return {valid:false,reason:'Lite inset failed: '+inner.error};
+  ids=inner.from.map(function(k){return ids[k];});
   var cut=shapeOffsetVariable(inner.points,per(groups.map(function(g){return g.allowance||0;})));
   if(!cut.valid)return {valid:false,reason:'Effective cutting offset failed: '+cut.error};
   /* У сдвинутого внутрь контура кромки КОРОЧЕ — по ним и считается счёт, иначе

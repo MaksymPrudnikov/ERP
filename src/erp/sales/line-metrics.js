@@ -177,17 +177,17 @@ function salesLineAreasLive(line,order){
  const cut=valid&&order&&order.shapeCut&&shape&&(shape.type!=='rectangle'||shapeIsDxfSource(shape))?salesLineCutRect(line,shape,order):null,bw=cut?cut.w:w,bh=cut?cut.h:h;
  /* Коммерческая площадь всегда идёт к следующей десятой. Обычный round
     занижал 33 × 80 с 18.3333 до 18.3 вместо подтверждённых 18.4 ft². */
- const rounded=valid?Math.ceil((Math.ceil(bw)*Math.ceil(bh)/144-1e-10)*10)/10:null;
+ const rounded=valid?Math.ceil((salesSoldInches(bw)*salesSoldInches(bh)/144-1e-10)*10)/10:null;
  /* Периметр для продажи за погонную длину — как в Spiel (владелец, 22.10.2026
     и 02.11.2026): у прямоугольника каждая сторона вверх до целого дюйма, у
     него форма тоже есть, но она только хранит размер; у фигуры — её контур. */
- const perimeterIn=valid?salesWholeInches(!salesPlainRect(shape)&&shapeValid&&+r.perimeter>0?+r.perimeter:2*(Math.ceil(w)+Math.ceil(h))):null;
+ const perimeterIn=valid?salesWholeInches(!salesPlainRect(shape)&&shapeValid&&+r.perimeter>0?salesSoldInches(+r.perimeter):2*(salesSoldInches(w)+salesSoldInches(h))):null;
  /* Минимальная площадь — самая большая из подходящих надбавок minArea. Вид
     юнита нужен только при условии по видам: без макапа условие не сходится. */
  let min=0,minBy=null;
  if(valid){const kinds=salesUnitKinds(salesMakeupById(order,line&&line.makeupId));
   const mid=line&&line.makeupId;salesSurcharges(order).forEach(x=>{const v=salesMinAreaFor(x,mid);if(x.rule.kind==='minArea'&&v>min&&salesSurchargeFits(x.rule,kinds,rounded)){min=v;minBy=x;}});}
- return {actual:actual,rounded:rounded,billable:valid?Math.max(rounded,min):null,minArea:valid&&min>rounded?{id:minBy.id,name:minBy.name,value:min}:null,perimeterIn:perimeterIn,width:w,height:h,roundedWidth:Math.ceil(bw),roundedHeight:Math.ceil(bh),...(cut?{cut}:{}),valid:valid};
+ return {actual:actual,rounded:rounded,billable:valid?Math.max(rounded,min):null,minArea:valid&&min>rounded?{id:minBy.id,name:minBy.name,value:min}:null,perimeterIn:perimeterIn,width:w,height:h,roundedWidth:salesSoldInches(bw),roundedHeight:salesSoldInches(bh),...(cut?{cut}:{}),valid:valid};
 }
 /* Центы: «ничья» в полцента (98.175 + 2.82 = 100.995) округляется вверх.
    Number.EPSILON для сотен долларов мал, и шум float решал её то вверх, то
@@ -204,6 +204,9 @@ function salesExact(value){return +(+value).toFixed(6);}
    Spiel до цента. Половина цента вверх (salesMoney) с ним сходится хуже — для
    итогов заказа не брать (аудит Qwen 28.11.2026 предлагал — оставлено). */
 function salesCents(value){return +salesExact(value).toFixed(2);}
+/* Габарит фигуры к продаже — вверх до целого. Угол в 2D sketch вводят до сотых, и ровные 42 выходили 42.0001 —
+   клиент платил за 43 (12 фигур из 48, проверка 04.12.2026). Допуск — как у контура, 1/256″. */
+function salesSoldInches(value){return Math.ceil(+value-1/256);}
 /* Дюймы продажи: вверх до целого, как в Spiel. */
 function salesWholeInches(value){return Math.ceil(+value-1e-9);}
 function salesPlainRect(shape){return !shape||shape.type==='rectangle'&&!(shape.features||[]).length&&!shapeIsDxfSource(shape);}

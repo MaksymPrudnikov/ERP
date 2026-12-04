@@ -675,9 +675,11 @@ function shapeSketchMount(root,opts){
   [[26,22],[-26-W,22],[26,-22-H],[-26-W,-22-H]].forEach(function(o,i){var px=m[0]+o[0],py=m[1]+o[1],c=i*.5+(px<6||py<6||px+W>r.width-6||py+H>r.height-6?200:0)+overLines(px,py,W,H);if(c<best){best=c;x=px;y=py;}});
   pop.style.left=Math.max(6,Math.min(x,r.width-W-6))+'px';pop.style.top=Math.max(6,Math.min(y,r.height-H-6))+'px';
  }
+ /* the mouse says which way a line turns: 235.5 and 124.5 are the same corner */
+ function turnOf(v){v=Math.abs(v)%360;return v>180?360-v:v;}
  function calc(){
   var f=startPt(),m=draw.mouse||{x:f.x+1,y:f.y,snap:'h'};if(m.snap==='p'&&!(isNaN(val('q-out'))&&isNaN(val('q-ang'))))m=Object.assign({},m,{snap:null,par:null});
-  var bp=m.pid||(m.onE&&!m.snap)?f:basePt(),dx=m.x-bp.x,dy=m.y-bp.y,len=val('q-len'),out=val('q-out'),ang=val('q-ang'),ax=Math.abs(dx)>=Math.abs(dy)?'h':'v',md=isNaN(len)?'':draw.m||'',L=isNaN(len)||md?Math.hypot(dx,dy):Math.abs(len),r={m:md,len:len,out:out,ang:ang,ax:ax},free=isNaN(len)&&isNaN(out)&&isNaN(ang);
+  var bp=m.pid||(m.onE&&!m.snap)?f:basePt(),dx=m.x-bp.x,dy=m.y-bp.y,len=val('q-len'),out=val('q-out'),ang=turnOf(val('q-ang')),ax=Math.abs(dx)>=Math.abs(dy)?'h':'v',md=isNaN(len)?'':draw.m||'',L=isNaN(len)||md?Math.hypot(dx,dy):Math.abs(len),r={m:md,len:len,out:out,ang:ang,ax:ax},free=isNaN(len)&&isNaN(out)&&isNaN(ang);
   if(m.snap==='h'&&!m.pid&&!m.onE)dy=0;if(m.snap==='v'&&!m.pid&&!m.onE)dx=0;
   if(!isNaN(len)&&L<1e-9)L=.001;
   var es=draw.fromId?SK.at(S,draw.fromId).filter(function(e){return !e.c;}):[],prev=es.length===1?es[0]:null,pd=prev?SK.dir(S,prev,draw.fromId):0;
@@ -707,7 +709,7 @@ function shapeSketchMount(root,opts){
   else if(draw.snap&&!draw.pid)add({k:'out',e:e.id,ax:draw.snap},0);
   else if(draw.pid){/* closed exactly level or plumb */var xa=SK.axis(S,e);if(Math.abs(SK.measure(S,{k:'out',e:e.id,ax:xa}))<1e-6)add({k:'out',e:e.id,ax:xa},0);}
   SK.solve(S);
-  if(joined){draw=null;closePop();var g=SK.graph(S);if(g.loop){tool='sel';only(e.id);}fitIf(!!g.loop);render();return;}
+  if(joined){draw=null;closePop();var g=SK.graph(S);if(g.loop){tool='sel';sel={};}fitIf(!!g.loop);render();return;}
   draw={kind:'line',fromId:to,chain:chain};fitIf();linePop();paint(true);if(mouse){draw.mouse=snap(pt(to),mouse,false);calc();}render();posStart();
  }
  function stopDraw(){if(draw&&draw.at){pop.querySelectorAll('input').forEach(function(i){i.value='';});settle();}if(draw&&draw.kind==='spl'&&draw.pts.length>1)return endSpline(false);draw=null;closePop();render();}
@@ -745,7 +747,7 @@ function shapeSketchMount(root,opts){
   var old=S.E.filter(function(e){return e.t==='line'&&((e.a===f&&e.b===to)||(e.a===to&&e.b===f));})[0],e;
   if(old&&!old.lock){old.t='arc';old.h=old.a===f?draw.h:-draw.h;S.D=S.D.filter(function(d){return !(d.k==='ang'&&(d.e===old.id||d.f===old.id))&&!(d.k==='on'&&d.e===old.id);});SK.tidy(S);e=old;}else e=SK.addSide(S,f,to,{t:'arc',h:draw.h});
   if(!isNaN(ri))SK.set(S,{k:'rise',e:e.id},Math.abs(ri));else if(!isNaN(ra))SK.set(S,{k:'rad',e:e.id},Math.abs(ra));
-  SK.solve(S);draw=null;closePop();var L=SK.loop(S);if(L){tool='sel';only(e.id);}fitIf(!!L);render();}
+  SK.solve(S);draw=null;closePop();var L=SK.loop(S);if(L){tool='sel';sel={};}fitIf(!!L);render();}
  function rectCalc(){var wh=$('q-w')&&$('q-w').value.match(/^(.*\d.*?)\s*[x×х*]\s*(\d.*)$/i);if(wh&&!isNaN(SK.parse(wh[1]))&&!isNaN(SK.parse(wh[2]))){$('q-w').value=wh[1];$('q-h').value=wh[2];$('q-h').focus();}var w=val('q-w'),h=val('q-h'),m=draw.mw||{x:draw.x+10,y:draw.y+10},dx=nice(m.x-draw.x),dy=nice(m.y-draw.y);if(!isNaN(w))dx=(dx<0?-1:1)*Math.abs(w);if(!isNaN(h))dy=(dy<0?-1:1)*Math.abs(h);draw.cur={x:draw.x+dx,y:draw.y+dy};if($('q-w'))$('q-w').placeholder=draw.at?SK.frac(Math.abs(dx)):'';if($('q-h'))$('q-h').placeholder=draw.at?SK.frac(Math.abs(dy)):'';}
  /* bottom and top run left to right, left and right run up: Out is always at the right or top end */
  function placeRect(){rectCalc();var c=draw.cur,x0=Math.min(draw.x,c.x),x1=Math.max(draw.x,c.x),y0=Math.min(draw.y,c.y),y1=Math.max(draw.y,c.y),w=val('q-w'),h=val('q-h'),rw=$('q-w')&&$('q-w').value,rh=$('q-h')&&$('q-h').value;if(x1-x0<1/64||y1-y0<1/64)return;push();

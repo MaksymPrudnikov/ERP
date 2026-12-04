@@ -106,6 +106,7 @@ bounding size.
 - Example: raked 40 × 60 (short side 54), 6 mm — border on top 1″ → 40 × 61 = **17.0 ft²** (16.7 by the bounding
   size); 10 mm — border 1 1/2″ → 40 × 61 1/2 → 40 × 62 = **17.3 ft²**.
 - CNC processing (polish and so on) — by the shape contour, up to a whole inch, as before.
+- A difference up to 1/256″ is neither an inch nor a slope: 42.0001 is sold as 42, and such a side gets no border (2D sketch, Dec 4, 2026).
 - A shape is anything that is not a rectangle, DXF and 2D sketch. A rectangle with holes, cutouts and radii — by its size.
 - A radius on a corner next to a notch does not change the cutting rectangle: 48 × 60 with a notch and radii is cut from 48 × 60.
 - In the line, under the Rounded Area number — `cut 40 × 61`; the area window (click the cell) shows the math:
@@ -183,6 +184,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **After Save** it is a regular shape: Edge processing, Hinge, Clamp, Patch, Hole, cutouts, frit, stamp — **along the edge**, on an arc
   too; Safety Border, Inset and the step of a unit, Muntin, mm, Print / PDF, stations, sticker, price. Cut exactly by the sketch, sold
   rounded to 1/16″. An arc, a radius and a cut corner are one edge each. The sheet header says **2D sketch**.
+- **On the shop drawing:** an arc radius is a short arrow (`R 74`), with the chord (`R 55 1/2 · chord 36`) when no other size gives it; a cut
+  corner is its length and legs `9 7/16 (8 × 5)`; holes of one row each have their own line from the edge; a clamp on a notch edge is measured at the notch.
+- **Cutting** is there to check the border: which sides and how much. A semicircle (a line and an arc) and a closed spline are shapes too.
 - **Sizes and angles put on the sketch are on the shop drawing too**: a diagonal, a height between points, an angle. There they can be
   dragged and hidden (**hide**). An angle removed in the sketch leaves the sheet.
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A

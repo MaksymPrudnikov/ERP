@@ -541,7 +541,8 @@ function shapeProdDxfFrame(){
 function shapeProdDxfDrawExtra(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return null;
   var source=shapeNormalizeSource(sDraft.source),pts=source.preview.points||[];if(pts.length<3)return null;
-  return {lite:{points:pts,notes:source.sketch?shapeSketchNotes(source.sketch):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
+  var line=sEdgeLite==null?shapeBridgeLine():null,step=line?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
+  return {lite:{points:pts,stepped:!!(step&&step.step),notes:source.sketch?shapeSketchNotes(source.sketch):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
 }
 /* Чертёж нужен и тогда, когда рез заблокирован (например, кромка без
    правила припуска): готовая форма от этого не меняется. */
@@ -569,6 +570,8 @@ function shapeProdDxfEdgesSvg(T,interactive){
     var m=shapeAt(T,ShapeModule.dxfEdgePointAt(g,g.length/2)),a=px[0],b=px[px.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
     var nx=(ccw?dy:-dy)/L,ny=(ccw?-dx:dx)/L,x=m[0]+nx*18,y=m[1]+ny*18;
     var ang=Math.atan2(dy,dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<=-90)ang+=180;
+    /* Место — из плана листа: обработка не закрывает чисел, углов и меток (shapeSlopeDxfOps). */
+    var spot=T.plan&&T.plan.op[g.id];if(spot){x=spot.x;y=spot.y;ang=spot.ang*180/Math.PI;}
     out+=`<text class='shape-prod-edge-ops' x='${x.toFixed(1)}' y='${y.toFixed(1)}' text-anchor='middle' dominant-baseline='middle' font-size='11' font-weight='700' fill='#344054' stroke='#fff' stroke-width='4' paint-order='stroke fill' transform='rotate(${ang.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})'>${esc(g.ops.map(shapeOpText).join(' + '))}</text>`;
   });
   return out;

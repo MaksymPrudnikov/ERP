@@ -3,7 +3,8 @@
    Подписывает уход кромки (1/8): пунктир отвеса или уровня снаружи стекла и число
    в конце скоса, у угла, — там, где оно ничего не закрывает. На скошенной фигуре
    раскладывает и остальные подписи листа так, чтобы число не стояло на линии и на
-   другом числе.
+   другом числе; у фигуры из точек (DXF, 2D sketch) — всегда, с радиусами и катетами
+   срезов.
    IN : контур и id рёбер, рамка чертежа F (shape/slope — shapeAt), метки и
         их размерные линии (busy), обработки, вырезы и углы фигуры
    OUT: план листа (shapeSlopePlan): F.outs — уходы, F.lines и F.blocks — занятые
@@ -96,7 +97,11 @@ function shapeSlopeLines(E,F,ctx){
   });
   /* Размеры меток — те самые, что нарисует экран (F.dims). */
   (F.dims||[]).forEach(function(o){
-    shapeSlopeChainLines(o).forEach(function(l){out.push({p:l[0],q:l[1],own:shapeSlopeChainKey(o),dim:true});});
+    shapeSlopeChainLines(o).forEach(function(l,k){
+      /* Чужое число у самой стрелки читается как её размер: линия занята и чуть дальше концов. */
+      var L=Math.hypot(l[1][0]-l[0][0],l[1][1]-l[0][1])||1,ux=ctx.dxf&&!k?(l[1][0]-l[0][0])/L*18:0,uy=ctx.dxf&&!k?(l[1][1]-l[0][1])/L*18:0;
+      out.push({p:[l[0][0]-ux,l[0][1]-uy],q:[l[1][0]+ux,l[1][1]+uy],own:shapeSlopeChainKey(o),dim:true});
+    });
   });
   ((ctx.result&&ctx.result.featureGeometry||{}).cutouts||[]).forEach(function(c){var r=shapeCutoutRadiusSpot(c,F);if(r)out.push({p:r.at,q:[r.at[0]+16,r.at[1]-16]});});
   /* Выносные общего габарита в мм — от крайних точек стекла влево и вниз. */
@@ -120,7 +125,7 @@ function shapeSlopeOverallFeet(E,F,ends){
 function shapeOverallGap(F,sides,clean,rows,pushed,key,full){
   var v=key==='L'||key==='R',gap=clean||!full?104:v?48:44,base=sides.base(key),row=rows[key];
   if(F.px)return Math.max(v&&full?48:gap,base,row&&row+66,v?48+pushed[key]:0);
-  return Math.max(gap,base>110?base:0,row>80?row+66:0);
+  return Math.max(gap,base>110?base:0,row>52?row+66:0);
 }
 /* Под шапкой листа (PRODUCTION DRAWING и строка под ней). */
 var SHAPE_TITLE_ROOM=64;
@@ -142,6 +147,15 @@ function shapeSlopePads(points,ids,F,ctx){
     var need=k===h||k===w?shapeOverallGap(F,sides,ctx.clean,rows,pushed,k,k===h?full.L||full.R:full.B||full.T)+num[k]:rows[k]+(ctx.mm?42:26);
     pad[k]=need>has[k]?Math.ceil(need-has[k])+(k==='T'?SHAPE_TITLE_ROOM:0):0;
   });
+  /* Узкая высокая фигура: верхний размер ложился на шапку листа. */
+  if(ctx.dxf){
+    var heads=[[0,340,66],[F.vw-320,320,44],[F.vw-180,180,112]],gap=w==='T'?shapeOverallGap(F,sides,ctx.clean,rows,pushed,'T',true):0;
+    E.forEach(function(e){
+      if(!e.dim||e.key!=='T')return;
+      var d=shapeSlopeDim(e,F,ctx),s=F.plan&&F.plan.slide[e.id]||[0,0],b=d.full?{x:d.at-d.w/2,y:box.top-gap-30,w:d.w}:d.box(s[0],s[1]);
+      heads.forEach(function(q){if(b.x<q[0]+q[1]&&b.x+b.w>q[0]&&b.y<q[2])pad.T=Math.max(pad.T,Math.ceil(q[2]-b.y)+4);});
+    });
+  }
   return pad;
 }
 /* Что уже занято на листе: числа размеров на своих местах, метки и числа их
@@ -179,7 +193,7 @@ function shapeSlopeChainAt(o,p){
 }
 function shapeSlopeChainPos(o){return o.pos+o.dir*shapeDimChainShift(o);}
 /* В мм у дюймового числа — знак дюйма. */
-function shapeSlopeChainText(o){return o.text+(o.T&&o.T.metric&&!/″$/.test(o.text)?'″':'');}
+function shapeSlopeChainText(o){return o.text+(o.T&&(o.T.metric||o.T.inchMark)&&!/″$/.test(o.text)?'″':'');}
 function shapeSlopeChainLines(o){
   var pos=shapeSlopeChainPos(o),put=function(p,far){return shapeSlopeChainAt(o,o.vertical?[far?p[0]:pos,p[1]]:[p[0],far?p[1]:pos]);},out=[[put(o.a),put(o.b)]];
   if(o.witness)[o.a,o.b].forEach(function(p){out.push([put(p,true),put(p)]);});
@@ -234,8 +248,8 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
   var straight=shapeSlopeStraight(points,ids),own=points.map(function(p,i){return straight[i]&&!!shapeSlopeOut(p,points[(i+1)%points.length]);});
   /* Фигура без малого ухода — как раньше; угол, включённый на ней, тоже обходит занятое. */
   var layout=ctx.def&&ctx.def.drawingLayout||{},angle=!ctx.mm&&!ctx.angles&&Object.keys(layout).some(function(k){return k.indexOf('angle:')===0&&layout[k].show===true;});
-  if(!F.px&&(ctx.noOuts||!own.some(Boolean))&&!angle&&!(ctx.notes||[]).length)return;
-  var E=shapeSlopeEdges(points,ids,F,straight,ctx),plan={slide:{},num:{},diag:[],op:{},angle:[],cut:{},dim:{}};
+  if(!ctx.dxf&&!F.px&&(ctx.noOuts||!own.some(Boolean))&&!angle&&!(ctx.notes||[]).length)return;
+  var E=shapeSlopeEdges(points,ids,F,straight,ctx),plan={dxf:!!ctx.dxf,slide:{},num:{},diag:[],op:{},angle:[],cut:{},dim:{},arc:{},legs:{}};
   F.dims=ctx.busy&&ctx.busy.dims?ctx.busy.dims(F,points):[];F.bars=ctx.busy&&ctx.busy.bars?ctx.busy.bars(F,points):[];
   F.blocks=shapeSlopeBlocks(E,F,ctx);F.lines=shapeSlopeLines(E,F,ctx);F.plan=plan;
   if(!ctx.noOuts)F.outs=shapeSlopeOuts(points,ids,F,fmt,geo,straight);
@@ -244,13 +258,18 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
   /* Число размера скользит вдоль своей линии, встаёт за её концом, а негде и там —
      дальше от стекла с тонкой выноской. Число вдоль кромки — с другой её стороны. */
   E.forEach(function(e){
-    if(ctx.smart||!e.near)return;
+    if(ctx.smart||!e.near&&!(ctx.dxf&&straight[e.i]))return;
+    if(!e.near){shapeSlopeSlantSpot(e,F,ctx,E);return;}
     var own=F.blocks.filter(function(b){return b.own===e.i&&b.num;})[0],hit=null;
     if(!e.dim){plan.num[e.id]=shapeSlopeNumSpot(e,F,ctx);return;}
     var d=shapeSlopeDim(e,F,ctx),lim=d.span/2+d.w/2+14;if(d.full)return;
-    [0,16,32,50].some(function(ex){
-      for(var k=0;k*4<=lim+(ex?24:0)&&!hit;k++)[1,-1].forEach(function(s){if(!hit&&shapeSlopeClear(F,d.box(s*k*4,ex),e.i))hit=[s*k*4,ex];});
-      return !!hit;
+    /* У фигуры из точек число сперва ищет место вне стекла: внутри ещё встанут обработка и углы. */
+    var glass=E.map(function(x){return x.a;}),off=function(b){return !fabPointInPoly([b.x+b.w/2,b.y+b.h/2],glass);};
+    [!!ctx.dxf,false].some(function(outside){
+      return [0,16,32,50].some(function(ex){
+        for(var k=0;k*4<=lim+(ex?24:0)&&!hit;k++)[1,-1].forEach(function(s){var b=d.box(s*k*4,ex);if(!hit&&(!outside||off(b))&&shapeSlopeClear(F,b,e.i))hit=[s*k*4,ex];});
+        return !!hit;
+      });
     });
     plan.slide[e.id]=hit||[0,0];
     if(own&&hit)Object.assign(own,d.box(hit[0],hit[1]));
@@ -259,7 +278,7 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
   F.dims.forEach(function(o){shapeSlopeChainSpot(o,F,E.map(function(e){return e.a;}));});
   /* Размеры 2D sketch: прямая между точками — раньше углов, остальные — последними. */
   var notes=ctx.notes||[];if(notes.length)shapeSketchNotePlan(notes.filter(function(x){return x.k==='dist';}),F,ctx.mm);
-  E.forEach(function(e){if(e.ops)shapeSlopeOpSpot(e,F,ctx);});
+  if(ctx.dxf){shapeSlopeRadii(E,F,ctx);shapeSlopeDxfOps(E,F,ctx);}else E.forEach(function(e){if(e.ops)shapeSlopeOpSpot(e,F,ctx);});
   shapeSlopeAngles(points,F,ctx);
   ((ctx.result&&ctx.result.featureGeometry||{}).cutouts||[]).forEach(function(c,i){shapeSlopeCutSpot(c,i,F,ctx);});
   if(notes.length)shapeSketchNotePlan(notes.filter(function(x){return x.k!=='dist';}),F,ctx.mm);
@@ -281,6 +300,91 @@ function shapeSlopeNumSpot(e,F,ctx){
     return !!hit;
   });
   return hit||[0,0];
+}
+/* Повёрнутая строка: рамки по её длине — одна рамка на наклонную занимала бы лист. */
+function shapeSlopeTurned(x,y,w,h,ang){
+  var n=Math.max(1,Math.ceil(w/h)),c=Math.cos(ang),s=Math.sin(ang),k=h*(1+Math.min(Math.abs(c),Math.abs(s))*.3),out=[],i,t;
+  if(Math.abs(s)<.02)return [{x:x-w/2,y:y-h/2,w:w,h:h}];
+  if(Math.abs(c)<.02)return [{x:x-h/2,y:y-w/2,w:h,h:w}];
+  for(i=0;i<n;i++){t=(i+.5)/n*w-w/2;out.push({x:x+c*t-k/2,y:y+s*t-k/2,w:k,h:k});}
+  return out;
+}
+function shapeSlopeWide(text,size){var w=0;String(text).split('').forEach(function(ch){w+=/[0-9A-Za-z×]/.test(ch)?.57:.33;});return w*size+4;}
+function shapeSlopeReadable(dx,dy){var a=Math.atan2(dy,dx);if(a>Math.PI/2)a-=Math.PI;if(a<-Math.PI/2)a+=Math.PI;return a;}
+/* Длина косой кромки фигуры из точек — вдоль неё: занято (пунктир отвеса, чужое число) — дальше по кромке, дальше от неё,
+   по другую сторону (проверка 192 фигур, 04.12.2026: «60» стояло на отвесе). */
+function shapeSlopeSlantSpot(e,F,ctx,E){
+  var len=Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])||1;if(len<14)return;
+  var ux=(e.b[0]-e.a[0])/len,uy=(e.b[1]-e.a[1])/len,ang=shapeSlopeReadable(ux,uy),off=23+(ctx.mm?8:0),real=Math.hypot(e.q[0]-e.p[0],e.q[1]-e.p[1]),
+      legs=F.plan.legs[e.id]=shapeSlopeLegs(e,E,F,ctx),w=ctx.mm?shapeSlopeWide('('+shapeMmText(real)+')'+legs,14.5):shapeSlopeWide(shapeDrawingDim(real)+legs,SHAPE_DIM_FONT),h=ctx.mm?30:17,hit=null;
+  F.blocks=F.blocks.filter(function(b){return b.own!==e.i;});
+  /* У ступенчатого юнита внутри — меньший лайт со своими размерами: число только снаружи. */
+  (ctx.stepped?[0,14,28,44,60]:[0,14,28,-2*off,-2*off-14]).some(function(d){
+    for(var k=0;k*4<=Math.max(12,len/2)&&!hit;k++)[1,-1].forEach(function(s){
+      if(hit)return;
+      var x=e.mx+e.nx*(off+d)+ux*s*k*4,y=e.my+e.ny*(off+d)+uy*s*k*4,boxes=shapeSlopeTurned(x,y,w,h,ang);
+      if(boxes.every(function(b){return shapeSlopeClear(F,b);}))hit={d:[x-e.mx-e.nx*off,y-e.my-e.ny*off],boxes:boxes};
+    });
+    return !!hit;
+  });
+  F.plan.num[e.id]=hit?hit.d:[0,0];
+  (hit?hit.boxes:shapeSlopeTurned(e.mx+e.nx*off,e.my+e.ny*off,w,h,ang)).forEach(function(b){F.blocks.push(Object.assign({own:e.i},b));});
+}
+/* Катеты среза угла, которых нет среди размеров листа: «9 7/16 (8 × 5)» — срез размечают по катетам. */
+function shapeSlopeLegs(e,E,F,ctx){
+  var n=E.length,a=E[(e.i-1+n)%n],b=E[(e.i+1)%n],dx=Math.abs(e.q[0]-e.p[0]),dy=Math.abs(e.q[1]-e.p[1]);
+  if(!a.near||!b.near||a.near===b.near||Math.min(dx,dy)<1/16||Math.max(dx,dy)>Math.max(F.W,F.H)*.45)return '';
+  var seen=function(v){return [F.W,F.H].concat(E.filter(function(x){return x.near;}).map(function(x){return shapeNearAxisRun(x.p,x.q);})).some(function(z){return Math.abs(z-v)<1/32;});};
+  if(seen(dx)&&seen(dy))return '';
+  var f=ctx.mm?shapeMmText:shapeDrawingDim;return ' ('+f(dx)+' × '+f(dy)+')';
+}
+/* Радиус дуги: короткая выноска на стекле (малый — снаружи), мимо чисел. Линия через весь лист от центра и радиус за краем
+   листа у вогнутой дуги ничего не говорили цеху (04.12.2026). Дуга не касается соседей и её хорды нет среди размеров —
+   хорда рядом: по радиусу и хорде её строят. */
+function shapeSlopeRadii(E,F,ctx){
+  var groups={},order=[];E.forEach(function(e){if(!groups[e.id]){groups[e.id]=[];order.push(e.id);}groups[e.id].push(e);});
+  order.forEach(function(id){
+    var g=groups[id];if(g.length<8)return;
+    var pts=g.map(function(e){return e.p;}).concat([g[g.length-1].q]),fit=shapeMetricArcFit(pts);if(!fit||fit.closed)return;
+    var f=ctx.mm?function(v){return shapeMetricFormat(v*SHAPE_MM_PER_INCH);}:shapeDrawingDim,m=g[Math.floor(g.length/2)],M=m.a,n=E.length,C=shapeAt(F,[fit.cx,fit.cy]),rd=Math.hypot(C[0]-M[0],C[1]-M[1]),
+        len=g.reduce(function(s,e){return s+Math.hypot(e.q[0]-e.p[0],e.q[1]-e.p[1]);},0),before=E[(g[0].i-1+n)%n],after=E[(g[g.length-1].i+1)%n],dir=function(e){return Math.atan2(e.q[1]-e.p[1],e.q[0]-e.p[0]);},
+        turn=Math.abs(shapeMetricAngleDelta((dir(after)-dir(before))*180/Math.PI)),touch=Math.abs(turn-len/fit.r*180/Math.PI)<1.5,chord=Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1]),
+        seen=[F.W,F.H].concat(E.filter(function(x){return x.near&&groups[x.id].length<8;}).map(function(x){return shapeNearAxisRun(x.p,x.q);})).some(function(z){return Math.abs(z-chord)<1/32;}),
+        text='R '+f(fit.r)+(touch||seen?'':' · chord '+f(chord)),w=text.length*14*.56+4,small=rd<90&&!fabPointInPoly([M[0]+m.nx*3,M[1]+m.ny*3],E.map(function(e){return e.a;})),hit=null,
+        out=[1,-1].map(function(s){return small?s:-s;});
+    out.some(function(s){return [30,46,64,86,112,150].some(function(d){return [0,24,-24,52,-52,90,-90].some(function(k){
+      var ux=m.nx*s,uy=m.ny*s,x=M[0]+ux*(d+Math.abs(ux)*w/2)-uy*k,y=M[1]+uy*(d+Math.abs(uy)*9)+ux*k,box={x:x-w/2,y:y-9,w:w,h:18};
+      if(box.x<4||box.x+w>F.vw-4||box.y<4||box.y+18>F.vh-4||!shapeSlopeClear(F,box))return false;
+      var ax=Math.abs(M[0]-x)-w/2,ay=Math.abs(M[1]-y)-9,from=ax>ay?[x+Math.sign(M[0]-x)*(w/2+3),y]:[x,y+Math.sign(M[1]-y)*11];
+      if(F.blocks.some(function(b){return shapeSlopeSegHit(from,[M[0]+(from[0]-M[0])*.2,M[1]+(from[1]-M[1])*.2],b);}))return false;
+      hit={x:x,y:y,from:from,to:M,text:text};F.blocks.push(box);F.lines.push({p:from,q:M});return true;
+    });});});
+    if(!hit){var ix=-m.nx,iy=-m.ny;hit={x:M[0]+ix*(40+Math.abs(ix)*w/2),y:M[1]+iy*49,from:[M[0]+ix*30,M[1]+iy*30],to:M,text:text};}
+    F.plan.arc[id]=hit;
+  });
+}
+/* Обработка кромки фигуры из точек: вдоль кромки внутри стекла, у середины; занято числом, меткой, углом — дальше по
+   кромке, глубже, снаружи. Дуга — одна кромка из многих отрезков. */
+function shapeSlopeDxfOps(E,F,ctx){
+  var groups={},order=[];E.forEach(function(e){if(!groups[e.id]){groups[e.id]=[];order.push(e.id);}groups[e.id].push(e);});
+  order.forEach(function(id){
+    var g=groups[id],ops=g[0].ops;if(!ops)return;
+    var L=g.map(function(e){return Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1]);}),total=L.reduce(function(s,v){return s+v;},0)||1,w=ops.length*11*.6+4,h=12,hit=null;
+    var at=function(t,off){
+      var left=t*total,i=0;while(i<g.length-1&&left>L[i]){left-=L[i];i++;}
+      var e=g[i],k=L[i]?left/L[i]:0,x=e.a[0]+(e.b[0]-e.a[0])*k-e.nx*off,y=e.a[1]+(e.b[1]-e.a[1])*k-e.ny*off;
+      return {x:x,y:y,ang:shapeSlopeReadable(e.b[0]-e.a[0],e.b[1]-e.a[1])};
+    };
+    /* Кромка короче подписи: подпись — рядом, а не поверх неё. */
+    var tiny=total<w+14;
+    (tiny?[18,32,46,60,76,94,-16,-30,-44]:[18,32,46,-14,-28]).some(function(off){return (tiny?[.5,1,0,1.6,-.6,2.4,-1.4]:[.5,.42,.58,.34,.66,.26,.74,.18,.82]).some(function(t){
+      var c=at(t,off);if(!shapeSlopeTurned(c.x,c.y,w,h,c.ang).every(function(b){return shapeSlopeClear(F,b);}))return false;
+      hit=c;return true;
+    });});
+    hit=hit||at(.5,18);
+    shapeSlopeTurned(hit.x,hit.y,w,h,hit.ang).forEach(function(b){F.blocks.push(b);});
+    F.plan.op[id]=hit;
+  });
 }
 /* Длина почти ровной кромки вдоль скоса, мм: лист показывает сотые, и у неё бывает
    своё число рядом с прямым (владелец, 03.12.2026: «в мм пропал размер по диагонали»).
@@ -344,7 +448,7 @@ function shapeSlopeAngles(points,F,ctx){
   points.forEach(function(p,i){
     var prev=Q[(i-1+n)%n],b=Q[i],next=Q[(i+1)%n],P=points[(i-1+n)%n],N=points[(i+1)%n],key='angle:p'+i;
     var deg=shapeMetricPositiveAngle(Math.atan2(P[1]-p[1],P[0]-p[0])-Math.atan2(N[1]-p[1],N[0]-p[0]))*180/Math.PI;if(fabSignedArea(points)<0)deg=360-deg;
-    if(Math.abs(deg-180)<.5)return;
+    if(Math.abs(deg-180)<.5||ctx.dxf&&ctx.ids[i]===ctx.ids[(i-1+n)%n])return;
     if(!ctx.mm){
       if(ek)key=ctx.angles+'angle:'+ek[(i-1+n)%n]+'~'+ek[i];
       else V.forEach(function(v){if(Math.hypot(v.x-p[0],v.y-p[1])<1e-6)key='angle:'+v.id;});

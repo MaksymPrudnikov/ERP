@@ -28,11 +28,18 @@ function shapeMetricAnnotations(result,opts){
     var len=edge&&isFinite(edge.length)?+edge.length:Math.hypot(dx,dy);perimeterIn+=len;
     return {edgeId:String(edge&&edge.id!=null?edge.id:(edgeIds[i]!=null?edgeIds[i]:'SEG-'+(i+1))),index:i,p1:p1.slice(),p2:p2.slice(),lengthMm:shapeMetricRound(len*SHAPE_MM_PER_INCH),bearingDeg:shapeMetricRound(Math.atan2(dy,dx)*180/Math.PI)};
   });
+  /* Дуга — восемь и больше отрезков одной кромки: у её конца угол считается по касательной, а не по первому отрезку
+     (прямой угол выходил 90.30°, касание 179.34° — проверка 192 фигур, 04.12.2026). */
+  var total=points.length,count={};segments.forEach(function(s){count[s.edgeId]=(count[s.edgeId]||0)+1;});
+  var curve=function(i){i=(i+total)%total;return count[segments[i].edgeId]>=8?segments[i].edgeId:'';},
+    dirOf=function(i){i=(i+total)%total;var a=points[i],b=points[(i+1)%total];return Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;},
+    lenOf=function(i){i=(i+total)%total;var a=points[i],b=points[(i+1)%total];return Math.hypot(b[0]-a[0],b[1]-a[1]);},
+    half=function(end,next){return curve(end)&&curve(end)===curve(next)?shapeMetricAngleDelta(next>end?dirOf(next)-dirOf(end):dirOf(end)-dirOf(next))*lenOf(end)/(lenOf(end)+lenOf(next)):0;};
   var vertices=points.map(function(point,i){
     var prev=points[(i-1+points.length)%points.length],next=points[(i+1)%points.length];
     var inDeg=Math.atan2(point[1]-prev[1],point[0]-prev[0])*180/Math.PI;
     var outDeg=Math.atan2(next[1]-point[1],next[0]-point[0])*180/Math.PI;
-    var turn=shapeMetricAngleDelta(outDeg-inDeg),angle=180-orient*turn;
+    var joint=curve(i-1)!==curve(i),turn=shapeMetricAngleDelta(outDeg-inDeg)-(joint?half(i-1,i-2)+half(i,i+1):0),angle=180-orient*turn;
     if(angle<=0)angle+=360;
     if(angle>360)angle-=360;
     return {index:i,point:point.slice(),angleDeg:shapeMetricRound(angle),convex:angle<=180+1e-7};
@@ -40,7 +47,7 @@ function shapeMetricAnnotations(result,opts){
   /* После округления каждой вершины отдельно может остаться сотая градуса.
      Возвращаемые значения всё равно обязаны сохранять инвариант многоугольника. */
   var expected=(points.length-2)*180,angleSum=vertices.reduce(function(sum,v){return sum+v.angleDeg;},0),angleResidual=shapeMetricRound(expected-angleSum);
-  if(vertices.length&&angleResidual)vertices[vertices.length-1].angleDeg=shapeMetricRound(vertices[vertices.length-1].angleDeg+angleResidual);
+  if(vertices.length&&angleResidual&&!segments.some(function(s,i){return curve(i);}))vertices[vertices.length-1].angleDeg=shapeMetricRound(vertices[vertices.length-1].angleDeg+angleResidual);
   var b=fabEdgeBounds(points);
   return {units:'mm',segments:segments,vertices:vertices,bbox:{widthMm:shapeMetricRound((b.maxX-b.minX)*SHAPE_MM_PER_INCH),heightMm:shapeMetricRound((b.maxY-b.minY)*SHAPE_MM_PER_INCH)},perimeterMm:shapeMetricRound(perimeterIn*SHAPE_MM_PER_INCH)};
 }
