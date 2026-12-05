@@ -112,6 +112,8 @@ bounding size.
   size); 10 mm — border 1 1/2″ → 40 × 61 1/2 → 40 × 62 = **17.3 ft²**.
 - CNC processing (polish and so on) — by the shape contour, up to a whole inch, as before.
 - A difference up to 1/256″ is neither an inch nor a slope: 42.0001 is sold as 42, and such a side gets no border (2D sketch, Dec 4, 2026).
+  The same for edge-work inches (Flat Polish, arris, Lami Polish, CNC) and mirror sealant: a shape 42 × 30 with a point at
+  30.0001 — Flat Polish 144″, like the perimeter (before Dec 5, 2026 it was 145).
 - A shape is anything that is not a rectangle, DXF and 2D sketch. A rectangle with holes, cutouts and radii — by its size.
 - A radius on a corner next to a notch does not change the cutting rectangle: 48 × 60 with a notch and radii is cut from 48 × 60.
 - In the line, under the Rounded Area number — `cut 40 × 61`; the area window (click the cell) shows the math:
@@ -192,6 +194,11 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **After Save** it is a regular shape: Edge processing, Hinge, Clamp, Patch, Hole, cutouts, frit, stamp — **along the edge**, on an arc
   too; Safety Border, Inset and the step of a unit, Muntin, mm, Print / PDF, stations, sticker, price. Cut exactly by the sketch; sold
   with each side up to a whole inch (see «Shape area»), a tail under 1/256″ is not an inch. An arc, a radius and a cut corner are one edge each. The sheet header says **2D sketch**.
+- **Lite Inset** (step unit; for 2D sketch, DXF and any shape): every point of the lite is no closer to each edge than its inset —
+  along the whole side, not only at the corners. Where two neighbouring edges have different insets, the lite's corner is rounded
+  by the inset radius around the vertex: a V cut with insets 0 and 3″ — a 3″ arc. An arch, a corner radius and a gothic arch with a
+  different inset on the arc and the walls are built. If it cannot be done — a refusal in words: «the inset cannot be kept along
+  every edge.» (Dec 5, 2026).
 - **On the shop drawing:** an arc radius is a short arrow (`R 74`), with the chord (`R 55 1/2 · chord 36`) when no other size gives it; a cut
   corner is its length and legs `9 7/16 (8 × 5)`; holes of one row each have their own line from the edge; a clamp on a notch edge is measured at the notch.
 - **Cutting** is there to check the border: which sides and how much. A semicircle (a line and an arc) and a closed spline are shapes too.

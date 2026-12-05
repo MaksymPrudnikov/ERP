@@ -122,8 +122,9 @@ function archColsJoin(parts){
    номер сборки, прайс, клиенты, каталог месяц не пересчитывают (владелец
    04.11.2026, вариант А: прошлое в отчётах как было). PR, который меняет
    функции фактов, ARCH_GENS или расчёт части, поднимает её руками — все
-   месяцы пересчитаются один раз, на каждом компьютере и на сервере. */
-const ARCH_RULES=1;
+   месяцы пересчитаются один раз, на каждом компьютере и на сервере.
+   2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026). */
+const ARCH_RULES=2;
 const ARCH_ALL=Object.keys(ARCH_GENS);
 function archFactsGet(keys){return storageIdbTx(['facts'],'readonly',tx=>{const st=tx.objectStore('facts'),out={v:new Array(keys.length)};keys.forEach((k,i)=>{st.get(k).onsuccess=e=>{out.v[i]=e.target.result;};});return out;}).then(o=>o.v);}
 /* Запись месяца: заголовок последним — без него столбцы не читаются. Диск

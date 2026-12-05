@@ -3609,6 +3609,21 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
              triple:[['EDGE:lamiPolish:flatx3',128,0.84]],
              solo:[['EDGE:flatPolish:6',128,0.07]]});
 
+    /* Аудит 04.12.2026: проверка выше — только прямоугольник. У фигуры кромка округлялась без допуска 1/256″, и точка
+       на 0.0001″ выше (угол 2D sketch до сотых) давала Flat Polish 145 при периметре к продаже 144. Правило владельца —
+       одно на всю продажу: хвост меньше 1/256″ — не дюйм. */
+    eq('кромка фигуры с шумом четвёртого знака — те же дюймы, что периметр к продаже: 144, а не 145', await t.p.evaluate(`(()=>{${LAM_SETUP}
+      const out={};
+      const fig=(t,w)=>{const s=salesLineGeometryShape(line);s.type='custom';s.polygon=[[0,0],[w,0],[w,30],[0,30.0001]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));s.edgeOps={};
+        ShapeModule.compute(s).edges.forEach(e=>{s.edgeOps[e.id]=[shapeNormalizeOp({type:t})];});};
+      solo(6);fig('Flat Polish',42);out.flat=edge();out.perimeter=salesLineAreasLive(line,soDraft).perimeterIn;
+      lam(6,6);fig('Flat Polish',42);out.plies=edge();
+      lam(6,6);fig('Lami Polish',42);out.lami=edge();
+      solo(6);fig('Flat Polish',42.03125);out.tail=edge();
+      return out;
+    })()`), {flat:[['EDGE:flatPolish:6',144,0.07]],perimeter:144,plies:[['EDGE:flatPolish:6',288,0.07]],
+             lami:[['EDGE:lamiPolish:flatx2',144,0.56]],tail:[['EDGE:flatPolish:6',145,0.07]]});
+
     /* Владелец, 04.12.2026: «каждое стекло ломается отдельно» — бордер ламината по плите, и в счёте, и в форме. */
     eq('бордер ламината — по толщине плиты: 6+6 и 8+8+8 как одно стекло 6 и 8; форма показывает то же', await t.p.evaluate(`(()=>{${LAM_SETUP}
       const out={};

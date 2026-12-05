@@ -11,12 +11,12 @@
         sales/line-metrics)
    OUT: line.measure {sig, rows, areas, lites — геометрия лайтов для веса}; salesMeasureFor — записанное, если
         отпечаток сошёлся; salesLineSig — отпечаток; salesMeasureWrite — запись
-        заказа (Save, правка данных 9)
+        заказа (Save, правка данных 9); SALES_MEASURE_RULES — метка правил количеств
 
    Отпечаток (sig) — всё, что читает расчёт количеств из самого заказа:
    строка без полей учёта (батч, Hold, Cancel, количество, ставки, заметки),
    её makeup, наборы работ, клиент, прайс и числа надбавок заказа, фигуры
-   строки и лайтов.
+   строки и лайтов, метка правил (SALES_MEASURE_RULES): сменили правило — сменить метку.
    Не сошёлся — строку считают по фигуре, как раньше, а запишет её
    следующий Save. Справочники Master Data (стекло, ставки, прайсы клиента)
    в отпечаток не входят: сохранённый заказ от них не меняется (владелец,
@@ -26,6 +26,7 @@
 const SALES_MEASURE_SKIP=new Set(['measure','qty','chargePricing','priceManual','batchedAt','cutStartedAt','batchNo','batchManaged',
  'onHold','holdReason','holdAt','heldUnits','cancelledUnits','shipQueue','mark','notes','weightExtras']);
 let salesMeasureOff=0;
+const SALES_MEASURE_RULES='inches-3';
 /* Два независимых 32-битных хеша — 16 знаков. */
 function salesMeasureHash(s){
  let a=2166136261,b=5381;
@@ -52,9 +53,10 @@ function salesMeasureSig(line,order){
  if(order.minArea)parts.push('min:'+salesMeasurePart(order.minArea));
  /* Фигура по режущему прямоугольнику — только у новых заказов: отпечатки старых прежние. */
  if(order.shapeCut)parts.push('shape-cut');
- /* Новое правило количеств (дюймы кромки как в Spiel, 02.11.2026): записанные
-    раньше строки считаются заново. */
- parts.push('inches-2');
+ /* Метка правил количеств: сменили правило — сменить метку, и записанные раньше строки считаются заново
+    (тест «сторож метки» в test/line-measure.js). inches-2 — дюймы кромки как в Spiel (02.11.2026);
+    inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026). */
+ parts.push(SALES_MEASURE_RULES);
  return salesMeasureHash(JSON.stringify(parts));
 }
 /* Расчёт по фигуре — то, что записывается. */
