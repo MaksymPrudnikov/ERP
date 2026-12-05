@@ -10,14 +10,24 @@
    лежит контур DXF, поэтому рез, бордер, цена, стикер и станок считаются
    теми же функциями; кромки и фурнитура остаются на своих линиях.
    На телефоне не чертят (владелец, 04.12.2026: «каждое касание сразу создавало
-   линию… для телефона такая опция не нужна»): готовую фигуру и её чертёж видно.
+   линию… для телефона такая опция не нужна»): готовую фигуру и её чертёж видно;
+   окно ПК сузили до телефона — окно закрывается, как по Cancel.
    ===================================================================== */
 let shapeSketchWin=null;
 /* Единицы нового чертежа — как в прошлый раз (переключатель in | mm в углу окна). */
 let shapeSketchUnitsLast='in';
 function shapeSketchClose(){
   if(!shapeSketchWin)return;
+  shapeSketchPhoneWatch(false);
   shapeSketchWin.app.close();shapeSketchWin.root.remove();shapeSketchWin=null;document.body.classList.remove('sk-open');
+}
+/* Экран стал телефоном (сузили окно ПК) — окно закрывается, как по Cancel: с вопросом, если чертёж правили (аудит 04.12.2026). */
+function shapeSketchPhone(){if(shapeSketchWin&&!shapeSketchHere())shapeSketchWin.app.cancel();}
+let shapeSketchPhoneMq=null;
+function shapeSketchPhoneWatch(on){
+  if(!shapeSketchPhoneMq&&typeof MOBILE_QUERY==='string'&&window.matchMedia)shapeSketchPhoneMq=window.matchMedia(MOBILE_QUERY);
+  var mq=shapeSketchPhoneMq;if(!mq)return;
+  if(mq.addEventListener)mq[on?'addEventListener':'removeEventListener']('change',shapeSketchPhone);else mq[on?'addListener':'removeListener'](shapeSketchPhone);
 }
 /* Чертят на ПК и планшете; на телефоне готовый чертёж только смотрят (mobilePhone). */
 function shapeSketchHere(){return !(typeof mobilePhone==='function'&&mobilePhone());}
@@ -32,6 +42,7 @@ function shapeSketchOpen(){
   shapeSketchWin={root:root,app:shapeSketchMount(root,{sketch:sketch,title:'2D Sketch',
     onCancel:function(changed){if(changed&&!confirm('Discard the changes?'))return;shapeSketchClose();render();},
     onSave:shapeSketchSave})};
+  shapeSketchPhoneWatch(true);
 }
 function shapeSketchSave(sketch){
   var made=shapeSketchPreview(sketch);if(!made.ok){alert(made.error);return;}

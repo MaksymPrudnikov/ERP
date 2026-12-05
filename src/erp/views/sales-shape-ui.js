@@ -123,7 +123,9 @@ function shapeLayoutScale(key,step){
 function shapeLayoutHide(key){if(!sDraft)return;shapeLayoutAdoptLegacy();if(shapeAngleByChoice(key))delete shapeLayoutMap()[key];else shapeLayoutEntry(key).hide=true;sLayoutEdit=null;refreshShapeEditor();}
 /* Вершины другие — включённые углы уходят: номер вершины достаётся новой. */
 function shapeAnglesForget(id){var m=sDraft.drawingLayout||{};Object.keys(m).forEach(function(k){if(shapeAngleByChoice(k)&&(id==null||k==='angle:'+id))delete m[k];});}
-function shapeLayoutShow(key){if(!sDraft)return;var rec=shapeLayoutEntry(key);if(shapeAngleByChoice(key))rec.show=true;delete rec.hide;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
+/* Записи «скрыто» нет — число спрятал размер Size из 2D sketch (повтор, shapeLiteSheetSvg): «показать» запоминается,
+   иначе лист спрячет его снова. */
+function shapeLayoutShow(key){if(!sDraft)return;var rec=shapeLayoutEntry(key);if(shapeAngleByChoice(key)||rec.hide!==true)rec.show=true;delete rec.hide;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
 function shapeLayoutReset(key){if(!sDraft)return;var rec=shapeLayoutEntry(key);delete rec.dx;delete rec.dy;delete rec.scale;delete rec.hide;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
 /* Стрелки клавиатуры ведут подпись по той же оси, что и мышь: линия размера
    — только поперёк себя. */

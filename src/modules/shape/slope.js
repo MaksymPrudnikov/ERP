@@ -76,13 +76,15 @@ function shapeSlopeCross(a,b,c,d){
 }
 /* Где увеличенный контур испортил фигуру (номера рёбер; пусто — годится): ребро
    повёрнуто больше чем на 12° или вдоль себя сжалось либо вытянулось больше чем
-   в 1,4 раза (короткая полка остаётся полкой), контур пересёк сам себя. */
-function shapeSlopeBad(points,disp,straight){
+   в 1,4 раза (короткая полка остаётся полкой), контур пересёк сам себя. turn — косинус
+   предельного поворота: 12°, в мм — 16° (число ухода «15.88» шире «5/8» и иначе не входит в
+   зазор; аудит 04.12.2026, фигура владельца). */
+function shapeSlopeBad(points,disp,straight,turn){
   var n=points.length,i,j,a,b,da,db,len,dl,dot,bad=[];
   for(i=0;i<n;i++){
     a=points[i];b=points[(i+1)%n];da=disp[i];db=disp[(i+1)%n];
     len=Math.hypot(b[0]-a[0],b[1]-a[1]);dl=Math.hypot(db[0]-da[0],db[1]-da[1]);dot=(b[0]-a[0])*(db[0]-da[0])+(b[1]-a[1])*(db[1]-da[1]);
-    if(len>1e-6&&(dot<len*len/1.4||dot>len*len*1.4||dot<len*dl*.978))bad.push(i);
+    if(len>1e-6&&(dot<len*len/1.4||dot>len*len*1.4||dot<len*dl*turn))bad.push(i);
   }
   for(i=0;i<n;i++)if(straight[i])for(j=0;j<n;j++)if(j!==i&&(j+1)%n!==i&&(i+1)%n!==j&&shapeSlopeCross(disp[i],disp[(i+1)%n],disp[j],disp[(j+1)%n]))bad.push(i,j);
   return bad;
@@ -99,7 +101,7 @@ function shapeSlopeBad(points,disp,straight){
 /* Чертёж листа — 660 точек по длинной стороне (shapeProductionDrawingFrame). Зазор у угла скоса, точки: у отвесной
    стены вмещает «1/16» шириной, у ровной — высотой строки. */
 var SHAPE_SLOPE_LONG=660,SHAPE_SLOPE_GAP={v:40,h:26};
-function shapeSlopeDisplay(points,ids){
+function shapeSlopeDisplay(points,ids,mm){
   var n=(points||[]).length;if(n<3||n>4096||!ids||ids.length!==n)return null;
   var straight=shapeSlopeStraight(points,ids),gx=points.map(function(p,i){return i;}),gy=gx.slice(),used=gx.map(function(){return false;}),held=[used.slice(),used.slice()];
   function root(g,i){while(g[i]!==i)i=g[i];return i;}
@@ -131,7 +133,7 @@ function shapeSlopeDisplay(points,ids){
   for(var tries=0;live&&tries<60;tries++){
     var shift=points.map(function(p,i){return [0,1].map(function(axis){return dev(i,axis)*(gain[keys[i][axis]]-1);});});
     if(used.some(function(u){return !u;}))shapeSlopeArcs(points,used,held,shift);
-    var disp=points.map(function(p,i){return [p[0]+shift[i][0],p[1]+shift[i][1]];}),bad=shapeSlopeBad(points,disp,straight);
+    var disp=points.map(function(p,i){return [p[0]+shift[i][0],p[1]+shift[i][1]];}),bad=shapeSlopeBad(points,disp,straight,mm?Math.cos(16*Math.PI/180):.978);
     if(!bad.length)return disp.some(function(q,i){return Math.hypot(q[0]-points[i][0],q[1]-points[i][1])>1/64;})?disp:null;
     var cut={};
     bad.forEach(function(i){[i,(i+1)%n].forEach(function(p){keys[p].forEach(function(key){if(gain[key]>1)cut[key]=true;});});});
