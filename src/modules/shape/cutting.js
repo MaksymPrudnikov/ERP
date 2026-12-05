@@ -12,66 +12,139 @@
    стекло меньше первого на заданный отступ. */
 function shapeOffsetVariable(points,distances){return shapeOffsetSigned(points,(distances||[]).map(function(d){return Math.max(0,+d||0);}),true);}
 /* Отступ внутрь: каждая точка не ближе своего отступа к кромке и внутри детали. Пока углы простые, хватает
-   пересечения соседних линий. У острого стыка с дугой её короткие отрезки уходят под соседа: контур выходил
-   неверным молча или отказывал (проверка 192 фигур, 04.12.2026) — тогда он собирается из годных кусков.
-   from[k] — какой кромке исходного контура принадлежит кромка k. */
+   пересечения соседних линий. У острого стыка с дугой её короткие отрезки уходят под соседа (проверка 192 фигур,
+   04.12.2026), а у стыка кромок с разным отступом угол лайта подходит к чужой кромке ближе её отступа (аудит Codex
+   04.12.2026: вогнутый угол, отступы 0 и 3″ — точка в 0.0007″ от кромки). Поэтому ответ пересечением принимается,
+   только если отступ выдержан по всему отрезку (shapeInsetKeeps), иначе контур собирается из годных кусков, а не
+   собрался — отказ словами. from[k] — какой кромке исходного контура принадлежит кромка k. */
+const SHAPE_INSET_NOT_KEPT='the inset cannot be kept along every edge.';
 function shapeInsetVariable(points,distances){
   var D=(distances||[]).map(function(d){return Math.max(0,+d||0);}),r=shapeOffsetSigned(points,D.map(function(d){return -d;}));
-  if(r.valid&&!D.some(function(d){return d>0;})||r.valid&&r.points.every(function(q,i){var z=r.points[(i+1)%r.points.length];return shapeInsetFits(q,points,D)&&shapeInsetFits([(q[0]+z[0])/2,(q[1]+z[1])/2],points,D);})){
+  if(r.valid&&(!D.some(function(d){return d>0;})||shapeInsetKeeps(r.points,points,D))){
     r.from=r.points.map(function(_,k){return k;});return r;
   }
-  return points&&points.length>=3&&points.every(function(p,i){var q=points[(i+1)%points.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>=1e-9;})?shapeInsetTrim(points,D):r;
+  if(!(points&&points.length>=3&&points.every(function(p,i){var q=points[(i+1)%points.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>=1e-9;})))
+    return r.valid?{valid:false,error:SHAPE_INSET_NOT_KEPT}:r;
+  return shapeInsetTrim(points,D);
 }
 function shapeInsetFits(q,P,D){
   var edge=false;
   for(var k=0;k<P.length;k++){var d=fabPointSegDistance(q,P[k],P[(k+1)%P.length]);if(d<D[k]-1e-6)return false;if(d<1e-6)edge=true;}
   return edge||fabPointInPoly(q,P);
 }
+/* Отступ выдержан по всему контуру Q: вершины и середины внутри детали, ни один отрезок Q не пересекает кромку и не
+   подходит к кромке k ближе D[k]. Расстояние между двумя непересекающимися отрезками — наименьшее из четырёх
+   расстояний от конца одного до другого, поэтому проверка точная, а не по точкам. */
+function shapeInsetKeeps(Q,P,D){
+  var n=P.length,m=Q.length,box=P.map(function(a,k){var b=P[(k+1)%n],d=D[k];return [Math.min(a[0],b[0])-d,Math.max(a[0],b[0])+d,Math.min(a[1],b[1])-d,Math.max(a[1],b[1])+d];});
+  for(var i=0;i<m;i++){
+    var a=Q[i],b=Q[(i+1)%m];
+    if(!shapeInsetFits(a,P,D)||!shapeInsetFits([(a[0]+b[0])/2,(a[1]+b[1])/2],P,D))return false;
+    var x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
+    for(var k=0;k<n;k++){
+      var w=box[k];if(x1<w[0]||x0>w[1]||y1<w[2]||y0>w[3])continue;
+      var c=P[k],d=P[(k+1)%n];
+      if(fabSegCross(a,b,c,d))return false;
+      if(Math.min(fabPointSegDistance(a,c,d),fabPointSegDistance(b,c,d),fabPointSegDistance(c,a,b),fabPointSegDistance(d,a,b))<D[k]-1e-6)return false;
+    }
+  }
+  return true;
+}
+/* Сборка из кусков. Граница годного места — сдвинутые кромки и дуги радиуса отступа вокруг концов кромок: у
+   вершины со своим отступом у каждой из двух кромок точка у угла ближе всего к самой вершине. Все кандидаты идут
+   одной ломаной, режутся в местах пересечения (и касания концом), куски не на своём отступе отсеиваются по
+   середине, из оставшихся собирается контур. Дуга — описанными хордами: каждая точка не ближе радиуса. */
 function shapeInsetTrim(P,D){
   var n=P.length,orient=fabSignedArea(P)<0?-1:1,L=P.map(function(a,i){
     var b=P[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],x=-u[1]*orient*D[i],y=u[0]*orient*D[i];
     return {u:u,l:l,a:[a[0]+x,a[1]+y],b:[b[0]+x,b[1]+y]};
   });
-  /* Сдвинутые отрезки по порядку; где соседние не встретились — перемычка, её отсеет расстояние. */
   var raw=[],put=function(p,src){raw.push({p:p,src:src});};
+  /* Дуга радиуса r вокруг c от угла a0 на sweep (по ходу обхода — внутрь угла), без начальной точки. */
+  var arc=function(c,r,a0,sweep,src){
+    if(!(r>1e-9)||!(sweep>1e-9))return false;
+    var k=shapeDxfArcSteps(r,sweep),st=sweep/k,big=r/Math.cos(st/2),at=function(t,rr){var g=a0-orient*t;put([c[0]+rr*Math.cos(g),c[1]+rr*Math.sin(g)],src);};
+    for(var s=0;s<k;s++)at(st*(s+.5),big);
+    at(sweep,r);return true;
+  };
   L.forEach(function(cur,i){
-    var prev=L[(i-1+n)%n],turn=(prev.u[0]*cur.u[1]-prev.u[1]*cur.u[0])*orient,hit=Math.abs(turn)<1e-9?null:fabLineIntersection(prev.a,prev.b,cur.a,cur.b),one=false;
+    var j=(i-1+n)%n,prev=L[j],turn=(prev.u[0]*cur.u[1]-prev.u[1]*cur.u[0])*orient,dot=prev.u[0]*cur.u[0]+prev.u[1]*cur.u[1];
+    var hit=Math.abs(turn)<1e-9?null:fabLineIntersection(prev.a,prev.b,cur.a,cur.b),same=Math.abs(D[j]-D[i])<1e-9,one=false;
     if(hit){
       var along=function(s){return (hit[0]-s.a[0])*s.u[0]+(hit[1]-s.a[1])*s.u[1];},tp=along(prev),tc=along(cur);
-      one=turn>0?tp>=0&&tp<=prev.l&&tc>=0&&tc<=cur.l:Math.hypot(hit[0]-P[i][0],hit[1]-P[i][1])<=Math.max(.25,Math.max(D[(i-1+n)%n],D[i])*10);
-    }else one=Math.abs(D[(i-1+n)%n]-D[i])<1e-9;
-    if(one)put(hit||cur.a,i);else{put(prev.b,i);put(cur.a,i);}
+      /* Выпуклый угол: линии встретились на обеих кромках. Вогнутый: только при одинаковом отступе — при разном
+         вершина чужой кромки ближе её отступа. */
+      one=turn>0?tp>=0&&tp<=prev.l&&tc>=0&&tc<=cur.l:same&&Math.hypot(hit[0]-P[i][0],hit[1]-P[i][1])<=Math.max(.25,D[i]*10);
+    }else one=same;
+    if(one){put(hit||cur.a,i);return;}
+    /* Иначе вокруг вершины — граница отступа каждой из двух кромок у её конца: полуокружность радиуса отступа вокруг
+       вершины (прежняя кромка — от своей нормали внутрь до нормали наружу, новая — наоборот). У вогнутого угла стекло
+       обходит конец кромки, и граница идёт дальше линией отступа по другую сторону кромки — до её середины, вторую
+       половину даёт другой конец. Углы — от направления прежней кромки, по ходу обхода. */
+    var th=Math.atan2(turn,dot),ap=Math.atan2(prev.u[1],prev.u[0]),c=P[i],R=Math.PI/2;
+    var dir=function(t,r){var g=ap+orient*t;return [c[0]+r*Math.cos(g),c[1]+r*Math.sin(g)];};
+    put(prev.b,j);
+    if(arc(c,D[j],ap+orient*R,Math.PI,j)){
+      if(th<0){var q=dir(-R,D[j]);put([q[0]-prev.l/2*prev.u[0],q[1]-prev.l/2*prev.u[1]],j);}
+      put(c,i);
+    }
+    if(D[i]>1e-9){
+      var w=dir(3*R+th,D[i]);
+      if(th<0)put([w[0]+cur.l/2*cur.u[0],w[1]+cur.l/2*cur.u[1]],i);
+      put(w,i);arc(c,D[i],ap+orient*(3*R+th),Math.PI,i);
+    }
+    put(cur.a,i);
   });
-  var m=raw.length,cuts=raw.map(function(){return [];}),nodes=raw.map(function(r){return r.p;}),i,j;
+  var m=raw.length,cuts=raw.map(function(){return [];}),nodes=raw.map(function(r){return r.p;}),i,j,E=1e-9;
+  var box=raw.map(function(r,k){var a=r.p,b=raw[(k+1)%m].p;return [Math.min(a[0],b[0])-E,Math.max(a[0],b[0])+E,Math.min(a[1],b[1])-E,Math.max(a[1],b[1])+E];});
   for(i=0;i<m;i++)for(j=i+2;j<m;j++){
     if(!i&&j===m-1)continue;
+    var u=box[i],w=box[j];if(u[1]<w[0]||w[1]<u[0]||u[3]<w[2]||w[3]<u[2])continue;
     var a=raw[i].p,b=raw[(i+1)%m].p,c=raw[j].p,d=raw[(j+1)%m].p,r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],x=r[0]*s[1]-r[1]*s[0];
     if(Math.abs(x)<1e-14)continue;
-    var t=((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/x,v=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/x;
-    if(t<=0||t>=1||v<=0||v>=1)continue;
-    nodes.push([a[0]+r[0]*t,a[1]+r[1]*t]);cuts[i].push([t,nodes.length-1]);cuts[j].push([v,nodes.length-1]);
+    var t=((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/x,v=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/x,inT=t>E&&t<1-E,inV=v>E&&v<1-E;
+    if(t<-E||t>1+E||v<-E||v>1+E)continue;
+    /* Касание концом: отрезок режется в той же точке, чтобы куски сошлись. */
+    if(inT&&inV){nodes.push([a[0]+r[0]*t,a[1]+r[1]*t]);cuts[i].push([t,nodes.length-1]);cuts[j].push([v,nodes.length-1]);}
+    else if(inT)cuts[i].push([t,v<.5?j:(j+1)%m]);
+    else if(inV)cuts[j].push([v,t<.5?i:(i+1)%m]);
   }
+  /* Одна точка — один узел: концы двух половин линии отступа и соседние точки сходятся. */
+  var at={},same=nodes.map(function(q,k){var key=Math.round(q[0]*1e8)+','+Math.round(q[1]*1e8);return key in at?at[key]:(at[key]=k);});
   var pieces=[];
   for(i=0;i<m;i++){
     var row=[[0,i]].concat(cuts[i].sort(function(p,q){return p[0]-q[0];}),[[1,(i+1)%m]]);
     for(j=0;j+1<row.length;j++){
       var p=nodes[row[j][1]],q=nodes[row[j+1][1]],len=Math.hypot(p[0]-q[0],p[1]-q[1]);
       /* Нулевой кусок — переход, а не кромка. */
-      pieces.push({a:row[j][1],b:row[j+1][1],src:raw[i].src,nil:len<1e-7,ok:len<1e-7||shapeInsetFits([(p[0]+q[0])/2,(p[1]+q[1])/2],P,D)});
+      var ea=same[row[j][1]],eb=same[row[j+1][1]];if(ea===eb)continue;
+      pieces.push({a:ea,b:eb,src:raw[i].src,nil:len<1e-7,ok:len<1e-7||shapeInsetFits([(p[0]+q[0])/2,(p[1]+q[1])/2],P,D)});
     }
   }
   var out={};pieces.forEach(function(e){if(e.ok)(out[e.a]=out[e.a]||[]).push(e);});
+  /* Развилка (касание кругов, кромки в одной точке): годное место слева, поэтому дальше — самый левый поворот. */
+  var step=function(e,din){
+    var c=(out[e.b]||[]).filter(function(f){return !f.used;}),best=null,bv=-9;
+    c.forEach(function(f){if(f.nil)return;var a=nodes[f.a],b=nodes[f.b],d=[b[0]-a[0],b[1]-a[1]],v=Math.atan2((din[0]*d[1]-din[1]*d[0])*orient,din[0]*d[0]+din[1]*d[1]);if(v>bv){bv=v;best=f;}});
+    return best||c[0];
+  };
   var loops=[];
   pieces.forEach(function(start){
     if(!start.ok||start.nil||start.used)return;
-    var path=[],e=start;
-    while(e&&!e.used&&path.length<=pieces.length){e.used=true;path.push(e);if(e.b===start.a)break;e=(out[e.b]||[]).filter(function(f){return !f.used;})[0];}
-    if(!e||e.b!==start.a)return;
+    var path=[],e=start,din=[0,0];
+    while(e&&!e.used&&path.length<=pieces.length){
+      e.used=true;path.push(e);if(e.b===start.a)break;
+      if(!e.nil){var a=nodes[e.a],b=nodes[e.b];din=[b[0]-a[0],b[1]-a[1]];}
+      e=step(e,din);
+    }
+    /* Не замкнулся — куски свободны для другого обхода. */
+    if(!e||e.b!==start.a){path.forEach(function(f){if(f!==start)f.used=false;});return;}
     var edges=path.filter(function(f){return !f.nil;}),pts=edges.map(function(f){return nodes[f.a];});
     if(pts.length>=3&&fabSignedArea(pts)*orient>1e-6&&!fabPolySelfIntersects(pts))loops.push({points:pts,from:edges.map(function(f){return f.src;})});
   });
   if(!loops.length)return {valid:false,error:'the inset is larger than the glass.'};
   if(loops.length>1)return {valid:false,error:'the inset splits the glass.'};
+  if(!shapeInsetKeeps(loops[0].points,P,D))return {valid:false,error:SHAPE_INSET_NOT_KEPT};
   return {valid:true,points:loops[0].points,from:loops[0].from};
 }
 /* Петли отступа наружу. Дуга DXF разложена на сотни коротких отрезков; на

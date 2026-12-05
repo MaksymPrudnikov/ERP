@@ -571,7 +571,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
           if(!acc[key]){acc[key]={id:meta.id,label:meta.label+(panels>1?' · '+panels+' panels':''),band:band,mm:target.thicknessMm,rate:meta.rate==null?null:Math.round(meta.rate*panels*1e6)/1e6,from:meta.from,svc:meta.svc,length:0};seq.push(key);}
           /* Как в Spiel: у прямоугольника каждая сторона вверх до целого
              дюйма; у фигуры контур целиком — ниже, при записи строки. */
-          acc[key].length+=(salesPlainRect(saved)?salesWholeInches(group.length):group.length)*(target.count||1);
+          acc[key].length+=(salesPlainRect(saved)?salesSoldInches(group.length):group.length)*(target.count||1);
         });
       });});
     });
@@ -581,7 +581,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
     var manyThickness=new Set(seq.map(function(k){return acc[k].mm;})).size>1;
     seq.forEach(function(key){
       var x=acc[key];
-      rows.push(salesChargeRow('EDGE:'+x.id+':'+x.band,x.label+(manyThickness&&x.mm?' · '+Math.round(x.mm*100)/100+' mm':''),salesWholeInches(x.length),'in',x.rate,'Effective Edge Processing',x.from,x.svc));
+      rows.push(salesChargeRow('EDGE:'+x.id+':'+x.band,x.label+(manyThickness&&x.mm?' · '+Math.round(x.mm*100)/100+' mm':''),salesSoldInches(x.length),'in',x.rate,'Effective Edge Processing',x.from,x.svc));
     });
   }
   if(saved&&!shapeIsDxfSource(saved)){

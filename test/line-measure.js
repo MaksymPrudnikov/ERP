@@ -36,5 +36,23 @@ module.exports=async function({page,eq}){
   const o=salesRecord(id),bad=normalizeSalesOrderLine(Object.assign({},o.lines[0],{measure:{sig:'x',rows:[],areas:{}}})),good=normalizeSalesOrderLine(o.lines[0]);
   return {written:o.lines.every(l=>!!salesMeasureFor(l,o)),same:JSON.stringify(lmTotal(id))===before,bad:'measure' in bad,good:!!good.measure,fix:DB.dataFix};
  }),{written:true,same:true,bad:false,good:true,fix:12});
+ /* Аудит 04.12.2026: 03–04.12 правила количеств сменились (бордер ламината по плите, Lami Polish × панели, допуск 1/256″), а
+    метка правил в отпечатке — нет, и сохранённые заказы до Save показывали старые 0.28 и 10.6 ft². Сторож: числа ниже — по
+    правилам метки. Поменялись числа — смените SALES_MEASURE_RULES (sales/line-measure) вместе с ними. */
+ eq('сторож метки правил количеств: домик 6+6 с Lami Polish, 20 × 44 6+6+6, фигура 42 × 30 с шумом — числа этой метки',await t.p.evaluate(()=>{
+  tab='sales';salesOrderNew('order');soDraft.lines=[];
+  const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:20*16,height16:44*16,qty:1});soDraft.lines.push(l);salesEnsureLineShape(l);
+  const m=salesMakeupById(soDraft,l.makeupId),g=glassProductByCode('6CLEAR');
+  const lam=n=>{const p=salesDefaultPane(0);p.category='laminated';['outer','inner'].forEach(k=>Object.assign(p.laminated[k],{glassProductId:g.id,thicknessMm:6}));
+   if(n>2)p.laminated.m1=Object.assign({},p.laminated.inner);m.unitType='single';m.panes=[normalizeSalesPane(p,0)];};
+  const solo=()=>{m.unitType='single';m.panes=[normalizeSalesPane({category:'vision',glassProductId:g.id,thicknessMm:6},0)];};
+  const shape=(pts,t)=>{const s=salesLineGeometryShape(l);if(pts){s.type='custom';s.polygon=pts.map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));}
+   s.edgeOps={};ShapeModule.compute(s).edges.forEach(e=>{s.edgeOps[e.id]=[shapeNormalizeOp({type:t})];});};
+  const take=()=>{const x=salesMeasureLive(l,soDraft);return [x.areas.billable,x.areas.perimeterIn].concat(x.rows.filter(r=>/^EDGE:/.test(r.key)).map(r=>r.key+' '+r.basis+' × '+r.catalogRate));};
+  lam(2);shape([[0,0],[40,0],[40,32],[20,36],[0,32]],'Lami Polish');const house=take();
+  lam(3);shape([[0,0],[20,0],[20,44],[0,44]],'Lami Polish');const triple=take();
+  solo();shape([[0,0],[42,0],[42,30],[0,30.0001]],'Flat Polish');const noise=take();
+  return {rules:SALES_MEASURE_RULES,house,triple,noise};
+ }),{rules:'inches-3',house:[10.3,145,'EDGE:lamiPolish:flatx2 145 × 0.56'],triple:[6.2,128,'EDGE:lamiPolish:flatx3 128 × 0.84'],noise:[8.8,144,'EDGE:flatPolish:6 144 × 0.07']});
  eq('line measure: без ошибок страницы',t.errs,[]);await t.c.close();
 };

@@ -19,8 +19,9 @@
    счёт (salesLineChargeRows): иначе дюймы отчёта разошлись бы с дюймами
    счёта. Строка начислений — на один юнит позиции и на все его стёкла;
    стеклу достаётся доля среди стёкол юнита, которые идут через эту станцию
-   и имеют ту же толщину прайса. Станцию работе даёт то же правило, что
-   маршруту стикера (sales/print-route). */
+   и имеют ту же толщину прайса; кромка — только тем, в чьём маршруте на
+   станции она есть (лайты пакета полируют по-разному). Станцию работе даёт
+   то же правило, что маршруту стикера (sales/print-route). */
 const REP_EDGE_TYPE={roughArris:'Rough Arris',flatPolish:'Flat Polish',cncShapePolish:'CNC Shape Polish',lamiPolish:'Lami Polish',cncLamiPolish:'CNC Lami Polish',bevel:'Beveling'};
 const REP_FEATURE_WORK={radius:'radiusCorner',cutout:'cutout','notch-cnc':'notchCnc','notch-hand':'notchHand','mirror-sealant':'mirrorSealant'};
 function repWorkStation(id){const w=salesRouteWork(id);return w&&w.station||'';}
@@ -108,10 +109,16 @@ function repGlassWork(g,station,visit){
   const i=Number.isInteger(visit)&&visit>=0?(at.includes(visit)?visit:at[0]):at[Math.min(-(visit||-1)-1,at.length-1)];
   only={first:i===at[0],mine:new Set(steps[i].works),any:new Set(at.flatMap(j=>steps[j].works))};
  }
+ /* Строка кромки — на юнит, а не на лайт: у пакета «лайт 1 — Lami Polish, лайт 2 — Flat Polish» обе строки шли
+    всем плитам станции (аудит Codex 04.12.2026: плита лайта 2 получала 43.2″ Lami Polish). Кромку засчитываем
+    только стеклу, в чьём маршруте на этой станции есть эта работа, — настоящий проход. */
+ const does=(c,w)=>((lw.visits&&lw.visits.get(c.key))||[]).some(s=>s.code===station&&s.works.includes(w));
  lw.rows.forEach(x=>{
   if(x.station!==station||!repRowFits(x.row,me))return;
-  if(only){const p=String(x.row.key).split(':'),w=p[0]==='EDGE'?p[1]:'';if(w&&only.any.has(w)?!only.mine.has(w):!only.first)return;}
-  const mates=lw.comps.filter(c=>repRowFits(x.row,c)&&stationRouteOf({o:g.o,l:g.l,c,unit:g.unit}).codes.includes(station)).length||1;
+  const p=String(x.row.key).split(':'),w=p[0]==='EDGE'?p[1]:'';
+  if(w&&!does(me,w))return;
+  if(only&&(w&&only.any.has(w)?!only.mine.has(w):!only.first))return;
+  const mates=lw.comps.filter(c=>repRowFits(x.row,c)&&(!w||does(c,w))&&stationRouteOf({o:g.o,l:g.l,c,unit:g.unit}).codes.includes(station)).length||1;
   const qty=x.row.basis/mates;
   /* Операция без хвоста толщины («Flat Polish · 10 mm» → «Flat Polish») и числа панелей лами-полировки:
      толщина — своё поле, по ней и так можно разбить. */

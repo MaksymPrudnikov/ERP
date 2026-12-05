@@ -494,7 +494,7 @@ function simPage() {
        давал расхождение 1% по кромке в --check (аудит Codex 09.11.2026). */
     let area = w * hh / 144, perim = circle ? Math.PI * w : 2 * (Math.ceil(w - 1e-9) + Math.ceil(hh - 1e-9));
     /* Кромка фигуры — контур целиком вверх до целого дюйма, как в счёте ERP
-       (salesWholeInches при записи строки). Фигура для ERP — всё, что не
+       (salesSoldInches при записи строки, хвост меньше 1/256″ — не дюйм). Фигура для ERP — всё, что не
        чистый прямоугольник (salesPlainRect): и прямоугольник с радиусами или
        пескоструем. ERP округляет строку юнита: у пакета из n стёкол одной
        толщины — сумму их контуров. Точный контур давал CNC Shape Polish
@@ -502,7 +502,7 @@ function simPage() {
     if (spec.shape || spec.radius || spec.sand) { try { const sh = salesShapeByRef(l.shapeRef), r = sh && ShapeModule.compute(sh); if (r && r.valid && r.area > 0) {
       if (spec.shape) area = r.area / 144;
       const len = (r.edges || []).reduce((n, e) => n + (+e.length || 0), 0), n = (spec.panes || []).length || 1;
-      if (len > 0 && !salesPlainRect(sh)) perim = salesWholeInches(len * n) / n;
+      if (len > 0 && !salesPlainRect(sh)) perim = salesSoldInches(len * n) / n;
     } } catch (e) {} }
     const pane = spec.panes ? spec.panes[c ? c.index : 0] || spec.panes[0] : { ht: 'HT-AN' };
     p = { o: h.orderId, l: h.lineId, key: h.key, unit: h.unit, idx: c ? c.index : 0, ply: c ? c.ply : '', glass: c ? c.glass : '', mm, w, h: hh, area, perim, ht: spec.lam ? spec.lam.ht : pane.ht,

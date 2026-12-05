@@ -202,6 +202,30 @@ module.exports=async function({page,eq}){
   return r.concat([two.points.map(q=>q.map(skNum).join()).join(' '),shapeInsetVariable(S,[20,20,20,20]).error]);
  }),['pillow','arch','semi','quarter'].map(k=>[k,true,true,true]).concat(['0.5,1 38,1 38,30 0.5,30','the inset is larger than the glass.']));
 
+ /* Аудит 04.12.2026. Тест выше мерил отступ только в вершинах контура, а быстрый путь — в вершинах и серединах: у вогнутого
+    угла с отступами 0 и 3″ готовый лайт проходил в 0.0007″ от кромки (Codex). У стыка кромок с разным отступом (арка, радиус,
+    готика) был ложный отказ «больше стекла». Здесь — по всему отрезку (расстояние отрезок–отрезок) и сеткой 1/4″. */
+ eq('отступ выдержан по всему отрезку: вогнутый угол 0 и 3″ — скругление 3″ вокруг вершины; арка, радиус и готика с разным отступом строятся',await run(()=>{
+  const arc=(cx,cy,r,a0,a1,n)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];});
+  const build=parts=>{const P=[],D=[];parts.forEach(([pts,d])=>pts.slice(0,-1).forEach(q=>{P.push(q);D.push(d);}));return {P,D};};
+  const C={
+   vcut:{P:[[0,0],[20,0],[20,20],[12,10],[0,20]],D:[.5,.5,0,3,0]},
+   archArc0:build([[[[0,0],[36,0]],2],[[[36,0],[36,24]],2],[arc(18,24,18,0,Math.PI,48),0],[[[0,24],[0,0]],2]]),
+   archArc1:build([[[[0,0],[36,0]],0],[[[36,0],[36,24]],0],[arc(18,24,18,0,Math.PI,48),1],[[[0,24],[0,0]],0]]),
+   radius:build([[[[0,0],[39.5,0]],0],[arc(39.5,.5,.5,-Math.PI/2,0,8),1],[[[40,.5],[40,30],[0,30],[0,0]],0]]),
+   gothic:build([[[[0,0],[30,0],[30,20]],1],[arc(0,20,30,0,Math.acos(.5),40),2],[arc(30,20,30,Math.PI-Math.acos(.5),Math.PI,40),1],[[[0,20],[0,0]],1]])
+  };
+  const seg=(a,b,c,d)=>fabSegCross(a,b,c,d)?0:Math.min(fabPointSegDistance(a,c,d),fabPointSegDistance(b,c,d),fabPointSegDistance(c,a,b),fabPointSegDistance(d,a,b));
+  return Object.keys(C).map(k=>{
+   const {P,D}=C[k],r=shapeInsetVariable(P,D);if(!r.valid)return [k,r.error];
+   const Q=r.points,E=(f,i)=>f(Q[i],Q[(i+1)%Q.length]);
+   const kept=Q.every((_,i)=>P.every((c,j)=>E((a,b)=>seg(a,b,c,P[(j+1)%P.length]),i)>=D[j]-1e-6));
+   const from=Q.every((_,i)=>{const a=Q[i],b=Q[(i+1)%Q.length],s=r.from[i];return Math.hypot(b[0]-a[0],b[1]-a[1])<.02||Math.abs(fabPointSegDistance([(a[0]+b[0])/2,(a[1]+b[1])/2],P[s],P[(s+1)%P.length])-D[s])<.01;});
+   let extra=0;for(let x=.125;x<40;x+=.25)for(let y=.125;y<40;y+=.25)if(fabPointInPoly([x,y],Q)&&(!fabPointInPoly([x,y],P)||P.some((c,j)=>fabPointSegDistance([x,y],c,P[(j+1)%P.length])<D[j])))extra++;
+   return [k,kept,from,extra].concat(k==='vcut'?[Math.round(Math.min(...Q.map((a,i)=>fabPointSegDistance([12,10],a,Q[(i+1)%Q.length])))*1000)/1000]:[]);
+  });
+ }),[['vcut',true,true,0,3],['archArc0',true,true,0],['archArc1',true,true,0],['radius',true,true,0],['gothic',true,true,0]]);
+
  eq('шум четвёртого знака: ровная сторона — без бордера, ровные 42 продаются как 42; скос 45° с обеих сторон — бордер одинаковый',await run(()=>{
   const noisy=[[0,0],[42.00006,0],[42.0001,60],[0,60.00004]],plan=pts=>({applies:true,segValues:pts.map((q,i)=>shapeEdgeNeedsBorder(null,q,pts[(i+1)%pts.length])?1.5:0)}),side=pts=>{const r=shapeBorderFootprint(pts,plan(pts));return ['left','right','top','bottom'].map(k=>r.pad[k]).join();};
   const cut=(n)=>[[0,0],[40,0],[40,25],[35+n,30],[5-n,30],[0,25]];

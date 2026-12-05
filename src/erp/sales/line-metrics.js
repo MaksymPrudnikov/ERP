@@ -181,7 +181,7 @@ function salesLineAreasLive(line,order){
  /* Периметр для продажи за погонную длину — как в Spiel (владелец, 22.10.2026
     и 02.11.2026): у прямоугольника каждая сторона вверх до целого дюйма, у
     него форма тоже есть, но она только хранит размер; у фигуры — её контур. */
- const perimeterIn=valid?salesWholeInches(!salesPlainRect(shape)&&shapeValid&&+r.perimeter>0?salesSoldInches(+r.perimeter):2*(salesSoldInches(w)+salesSoldInches(h))):null;
+ const perimeterIn=valid?(!salesPlainRect(shape)&&shapeValid&&+r.perimeter>0?salesSoldInches(+r.perimeter):2*(salesSoldInches(w)+salesSoldInches(h))):null;
  /* Минимальная площадь — самая большая из подходящих надбавок minArea. Вид
     юнита нужен только при условии по видам: без макапа условие не сходится. */
  let min=0,minBy=null;
@@ -204,11 +204,10 @@ function salesExact(value){return +(+value).toFixed(6);}
    Spiel до цента. Половина цента вверх (salesMoney) с ним сходится хуже — для
    итогов заказа не брать (аудит Qwen 28.11.2026 предлагал — оставлено). */
 function salesCents(value){return +salesExact(value).toFixed(2);}
-/* Габарит фигуры к продаже — вверх до целого. Угол в 2D sketch вводят до сотых, и ровные 42 выходили 42.0001 —
-   клиент платил за 43 (12 фигур из 48, проверка 04.12.2026). Допуск — как у контура, 1/256″. */
+/* Дюймы продажи — вверх до целого, как в Spiel: габарит, периметр, кромка, герметик зеркала. Угол в 2D sketch
+   вводят до сотых, и ровные 42 выходили 42.0001 — клиент платил за 43 (12 фигур из 48, проверка 04.12.2026).
+   Хвост меньше 1/256″ — не дюйм, ровно 1/256″ — тоже шум (как у скоса); правило одно на всю продажу (аудит 04.12). */
 function salesSoldInches(value){return Math.ceil(+value-1/256);}
-/* Дюймы продажи: вверх до целого, как в Spiel. */
-function salesWholeInches(value){return Math.ceil(+value-1e-9);}
 function salesPlainRect(shape){return !shape||shape.type==='rectangle'&&!(shape.features||[]).length&&!shapeIsDxfSource(shape);}
 /* Порядок один: ES → HST → свои % → Card fee; суммы (доставка, депозит,
    свои суммы) — в конце (erp/sales/order-setup). На процентный сбор идут:
