@@ -53,6 +53,6 @@ module.exports=async function({page,eq}){
   lam(3);shape([[0,0],[20,0],[20,44],[0,44]],'Lami Polish');const triple=take();
   solo();shape([[0,0],[42,0],[42,30],[0,30.0001]],'Flat Polish');const noise=take();
   return {rules:SALES_MEASURE_RULES,house,triple,noise};
- }),{rules:'inches-3',house:[10.3,152,'EDGE:lamiPolish:flatx2 152 × 0.56'],triple:[6.2,128,'EDGE:lamiPolish:flatx3 128 × 0.84'],noise:[8.8,144,'EDGE:flatPolish:6 144 × 0.07']});
+ }),{rules:'inches-3',house:[10.3,145,'EDGE:lamiPolish:flatx2 145 × 0.56'],triple:[6.2,128,'EDGE:lamiPolish:flatx3 128 × 0.84'],noise:[8.8,144,'EDGE:flatPolish:6 144 × 0.07']});
  eq('line measure: без ошибок страницы',t.errs,[]);await t.c.close();
 };

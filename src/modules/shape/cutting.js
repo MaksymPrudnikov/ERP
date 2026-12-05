@@ -122,12 +122,23 @@ function shapeInsetTrim(P,D){
     }
   }
   var out={};pieces.forEach(function(e){if(e.ok)(out[e.a]=out[e.a]||[]).push(e);});
+  /* Развилка (касание кругов, кромки в одной точке): годное место слева, поэтому дальше — самый левый поворот. */
+  var step=function(e,din){
+    var c=(out[e.b]||[]).filter(function(f){return !f.used;}),best=null,bv=-9;
+    c.forEach(function(f){if(f.nil)return;var a=nodes[f.a],b=nodes[f.b],d=[b[0]-a[0],b[1]-a[1]],v=Math.atan2((din[0]*d[1]-din[1]*d[0])*orient,din[0]*d[0]+din[1]*d[1]);if(v>bv){bv=v;best=f;}});
+    return best||c[0];
+  };
   var loops=[];
   pieces.forEach(function(start){
     if(!start.ok||start.nil||start.used)return;
-    var path=[],e=start;
-    while(e&&!e.used&&path.length<=pieces.length){e.used=true;path.push(e);if(e.b===start.a)break;e=(out[e.b]||[]).filter(function(f){return !f.used;})[0];}
-    if(!e||e.b!==start.a)return;
+    var path=[],e=start,din=[0,0];
+    while(e&&!e.used&&path.length<=pieces.length){
+      e.used=true;path.push(e);if(e.b===start.a)break;
+      if(!e.nil){var a=nodes[e.a],b=nodes[e.b];din=[b[0]-a[0],b[1]-a[1]];}
+      e=step(e,din);
+    }
+    /* Не замкнулся — куски свободны для другого обхода. */
+    if(!e||e.b!==start.a){path.forEach(function(f){if(f!==start)f.used=false;});return;}
     var edges=path.filter(function(f){return !f.nil;}),pts=edges.map(function(f){return nodes[f.a];});
     if(pts.length>=3&&fabSignedArea(pts)*orient>1e-6&&!fabPolySelfIntersects(pts))loops.push({points:pts,from:edges.map(function(f){return f.src;})});
   });
