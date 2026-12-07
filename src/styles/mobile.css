@@ -243,9 +243,6 @@
  #app tr.m-row>td.m-empty{display:none!important}
  #app tr.m-row>td[data-m="title"][data-fill]::before{content:attr(data-fill)}
 
- /* ---- заказ: служебный номер записи (SO-…uuid) не нужен; «from quote» и «Created by» остаются ---- */
- #app .sales-order-editor [data-record-id]{display:none}
-
  /* ---- доска долли и скидов: семь плиток — по две в ряд ---- */
  #app .cb-tiles.cb-tiles-7{grid-template-columns:repeat(2,minmax(0,1fr))}
 

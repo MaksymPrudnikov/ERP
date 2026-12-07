@@ -36,6 +36,38 @@ Owner, 17 Nov 2026: Priority comes first and sets the due date by itself.
   has no due date (it is not in On time %) and is saved without one.
 - Example: an order created on Friday 20 Nov — Normal → Tuesday 1 Dec, Rush → Wednesday 25 Nov, Critical → Monday 23 Nov.
 
+## Cost and margin (Cost & margin)
+
+Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all orders; not everyone may see it.
+
+- Visible **only with the Cost & margin box** (Users) and to the administrator. Without it there is no pill and no column.
+- Next to the order or quote status — a small pill **Margin 35%**. Click — a small window: **Glass** (ft² of sheets used for
+  the order's ft² of glass), **Recut**, **Materials** (spacer, sealant, gas), **Cost**, **Sales · before HST**, **Margin**.
+  × closes it. Green — a margin, red — a loss, yellow with “?” — something has no purchase price (the window says what).
+  **≈** — an estimate: the order is not cut yet.
+- Order lines: columns **Cost** and **Margin** are turned on in **Columns** (hidden by default). “incl. Recut” — Recut glass
+  is in the line cost; “est.” — an estimate. Cost and Margin are never printed.
+- Sales: columns **Cost**, **Margin $**, **Margin %** — in ⚙ Columns. The total under Margin % is the margin of all rows
+  (Margin $ over sales), not an average of percents. An archived order keeps its numbers from the day it left — a date
+  filter for last year shows the year's margin; Excel from ⚙ exports these columns.
+
+How it is counted:
+- **Glass** — by the cutting sheets: a sheet costs the ft² price of its supply point (Data → Supply points, with freight) ×
+  the sheet area minus pieces sent to stock (S-); the glass on the sheet shares this sum by area. A leftover not sent to
+  stock is waste paid by the glass of that sheet: one glass alone on a full sheet takes the whole sheet.
+- The price is **on the day the batch is cut**: a price change in Data does not change old orders (the Master Data log keeps
+  the old one).
+- **Recut** is a production loss: its glass is in the cost of its line, with no money for it.
+- **Before cutting** (a quote, a new order) — an estimate: glass ft² / Used % of this glass over 30 days (fewer than 10
+  sheets — the shop average) × today's price. Bought glass (no “We cut it”) — price × ft², no waste.
+- **Materials** — the surround recipe of consumables stock × the purchase price per foot of spacer or kg (packs — through
+  “per pack”).
+- **Sales** — the order amount before HST, without the skid deposit; per line — Line Total in the same share.
+- Not counted yet: laminate film, a broken sheet (it is in Reports → Plan vs actual), overheads (rent, utilities, salaries).
+  A price not in CAD is not counted (the ERP has no exchange rate) — Partial.
+- Example (test base, sample material prices): order 76006 — glass 1,920.89 (713 ft² of sheets for 565 ft²), Recut 294.67, materials 552.96 → Cost 2,768.51;
+  Sales 4,280.24 → Margin 1,511.73 · 35.3%.
+
 ## Save: limits and questions
 
 - A line takes up to **10,000** units and up to **999″** width and height: above that Save stops and names the line.

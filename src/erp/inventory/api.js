@@ -36,6 +36,7 @@ const STOCK_API=new Set([
  'consUnitOf', // Единица расходника.
  'consPerUnitOf', // Расход на юнит.
  'consPerUnitSaved', // Записанный расход на юнит.
+ 'consPerUnit', // Расход на юнит без памяти: открытый черновик заказа (себестоимость, erp/sales/order-cost).
  'consPerFresh', // Расход на юнит заново.
  'consAssembled', // Собранные юниты для расхода.
  'CONS_TABLES', // Таблицы расходников.
