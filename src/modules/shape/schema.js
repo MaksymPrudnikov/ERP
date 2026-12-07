@@ -278,6 +278,7 @@ function shapeNormalizeDims(raw){
       var ref=shapeTextValue(a.ref,'').trim();
       if(ref)rec.ref=ref.slice(0,8);
       if(a.by==='h'||a.by==='v')rec.by=a.by;
+      var turn=((Math.round((+a.turn||0)/90)*90)%360+360)%360;if(turn)rec.turn=turn;
       if(Object.keys(rec).length)entry[axis]=rec;
     });
     if(Object.keys(entry).length)out[String(id)]=entry;
@@ -288,10 +289,11 @@ function shapeNormalizeDims(raw){
    Владелец, 1 октября 2026: любую подпись чертежа можно сдвинуть, увеличить,
    уменьшить и скрыть. Как и `dims`, это оформление листа, а не геометрия, и
    в отпечаток ревизии не входит. Ключ — подпись (`chain:bottom:A`, `op:B`,
-   `radius:R:BL`, `feat:<id>`…), запись — {dx, dy, scale, hide, show, off}: dx/dy —
+   `radius:R:BL`, `feat:<id>`…), запись — {dx, dy, scale, hide, show, off, turn}: dx/dy —
    сдвиг подписи в точках листа от автоматического места, scale — её размер,
    off — прежний шаг −/+ для целой цепочки, show — угол, включённый на
-   дюймовом чертеже (сам по себе угол не ставится). */
+   дюймовом чертеже (сам по себе угол не ставится), turn — поворот подписи руками,
+   90 / 180 / 270 (↻, владелец 07.12.2026). */
 const SHAPE_LAYOUT_OFF_MAX=1200,SHAPE_LAYOUT_SCALE_MIN=.6,SHAPE_LAYOUT_SCALE_MAX=2,SHAPE_LAYOUT_KEY_RE=/^[A-Za-z0-9_:.~|-]{1,120}$/;
 function shapeNormalizeDrawingLayout(raw){
   var out={},src=shapePlainObject(raw);
@@ -304,6 +306,7 @@ function shapeNormalizeDrawingLayout(raw){
     if(a.hide===true)rec.hide=true;
     if(a.show===true)rec.show=true;
     if(isFinite(off)&&off)rec.off=Math.max(-4,Math.min(8,off));
+    var turn=((Math.round((+a.turn||0)/90)*90)%360+360)%360;if(turn)rec.turn=turn;
     if(Object.keys(rec).length)out[key]=rec;
   });
   return out;

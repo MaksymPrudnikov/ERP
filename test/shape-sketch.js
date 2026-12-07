@@ -291,7 +291,7 @@ module.exports=async function({page,eq}){
 
  /* 6 и 9 на повороте стоят прямо (владелец, 07.12.2026: на F92 «9» выреза читалась как «6», вариант B). Поворот — по
     настоящей матрице подписи на листе (свой transform и группы), остальные вертикальные числа повёрнуты, как были. */
- eq('6 и 9 на повороте стоят прямо: дверь F92 — вырез 6 × 9 и петля на 6 от верха; 30, 45, 84 повёрнуты; окно 2D sketch — так же',await run(async()=>{
+ eq('6 и 9 на повороте стоят прямо: дверь F92 — вырез 6 × 9 и петля на 6 от верха; 30, 45, 84 повёрнуты; окно 2D sketch — так же; ↻ поворачивает любую подпись и размер фурнитуры, Reset снимает',await run(async()=>{
   const turns=['6','9','16','18','(9)','69','96','8','60','45','9-1/16','6″'].map(shapeTurnsInto);
   skOpen(SKEX.f92());const left=ShapeModule.dxfEdges(sDraft).find(e=>e.type==='line'&&Math.max(e.p1[0],e.p2[0])<1);
   sDraft.manufacturingItems=[skMark({type:'hinge',edgeId:left.id,distance:6})];sView='production';render();
@@ -300,8 +300,17 @@ module.exports=async function({page,eq}){
    const r=[...d.querySelectorAll('text')].map(t=>t.textContent.trim()+' '+tilt(sv,t)).filter(x=>/^(6|9|30|45|84) /.test(x)).sort();d.remove();return r;};
   const r={turns:turns,inch:sheet(false)};
   shapeSketchOpen();await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f)));const sv=document.querySelector('.sk svg[data-sk="svg"]');r.window=[...sv.querySelectorAll('text')].map(t=>t.textContent.trim()+' '+tilt(sv,t)).filter(x=>/^(9|45) /.test(x)).sort();
-  document.querySelector("[data-sk='cancel']").click();return r;
- }),{turns:[true,true,true,true,true,false,false,false,false,false,false,false],inch:['30 90','45 90','6 0','6 0','6 0','84 90','9 0'],window:['45 90','9 0']});
+  document.querySelector("[data-sk='cancel']").click();
+  /* ↻ чертёжника — у любой подписи (владелец, 07.12.2026: «для всех цифр, не только для 6 и 9»): 90° за нажатие,
+     четвёртое возвращает; Reset снимает; поворот хранится в форме (drawingLayout, dims) и переживает JSON. */
+  const sheetEl=()=>{const d=skSvg(shapeProdDxfDrawingSvg(false,true));document.body.appendChild(d);return d;},ang=(t,sel)=>{const d=sheetEl(),s=d.querySelector('svg'),el=[...d.querySelectorAll(sel||'text')].find(x=>x.textContent.trim()===t),m=s.getCTM().inverse().multiply(el.getCTM()),a=Math.round(Math.atan2(m.b,m.a)*180/Math.PI);d.remove();return a;};
+  const k=Object.keys(SHAPE_LAYOUT_TEXT).find(x=>SHAPE_LAYOUT_TEXT[x]==='45'),id=sDraft.manufacturingItems[0].id,axis='e';
+  r.turn=[ang('45')];for(let i=0;i<4;i++){shapeLayoutTurn(k);r.turn.push(ang('45'));}
+  shapeLayoutTurn(k);shapeLayoutTurn(k);r.kept=normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).drawingLayout[k];shapeLayoutReset(k);r.reset=[ang('45'),sDraft.drawingLayout[k]||null];
+  r.hinge=[ang('6','.shape-mi-prod-dims text')];shapeTurnDim(id,axis);r.hinge.push(ang('6','.shape-mi-prod-dims text'),normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).dims[id][axis].turn);
+  return r;
+ }),{turns:[true,true,true,true,true,false,false,false,false,false,false,false],inch:['30 90','45 90','6 0','6 0','6 0','84 90','9 0'],window:['45 90','9 0'],
+   turn:[90,180,-90,0,90],kept:{turn:180},reset:[90,null],hinge:[0,90,90]});
 
  eq('единицы in | mm в углу окна: в мм вводят 1000 и 762.5 — фигура точно 1000 × 762.5 мм, строка в дюймах; углы — градусы; новый чертёж помнит мм',await (async()=>{
   await run(()=>{shapeSketchClose();skOpen();});const b=await (await p.$("[data-sk='cv']")).boundingBox(),hit=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);};
