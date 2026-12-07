@@ -1074,8 +1074,9 @@ function shapeDimMenuSvg(id,axis,cx,cy,by){
   /* Знаки вместо слов: цифры размеров выросли до 14 px, и «closer / further /
      hide» перестали помещаться в свои кнопки — слова налезали друг на друга.
      − двигает размер ближе, + дальше, как в карточке Fabrication. */
-  var btns=[{t:'−',a:shapeNudgeDim,v:-1},{t:'+',a:shapeNudgeDim,v:1},{t:'↻',a:shapeTurnDim,v:null},{t:hidden?'show':'hide',a:shapeToggleDimHide,v:null}];
-  var w=[24,24,26,hidden?46:38];
+  /* ↻ — у видимого числа: спрятанное поворачивать незачем. */
+  var btns=[{t:'−',a:shapeNudgeDim,v:-1},{t:'+',a:shapeNudgeDim,v:1}].concat(hidden?[]:[{t:'↻',a:shapeTurnDim,v:null}],[{t:hidden?'show':'hide',a:shapeToggleDimHide,v:null}]);
+  var w=[24,24].concat(hidden?[]:[26],[hidden?46:38]);
   if(by!=null)[['edge','',40],['↔','h',26],['↕','v',26]].forEach(function(b){btns.push({t:b[0],by:b[1]});w.push(b[2]);});
   var total=w.reduce(function(n,x){return n+x;},0),h=20,x0=cx-total/2,run=0;
   /* Клик по самой панели дальше не идёт: она лежит ВНУТРИ группы метки, а у той

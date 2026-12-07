@@ -4071,7 +4071,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       out.prunedWhenBarsGone=Object.keys(sDraft.dims||{}).filter(k=>k.indexOf('mb:')===0).length;
       cancelShapeEdit();
       return out;
-    })()`), {shift:28,stored:{'mb:cv1':{h:{off:2}}},menu:['−','+','hide'],noFeatureCard:true,
+    })()`), {shift:28,stored:{'mb:cv1':{h:{off:2}}},menu:['−','+','↻','hide'],noFeatureCard:true,
              hidden:{clears:5,ghost:1},fingerprintSame:true,
              print:{menu:false,ghost:false,ladder:true},back:{},prunedWhenBarsGone:0});
 
