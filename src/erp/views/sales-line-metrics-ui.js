@@ -23,7 +23,9 @@ const SALES_ORDER_BASE_COLUMNS=[
  {key:'mu',label:'MU'},{key:'set',label:'Set'},{key:'qty',label:'Qty'},{key:'width',label:'Width'},{key:'height',label:'Height'},
  {key:'mark',label:'Mark'},{key:'shape',label:'Shape'},{key:'services',label:'Services'},{key:'notes',label:'Notes'}
 ];
-const SALES_ORDER_DEFAULT_COLUMN_ORDER=['mu','set','qty','width','height','mark','shape','services'].concat(SALES_METRIC_COLUMNS.map(c=>c.key),['notes']);
+/* Cost и Margin — после Notes: скрытые колонки между Line Total и Notes сдвигали бы
+   Notes «на одну влево» в невидимое место. На экране их ставят мышью. */
+const SALES_ORDER_DEFAULT_COLUMN_ORDER=['mu','set','qty','width','height','mark','shape','services'].concat(SALES_METRIC_COLUMNS.filter(c=>!c.cost).map(c=>c.key),['notes'],SALES_METRIC_COLUMNS.filter(c=>c.cost).map(c=>c.key));
 let salesMetricsPanel=null,salesMetricsLineId=null,salesMetricsEditWeights=false;
 let salesViewPrefs=null,salesViewSaveFailed=false,salesMetricDragKey=null;
 function salesLoadViewPrefs(){

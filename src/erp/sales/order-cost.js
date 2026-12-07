@@ -3,8 +3,8 @@
    Себестоимость товара заказа и маржа: стекло по настоящему раскрою, Recut,
    покупное стекло, материалы обвязки — по закупочным ценам Master Data.
    IN : DB.cutPlan и DB.glassBatch (стекло листа → строка заказа),
-        DB.glassSheet (закупка стекла), рецепт обвязки consPerUnitSaved
-        (erp/inventory/consumables) и карточки материалов, DB.masterDataEvent
+        DB.glassSheet (закупка стекла), рецепт обвязки consPerUnitSaved /
+        consPerUnit и перевод единиц consPerUnitOf (STOCK_API), карточки материалов, DB.masterDataEvent
         (цена на день), Recut (unit «R…»), итоги заказа finOrderTotals
    OUT: orderCost(o) → {cost, revenue, margin, pct, glass, recut, materials,
         est, lines: Map lineId → то же по строке, miss}; costCan();
@@ -85,11 +85,10 @@ function costMatPrice(table,id,day){
  if(price==null)return {per:null,miss:'No purchase price · '+name};
  const cur=String(costField(table,x,'currency',day)||'CAD').toUpperCase();
  if(cur!=='CAD')return {per:null,miss:cur+' price · '+name};
- const store=consUnitOf(table),unit=mdUnitCode(costField(table,x,'purchaseUnit',day),'');
- const pack=consPacks(x).find(p=>p.unit===(unit||p.unit));
- if(!unit&&!pack||unit===store)return {per:price,miss:''};
- const phys=unit?consPhys(unit,store):null;if(phys)return {per:price/phys,miss:''};
- return pack&&pack.qty>0?{per:price/pack.qty,miss:''}:{per:null,miss:'Per pack not set · '+name};
+ /* Сколько единиц хранения в единице закупки — склад (consPerUnitOf); у
+    старой карточки без единицы — «в упаковке» за коробку, иначе сама единица. */
+ const unit=mdUnitCode(costField(table,x,'purchaseUnit',day),''),n=unit?consPerUnitOf(x,table,unit):+x.packQty>0?+x.packQty:1;
+ return n>0?{per:price/n,miss:''}:{per:null,miss:'Per pack not set · '+name};
 }
 
 /* --------------------------- Стекло раскроя --------------------------- */
