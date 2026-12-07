@@ -17,6 +17,9 @@
    IN : result из ShapeModule.compute + рамка кадра F
    OUT: строка SVG
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
+   Число, которое вверх ногами читается другим числом (6 и 9, 16 и 91), на
+   повороте стоит прямо — shapeUpright, для всех подписей листа (владелец,
+   07.12.2026: на F92 «9» выреза читалась как «6»).
    ===================================================================== */
 
 /* ---------- формат размера: 9 15/16 → 9-15/16, как на чертежах цеха ---------- */
@@ -37,8 +40,21 @@ function shapeAnnBg(boxes){
     return '<rect class="shape-ann-bg" x="'+((q.x1+q.x2-w)/2).toFixed(1)+'" y="'+(q.y1+1).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+(q.y2-q.y1-2).toFixed(1)+'" fill="#fff" stroke="none"/>';
   }).join('');
 }
+/* Число, которое вверх ногами читается другим числом: 6 и 9, 16 и 91, 18 и 81, «(9)». Повёрнутым его не пишут —
+   на F92 одинокая «9» выреза читалась как «6» (владелец, 07.12.2026, вариант B: «6 и 9 стоят прямо»). */
+function shapeTurnsInto(txt){
+  var s=String(txt).trim().replace(/^\((.*)\)$/,'$1');if(!/^[01689]+$/.test(s))return false;
+  var t=s.split('').reverse().map(function(c){return c==='6'?'9':c==='9'?'6':c;}).join('');
+  return t!==s&&t[0]!=='0';
+}
+/* Добавка в конец transform подписи txt, повёрнутой на ang°: такое число на крутом повороте (45–135°) встаёт
+   прямо вокруг своей середины (cx, cy) в своих координатах — место на листе то же. Иначе пусто. */
+function shapeUpright(txt,ang,cx,cy){
+  var a=((+ang||0)%180+180)%180;
+  return a>=45&&a<=135&&shapeTurnsInto(txt)?' rotate('+(-ang)+' '+cx+' '+cy+')':'';
+}
 function shapeAnnText(x,y,txt,o){
-  o=o||{};var rot=o.rot?' transform="rotate('+o.rot+' '+x+' '+y+')"':'';
+  o=o||{};var rot=o.rot?' transform="rotate('+o.rot+' '+x+' '+y+')'+((o.anchor||'middle')==='middle'?shapeUpright(txt,o.rot,x,y-(o.size||11)*.35):'')+'"':'';
   return '<text x="'+x+'" y="'+y+'" text-anchor="'+(o.anchor||'middle')+'" font-size="'+(o.size||11)+'" fill="'+(o.color||'#101828')+'" font-family="Arial,sans-serif"'+(o.weight?' font-weight="'+o.weight+'"':'')+' stroke="#fff" stroke-width="'+(o.halo==null?3.2:o.halo)+'" stroke-linejoin="round" paint-order="stroke fill"'+rot+'>'+shapeXml(txt)+'</text>';
 }
 /* Экранное оформление дюймовых размеров. Смещение хранится отдельно от

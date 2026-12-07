@@ -1123,6 +1123,8 @@ function shapeDimChainSvg(o){
   /* Кегль приходит извне, когда подпись не влезает в свой промежуток: у
      раскладки просветы бывают узкие, и подпись наезжала на соседнюю. */
   var fs=o.fs?` font-size='${o.fs}'`:'',text=esc(shapeSlopeChainText(o));
+  /* 6 и 9 на повороте стоят прямо (shapeUpright): поворот числа на листе — свой и группы turn; кегль листа 18. */
+  var F18=+o.fs||18,tilt=(o.turn?+o.turn.ang||0:0)-90;
   var TICK=5,trimA=+o.trimA||0,trimB=+o.trimB||0;
   if(!vertical){
     var mid=(o.mid!=null?o.mid:(o.a[0]+o.b[0])/2)+spot.d,lift=+o.lift||0,sx=o.b[0]>=o.a[0]?1:-1,ax=o.a[0],bx=o.b[0];
@@ -1131,7 +1133,7 @@ function shapeDimChainSvg(o){
       <line class='shape-dim-tick' x1='${ax}' y1='${pos-TICK}' x2='${ax}' y2='${pos+TICK}'/>
       <line class='shape-dim-tick' x1='${bx}' y1='${pos-TICK}' x2='${bx}' y2='${pos+TICK}'/>
       <line class='shape-dim-hit' x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}'/>
-      ${o.upright?`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})'>${text}</text>`:`<text x='${mid}' y='${pos+(side>0?Math.max(19,lift+15):-Math.max(11,lift+3))}' text-anchor='middle'${fs}>${text}</text>`}`;
+      ${o.upright?`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+text.length*F18*.3,pos-12-F18*.35)}'>${text}</text>`:`<text x='${mid}' y='${pos+(side>0?Math.max(19,lift+15):-Math.max(11,lift+3))}' text-anchor='middle'${fs}>${text}</text>`}`;
     menuX=mid;menuY=pos+(o.side>0?38:-34);
   }else{
     var midY=(o.mid!=null?o.mid:(o.a[1]+o.b[1])/2)+spot.d,tx=pos+(side>0?19:-19),sy=o.b[1]>=o.a[1]?1:-1,ay=o.a[1],by=o.b[1];
@@ -1140,7 +1142,7 @@ function shapeDimChainSvg(o){
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${ay}' x2='${pos+TICK}' y2='${ay}'/>
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${by}' x2='${pos+TICK}' y2='${by}'/>
       <line class='shape-dim-hit' x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}'/>
-      ${spot.flat?`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`:`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})'>${text}</text>`}`;
+      ${spot.flat?`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`:`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})${shapeUpright(text,tilt,tx,midY-F18*.35)}'>${text}</text>`}`;
     menuX=pos+(o.side>0?64:-64);menuY=midY;
   }
   /* Панель с выбором шире обычной: у прямого размера она встаёт мимо числа. */
@@ -1594,7 +1596,7 @@ function shapeDxfPreviewSvg(source,includeMarks,still){
     <text x='${x0+dw/2}' y='${topY-9}' class='shape-dxf-dim-text' text-anchor='middle'>${esc(widthLabel)}</text>
     <line x1='${leftX}' y1='${y0}' x2='${leftX}' y2='${y0+dh}' class='shape-dxf-dim-line' marker-start='url(#shapeDxfArrow)' marker-end='url(#shapeDxfArrow)'/>
     <line x1='${leftX-5}' y1='${y0}' x2='${leftX+5}' y2='${y0}' class='shape-dxf-dim-line'/><line x1='${leftX-5}' y1='${y0+dh}' x2='${leftX+5}' y2='${y0+dh}' class='shape-dxf-dim-line'/>
-    <text x='${leftX-10}' y='${y0+dh/2}' class='shape-dxf-dim-text' text-anchor='middle' transform='rotate(-90 ${leftX-10} ${y0+dh/2})'>${esc(heightLabel)}</text>
+    <text x='${leftX-10}' y='${y0+dh/2}' class='shape-dxf-dim-text' text-anchor='middle' transform='rotate(-90 ${leftX-10} ${y0+dh/2})${shapeUpright(heightLabel,-90,leftX-10,y0+dh/2-5)}'>${esc(heightLabel)}</text>
   </svg>`;
 }
 function shapeDrawnProductionSvg(result,interactive,extra){
