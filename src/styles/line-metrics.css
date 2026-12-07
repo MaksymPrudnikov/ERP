@@ -89,3 +89,29 @@
 .cost-miss{padding:2px 0;color:var(--warning);font-size:11px}
 .cost-ok{color:var(--success)}.cost-bad{color:var(--danger)}.cost-warn{color:var(--warning)}
 .cost-note{display:block;color:var(--warning);font-size:10px;font-weight:400}
+/* Окно календаря Due date (views/sales-due-cal): розовые дни заняты загрузкой цеха,
+   зелёные доступны, день load обведён, срок на занятом дне — красный. */
+.due-wrap{position:relative;display:block}
+.due-wrap input[type=date]{width:100%}
+.due-wrap input[type=date]::-webkit-calendar-picker-indicator{display:none}
+.due-cal{position:absolute;top:calc(100% + 6px);left:0;z-index:45;width:286px;box-sizing:border-box;padding:10px 12px 12px;background:var(--panel);border:1px solid var(--line-strong);border-radius:12px;box-shadow:var(--shadow),0 12px 32px rgba(20,30,40,.16);font-size:12px;color:var(--text);text-transform:none;letter-spacing:0;font-weight:400}
+.due-cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.due-cal-head button{min-height:0;padding:0 8px;border:0;background:none;color:var(--text-3);font-size:15px;cursor:pointer}
+.due-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.due-wd{color:var(--text-3);font-size:10px;padding-bottom:2px}
+.due-day{position:relative;height:32px;min-height:0;margin:0;padding:0;border:1px solid transparent;border-radius:8px;background:none;color:var(--text);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.due-day.out{visibility:hidden;cursor:default}
+.due-day.we{color:var(--text-3)}
+.due-day.past{color:var(--text-3);opacity:.5}
+.due-day.today{font-weight:700}
+.due-day.today::after{content:'';position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--text-2)}
+.due-day.busy{background:#fbe3e6;color:#b4485a}
+.due-day.free{background:var(--success-soft);color:var(--success)}
+.due-day.load{border-color:var(--success);background:var(--success-soft);color:var(--success);font-weight:700}
+.due-day.load small{position:absolute;left:0;right:0;bottom:0;font-size:8px;line-height:10px;font-weight:600}
+.due-day.pick{background:var(--success);border-color:var(--success);color:#fff;font-weight:700}
+.due-day.pick.late{background:var(--danger);border-color:var(--danger);color:#fff}
+.due-day:hover:not(.pick):not(.out){border-color:var(--line-strong)}
+.due-cal-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid var(--line);color:var(--text-2);font-size:11px}
+.due-cal-foot .due-ok{color:var(--success)}.due-cal-foot .due-late{color:var(--danger)}
+.sl-load-ok{color:var(--success)}.sl-load-late{color:var(--danger)}

@@ -36,6 +36,22 @@ Owner, 17 Nov 2026: Priority comes first and sets the due date by itself.
   has no due date (it is not in On time %) and is saved without one.
 - Example: an order created on Friday 20 Nov — Normal → Tuesday 1 Dec, Rush → Wednesday 25 Nov, Critical → Monday 23 Nov.
 
+### Due date calendar window and shop load
+
+Owner, 7 Dec 2026: no hint under the field — “in the calendar window itself”.
+
+- A click on the Due date field opens the ERP calendar window (the date can still be typed). **Pink** working days are
+  already taken by the shop load, **green** ones are available; the day the order is ready by load is outlined and marked
+  **load**. The chosen date is filled green, on a taken day — **red**: very tight. At the bottom — **Ready by load** with the
+  date (and “late” if the due date is earlier). Hover it for the station that sets it and the days of queue.
+- How it is counted: the order goes behind more urgent ones (Critical → Rush → Normal) and behind orders with a Due date not
+  later than its own; a new order or a quote — by the date of its Priority. At every station of its route — the glass ahead
+  plus its own, divided by the station's speed (glass per working day over 30 days); ready — by the slowest station, in
+  working days Mon–Fri from today. Holidays are not counted. No scans in 30 days — “No load data yet”.
+- A click on a day writes it into Due date; Escape or a click outside closes the window. A view-only order does not open it.
+- In Sales the **By load** column (⚙ Columns) — the day ready by load; later than Due — red with **late**. A shipped order
+  and a quote show “—”; it does not go into the archive row.
+
 ## Cost and margin (Cost & margin)
 
 Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all orders; not everyone may see it.

@@ -12,7 +12,7 @@
      очередь Optimization, Production с фильтром станции, вкладку Shipping.
    · Цех — все станции: ждёт сейчас · прошло сегодня; сутки — 0:00–24:00.
      На Board станции — только своя станция; вместе — только здесь.
-   IN : заказы, prodBoard(), repWorkFacts(), DB.shipment, DB.recut
+   IN : заказы, prodBoard(), repWorkFacts(), загрузка цеха shopLoad (erp/production/shop-load), DB.shipment, DB.recut
    OUT: html
    ===================================================================== */
 
@@ -62,14 +62,17 @@ function dashShopRows(d){
   Object.keys(x.onAt||{}).forEach(k=>Object.keys(x.onAt[k]).forEach(c=>{if(c)(tare[k]||(tare[k]=new Set())).add(c);}));
  });
  d.facts.forEach(f=>{done[f.station]=(done[f.station]||0)+1;});
- return [{label:'To batch',cells:{w:prodQueueAll(),d:null},notes:{w:'in queue'}}].concat((DB.station||[]).map(s=>{
+ /* Загрузка, дней (владелец 07.12.2026): стёкол впереди / стёкол в день; у
+    отгрузки и станции без сканов за 30 дней — «—». */
+ const load=shopLoad(),loadCell=code=>{const sp=load.skip.has(code)?0:load.speed.get(code),n=load.left.get(code)||0;return sp?{v:Math.round(n/sp*10)/10,note:n?n+' glass · '+Math.round(sp)+'/day':''}:{v:null,note:''};};
+ return [{label:'To batch',cells:{w:prodQueueAll(),d:null,l:null},notes:{w:'in queue'}}].concat((DB.station||[]).map(s=>{
   const t=tare[s.code],n=t?t.size:0,word=t&&[...t].every(c=>/^S/.test(c))?(n===1?'skid':'skids'):(n===1?'dolly':'dollies'),go=[dashShopGo,String(s.code??'')];
   return {label:s.code,labelHTML:`<b>${esc(s.code)}</b>`,attrs:` data-board-station="${esc(s.code)}" role="button" tabindex="0" ${onAct.apply(null,['click'].concat(go))} ${onAct('keydown',dashStationKey,EVENT,go[1])}`,
-   cells:{w:waiting[s.code]||0,d:done[s.code]||0},notes:{w:s.code===cut&&waiting[s.code]?'in batches':n?n+' '+word:''}};
+   cells:{w:waiting[s.code]||0,d:done[s.code]||0,l:loadCell(s.code).v},notes:{w:s.code===cut&&waiting[s.code]?'in batches':n?n+' '+word:'',l:loadCell(s.code).note}};
  }));
 }
 function dashShop(d){
- return `<div class="card dash-card" data-dash-shop><div class="section-title"><h3>Shop now</h3><span class="mut">glass · tap a station</span></div>${chartBarGrid(dashShopRows(d),[{k:'w',label:'Waiting now'},{k:'d',label:'Done today'}])}</div>`;
+ return `<div class="card dash-card" data-dash-shop><div class="section-title"><h3>Shop now</h3><span class="mut">glass · tap a station</span></div>${chartBarGrid(dashShopRows(d),[{k:'w',label:'Waiting now'},{k:'d',label:'Done today'},{k:'l',label:'Load, days',fmt:v=>v?v.toFixed(1):'0'}])}</div>`;
 }
 /* 3. Отгрузки: те же счётчики, что на вкладках Shipping, и PS на сегодня. */
 function dashShip(d){
