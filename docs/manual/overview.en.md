@@ -14,6 +14,10 @@ Every figure is clickable and opens its list with the matching view.
   today**. Clicking a station opens Production → Floor with its card if
   the station is on the floor plan; otherwise Production → In production with only that station. A day is 0:00–24:00 by the
   computer's clock.
+- **Load, days** in Shop now (7 Dec 2026) — how many days of work the station's queue is: glass that still has the station
+  ahead (batched or not) divided by its speed — glass per working day over the 30 days up to yesterday. Under the number —
+  “42 glass · 31/day”. “—” for the shipping stations and for a station without scans in 30 days. Orders on Hold are not
+  counted.
 - **Shipping** — **Ready** (orders to ship), **Deliveries today**, **Open packing slips** (planned · shipped),
   **Backorders** — the same numbers as the Shipping tabs; below, **Today** lists today's packing slips.
 - **Recuts · 7 days** — Recut glass of the last 7 days by the station where it broke.

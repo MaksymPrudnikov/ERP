@@ -32,6 +32,13 @@
 - **План цеха Floor и станки** (19–20.11): офисный экран, правка — с Master Data; план, размеры (м), зоны ожидания
   и цвет станции владелец ставит сам; наложение — жёлтая полоса, Save не блокируется. Станки (P1, P2, P3, свой экран
   у каждого) — только пометка на скане: поток остаётся по станции; станок выбирают один раз на экране.
+- **Загрузка цеха** (07.12, по каталогу Optima): Due date по-прежнему ставит Priority, загрузка только подсказывает — в
+  окне календаря Due date («в самом окне календаря»: розовые дни заняты объёмом, зелёные доступны, день load обведён, срок
+  на занятом дне — красный, «очень туго»; внизу Ready by load), колонкой **Load, days** на Overview и **By load** в Sales.
+  Очередь станции — стёкла открытых заказов, которым она ещё впереди (и без батча); Hold и станции отгрузки не идут.
+  Скорость — стёкол в рабочий день за 30 дней до вчера (дни без сканов не считаются; нет сканов — «—»). Заказ встаёт за
+  срочными (Critical → Rush → Normal) и, при той же срочности, за Due date не позже своего; новый — по сроку своего
+  Priority, а не выбранной в календаре дате. Готовность — самая медленная станция маршрута, рабочие дни пн–пт.
 
 **Как устроено**
 - `shopfloor/scan.js` (`stationCheck`, `stationRecord`, контекст больших заказов `stationScanCtx`), тара
@@ -58,6 +65,9 @@
   перерисовывается раз в минуту. Без звука, телефона и Overview (владелец 20.11); записи остаются.
 - **Станки**: `DB.station[].machines` (`sfMachines`); экран помнит станок в `localStorage` (`STATION_MACHINE_KEY`);
   `stationRecordCommand` пишет `rec.machine` только для станка своей станции; факты и Reports — поле Machine.
+- Загрузка — `production/shop-load.js` (`shopLoad`, `shopLoadFor`, `shopLoadSpeed`; маршрут заказов — из `prodBoard`,
+  `prodBoardCache.loads`, второго прохода нет); календарь — `views/sales-due-cal.js` (`salesDueField`), Overview —
+  `dashShopRows`, Sales — колонка `byLoad` (у ушедшего в архив — пусто). Сторож `test/shop-load.js`.
 - Сторожа: `test/station*.js`, `carriers`, `carrier-form`, `carrier-sheet`, `dollies-count`, `dollies-skids`,
   `skip`, `production-unbatch`, `route-repeat`, `step-unit`, `igu-ready`, `units`, `floor`, `machines`, `floor-live`, `floor-3d`, `station-help`.
 

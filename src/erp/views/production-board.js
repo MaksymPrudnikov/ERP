@@ -5,7 +5,8 @@
    стекло (код, Lite) → сколько где.
    IN : журнал сканов и «где стекло» (erp/shopfloor/scan); движок таблицы —
         views/sales-list-ui (фильтры колонок, блок дат, колонки — как Sales)
-   OUT: html
+   OUT: html; prodBoard() и prodBoardCache.loads — маршрут каждого заказа
+        для загрузки цеха (erp/production/shop-load)
    Владелец, 29 сентября 2026: в производстве бывает 3000+ стёкол — список
    стёкол бесконечен; номер G-0000867 ничего не говорит — «как мне узнать,
    сразу же посмотрев»; нужно: заказ, 24 × 80, 6CL — 2 на IGU, 6SNB60 — 1 на
@@ -41,7 +42,7 @@ function prodBoardStamp(){
 }
 function prodBoard(){
  const stamp=prodBoardStamp();if(prodBoardCache.stamp===stamp&&prodBoardCache.data)return prodBoardCache.data;
- const batches=stationBatchIndex(),scansBy=new Map(),orders=[];let queue=0;
+ const batches=stationBatchIndex(),scansBy=new Map(),orders=[],loads=[];let queue=0;
  (DB.stationScan||[]).forEach(s=>{if(s.undoneAt)return;if(!scansBy.has(s.piece))scansBy.set(s.piece,[]);scansBy.get(s.piece).push(s);});
  (DB.salesOrder||[]).forEach(o=>{
   if(!o||salesIsQuote(o)||['cancelled','closed'].includes(o.status))return;
@@ -82,6 +83,9 @@ function prodBoard(){
    });
    if(lites.length)lines.push({no:li+1,mark:l.mark||'',size:frac16(l.width16/16)+' × '+frac16(l.height16/16),units:l.qty,lites});
   });
+  /* Маршрут каждого заказа — и начатого, и ждущего батча: загрузка цеха
+     (erp/production/shop-load) берёт его отсюда, второго прохода нет. */
+  loads.push({o,route});
   /* Всё стекло, которое ждёт батча, и у заказов, ещё не начатых в цеху, —
      для строки To batch на Overview (аудит 19.10.2026, F03). */
   if(inProd||GLASS_WAITING_STATUSES.includes(o.status))queue+=counts.queue;
@@ -89,7 +93,7 @@ function prodBoard(){
   const urg=stationUrgency(o),t=Date.parse(o.dueDate||''),days=Number.isNaN(t)?99999:Math.floor(t/864e5);
   orders.push({o,customer:salesCustomerDisplay(o.customerId),glass:codes,counts,route,on:[...onAll].sort(),onAt,shipped,total,lines,rank:(2-urg)*1e6+days});
  });
- prodBoardCache={stamp,data:orders,queue};
+ prodBoardCache={stamp,data:orders,queue,loads};
  return orders;
 }
 function prodQueueAll(){prodBoard();return prodBoardCache.queue||0;}

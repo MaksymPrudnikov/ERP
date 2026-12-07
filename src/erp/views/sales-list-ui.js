@@ -38,6 +38,10 @@ const SALES_LIST_COLUMNS=[
  {k:'email',label:'Email',type:'text'},
  {k:'created',label:'Created',type:'date',def:true},
  {k:'due',label:'Due',type:'date',def:true},
+ /* Готовность по загрузке цеха (erp/production/shop-load; владелец 07.12.2026):
+    в ⚙ Columns; позже Due — красным с late. У ушедшего в архив (отгружен и
+    оплачен) — пусто, как у живого отгруженного. */
+ {k:'byLoad',label:'By load',type:'date'},
  {k:'status',label:'Status',type:'list',def:true},
  /* Счёт (владелец 06.11.2026): Invoiced — бухгалтер напечатал или отправил
     Invoice клиенту (журнал заказа); Not invoiced — всё выдано, счёта не было.
@@ -297,6 +301,7 @@ function salesListValue(info,k){
   case 'email':{const e=orderEmailLatest(o);v=e?e.subject||e.from||'Gmail link':'';break;}
   case 'created':v=salesListIsoDay(o.createdAt);break;
   case 'due':v=o.dueDate||'';break;
+  case 'byLoad':{const r=q?null:shopLoadFor(o);v=r?r.date:'';break;}
   case 'status':v=salesStatusLabel(o,salesListStatus(o));break;
   case 'priority':v=SALES_LIST_PRIORITY[o.priority]||'Normal';break;
   case 'glass':v=salesListGlass(o);break;
@@ -563,6 +568,7 @@ function salesListCell(info,col){
   case 'type':return `<td><span class="pill ${q?'kind-quote':'kind-order'}">${q?'Quote':'Order'}</span></td>`;
   case 'number':{const from=!q&&o.fromQuoteId?salesListValue(info,'fromQuote'):'';return `<td><b class="mono">${raw(v||'Auto Number')}</b>${from?` <span class="mut small">from ${raw(from)}</span>`:''}</td>`;}
   case 'customer':return `<td><b>${raw(v||'—')}</b></td>`;
+  case 'byLoad':{if(!v)return '<td><span class="mut">—</span></td>';const late=!!o.dueDate&&v>o.dueDate;return `<td><b class="${late?'sl-load-late':'sl-load-ok'}">${esc(salesListShortDay(v))}</b>${late?' <small class="sl-load-late">late</small>':''}</td>`;}
   case 'created':case 'due':case 'validUntil':case 'updated':case 'billed':case 'payDue':return `<td>${v?esc(salesListShortDay(v)):'<span class="mut">—</span>'}</td>`;
   case 'status':return `<td>${q?salesQuoteGroupPill(o):salesStatusPill(o)}${!q&&o.onHold?' <span class="pill hold">On Hold</span>':''}</td>`;
   case 'invoice':return `<td>${salesInvoicePill(o,v)}</td>`;
