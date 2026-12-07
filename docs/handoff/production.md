@@ -67,7 +67,7 @@
   `stationRecordCommand` пишет `rec.machine` только для станка своей станции; факты и Reports — поле Machine.
 - Загрузка — `production/shop-load.js` (`shopLoad`, `shopLoadFor`, `shopLoadSpeed`; маршрут заказов — из `prodBoard`,
   `prodBoardCache.loads`, второго прохода нет); календарь — `views/sales-due-cal.js` (`salesDueField`), Overview —
-  `dashShopRows`, Sales — колонка `byLoad` (`archive:false`: в строку архива не уходит). Сторож `test/shop-load.js`.
+  `dashShopRows`, Sales — колонка `byLoad` (у ушедшего в архив — пусто). Сторож `test/shop-load.js`.
 - Сторожа: `test/station*.js`, `carriers`, `carrier-form`, `carrier-sheet`, `dollies-count`, `dollies-skids`,
   `skip`, `production-unbatch`, `route-repeat`, `step-unit`, `igu-ready`, `units`, `floor`, `machines`, `floor-live`, `floor-3d`, `station-help`.
 

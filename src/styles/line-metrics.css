@@ -105,12 +105,12 @@
 .due-day.past{color:var(--text-3);opacity:.5}
 .due-day.today{font-weight:700}
 .due-day.today::after{content:'';position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--text-2)}
-.due-day.busy{background:#fbe3e6;color:#b4485a}
+.due-day.busy{background:var(--danger-soft);color:var(--danger)}
 .due-day.free{background:var(--success-soft);color:var(--success)}
 .due-day.load{border-color:var(--success);background:var(--success-soft);color:var(--success);font-weight:700}
 .due-day.load small{position:absolute;left:0;right:0;bottom:0;font-size:8px;line-height:10px;font-weight:600}
-.due-day.pick{background:var(--success);border-color:var(--success);color:#fff;font-weight:700}
-.due-day.pick.late{background:var(--danger);border-color:var(--danger);color:#fff}
+.due-day.pick{background:var(--success);border-color:var(--success);color:var(--on-solid);font-weight:700}
+.due-day.pick.late{background:var(--danger);border-color:var(--danger);color:var(--on-solid)}
 .due-day:hover:not(.pick):not(.out){border-color:var(--line-strong)}
 .due-cal-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid var(--line);color:var(--text-2);font-size:11px}
 .due-cal-foot .due-ok{color:var(--success)}.due-cal-foot .due-late{color:var(--danger)}

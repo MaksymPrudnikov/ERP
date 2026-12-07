@@ -49,8 +49,8 @@ Owner, 7 Dec 2026: no hint under the field — “in the calendar window itself�
   plus its own, divided by the station's speed (glass per working day over 30 days); ready — by the slowest station, in
   working days Mon–Fri from today. Holidays are not counted. No scans in 30 days — “No load data yet”.
 - A click on a day writes it into Due date; Escape or a click outside closes the window. A view-only order does not open it.
-- In Sales the **By load** column (⚙ Columns) — the day ready by load; later than Due — red with **late**. A shipped order
-  and a quote show “—”; it does not go into the archive row.
+- In Sales the **By load** column (⚙ Columns) — the day ready by load; later than Due — red with **late**. A shipped or archived
+  order and a quote show “—”.
 
 ## Cost and margin (Cost & margin)
 

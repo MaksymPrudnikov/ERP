@@ -39,9 +39,9 @@ const SALES_LIST_COLUMNS=[
  {k:'created',label:'Created',type:'date',def:true},
  {k:'due',label:'Due',type:'date',def:true},
  /* Готовность по загрузке цеха (erp/production/shop-load; владелец 07.12.2026):
-    в ⚙ Columns; позже Due — красным с late. В строку архива не уходит: у
-    отгруженного заказа загрузки нет. */
- {k:'byLoad',label:'By load',type:'date',archive:false},
+    в ⚙ Columns; позже Due — красным с late. У ушедшего в архив (отгружен и
+    оплачен) — пусто, как у живого отгруженного. */
+ {k:'byLoad',label:'By load',type:'date'},
  {k:'status',label:'Status',type:'list',def:true},
  /* Счёт (владелец 06.11.2026): Invoiced — бухгалтер напечатал или отправил
     Invoice клиенту (журнал заказа); Not invoiced — всё выдано, счёта не было.

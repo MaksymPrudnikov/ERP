@@ -54,13 +54,13 @@ module.exports=async function({page,eq}){
   try{document.querySelector('input[data-so-due]').click();return !document.querySelector('[data-due-cal]');}finally{window.salesOrderReadOnly=keep;salesDueCalOpen=false;salesDraftDrop();}
  }),true);
 
- eq('Sales: By load — день по загрузке, позже Due — красным с late; у квоты пусто; в строку архива не уходит',await t.p.evaluate(()=>{
+ eq('Sales: By load — день по загрузке, позже Due — красным с late; у квоты пусто; у ушедшего в архив — пусто',await t.p.evaluate(()=>{
   oqReset();const cut=stationCutCode(),id=slOrder({dueDate:'2020-01-01'});slScans(cut);tab='sales';
-  const info=salesListInfo(salesRecord(id)),v=salesListValue(info,'byLoad'),cell=salesListCell(info,salesListColumn('byLoad'));
+  const info=salesListInfo(salesRecord(id)),v=salesListValue(info,'byLoad'),cell=salesListCell(info,salesListColumn('byLoad')),want=shopLoadFor(salesRecord(id)).date;
   const q=salesRecord(oqOrder(oqCustomer({}),{kind:'quote'})),qv=salesListValue(salesListInfo(q),'byLoad');
-  const row=readScope(()=>archiveRowOf(salesRecord(id),'2026-12-01',new Date().toISOString()).row);
-  return {v:v===shopLoadFor(salesRecord(id)).date,late:/sl-load-late/.test(cell)&&/late<\/small>/.test(cell),quote:qv,archive:'byLoad' in row};
- }),{v:true,late:true,quote:'',archive:false});
+  oqThrough(id,'done');const row=readScope(()=>archiveRowOf(salesRecord(id),'2026-12-01',new Date().toISOString()).row);
+  return {v:v===want,late:/sl-load-late/.test(cell)&&/late<\/small>/.test(cell),quote:qv,archive:row.byLoad};
+ }),{v:true,late:true,quote:'',archive:''});
 
  eq('Overview: колонка Load, days у станций — дни и «N glass · M/day»',await t.p.evaluate(()=>{
   oqReset();const cut=stationCutCode();slOrder();slScans(cut);navGo('dashboard');render();

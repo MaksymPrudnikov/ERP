@@ -181,14 +181,13 @@ function archiveCollect(ids){
  return out;
 }
 
-/* Строка Sales на день ухода — все колонки списка (SALES_LIST_COLUMNS), кроме
-   archive:false (By load — загрузка цеха есть только у живого заказа);
+/* Строка Sales на день ухода — все колонки списка (SALES_LIST_COLUMNS);
    клиент — номером, имя Sales берёт живое. status — код (кнопки статусов
    над списком), rep — квота, которая стоит в списке за свою группу, pay —
    как Sales показывает Balance (Paid). */
 function archiveRowOf(o,day,now){
  const info=salesListInfo(o),row={};
- (typeof SALES_LIST_COLUMNS!=='undefined'?SALES_LIST_COLUMNS:[]).filter(c=>c.archive!==false).forEach(c=>{try{row[c.k]=salesListValue(info,c.k);}catch(e){row[c.k]=null;}});
+ (typeof SALES_LIST_COLUMNS!=='undefined'?SALES_LIST_COLUMNS:[]).forEach(c=>{try{row[c.k]=salesListValue(info,c.k);}catch(e){row[c.k]=null;}});
  /* Неполный вес (пункт 14) — число известного и что не учтено. */
  const wi=info.memo.weightInfo;if(wi&&!wi.complete&&row.weight!=null)row.weightPartial=salesWeightMissingText(wi)||'Partial';
  const q=salesIsQuote(o),b=info.memo.balanceInfo,glass=new Set();
