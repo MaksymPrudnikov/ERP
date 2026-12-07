@@ -240,6 +240,12 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   straight 1219.20. The same hundredths are not written twice. The number can be moved and removed (**hide**) like any other.
 - Numbers do not sit on lines; a hinge or clamp label is centred on it, inside the glass, and the offset to its centre is
   on the sheet (DXF too). A size or label you moved by hand stays where you put it.
+- A number that reads as another number upside down (6 and 9, 16 and 91, 18 and 81) stands **upright** on a vertical
+  dimension, so a cut-out's 9 is not read as 6; the 2D sketch window does the same. Along a slanted side the number follows
+  the side; other numbers stay turned as before.
+- **Turn any label** (a number, an edge operation, hardware): click it → **↻** in the panel next to A− A+ Hide Reset — 90° per
+  press, the fourth press brings it back, **Reset** restores it. Hinge and clamp dimensions have **↻** next to − + hide. The turn
+  is kept with the shape and prints the same. A dimension line does not turn — it measures its own direction; move it as before.
 - Holes, hinges, clamps, cutouts, frit and the stamp sit on the drawn edge; their numbers are true. Cutting, area,
   price and machine files do not depend on the picture.
 - **Muntin** bars are always plumb and level, 90°; a clear size stands in its own cell, turned when the cell is narrow.

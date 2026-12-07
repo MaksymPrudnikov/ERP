@@ -18,6 +18,8 @@ module.exports=async function({page,eq}){
    semi:function(){return build([[0,0],[40,0]],[[0,1],[1,0,20]],[['out',0,0,'h'],['len',0,40],['rise',1,20]]).s;},
    quarter:function(){return build([[0,0],[20,0],[0,20]],[[0,1],[1,2,20*Math.SQRT1_2-20],[2,0]],[['out',0,0,'h'],['len',0,20],['out',2,0,'v'],['len',2,20],['rise',1,20-20*Math.SQRT1_2]]).s;},
    pillow:function(){return build([[0,0],[36,0],[36,24],[0,24]],SQ.map(function(q){return q.concat(2);}),[]).s;},
+   /* дверь F92: вырез 6 × 9 справа на 30 от низа */
+   f92:function(){var P=[[0,0],[36,0],[36,30],[30,30],[30,39],[36,39],[36,84],[0,84]];return build(P,P.map(function(_,i){return [i,(i+1)%8];}),'hvhvhvhv'.split('').map(function(a,i){return ['out',i,0,a];}).concat([['len',0,36],['len',1,30],['len',2,6],['len',3,9],['len',4,6],['len',5,45],['len',6,36]])).s;},
    door:function(){var b=build([[32.4375,0],[0,.125],[0,85.125],[27.125,85.1875],[27.375,41.4375],[32.4375,41.4375]],[[0,1],[1,2],[2,3],[4,3],[4,5],[0,5]],[['out',0,.125,'h'],['out',1,0,'v'],['out',2,.0625,'h'],['out',3,-.25,'v'],['out',4,0,'h'],['out',5,0,'v'],['len',4,5.0625],['len',5,41.4375],['len',1,85]]),s=b.s,e=ShapeSketch.side(s,b.e[2]),f=ShapeSketch.side(s,b.e[3]);e.m='h';ShapeSketch.set(s,{k:'run',e:e.id,ax:'h'},27.125);f.m='v';s.R=[{k:'run',e:f.id,ax:'v'}];return s;}
   };
   window.skOpen=sketch=>{tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';render();shapeSketchOpen();if(sketch){shapeSketchWin.app.set(sketch);document.querySelector("[data-sk='save']").click();}};
@@ -286,6 +288,29 @@ module.exports=async function({page,eq}){
   const k=Math.abs(ed.p2[1]-ed.p1[1])/ed.length;shapeSetManufacturingDistance(id,'8');r.stored=Math.round(sDraft.manufacturingItems[0].distance*k*16)/16;
   r.sheet=[...skSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('text')].some(x=>x.textContent.trim()==='8');return r;
  }),{along:{measure:true,sum:'drawing onlyseg2 · 10″ to center from segment start'},v:{measure:true,sum:'drawing onlyseg2 · 9 1/2″ ↕ to center from segment start'},stored:8,sheet:true});
+
+ /* 6 и 9 на повороте стоят прямо (владелец, 07.12.2026: на F92 «9» выреза читалась как «6», вариант B). Поворот — по
+    настоящей матрице подписи на листе (свой transform и группы), остальные вертикальные числа повёрнуты, как были. */
+ eq('6 и 9 на повороте стоят прямо: дверь F92 — вырез 6 × 9 и петля на 6 от верха; 30, 45, 84 повёрнуты; окно 2D sketch — так же; ↻ поворачивает любую подпись и размер фурнитуры, Reset снимает',await run(async()=>{
+  const turns=['6','9','16','18','(9)','69','96','8','60','45','9-1/16','6″'].map(shapeTurnsInto);
+  skOpen(SKEX.f92());const left=ShapeModule.dxfEdges(sDraft).find(e=>e.type==='line'&&Math.max(e.p1[0],e.p2[0])<1);
+  sDraft.manufacturingItems=[skMark({type:'hinge',edgeId:left.id,distance:6})];sView='production';render();
+  const tilt=(sv,t)=>{const m=sv.getCTM().inverse().multiply(t.getCTM());return Math.abs(Math.round(Math.atan2(m.b,m.a)*180/Math.PI));};
+  const sheet=mm=>{sMetricDetail=mm;const d=skSvg(shapeProdDxfDrawingSvg(false,true));sMetricDetail=false;document.body.appendChild(d);const sv=d.querySelector('svg');
+   const r=[...d.querySelectorAll('text')].map(t=>t.textContent.trim()+' '+tilt(sv,t)).filter(x=>/^(6|9|30|45|84) /.test(x)).sort();d.remove();return r;};
+  const r={turns:turns,inch:sheet(false)};
+  shapeSketchOpen();await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f)));const sv=document.querySelector('.sk svg[data-sk="svg"]');r.window=[...sv.querySelectorAll('text')].map(t=>t.textContent.trim()+' '+tilt(sv,t)).filter(x=>/^(9|45) /.test(x)).sort();
+  document.querySelector("[data-sk='cancel']").click();
+  /* ↻ чертёжника — у любой подписи (владелец, 07.12.2026: «для всех цифр, не только для 6 и 9»): 90° за нажатие,
+     четвёртое возвращает; Reset снимает; поворот хранится в форме (drawingLayout, dims) и переживает JSON. */
+  const sheetEl=()=>{const d=skSvg(shapeProdDxfDrawingSvg(false,true));document.body.appendChild(d);return d;},ang=(t,sel)=>{const d=sheetEl(),s=d.querySelector('svg'),el=[...d.querySelectorAll(sel||'text')].find(x=>x.textContent.trim()===t),m=s.getCTM().inverse().multiply(el.getCTM()),a=Math.round(Math.atan2(m.b,m.a)*180/Math.PI);d.remove();return a;};
+  const k=Object.keys(SHAPE_LAYOUT_TEXT).find(x=>SHAPE_LAYOUT_TEXT[x]==='45'),id=sDraft.manufacturingItems[0].id,axis='e';
+  r.turn=[ang('45')];for(let i=0;i<4;i++){shapeLayoutTurn(k);r.turn.push(ang('45'));}
+  shapeLayoutTurn(k);shapeLayoutTurn(k);r.kept=normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).drawingLayout[k];shapeLayoutReset(k);r.reset=[ang('45'),sDraft.drawingLayout[k]||null];
+  r.hinge=[ang('6','.shape-mi-prod-dims text')];shapeTurnDim(id,axis);r.hinge.push(ang('6','.shape-mi-prod-dims text'),normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).dims[id][axis].turn);
+  return r;
+ }),{turns:[true,true,true,true,true,false,false,false,false,false,false,false],inch:['30 90','45 90','6 0','6 0','6 0','84 90','9 0'],window:['45 90','9 0'],
+   turn:[90,180,-90,0,90],kept:{turn:180},reset:[90,null],hinge:[0,90,90]});
 
  eq('единицы in | mm в углу окна: в мм вводят 1000 и 762.5 — фигура точно 1000 × 762.5 мм, строка в дюймах; углы — градусы; новый чертёж помнит мм',await (async()=>{
   await run(()=>{shapeSketchClose();skOpen();});const b=await (await p.$("[data-sk='cv']")).boundingBox(),hit=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(90);};

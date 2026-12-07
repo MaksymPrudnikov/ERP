@@ -104,13 +104,15 @@ function shapeSketchNotePlan(notes,F,mm){
       });
   notes.forEach(function(n){
     var a=shapeAt(F,n.p),b=shapeAt(F,n.q),text=shapeSketchNoteText(n,mm),size=mm?14.5:SHAPE_DIM_FONT,w=text.length*size*.58+4,best=null,
+        /* Число, которое вверх ногами читается иначе (6 и 9), у вертикального размера стоит прямо: место под ним — по ширине. */
+        up=n.k==='dy'&&shapeTurnsInto(text),
         take=function(c){if(!best||c.cost<best.cost)best=c;},
         /* Место дороже или равно найденному не выиграет (выигрывает первое самое дешёвое): его не проверяем. Цена места
            = основа ряда + сдвиги + штрафы; штрафы не отрицательны, поэтому «основа + сдвиги» — нижняя граница. Выбор
            тот же, что при полном переборе, а проверок в десятки раз меньше (аудит 04.12.2026: тысячи мест на размер). */
         lost=function(low){return best&&low>=best.cost;};
     /* Место из окна 2D sketch — если там свободно; иначе подбор. */
-    best=shapeSketchNoteAt(n,F,a,b,w,size,glass,block);
+    best=shapeSketchNoteAt(n,F,a,b,w,size,glass,block,up);
     if(!best&&n.k==='dist'){
       var L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux,ang=Math.atan2(uy,ux);
       if(ang>Math.PI/2)ang-=Math.PI;if(ang<=-Math.PI/2)ang+=Math.PI;
@@ -139,7 +141,7 @@ function shapeSketchNotePlan(notes,F,mm){
         if(span<w+14)slide=[0,(span+w)/2+12,-(span+w)/2-12];
         slide.forEach(function(d,di){[-1,1].forEach(function(s,si){
           if(lost(base+Math.min(di,8)*.5+(span<w+14&&!di?6:0)+si*1.5))return;
-          var x=mid+d,y=pos+s*13,r=h?{x:x-w/2,y:y-8,w:w,h:16}:{x:y-8,y:x-w/2,w:16,h:w},out=r.x<6||r.y<6||r.x+r.w>F.vw-6||r.y+r.h>F.vh-6;
+          var x=mid+d,y=pos+s*(13+(up?Math.max(0,w/2-8):0)),r=h?{x:x-w/2,y:y-8,w:w,h:16}:up?{x:y-w/2,y:x-8,w:w,h:16}:{x:y-8,y:x-w/2,w:16,h:w},out=r.x<6||r.y<6||r.x+r.w>F.vw-6||r.y+r.h>F.vh-6;
           take({cost:base+Math.min(di,8)*.5+(span<w+14&&!di?6:0)+si*1.5+(shapeSlopeClear(F,r)?0:400)+(out?600:0),p:p,q:q,x:h?x:y,y:h?y:x,rot:h?0:-90,boxes:[r],w:w,tail:span<w+14&&di?Math.sign(d):0});
         });});
       });
@@ -153,7 +155,7 @@ function shapeSketchNotePlan(notes,F,mm){
    ↔ под фигурой, ↕ справа от неё, между точками — от фигуры наружу (через стекло — по самим точкам); линия на 78 точек
    от основы плюс отступ из окна, число на 13 точек от линии и сдвинуто вдоль неё. Дюймы окна — в точки листа (F.sc).
    null — места нет: число или линия задели бы стоящее или вышли бы за лист. */
-function shapeSketchNoteAt(n,F,a,b,w,size,glass,block){
+function shapeSketchNoteAt(n,F,a,b,w,size,glass,block,up){
   var at=n.at;if(!at||!(F.sc>0))return null;
   var box=shapeBoxPx(F),o=at.o*F.sc,t=at.t*F.sc,A,B,nx,ny;
   if(at.k==='dx'){A=[a[0],box.bottom];B=[b[0],box.bottom];nx=0;ny=1;}
@@ -166,9 +168,9 @@ function shapeSketchNoteAt(n,F,a,b,w,size,glass,block){
   }
   var dia=at.k==='dist'&&fabPointInPoly([(a[0]+b[0])/2,(a[1]+b[1])/2],glass),off=(dia?0:78)+o,sg=off<0?-1:1;
   var p=[A[0]+nx*off,A[1]+ny*off],q=[B[0]+nx*off,B[1]+ny*off],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;
-  var x=(p[0]+q[0])/2+nx*13*sg+ux*t,y=(p[1]+q[1])/2+ny*13*sg+uy*t,tail=Math.abs(t)>L/2?(t*(at.k==='dy'?uy:ux)>0?1:-1):0,c,boxes;
+  var x=(p[0]+q[0])/2+nx*(13+(up?Math.max(0,w/2-8):0))*sg+ux*t,y=(p[1]+q[1])/2+ny*13*sg+uy*t,tail=Math.abs(t)>L/2?(t*(at.k==='dy'?uy:ux)>0?1:-1):0,c,boxes;
   if(n.k==='dx')c={rot:0,boxes:[{x:x-w/2,y:y-8,w:w,h:16}]};
-  else if(n.k==='dy')c={rot:-90,boxes:[{x:x-8,y:y-w/2,w:16,h:w}]};
+  else if(n.k==='dy')c={rot:-90,boxes:[up?{x:x-w/2,y:y-8,w:w,h:16}:{x:x-8,y:y-w/2,w:16,h:w}]};
   else{
     var ang=Math.atan2(uy,ux);if(ang>Math.PI/2)ang-=Math.PI;if(ang<=-Math.PI/2)ang+=Math.PI;
     var m=Math.max(2,Math.round(w/11)),i;boxes=[];
@@ -187,7 +189,7 @@ function shapeSketchNotesSvg(notes,F,mo,mm){
   (notes||[]).forEach(function(n){
     var s=F.plan&&F.plan.note&&F.plan.note[n.id];if(!s)return;
     var key=kp+'note:'+n.id,f=function(v){return Math.round(v*10)/10;},text=shapeAnnText(f(s.x),f(s.y+s.size*.35),s.text,{size:s.size,weight:mm?600:700}),
-        label=s.rot?'<g transform="rotate('+f(s.rot)+' '+f(s.x)+' '+f(s.y)+')">'+text+'</g>':text,from=[(s.p[0]+s.q[0])/2,(s.p[1]+s.q[1])/2],hid=shapeAnnDimHidden(mo,key);
+        label=s.rot&&!shapeUpright(s.text,s.rot,0,0)?'<g transform="rotate('+f(s.rot)+' '+f(s.x)+' '+f(s.y)+')">'+text+'</g>':text,from=[(s.p[0]+s.q[0])/2,(s.p[1]+s.q[1])/2],hid=shapeAnnDimHidden(mo,key);
     if(hid){out+=shapeAnnItem(mo,hid,label,s.x,s.y);return;}
     var line='<line class="shape-sketch-note" x1="'+f(s.p[0])+'" y1="'+f(s.p[1])+'" x2="'+f(s.q[0])+'" y2="'+f(s.q[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';
     if(n.k==='dist'){

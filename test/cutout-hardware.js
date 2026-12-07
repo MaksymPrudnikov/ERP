@@ -74,7 +74,7 @@ module.exports=async function({page,eq}){
   const card=picked+' → '+sel().value;shapeSetDimBy('m0','');const along=live().replace(/ = .*(?= turned)/,''),clean=sDraft.dims.m0;
   shapeSelectDim('m1','e');const straight=[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' ');
   return {labels,h,v,card,print,typed,end,back,wide,saved,bad,along,clean,straight};
- }),{labels:'− + hide edge ↔ ↕',h:'24 = 24 × 0',v:'18 = 0 × 18',card:'v → h',print:'18 = 0 × 18',typed:45,end:'9 = 0 × 9',back:30,wide:'24 = 24 × 0',saved:'h',bad:undefined,along:'28 turned',clean:{e:{ref:'start'}},straight:'− + hide'});
+ }),{labels:'− + ↻ hide edge ↔ ↕',h:'24 = 24 × 0',v:'18 = 0 × 18',card:'v → h',print:'18 = 0 × 18',typed:45,end:'9 = 0 × 9',back:30,wide:'24 = 24 × 0',saved:'h',bad:undefined,along:'28 turned',clean:{e:{ref:'start'}},straight:'− + ↻ hide'});
 
  eq('фурнитура в вырезе без ошибок страницы',t.errs,[]);await t.c.close();
 };

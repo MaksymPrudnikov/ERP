@@ -104,7 +104,7 @@ let sLayoutEdit=null,sLayoutDrag=null;
 var SHAPE_LAYOUT_GRID=4,SHAPE_LAYOUT_STICK=6,SHAPE_LAYOUT_MAX=1200;
 function shapeLayoutMap(){if(!sDraft.drawingLayout||typeof sDraft.drawingLayout!=='object'||Array.isArray(sDraft.drawingLayout))sDraft.drawingLayout={};return sDraft.drawingLayout;}
 function shapeLayoutEntry(key){var m=shapeLayoutMap();return m[key]||(m[key]={});}
-function shapeLayoutPrune(key){var m=shapeLayoutMap(),r=m[key];if(r&&!r.dx&&!r.dy&&(!r.scale||r.scale===1)&&r.hide!==true&&r.show!==true&&!r.off)delete m[key];}
+function shapeLayoutPrune(key){var m=shapeLayoutMap(),r=m[key];if(r&&!r.dx&&!r.dy&&(!r.scale||r.scale===1)&&r.hide!==true&&r.show!==true&&!r.off&&!r.turn)delete m[key];}
 /* Сдвиги цепочек кнопками −/+ раньше жили только в этом браузере. При первой
    правке формы они переезжают в саму форму и дальше идут с заказом. */
 function shapeLayoutAdoptLegacy(){
@@ -119,6 +119,8 @@ function shapeLayoutScale(key,step){
   if(!sDraft)return;shapeLayoutAdoptLegacy();var rec=shapeLayoutEntry(key),sc=Math.round(((+rec.scale||1)+(step<0?-.1:.1))*10)/10;
   sc=Math.max(.6,Math.min(2,sc));if(sc===1)delete rec.scale;else rec.scale=sc;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();
 }
+/* ↻ — подпись поворачивает чертёжник: 90° за нажатие, четвёртое возвращает (владелец, 07.12.2026: «для всех цифр»). */
+function shapeLayoutTurn(key){if(!sDraft)return;var rec=shapeLayoutEntry(key),t=((+rec.turn||0)+90)%360;if(t)rec.turn=t;else delete rec.turn;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
 /* Угол дюймового чертежа не скрывается, а включается (shapeAngleByChoice). */
 function shapeLayoutHide(key){if(!sDraft)return;shapeLayoutAdoptLegacy();if(shapeAngleByChoice(key))delete shapeLayoutMap()[key];else shapeLayoutEntry(key).hide=true;sLayoutEdit=null;refreshShapeEditor();}
 /* Вершины другие — включённые углы уходят: номер вершины достаётся новой. */
@@ -126,7 +128,7 @@ function shapeAnglesForget(id){var m=sDraft.drawingLayout||{};Object.keys(m).for
 /* Записи «скрыто» нет — число спрятал размер Size из 2D sketch (повтор, shapeLiteSheetSvg): «показать» запоминается,
    иначе лист спрячет его снова. */
 function shapeLayoutShow(key){if(!sDraft)return;var rec=shapeLayoutEntry(key);if(shapeAngleByChoice(key)||rec.hide!==true)rec.show=true;delete rec.hide;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
-function shapeLayoutReset(key){if(!sDraft)return;var rec=shapeLayoutEntry(key);delete rec.dx;delete rec.dy;delete rec.scale;delete rec.hide;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
+function shapeLayoutReset(key){if(!sDraft)return;var rec=shapeLayoutEntry(key);delete rec.dx;delete rec.dy;delete rec.scale;delete rec.hide;delete rec.turn;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
 /* Стрелки клавиатуры ведут подпись по той же оси, что и мышь: линия размера
    — только поперёк себя. */
 function shapeLayoutAxisOf(key){
@@ -170,7 +172,7 @@ function shapeLayoutPointerDown(ev,el){
   ev.stopPropagation();
   var svg=el.ownerSVGElement,m=svg&&svg.getScreenCTM&&svg.getScreenCTM();if(!m)return;
   var inv=m.inverse(),at=function(e){var p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(inv);},start=at(ev),num=function(k){var v=+el.getAttribute('data-layout-'+k);return isFinite(v)?v:0;};
-  sLayoutDrag={key:el.getAttribute('data-layout-key'),el:el,at:at,start:start,dx0:num('dx'),dy0:num('dy'),dx:num('dx'),dy:num('dy'),s:num('s')||1,ax:num('ax'),ay:num('ay'),axis:el.getAttribute('data-layout-axis')||'free',nx:num('nx'),ny:num('ny'),moved:false};
+  sLayoutDrag={key:el.getAttribute('data-layout-key'),el:el,at:at,start:start,dx0:num('dx'),dy0:num('dy'),dx:num('dx'),dy:num('dy'),s:num('s')||1,turn:num('turn'),ax:num('ax'),ay:num('ay'),axis:el.getAttribute('data-layout-axis')||'free',nx:num('nx'),ny:num('ny'),moved:false};
   try{el.setPointerCapture(ev.pointerId);}catch(e){}
   el.addEventListener('pointermove',shapeLayoutPointerMove);el.addEventListener('pointerup',shapeLayoutPointerUp);el.addEventListener('pointercancel',shapeLayoutPointerUp);
   ev.preventDefault();
@@ -179,7 +181,7 @@ function shapeLayoutPointerMove(ev){
   var d=sLayoutDrag;if(!d)return;var p=d.at(ev),rx=p.x-d.start.x,ry=p.y-d.start.y;
   if(!d.moved&&Math.hypot(rx,ry)<3)return;d.moved=true;
   var q=shapeLayoutSnap(d,d.dx0+rx,d.dy0+ry,ev.shiftKey);d.dx=q[0];d.dy=q[1];
-  d.el.setAttribute('transform',shapeLayoutTransform(d.dx,d.dy,d.s,d.ax,d.ay));d.el.classList.add('dragging');
+  d.el.setAttribute('transform',shapeLayoutTransform(d.dx,d.dy,d.s,d.ax,d.ay,d.turn));d.el.classList.add('dragging');
 }
 function shapeLayoutPointerUp(ev){
   var d=sLayoutDrag;sLayoutDrag=null;if(!d)return;
@@ -807,7 +809,7 @@ function shapeDimEntry(id,axis){var m=shapeDimsMap(),e=m[id]||(m[id]={});return 
 function shapeDimPrune(id,axis){
   var m=shapeDimsMap(),e=m[id];if(!e)return;
   var rec=e[axis];
-  if(rec&&rec.hide!==true&&!rec.off&&!rec.ref&&!rec.by)delete e[axis];
+  if(rec&&rec.hide!==true&&!rec.off&&!rec.ref&&!rec.by&&!rec.turn)delete e[axis];
   if(!Object.keys(e).length)delete m[id];
 }
 function shapeSelectDim(id,axis){
@@ -825,6 +827,12 @@ function shapeSelectDim(id,axis){
 function shapeToggleDimHide(id,axis){
   var rec=shapeDimEntry(id,axis);
   if(rec.hide===true)delete rec.hide;else rec.hide=true;
+  shapeDimPrune(id,axis);render();
+}
+/* ↻ — число размера поворачивает чертёжник, 90° за нажатие (владелец, 07.12.2026). */
+function shapeTurnDim(id,axis){
+  var rec=shapeDimEntry(id,axis),t=((+rec.turn||0)+90)%360;
+  if(t)rec.turn=t;else delete rec.turn;
   shapeDimPrune(id,axis);render();
 }
 function shapeNudgeDim(id,axis,step){
@@ -1054,7 +1062,7 @@ function shapeDimIsActive(id,axis){return !!(sDimEdit&&sDimEdit.id===id&&sDimEdi
 /* Панель шириной ~130 держим внутри листа: у размера, отодвинутого к самому
    краю, она иначе уезжает за границу картинки и становится некликабельной. */
 function shapeDimMenuX(x,T,by){
-  var half=by!=null?98:70,w=(T&&T.vw)||690;
+  var half=by!=null?106:70,w=(T&&T.vw)||690;
   return Math.max(half,Math.min(w-half,x));
 }
 /* Панель у самого размера: владелец просил, чтобы опция появлялась по нажатию
@@ -1066,8 +1074,9 @@ function shapeDimMenuSvg(id,axis,cx,cy,by){
   /* Знаки вместо слов: цифры размеров выросли до 14 px, и «closer / further /
      hide» перестали помещаться в свои кнопки — слова налезали друг на друга.
      − двигает размер ближе, + дальше, как в карточке Fabrication. */
-  var btns=[{t:'−',a:shapeNudgeDim,v:-1},{t:'+',a:shapeNudgeDim,v:1},{t:hidden?'show':'hide',a:shapeToggleDimHide,v:null}];
-  var w=[24,24,hidden?46:38];
+  /* ↻ — у видимого числа: спрятанное поворачивать незачем. */
+  var btns=[{t:'−',a:shapeNudgeDim,v:-1},{t:'+',a:shapeNudgeDim,v:1}].concat(hidden?[]:[{t:'↻',a:shapeTurnDim,v:null}],[{t:hidden?'show':'hide',a:shapeToggleDimHide,v:null}]);
+  var w=[24,24].concat(hidden?[]:[26],[hidden?46:38]);
   if(by!=null)[['edge','',40],['↔','h',26],['↕','v',26]].forEach(function(b){btns.push({t:b[0],by:b[1]});w.push(b[2]);});
   var total=w.reduce(function(n,x){return n+x;},0),h=20,x0=cx-total/2,run=0;
   /* Клик по самой панели дальше не идёт: она лежит ВНУТРИ группы метки, а у той
@@ -1123,15 +1132,20 @@ function shapeDimChainSvg(o){
   /* Кегль приходит извне, когда подпись не влезает в свой промежуток: у
      раскладки просветы бывают узкие, и подпись наезжала на соседнюю. */
   var fs=o.fs?` font-size='${o.fs}'`:'',text=esc(shapeSlopeChainText(o));
+  /* 6 и 9 на повороте стоят прямо (shapeUpright): поворот числа на листе — свой и группы turn; кегль листа 18. */
+  var F18=+o.fs||18,tilt=(o.turn?+o.turn.ang||0:0)-90;
+  /* ↻ чертёжника (dims.<id>.<axis>.turn): число поворачивается вокруг своей середины на листе. */
+  var dturn=+((sDraft&&sDraft.dims&&sDraft.dims[o.id]&&sDraft.dims[o.id][o.axis])||{}).turn||0,tw=text.length*F18*.6,
+      spin=function(svg,cx,cy){return dturn?`<g transform='rotate(${dturn} ${cx} ${cy})'>${svg}</g>`:svg;};
   var TICK=5,trimA=+o.trimA||0,trimB=+o.trimB||0;
   if(!vertical){
-    var mid=(o.mid!=null?o.mid:(o.a[0]+o.b[0])/2)+spot.d,lift=+o.lift||0,sx=o.b[0]>=o.a[0]?1:-1,ax=o.a[0],bx=o.b[0];
+    var mid=(o.mid!=null?o.mid:(o.a[0]+o.b[0])/2)+spot.d,lift=+o.lift||0,sx=o.b[0]>=o.a[0]?1:-1,ax=o.a[0],bx=o.b[0],ty=pos+(side>0?Math.max(19,lift+15):-Math.max(11,lift+3));
     if(Math.abs(bx-ax)>trimA+trimB+6){ax+=sx*trimA;bx-=sx*trimB;}
     body=`<line x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
       <line class='shape-dim-tick' x1='${ax}' y1='${pos-TICK}' x2='${ax}' y2='${pos+TICK}'/>
       <line class='shape-dim-tick' x1='${bx}' y1='${pos-TICK}' x2='${bx}' y2='${pos+TICK}'/>
       <line class='shape-dim-hit' x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}'/>
-      ${o.upright?`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})'>${text}</text>`:`<text x='${mid}' y='${pos+(side>0?Math.max(19,lift+15):-Math.max(11,lift+3))}' text-anchor='middle'${fs}>${text}</text>`}`;
+      ${o.upright?spin(`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+tw/2,pos-12-F18*.35)}'>${text}</text>`,mid+6-F18*.35,pos-12-tw/2):spin(`<text x='${mid}' y='${ty}' text-anchor='middle'${fs}>${text}</text>`,mid,ty-F18*.35)}`;
     menuX=mid;menuY=pos+(o.side>0?38:-34);
   }else{
     var midY=(o.mid!=null?o.mid:(o.a[1]+o.b[1])/2)+spot.d,tx=pos+(side>0?19:-19),sy=o.b[1]>=o.a[1]?1:-1,ay=o.a[1],by=o.b[1];
@@ -1140,8 +1154,9 @@ function shapeDimChainSvg(o){
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${ay}' x2='${pos+TICK}' y2='${ay}'/>
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${by}' x2='${pos+TICK}' y2='${by}'/>
       <line class='shape-dim-hit' x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}'/>
-      ${spot.flat?`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`:`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})'>${text}</text>`}`;
-    menuX=pos+(o.side>0?64:-64);menuY=midY;
+      ${spot.flat?spin(`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`,pos+(side>0?8+tw/2:-8-tw/2),midY+6-F18*.35):spin(`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})${shapeUpright(text,tilt,tx,midY-F18*.35)}'>${text}</text>`,tx-F18*.35,midY)}`;
+    /* Панель — под числом и от стекла наружу, а не на числе: после ↻ видно, как оно повернулось. */
+    menuX=(spot.flat?pos+(side>0?8+tw/2:-8-tw/2):tx)+(side>0?46:-46);menuY=midY+(spot.flat?6:tw/2)+24;
   }
   /* Панель с выбором шире обычной: у прямого размера она встаёт мимо числа. */
   if(o.by&&vertical){menuX=pos;menuY=Math.max(o.a[1],o.b[1])+26;}
@@ -1594,7 +1609,7 @@ function shapeDxfPreviewSvg(source,includeMarks,still){
     <text x='${x0+dw/2}' y='${topY-9}' class='shape-dxf-dim-text' text-anchor='middle'>${esc(widthLabel)}</text>
     <line x1='${leftX}' y1='${y0}' x2='${leftX}' y2='${y0+dh}' class='shape-dxf-dim-line' marker-start='url(#shapeDxfArrow)' marker-end='url(#shapeDxfArrow)'/>
     <line x1='${leftX-5}' y1='${y0}' x2='${leftX+5}' y2='${y0}' class='shape-dxf-dim-line'/><line x1='${leftX-5}' y1='${y0+dh}' x2='${leftX+5}' y2='${y0+dh}' class='shape-dxf-dim-line'/>
-    <text x='${leftX-10}' y='${y0+dh/2}' class='shape-dxf-dim-text' text-anchor='middle' transform='rotate(-90 ${leftX-10} ${y0+dh/2})'>${esc(heightLabel)}</text>
+    <text x='${leftX-10}' y='${y0+dh/2}' class='shape-dxf-dim-text' text-anchor='middle' transform='rotate(-90 ${leftX-10} ${y0+dh/2})${shapeUpright(heightLabel,-90,leftX-10,y0+dh/2-5)}'>${esc(heightLabel)}</text>
   </svg>`;
 }
 function shapeDrawnProductionSvg(result,interactive,extra){

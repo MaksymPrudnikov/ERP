@@ -34,10 +34,10 @@ module.exports=async function({page,eq}){
   return {fewerLines:dlLines(print).split('|').length===before.split('|').length-1,noFp:![...print.querySelectorAll('text')].some(x=>x.textContent==='FP'),
    ghosts:screen.querySelectorAll('.shape-layout-ghost').length,printUi:print.querySelectorAll('.shape-layout-ghost,.shape-layout-menu,[data-on-pointerdown]').length,show:(list.match(/Show /g)||[]).length};
  }),{fewerLines:true,noFp:true,ghosts:2,printUi:0,show:2});
- eq('selected label shows A− A+ Hide Reset only in the editor',await t.p.evaluate(()=>{
+ eq('selected label shows A− A+ ↻ Hide Reset only in the editor',await t.p.evaluate(()=>{
   const d=dlDef(),screen=dlDoc(d,{annotation:{interactive:true,layoutSelected:'op:A'}}),print=dlDoc(d,{sheet:true,annotation:{layoutSelected:'op:A'}});
   return {menu:[...screen.querySelectorAll('.shape-layout-menu text')].map(x=>x.textContent),print:print.querySelectorAll('.shape-layout-menu').length};
- }),{menu:['A−','A+','Hide','Reset'],print:0});
+ }),{menu:['A−','A+','↻','Hide','Reset'],print:0});
  eq('layout survives save, export and import without changing the fingerprint',await t.p.evaluate(()=>{
   const d=normalizeShapeDef(Object.assign(dlDef(),{drawingLayout:{'op:A':{dx:-8,dy:12}}})),plain=JSON.parse(JSON.stringify(d));plain.drawingLayout={};
   const same=ShapeModule.compute(d).fingerprint===ShapeModule.compute(plain).fingerprint;

@@ -17,6 +17,10 @@
    IN : result из ShapeModule.compute + рамка кадра F
    OUT: строка SVG
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
+   Число, которое вверх ногами читается другим числом (6 и 9, 16 и 91), почти
+   вертикально стоит прямо — shapeUpright, для всех подписей листа; любую подпись
+   чертёжник поворачивает сам — ↻ в её меню, 90° за нажатие (владелец, 07.12.2026:
+   на F92 «9» выреза читалась как «6»; «для всех цифр, не только для 6 и 9»).
    ===================================================================== */
 
 /* ---------- формат размера: 9 15/16 → 9-15/16, как на чертежах цеха ---------- */
@@ -37,8 +41,22 @@ function shapeAnnBg(boxes){
     return '<rect class="shape-ann-bg" x="'+((q.x1+q.x2-w)/2).toFixed(1)+'" y="'+(q.y1+1).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+(q.y2-q.y1-2).toFixed(1)+'" fill="#fff" stroke="none"/>';
   }).join('');
 }
+/* Число, которое вверх ногами читается другим числом: 6 и 9, 16 и 91, 18 и 81, «(9)». Повёрнутым его не пишут —
+   на F92 одинокая «9» выреза читалась как «6» (владелец, 07.12.2026, вариант B: «6 и 9 стоят прямо»). */
+function shapeTurnsInto(txt){
+  var s=String(txt).trim().replace(/^\((.*)\)$/,'$1');if(!/^[01689]+$/.test(s))return false;
+  var t=s.split('').reverse().map(function(c){return c==='6'?'9':c==='9'?'6':c;}).join('');
+  return t!==s&&t[0]!=='0';
+}
+/* Добавка в конец transform подписи txt, повёрнутой на ang°: такое число почти вертикально (90° ± 15°) встаёт
+   прямо вокруг своей середины (cx, cy) в своих координатах — место на листе то же. Иначе пусто. Вдоль косой стороны
+   (45–60°) число читается по стороне и остаётся как было; повернуть руками — ↻ в меню подписи. */
+function shapeUpright(txt,ang,cx,cy){
+  var a=((+ang||0)%180+180)%180;
+  return a>=75&&a<=105&&shapeTurnsInto(txt)?' rotate('+(-ang)+' '+cx+' '+cy+')':'';
+}
 function shapeAnnText(x,y,txt,o){
-  o=o||{};var rot=o.rot?' transform="rotate('+o.rot+' '+x+' '+y+')"':'';
+  o=o||{};var rot=o.rot?' transform="rotate('+o.rot+' '+x+' '+y+')'+((o.anchor||'middle')==='middle'?shapeUpright(txt,o.rot,x,y-(o.size||11)*.35):'')+'"':'';
   return '<text x="'+x+'" y="'+y+'" text-anchor="'+(o.anchor||'middle')+'" font-size="'+(o.size||11)+'" fill="'+(o.color||'#101828')+'" font-family="Arial,sans-serif"'+(o.weight?' font-weight="'+o.weight+'"':'')+' stroke="#fff" stroke-width="'+(o.halo==null?3.2:o.halo)+'" stroke-linejoin="round" paint-order="stroke fill"'+rot+'>'+shapeXml(txt)+'</text>';
 }
 /* Экранное оформление дюймовых размеров. Смещение хранится отдельно от
@@ -67,15 +85,17 @@ var SHAPE_LAYOUT_TEXT={};
 function shapeLayoutRec(opts,key){var m=opts&&opts.layout;return (key&&m&&m[key])||{};}
 function shapeLayoutMoved(opts,key){var r=shapeLayoutRec(opts,key);return !!(r.dx||r.dy);}
 function shapeLayoutHidden(opts,key){return shapeLayoutRec(opts,key).hide===true;}
-function shapeLayoutTransform(dx,dy,s,ax,ay){
+/* turn — поворот подписи руками (↻ в меню, 90° за нажатие) вокруг её середины (ax, ay). */
+function shapeLayoutTransform(dx,dy,s,ax,ay,turn){
   var t=(dx||dy)?'translate('+dx+' '+dy+')':'';
-  if(s&&s!==1)t+=(t?' ':'')+'translate('+ax+' '+ay+') scale('+s+') translate('+(-ax)+' '+(-ay)+')';
+  if((s&&s!==1)||turn)t+=(t?' ':'')+'translate('+ax+' '+ay+')'+(turn?' rotate('+turn+')':'')+(s&&s!==1?' scale('+s+')':'')+' translate('+(-ax)+' '+(-ay)+')';
   return t;
 }
 function shapeLayoutPlain(svg){return String(svg).replace(/<title>[\s\S]*?<\/title>/g,'').replace(/<[^>]+>/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();}
 function shapeLayoutMenuSvg(key,cx,cy,vw,o){
-  /* Кнопка меню: [подпись, [действие, аргументы…], ширина] — действие уходит в onActStop. */
-  o=o||{};var k=String(key==null?'':key),btn=(o.noScale?[]:[['A−',[shapeLayoutScale,k,-1],28],['A+',[shapeLayoutScale,k,1],28]]).concat([['Hide',[shapeLayoutHide,k],40],['Reset',[shapeLayoutReset,k],44]]);
+  /* Кнопка меню: [подпись, [действие, аргументы…], ширина] — действие уходит в onActStop. Линия размера и уголок
+     (noScale) не растут и не поворачиваются: линия меряет своё направление. */
+  o=o||{};var k=String(key==null?'':key),btn=(o.noScale?[]:[['A−',[shapeLayoutScale,k,-1],28],['A+',[shapeLayoutScale,k,1],28],['↻',[shapeLayoutTurn,k],28]]).concat([['Hide',[shapeLayoutHide,k],40],['Reset',[shapeLayoutReset,k],44]]);
   /* Линия цепочки: −/+ по-прежнему двигают всю цепочку разом. */
   if(o.chainKey){var ck=String(o.chainKey);btn.push(['Chain −',[shapeNudgeMetricLabel,ck,-1],56],['Chain +',[shapeNudgeMetricLabel,ck,1],56]);}
   var total=btn.reduce(function(n,b){return n+b[2];},0),h=20,x=Math.max(total/2+6,Math.min((vw||960)-total/2-6,cx)),x0=x-total/2,run=0;
@@ -108,7 +128,7 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
     if(!ui||rec.auto)return '';
     return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>';
   }
-  var sh=shapeAnnAxisShift(o,+rec.dx||0,+rec.dy||0),dx=sh[0],dy=sh[1],sc=o.noScale?1:(+rec.scale||1),tf=shapeLayoutTransform(dx,dy,sc,ax,ay),out='';
+  var sh=shapeAnnAxisShift(o,+rec.dx||0,+rec.dy||0),dx=sh[0],dy=sh[1],sc=o.noScale?1:(+rec.scale||1),turn=o.noScale?0:(+rec.turn||0),tf=shapeLayoutTransform(dx,dy,sc,ax,ay,turn),out='';
   if(o.from&&Math.hypot(dx,dy)>12){
     /* Выноска доходит до края подписи, а не до её середины: линия не под числом. */
     var ex=ax+dx,ey=ay+dy,lx=o.from[0]-ex,ly=o.from[1]-ey,hw=SHAPE_LAYOUT_TEXT[key].length*5+5,hh=11,side=/rotate\(-?90[ )]/.test(label),
@@ -117,7 +137,7 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
   }
   var sel=ui&&opts.layoutSelected===key;
   var attrs='class="shape-layout-item'+(sel?' active':'')+'" data-layout-key="'+k+'"'+(tf?' transform="'+tf+'"':'')+
-    (ui?' data-layout-ax="'+ax+'" data-layout-ay="'+ay+'" data-layout-dx="'+dx+'" data-layout-dy="'+dy+'" data-layout-s="'+sc+'" data-layout-axis="'+(o.axis||'free')+'"'+(o.axis==='n'?' data-layout-nx="'+o.nx+'" data-layout-ny="'+o.ny+'"':'')+' '+onAct('pointerdown',shapeLayoutPointerDown,EVENT,EL)+' '+onAct('click',actStop,EVENT)+'':'');
+    (ui?' data-layout-ax="'+ax+'" data-layout-ay="'+ay+'" data-layout-dx="'+dx+'" data-layout-dy="'+dy+'" data-layout-s="'+sc+'"'+(turn?' data-layout-turn="'+turn+'"':'')+' data-layout-axis="'+(o.axis||'free')+'"'+(o.axis==='n'?' data-layout-nx="'+o.nx+'" data-layout-ny="'+o.ny+'"':'')+' '+onAct('pointerdown',shapeLayoutPointerDown,EVENT,EL)+' '+onAct('click',actStop,EVENT)+'':'');
   /* Одиночная подпись без своего transform и class получает атрибуты прямо на
      <text>: так подпись фурнитуры остаётся прямым потомком метки, и её стили
      (кегль отверстия) не меняются. */
