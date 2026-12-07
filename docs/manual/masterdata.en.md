@@ -49,7 +49,8 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
 - **Supply points** — where and at what price we buy: supplier (Purchasing card), sheet size, price, currency, lead
   time. The sheet size goes from here to cutting and stock; **+ Supply row** on a glass card adds a supply row. Purchase
   prices are seen and edited only by people with the **Cost & margin** box in Users (administrators always); others do
-  not see the price columns, and Save never erases them.
+  not see the price columns, and Save never erases them. With the server the prices are closed there too: without
+  Cost & margin and without Purchasing the computer does not even receive them.
 
 ### Materials, hardware, Stock items
 

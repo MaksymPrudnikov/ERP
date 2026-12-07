@@ -1,16 +1,16 @@
 seq,code,name_en,name_ru,always_or_optional,note
-1,CUT,Cutting,Резка,always,режется только отожжённое стекло
+1,CUT,Cutting,Cutting,always,only annealed glass is cut here
 2,ARRIS,Arrising,Arrising,optional,2 machines · rough arris
 2,POLISH,Polishing,Polishing,optional,3 machines · flat polish · lami polish
 2,BEVEL,Beveling,Beveling,optional,bevel
-2,MITER,Mitering,Mitering,optional,miter 22.5° · 45°
-2,CNC,CNC,CNC,optional,"CNC shape polish · CNC lami polish · нотч на ЧПУ · внутренние вырезы · радиусы · отверстия свыше 1 3/4"""
-3,DRILL,Drilling,Сверловка,optional,"петли · клемы · патчи · отверстия до 1 3/4"" · ручной нотч. Свёрл крупнее в цеху нет"
-5,CERP,Ceramic paint,Силкскрин,optional,услуги: ceramic frit (3 узора) · digital ceramic print
-6,HEAT,Heat treatment,Термообработка,optional,услуги: tempering · heat strengthening · heat soak. Вся механика до неё
-7,SAND,Sandblasting,Пескоструй,optional,"позиция в маршруте зависит от того, есть ли термообработка"
-8,PAINT,Painting,Покраска,optional,услуги: opaci-coat standard/custom · backpainting
-9,LAM,Lamination,Ламинация,optional,"lead time 3 дня, у остальных 1. Точка слияния компонентов"
-10,IGU,IGU assembly,Сборка стеклопакета,optional,мойка входит в операцию. Точка слияния компонентов
-11,SHIPR,Shipping ready,Готово к отгрузке,always,
-12,SHIP,Shipping,Отгрузка,always,включает монтаж — развести при проектировании отгрузки
+2,MITER,Mitering,Mitering,optional,miter 10°–45°
+2,CNC,CNC,CNC,optional,"CNC shape polish · CNC lami polish · CNC notch · internal cutouts · radii · holes over 1 3/4"""
+3,DRILL,Drilling,Drilling,optional,"hinges · clamps · patches · holes up to 1 3/4"" · hand notch. The shop has no larger drills"
+5,CERP,Ceramic paint,Ceramic paint,optional,works: ceramic frit (3 patterns) · digital ceramic print
+6,HEAT,Heat treatment,Heat treatment,optional,works: tempering · heat strengthening · heat soak. All machining comes before it
+7,SAND,Sandblasting,Sandblasting,optional,its place in the route depends on whether there is heat treatment
+8,PAINT,Painting,Painting,optional,works: opaci-coat standard/custom · backpainting
+9,LAM,Lamination,Lamination,optional,"lead time 3 days, 1 day elsewhere. Component merge point"
+10,IGU,IGU assembly,IGU assembly,optional,washing is part of the operation. Component merge point
+11,SHIPR,Shipping ready,Shipping ready,always,
+12,SHIP,Shipping,Shipping,always,includes installation — to be separated when shipping is designed

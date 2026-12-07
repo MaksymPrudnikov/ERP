@@ -45,6 +45,13 @@
   `uDraftDigits`; Remove — `delUserSel`, Save access — `cloudRulesDraftSave` (имена `del…` / `…Save`, чтобы кнопки
   оставались серыми без записи, `storageLockButtons`).
 - Права сузили — строки закрытых таблиц уходят с ПК; Sign out — и `/auth/v1/logout` (24.11).
+- **Цены — по полю, не по таблице** (08.12): `erp_secret_keys` / `erp_redact` в `erp_changes`, `erp_get`, `erp_cold`,
+  `erp_cold_of`. Без Cost & margin и без Purchasing — null вместо `purchasePrice`, `freightPct` (любая таблица),
+  `price` строк заказа поставщику и приёмки (их читает Inventory), `was` / `now` журнала Data по полям цены
+  (`MD_COST_FIELDS`); без Cost & margin — `cost`, `profit`, `margin` строки архива заказа. Замена — в тексте строки,
+  порядок ключей прежний. Запись такого человека эти поля не меняет: `erp_apply` берёт их из записанной строки (новая
+  строка — null). Доступ к ценам сменился — `cloudPriceRetake` берёт строки с ценами заново (известные версии тоже).
+  После слияния — прогнать `tools/supabase/schema.sql` на Supabase.
 - Сторожа: `test/cloud*.js`, `two-pcs` (на настоящем `schema.sql` через PGlite), `shop-sync`, `users-commands`, `csp`;
   `node tools/supabase/check-pglite.js`.
 

@@ -26,7 +26,9 @@ A person has two sign-ins, both optional, possibly both — for example a shop f
   - **Server login** — the email for the server sign-in, one per person.
   - **Sections** — boxes for menu sections, **All** / **None**. Access is “sees / does not see” (owner's choice): a
     section without its box is not in the menu and cannot be opened. Two boxes have no menu item: **Screens** — place
-    reports on station and people screens (Reports → Show on); **Cost & margin** — see and edit purchase prices in Data.
+    reports on station and people screens (Reports → Show on); **Cost & margin** — see and edit purchase prices in Data
+    and the margin of orders. With the server it closes them on the server too: without it (and without Purchasing) the
+    computer gets no purchase prices, and the monthly archive runs on a computer that has the box.
 - **Station sign-in · number · PIN**: **No.** — the personal number, **PIN** — 4 digits. “Any station. The office gives
   the PIN.” People do not change their PIN themselves. Removing a PIN ends the station sign-in at once.
 - **Save** / **Cancel**. Passwords and PINs are not stored — only their fingerprints. Switching to another Users tab with
