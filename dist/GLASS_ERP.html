@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 234 модулей, 30 стиля.
+  Состав сборки: 236 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cybrbVRTKxHu2EOAZpOrPiOpeCLSMVr2yqkAtlpBdkI=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-87figPn19R7aMpSiDcZvPw4Yk6O/yKHUDgHEKSL1KbM=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -1496,6 +1496,32 @@ table.cw-fixed tr[data-picked] td>select:has(+.line-locked-pill){width:calc(100%
 .cost-miss{padding:2px 0;color:var(--warning);font-size:11px}
 .cost-ok{color:var(--success)}.cost-bad{color:var(--danger)}.cost-warn{color:var(--warning)}
 .cost-note{display:block;color:var(--warning);font-size:10px;font-weight:400}
+/* Окно календаря Due date (views/sales-due-cal): розовые дни заняты загрузкой цеха,
+   зелёные доступны, день load обведён, срок на занятом дне — красный. */
+.due-wrap{position:relative;display:block}
+.due-wrap input[type=date]{width:100%}
+.due-wrap input[type=date]::-webkit-calendar-picker-indicator{display:none}
+.due-cal{position:absolute;top:calc(100% + 6px);left:0;z-index:45;width:286px;box-sizing:border-box;padding:10px 12px 12px;background:var(--panel);border:1px solid var(--line-strong);border-radius:12px;box-shadow:var(--shadow),0 12px 32px rgba(20,30,40,.16);font-size:12px;color:var(--text);text-transform:none;letter-spacing:0;font-weight:400}
+.due-cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.due-cal-head button{min-height:0;padding:0 8px;border:0;background:none;color:var(--text-3);font-size:15px;cursor:pointer}
+.due-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.due-wd{color:var(--text-3);font-size:10px;padding-bottom:2px}
+.due-day{position:relative;height:32px;min-height:0;margin:0;padding:0;border:1px solid transparent;border-radius:8px;background:none;color:var(--text);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.due-day.out{visibility:hidden;cursor:default}
+.due-day.we{color:var(--text-3)}
+.due-day.past{color:var(--text-3);opacity:.5}
+.due-day.today{font-weight:700}
+.due-day.today::after{content:'';position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--text-2)}
+.due-day.busy{background:var(--danger-soft);color:var(--danger)}
+.due-day.free{background:var(--success-soft);color:var(--success)}
+.due-day.load{border-color:var(--success);background:var(--success-soft);color:var(--success);font-weight:700}
+.due-day.load small{position:absolute;left:0;right:0;bottom:0;font-size:8px;line-height:10px;font-weight:600}
+.due-day.pick{background:var(--success);border-color:var(--success);color:var(--on-solid);font-weight:700}
+.due-day.pick.late{background:var(--danger);border-color:var(--danger);color:var(--on-solid)}
+.due-day:hover:not(.pick):not(.out){border-color:var(--line-strong)}
+.due-cal-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid var(--line);color:var(--text-2);font-size:11px}
+.due-cal-foot .due-ok{color:var(--success)}.due-cal-foot .due-late{color:var(--danger)}
+.sl-load-ok{color:var(--success)}.sl-load-late{color:var(--danger)}
 
 /* ---- src/styles/documents.css ---- */
 /* Бланки заказа: окно Preview, панель ✎ Customize, печать листов Letter,
@@ -5066,7 +5092,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='4dee60d05c65';
+var ERP_BUILD='9ba4d08567f3';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -30861,7 +30887,7 @@ let readDepth=0,readMemos=null,readForce=false;
    вкладки, с сервера — сбрасывает (storageInvalidate); новый день тоже:
    «сегодня» и просрочка считаются от даты. От экрана, фильтров и открытого
    заказа эти значения не зависят. Внутри записи — только свежие. */
-const READ_KEEP=new Set(['costLog','costPlan','costUsed','costOrder','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
+const READ_KEEP=new Set(['shopLoad','shopLoadSpeed','costLog','costPlan','costUsed','costOrder','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
  'recutByOrder','salesById','salesLineStatus','salesMeasureDraft','shapeById','shippingByOrder','shippingCtx','shippingReady','shippingOrders','stationBatchIndex','stationPieceIndex','stationScansByPiece','unitIdByKey','salesListInfos']);
 function readKeepKey(key){return READ_KEEP.has(key)||key.startsWith('mdById:')||key.startsWith('optQueue:')||key.startsWith('carrierOn:');}
 let readKeep=new Map(),readKeepDay=0;
@@ -31186,7 +31212,7 @@ function navHideRepeatedTitle(section){
      очередь Optimization, Production с фильтром станции, вкладку Shipping.
    · Цех — все станции: ждёт сейчас · прошло сегодня; сутки — 0:00–24:00.
      На Board станции — только своя станция; вместе — только здесь.
-   IN : заказы, prodBoard(), repWorkFacts(), DB.shipment, DB.recut
+   IN : заказы, prodBoard(), repWorkFacts(), загрузка цеха shopLoad (erp/production/shop-load), DB.shipment, DB.recut
    OUT: html
    ===================================================================== */
 
@@ -31236,14 +31262,17 @@ function dashShopRows(d){
   Object.keys(x.onAt||{}).forEach(k=>Object.keys(x.onAt[k]).forEach(c=>{if(c)(tare[k]||(tare[k]=new Set())).add(c);}));
  });
  d.facts.forEach(f=>{done[f.station]=(done[f.station]||0)+1;});
- return [{label:'To batch',cells:{w:prodQueueAll(),d:null},notes:{w:'in queue'}}].concat((DB.station||[]).map(s=>{
+ /* Загрузка, дней (владелец 07.12.2026): стёкол впереди / стёкол в день; у
+    отгрузки и станции без сканов за 30 дней — «—». */
+ const load=shopLoad(),loadCell=code=>{const sp=load.skip.has(code)?0:load.speed.get(code),n=load.left.get(code)||0;return sp?{v:Math.round(n/sp*10)/10,note:n?n+' glass · '+Math.round(sp)+'/day':''}:{v:null,note:''};};
+ return [{label:'To batch',cells:{w:prodQueueAll(),d:null,l:null},notes:{w:'in queue'}}].concat((DB.station||[]).map(s=>{
   const t=tare[s.code],n=t?t.size:0,word=t&&[...t].every(c=>/^S/.test(c))?(n===1?'skid':'skids'):(n===1?'dolly':'dollies'),go=[dashShopGo,String(s.code??'')];
   return {label:s.code,labelHTML:`<b>${esc(s.code)}</b>`,attrs:` data-board-station="${esc(s.code)}" role="button" tabindex="0" ${onAct.apply(null,['click'].concat(go))} ${onAct('keydown',dashStationKey,EVENT,go[1])}`,
-   cells:{w:waiting[s.code]||0,d:done[s.code]||0},notes:{w:s.code===cut&&waiting[s.code]?'in batches':n?n+' '+word:''}};
+   cells:{w:waiting[s.code]||0,d:done[s.code]||0,l:loadCell(s.code).v},notes:{w:s.code===cut&&waiting[s.code]?'in batches':n?n+' '+word:'',l:loadCell(s.code).note}};
  }));
 }
 function dashShop(d){
- return `<div class="card dash-card" data-dash-shop><div class="section-title"><h3>Shop now</h3><span class="mut">glass · tap a station</span></div>${chartBarGrid(dashShopRows(d),[{k:'w',label:'Waiting now'},{k:'d',label:'Done today'}])}</div>`;
+ return `<div class="card dash-card" data-dash-shop><div class="section-title"><h3>Shop now</h3><span class="mut">glass · tap a station</span></div>${chartBarGrid(dashShopRows(d),[{k:'w',label:'Waiting now'},{k:'d',label:'Done today'},{k:'l',label:'Load, days',fmt:v=>v?v.toFixed(1):'0'}])}</div>`;
 }
 /* 3. Отгрузки: те же счётчики, что на вкладках Shipping, и PS на сегодня. */
 function dashShip(d){
@@ -41503,7 +41532,7 @@ function salesOrderEditor(){
  const o=soDraft,c=salesFindCustomer(o.customerId),title=salesOrderTitle(o),ro=salesOrderReadOnly(o),av=typeof archiveViewing==='function'&&archiveViewing(o),q=salesIsQuote(o),fromQuote=o.fromQuoteId?((DB.salesOrder||[]).find(x=>x.id===o.fromQuoteId)||{}).businessNumber:'',customerFlags=c?`${c.onHold?'<span class="pill bad">On Hold</span>':''}${c.poRequired?'<span class="pill warn">PO Required</span>':''}${c.isProspect?'<span class="pill info">Prospect</span>':''}`:'';
  return `<div class="sales-order-editor"><div class="sales-editor-top"><div><div class="sales-order-title"><h3>${esc(title)}</h3>${salesStatusPill(q?salesQuoteShown(o):o)}${!q&&o.onHold?'<span class="pill hold" data-hold-pill>On Hold</span>':''}${salesCostPill(q?salesQuoteShown(o):o)}${customerFlags}</div><div class="mut mono">${fromQuote?'From quote '+raw(fromQuote):''}${(e=>e&&e.by?`<span data-created-by>${fromQuote?' · ':''}Created by ${esc(e.by)} · ${esc(salesListShortDay(salesListIsoDay(e.at)))}</span>`:'')(orderCreatedBy(q?salesQuoteShown(o).id:o.id))}</div></div>${q?'':av?`<div inert>${salesPaymentStrip(o)}</div>`:salesPaymentStrip(o)}<div class="sales-editor-actions">${salesHeaderActions(o)}</div></div>
  ${ro?salesMailStrip(o):''}${av?'<div class="sales-readonly" inert>':''}${salesCopyStrip(o)}${salesHoldBar(o)}${shippingOrderStrip(o)}${salesStatusStepper(o)}${salesLockBar(o)}${typeof ncrOrderStrip==='function'?ncrOrderStrip(o):''}${ro&&!av?'<div class="sales-readonly" inert>':''}
- <div class="sales-header-compact so-head${q?' q':''}${soContactOpen&&c||soMailOpen?' has-contact':''}${soHeadMore===soDraft?' so-more-open':''}"><div><label for="so_customer">Customer *</label>${salesCustomerField()}</div><div><label>Customer PO</label><input value="${esc(o.customerPo)}" ${onAct('input',salesDraftSet,'customerPo',EL_VALUE)}></div><div class="so-more"><label>Priority</label><select ${onAct('change',salesPriorityChange,EL_VALUE)}><option value="normal" ${o.priority==='normal'?'selected':''}>Normal</option><option value="rush" ${o.priority==='rush'?'selected':''}>Rush</option><option value="critical" ${o.priority==='critical'?'selected':''}>Critical</option></select></div><div><label>Due Date${q?'':' *'}</label><input type="date" data-so-due value="${esc(o.dueDate)}" ${onAct('change',salesDraftSet,'dueDate',EL_VALUE)}></div><div class="so-more"><label>Delivery</label><select ${onAct('change',salesDraftSet,'delivery',EL_VALUE)}><option value="pickup" ${o.delivery==='pickup'?'selected':''}>Pickup</option><option value="delivery" ${o.delivery==='delivery'?'selected':''}>Delivery</option></select></div><div class="so-more"><label>Currency</label><select ${onAct('change',salesDraftSetRender,'currency',EL_VALUE)}><option ${o.currency==='CAD'?'selected':''}>CAD</option><option ${o.currency==='USD'?'selected':''}>USD</option></select></div><div class="so-more"><label>Branch</label><input value="${esc(o.branch)}" ${onAct('input',salesDraftSet,'branch',EL_VALUE)}></div><button type="button" class="so-more-btn" aria-expanded="${soHeadMore===soDraft}" ${onAct('click',salesHeadMoreToggle)}><span>${esc([{normal:'Normal',rush:'Rush',critical:'Critical'}[o.priority]||'Normal',o.delivery==='delivery'?'Delivery':'Pickup',o.currency||'CAD'].join(' · '))}</span><b>${soHeadMore===soDraft?'Less':'Details'}</b></button>${q?`<div><label>Valid until</label><input type="date" data-quote-valid value="${esc(o.validUntil)}" title="Empty: the send date plus ${salesQuoteValidDays()} days" ${onAct('change',salesDraftSetRender,'validUntil',EL_VALUE)}></div>`:''}</div>
+ <div class="sales-header-compact so-head${q?' q':''}${soContactOpen&&c||soMailOpen?' has-contact':''}${soHeadMore===soDraft?' so-more-open':''}"><div><label for="so_customer">Customer *</label>${salesCustomerField()}</div><div><label>Customer PO</label><input value="${esc(o.customerPo)}" ${onAct('input',salesDraftSet,'customerPo',EL_VALUE)}></div><div class="so-more"><label>Priority</label><select ${onAct('change',salesPriorityChange,EL_VALUE)}><option value="normal" ${o.priority==='normal'?'selected':''}>Normal</option><option value="rush" ${o.priority==='rush'?'selected':''}>Rush</option><option value="critical" ${o.priority==='critical'?'selected':''}>Critical</option></select></div><div><label>Due Date${q?'':' *'}</label>${salesDueField(o)}</div><div class="so-more"><label>Delivery</label><select ${onAct('change',salesDraftSet,'delivery',EL_VALUE)}><option value="pickup" ${o.delivery==='pickup'?'selected':''}>Pickup</option><option value="delivery" ${o.delivery==='delivery'?'selected':''}>Delivery</option></select></div><div class="so-more"><label>Currency</label><select ${onAct('change',salesDraftSetRender,'currency',EL_VALUE)}><option ${o.currency==='CAD'?'selected':''}>CAD</option><option ${o.currency==='USD'?'selected':''}>USD</option></select></div><div class="so-more"><label>Branch</label><input value="${esc(o.branch)}" ${onAct('input',salesDraftSet,'branch',EL_VALUE)}></div><button type="button" class="so-more-btn" aria-expanded="${soHeadMore===soDraft}" ${onAct('click',salesHeadMoreToggle)}><span>${esc([{normal:'Normal',rush:'Rush',critical:'Critical'}[o.priority]||'Normal',o.delivery==='delivery'?'Delivery':'Pickup',o.currency||'CAD'].join(' · '))}</span><b>${soHeadMore===soDraft?'Less':'Details'}</b></button>${q?`<div><label>Valid until</label><input type="date" data-quote-valid value="${esc(o.validUntil)}" title="Empty: the send date plus ${salesQuoteValidDays()} days" ${onAct('change',salesDraftSetRender,'validUntil',EL_VALUE)}></div>`:''}</div>
  ${salesContactRow(o,c)}${salesMailRow(o)}${salesPriceListStrip(o)}${q?'':salesDepositHint(o)}${c&&c.onHold?'<div class="sales-hold">Customer on hold</div>':''}
  ${salesGlassSectionHTML()}
  ${salesExtraItemsSection()}
@@ -41640,6 +41669,59 @@ function salesExcelModal(){
   +`<div class="excel-foot"><span class="excel-tip">Paste from Excel · Tab → · Enter ↓</span><span id="salesExcelSummary" class="excel-summary">${salesExcelSummaryHtml(c)}</span></div>`
   +`<div class="sales-modal-actions"><button class="sm" ${onAct('click',salesExcelAddBlankRows)}>+ 5 rows</button><button class="sm" ${onAct('click',salesExcelClearGrid)}>Clear</button><span class="excel-actions-sp"></span><button ${onAct('click',salesExcelClose)}>Cancel</button><button class="pri" id="salesExcelAdd" ${c.ready?'':'disabled'} ${onAct('click',salesExcelApply)}>${esc(salesExcelAddLabel(c))}</button></div></div></div>`;
 }
+
+/* ==== src/erp/views/sales-due-cal.js ==== */
+/* =====================================================================
+   view/sales-due-cal  ·  due-cal-1.0
+   Окно календаря Due date в шапке заказа и квоты: загрузка цеха прямо в
+   днях месяца.
+   IN : открытый заказ soDraft, загрузка shopLoadFor (erp/production/shop-load),
+        salesOrderReadOnly
+   OUT: salesDueField(o) — поле Due date с окном; salesDueCalShow,
+        salesDueCalPick, salesDueCalMonth
+
+   Владелец, 07.12.2026: подсказка под полем — нет («таких подсказок извне
+   интерфейса и так много»), «в самом окне календаря»: розовые дни уже
+   заняты объёмом загрузки, зелёные доступны, срок на занятом дне —
+   красный («значит, очень туго»); день готовности по загрузке обведён и
+   подписан load, внизу окна — «Ready by load». Дату можно и вписать с
+   клавиатуры; окно браузера вместо нашего не открывается.
+   ===================================================================== */
+let salesDueCalOpen=false,salesDueCalAt='';
+function salesDueIso(d){const p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+/* Клик по полю открывает окно (второй клик — курсор для ввода, окно не прячется). */
+function salesDueCalShow(){
+ if(!soDraft||salesDueCalOpen||salesOrderReadOnly(soDraft))return;
+ salesDueCalOpen=true;salesDueCalAt=String(soDraft.dueDate||salesDueIso(new Date())).slice(0,7);render();
+}
+function salesDueCalMonth(step){
+ const [y,m]=salesDueCalAt.split('-').map(Number),d=new Date(y,m-1+step,1);
+ salesDueCalAt=salesDueIso(d).slice(0,7);render();
+}
+function salesDueCalPick(iso){if(!soDraft)return;soDraft.dueDate=iso;salesDueCalOpen=false;render();}
+/* Поле Due date: обычное поле даты (ввод с клавиатуры), клик — окно ERP. */
+function salesDueField(o){
+ return `<span class="due-wrap"><input type="date" data-so-due value="${esc(o.dueDate)}" ${onAct('change',salesDraftSet,'dueDate',EL_VALUE)} ${onAct('click',salesDueCalShow)}>${salesDueCalOpen&&o===soDraft?salesDueCal(o):''}</span>`;
+}
+function salesDueCal(o){
+ const load=shopLoadFor(o),today=salesDueIso(new Date()),due=o.dueDate||'',[y,m]=salesDueCalAt.split('-').map(Number);
+ const first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),lead=(first.getDay()+6)%7,cells=[];
+ for(let i=0;i<lead;i++)cells.push('<span class="due-day out"></span>');
+ for(let d=1;d<=days;d++){
+  const iso=salesDueIso(new Date(y,m-1,d)),wd=new Date(y,m-1,d).getDay(),we=wd===0||wd===6,c=['due-day'];
+  if(we)c.push('we');if(iso<today)c.push('past');if(iso===today)c.push('today');
+  if(load&&!we&&iso>=today){if(iso<load.date)c.push('busy');else if(iso>load.date)c.push('free');}
+  if(load&&iso===load.date)c.push('load');
+  if(iso===due){c.push('pick');if(load&&due<load.date)c.push('late');}
+  cells.push(`<button type="button" class="${c.join(' ')}" data-due-day="${iso}" ${onAct('click',salesDueCalPick,iso)}>${d}${load&&iso===load.date&&iso!==due?'<small>load</small>':''}</button>`);
+ }
+ const late=load&&due&&due<load.date;
+ const foot=load?`<div class="due-cal-foot" title="${esc(load.at+' · '+load.days.toFixed(1)+' days of queue')}"><span>Ready by load</span><b class="${late?'due-late':'due-ok'}" data-due-load>${esc(salesListShortDay(load.date))}${late?' · late':''}</b></div>`:'<div class="due-cal-foot"><span>No load data yet</span></div>';
+ return `<div class="due-cal" role="dialog" aria-label="Due date" data-due-cal><div class="due-cal-head"><button type="button" aria-label="Previous month" ${onAct('click',salesDueCalMonth,-1)}>‹</button><b>${esc(first.toLocaleString('en-US',{month:'long',year:'numeric'}))}</b><button type="button" aria-label="Next month" ${onAct('click',salesDueCalMonth,1)}>›</button></div><div class="due-cal-grid">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>`<span class="due-wd">${x}</span>`).join('')}${cells.join('')}</div>${foot}</div>`;
+}
+/* Клик мимо окна и Escape закрывают его. */
+document.addEventListener('pointerdown',e=>{if(salesDueCalOpen&&e.target&&e.target.closest&&!e.target.closest('.due-wrap')){salesDueCalOpen=false;render();}},true);
+document.addEventListener('keydown',e=>{if(salesDueCalOpen&&e.key==='Escape'){salesDueCalOpen=false;render();}});
 
 /* ==== src/erp/views/sales-line-metrics-ui.js ==== */
 /* Колонки строк заказа на экране и в печати по выбору человека; хранятся отдельно от заказов.
@@ -52958,6 +53040,10 @@ const SALES_LIST_COLUMNS=[
  {k:'email',label:'Email',type:'text'},
  {k:'created',label:'Created',type:'date',def:true},
  {k:'due',label:'Due',type:'date',def:true},
+ /* Готовность по загрузке цеха (erp/production/shop-load; владелец 07.12.2026):
+    в ⚙ Columns; позже Due — красным с late. У ушедшего в архив (отгружен и
+    оплачен) — пусто, как у живого отгруженного. */
+ {k:'byLoad',label:'By load',type:'date'},
  {k:'status',label:'Status',type:'list',def:true},
  /* Счёт (владелец 06.11.2026): Invoiced — бухгалтер напечатал или отправил
     Invoice клиенту (журнал заказа); Not invoiced — всё выдано, счёта не было.
@@ -53217,6 +53303,7 @@ function salesListValue(info,k){
   case 'email':{const e=orderEmailLatest(o);v=e?e.subject||e.from||'Gmail link':'';break;}
   case 'created':v=salesListIsoDay(o.createdAt);break;
   case 'due':v=o.dueDate||'';break;
+  case 'byLoad':{const r=q?null:shopLoadFor(o);v=r?r.date:'';break;}
   case 'status':v=salesStatusLabel(o,salesListStatus(o));break;
   case 'priority':v=SALES_LIST_PRIORITY[o.priority]||'Normal';break;
   case 'glass':v=salesListGlass(o);break;
@@ -53483,6 +53570,7 @@ function salesListCell(info,col){
   case 'type':return `<td><span class="pill ${q?'kind-quote':'kind-order'}">${q?'Quote':'Order'}</span></td>`;
   case 'number':{const from=!q&&o.fromQuoteId?salesListValue(info,'fromQuote'):'';return `<td><b class="mono">${raw(v||'Auto Number')}</b>${from?` <span class="mut small">from ${raw(from)}</span>`:''}</td>`;}
   case 'customer':return `<td><b>${raw(v||'—')}</b></td>`;
+  case 'byLoad':{if(!v)return '<td><span class="mut">—</span></td>';const late=!!o.dueDate&&v>o.dueDate;return `<td><b class="${late?'sl-load-late':'sl-load-ok'}">${esc(salesListShortDay(v))}</b>${late?' <small class="sl-load-late">late</small>':''}</td>`;}
   case 'created':case 'due':case 'validUntil':case 'updated':case 'billed':case 'payDue':return `<td>${v?esc(salesListShortDay(v)):'<span class="mut">—</span>'}</td>`;
   case 'status':return `<td>${q?salesQuoteGroupPill(o):salesStatusPill(o)}${!q&&o.onHold?' <span class="pill hold">On Hold</span>':''}</td>`;
   case 'invoice':return `<td>${salesInvoicePill(o,v)}</td>`;
@@ -69508,7 +69596,8 @@ function stationFlowView(){
    стекло (код, Lite) → сколько где.
    IN : журнал сканов и «где стекло» (erp/shopfloor/scan); движок таблицы —
         views/sales-list-ui (фильтры колонок, блок дат, колонки — как Sales)
-   OUT: html
+   OUT: html; prodBoard() и prodBoardCache.loads — маршрут каждого заказа
+        для загрузки цеха (erp/production/shop-load)
    Владелец, 29 сентября 2026: в производстве бывает 3000+ стёкол — список
    стёкол бесконечен; номер G-0000867 ничего не говорит — «как мне узнать,
    сразу же посмотрев»; нужно: заказ, 24 × 80, 6CL — 2 на IGU, 6SNB60 — 1 на
@@ -69544,7 +69633,7 @@ function prodBoardStamp(){
 }
 function prodBoard(){
  const stamp=prodBoardStamp();if(prodBoardCache.stamp===stamp&&prodBoardCache.data)return prodBoardCache.data;
- const batches=stationBatchIndex(),scansBy=new Map(),orders=[];let queue=0;
+ const batches=stationBatchIndex(),scansBy=new Map(),orders=[],loads=[];let queue=0;
  (DB.stationScan||[]).forEach(s=>{if(s.undoneAt)return;if(!scansBy.has(s.piece))scansBy.set(s.piece,[]);scansBy.get(s.piece).push(s);});
  (DB.salesOrder||[]).forEach(o=>{
   if(!o||salesIsQuote(o)||['cancelled','closed'].includes(o.status))return;
@@ -69585,6 +69674,9 @@ function prodBoard(){
    });
    if(lites.length)lines.push({no:li+1,mark:l.mark||'',size:frac16(l.width16/16)+' × '+frac16(l.height16/16),units:l.qty,lites});
   });
+  /* Маршрут каждого заказа — и начатого, и ждущего батча: загрузка цеха
+     (erp/production/shop-load) берёт его отсюда, второго прохода нет. */
+  loads.push({o,route});
   /* Всё стекло, которое ждёт батча, и у заказов, ещё не начатых в цеху, —
      для строки To batch на Overview (аудит 19.10.2026, F03). */
   if(inProd||GLASS_WAITING_STATUSES.includes(o.status))queue+=counts.queue;
@@ -69592,7 +69684,7 @@ function prodBoard(){
   const urg=stationUrgency(o),t=Date.parse(o.dueDate||''),days=Number.isNaN(t)?99999:Math.floor(t/864e5);
   orders.push({o,customer:salesCustomerDisplay(o.customerId),glass:codes,counts,route,on:[...onAll].sort(),onAt,shipped,total,lines,rank:(2-urg)*1e6+days});
  });
- prodBoardCache={stamp,data:orders,queue};
+ prodBoardCache={stamp,data:orders,queue,loads};
  return orders;
 }
 function prodQueueAll(){prodBoard();return prodBoardCache.queue||0;}
@@ -69695,6 +69787,113 @@ function prodExceptionsHTML(infos){
  const recuts=(DB.recut||[]).filter(r=>ids.has(r.orderId)).length;
  const parked=stationParked(hit=>ids.has(hit.orderId)).length;
  return '<div class="pb-exceptions" data-prod-exceptions><b>Needs attention</b><span>'+hold+' orders on hold</span><span>'+late+' overdue orders</span><span>'+parked+' components waiting for a pair</span><span>'+recuts+' recut records</span><button type="button" '+onAct('click',navGo,'shipping')+'>Shipping</button></div>';
+}
+
+/* ==== src/erp/production/shop-load.js ==== */
+/* =====================================================================
+   erp/production/shop-load  ·  shop-load-1.0
+   Загрузка цеха: сколько стёкол ещё должно пройти каждую станцию, сколько
+   станция делает в день и когда по этой загрузке будет готов заказ.
+   IN : доска производства prodBoard (маршрут и пройденное каждого стекла,
+        views/production-board), заказы без стёкол — маршрут stkRoute по
+        строкам, сканы DB.stationScan (скорость), станции отгрузки
+        shippingStations, срок по Priority salesDueDate
+   OUT: shopLoad() → {speed: Map станция → стёкол в день, left: Map станция →
+        стёкол ждёт, orders}; shopLoadFor(o) → {days, at, date} или null;
+        shopLoadDays(code); shopLoadDate(days)
+
+   Владелец, 07.12.2026 (по каталогу Optima, Production Planning — «тоже
+   нужно», только просто): Due date ставит Priority, как решено 17.11;
+   загрузка подсказывает — в окне календаря Due date («не под текстом, а в
+   самом окне календаря»: розовые дни заняты загрузкой, зелёные доступны,
+   срок на занятом дне — красный, «очень туго»), колонкой Load, days на
+   Overview и By load в Sales.
+
+   Как считается:
+   · Очередь станции — стёкла открытых заказов, у которых станция ещё
+     впереди по маршруту (и в цеху, и без батча); заказ на Hold не идёт;
+     станции отгрузки (SHIPR, SHIP) — не работа цеха.
+   · Скорость — стёкол в рабочий день за 30 дней до вчера; день без сканов
+     станции не считается. Нет сканов — нет числа.
+   · Заказ: впереди него — заказы срочнее (Critical → Rush → Normal), а при
+     той же срочности — с Due date не позже его. Срок заказа для этого —
+     записанный; новый заказ или квота — по своему Priority, а не дата,
+     которую выбирают в календаре (иначе день готовности ездил бы за
+     кликом). Готовность — самая медленная станция маршрута, рабочие дни
+     пн–пт от сегодня (праздники не считаются).
+   ===================================================================== */
+const SHOP_LOAD_DAYS=30;
+function shopLoadSkip(){const s=typeof shippingStations==='function'?shippingStations():{};return new Set([s.ready,s.ship].filter(Boolean));}
+function shopLoadDay(d){const p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+/* Стёкол в рабочий день по станции: сканы за 30 дней до вчера. */
+function shopLoadSpeed(){
+ const build=()=>{
+  const now=new Date(),to=shopLoadDay(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),from=shopLoadDay(new Date(now.getFullYear(),now.getMonth(),now.getDate()-SHOP_LOAD_DAYS));
+  const by=new Map();
+  (DB.stationScan||[]).forEach(s=>{
+   if(!s||s.undoneAt||s.broken||s.park||!s.station)return;
+   const day=repDay(s.at);if(!day||day<from||day>to)return;
+   let m=by.get(s.station);if(!m)by.set(s.station,m=new Map());m.set(day,(m.get(day)||0)+1);
+  });
+  const out=new Map();by.forEach((m,code)=>{let n=0;m.forEach(v=>{n+=v;});out.set(code,n/m.size);});return out;
+ };
+ return readOn()?readMemo('shopLoadSpeed',[DB.stationScan],build):build();
+}
+function shopLoadRank(o,due){const t=Date.parse(due||'');return (2-stationUrgency(o))*1e6+(Number.isNaN(t)?99999:Math.floor(t/864e5));}
+/* Стёкла заказа без мест в цеху (новый, квота): юниты × стёкла по маршруту строки. */
+function shopLoadMine(o,skip){
+ const mine={};
+ (o.lines||[]).forEach(l=>{
+  const units=Math.max(0,salesPositiveInt(l.qty,1)-(typeof unitCancelled==='function'?unitCancelled(l):0));if(!units)return;
+  glassBatchComponents(o,l).forEach(c=>{
+   if(c.missing)return;let codes=[];try{codes=stkRoute(o,l,c).codes||[];}catch(e){codes=[];}
+   codes.forEach(code=>{if(!skip.has(code))mine[code]=(mine[code]||0)+units;});
+  });
+ });
+ return mine;
+}
+const SHOP_LOAD_OPEN=['new','verified','batched','ready','shipping'];
+/* Очередь цеха: заказы с тем, что им ещё осталось на каждой станции. */
+function shopLoad(){
+ const build=()=>{
+  const skip=shopLoadSkip(),orders=[],seen=new Set();
+  prodBoard();
+  (prodBoardCache.loads||[]).forEach(x=>{
+   seen.add(x.o.id);if(x.o.onHold)return;
+   const mine={};Object.keys(x.route).forEach(code=>{const r=x.route[code],n=r.n-r.p;if(n>0&&!skip.has(code))mine[code]=n;});
+   if(Object.keys(mine).length)orders.push({o:x.o,mine,rank:shopLoadRank(x.o,x.o.dueDate)});
+  });
+  (DB.salesOrder||[]).forEach(o=>{
+   if(!o||seen.has(o.id)||salesIsQuote(o)||o.onHold||!SHOP_LOAD_OPEN.includes(o.status))return;
+   const mine=shopLoadMine(o,skip);if(Object.keys(mine).length)orders.push({o,mine,rank:shopLoadRank(o,o.dueDate)});
+  });
+  const left=new Map();orders.forEach(x=>Object.keys(x.mine).forEach(code=>left.set(code,(left.get(code)||0)+x.mine[code])));
+  return {speed:shopLoadSpeed(),left,orders,skip};
+ };
+ return readOn()?readMemo('shopLoad',[DB.salesOrder,DB.stationScan,DB.glassBatch],build):build();
+}
+/* Дней работы в очереди станции; нет скорости — null. */
+function shopLoadDays(code){const m=shopLoad(),sp=m.speed.get(code);return sp?(m.left.get(code)||0)/sp:null;}
+/* День готовности: столько рабочих дней от сегодня (0 — сегодня; суббота и воскресенье — понедельник). */
+function shopLoadDate(days){
+ const d=new Date();d.setHours(12,0,0,0);let n=Math.max(0,Math.ceil(days-1e-9));
+ while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);
+ while(n>0){d.setDate(d.getDate()+1);const w=d.getDay();if(w!==0&&w!==6)n--;}
+ return shopLoadDay(d);
+}
+/* Когда по загрузке готов заказ или квота: {days, at — самая медленная станция, date}. */
+function shopLoadFor(o){
+ if(!o||!salesIsQuote(o)&&o.status&&!SHOP_LOAD_OPEN.includes(o.status))return null;
+ const m=shopLoad(),db=o.id&&!salesIsQuote(o)?salesRecord(o.id):null,mine=db?(m.orders.find(x=>x.o.id===o.id)||{}).mine||{}:shopLoadMine(o,m.skip);
+ const codes=Object.keys(mine);if(!codes.length)return null;
+ const rank=shopLoadRank(o,db?db.dueDate:salesDueDate(o.priority));
+ let worst=-1,at='';
+ codes.forEach(code=>{
+  const sp=m.speed.get(code);if(!sp)return;
+  const ahead=m.orders.reduce((n,x)=>x.o.id!==o.id&&x.rank<=rank?n+(x.mine[code]||0):n,0)+mine[code],d=ahead/sp;
+  if(d>worst){worst=d;at=code;}
+ });
+ return worst<0?null:{days:worst,at,date:shopLoadDate(worst)};
 }
 
 /* ==== src/erp/views/carriers-ui.js ==== */
