@@ -3,7 +3,8 @@
    IN : набор изменений каждой записи (touch → cloudOutbox), сервер
         erp_apply / erp_changes / erp_get (tools/supabase/schema.sql)
    OUT: cloudSync, cloudOutbox, cloudSyncStart, cloudUpload, cloudDownload,
-        cloudSyncStop, cloudSyncText, cloudSeq, CLOUD_CHECK, CLOUD_FACT
+        cloudSyncStop, cloudSyncText, cloudSeq, CLOUD_CHECK, CLOUD_FACT,
+        cloudPriceRetake (цены после смены Cost & margin / Purchasing)
    Каждый компьютер работает со своей базой браузера, как раньше; сервер —
    общая копия. Свои изменения уходят командами (очередь лежит в складе
    cloud той же транзакцией, что и строки: без сети и после F5 не теряется),
@@ -511,6 +512,16 @@ function cloudNewBaseIn(rows){
 /* Новые права (раздел, администратор): опрос не приносил старых строк этих
    таблиц — курсор erp_changes шёл и через нечитаемые (аудит 24.11.2026,
    В3). Права выросли — опрос с нуля: известные версии пропускаются. */
+/* Таблицы, где сервер прячет цену; у остальных — те, где в строках есть
+   закупочная цена или фрахт (карточки Data). */
+const CLOUD_PRICE_TABLES=['purchaseOrder','purchaseReceipt','purchaseDeliveryRequest','masterDataEvent','_archive'];
+function cloudPriceRetake(ops){
+ const s=cloudSync,has=x=>/"(purchasePrice|freightPct)"/.test(typeof x==='string'?x:JSON.stringify(x));
+ storageBase.forEach((rows,tbl)=>{
+  if(!CLOUD_PRICE_TABLES.includes(tbl)&&![...rows.values()].some(has))return;
+  rows.forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
+ });
+}
 async function cloudRightsCheck(){
  const s=cloudSync;if(Date.now()-(s.rightsAt||0)<CLOUD_RIGHTS_MS)return;
  const me=await cloudRpc('erp_whoami');s.rightsAt=Date.now();if(!me||typeof me!=='object')return;
@@ -519,6 +530,11 @@ async function cloudRightsCheck(){
  if(JSON.stringify(now)===JSON.stringify(was))return;
  const shrank=!!was&&!now.includes('*')&&(was.includes('*')||was.some(x=>!now.includes(x)));
  s.rights=now;const ops=[['rt',now]];if(grew){s.since=0;ops.push(['since',0]);}
+ /* Закупочные цены и себестоимость сервер отдаёт только с Cost & margin или
+    Purchasing (erp_redact, 8.12.2026): доступ сменился — строки с ними
+    берутся заново, и те, что этот ПК уже знает в той же версии. */
+ const sees=r=>!!r&&(r.includes('*')||r.includes('cost')||r.includes('purchasing')),costs=r=>!!r&&(r.includes('*')||r.includes('cost'));
+ if(was&&(sees(was)!==sees(now)||costs(was)!==costs(now))){cloudPriceRetake(ops);if(!grew){s.since=0;ops.push(['since',0]);}}
  if(!shrank){storageWrite([],ops);return;}
  /* Права сузили — строки таблиц, которые больше не читаются, уходят с этого
     ПК (и из Export): раньше оставались до Download (аудит 24.11.2026, Н3).

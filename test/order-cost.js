@@ -3,7 +3,9 @@
    не оплачивает заказ), цена — на день резки по журналу Master Data, Recut —
    потеря производства в своей строке, до резки — прикидка est.; видят только
    с галочкой Cost & margin, в печать не идёт; в строку архива — вместе с
-   колонками Sales; в шапке заказа нет служебного SO-…uuid. */
+   колонками Sales; в шапке заказа нет служебного SO-…uuid. 08.12.2026 —
+   плёнка ламината (цена ft² слоя × площадь × слои), архив с сервером — только
+   ПК с Cost & margin (сервер прячет цены, erp_redact). */
 module.exports=async function({page,eq}){
  console.log('order cost & margin');const t=await page(undefined,{width:1440,height:1000});
  await require('./optimization-fixture')(t.p);
@@ -63,4 +65,24 @@ module.exports=async function({page,eq}){
   const pop=document.querySelector('[data-cost-pop]'),text=pop?pop.textContent:'';salesCostToggle(String(id));const closed=!document.querySelector('[data-cost-pop]');salesDraftDrop();
   return {pill:/^Margin \d+%/.test(pill.textContent),pop:/Cost & margin.*Glass.*Cost.*Sales.*Margin/.test(text),closed,uuid:!document.querySelector('[data-record-id]')&&!text.includes(id)};
  }),{pill:true,pop:true,closed:true,uuid:true});
+
+ eq('плёнка ламината: закупочная цена ft² слоя × площадь юнита × слои × юниты; рулон — через «в упаковке»; другая единица — Price unit',await t.p.evaluate(()=>{
+  oqReset();const c=oqCustomer();tab='sales';salesOrderNew('order');salesSetUnitType('single');const m=soDraft.makeups[0];
+  m.panes=[normalizeSalesPane({category:'laminated',laminated:{outerGlassProductId:'GL-6CLEAR',innerGlassProductId:'GL-6CLEAR',interlayerProductId:'INT-PVB030'}},0)];m.cavities=[];m.panes[0].priceOverride=9;
+  soDraft.lines=[];const l=normalizeSalesOrderLine({makeupId:m.id,width16:640,height16:480,qty:3,mark:'Lami'});soDraft.lines.push(l);salesEnsureLineShape(l);
+  salesApplyCustomerDefaults(c.id);soDraft.customerPo='PO-QA';salesOrderSave();const id=soDraft.id;soDraft=null;soEdit=null;
+  const film=mdById('interlayerProduct','INT-EVA-CL'),keep=JSON.stringify(film),o=salesRecord(id),ft2=salesLineAreas(o.lines[0],o).actual;
+  Object.assign(film,{purchasePrice:0.8,purchaseUnit:'sqft',currency:'CAD'});const a=orderCost(o);
+  Object.assign(film,{purchasePrice:160,purchaseUnit:'roll',packs:[{unit:'roll',qty:200}]});const b=orderCost(o);
+  Object.assign(film,{purchaseUnit:'each',packs:[]});const x=orderCost(o);
+  tab='sales';salesOrderEdit(id);salesCostToggle(String(id));render();const pop=(document.querySelector('[data-cost-pop]')||{}).textContent||'';salesCostToggle(String(id));salesDraftDrop();
+  Object.keys(film).forEach(k=>delete film[k]);Object.assign(film,JSON.parse(keep));
+  return {sqft:Math.abs(a.film-0.8*ft2*2*3)<1e-6,ft2:Math.abs(a.filmFt2-ft2*6)<1e-9,inCost:Math.abs(a.cost-(a.glass+a.bought+a.est+a.recut+a.film+a.materials))<1e-9,roll:Math.abs(b.film-a.film)<1e-6,unit:x.film===0&&x.miss.includes('Price unit · EVA Clear'),pop:/Laminate film/.test(pop)};
+ }),{sqft:true,ft2:true,inCost:true,roll:true,unit:true,pop:true});
+
+ eq('архив с сервером: ПК без Cost & margin день не берёт (маржу он посчитал бы без цен); без сервера — берёт',await t.p.evaluate(()=>{
+  const on=cloudSync.on;cloudSync.on=true;const cloudDeny=ocDeny(()=>archiveCostOk()),cloudAllow=archiveCostOk();
+  cloudSync.on=false;const local=ocDeny(()=>archiveCostOk());cloudSync.on=on;
+  return {cloudDeny,cloudAllow,local};
+ }),{cloudDeny:false,cloudAllow:true,local:true});
 };

@@ -1,13 +1,15 @@
 /* =====================================================================
    erp/sales/order-cost  ·  order-cost-1.0
    Себестоимость товара заказа и маржа: стекло по настоящему раскрою, Recut,
-   покупное стекло, материалы обвязки — по закупочным ценам Master Data.
+   покупное стекло, плёнка ламината, материалы обвязки — по закупочным ценам
+   Master Data.
    IN : DB.cutPlan и DB.glassBatch (стекло листа → строка заказа),
         DB.glassSheet (закупка стекла), рецепт обвязки consPerUnitSaved /
-        consPerUnit и перевод единиц consPerUnitOf (STOCK_API), карточки материалов, DB.masterDataEvent
+        consPerUnit и перевод единиц consPerUnitOf (STOCK_API), карточки материалов
+        и плёнки (interlayerProduct, слои из сохранённого макапа), DB.masterDataEvent
         (цена на день), Recut (unit «R…»), итоги заказа finOrderTotals
-   OUT: orderCost(o) → {cost, revenue, margin, pct, glass, recut, materials,
-        est, lines: Map lineId → то же по строке, miss}; costCan();
+   OUT: orderCost(o) → {cost, revenue, margin, pct, glass, recut, film,
+        materials, est, lines: Map lineId → то же по строке, miss}; costCan();
         salesCostPill(o) — пилюля Margin в шапке заказа и окошко разбивки;
         costPctText, costMoneyText
 
@@ -33,9 +35,12 @@
    · Покупное стекло (без «We cut it») — цена ft² × площадь, без отхода.
    · Материалы — рецепт юнита склада расходников × цена единицы хранения
      (фут рамки, кг герметика и газа; упаковка — через «в упаковке»).
+   · Плёнка ламината — закупочная цена ft² одного слоя 0.38 мм (как и цена
+     продажи) × площадь юнита × слои плёнки макапа. Цена за ft² или m²; за
+     рулон — через «в упаковке» (ft² в рулоне), иначе «Price unit».
    · Выручка — всё до HST, без депозита за скид; по строке — Line Total в
      той же доле. Лопнувший лист к заказу не относится (Reports → Plan vs
-     actual); плёнка ламината — следующим шагом.
+     actual).
    ===================================================================== */
 const COST_EST_DAYS=30;
 function costCan(){return typeof accessCost==='function'&&accessCost();}
@@ -91,6 +96,18 @@ function costMatPrice(table,id,day){
  return n>0?{per:price/n,miss:''}:{per:null,miss:'Per pack not set · '+name};
 }
 
+/* Цена ft² одного слоя плёнки ламината (8.12.2026: «плёнку тоже в себестоимость»). */
+function costFilmPrice(id,day){
+ const x=mdById('interlayerProduct',id);if(!x)return {ft2:null,miss:'Interlayer missing'};
+ const name=x.name||id,price=costNum(costField('interlayerProduct',x,'purchasePrice',day));
+ if(price==null)return {ft2:null,miss:'No purchase price · '+name};
+ const cur=String(costField('interlayerProduct',x,'currency',day)||'CAD').toUpperCase();
+ if(cur!=='CAD')return {ft2:null,miss:cur+' price · '+name};
+ const unit=mdUnitCode(costField('interlayerProduct',x,'purchaseUnit',day),'sqft'),pack=unit==='sqft'||unit==='sqm'?null:consPacks(x).find(p=>p.unit===unit);
+ const ft2=unit==='sqft'?price:unit==='sqm'?price/10.7639104:pack&&pack.qty>0?price/pack.qty:null;
+ return ft2==null?{ft2:null,miss:'Price unit · '+name}:{ft2,miss:''};
+}
+
 /* --------------------------- Стекло раскроя --------------------------- */
 function costPlanDay(plan,b){
  let d='';(b&&b.items||[]).forEach(i=>{if(i.cutStartedAt&&(!d||i.cutStartedAt<d))d=i.cutStartedAt;});
@@ -135,7 +152,7 @@ function orderCost(o){
 }
 function orderCostLive(o){
  const today=new Date().toISOString(),lines=new Map(),cut=new Map();
- const L=id=>{let x=lines.get(id);if(!x)lines.set(id,x={glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,materials:0,cost:0,revenue:null,margin:null,pct:null,miss:new Set()});return x;};
+ const L=id=>{let x=lines.get(id);if(!x)lines.set(id,x={glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,cost:0,revenue:null,margin:null,pct:null,miss:new Set()});return x;};
  /* Порезанное и разложенное по листам: цена своего листа на день резки. */
  if(!salesIsQuote(o)&&o.id)glassBatchEntries(o.id).forEach(x=>{
   if(x.item.releasedAt)return;
@@ -153,6 +170,12 @@ function orderCostLive(o){
    const left=Math.max(0,units-(cut.get(c.key)||0));if(!left)return;
    if(g.miss)l.miss.add(g.miss);l.est+=(g.ft2||0)*ft2*left/costUsed(c.glass);l.estFt2+=ft2*left;
   });
+  /* Плёнка: слои каждого зазора склейки — по площади юнита. */
+  const m=salesMakeupById(o,line.makeupId);
+  (m&&m.panes||[]).forEach(pane=>{if(pane.category==='laminated')salesLamFilms(pane).forEach(f=>{
+   const layers=salesInterlayerLayerCount(f.layers!=null?f.layers:2),fp=costFilmPrice(f.productId,today);
+   if(fp.miss){l.miss.add(fp.miss);return;}l.film+=fp.ft2*ft2*layers*units;l.filmFt2+=ft2*layers*units;
+  });});
   let per=null;try{per=o===(typeof soDraft==='undefined'?null:soDraft)?consPerUnit(line,o):consPerUnitSaved(line,o);}catch(e){per=null;}
   (per||new Map()).forEach((q,key)=>{
    if(!Number.isFinite(q)){l.miss.add('Recipe incomplete');return;}
@@ -162,12 +185,12 @@ function orderCostLive(o){
   l.lineTotal=p.line;
  });
  const t=finOrderTotals(o),revenue=t&&t.complete?salesMoney(t.grand-(t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
- const r={cost:0,revenue,margin:null,pct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,materials:0,lines,miss:[]};
+ const r={cost:0,revenue,margin:null,pct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,lines,miss:[]};
  const miss=new Set();
  lines.forEach(l=>{
-  l.cost=l.glass+l.bought+l.est+l.recut+l.materials;
+  l.cost=l.glass+l.bought+l.est+l.recut+l.film+l.materials;
   if(revenue!=null&&l.lineTotal!=null){l.revenue=l.lineTotal*k;l.margin=l.revenue-l.cost;l.pct=l.revenue>0?l.margin/l.revenue*100:null;}
-  ['cost','glass','glassFt2','sheetFt2','bought','est','estFt2','recut','recutN','materials'].forEach(f=>{r[f]+=l[f];});
+  ['cost','glass','glassFt2','sheetFt2','bought','est','estFt2','recut','recutN','film','filmFt2','materials'].forEach(f=>{r[f]+=l[f];});
   l.miss.forEach(m=>miss.add(m));
  });
  r.miss=[...miss];
@@ -198,6 +221,7 @@ function salesCostPop(o,r,id){
   (r.est?row('Glass, not cut',  'est. · '+ft(r.estFt2),r.est):'')+
   (r.bought?row('Glass, bought','',r.bought):'')+
   (r.recut?row('Recut '+r.recutN,['production loss',reasons].filter(Boolean).join(' · '),r.recut,'cost-loss'):'')+
+  (r.film?row('Laminate film',ft(r.filmFt2)+' of layers',r.film):'')+
   (r.materials?row('Materials','spacer, sealant, gas',r.materials):'')+
   r.miss.slice(0,3).map(m=>`<div class="cost-miss" data-cost-miss>${esc(m)}</div>`).join('')+(r.miss.length>3?`<div class="cost-miss">+${r.miss.length-3} more</div>`:'')+
   `<div class="cost-row cost-sum"><span>Cost</span><b>${esc(costMoneyText(r.cost))}</b></div>`+

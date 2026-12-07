@@ -78,7 +78,7 @@ DEFAULT.station=[
  {seq:2, code:'BEVEL', name:'Beveling',                  nameEn:'Beveling',       always:false, note:'bevel'},
  {seq:2, code:'MITER', name:'Mitering',                  nameEn:'Mitering',       always:false, note:'miter 10°–45°'},
  {seq:2, code:'CNC',  name:'CNC',                    nameEn:'CNC',            always:false, note:'CNC shape polish · CNC lami polish · CNC notch · internal cutouts · radii · holes over 1 3/4"'},
- {seq:3, code:'DRILL',name:'Сверловка',              nameEn:'Drilling',       always:false, note:'hinges · clamps · patches · holes up to 1 3/4\" · hand notch. The shop has no larger drills'},
+ {seq:3, code:'DRILL',name:'Drilling',               nameEn:'Drilling',       always:false, note:'hinges · clamps · patches · holes up to 1 3/4\" · hand notch. The shop has no larger drills'},
  {seq:5, code:'CERP', name:'Ceramic paint',              nameEn:'Ceramic paint',  always:false, note:'works: ceramic frit (3 patterns) · digital ceramic print'},
  {seq:6, code:'HEAT', name:'Heat treatment',         nameEn:'Heat treatment', always:false, note:'works: tempering · heat strengthening · heat soak. All machining comes before it'},
  {seq:7, code:'SAND', name:'Sandblasting',             nameEn:'Sandblasting',   always:false, note:'its place in the route depends on whether there is heat treatment'},

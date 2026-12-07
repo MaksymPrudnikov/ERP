@@ -165,6 +165,53 @@ language sql stable set search_path = public, pg_temp as $$
     case when id like 'L:%:%' then split_part(id, ':', 2) else 'salesOrder' end))
 $$;
 
+-- Закупочные цены и себестоимость (владелец, 07.12.2026: «не все должны
+-- иметь доступ»; 08.12.2026 — закрыть и на сервере, не только на экране).
+-- Без Cost & margin и без Purchasing строка приходит с null вместо закупочной
+-- цены и фрахта карточек Data, цены строк заказа поставщику и приёмки (их
+-- читает и Inventory) и «было → стало» этих полей в журнале Data. Без Cost &
+-- margin — ещё Cost, Margin $ и Margin % строки архива заказа. Ключи — те же,
+-- что прячет экран (MD_COST_FIELDS в erp/views/masterdata.js). Копия строки
+-- в архиве (`L:<таблица>:<id>`) — по своей таблице.
+create or replace function public.erp_secret_keys(m public.erp_member, t text, id text, d jsonb) returns text[]
+language plpgsql stable set search_path = public, pg_temp as $$
+declare k text[] := '{}'; o jsonb; src text := case when t = '_archive' and id like 'L:%:%' then split_part(id, ':', 2) else t end;
+begin
+  if d is null or jsonb_typeof(d) = 'null' then return k; end if;
+  if not public.erp_can(m, 'cost,purchasing') then
+    if src in ('purchaseOrder','purchaseReceipt','purchaseDeliveryRequest') then k := array['price','purchasePrice','freightPct'];
+    elsif src = 'masterDataEvent' then
+      o := case when jsonb_typeof(d) = 'string' then (d #>> '{}')::jsonb else d end;
+      if o->>'field' in ('purchasePrice','freightPct','supply','priceDate','currency') then k := array['was','now']; end if;
+    else k := array['purchasePrice','freightPct'];
+    end if;
+  end if;
+  if t = '_archive' and id not like 'L:%:%' and not public.erp_can(m, 'cost') then k := k || array['cost','profit','margin']; end if;
+  return k;
+end $$;
+-- Значения ключей в тексте строки: порядок ключей ERP остаётся прежним.
+-- vals — откуда брать значение (старая строка); нет — null.
+create or replace function public.erp_secret_text(txt text, keys text[], vals jsonb default null) returns text
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare k text;
+begin
+  foreach k in array keys loop
+    if strpos(txt, '"' || k || '"') > 0 then
+      txt := regexp_replace(txt, '("' || k || '"\s*:\s*)(-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)',
+        '\1' || replace(coalesce(vals->k, 'null'::jsonb)::text, '\', '\\'), 'g');
+    end if;
+  end loop;
+  return txt;
+end $$;
+create or replace function public.erp_redact(m public.erp_member, t text, id text, d jsonb) returns jsonb
+language plpgsql stable set search_path = public, pg_temp as $$
+declare k text[] := public.erp_secret_keys(m, t, id, d); txt text;
+begin
+  if cardinality(k) = 0 then return d; end if;
+  txt := public.erp_secret_text(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, k);
+  return case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
+end $$;
+
 -- Запись: change-set целиком или ничего.
 --   expect  — [{tbl,id,ver}]: ver строки сейчас; 0 — строки ещё нет.
 --             Не совпал хоть один — конфликт, ничего не записано.
@@ -206,7 +253,7 @@ declare
   prev jsonb; e jsonb; c jsonb; cur bigint; bad jsonb := '[]'::jsonb;
   r bigint; d jsonb; n bigint; vers jsonb := '{}'::jsonb; nums jsonb := '{}'::jsonb; res jsonb;
   v text; pre text; t text; swap jsonb := '[]'::jsonb; i int; txt text; keys text;
-  g text; g_part int; g_total int; st record;
+  g text; g_part int; g_total int; st record; sk text[]; od jsonb;
 begin
   if coalesce(command_id, '') = '' then raise exception 'Command id is required.'; end if;
   if jsonb_typeof(coalesce(changes, 'null')) <> 'array' or jsonb_typeof(coalesce(expect, '[]')) <> 'array' then
@@ -314,6 +361,17 @@ begin
         end loop;
         d := case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
       end if;
+      -- Человек без доступа к ценам их не меняет и не стирает: строка пришла
+      -- к нему с null (erp_redact). Значение — из записанной строки.
+      if d is not null then
+        sk := public.erp_secret_keys(me, c->>'tbl', c->>'id', d);
+        if cardinality(sk) > 0 then
+          select x.data into od from public.erp_record x where x.tbl = c->>'tbl' and x.id = c->>'id' and not x.deleted;
+          od := case when jsonb_typeof(od) = 'string' then (od #>> '{}')::jsonb else od end;
+          txt := public.erp_secret_text(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, sk, od);
+          d := case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
+        end if;
+      end if;
       insert into public.erp_log (tbl, id) values (c->>'tbl', c->>'id') returning rev into r;
       insert into public.erp_record as x (tbl, id, data, cold, month, owners, ver, seq, deleted, updated_at, updated_by)
         values (c->>'tbl', c->>'id', d, coalesce((c->>'cold')::boolean, false), coalesce(c->>'month', ''),
@@ -364,7 +422,7 @@ begin
   )
   -- Строки чужого раздела не приходят, но курсор last идёт дальше.
   select coalesce(jsonb_agg(jsonb_build_object('tbl', r.tbl, 'id', r.id, 'ver', r.ver, 'seq', r.seq, 'deleted', r.deleted,
-           'cold', r.cold, 'data', case when r.cold then null else r.data end) order by l.rev)
+           'cold', r.cold, 'data', case when r.cold then null else public.erp_redact(me, r.tbl, r.id, r.data) end) order by l.rev)
            filter (where public.erp_can_read_row(me, r.tbl, r.id)), '[]'::jsonb),
          max(l.rev)
     into rows, last
@@ -378,7 +436,7 @@ create or replace function public.erp_cold(keys jsonb)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare me public.erp_member := public.erp_me();
 begin
-  return coalesce((select jsonb_agg(jsonb_build_object('tbl', r.tbl, 'id', r.id, 'ver', r.ver, 'seq', r.seq, 'month', r.month, 'owners', r.owners, 'data', r.data))
+  return coalesce((select jsonb_agg(jsonb_build_object('tbl', r.tbl, 'id', r.id, 'ver', r.ver, 'seq', r.seq, 'month', r.month, 'owners', r.owners, 'data', public.erp_redact(me, r.tbl, r.id, r.data)))
     from jsonb_array_elements(coalesce(keys, '[]')) k
     join public.erp_record r on r.tbl = k->>'tbl' and r.id = k->>'id' and r.cold and not r.deleted
     where public.erp_can_read_row(me, r.tbl, r.id)), '[]'::jsonb);
@@ -390,7 +448,7 @@ create or replace function public.erp_cold_of(owners jsonb)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare me public.erp_member := public.erp_me();
 begin
-  return coalesce((select jsonb_agg(jsonb_build_object('tbl', r.tbl, 'id', r.id, 'ver', r.ver, 'seq', r.seq, 'month', r.month, 'owners', r.owners, 'data', r.data))
+  return coalesce((select jsonb_agg(jsonb_build_object('tbl', r.tbl, 'id', r.id, 'ver', r.ver, 'seq', r.seq, 'month', r.month, 'owners', r.owners, 'data', public.erp_redact(me, r.tbl, r.id, r.data)))
     from public.erp_record r
     where r.cold and not r.deleted
       and r.owners ?| array(select jsonb_array_elements_text(coalesce(erp_cold_of.owners, '[]')))
@@ -404,7 +462,7 @@ returns jsonb language plpgsql stable security definer set search_path = public,
 declare me public.erp_member := public.erp_me();
 begin
   return coalesce((select jsonb_agg(jsonb_build_object('tbl', r.tbl, 'id', r.id, 'ver', r.ver, 'seq', r.seq, 'deleted', r.deleted,
-      'cold', r.cold, 'data', case when r.cold then null else r.data end))
+      'cold', r.cold, 'data', case when r.cold then null else public.erp_redact(me, r.tbl, r.id, r.data) end))
     from jsonb_array_elements(coalesce(keys, '[]')) k
     join public.erp_record r on r.tbl = k->>'tbl' and r.id = k->>'id'
     where public.erp_can_read_row(me, r.tbl, r.id)), '[]'::jsonb);

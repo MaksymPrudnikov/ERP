@@ -19,7 +19,7 @@
         invSheetRows, invOffcutRows, storageIdbColdOf, storageVisit
    OUT: archiveIndex, archiveDue(day), archiveCollect(ids), archiveRun(day),
         archiveReturn(orderId), archiveIndexLoad / archiveIndexApply,
-        archiveListInfos, archiveOpen(id), archiveViewing(o),
+        archiveListInfos, archiveOpen(id), archiveViewing(o), archiveCostOk,
         archiveLedgerFor(customerId), archiveWith(owners,fn)
    ===================================================================== */
 const ARCHIVE_ON=true,ARCHIVE_MONTHS=1;
@@ -417,6 +417,10 @@ let archiveTimer=null,archiveInputAt=Date.now();
 /* Уход ждёт минуту без клавиш и мыши: пачка на большой базе держит экран
    секунды, и посреди скана или ввода заказа это мешало бы. */
 if(typeof document!=='undefined')['keydown','pointerdown'].forEach(e=>document.addEventListener(e,()=>{archiveInputAt=Date.now();},true));
+/* Маржу строки архива считает этот ПК; без Cost & margin сервер не отдаёт
+   ему закупочных цен (erp_redact), и архив записал бы неверную. С сервером
+   день берёт ПК, где она видна (8.12.2026); без сервера цены видны всем. */
+function archiveCostOk(){return !(typeof cloudSync!=='undefined'&&cloudSync.on)||typeof accessCost!=='function'||accessCost();}
 function archiveAuto(){
  if(!ARCHIVE_ON||archiveTimer||typeof window!=='undefined'&&window.GF_NO_ARCHIVE)return;
  const next=ms=>{archiveTimer=setTimeout(()=>{archiveTimer=null;archiveAuto();},ms);},today=salesListDay(new Date());
@@ -425,6 +429,7 @@ function archiveAuto(){
  if(DB.archiveRunDay===today){next(60*60e3);return;}
  const cloud=typeof cloudSync!=='undefined'&&cloudSync.on,batch=cloud?ARCHIVE_BATCH_CLOUD:ARCHIVE_BATCH;
  if(cloud&&cloudSync.out.length){next(30e3);return;}
+ if(!archiveCostOk()){next(60*60e3);return;}
  const run=()=>{if(typeof soDraft!=="undefined"&&soDraft){next(10*60e3);return;}const r=archiveRun(today,{limit:batch,mark:true});next(!r.ok?10*60e3:r.value.orders>=batch?2000:60*60e3);};
  if(!cloud){run();return;}
  /* С сервером день занимает один ПК (Н5, erp_archive_take): десять ПК

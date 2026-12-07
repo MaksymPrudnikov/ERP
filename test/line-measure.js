@@ -35,7 +35,7 @@ module.exports=async function({page,eq}){
   salesRecord(id).lines.forEach(l=>{delete l.measure;});DB.dataFix=8;applyDataFixes();
   const o=salesRecord(id),bad=normalizeSalesOrderLine(Object.assign({},o.lines[0],{measure:{sig:'x',rows:[],areas:{}}})),good=normalizeSalesOrderLine(o.lines[0]);
   return {written:o.lines.every(l=>!!salesMeasureFor(l,o)),same:JSON.stringify(lmTotal(id))===before,bad:'measure' in bad,good:!!good.measure,fix:DB.dataFix};
- }),{written:true,same:true,bad:false,good:true,fix:12});
+ }),{written:true,same:true,bad:false,good:true,fix:13});
  /* Аудит 04.12.2026: 03–04.12 правила количеств сменились (бордер ламината по плите, Lami Polish × панели, допуск 1/256″), а
     метка правил в отпечатке — нет, и сохранённые заказы до Save показывали старые 0.28 и 10.6 ft². Сторож: числа ниже — по
     правилам метки. Поменялись числа — смените SALES_MEASURE_RULES (sales/line-measure) вместе с ними. */
