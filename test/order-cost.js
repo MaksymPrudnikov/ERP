@@ -75,7 +75,7 @@ module.exports=async function({page,eq}){
   Object.assign(film,{purchasePrice:0.8,purchaseUnit:'sqft',currency:'CAD'});const a=orderCost(o);
   Object.assign(film,{purchasePrice:160,purchaseUnit:'roll',packs:[{unit:'roll',qty:200}]});const b=orderCost(o);
   Object.assign(film,{purchaseUnit:'each',packs:[]});const x=orderCost(o);
-  tab='sales';salesOrderEdit(id);salesCostToggle(String(id));render();const pop=(document.querySelector('[data-cost-pop]')||{}).textContent||'';salesCostToggle(String(id));salesDraftDrop();
+  Object.assign(film,{purchasePrice:0.8,purchaseUnit:'sqft'});tab='sales';salesOrderEdit(id);salesCostToggle(String(id));render();const pop=(document.querySelector('[data-cost-pop]')||{}).textContent||'';salesCostToggle(String(id));salesDraftDrop();
   Object.keys(film).forEach(k=>delete film[k]);Object.assign(film,JSON.parse(keep));
   return {sqft:Math.abs(a.film-0.8*ft2*2*3)<1e-6,ft2:Math.abs(a.filmFt2-ft2*6)<1e-9,inCost:Math.abs(a.cost-(a.glass+a.bought+a.est+a.recut+a.film+a.materials))<1e-9,roll:Math.abs(b.film-a.film)<1e-6,unit:x.film===0&&x.miss.includes('Price unit · EVA Clear'),pop:/Laminate film/.test(pop)};
  }),{sqft:true,ft2:true,inCost:true,roll:true,unit:true,pop:true});
