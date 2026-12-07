@@ -91,7 +91,7 @@ module.exports=async function({page,eq,ok}){
   const meta=docBuildModel('proforma',salesRecord(id),docDefaultOptions('proforma')).meta.map(m=>m.label);
   DB.documentSettings={proforma:Object.assign({},docBaseOptions('proforma'),{salesRep:true})};normalizeDocumentSettings();
   salesListLoadPrefs().cols.find(c=>c.k==='createdBy').on=false;tab='dashboard';render();
-  return {hidden,col:col>=0,cell,head:/ · Created by Kate Novak · Oct 11$/.test(head),salesRep:meta.includes('Sales rep'),saved:'salesRep' in DB.documentSettings.proforma};
+  return {hidden,col:col>=0,cell,head:/^Created by Kate Novak · Oct 11$/.test(head),salesRep:meta.includes('Sales rep'),saved:'salesRep' in DB.documentSettings.proforma};
  }),{hidden:true,col:true,cell:'Kate Novak',head:true,salesRep:false,saved:false});
 
  eq('Hold, скид ещё не грузили: Loaded — «Order N is On Hold», стекло остаётся в цеху; Back или Edit packing slip, ничего не отправлено',await t.p.evaluate(()=>{

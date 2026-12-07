@@ -71,3 +71,21 @@
 .metric-order-charge-lines .charge-subtotal{min-width:82px}.metric-order-charge-lines .charge-energy,.metric-order-charge-lines .charge-hst{min-width:62px}.metric-order-charge-lines .charge-card{min-width:105px}.metric-order-charge-lines .charge-delivery{min-width:80px}.metric-order-charge-lines .charge-skid{min-width:96px}.metric-order-charge-lines .charge-total{min-width:123px}
 .metric-order-total-main{width:auto;min-width:610px}
 @media(max-width:600px){.metric-order-charge-editor .metric-order-charge-row,.metric-adjustments .metric-adjustment-row{grid-template-columns:1fr}.metric-adjustment-codecell{align-items:flex-start}.metric-order-total-main{min-width:0}}
+/* Себестоимость и маржа (erp/sales/order-cost): маленькая пилюля у статуса,
+   клик — окошко 330 px поверх шапки; ячейки Cost / Margin строк и Sales. */
+.cost-wrap{position:relative;display:inline-flex;align-items:center}
+.cost-pill{min-height:0;margin:0;cursor:pointer;font-weight:600;line-height:1.2}
+.cost-pill.ok{background:var(--success-soft);color:var(--success);border-color:var(--success-line)}
+.cost-pill.bad{background:var(--danger-soft);color:var(--danger);border-color:var(--danger-line)}
+.cost-pill.warn{background:var(--warning-soft);color:var(--warning);border-color:var(--warning-line)}
+.cost-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:330px;box-sizing:border-box;padding:10px 12px;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:var(--shadow),0 10px 30px rgba(20,30,40,.14);font-size:12px;font-weight:400;color:var(--text);text-align:left;white-space:normal}
+.cost-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.cost-x{min-height:0;padding:0 4px;border:0;background:none;color:var(--text-3);font-size:14px;line-height:1;cursor:pointer}
+.cost-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-variant-numeric:tabular-nums}
+.cost-row small{color:var(--text-3)}
+.cost-row.cost-loss b{color:var(--warning)}
+.cost-row.cost-sum{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-weight:700}
+.cost-row.cost-sum+.cost-row{border-top:0}
+.cost-miss{padding:2px 0;color:var(--warning);font-size:11px}
+.cost-ok{color:var(--success)}.cost-bad{color:var(--danger)}.cost-warn{color:var(--warning)}
+.cost-note{display:block;color:var(--warning);font-size:10px;font-weight:400}

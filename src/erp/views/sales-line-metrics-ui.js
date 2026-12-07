@@ -1,6 +1,7 @@
 /* Колонки строк заказа на экране и в печати по выбору человека; хранятся отдельно от заказов.
-   IN : расчёт строки (erp/sales/line-metrics), DB.user (выбор колонок), DB.materialWeightRates
-   OUT: SALES_METRIC_COLUMNS, salesMetricsPanel, salesMetricCell, salesOrderLinesFoot,
+   IN : расчёт строки (erp/sales/line-metrics), себестоимость (erp/sales/order-cost),
+        DB.user (выбор колонок), DB.materialWeightRates
+   OUT: SALES_METRIC_COLUMNS, salesMetricAllowed, salesMetricsPanel, salesMetricCell, salesCostCell, salesOrderLinesFoot,
         salesCommercialOrderSummary; правка весов материалов пишет DB.materialWeightRates */
 const SALES_METRIC_COLUMNS=[
  {key:'materials',label:'Materials',unit:'',screen:true,print:false},
@@ -10,8 +11,14 @@ const SALES_METRIC_COLUMNS=[
  {key:'unitWeight',label:'Unit Weight',unit:'kg',screen:false,print:false},
  {key:'lineWeight',label:'Line Weight',unit:'kg',screen:false,print:false},
  {key:'unitPrice',label:'Unit Price',unit:'',screen:true,print:true},
- {key:'lineTotal',label:'Line Total',unit:'',screen:true,print:true}
+ {key:'lineTotal',label:'Line Total',unit:'',screen:true,print:true},
+ /* Себестоимость и маржа строки (erp/sales/order-cost; владелец 07.12.2026:
+    «колонка по каждому стеклу и линии и то, что учитывает»): только на
+    экране и только с галочкой Cost & margin, в печать — никогда. */
+ {key:'cost',label:'Cost',unit:'',screen:false,print:false,cost:true},
+ {key:'margin',label:'Margin',unit:'',screen:false,print:false,cost:true}
 ];
+function salesMetricAllowed(key){const c=SALES_METRIC_COLUMNS.find(x=>x.key===key);return !c||!c.cost||costCan();}
 const SALES_ORDER_BASE_COLUMNS=[
  {key:'mu',label:'MU'},{key:'set',label:'Set'},{key:'qty',label:'Qty'},{key:'width',label:'Width'},{key:'height',label:'Height'},
  {key:'mark',label:'Mark'},{key:'shape',label:'Shape'},{key:'services',label:'Services'},{key:'notes',label:'Notes'}
@@ -39,7 +46,7 @@ function salesSaveViewPrefs(){
 function salesMetricColumnsFor(context){
  const p=salesLoadViewPrefs(),v=p.profiles[p.active]||{},keys=v[context];
  const order=salesMetricOrder(),visible=new Set(Array.isArray(keys)?keys:SALES_METRIC_COLUMNS.filter(c=>c[context]).map(c=>c.key));
- return order.map(key=>SALES_METRIC_COLUMNS.find(c=>c.key===key)).filter(c=>c&&visible.has(c.key));
+ return order.map(key=>SALES_METRIC_COLUMNS.find(c=>c.key===key)).filter(c=>c&&visible.has(c.key)&&(!c.cost||context==='screen'&&costCan()));
 }
 function salesOrderColumnOrder(){
  const p=salesLoadViewPrefs(),v=p.profiles[p.active]||{},known=SALES_ORDER_DEFAULT_COLUMN_ORDER,saved=Array.isArray(v.order)?v.order.filter(k=>known.includes(k)):[];
@@ -56,7 +63,7 @@ function salesMetricDragStart(e,key){salesMetricDragKey=key;e.dataTransfer.effec
 function salesMetricDragEnd(e){salesMetricDragKey=null;e.currentTarget.classList.remove('dragging');}
 function salesMetricDrop(e,key){e.preventDefault();const from=salesMetricDragKey||e.dataTransfer.getData('text/plain'),order=salesOrderColumnOrder(),a=order.indexOf(from),b=order.indexOf(key);if(a<0||b<0||a===b)return;order.splice(a,1);order.splice(b,0,from);salesSetOrderColumnOrder(order);}
 function salesSetMetricColumn(context,key,on){
- if(context!=='screen'||!SALES_METRIC_COLUMNS.some(c=>c.key===key))return;
+ if(context!=='screen'||!SALES_METRIC_COLUMNS.some(c=>c.key===key)||!salesMetricAllowed(key))return;
  const p=salesLoadViewPrefs(),keys=salesMetricColumnsFor(context).map(c=>c.key),set=new Set(keys);
  on?set.add(key):set.delete(key);
  if(!p.profiles[p.active])p.profiles[p.active]={};
@@ -92,6 +99,7 @@ function salesMetricCells(line,context){
  return columns.map(c=>salesMetricCell(line,c,context,price,a,weight)).join('');
 }
 function salesMetricCell(line,c,context,price,a,weight){
+ if(c.cost)return salesCostCell(line,c);
  price=price||salesLineCommercialPrice(line,soDraft);a=a||price.areas;
  if(!weight&&/Weight/.test(c.key))weight=salesLineWeight(line,soDraft);
   let value=null,panel='price';
@@ -113,6 +121,8 @@ function salesMetricCell(line,c,context,price,a,weight){
    отменённых, как Line Total; площадь и вес — заказанное. Не у всех строк
    есть число — известное и Partial. Строки, скрытые фильтром, не входят. */
 function salesMetricFootValue(key,lines){
+ if(key==='cost'||key==='margin'){const r=orderCost(soDraft),ls=lines.map(l=>r&&r.lines.get(l.id)).filter(Boolean),cost=ls.reduce((n,l)=>n+l.cost,0),rev=ls.reduce((n,l)=>n+(l.revenue||0),0);
+  return {value:!ls.length?null:key==='cost'?cost:rev>0?(rev-cost)/rev*100:null,partial:ls.some(l=>l.miss.size>0)};}
  let sum=0,any=false,miss=0;
  lines.forEach(l=>{
   let v=null;
@@ -134,7 +144,7 @@ function salesOrderLinesFoot(lines,columns){
   if(key==='qty')return `<td class="line-foot-n" data-foot="qty">${lines.reduce((s,l)=>s+salesPositiveInt(l.qty,1),0)}</td>`;
   const c=SALES_METRIC_COLUMNS.find(x=>x.key===key);if(!c)return '<td></td>';
   const f=salesMetricFootValue(key,lines),weight=/Weight/.test(key);
-  const text=(f.value==null?'—':f.value.toFixed(['rounded','billable'].includes(key)?1:2))+(f.partial?'<span class="pill warn sl-partial">Partial</span>':'');
+  const text=(f.value==null?'—':key==='margin'?costPctText(f.value):f.value.toFixed(['rounded','billable','margin'].includes(key)?1:2))+(f.partial?'<span class="pill warn sl-partial">Partial</span>':'');
   const w=weight&&f.partial?salesOrderWeight(soDraft):null;
   return `<td class="line-metric line-foot-n" data-foot="${key}">${w?`<button type="button" class="metric-cell-btn" title="${esc(salesWeightTip(w))}" ${onAct('click',salesOpenMetrics,'orderWeight')}><b data-raw>${text}</b></button>`:`<b data-raw>${text}</b>`}</td>`;
  }).join('');
@@ -256,7 +266,7 @@ function salesOrderChargesPanel(){
 }
 function salesColumnsPanel(){
  const p=salesLoadViewPrefs();
- const order=salesOrderColumnOrder(),rows=order.map((key,i)=>{const c=SALES_METRIC_COLUMNS.find(x=>x.key===key)||SALES_ORDER_BASE_COLUMNS.find(x=>x.key===key),metric=SALES_METRIC_COLUMNS.some(x=>x.key===key);return `<div class="metric-column-row" draggable="true" ${onAct('dragstart',salesMetricDragStart,EVENT,String(c.key))} ${onAct('dragend',salesMetricDragEnd,EVENT)} ${onAct('dragover',actPrevent,EVENT)} ${onAct('drop',salesMetricDrop,EVENT,String(c.key))}><span class="metric-drag" title="${'Drag column'}">⋮⋮</span><span data-raw>${c.label}</span><span class="metric-move"><button type="button" aria-label="Move ${c.label} left" ${i===0?'disabled':''} ${onAct('click',salesMoveMetricColumn,String(c.key),-1)}>←</button><button type="button" aria-label="Move ${c.label} right" ${i===order.length-1?'disabled':''} ${onAct('click',salesMoveMetricColumn,String(c.key),1)}>→</button></span>${metric?['screen'].map(ctx=>`<label><input type="checkbox" aria-label="${ctx} ${c.label}" ${salesMetricColumnsFor(ctx).some(x=>x.key===c.key)?'checked':''} ${onAct('change',salesSetMetricColumn,String(ctx),String(c.key),EL_CHECKED)}></label>`).join(''):`<span class="metric-required" title="${'Required order column'}">●</span>`}</div>`;}).join('');
+ const order=salesOrderColumnOrder().filter(salesMetricAllowed),rows=order.map((key,i)=>{const c=SALES_METRIC_COLUMNS.find(x=>x.key===key)||SALES_ORDER_BASE_COLUMNS.find(x=>x.key===key),metric=SALES_METRIC_COLUMNS.some(x=>x.key===key);return `<div class="metric-column-row" draggable="true" ${onAct('dragstart',salesMetricDragStart,EVENT,String(c.key))} ${onAct('dragend',salesMetricDragEnd,EVENT)} ${onAct('dragover',actPrevent,EVENT)} ${onAct('drop',salesMetricDrop,EVENT,String(c.key))}><span class="metric-drag" title="${'Drag column'}">⋮⋮</span><span data-raw>${c.label}</span><span class="metric-move"><button type="button" aria-label="Move ${c.label} left" ${i===0?'disabled':''} ${onAct('click',salesMoveMetricColumn,String(c.key),-1)}>←</button><button type="button" aria-label="Move ${c.label} right" ${i===order.length-1?'disabled':''} ${onAct('click',salesMoveMetricColumn,String(c.key),1)}>→</button></span>${metric?['screen'].map(ctx=>`<label><input type="checkbox" aria-label="${ctx} ${c.label}" ${salesMetricColumnsFor(ctx).some(x=>x.key===c.key)?'checked':''} ${onAct('change',salesSetMetricColumn,String(ctx),String(c.key),EL_CHECKED)}></label>`).join(''):`<span class="metric-required" title="${'Required order column'}">●</span>`}</div>`;}).join('');
  return `<label class="metric-profile">${'View preferences for'}<select ${onAct('change',salesSetViewProfile,EL_VALUE)}><option value="browser">${'This browser'}</option>${(DB.user||[]).map(u=>`<option data-raw value="${esc(u.viewProfileId)}" ${p.active===u.viewProfileId?'selected':''}>${esc(u.name)}</option>`).join('')}</select></label><p class="mut">${'Visibility, order and widths save automatically in this browser. Drag a row or use the arrows.'}</p><div class="metric-column-grid"><div class="metric-column-head"><span></span><span>${'Column'}</span><span>${'Order'}</span><b>${'Screen'}</b></div>${rows}</div><div class="sl-actions metric-column-actions"><button type="button" class="sl-btn" data-standard-view ${onAct('click',salesResetMetricColumns,'screen')}>Standard view</button><button type="button" class="sl-btn" data-reset-widths ${cwFixed('lines')?'':'disabled'} ${onAct('click',salesResetLineWidths)}>Reset widths</button></div>${salesViewSaveFailed?`<p class="metric-incomplete">${'Browser preferences could not be saved. Selections apply until this page closes.'}</p>`:''}`;
 }
 function salesAreaPanel(line){
@@ -495,4 +505,15 @@ function salesRefreshLineLive(line){
  const prices=document.querySelector('.sales-services-order-btn .sales-order-price-summary');
  if(prices){const p=salesOrderPricingSummary(),commercial=salesOrderCommercialAdjustments(soDraft),commercialLines=commercial.reduce((n,g)=>n+g.lines,0);prices.innerHTML=`<b>${p.total.toFixed(2)} ${esc(soDraft.currency)}</b>${p.unpriced?`<small>${p.unpriced} no rate</small>`:(commercial.length?`<small>${commercialLines} price adjustment${commercialLines===1?'':'s'}</small>`:'')}`;}
 
+}
+
+/* Ячейка Cost / Margin строки: стекло её листов, Recut, материалы обвязки
+   (erp/sales/order-cost). Прикидка до резки — est., неполная цена — Partial. */
+function salesCostCell(line,c){
+ const r=orderCost(soDraft),l=r&&r.lines.get(line.id);
+ if(!l)return `<td class="line-metric metric-incomplete" data-metric="${c.key}"><b data-raw>—</b></td>`;
+ const part=l.miss.size?`<span class="pill warn sl-partial" title="${esc([...l.miss].join(' · '))}">Partial</span>`:'';
+ if(c.key==='margin')return `<td class="line-metric" data-metric="margin"><b data-raw class="cost-${l.margin!=null&&l.margin<0?'bad':'ok'}">${esc(costPctText(l.pct))}</b>${part}</td>`;
+ const note=[l.recutN?'incl. Recut':'',l.est>0?'est.':''].filter(Boolean).join(' · ');
+ return `<td class="line-metric" data-metric="cost"><b data-raw>${l.cost.toFixed(2)}</b>${part}${note?`<small class="cost-note">${esc(note)}</small>`:''}</td>`;
 }

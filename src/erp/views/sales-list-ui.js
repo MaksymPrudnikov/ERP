@@ -54,6 +54,14 @@ const SALES_LIST_COLUMNS=[
  {k:'total',label:'Total',type:'number',def:true,sum:true,money:true},
  {k:'receipts',label:'Receipts',type:'number',def:true,sum:true,money:true},
  {k:'balance',label:'Balance',type:'number',def:true,sum:true,money:true},
+ /* Себестоимость товара и маржа (erp/sales/order-cost; владелец 07.12.2026:
+    «нужно и в разделе Sales по всем заказам такая колонка»). Видны только с
+    галочкой Cost & margin, включаются в ⚙ Columns. В строку архива уходят
+    вместе с остальными (archiveRowOf) — маржа прошлого года остаётся в
+    Sales и в Excel. Итог Margin % — маржа всех строк, а не среднее процентов. */
+ {k:'cost',label:'Cost',type:'number',sum:true,money:true,cost:true},
+ {k:'profit',label:'Margin $',type:'number',sum:true,money:true,cost:true},
+ {k:'margin',label:'Margin %',type:'number',sum:true,digits:1,cost:true},
  {k:'hold',label:'On Hold',type:'list'},
  {k:'delivery',label:'Delivery',type:'list'},
  {k:'rep',label:'Sales rep',type:'text'},
@@ -121,7 +129,7 @@ function salesListCatalog(){
  if(salesListScope()==='customers'&&typeof custColumns==='function')return custColumns();
  if(salesListScope()==='usersLog'&&typeof authLogColumns==='function')return authLogColumns();
  if(salesListScope()==='agents'&&typeof comListColumns==='function')return comListColumns();
- if(salesListScope()==='sales')return SALES_LIST_COLUMNS;
+ if(salesListScope()==='sales')return costCan()?SALES_LIST_COLUMNS:SALES_LIST_COLUMNS.filter(c=>!c.cost);
  /* Priority видна сразу: Critical-заказ стоял посередине очереди, и офис
     не видел, что он срочный (проход 7.10.2026). */
  const defaults=['number','customer','due','status','priority','glass','unitType','units','batch','balance'].concat(tab==='shipping'&&shippingTab==='done'?['orderItems']:[]);
@@ -134,7 +142,7 @@ function salesListCatalog(){
     стеклопакета два-три, у ламината — каждая плита, как в To batch). */
  const pcs={k:'pcs',label:'Glass pcs',type:'number',def:true,sum:true};
  /* Order Items — в очередях Shipping, как в Sales (владелец, 04.11.2026). */
- return SALES_LIST_COLUMNS.filter(c=>!['type','validUntil','revisions','fromQuote'].concat(tab==='shipping'?[]:['orderItems']).includes(c.k)&&!(money&&c.money)).flatMap(c=>{const col=Object.assign({},c,{def:defaults.includes(c.k)||money&&c.k==='area',tokens:c.k==='glass'});return money&&c.k==='units'?[col,pcs]:[col];})
+ return SALES_LIST_COLUMNS.filter(c=>!c.cost&&!['type','validUntil','revisions','fromQuote'].concat(tab==='shipping'?[]:['orderItems']).includes(c.k)&&!(money&&c.money)).flatMap(c=>{const col=Object.assign({},c,{def:defaults.includes(c.k)||money&&c.k==='area',tokens:c.k==='glass'});return money&&c.k==='units'?[col,pcs]:[col];})
   .concat([{k:'batch',label:'Batch',type:'text',def:true,tokens:true},{k:'newLines',label:'New lines',type:'number',def:false,sum:true}]).concat(tab==='shipping'&&shippingTab==='awaiting'?[{k:'readyQty',label:'Ready',type:'text',def:true}]:[]);
 }
 function salesListColumn(k){return salesListCatalog().find(c=>c.k===k)||null;}
@@ -300,6 +308,7 @@ function salesListValue(info,k){
   case 'area':v=Math.round(lines.reduce((s,l)=>{const a=salesLineAreas(l,o);return s+(a.valid?a.actual*salesPositiveInt(l.qty,1):0);},0)*10)/10;break;
   case 'total':{const t=finOrderTotals(o);v=t.complete?finMoney(t.grand):null;break;}
   case 'receipts':v=!q&&finOrderCounts(o)?finOrderPaid(o.id).paid:null;break;
+  case 'cost':case 'profit':case 'margin':{const r=orderCost(o);info.memo.costInfo=r;v=!r?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
   case 'balance':if(!q&&finOrderCounts(o)){const b=finOrderBalance(o);info.memo.balanceInfo=b;v=b.balance;}break;
   case 'hold':v=!q&&o.onHold?'On Hold':'Not on hold';break;
   case 'delivery':v=o.delivery==='delivery'?'Delivery':'Pickup';break;
@@ -565,6 +574,9 @@ function salesListCell(info,col){
   case 'area':return `<td class="n">${salesListNum(v,1)}</td>`;
   case 'total':return `<td class="n${!q&&finOrderCounts(o)?'':' mut'}">${finFmt(v)}</td>`;
   case 'receipts':return `<td class="n">${v==null?'<span class="mut">—</span>':finFmt(v)}</td>`;
+  case 'cost':case 'profit':case 'margin':{const r=info.memo.costInfo,mark=r&&r.miss.length?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&r.est>0?'<small class="cost-note">est.</small>':'';
+   if(v==null)return '<td class="n"><span class="mut">—</span></td>';
+   return `<td class="n">${col.k==='margin'?`<b class="cost-${v<0?'bad':'ok'}">${esc(costPctText(v))}</b>`:finFmt(v)}${mark}</td>`;}
   case 'balance':{
    if(v==null&&!info.memo.balanceInfo)return '<td class="n"><span class="mut">—</span></td>';
    const b=info.memo.balanceInfo;
@@ -602,6 +614,10 @@ function salesListCalcCell(c,rows){
     ничего не известно — «—», а не 0. NCR веса не имеют. */
  if(c.k==='weight'&&kind==='sum'){const own=rows.filter(r=>!r.n),part=own.filter(r=>{const w=r.memo.weightInfo;return salesListValue(r,'weight')==null||!!w&&!w.complete;}).length;
   return cell(`<span${part?` title="${part} order${part===1?'':'s'} without full weight"`:''}>${vals.length?esc(salesKgText(total))+(part?'<span class="pill warn sl-partial">Partial</span>':''):'<span class="mut">—</span>'}</span>`);}
+ /* Margin %: маржа всех строк — Margin $ на выручку (Cost + Margin $), а
+    не сумма процентов; так же считает и строка архива. */
+ if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
+  const rev=cost+profit;return `<td class="sl-calc n"><small>Total</small><span data-sum="margin">${rev>0?esc(costPctText(profit/rev*100)):'<span class="mut">—</span>'}</span></td>`;}
  if(kind!=='sum'&&!vals.length)return cell('<span class="mut">—</span>');
  const x=kind==='sum'?total:kind==='avg'?total/vals.length:kind==='min'?Math.min(...nums):Math.max(...nums);
  const digits=Math.max(c.digits||0,kind==='avg'?1:0);
