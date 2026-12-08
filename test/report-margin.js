@@ -3,7 +3,7 @@
    колонках Sales Cost и Margin $ (живой — salesListValue, ушедший в архив —
    строка архива), Sales до HST = Cost + Margin $, Margin % — взвешенный;
    отменённые и квоты — не продажа; накладные Data → Setup — строкой на день,
-   за месяц — сумма в месяц × дни / 30.44, не дальше сегодня; источник и
+   за месяц — сумма в месяц × дни / 30.4375 (365.25 / 12), не дальше сегодня; источник и
    отчёт — только с галочкой Cost & margin. */
 module.exports=async function({page,eq}){
  console.log('reports · sales margin');const t=await page(undefined,{width:1440,height:1000});
@@ -13,6 +13,7 @@ module.exports=async function({page,eq}){
   window.rmCut=()=>{
    if(!(DB.glassSheet||[]).some(s=>s.productCode==='6CLEAR'))DB.glassSheet.push(normalizeGlassSheet({productCode:'6CLEAR',supplier:'QA Glass',sheetWIn:130,sheetHIn:96}));
    DB.glassSheet.filter(s=>s.productCode==='6CLEAR').forEach(s=>Object.assign(s,{purchasePrice:2,purchaseUnit:'sqft',freightPct:0,currency:'CAD'}));DB.masterDataEvent=[];
+   CONS_TABLES.forEach(([t])=>(DB[t]||[]).forEach(x=>{if(x&&x.purchasePrice==null)Object.assign(x,{purchasePrice:1,currency:'CAD'});}));
    const id=oqOrder(oqCustomer({}));oqThrough(id,'verified');const b=glassBatchAssign(glassBatchRows([salesRecord(id)]),{}),plan=cutPlanRun(b.number);if(plan&&plan.error)throw new Error(plan.error);return id;
   };
   window.rmQuery=(metrics,dims,date)=>readScope(()=>repQuery(repCleanQuery({source:'margin',date:Object.assign({f:'created'},date||{preset:'all'}),dims:dims||[],metrics}),{}));
@@ -78,4 +79,39 @@ module.exports=async function({page,eq}){
   return {folder:r.folder,date:r.date.preset,seed:r.seed===REP_SEED_VERSION,ws:ws.map(w=>w.type+':'+w.q.dims.join('+')+':'+w.q.metrics.join('+')),cards,
    shown:want>0&&text.includes(repFmt({money:true},want))};
  }),{folder:'Sales',date:'thisYear',seed:true,ws:['number::sales+cost+profit+margin+net+netPct','table:created:month:sales+cost+profit+margin+over+net+netPct','columns:created:month:profit'],cards:3,shown:true});
+ /* ---------------- Аудиты Codex и Qwen 08.12.2026 (PR «деньги и доступ») ---------------- */
+ eq('C10: без Cost & margin у графика маржи нет выгрузки Excel и repExportRows — null; у открытого графика смешанного отчёта — есть',await t.p.evaluate(()=>{
+  oqReset();DB.costSetup=[];rmCut();
+  const mixed=repClean({id:'RP-qa-x',name:'QA x',share:'all',pages:[{id:'PG-x',name:'Page 1',widgets:[repW('table','orders',{metrics:['count']}),repW('table','margin',{dims:['created:month'],metrics:['profit']})]}]});
+  DB.report=(DB.report||[]).filter(r=>r.id!=='RP-qa-x').concat([mixed]);const ws=mixed.pages[0].widgets;
+  const run=()=>{tab='reports';repOpen('RP-qa-x');render();const btns=[...document.querySelectorAll('[data-rep-widget]')].map(w=>!!w.querySelector('[data-rep-excel]'));
+   return {btns,rows:ws.map(w=>!!readScope(()=>repExportRows(mixed,w)))};};
+  const denied=rmDeny(run),open=run();
+  DB.report=DB.report.filter(r=>r.id!=='RP-qa-x');repOpenId='';tab='dashboard';render();
+  return {denied,open};
+ }),{denied:{btns:[true,false],rows:[true,false]},open:{btns:[true,true],rows:[true,true]}});
+
+ eq('C1 и п. 17: живой заказ без цены материала — в Orders +1, деньги пусты; итоги списка Sales = строка месяца отчёта',await t.p.evaluate(()=>{
+  oqReset();DB.costSetup=[];const a=rmCut(),b=rmCut(),gas=DB.gasProduct.find(x=>/argon/i.test(x.name||'')),keep=gas.purchasePrice;
+  const month=salesListIsoDay(salesRecord(a).createdAt).slice(0,7),q=()=>{const m=rmQuery(['orders','sales','cost','profit'],['created:month'],{preset:'all'});return m.rowTotals.get(month);};
+  const full=q(),infos=readScope(()=>[a,b].map(id=>salesListInfo(salesRecord(id))));
+  const sum=k=>readScope(()=>infos.reduce((n,i)=>n+(+salesListValue(i,k)||0),0));
+  const list=[2,finMoney(sum('cost')+sum('profit')),finMoney(sum('cost')),finMoney(sum('profit'))];
+  /* У заказа b газ без цены: себестоимость неизвестна. */
+  gas.purchasePrice=null;storageInvalidate();
+  try{
+   const rows=readScope(()=>repMarginFacts({range:['','']})),r=rows.find(z=>z.id===b),part=q();
+   return {same:JSON.stringify(full.map(v=>Math.round(v*100)/100))===JSON.stringify(list),orders:part[0],money:[r.sales,r.cost,r.profit],fewer:part[2]<full[2]};
+  }finally{gas.purchasePrice=keep;storageInvalidate();}
+ }),{same:true,orders:2,money:[null,null,null],fewer:true});
+
+ eq('C8 и C9: архивный заказ — день из createdAt; на просмотре — строкой архива, не по сегодняшним ценам',await t.p.evaluate(()=>{
+  oqReset();DB.costSetup=[];const id=rmCut(),o=salesRecord(id),keepI=archiveIndex,keepV=archiveVisit,at='2026-03-04T23:30:00.000Z';
+  archiveIndex=new Map([[id,{kind:'order',status:'closed',customerId:'',number:'SO-V',createdAt:o.createdAt,rep:true,row:{created:'1999-01-01',cost:111,profit:89,margin:44.5}}],
+   ['A-9',{kind:'order',status:'done',customerId:'',number:'SO-A9',createdAt:at,rep:true,row:{created:'1999-01-01',cost:10,profit:10}}]]);
+  archiveVisit={id,ids:new Set([id]),tables:new Map(),arrays:new Map()};
+  try{const rows=readScope(()=>repMarginFacts({range:['','']})),v=rows.find(z=>z.id===id),a=rows.find(z=>z.id==='A-9');
+   return {view:[v.cost,v.profit],day:a.created===salesListIsoDay(at),n:rows.filter(z=>z.id===id).length};}
+  finally{archiveIndex=keepI;archiveVisit=keepV;}
+ }),{view:[111,89],day:true,n:1});
 };

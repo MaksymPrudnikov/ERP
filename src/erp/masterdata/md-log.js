@@ -7,7 +7,7 @@
    IN : набор изменений базы (storageDiff) перед записью — touch в
         erp/storage; кто — orderLogActor (erp/sales/order-log)
    OUT: DB.masterDataEvent {id, at, by, byId, tbl, rowId, row, what, field,
-        was, now}; mdLogRows — строки вкладки Change log;
+        was, now, data — у удалённой точки поставки её строка}; mdLogRows — строки вкладки Change log;
         mdExportData / mdImportPlan / mdImportApply — Export / Import только
         Master Data
 
@@ -29,13 +29,18 @@ const MD_LOG_TABLES={
  spacerSystem:'Spacer systems',surroundRecipe:'Surround recipes',iguPart:'IGU parts',stockReason:'Stock reasons'
 };
 const MD_LOG_SETTINGS={cutting:'Cutting',company:'Company',stickerTemplate:'Stickers',formTemplate:'Forms',orderSetup:'Setup'};
+/* Удалённая точка поставки остаётся в журнале строкой целиком (data): себестоимость заказов, порезанных до удаления,
+   считается по её цене (erp/sales/order-cost; аудит Codex 08.12.2026, C3). Закупочную цену сервер прячет и здесь. */
+const MD_LOG_KEEP={glassSheet:['productCode','supplier','sheetWIn','sheetHIn','purchasePrice','purchaseUnit','freightPct','currency','priceDate']};
+function mdLogKeep(tbl,row){const f=MD_LOG_KEEP[tbl];if(!f||!row)return null;const out={};f.forEach(k=>{if(row[k]!==undefined)out[k]=row[k];});return out;}
 const MD_LOG_TEXT=120;
 
 function normalizeMdLog(){
  if(!Array.isArray(DB.masterDataEvent))DB.masterDataEvent=[];
  const s=v=>typeof v==='string'?v:'';
  DB.masterDataEvent=DB.masterDataEvent.filter(e=>e&&typeof e==='object'&&typeof e.tbl==='string'&&typeof e.at==='string'&&typeof e.what==='string')
-  .map(e=>({id:s(e.id)||salesUid('MDE'),at:e.at,by:s(e.by),byId:s(e.byId),tbl:e.tbl,rowId:s(e.rowId),row:s(e.row),what:e.what,field:s(e.field),was:s(e.was),now:s(e.now)}));
+  .map(e=>Object.assign({id:s(e.id)||salesUid('MDE'),at:e.at,by:s(e.by),byId:s(e.byId),tbl:e.tbl,rowId:s(e.rowId),row:s(e.row),what:e.what,field:s(e.field),was:s(e.was),now:s(e.now)},
+   e.what==='Deleted'&&MD_LOG_KEEP[e.tbl]&&e.data&&typeof e.data==='object'&&!Array.isArray(e.data)?{data:mdLogKeep(e.tbl,e.data)}:{}));
 }
 function mdLogValue(v){
  if(v===undefined||v===null||v==='')return '';
@@ -96,7 +101,7 @@ function mdLogCapture(changes){
   if(!MD_LOG_TABLES[c.tbl]||!storageBase.has(c.tbl))return;
   mdLogPairs(c).forEach(([id,a,b])=>{
    if(!a&&b){push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Created');n++;}
-   else if(a&&!b){push(c.tbl,id,mdLogRowName(a,id,c.tbl),'Deleted');n++;return;}
+   else if(a&&!b){push(c.tbl,id,mdLogRowName(a,id,c.tbl),'Deleted');const keep=mdLogKeep(c.tbl,a);if(keep)DB.masterDataEvent[DB.masterDataEvent.length-1].data=keep;n++;return;}
    else if(a&&b)mdLogFields(a,b).forEach(([k,x,y])=>{if(c.tbl==='priceList'&&k==='rows')return;push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
    if(c.tbl==='priceList'&&b)mdLogPriceRows(a,b).forEach(([k,x,y])=>{push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
   });

@@ -521,6 +521,11 @@ function cloudPriceRetake(ops){
   if(!CLOUD_PRICE_TABLES.includes(tbl)&&![...rows.values()].some(has))return;
   rows.forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
  });
+ /* Строки архива заказов (Cost, Margin $, Margin %) лежат не в storageBase, а в своём складе: их версии тоже
+    сбрасываются, и опрос с нуля забирает их с новой видимостью (аудит Codex 08.12.2026, C11). Копии `L:` — по своим
+    таблицам, их меняет сужение прав ниже. */
+ const pre=cloudKey('_archive','');
+ [...s.vers.keys()].forEach(k=>{if(k.startsWith(pre)&&!k.slice(pre.length).startsWith('L:')){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
 }
 async function cloudRightsCheck(){
  const s=cloudSync;if(Date.now()-(s.rightsAt||0)<CLOUD_RIGHTS_MS)return;

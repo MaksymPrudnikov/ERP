@@ -61,34 +61,51 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
   the order's ft² of glass), **Recut**, **Laminate film**, **Materials** (spacer, sealant, gas), **Cost**,
   **Sales · before HST**, **Margin** and, with a target in Data → Setup, **Target 35% · −7.0 pts** (amber — below it).
   × closes it. Green — a margin, red — a loss, yellow with “?” — something has no purchase price (the window says what).
-  **≈** — an estimate: the order is not cut yet.
+  **≈** — an estimate: the order is not cut yet, or the sheet price came from a supply point of another size (est. price).
+  An order not in CAD — the pill **Cost …** with no margin. An archived order open for viewing shows its numbers from the
+  day it left — “As archived”.
 - Order lines: columns **Cost** and **Margin** are turned on in **Columns** (hidden by default). “incl. Recut” — Recut glass
   is in the line cost; “est.” — an estimate. Cost and Margin are never printed.
 - Sales: columns **Cost**, **Margin $**, **Margin %** — in ⚙ Columns. The total under Margin % is the margin of all rows
   (Margin $ over sales), not an average of percents. An archived order keeps its numbers from the day it left — a date
   filter for last year shows the year's margin; Excel from ⚙ exports these columns.
+- **Partial** — something has no purchase price: the order cost is **unknown**. Cost shows the known part with an amber
+  Partial mark (hover — what is missing), Margin $ and Margin % — “—” with Partial; the order goes into no totals,
+  sorting, Excel, archive or margin report: otherwise Cost 0 would give a 100% margin. **est.** is an estimate and goes into the totals.
 
 How it is counted:
-- **Glass** — by the cutting sheets: a sheet costs the ft² price of its supply point (Data → Supply points, with freight) ×
-  the sheet area minus pieces sent to stock (S-); the glass on the sheet shares this sum by area. A leftover not sent to
-  stock is waste paid by the glass of that sheet: one glass alone on a full sheet takes the whole sheet.
+- **Glass** — by the batch cutting: a sheet costs the ft² price of its supply point (Data → Supply points, with freight) ×
+  the sheet area minus pieces sent to stock (S-). **The whole batch shares the waste** (“batch percent”, owner, 8 Dec
+  2026): the sheets of one glass of the batch are added up, and all its glass (and Recut) shares the sum by area. Example:
+  two sheets at $173.33, order A 78 ft² fills the first, a small lite of order B 12 ft² is alone on the second — A $300.44,
+  B $46.22 (not $173.33 each). One sheet without a price — Partial for all glass of that glass in the batch.
+- **Supply point** — of the same supplier as the sheet in the cutting plan: the same size, otherwise any size of that
+  supplier. Another supplier's price is never taken: Partial “No price · 6CLEAR · QA Glass · 130×96”. An old plan with no
+  supplier — the same size, otherwise any point (then est.). A deleted point stays whole in the Data log: orders cut
+  before the deletion are counted at its price.
 - The price is **on the day the batch is cut**: a price change in Data does not change old orders (the Master Data log keeps
-  the old one).
+  the old one). Materials and film — on the same day of the order (its first batch); before a batch — today.
 - **Recut** is a production loss: its glass is in the cost of its line, with no money for it.
-- **Before cutting** (a quote, a new order) — an estimate: glass ft² / Used % of this glass over 30 days (fewer than 10
-  sheets — the shop average) × today's price. Bought glass (no “We cut it”) — price × ft², no waste.
+- **Before a batch** (a quote, a new order) — an estimate: glass ft² / Used % × today's price. Used % — of this glass over 30
+  days (from 10 sheets), otherwise the shop average over 30 days, otherwise this glass for all time, otherwise the shop
+  for all time. After the cutting Build — by the cutting, not an estimate. Bought glass (no “We cut it”) — price × ft², no
+  waste.
 - **Materials** — the surround recipe of consumables stock × the purchase price per foot of spacer or kg (packs — through
   “per pack”).
 - **Laminate film** — the purchase price per ft² of one 0.38 mm layer (as the sale price) × the unit area × the film
   layers of the makeup. Bought by the roll — set the ft² in a roll as “per pack”; another unit shows “Price unit”.
 - **Sales** — the order amount before HST, without the skid deposit; per line — Line Total in the same share.
 - **Overheads** — Data → Setup, per month; they are not split over orders. Sales, the Created filter: hover the totals of
-  Margin $ and Margin % — **After overheads** for those days (per month × days up to today / 30.44).
+  Margin $ and Margin % — **After overheads** for those days: per month × days / 30.4375 (the average month 365.25 / 12).
+  Only From — up to today, only To — from the first order of the list, no filter — from the first to the last order. The
+  list narrowed by anything else (customer, sales rep, status, quick view) — no hint: overheads belong to the company,
+  not to a customer.
 - **By month** — Reports → Sales → **Sales · margin by month** (Reports, section 5.4): the same order numbers by the month
   they were created, overheads and after overheads. Cancelled orders are not sales there — in Sales their margin is in the
   totals until the statuses are filtered.
 - Not counted yet: a broken sheet (it is in Reports → Plan vs actual).
-  A price not in CAD is not counted (the ERP has no exchange rate) — Partial.
+- **All money is CAD** (owner, 8 Dec 2026): a US customer's price is entered in CAD, USD is only shown. An order in another
+  currency has no margin (pill “Cost …”, not in the Sales or report money); a purchase price not in CAD — Partial.
 - Example (test base, sample material prices): order 76006 — glass 1,920.89 (713 ft² of sheets for 565 ft²), Recut 294.67, materials 552.96 → Cost 2,768.51;
   Sales 4,280.24 → Margin 1,511.73 · 35.3%.
 
