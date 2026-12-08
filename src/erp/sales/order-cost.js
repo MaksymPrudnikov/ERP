@@ -137,10 +137,13 @@ function costPeriodFt2(from,to){
   if(typeof archiveIndex!=='undefined')archiveIndex.forEach(a=>{if(!a||a.kind!=='order'||off(a.status)||!inside(a.createdAt))return;const v=+(a.row&&a.row.area);if(v>0){ft2+=v;n++;}});
   return {ft2,n};
  };
- if(!readOn())return build();
- const m=readMemo('costPeriod',[DB.salesOrder,DB.costSetup],()=>new Map()),k=from+'|'+to;
- if(!m.has(k))m.set(k,build());return m.get(k);
+ /* До следующей записи базы: архив и Save считают заказы вне отрисовки,
+    и без памяти каждый заказ перебирал бы все заказы периода. */
+ const k=[from,to,typeof storageBaseRev!=='undefined'?storageBaseRev:0,(DB.salesOrder||[]).length,typeof archiveIndex!=='undefined'?archiveIndex.size:0].join('|');
+ if(costPeriodKeep.k!==k)costPeriodKeep={k,v:build()};
+ return costPeriodKeep.v;
 }
+let costPeriodKeep={k:'',v:null};
 /* Ставка накладных на ft²; нет накладных или периода — null (только товар). */
 function costOverheadRate(){
  const r=costSetupRow(),total=costOverheadTotal(r),from=costDay(r&&r.from),to=costDay(r&&r.to);
