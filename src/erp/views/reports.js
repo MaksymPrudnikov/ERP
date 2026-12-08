@@ -344,7 +344,7 @@ function repWidgetCard(r,w,i,n){
  const sel=repEditOn&&w.id===repSelW,id=esc(w.id),tools=repEditOn?`<span class="rep-wtools">${repIcoBtn('edge','Edit',[repSelectWidget,String(w.id??'')],'data-rep-wedit')}${repIcoBtn('copy','Duplicate',[repDupWidget,String(w.id??'')])}${repIcoBtn('up','Move up',[repMoveWidget,String(w.id??''),-1],i?'':'disabled')}${repIcoBtn('down','Move down',[repMoveWidget,String(w.id??''),1],i<n-1?'':'disabled')}${repIcoBtn('close','Remove',[repDelWidget,String(w.id??'')],'','dl')}</span>`:'';
  const src=REP_SRC[w.q.source],own=w.q.date.use==='own'?' · '+repDateText(w.q.date):'';
  /* Выгрузка — Excel (владелец, 08.11.2026: «а зачем тогда мне CSV»); repCsvText остаётся для проверки строк. */
- const csv=w.type!=='number'||!repEditOn?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
+ const csv=repSourceAllowed(w.q.source)&&(w.type!=='number'||!repEditOn)?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
  return `<div class="card rep-w${w.width==='half'?' half':''}${sel?' sel':''}" data-rep-widget="${id}" data-rep-type="${w.type}"${w.h?` style="--rep-h:${w.h}px"`:''}${repEditOn&&!sel?` ${onAct('click',repWidgetClick,EVENT,String(w.id??''))}`:''}><div class="rep-wh"><h3 data-raw>${esc(repWidgetTitle(w))}</h3><span class="mut">${esc(src?src.label:'')}${esc(own)}</span><span class="rep-wbtns">${tools}${csv}</span></div>${repChart(r,w)}${repSkipHTML(r,w)}${repEditOn?`<span class="rep-corner" data-rep-corner="${id}" title="Drag to resize" aria-hidden="true"></span>`:''}</div>`;
 }
 
@@ -427,7 +427,10 @@ function repSortClick(wid,by,i){
    колонки, как в таблице, строка Total. Ячейка — {v, t:'s'|'n', money}: CSV
    пишет числа без форматирования, Excel — числами (views/sl-excel). */
 function repExportRows(r,w){
- const q=repWidgetQuery(r,w),S=REP_SRC[q.source],res=repResultOf(q,repCtx());if(!S||!res)return null;
+ /* Закрытый источник не выгружается: у графика «Needs … access» не было
+    данных, а Excel отдавал все строки (аудит Codex 08.12.2026, C10). */
+ const q=repWidgetQuery(r,w),S=REP_SRC[q.source];if(!S||!repSourceAllowed(q.source))return null;
+ const res=repResultOf(q,repCtx());if(!res)return null;
  const n=(m,v)=>({v:v==null||!Number.isFinite(+v)?null:+v,t:'n',money:!!m.money}),t=v=>({v:v==null?'':String(v),t:'s'});
  const ms=res.metrics,d1=res.dims[0],d2=res.dims[1],rowDims=d1?[d1].concat(res.more||[]):[],rows=[];
  const keys2=d2?res.keys2:[],head=rowDims.map(d=>repDimLabel(S,d)).concat(d2?keys2.flatMap(b=>ms.map(m=>repKeyText(S,d2,b)+' · '+m.label)).concat(ms.map(m=>'Total · '+m.label)):ms.map(m=>m.label));

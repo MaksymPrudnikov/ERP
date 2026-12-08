@@ -313,7 +313,10 @@ function salesListValue(info,k){
   case 'area':v=Math.round(lines.reduce((s,l)=>{const a=salesLineAreas(l,o);return s+(a.valid?a.actual*salesPositiveInt(l.qty,1):0);},0)*10)/10;break;
   case 'total':{const t=finOrderTotals(o);v=t.complete?finMoney(t.grand):null;break;}
   case 'receipts':v=!q&&finOrderCounts(o)?finOrderPaid(o.id).paid:null;break;
-  case 'cost':case 'profit':case 'margin':{const r=orderCost(o);info.memo.costInfo=r;v=!r?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
+  /* Себестоимость с «чего нет» (miss) неизвестна: в итоги, сортировку, Excel, архив и отчёт не идёт (аудит Codex
+     08.12.2026, C1) — ячейка показывает известную часть с Partial (costInfo). Архивный заказ на просмотре — числа
+     строки архива (costOfShown). */
+  case 'cost':case 'profit':case 'margin':{const r=costOfShown(o);info.memo.costInfo=r;v=!r||r.miss.length?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
   case 'balance':if(!q&&finOrderCounts(o)){const b=finOrderBalance(o);info.memo.balanceInfo=b;v=b.balance;}break;
   case 'hold':v=!q&&o.onHold?'On Hold':'Not on hold';break;
   case 'delivery':v=o.delivery==='delivery'?'Delivery':'Pickup';break;
@@ -580,9 +583,11 @@ function salesListCell(info,col){
   case 'area':return `<td class="n">${salesListNum(v,1)}</td>`;
   case 'total':return `<td class="n${!q&&finOrderCounts(o)?'':' mut'}">${finFmt(v)}</td>`;
   case 'receipts':return `<td class="n">${v==null?'<span class="mut">—</span>':finFmt(v)}</td>`;
-  case 'cost':case 'profit':case 'margin':{const r=info.memo.costInfo,mark=r&&r.miss.length?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&r.est>0?'<small class="cost-note">est.</small>':'';
-   if(v==null)return '<td class="n"><span class="mut">—</span></td>';
-   return `<td class="n">${col.k==='margin'?`<b class="cost-${v<0?'bad':'ok'}">${esc(costPctText(v))}</b>`:finFmt(v)}${mark}</td>`;}
+  case 'cost':case 'profit':case 'margin':{const r=info.memo.costInfo,part=!!(r&&r.miss.length),mark=part?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&(r.est>0||r.guess)?'<small class="cost-note">est.</small>':'';
+   /* Известная часть — только у Cost: маржа от неполной себестоимости завышена (Cost 0 — «100 %»), её нет. */
+   const x=v!=null||!part||col.k!=='cost'?v:finMoney(r.cost);
+   if(x==null)return `<td class="n"><span class="mut">—</span>${mark}</td>`;
+   return `<td class="n">${col.k==='margin'?`<b class="cost-${x<0?'bad':'ok'}">${esc(costPctText(x))}</b>`:finFmt(x)}${mark}</td>`;}
   case 'balance':{
    if(v==null&&!info.memo.balanceInfo)return '<td class="n"><span class="mut">—</span></td>';
    const b=info.memo.balanceInfo;

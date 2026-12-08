@@ -188,6 +188,8 @@ begin
     elsif src = 'masterDataEvent' then
       o := case when jsonb_typeof(d) = 'string' then (d #>> '{}')::jsonb else d end;
       if o->>'field' in ('purchasePrice','freightPct','supply','priceDate','currency') then k := array['was','now']; end if;
+      -- Удалённая точка поставки хранит свою строку (data) — её цена тоже закрыта.
+      k := k || array['purchasePrice','freightPct'];
     else k := array['purchasePrice','freightPct'];
     end if;
   end if;
@@ -373,7 +375,10 @@ begin
         if cardinality(sk) > 0 then
           select x.data into od from public.erp_record x where x.tbl = c->>'tbl' and x.id = c->>'id' and not x.deleted;
           od := case when jsonb_typeof(od) = 'string' then (od #>> '{}')::jsonb else od end;
-          txt := public.erp_secret_text(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, sk, od);
+          -- У строки архива заказа Cost, Margin $ и Margin % лежат в row, а не в корне: значение — оттуда
+          -- (аудит Qwen 08.12.2026, К2), иначе запись без Cost & margin стёрла бы их в null.
+          txt := public.erp_secret_text(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, sk,
+            case when c->>'tbl' = '_archive' and c->>'id' not like 'L:%:%' then od->'row' else od end);
           d := case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
         end if;
       end if;

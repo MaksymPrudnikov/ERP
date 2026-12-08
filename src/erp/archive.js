@@ -216,6 +216,8 @@ function archiveListInfos(test){
 function archiveListValue(info,k){
  const a=info.a;let v=Object.prototype.hasOwnProperty.call(a.row,k)?a.row[k]:null;
  if(k==='customer'||k==='rep'){const c=readMemo('archiveCustomers',[DB.customer],()=>new Map((DB.customer||[]).map(x=>[x.id,x]))).get(a.customerId);if(c)v=k==='customer'?c.displayName||c.legalName||'':c.salesRep||'';}
+ /* День создания — из createdAt тем же salesListIsoDay, что у живого: строка снята в поясе ПК архивации (аудит Codex, C8). */
+ if(k==='created'&&a.createdAt)v=salesListIsoDay(a.createdAt)||v;
  if(k==='balance'&&a.pay)info.memo.balanceInfo=a.pay;
  if(k==='weight'&&a.row.weightPartial)info.memo.weightInfo={complete:false,gaps:[],missingText:a.row.weightPartial};
  /* Order Items появилась 30.10.2026: у ушедших раньше количеств нет — так и
