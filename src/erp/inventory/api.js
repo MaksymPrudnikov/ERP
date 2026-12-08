@@ -38,6 +38,7 @@ const STOCK_API=new Set([
  'consPerUnitSaved', // Записанный расход на юнит.
  'consPerUnit', // Расход на юнит без памяти: открытый черновик заказа (себестоимость, erp/sales/order-cost).
  'consPerFresh', // Расход на юнит заново.
+ 'consPacks', // Во что покупают материал: рулон плёнки ламината в себестоимости (erp/sales/order-cost).
  'consAssembled', // Собранные юниты для расхода.
  'CONS_TABLES', // Таблицы расходников.
  'sinvBuild', // Stock items: остатки.

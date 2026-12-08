@@ -65,7 +65,15 @@ module.exports=async function({page,eq,ok}){
   DB=keep;stationRouteReset();
   return Object.assign(out,{again});
  }),{stations:'ARRIS,POLISH,BEVEL,MITER,CNC',edge:false,size:'130,true',works:'ARRIS,POLISH,CNC,MITER,BEVEL,CNC,LAM',
-  reasons:'ARRIS+BEVEL+MITER+POLISH|BEVEL|MITER|POLISH',terminal:'ARRIS,POLISH,BEVEL,MITER,CUT',scans:'CUT,ARRIS',waiting:'HEAT',fix:12,again:true});
+  reasons:'ARRIS+BEVEL+MITER+POLISH|BEVEL|MITER|POLISH',terminal:'ARRIS,POLISH,BEVEL,MITER,CUT',scans:'CUT,ARRIS',waiting:'HEAT',fix:13,again:true});
+
+ eq('DRILL: заводское имя Drilling; у базы с русской «Сверловкой» — разовая правка 13, своё имя не трогается',await t.p.evaluate(()=>{
+  const st=DB.station.find(s=>s.code==='DRILL'),keep={name:st.name,fix:DB.dataFix};
+  st.name='Сверловка';DB.dataFix=12;applyDataFixes();const fixed=st.name;
+  st.name='Сверловка (наша)';DB.dataFix=12;applyDataFixes();const own=st.name;
+  st.name=keep.name;DB.dataFix=keep.fix;
+  return {seed:DEFAULT.station.find(s=>s.code==='DRILL').name,fixed,own,ru:DEFAULT.station.filter(s=>/[А-Яа-яЁё]/.test(s.name+s.nameEn+s.note)).map(s=>s.code)};
+ }),{seed:'Drilling',fixed:'Drilling',own:'Сверловка (наша)',ru:[]});
 
  eq('без ошибок страницы',t.errs,[]);
  await t.c.close();

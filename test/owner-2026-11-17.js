@@ -113,7 +113,7 @@ module.exports=async function({page,eq}){
   g.minAreaFt2=null;g2.minAreaFt2=2;sp.salesUnit='';sp.minAreaFt2=null;w.minAreaFt2=null;min.active=true;DB.dataFix=11;
   applyDataFixes();
   return [g.minAreaFt2,g2.minAreaFt2,sp.minAreaFt2,w.minAreaFt2,min.active,DB.dataFix];
- }),[4,2,1,4,false,12]);
+ }),[4,2,1,4,false,13]);
 
  eq('окно Surcharges: минимум по макапу на виду — стекло, спандрел; число заказа пишется в order.minArea',await run(()=>{
   const {o,m,sp}=o17Order([[19.75,16+5/8]]);

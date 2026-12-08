@@ -49,7 +49,8 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
 - **Supply points** — where and at what price we buy: supplier (Purchasing card), sheet size, price, currency, lead
   time. The sheet size goes from here to cutting and stock; **+ Supply row** on a glass card adds a supply row. Purchase
   prices are seen and edited only by people with the **Cost & margin** box in Users (administrators always); others do
-  not see the price columns, and Save never erases them.
+  not see the price columns, and Save never erases them. With the server the prices are closed there too: without
+  Cost & margin and without Purchasing the computer does not even receive them.
 
 ### Materials, hardware, Stock items
 
@@ -169,6 +170,12 @@ right; the top line reads “group · customers · prices”.
 
 ## Setup
 
+- **Overheads & target margin** (only with the **Cost & margin** box): lines **per month** (Rent, Utilities, Salaries,
+  Other — **+ Line**, × removes) and **Target margin %**. Nothing else to enter: overheads are not split over orders —
+  each order keeps its margin from purchase to sale, and the target is compared with it (below — the pill turns amber).
+  In Sales, for the **Created** dates, hover the totals of **Margin $** and **Margin %** — the tip shows them **after
+  overheads**: overheads per month × the days of the filter (up to today) / 30.44. The server opens this card only to
+  Cost & margin.
 - **Setup** — **Order charges** (defaults for new orders): ES, HST, Card fee, Delivery, Skid deposit and your own
   charges (**+ Charge**: name, **%** or **Fixed**, On, code; × removes). Charged top to bottom: ES → HST → your % → Card
   fee, amounts at the end; a % charge goes only on what is above it. A charge's **Charge code** says what is charged on

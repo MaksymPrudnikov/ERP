@@ -310,7 +310,11 @@ const DATA_FIXES=[
     1/4″, как у одинарного стекла (владелец). Только если стоит заводское
     1/16 или 1/8 — своё значение цех мог уже вписать. */
  [5,'edgeAllowance','ALW-CNCSHAPEPOLISH-LAMI-3-6',{allowance:'1/16'},['allowance','note']],
- [5,'edgeAllowance','ALW-CNCSHAPEPOLISH-LAMI-8-1000',{allowance:'1/8'},['allowance','note']]
+ [5,'edgeAllowance','ALW-CNCSHAPEPOLISH-LAMI-8-1000',{allowance:'1/8'},['allowance','note']],
+ /* Номер 13 · 8 декабря 2026. Заводское имя станции DRILL осталось русским
+    («Сверловка») и было видно в Production и Data. Только дословно заводское —
+    своё имя владелец мог уже вписать. */
+ [13,'station','DRILL',{name:'Сверловка'},['name']]
 ];
 /* Номера правок кодом (не строкой таблицы): 4 — sfSplitEdgeFix, 6 —
    приоритет раскроя, 7 — стекло COG, 8 — прайс заказа, 9 — количества работ

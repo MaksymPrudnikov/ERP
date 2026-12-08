@@ -43,3 +43,6 @@ templates/*.csv -text
 # ним тесты и в main коммитит канонические файлы.
 dist/GLASS_ERP.html text eol=lf -merge
 src/index.html      text eol=lf -merge
+
+# Каталог продукта (docs/catalog) — PDF, не текст (8.12.2026).
+*.pdf binary

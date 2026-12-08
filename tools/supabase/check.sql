@@ -229,6 +229,7 @@ do $$ begin
   assert pg_temp.fails('select public.erp_members()', 'Only an administrator%'), 'офис видит людей сервера';
   assert pg_temp.fails('select public.erp_rules_set(''[]'')', 'Only an administrator%'), 'офис меняет правила';
   assert exists (select 1 from jsonb_array_elements(public.erp_rules()) x where x->>'tbl' = 'receipt' and x->>'read' = 'finance,sales,commissions'), 'правила не видны';
+  assert exists (select 1 from jsonb_array_elements(public.erp_rules()) x where x->>'tbl' = 'costSetup' and x->>'read' = 'cost' and x->>'write' = 'cost'), 'накладные не закрыты Cost & margin';
   assert pg_temp.fails('select public.erp_journal()', 'Only an administrator%'), 'офис читает журнал';
 end $$;
 reset role;
@@ -280,6 +281,87 @@ do $$ begin
   assert public.erp_facts_get('["g|work|2025-01"]') = '{"full": false, "rows": []}', 'офис без Reports читает месяцы';
   assert pg_temp.fails($q$select public.erp_facts_put('[{"key":"g|work|2025-02","stamp":"s","data":"d"}]')$q$, 'Report months need%'), 'офис без Reports пишет месяцы';
   assert pg_temp.fails('select * from public.erp_report_month', 'permission denied%'), 'месяцы открыты напрямую';
+end $$;
+
+-- Закупочные цены и себестоимость (8.12.2026): без Cost & margin и без
+-- Purchasing — null при чтении, порядок ключей строки тот же; запись такого
+-- человека цену не меняет и не стирает. Строка архива: Cost, Margin — только с
+-- Cost & margin.
+create or replace function pg_temp.row_of(g jsonb, id text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(g) x where x->>'id' = id limit 1
+$$;
+grant execute on function pg_temp.row_of(jsonb, text) to authenticated;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+-- Правила выше переписаны проверкой экрана Access; правило накладных — как в новой базе.
+select public.erp_rules_set(public.erp_rules() || '[{"tbl":"costSetup","read":"cost","write":"cost"}]'::jsonb);
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{sales,inventory}');
+do $$
+declare a jsonb;
+begin
+  a := public.erp_apply('cost-1', 'b1', 'pc1', '[]', $j$[
+    {"tbl":"glassSheet","id":"GS-1","data":"{\"id\":\"GS-1\",\"purchasePrice\":4.25,\"freightPct\":3,\"name\":\"6CLEAR\"}"},
+    {"tbl":"masterDataEvent","id":"ME-1","data":{"id":"ME-1","field":"purchasePrice","was":4,"now":4.25}},
+    {"tbl":"masterDataEvent","id":"ME-2","data":{"id":"ME-2","field":"salePrice","was":7,"now":8}},
+    {"tbl":"purchaseOrder","id":"PO-1","data":{"id":"PO-1","lines":[{"qty":2,"price":120.5}]}},
+    {"tbl":"_archive","id":"SO-9","data":{"row":{"total":100,"cost":60,"profit":40,"margin":40}}}]$j$);
+  assert (a->>'ok')::boolean, 'цены не записаны: ' || a;
+  assert pg_temp.row_of(public.erp_get('[{"tbl":"glassSheet","id":"GS-1"}]'), 'GS-1')->'data' #>> '{}' = '{"id":"GS-1","purchasePrice":4.25,"freightPct":3,"name":"6CLEAR"}', 'администратор не видит цену';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare g jsonb; ch jsonb; w jsonb;
+begin
+  g := public.erp_get('[{"tbl":"glassSheet","id":"GS-1"},{"tbl":"masterDataEvent","id":"ME-1"},{"tbl":"masterDataEvent","id":"ME-2"},{"tbl":"purchaseOrder","id":"PO-1"},{"tbl":"_archive","id":"SO-9"}]');
+  assert pg_temp.row_of(g, 'GS-1')->'data' #>> '{}' = '{"id":"GS-1","purchasePrice":null,"freightPct":null,"name":"6CLEAR"}', 'цена листа без Cost: ' || g::text;
+  assert pg_temp.row_of(g, 'ME-1')->'data' = '{"id":"ME-1","field":"purchasePrice","was":null,"now":null}', 'журнал цены без Cost: ' || g::text;
+  assert pg_temp.row_of(g, 'ME-2')->'data'->>'now' = '8', 'цена продажи в журнале спрятана: ' || g::text;
+  assert pg_temp.row_of(g, 'PO-1')->'data' = '{"id":"PO-1","lines":[{"qty":2,"price":null}]}', 'цена заказа поставщику у склада: ' || g::text;
+  assert pg_temp.row_of(g, 'SO-9')->'data' = '{"row":{"total":100,"cost":null,"profit":null,"margin":null}}', 'маржа архива без Cost: ' || g::text;
+  ch := public.erp_changes(0);
+  assert pg_temp.row_of(ch->'rows', 'GS-1')->'data' #>> '{}' like '%"purchasePrice":null%', 'опрос отдал цену: ' || ch::text;
+  -- Правит карточку: имя меняется, цена — нет (ни стереть, ни вписать свою).
+  w := public.erp_apply('cost-2', 'b1', 'pc2', jsonb_build_array(jsonb_build_object('tbl', 'glassSheet', 'id', 'GS-1', 'ver', (pg_temp.row_of(g, 'GS-1')->>'ver')::bigint)),
+        $j$[{"tbl":"glassSheet","id":"GS-1","data":"{\"id\":\"GS-1\",\"purchasePrice\":1,\"freightPct\":null,\"name\":\"6CLEAR-B\"}"}]$j$);
+  assert (w->>'ok')::boolean, 'правка карточки без Cost не прошла: ' || w;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert pg_temp.row_of(public.erp_get('[{"tbl":"glassSheet","id":"GS-1"}]'), 'GS-1')->'data' #>> '{}' = '{"id":"GS-1","purchasePrice":4.25,"freightPct":3,"name":"6CLEAR-B"}', 'правка без Cost стёрла или сменила цену';
+end $$;
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{sales,cost}');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare g jsonb := public.erp_get('[{"tbl":"glassSheet","id":"GS-1"},{"tbl":"_archive","id":"SO-9"}]');
+begin
+  assert pg_temp.row_of(g, 'GS-1')->'data' #>> '{}' like '%"purchasePrice":4.25,"freightPct":3%', 'с Cost & margin цены нет: ' || g::text;
+  assert pg_temp.row_of(g, 'SO-9')->'data'->'row'->>'cost' = '60', 'с Cost & margin маржи архива нет: ' || g::text;
+end $$;
+-- Накладные и цель маржи (costSetup): с Cost & margin читает и пишет.
+do $$
+declare w jsonb := public.erp_apply('cost-3', 'b1', 'pc2', '[]', '[{"tbl":"costSetup","id":"main","data":{"id":"main","lines":[{"id":"oh-1","name":"Rent","amount":7800}],"targetPct":35}}]');
+begin
+  assert (w->>'ok')::boolean, 'с Cost & margin накладные не пишутся: ' || w;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{purchasing}');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare g jsonb := public.erp_get('[{"tbl":"purchaseOrder","id":"PO-1"},{"tbl":"_archive","id":"SO-9"}]');
+begin
+  assert pg_temp.row_of(g, 'PO-1')->'data'->'lines'->0->>'price' = '120.5', 'закупщик не видит цену заказа поставщику: ' || g::text;
+  assert pg_temp.row_of(g, 'SO-9')->'data'->'row'->'cost' = 'null', 'закупщик видит маржу архива: ' || g::text;
+end $$;
+do $$
+declare w jsonb := public.erp_apply('cost-4', 'b1', 'pc2', '[]', '[{"tbl":"costSetup","id":"main","data":{"id":"main","lines":[]}}]');
+begin
+  assert public.erp_get('[{"tbl":"costSetup","id":"main"}]') = '[]', 'без Cost & margin видны накладные';
+  assert not (w->>'ok')::boolean and w->'denied' = '["costSetup"]', 'без Cost & margin накладные пишутся: ' || w;
 end $$;
 
 -- Отключённый человек больше ничего не может.
