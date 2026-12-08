@@ -103,7 +103,7 @@ function shapeMetricProductionOptions(result,interactive){
 let sLayoutEdit=null,sLayoutDrag=null;
 var SHAPE_LAYOUT_GRID=4,SHAPE_LAYOUT_STICK=6,SHAPE_LAYOUT_MAX=1200;
 function shapeLayoutMap(){if(!sDraft.drawingLayout||typeof sDraft.drawingLayout!=='object'||Array.isArray(sDraft.drawingLayout))sDraft.drawingLayout={};return sDraft.drawingLayout;}
-function shapeLayoutEntry(key){var m=shapeLayoutMap();return m[key]||(m[key]={});}
+function shapeLayoutEntry(key){var m=shapeLayoutMap();if(!m[key])shapeMbAdopt(key);return m[key]||(m[key]={});}
 function shapeLayoutPrune(key){var m=shapeLayoutMap(),r=m[key];if(r&&!r.dx&&!r.dy&&(!r.scale||r.scale===1)&&r.hide!==true&&r.show!==true&&!r.off&&!r.turn)delete m[key];}
 /* Сдвиги цепочек кнопками −/+ раньше жили только в этом браузере. При первой
    правке формы они переезжают в саму форму и дальше идут с заказом. */
@@ -1088,6 +1088,52 @@ function shapeDimMenuSvg(id,axis,cx,cy,by){
     return `<g class='shape-dim-btn${b.by!=null&&b.by===by?' on':''}' ${call}><rect x='${bx}' y='${cy-h/2}' width='${w[i]}' height='${h}' rx='4'/><text x='${bx+w[i]/2}' y='${cy+4}' text-anchor='middle'>${b.t}</text></g>`;
   }).join('')}</g>`;
 }
+/* Размеры раскладки (mb:…) — подписи чертежа (владелец, 08.12.2026: «всё двигается и размеры тоже уменьшаются, как и в
+   других видах настройки чертежа, и чтобы двигать можно было везде и всюду»). Запись — drawingLayout[id] {dx, dy, scale,
+   turn, hide}, как у подписей (shapeAnnItem): мышь ведёт размер куда угодно — число за ней, линия поперёк себя, концы
+   остаются у своих баров (выноски до прежнего места); A− / A+, ↻, Hide, Reset — меню подписи. Прежние −/+ / hide / ↻
+   (sDraft.dims) читаются, пока размер не тронули; первая правка переносит их сюда (shapeMbAdopt). Оформление листа,
+   в отпечаток ревизии не входит. */
+var SHAPE_MB_SEEN={},SHAPE_MB_MENU='';
+function shapeMbRec(id,axis,dir){
+  var m=sDraft&&sDraft.drawingLayout,r=m&&m[id];
+  if(r){SHAPE_MB_SEEN[id]=null;return r;}
+  var old=sDraft&&sDraft.dims&&sDraft.dims[id]&&sDraft.dims[id][axis],out={};
+  if(old){
+    var sh=Math.round(+old.off||0)*SHAPE_DIM_STEP*(dir||1);if(sh){if(axis==='h')out.dy=sh;else out.dx=sh;}
+    if(old.hide===true)out.hide=true;if(+old.turn)out.turn=+old.turn;
+  }
+  SHAPE_MB_SEEN[id]=old?{axis:axis,rec:out}:null;return out;
+}
+function shapeMbAdopt(key){
+  var seen=SHAPE_MB_SEEN[key];if(!seen||!sDraft)return;
+  var m=shapeLayoutMap();if(!m[key]&&Object.keys(seen.rec).length)m[key]=Object.assign({},seen.rec);
+  var d=sDraft.dims&&sDraft.dims[key];if(d){delete d[seen.axis];if(!Object.keys(d).length)delete sDraft.dims[key];}
+  SHAPE_MB_SEEN[key]=null;
+}
+/* Размер раскладки целиком: снаружи сдвиг (dx, dy) — его и меняет мышь; внутри линия возвращена поперёк себя, число
+   повёрнуто и увеличено вокруг своей середины. c.half — полуширина и полувысота числа до ↻. */
+function shapeMbDimSvg(o,rec,c){
+  var key=String(o.id),dx=+rec.dx||0,dy=+rec.dy||0,sc=+rec.scale||1,turn=+rec.turn||0,t=c.text||{svg:'',x:0,y:0},vw=o.T&&o.T.vw,vh=o.T&&o.T.vh;
+  /* Число не уходит за лист: иначе его не достать мышью (Reset — в его меню). */
+  if(vw>24)dx=Math.max(12-t.x,Math.min(vw-12-t.x,dx));if(vh>24)dy=Math.max(12-t.y,Math.min(vh-12-t.y,dy));
+  var lx=c.vertical?dx:0,ly=c.vertical?0:dy,ui=!!shapeDimUi,sel=ui&&!!sLayoutEdit&&sLayoutEdit.key===key;
+  SHAPE_LAYOUT_TEXT[key]=shapeLayoutPlain(t.svg).slice(0,40);
+  var shift=c.vertical?dx:dy,ext=Math.abs(shift)>6?c.ends.map(function(p){return c.vertical?`<line class='shape-dim-tick shape-mb-ext' x1='${p[0]}' y1='${p[1]}' x2='${p[0]+dx}' y2='${p[1]}'/>`:`<line class='shape-dim-tick shape-mb-ext' x1='${p[0]}' y1='${p[1]}' x2='${p[0]}' y2='${p[1]+dy}'/>`;}).join(''):'';
+  var tf=(turn||sc!==1)?` transform='translate(${t.x} ${t.y})${turn?' rotate('+turn+')':''}${sc!==1?' scale('+sc+')':''} translate(${-t.x} ${-t.y})'`:'';
+  var inner=`<g${lx-dx||ly-dy?` transform='translate(${lx-dx} ${ly-dy})'`:''}>${c.lines}</g>`+(ext?`<g transform='translate(${-dx} ${-dy})'>${ext}</g>`:'')+`<g class='shape-mb-num'${tf}>${t.svg}</g>`;
+  var attrs=`class='shape-mi-prod-dims shape-layout-item${sel?' active':''}${o.cls?' '+o.cls:''}' data-mb-dim='${esc(key)}' data-layout-key='${esc(key)}'`+(dx||dy?` transform='translate(${dx} ${dy})'`:'')+
+    (ui?` data-layout-ax='${t.x}' data-layout-ay='${t.y}' data-layout-dx='${dx}' data-layout-dy='${dy}' data-layout-s='1' data-layout-axis='free' ${onAct('pointerdown',shapeLayoutPointerDown,EVENT,EL)} ${onAct('click',actStop,EVENT)}`:'');
+  var out=`<g ${attrs}>${inner}</g>`;
+  if(sel){
+    /* Под числом и под линией горизонтального размера — панель не ложится ни на то, ни на другое. */
+    var hy=(turn%180?c.half[0]:c.half[1])*sc,low=c.vertical?t.y+dy+hy:Math.max(t.y+dy+hy,c.pos+dy+6),my=low+20;
+    if(vh&&my>vh-16)my=t.y+dy-hy-22;
+    /* Меню — поверх всего листа (shapeDrawnProductionBody): лесенка и подписи рисуются позже и закрывали бы кнопки. */
+    SHAPE_MB_MENU=shapeLayoutMenuSvg(key,t.x+dx,my,o.T&&o.T.vw,{});
+  }
+  return out;
+}
 /* o = {id, axis, a:[x,y], b:[x,y], pos, dir, text, side, selected}
    axis 'h' — линия горизонтальна на y=pos, 'v' и 'e' — вертикальна на x=pos.
    dir — в какую сторону «дальше от детали».
@@ -1106,8 +1152,8 @@ function shapeDimChainSvg(o){
      направление выводилось из ключа, зажим на нижней кромке получал
      вертикальную линию с повёрнутым текстом и координатой Y, поставленной
      вместо X. */
-  var vertical=o.vertical!=null?!!o.vertical:o.axis!=='h',hidden=shapeDimHidden(sDraft,o.id,o.axis);
-  var pos=o.pos+o.dir*shapeDimChainShift(o);
+  var vertical=o.vertical!=null?!!o.vertical:o.axis!=='h',free=!!o.free,lrec=free?shapeMbRec(o.id,o.axis,o.dir):null,hidden=free?lrec.hide===true:shapeDimHidden(sDraft,o.id,o.axis);
+  var pos=o.pos+(free?0:o.dir*shapeDimChainShift(o));
   var active=shapeDimUi&&shapeDimIsActive(o.id,o.axis);
   var pick=`${onActStop('click',shapeSelectDim,String(o.id??''),String(o.axis??''))}`;
   var turn=o.turn,rad=turn?turn.ang*Math.PI/180:0,at=function(x,y){return turn?[turn.x+x*Math.cos(rad)-y*Math.sin(rad),turn.y+x*Math.sin(rad)+y*Math.cos(rad)]:[x,y];};
@@ -1116,6 +1162,7 @@ function shapeDimChainSvg(o){
        остаётся чистым, ради чего размер и убирали. На печати следа нет вообще. */
     if(!o.selected||!shapeDimUi)return '';
     var ghost=at(vertical?pos:(o.a[0]+o.b[0])/2,vertical?(o.a[1]+o.b[1])/2:pos),gx=ghost[0],gy=ghost[1];
+    if(free){var gw=o.T&&o.T.vw,gh=o.T&&o.T.vh;gx+=+lrec.dx||0;gy+=+lrec.dy||0;if(gw>24)gx=Math.max(12,Math.min(gw-12,gx));if(gh>24)gy=Math.max(12,Math.min(gh-12,gy));return `<g class='shape-dim-ghost shape-layout-ghost${o.cls?' '+o.cls:''}' data-mb-dim='${esc(o.id)}' data-layout-key='${esc(o.id)}' ${onActStop('click',shapeLayoutShow,String(o.id??''))}><circle cx='${gx}' cy='${gy}' r='7'/><text x='${gx}' y='${gy+3.5}' text-anchor='middle'>+</text></g>`;}
     return `<g class='shape-dim-ghost${o.cls?' '+o.cls:''}' ${pick}><circle cx='${gx}' cy='${gy}' r='7'/><text x='${gx}' y='${gy+3.5}' text-anchor='middle'>+</text></g>`+
       (active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(gx,o.T,o.by),gy+(vertical?0:22),o.by):'');
   }
@@ -1135,28 +1182,36 @@ function shapeDimChainSvg(o){
   /* 6 и 9 на повороте стоят прямо (shapeUpright): поворот числа на листе — свой и группы turn; кегль листа 18. */
   var F18=+o.fs||18,tilt=(o.turn?+o.turn.ang||0:0)-90;
   /* ↻ чертёжника (dims.<id>.<axis>.turn): число поворачивается вокруг своей середины на листе. */
-  var dturn=+((sDraft&&sDraft.dims&&sDraft.dims[o.id]&&sDraft.dims[o.id][o.axis])||{}).turn||0,tw=text.length*F18*.6,
-      spin=function(svg,cx,cy){return dturn?`<g transform='rotate(${dturn} ${cx} ${cy})'>${svg}</g>`:svg;};
+  /* Размер раскладки (free) поворачивает ↻ подписи чертежа — свой turn в drawingLayout (shapeMbDimSvg). */
+  var dturn=free?0:+((sDraft&&sDraft.dims&&sDraft.dims[o.id]&&sDraft.dims[o.id][o.axis])||{}).turn||0,tw=text.length*F18*.6,tc=null,
+      spin=function(svg,cx,cy){tc={svg:svg,x:cx,y:cy};return dturn?`<g transform='rotate(${dturn} ${cx} ${cy})'>${svg}</g>`:svg;};
   var TICK=5,trimA=+o.trimA||0,trimB=+o.trimB||0;
   if(!vertical){
     var mid=(o.mid!=null?o.mid:(o.a[0]+o.b[0])/2)+spot.d,lift=+o.lift||0,sx=o.b[0]>=o.a[0]?1:-1,ax=o.a[0],bx=o.b[0],ty=pos+(side>0?Math.max(19,lift+15):-Math.max(11,lift+3));
     if(Math.abs(bx-ax)>trimA+trimB+6){ax+=sx*trimA;bx-=sx*trimB;}
-    body=`<line x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
+    var hLines=`<line x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
       <line class='shape-dim-tick' x1='${ax}' y1='${pos-TICK}' x2='${ax}' y2='${pos+TICK}'/>
       <line class='shape-dim-tick' x1='${bx}' y1='${pos-TICK}' x2='${bx}' y2='${pos+TICK}'/>
       <line class='shape-dim-hit' x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}'/>
-      ${o.upright?spin(`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+tw/2,pos-12-F18*.35)}'>${text}</text>`,mid+6-F18*.35,pos-12-tw/2):spin(`<text x='${mid}' y='${ty}' text-anchor='middle'${fs}>${text}</text>`,mid,ty-F18*.35)}`;
+      `;
+    body=`${hLines}${o.upright?spin(`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+tw/2,pos-12-F18*.35)}'>${text}</text>`,mid+6-F18*.35,pos-12-tw/2):spin(`<text x='${mid}' y='${ty}' text-anchor='middle'${fs}>${text}</text>`,mid,ty-F18*.35)}`;
     menuX=mid;menuY=pos+(o.side>0?38:-34);
+    if(free)return shapeMbDimSvg(o,lrec,{lines:hLines,ends:[[ax,pos],[bx,pos]],vertical:false,pos:pos,text:tc,half:o.upright?[F18*.5,tw/2]:[tw/2,F18*.5]});
   }else{
     var midY=(o.mid!=null?o.mid:(o.a[1]+o.b[1])/2)+spot.d,tx=pos+(side>0?19:-19),sy=o.b[1]>=o.a[1]?1:-1,ay=o.a[1],by=o.b[1];
     if(Math.abs(by-ay)>trimA+trimB+6){ay+=sy*trimA;by-=sy*trimB;}
-    body=`<line x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
+    var vLines=`<line x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${ay}' x2='${pos+TICK}' y2='${ay}'/>
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${by}' x2='${pos+TICK}' y2='${by}'/>
       <line class='shape-dim-hit' x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}'/>
-      ${spot.flat?spin(`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`,pos+(side>0?8+tw/2:-8-tw/2),midY+6-F18*.35):spin(`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})${shapeUpright(text,tilt,tx,midY-F18*.35)}'>${text}</text>`,tx-F18*.35,midY)}`;
+      `;
+    body=`${vLines}${spot.flat?spin(`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`,pos+(side>0?8+tw/2:-8-tw/2),midY+6-F18*.35):spin(`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})${shapeUpright(text,tilt,tx,midY-F18*.35)}'>${text}</text>`,tx-F18*.35,midY)}`;
     /* Панель — под числом и от стекла наружу, а не на числе: после ↻ видно, как оно повернулось. */
     menuX=(spot.flat?pos+(side>0?8+tw/2:-8-tw/2):tx)+(side>0?46:-46);menuY=midY+(spot.flat?6:tw/2)+24;
+    if(free){
+      var wit=o.witness?[o.a,o.b].map(function(p){return `<line class='shape-dim-tick' x1='${p[0]+o.dir*6}' y1='${p[1]}' x2='${pos}' y2='${p[1]}'/>`;}).join(''):'';
+      return shapeMbDimSvg(o,lrec,{lines:wit+vLines,ends:[[pos,ay],[pos,by]],vertical:true,pos:pos,text:tc,half:spot.flat?[tw/2,F18*.5]:[F18*.5,tw/2]});
+    }
   }
   /* Панель с выбором шире обычной: у прямого размера она встаёт мимо числа. */
   if(o.by&&vertical){menuX=pos;menuY=Math.max(o.a[1],o.b[1])+26;}
@@ -1792,14 +1847,14 @@ function shapeMuntinSightlineSvg(T,g,half){
     var yy=at.y(y),a=end(x1,y,left,right,0),c=end(x2,y,left,right,0),text=dimIn(value);
     if(Math.abs(c-a)<6)return '';
     return shapeDimChainSvg({id:SHAPE_MUNTIN_DIM+id,axis:'h',vertical:false,cls:cls,selected:true,T:T,
-      a:[a,yy],b:[c,yy],pos:yy,dir:-1,side:-1,text:text,mid:q&&q.m,upright:!!(q&&q.tight),cell:true});
+      a:[a,yy],b:[c,yy],pos:yy,dir:-1,side:-1,text:text,mid:q&&q.m,upright:!!(q&&q.tight),cell:true,free:true});
   };
   var dimV=function(id,y1,y2,x,value,cls,q){
     if(!(value>1/64))return '';
     var xx=at.x(x),a=end(x,y1,bottom,top,1),c=end(x,y2,bottom,top,1),text=dimIn(value);
     if(Math.abs(c-a)<6)return '';
     return shapeDimChainSvg({id:SHAPE_MUNTIN_DIM+id,axis:'v',vertical:true,cls:cls,selected:true,T:T,
-      a:[xx,a],b:[xx,c],pos:xx,dir:-1,side:-1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),cell:true});
+      a:[xx,a],b:[xx,c],pos:xx,dir:-1,side:-1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),cell:true,free:true});
   };
   var v=(g.v||[]).slice().sort(function(a,c){return a-c;});
   var h=(g.h||[]).slice().sort(function(a,c){return a-c;});
@@ -1813,7 +1868,7 @@ function shapeMuntinSightlineSvg(T,g,half){
       var a=end(right,y1,bottom,top,1),c=end(right,y2,bottom,top,1),text=dimIn(value);
       if(Math.abs(c-a)<6)return '';
       return shapeDimChainSvg({id:SHAPE_MUNTIN_DIM+id,axis:'v',vertical:true,cls:cls,selected:true,T:T,
-        a:[edge,a],b:[edge,c],pos:oX,dir:1,side:1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),witness:true,cell:true});
+        a:[edge,a],b:[edge,c],pos:oX,dir:1,side:1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),witness:true,cell:true,free:true});
     };
   }
   /* Зазор подписан отдельно — по нему видно, откуда идёт отсчёт; число — за кромкой. */
@@ -1845,7 +1900,7 @@ function shapeMuntinRunDimsSvg(T,g,half,ctx){
     if(!(value>1/64))return;
     var y=glassTop-i*pv;
     out+=shapeDimChainSvg({id:ctx.dimId+'rv'+(i+1),axis:'h',vertical:false,cls:'run',selected:true,T:T,
-      a:[shapeAt(T,[ctx.left,ctx.top])[0],y],b:[ctx.at.x(x-half),y],pos:y,dir:-1,side:-1,text:dimIn(value)});
+      a:[shapeAt(T,[ctx.left,ctx.top])[0],y],b:[ctx.at.x(x-half),y],pos:y,dir:-1,side:-1,text:dimIn(value),free:true});
   });
   h.forEach(function(y,i){
     if(i===0||!(ph>0))return;
@@ -1853,14 +1908,14 @@ function shapeMuntinRunDimsSvg(T,g,half,ctx){
     if(!(value>1/64))return;
     var x=glassRight+(i+shift)*ph;
     out+=shapeDimChainSvg({id:ctx.dimId+'rh'+(i+1),axis:'v',vertical:true,cls:'run',selected:true,T:T,
-      a:[x,shapeAt(T,[ctx.right,ctx.bottom])[1]],b:[x,ctx.at.y(y-half)],pos:x,dir:1,side:1,text:dimIn(value)});
+      a:[x,shapeAt(T,[ctx.right,ctx.bottom])[1]],b:[x,ctx.at.y(y-half)],pos:x,dir:1,side:1,text:dimIn(value),free:true});
   });
   return out;
 }
 /* Баров стало меньше — оформление исчезнувших размеров осталось бы мусором в
    форме и вернулось бы, когда бар снова добавят. */
 function shapeMuntinPruneDims(){
-  var all=sDraft&&sDraft.dims;if(!all)return;
+  if(!sDraft)return;var all=sDraft.dims||{};
   var m=sDraft.muntin,live={};
   if(m&&m.enabled){
     var got=shapeMuntinGeoForDraft(),geo=got&&got.geo;
@@ -1874,13 +1929,16 @@ function shapeMuntinPruneDims(){
   Object.keys(all).forEach(function(id){
     if(String(id).indexOf(SHAPE_MUNTIN_DIM)===0&&!live[id])delete all[id];
   });
+  var lay=sDraft.drawingLayout;
+  if(lay&&typeof lay==='object')Object.keys(lay).forEach(function(id){if(String(id).indexOf(SHAPE_MUNTIN_DIM)===0&&!live[id])delete lay[id];});
 }
 function shapeDrawnProductionBody(svg,T,interactive){
   /* Стрелку размера объявляем один раз: метки объявляют её сами, а если меток
      нет — её объявляет блок выреза, иначе линии остались бы без наконечников. */
   var marks=shapeManufacturingMarkersSvg(null,T),cuts=shapeCutoutDimsSvg(T),annotations=shapeAnnotationDimsSvg(T),dims=cuts+annotations;
   /* Бары — в камере юнита: на листе одного стекла их нет. */
-  var extra=(T.lite&&!T.unit?'':shapeMuntinBarsSvg(T))+marks+(dims?(marks?'':shapeDimArrowDefs())+dims:'');
+  SHAPE_MB_MENU='';
+  var extra=(T.lite&&!T.unit?'':shapeMuntinBarsSvg(T))+marks+(dims?(marks?'':shapeDimArrowDefs())+dims:'')+SHAPE_MB_MENU;SHAPE_MB_MENU='';
   if(extra)svg=svg.replace('</svg>',extra+'</svg>');
   if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace?' placing':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
   return svg;
