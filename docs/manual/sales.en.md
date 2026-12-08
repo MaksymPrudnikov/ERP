@@ -59,7 +59,9 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
 - Visible **only with the Cost & margin box** (Users) and to the administrator. Without it there is no pill and no column.
 - Next to the order or quote status — a small pill **Margin 35%**. Click — a small window: **Glass** (ft² of sheets used for
   the order's ft² of glass), **Recut**, **Laminate film**, **Materials** (spacer, sealant, gas), **Cost**,
-  **Sales · before HST**, **Margin**.
+  **Sales · before HST**, **Margin**. With overheads set (Data → Setup): **Cost of goods**, **Sales**, **Gross margin ·
+  goods only**, **Overheads** (the order's ft² × rate), **Net margin** and **Target 35% · −7.0 pts**. Amber — below the
+  target.
   × closes it. Green — a margin, red — a loss, yellow with “?” — something has no purchase price (the window says what).
   **≈** — an estimate: the order is not cut yet.
 - Order lines: columns **Cost** and **Margin** are turned on in **Columns** (hidden by default). “incl. Recut” — Recut glass
@@ -82,7 +84,9 @@ How it is counted:
 - **Laminate film** — the purchase price per ft² of one 0.38 mm layer (as the sale price) × the unit area × the film
   layers of the makeup. Bought by the roll — set the ft² in a roll as “per pack”; another unit shows “Price unit”.
 - **Sales** — the order amount before HST, without the skid deposit; per line — Line Total in the same share.
-- Not counted yet: a broken sheet (it is in Reports → Plan vs actual), overheads (rent, utilities, salaries).
+- **Overheads** — Data → Setup: per month, the days of orders and the target; rate per ft² of the orders of those days.
+  Cost, Margin $ and Margin % in Sales, lines and the archive are after overheads.
+- Not counted yet: a broken sheet (it is in Reports → Plan vs actual).
   A price not in CAD is not counted (the ERP has no exchange rate) — Partial.
 - Example (test base, sample material prices): order 76006 — glass 1,920.89 (713 ft² of sheets for 565 ft²), Recut 294.67, materials 552.96 → Cost 2,768.51;
   Sales 4,280.24 → Margin 1,511.73 · 35.3%.

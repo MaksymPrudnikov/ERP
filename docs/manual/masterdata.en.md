@@ -170,6 +170,12 @@ right; the top line reads “group · customers · prices”.
 
 ## Setup
 
+- **Overheads & target margin** (only with the **Cost & margin** box): lines **per month** (Rent, Utilities, Salaries,
+  Other — **+ Line**, × removes), the days **Orders from … to** and **Target margin %**. Overheads per ft² = overheads for
+  these days / ft² of the orders created in them (Area ft² of Sales, archived orders too; quotes and cancelled — no). Each
+  order carries its ft² × this rate; the margin in the pill, Sales columns and the archive is after overheads. The days
+  stay until you change them. No days or no overheads — goods only. The server opens this card only to Cost & margin.
+
 - **Setup** — **Order charges** (defaults for new orders): ES, HST, Card fee, Delivery, Skid deposit and your own
   charges (**+ Charge**: name, **%** or **Fixed**, On, code; × removes). Charged top to bottom: ES → HST → your % → Card
   fee, amounts at the end; a % charge goes only on what is above it. A charge's **Charge code** says what is charged on
