@@ -82,8 +82,8 @@ How it is counted:
 - **Laminate film** — the purchase price per ft² of one 0.38 mm layer (as the sale price) × the unit area × the film
   layers of the makeup. Bought by the roll — set the ft² in a roll as “per pack”; another unit shows “Price unit”.
 - **Sales** — the order amount before HST, without the skid deposit; per line — Line Total in the same share.
-- **Overheads** — Data → Setup, per month; they are not split over orders. Sales, the Created filter: under the totals
-  of Margin $ and Margin % — **after overheads** for those days (per month × days up to today / 30.44).
+- **Overheads** — Data → Setup, per month; they are not split over orders. Sales, the Created filter: hover the totals of
+  Margin $ and Margin % — **After overheads** for those days (per month × days up to today / 30.44).
 - Not counted yet: a broken sheet (it is in Reports → Plan vs actual).
   A price not in CAD is not counted (the ERP has no exchange rate) — Partial.
 - Example (test base, sample material prices): order 76006 — glass 1,920.89 (713 ft² of sheets for 565 ft²), Recut 294.67, materials 552.96 → Cost 2,768.51;

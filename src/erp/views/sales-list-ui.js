@@ -623,12 +623,13 @@ function salesListCalcCell(c,rows){
  /* Margin %: маржа всех строк — Margin $ на выручку (Cost + Margin $), а
     не сумма процентов; так же считает и строка архива. */
  /* Под итогом — после накладных за дни фильтра Created (Data → Setup,
-    владелец 08.12.2026: «система сама посчитает средний процент и сумму маржи»). */
+    владелец 08.12.2026: «система сама посчитает средний процент и сумму маржи»).
+    Не строкой под числом — подсказкой при наведении на итог (владелец). */
  const net=(c.k==='margin'||c.k==='profit')&&kind==='sum'&&typeof costListNet==='function'?costListNet(rows):null;
- const netLine=v=>net?`<span class="sl-net" data-sum-net="${c.k}" title="${esc('Overheads '+salesListShortDay(net.from)+' – '+salesListShortDay(net.to)+': '+costMoneyText(net.over))}"><small>after overheads</small> <b>${v}</b></span>`:'';
+ const netTip=(td,v)=>net?td.replace('<td class="sl-calc',`<td data-sum-net="${c.k}" title="${esc('After overheads: '+v+' · overheads '+salesListShortDay(net.from)+' – '+salesListShortDay(net.to)+': '+costMoneyText(net.over))}" class="sl-calc`):td;
  if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
-  const rev=cost+profit;return `<td class="sl-calc n"><small>Total</small><span data-sum="margin">${rev>0?esc(costPctText(profit/rev*100)):'<span class="mut">—</span>'}</span>${netLine(esc(costPctText(net&&net.pct)))}</td>`;}
- if(c.k==='profit'&&kind==='sum')return cell(finFmt(finMoney(total))).replace(/<\/td>$/,netLine(finFmt(finMoney(net?net.net:0)))+'</td>');
+  const rev=cost+profit;return netTip(`<td class="sl-calc n"><small>Total</small><span data-sum="margin">${rev>0?esc(costPctText(profit/rev*100)):'<span class="mut">—</span>'}</span></td>`,net&&costPctText(net.pct));}
+ if(c.k==='profit'&&kind==='sum')return netTip(cell(finFmt(finMoney(total))),net&&finFmt(finMoney(net.net)));
  if(kind!=='sum'&&!vals.length)return cell('<span class="mut">—</span>');
  const x=kind==='sum'?total:kind==='avg'?total/vals.length:kind==='min'?Math.min(...nums):Math.max(...nums);
  const digits=Math.max(c.digits||0,kind==='avg'?1:0);

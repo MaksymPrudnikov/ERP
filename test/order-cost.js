@@ -80,7 +80,7 @@ module.exports=async function({page,eq}){
   return {sqft:Math.abs(a.film-0.8*ft2*2*3)<1e-6,ft2:Math.abs(a.filmFt2-ft2*6)<1e-9,inCost:Math.abs(a.cost-(a.glass+a.bought+a.est+a.recut+a.film+a.materials))<1e-9,roll:Math.abs(b.film-a.film)<1e-6,unit:x.film===0&&x.miss.includes('Price unit · EVA Clear'),pop:/Laminate film/.test(pop)};
  }),{sqft:true,ft2:true,inCost:true,roll:true,unit:true,pop:true});
 
- eq('накладные на заказ не делятся: маржа заказа — покупка → продажа, цель — к ней; Sales: под Margin $ и Margin % — после накладных за дни Created',await t.p.evaluate(()=>{
+ eq('накладные на заказ не делятся: маржа заказа — покупка → продажа, цель — к ней; Sales: подсказка на итогах Margin $ и Margin % — после накладных за дни Created',await t.p.evaluate(()=>{
   const {id}=ocCut(),o=salesRecord(id),r0=orderCost(o);
   DB.costSetup=[{id:'main',lines:[{id:'a',name:'Rent',amount:1043.75},{id:'b',name:'Salaries',amount:2000}],targetPct:99}];
   const r1=orderCost(o);tab='sales';salesOrderEdit(id);salesCostToggle(String(id));render();
@@ -90,10 +90,10 @@ module.exports=async function({page,eq}){
   const keep=window.salesListDateParts;window.salesListDateParts=()=>({simple:true,from:'2026-11-01',to:'2026-11-30'});
   const t=document.createElement('table');t.innerHTML='<tr>'+salesListCalcCell(salesListColumn('profit'),rows)+salesListCalcCell(salesListColumn('margin'),rows)+'</tr>';
   window.salesListDateParts=keep;DB.costSetup=[];const none=costListNet(rows);
-  const txt=k=>(t.querySelector('[data-sum-net="'+k+'"]')||{}).textContent;
+  const txt=k=>{const td=t.querySelector('td[data-sum-net="'+k+'"]');return td?td.getAttribute('title').split(' · ')[0]+(td.querySelector('.sl-net')?' under':''):null;};
   return {same:r1.cost===r0.cost&&r1.margin===r0.margin,warn:/\bwarn\b/.test(tone),pop:/Margin.*Target 99%/.test(pop)&&!/Overheads/.test(pop),nov:Math.abs(nov.over-3000)<1e-9&&nov.days===30,capped:capped.days,
    gross:t.querySelector('[data-sum="margin"]').textContent,profit:txt('profit'),margin:txt('margin'),none};
- }),{same:true,warn:true,pop:true,nov:true,capped:1,gross:'45.5%',profit:'after overheads $2,000.00',margin:'after overheads 18.2%',none:null});
+ }),{same:true,warn:true,pop:true,nov:true,capped:1,gross:'45.5%',profit:'After overheads: $2,000.00',margin:'After overheads: 18.2%',none:null});
 
  eq('Data → Setup: карточка накладных только с Cost & margin; + Line, сумма в месяц, цель; ни дат, ни ft²',await t.p.evaluate(()=>{
   DB.costSetup=[];tab='masterdata';mdSetTab('setup');render();const shown=!!document.querySelector('[data-cost-setup]');
