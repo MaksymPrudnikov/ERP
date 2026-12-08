@@ -693,7 +693,7 @@ function shapeEdgeSides(def){
   /* Раскладка ставит «лесенку» накопительных размеров над стеклом (ряд на
      каждый вертикальный бар со второго) и справа (горизонтальные), шаг до
      SHAPE_MUNTIN_ROW и подпись над линией. Размер стороны — снаружи лесенки. */
-  if(m&&m.enabled){mun.T=Math.max(0,(+m.verticalBars||0)-1);mun.R=Math.max(0,(+m.horizontalBars||0)-1);}
+  if(m&&m.enabled){mun.T=Math.max(0,(+m.verticalBars||0)-1);mun.R=Math.max(0,(+m.horizontalBars||0)-1)+((+m.horizontalBars||0)>0&&(typeof window==='undefined'||window.MUNTIN_PROTO!=='inside')?1:0);}
   return {mfg:mfg,mun:mun,base:function(key){var base=32;if(mfg[key])base=Math.max(base,74+(mfg[key]-1)*SHAPE_MARK_ROW);if(mun[key])base=Math.max(base,mun[key]*SHAPE_MUNTIN_ROW+31);return base;}};
 }
 function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext){

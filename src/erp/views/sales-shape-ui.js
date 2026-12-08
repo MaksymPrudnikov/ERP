@@ -1727,7 +1727,8 @@ const SHAPE_MUNTIN_DIM='mb:';
    ширины; если там число встаёт на бар, на кромку или на линию другого размера —
    другое место той же ячейки или другая ячейка (у Prairie — средняя). Число
    остаётся в своей ячейке; шире её — повёрнуто. h / v — места чисел по ячейкам. */
-function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h){
+var SHAPE_MUNTIN_COL_OUT=(typeof window!=='undefined'&&window.MUNTIN_PROTO)||'always';
+function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX){
   var cells=function(list,lo,hi){var out=[],from=lo;list.forEach(function(p){out.push([from,p-half]);from=p+half;});out.push([from,hi]);return out;},
       V=v.length?cells(v,left,right):[],H=h.length?cells(h,bottom,top):[],bars=shapeMuntinBoxes(T),glass=(T.px||T.P.map(function(p){return shapeAt(T,p);})).filter(function(p,i,all){return all.length<60||!(i%Math.ceil(all.length/60));}),
       back=function(px,f,a,b){var p=f(a),q=f(b);return a+(b-a)*(px-p)/((q-p)||1);},
@@ -1747,19 +1748,25 @@ function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h){
         return best;
       },
       plan=function(x,y){
-        var yv=back(y,at.y,bottom,top),xv=back(x,at.x,left,right),nh=V.length-1,nv=H.length-1,
+        var out=outX!=null&&x===outX;
+        var yv=back(y,at.y,bottom,top),xv=out?right:back(x,at.x,left,right),nh=V.length-1,nv=H.length-1,
             boxH=function(w){return function(m,t){return t?{x:m-8,y:y-12-w,w:16,h:w+14}:{x:m-w/2,y:y-28,w:w,h:30};};},
             boxV=function(w){var f=function(m,t){return t?{x:x-8-w,y:m-8,w:w+10,h:15}:{x:x-36,y:m-w/2,w:38,h:w};};f.h=true;return f;},
             row=V.map(function(c,i){return spot(i?at.x(c[0]):shapeAt(T,[left,yv])[0],i<nh?at.x(c[1]):shapeAt(T,[right,yv])[0],width(c),boxH(width(c)),H.length?x:null);}),
-            col=H.map(function(c,i){return spot(i?at.y(c[0]):shapeAt(T,[xv,bottom])[1],i<nv?at.y(c[1]):shapeAt(T,[xv,top])[1],width(c),boxV(width(c)),V.length?y:null);}),cost=0;
+            col=H.map(function(c,i){
+              var lo=i?at.y(c[0]):shapeAt(T,[xv,bottom])[1],hi=i<nv?at.y(c[1]):shapeAt(T,[xv,top])[1];
+              /* Снаружи стекла число столбца ничему не мешает: по середине своей клетки. */
+              if(out)return {cost:0,m:(lo+hi)/2,tight:width(c)+6>Math.abs(hi-lo),b:{x:x,y:Math.min(lo,hi),w:24,h:Math.abs(hi-lo)},out:true};
+              return spot(lo,hi,width(c),boxV(width(c)),V.length?y:null);}),cost=out?(SHAPE_MUNTIN_COL_OUT==='always'?0:1.5):0;
         row.concat(col).forEach(function(q){cost+=q.cost;});
         row.forEach(function(q){col.forEach(function(z){if(shapeSlopeBoxHit(q.b,z.b,2))cost+=2;});});
-        if(H.length&&[.03,.97].some(function(k){return !fabPointInPoly([x,at.y(bottom+(top-bottom)*k)],glass);}))cost+=2;
-        bars.forEach(function(b){if(b.h>b.w&&H.length&&on(b,x,null,4)||b.w>b.h&&V.length&&on(b,null,y,4))cost+=3;});
-        return {cost:cost,x:xv,y:yv,h:row,v:col};
+        if(!out&&H.length&&[.03,.97].some(function(k){return !fabPointInPoly([x,at.y(bottom+(top-bottom)*k)],glass);}))cost+=2;
+        bars.forEach(function(b){if(!out&&b.h>b.w&&H.length&&on(b,x,null,4)||b.w>b.h&&V.length&&on(b,null,y,4))cost+=3;});
+        return {cost:cost,x:xv,y:yv,h:row,v:col,outX:out?x:null};
       },best=null,
       xs=[at.x(left+(right-left)*.86)],ys=[at.y(bottom+(top-bottom)*.94)];
   if(H.length)(V.length?V:[[left,right]]).slice().reverse().forEach(function(c){xs.push(at.x(c[1])-7,at.x(c[0])+40);});
+  if(outX!=null){if(SHAPE_MUNTIN_COL_OUT==='always')xs=[outX];else xs.push(outX);}
   if(V.length)(H.length?H:[[bottom,top]]).slice().reverse().forEach(function(c){ys.push(at.y(c[1])+36,at.y(c[0])-10);});
   /* Обычное место свободно — дальше не ищем. */
   ys.forEach(function(y,j){xs.forEach(function(x,i){if(best&&best.cost<1)return;var q=plan(x,y);q.cost+=(i+j)*.05;if(!best||q.cost<best.cost)best=q;});});
@@ -1796,7 +1803,19 @@ function shapeMuntinSightlineSvg(T,g,half){
   };
   var v=(g.v||[]).slice().sort(function(a,c){return a-c;});
   var h=(g.h||[]).slice().sort(function(a,c){return a-c;});
-  var place=shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h),rowY=place.y,colX=place.x;
+  var box=shapeBoxPx(T),outX=h.length&&SHAPE_MUNTIN_COL_OUT!=='inside'?box.right+SHAPE_MUNTIN_ROW:null;
+  var place=shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX),rowY=place.y,colX=place.x;
+  /* Столбец снаружи справа: линия за кромкой, выносные от кромки, число наружу. */
+  if(place.outX!=null){
+    var oX=place.outX,edge=box.right;
+    dimV=function(id,y1,y2,x,value,cls,q){
+      if(!(value>1/64))return '';
+      var a=end(right,y1,bottom,top,1),c=end(right,y2,bottom,top,1),text=dimIn(value);
+      if(Math.abs(c-a)<6)return '';
+      return shapeDimChainSvg({id:SHAPE_MUNTIN_DIM+id,axis:'v',vertical:true,cls:cls,selected:true,T:T,
+        a:[edge,a],b:[edge,c],pos:oX,dir:1,side:1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),witness:true,cell:true});
+    };
+  }
   /* Зазор подписан отдельно — по нему видно, откуда идёт отсчёт; число — за кромкой. */
   out+=dimH('gx',b.minX,left,rowY,ix,'gap',{m:shapeAt(T,[b.minX,rowY])[0]-11,tight:true});
   out+=dimV('gy',b.minY,bottom,colX,iy,'gap',{m:shapeAt(T,[colX,b.minY])[1]+11,tight:true});
@@ -1806,7 +1825,7 @@ function shapeMuntinSightlineSvg(T,g,half){
   prev=bottom;n=0;
   h.forEach(function(y){out+=dimV('ch'+(++n),prev,y-half,colX,y-half-prev,'clear',place.v[n-1]);prev=y+half;});
   if(h.length)out+=dimV('ch'+(++n),prev,top,colX,top-prev,'clear',place.v[n-1]);
-  return out+shapeMuntinRunDimsSvg(T,g,half,{left:left,right:right,bottom:bottom,top:top,v:v,h:h,at:at,dimId:SHAPE_MUNTIN_DIM});
+  return out+shapeMuntinRunDimsSvg(T,g,half,{left:left,right:right,bottom:bottom,top:top,v:v,h:h,at:at,dimId:SHAPE_MUNTIN_DIM,colOut:place.outX!=null});
 }
 /* Накопительные размеры от зазора: до второго бара, до третьего и так далее.
    Первый повторил бы первый размер в свету, поэтому пропускается. Считается до
@@ -1819,7 +1838,7 @@ function shapeMuntinRunDimsSvg(T,g,half,ctx){
   var out='',v=ctx.v,h=ctx.h;
   var box=shapeBoxPx(T),glassTop=box.top,glassRight=box.right;
   var pitch=function(room,count){return count>0?Math.max(11,Math.min(SHAPE_MUNTIN_ROW,(room-34)/count)):0;};
-  var pv=pitch(glassTop,Math.max(0,v.length-1)),ph=pitch(Math.max(0,T.vw-glassRight),Math.max(0,h.length-1));
+  var shift=ctx.colOut?1:0,pv=pitch(glassTop,Math.max(0,v.length-1)),ph=pitch(Math.max(0,T.vw-glassRight),Math.max(0,h.length-1+shift));
   v.forEach(function(x,i){
     if(i===0||!(pv>0))return;
     var value=(x-half)-ctx.left;
@@ -1832,7 +1851,7 @@ function shapeMuntinRunDimsSvg(T,g,half,ctx){
     if(i===0||!(ph>0))return;
     var value=(y-half)-ctx.bottom;
     if(!(value>1/64))return;
-    var x=glassRight+i*ph;
+    var x=glassRight+(i+shift)*ph;
     out+=shapeDimChainSvg({id:ctx.dimId+'rh'+(i+1),axis:'v',vertical:true,cls:'run',selected:true,T:T,
       a:[x,shapeAt(T,[ctx.right,ctx.bottom])[1]],b:[x,ctx.at.y(y-half)],pos:x,dir:1,side:1,text:dimIn(value)});
   });
