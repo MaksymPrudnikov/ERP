@@ -95,6 +95,7 @@
 .cost-setup-target{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .cost-setup-side p{margin:0;font-size:12px}
 .md-setup-row b[data-cost-total]{margin-left:auto}
+.sl-net{display:block;color:var(--text-3);font-size:10px;font-weight:500;white-space:nowrap}
 @media (max-width:900px){.cost-setup{grid-template-columns:1fr}}
 /* Окно календаря Due date (views/sales-due-cal): розовые дни заняты загрузкой цеха,
    зелёные доступны, день load обведён, срок на занятом дне — красный. */

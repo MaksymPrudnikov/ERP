@@ -80,25 +80,29 @@ module.exports=async function({page,eq}){
   return {sqft:Math.abs(a.film-0.8*ft2*2*3)<1e-6,ft2:Math.abs(a.filmFt2-ft2*6)<1e-9,inCost:Math.abs(a.cost-(a.glass+a.bought+a.est+a.recut+a.film+a.materials))<1e-9,roll:Math.abs(b.film-a.film)<1e-6,unit:x.film===0&&x.miss.includes('Price unit · EVA Clear'),pop:/Laminate film/.test(pop)};
  }),{sqft:true,ft2:true,inCost:true,roll:true,unit:true,pop:true});
 
- eq('накладные (вариант A): ставка = накладные в месяц / ft² в месяц (вводит владелец, постоянная); заказ — свои ft² × ставка; цель — к марже после накладных',await t.p.evaluate(()=>{
-  const {id}=ocCut(),o=salesRecord(id),dec=costRateMonths('2026-12-08T12:00:00');
-  DB.costSetup=[{id:'main',lines:[{id:'a',name:'Rent',amount:3000},{id:'b',name:'Salaries',amount:9000}],monthFt2:400000,targetPct:99}];
-  const r=orderCost(o),rate=12000/400000;
-  tab='sales';salesOrderEdit(id);salesCostToggle(String(id));render();const pop=(document.querySelector('[data-cost-pop]')||{}).textContent||'',tone=document.querySelector('[data-cost-pill]').className;
-  salesCostToggle(String(id));salesDraftDrop();
-  DB.costSetup[0].targetPct=1;const low=costTone(orderCost(o));DB.costSetup[0].monthFt2=null;const none=orderCost(o);DB.costSetup=[];
-  return {months:[dec.from,dec.to,dec.label],rate:Math.abs(r.rate-rate)<1e-12,over:Math.abs(r.over-r.unitFt2*rate)<1e-9,cost:Math.abs(r.cost-r.goods-r.over)<1e-9,net:Math.abs(r.margin-(r.revenue-r.cost))<1e-9,gross:Math.abs(r.grossMargin-(r.revenue-r.goods))<1e-9,
-   pop:/Cost of goods.*Gross margin.*Overheads.*Net margin.*Target 99%/.test(pop),warn:/\bwarn\b/.test(tone),low,none:none.rate===null&&none.over===0&&Math.abs(none.cost-none.goods)<1e-9};
- }),{months:['2026-09-01','2026-11-30','Sep – Nov 2026'],rate:true,over:true,cost:true,net:true,gross:true,pop:true,warn:true,low:'ok',none:true});
+ eq('накладные на заказ не делятся: маржа заказа — покупка → продажа, цель — к ней; Sales: под Margin $ и Margin % — после накладных за дни Created',await t.p.evaluate(()=>{
+  const {id}=ocCut(),o=salesRecord(id),r0=orderCost(o);
+  DB.costSetup=[{id:'main',lines:[{id:'a',name:'Rent',amount:1043.75},{id:'b',name:'Salaries',amount:2000}],targetPct:99}];
+  const r1=orderCost(o);tab='sales';salesOrderEdit(id);salesCostToggle(String(id));render();
+  const pop=(document.querySelector('[data-cost-pop]')||{}).textContent||'',tone=document.querySelector('[data-cost-pill]').className;salesCostToggle(String(id));salesDraftDrop();
+  const nov=costPeriodOverheads('2026-11-01','2026-11-30'),today=salesListDay(new Date()),capped=costPeriodOverheads(today,'2999-01-01');
+  const rows=[{n:null,a:{row:{cost:4000,profit:4000,margin:50,created:'2026-11-05'}},memo:{}},{n:null,a:{row:{cost:2000,profit:1000,margin:33.3,created:'2026-11-20'}},memo:{}}];
+  const keep=window.salesListDateParts;window.salesListDateParts=()=>({simple:true,from:'2026-11-01',to:'2026-11-30'});
+  const t=document.createElement('table');t.innerHTML='<tr>'+salesListCalcCell(salesListColumn('profit'),rows)+salesListCalcCell(salesListColumn('margin'),rows)+'</tr>';
+  window.salesListDateParts=keep;DB.costSetup=[];const none=costListNet(rows);
+  const txt=k=>(t.querySelector('[data-sum-net="'+k+'"]')||{}).textContent;
+  return {same:r1.cost===r0.cost&&r1.margin===r0.margin,warn:/\bwarn\b/.test(tone),pop:/Margin.*Target 99%/.test(pop)&&!/Overheads/.test(pop),nov:Math.abs(nov.over-3000)<1e-9&&nov.days===30,capped:capped.days,
+   gross:t.querySelector('[data-sum="margin"]').textContent,profit:txt('profit'),margin:txt('margin'),none};
+ }),{same:true,warn:true,pop:true,nov:true,capped:1,gross:'45.5%',profit:'after overheads $2,000.00',margin:'after overheads 18.2%',none:null});
 
- eq('Data → Setup: карточка накладных только с Cost & margin; + Line, сумма в месяц, ft² в месяц, цель; дат нет, подсказка — 3 полных месяца',await t.p.evaluate(()=>{
+ eq('Data → Setup: карточка накладных только с Cost & margin; + Line, сумма в месяц, цель; ни дат, ни ft²',await t.p.evaluate(()=>{
   DB.costSetup=[];tab='masterdata';mdSetTab('setup');render();const shown=!!document.querySelector('[data-cost-setup]');
-  costSetupLineAdd();const lid=DB.costSetup[0].lines[0].id;costSetupLineSet(lid,'amount','3000');costSetupLineSet(lid,'name','Rent');costSetupSet('targetPct','40');costSetupSet('monthFt2','20000');
-  const rate=(document.querySelector('[data-cost-rate]')||{}).textContent,dates=document.querySelectorAll('[data-cost-setup] input[type=date]').length,hint=!!document.querySelector('[data-cost-hint]');
+  costSetupLineAdd();const lid=DB.costSetup[0].lines[0].id;costSetupLineSet(lid,'amount','3000');costSetupLineSet(lid,'name','Rent');costSetupSet('targetPct','40');
+  const total=(document.querySelector('[data-cost-total]')||{}).textContent,inputs=document.querySelectorAll('[data-cost-setup] input[type=date],[data-cost-month-ft2]').length;
   const row=JSON.stringify(DB.costSetup[0]).replace(lid,'L');const hidden=ocDeny(()=>{render();return !document.querySelector('[data-cost-setup]');});
   costSetupLineRemove(lid);const left=DB.costSetup[0].lines.length;DB.costSetup=[];tab='dashboard';render();
-  return {shown,row,rate,dates,hint,hidden,left};
- }),{shown:true,row:'{"id":"main","lines":[{"id":"L","name":"Rent","amount":3000}],"targetPct":40,"monthFt2":20000}',rate:'$0.15',dates:0,hint:true,hidden:true,left:0});
+  return {shown,row,total,inputs,hidden,left};
+ }),{shown:true,row:'{"id":"main","lines":[{"id":"L","name":"Rent","amount":3000}],"targetPct":40}',total:'3,000.00',inputs:0,hidden:true,left:0});
 
  eq('архив с сервером: ПК без Cost & margin день не берёт (маржу он посчитал бы без цен); без сервера — берёт',await t.p.evaluate(()=>{
   const on=cloudSync.on;cloudSync.on=true;const cloudDeny=ocDeny(()=>archiveCostOk()),cloudAllow=archiveCostOk();
