@@ -41,11 +41,12 @@
      продажи) × площадь юнита × слои плёнки макапа. Цена за ft² или m²; за
      рулон — через «в упаковке» (ft² в рулоне), иначе «Price unit».
    · Накладные (владелец, 08.12.2026, вариант A): строки «в месяц» (аренда,
-     утилиты, зарплаты…) и цель маржи — Data → Setup. Ставка = накладные в
-     месяц / ft² заказов в месяц за последние 3 полных месяца (созданные в
-     них, в работе и в архиве — строка Sales); заказ несёт свои ft² × ставку,
-     строка — свои. Своих дат в Data нет: «зачем мне даты в мастер дате?» —
-     маржу за даты смотрят в Sales (фильтр Created, итог колонок).
+     утилиты, зарплаты…), ft² стекла в месяц и цель маржи — Data → Setup.
+     Ставка = накладные в месяц / ft² в месяц — постоянная, пока владелец сам
+     не сменит числа («утилиты фиксированные, цена за ft² очень редко
+     меняется» — замерять по месяцам незачем). Подсказка рядом — ft² заказов
+     в месяц за 3 полных месяца (и архив), на расчёт не влияет. Заказ несёт
+     свои ft² × ставку, строка — свои; маржу за даты смотрят в Sales.
      Cost, Margin в пилюле, колонках и архиве — уже с накладными; цель
      сравнивается с маржой после них. Без периода или накладных — только товар.
    · Выручка — всё до HST, без депозита за скид; по строке — Line Total в
@@ -119,7 +120,7 @@ function costFilmPrice(id,day){
 }
 
 /* ---------------------- Накладные и цель маржи ---------------------- */
-/* Одна строка `main`: lines [{id, name, amount в месяц}], targetPct. Таблица своя: сервер закрывает её галочкой Cost &
+/* Одна строка `main`: lines [{id, name, amount в месяц}], monthFt2, targetPct. Таблица своя: сервер закрывает её галочкой Cost &
    margin (erp_table_rule), у остальных её просто нет. */
 DEFAULT.costSetup=[];
 if(!Array.isArray(DB.costSetup))DB.costSetup=[];
@@ -143,12 +144,13 @@ function costPeriodFt2(from,to){
  return costPeriodKeep.v;
 }
 let costPeriodKeep={k:'',v:null};
-/* Ставка накладных на ft²; нет накладных или периода — null (только товар). */
+/* Ставка накладных на ft²; нет накладных или ft² в месяц — null (только товар). */
 function costOverheadRate(){
- const total=costOverheadTotal(costSetupRow());if(!(total>0))return null;
- const m=costRateMonths(),p=costPeriodFt2(m.from,m.to),month=p.ft2/COST_RATE_MONTHS;
- return month>0?{rate:total/month,month,ft2:p.ft2,orders:p.n,total,from:m.from,to:m.to,label:m.label}:null;
+ const r=costSetupRow(),total=costOverheadTotal(r),month=r?costNum(r.monthFt2):null;
+ return total>0&&month>0?{rate:total/month,month,total}:null;
 }
+/* Подсказка к полю ft² в месяц: заказы за 3 полных месяца. */
+function costMonthHint(){const m=costRateMonths(),p=costPeriodFt2(m.from,m.to);return {month:p.ft2/COST_RATE_MONTHS,label:m.label};}
 /* Последние 3 полных месяца до сегодняшнего: 8 декабря — с 1 сентября по 30 ноября. */
 function costRateMonths(now){
  const d=now?new Date(now):new Date(),y=d.getFullYear(),mo=d.getMonth(),day=(yy,mm,dd)=>{const x=new Date(yy,mm,dd);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
@@ -298,7 +300,9 @@ function costSetupEdit(fn){
 function costSetupLineAdd(){costSetupEdit(r=>r.lines.push({id:'oh-'+Date.now().toString(36),name:'',amount:null}));}
 function costSetupLineSet(id,k,v){costSetupEdit(r=>{const l=r.lines.find(x=>x.id===id);if(!l)return;if(k==='name')l.name=String(v||'').slice(0,60);else{const n=v===''?null:Number(v);l.amount=n!=null&&Number.isFinite(n)&&n>=0?n:null;}});}
 function costSetupLineRemove(id){costSetupEdit(r=>{r.lines=r.lines.filter(x=>x.id!==id);});}
-function costSetupSet(k,v){costSetupEdit(r=>{if(k==='targetPct'){const n=v===''?null:Number(v);r.targetPct=n!=null&&Number.isFinite(n)&&n>0&&n<100?n:null;}});}
+function costSetupSet(k,v){costSetupEdit(r=>{const n=v===''?null:Number(v);
+ if(k==='targetPct')r.targetPct=n!=null&&Number.isFinite(n)&&n>0&&n<100?n:null;
+ else if(k==='monthFt2')r.monthFt2=n!=null&&Number.isFinite(n)&&n>0?n:null;});}
 function costSetupHTML(){
  if(!costCan())return '';
  const r=costSetupRow()||{lines:[]},lines=Array.isArray(r.lines)?r.lines:[],total=costOverheadTotal(r),oh=costOverheadRate();
@@ -306,15 +310,16 @@ function costSetupHTML(){
   columns:()=>[{k:'name',label:'Per month',type:'text',v:l=>l.name,cell:l=>`<input type="text" maxlength="60" placeholder="Rent" data-cost-line-name="${esc(l.id)}" value="${esc(l.name)}" ${onAct('change',costSetupLineSet,String(l.id),'name',EL_VALUE)}>`},
    {k:'amount',label:'Amount',type:'number',w:170,money:true,v:l=>l.amount,cell:l=>`<span class="md-num"><input type="number" min="0" step="0.01" data-cost-line-amount="${esc(l.id)}" value="${l.amount==null?'':l.amount}" ${onAct('change',costSetupLineSet,String(l.id),'amount',EL_VALUE)}><span class="mut">CAD</span></span>`}],
   row:i=>({attrs:` data-cost-line="${esc(i.x.id)}"`,last:`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',costSetupLineRemove,String(i.x.id))}>×</button>`})});
- const m=costRateMonths(),basis=oh?Math.round(oh.month).toLocaleString('en-US')+' ft²':total>0?'No orders':'—';
+ const hint=costMonthHint();
  return `<h3>Overheads &amp; target margin <span class="pill">Cost &amp; margin</span></h3><p class="mut">Each order carries its ft² × overheads per ft². Only with the Cost &amp; margin box.</p>
   <div class="cost-setup" data-cost-setup>
    <div>${table}<div class="row md-setup-row"><button type="button" data-cost-line-add ${onAct('click',costSetupLineAdd)}>+ Line</button><span class="mut">Total per month</span><b data-cost-total>${esc(costMoneyText(total))}</b></div></div>
    <div class="cost-setup-side">
-    <div class="cost-row"><span>Glass ordered per month <small>· ${esc(m.label)}</small></span><b data-cost-basis>${esc(basis)}</b></div>
+    <label class="cost-setup-target"><span>Glass per month</span><span class="md-num"><input type="number" min="1" step="1" placeholder="${hint.month>0?Math.round(hint.month):''}" data-cost-month-ft2 value="${r.monthFt2==null?'':r.monthFt2}" ${onAct('change',costSetupSet,'monthFt2',EL_VALUE)}><span class="mut">ft²</span></span></label>
+    <div class="cost-row"><small data-cost-hint>${hint.month>0?'Orders ' +esc(hint.label)+': '+Math.round(hint.month).toLocaleString('en-US')+' ft² a month':'No orders in the last 3 months'}</small></div>
     <div class="cost-row cost-sum"><span>Overheads per ft²</span><b data-cost-rate>${oh?'$'+oh.rate.toFixed(2):'—'}</b></div>
     <label class="cost-setup-target"><span>Target margin</span><span class="md-num"><input type="number" min="1" max="99" step="0.1" data-cost-target-pct value="${r.targetPct==null?'':r.targetPct}" ${onAct('change',costSetupSet,'targetPct',EL_VALUE)}><span class="mut">%</span></span></label>
-    <p class="mut">Measured on the last ${COST_RATE_MONTHS} full months. Margin for any dates — Sales: Created filter, Cost and Margin columns. Below the target — the pill turns amber.</p>
+    <p class="mut">The rate stays until you change these numbers. Margin for any dates — Sales: Created filter, Cost and Margin columns. Below the target — the pill turns amber.</p>
    </div>
   </div>`;
 }
