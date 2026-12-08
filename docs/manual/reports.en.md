@@ -133,6 +133,7 @@ filled; **Glass · distinct** counts different glass types.
 | PO lines · Supplier receipts · Supplier bills | purchasing | Purchasing access only |
 | Shop now | a glass in the shop now | where it is, days waiting, overdue |
 | Customers | a customer | last order, new customers, sales |
+| Sales margin | an order or a day of overheads | sales before HST, cost, margin, after overheads — Cost & margin access only (section 5.4) |
 
 Edge work (Edgework) is credited to a glass whose route has that work at the station, and is split among such glasses of the
 unit. A unit «lite 1 — laminated 6+6 with Lami Polish, lite 2 — 6+6+6 with Flat Polish», 37 × 71: at POLISH the plies of
@@ -184,6 +185,41 @@ A row is an order with a due date. **On time** — made it, **Late** — did not
   broke, its Recut waits for a batch, and the customer cancels that unit. The cancellation takes the new Recut glass,
   but the Recut still shows In queue, and the order is Late. It is rare — Late is corrected by hand (owner,
   November 17, 2026).
+
+### 5.4 Margin (Sales margin)
+
+Only with the **Cost & margin** checkbox (Users) and for an administrator — like the Cost and Margin columns in Sales.
+Without it the source is not in the Data list, and a report where every chart is margin does not show in the catalogue;
+a margin chart in a mixed report says "Needs Cost & margin access." A row is an order or one day of overheads.
+
+| Field | How it is counted |
+|---|---|
+| Created | the day the order was created — as the Created column in Sales; the period and months go by it |
+| Sales before HST | the order's Cost + Margin $: the total before HST, without the skid deposit |
+| Cost, Margin $ | the same numbers as the Cost and Margin $ columns in Sales; an archived order — its Sales row on the day it left |
+| Margin % | Margin $ ÷ Sales before HST × 100 over all orders of the report row — weighted, not an average of percents |
+| Overheads | overheads from Data → Setup: the monthly sum ÷ 30.44 for each day of the period, not past today |
+| After overheads, After overheads % | Margin $ − Overheads; the same ÷ Sales before HST × 100 |
+| Orders | orders (no quotes, no cancelled) |
+| Row | Order — an order, Overheads — a day of overheads |
+
+- Quotes and cancelled orders are not sales (as in Finance). An order without a cost or without a total (a missing
+  price) is not in the money — as in the Margin totals of Sales — but it counts in Orders.
+- The numbers match Sales: a Created filter for a month in Sales, statuses without Cancelled — the Margin $ and Margin %
+  totals equal that month's row in the report.
+- Overheads belong to the company, not to a customer: a Customer or Sales rep filter leaves them out, and After overheads
+  then equals Margin $.
+- The monthly sum is today's: editing Data → Setup changes past months too (there is no history of the sums).
+- A period without a start (All time) — overheads from the first order, as Sales without a Created filter. The month in
+  progress — overheads up to today.
+- Cost is counted only for orders of the period: a month does not wait for the whole year.
+- Example (the test shop's year, overheads $270,000 a month): January 2026 — Sales $550,243.52, Cost $180,359.28, Margin
+  $369,884.24 · 67.2%; overheads 270,000 × 31 / 30.44 = $274,989.73; After overheads $94,894.51 · 17.2%.
+
+The ready report **Sales · margin by month** (Sales folder, This year; the owner's variant A, December 8, 2026 — "all in
+one table"): on top the period total — Sales before HST, Cost, Margin $, Margin %, After overheads, After overheads %; the
+**By month** table — the same columns and Overheads by month, with a Total row; at the bottom **Margin $ by month**
+columns. It fits one Letter page. Another period — the Date filter above the report.
 
 ## 6. Custom metric
 
@@ -1565,5 +1601,34 @@ Everything on the shelves now.
 | Sheet ft² on hand | Sum of Sheet ft² on hand |
 | Pieces | Sum of Pieces |
 | Lines | Count of rows |
+
+### Sales margin · cost
+
+Sales, cost, margin, overheads.
+
+| Field | Kind |
+|---|---|
+| Created | Date |
+| Row | List |
+| Order | Text |
+| Customer | List |
+| Sales rep | List |
+| Sales before HST | Number |
+| Cost | Number |
+| Margin $ | Number |
+| Overheads | Number |
+| After overheads | Number |
+| Orders | Number |
+
+| Metric | How |
+|---|---|
+| Sales before HST | Sum of Sales before HST |
+| Cost | Sum of Cost |
+| Margin $ | Sum of Margin $ |
+| Margin % | Margin $ ÷ Sales before HST × 100 |
+| Overheads | Sum of Overheads |
+| After overheads | Sum of After overheads |
+| After overheads % | After overheads ÷ Sales before HST × 100 |
+| Orders | Sum of Orders |
 
 <!-- fields:end -->

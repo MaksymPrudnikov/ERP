@@ -84,6 +84,9 @@ How it is counted:
 - **Sales** — the order amount before HST, without the skid deposit; per line — Line Total in the same share.
 - **Overheads** — Data → Setup, per month; they are not split over orders. Sales, the Created filter: hover the totals of
   Margin $ and Margin % — **After overheads** for those days (per month × days up to today / 30.44).
+- **By month** — Reports → Sales → **Sales · margin by month** (Reports, section 5.4): the same order numbers by the month
+  they were created, overheads and after overheads. Cancelled orders are not sales there — in Sales their margin is in the
+  totals until the statuses are filtered.
 - Not counted yet: a broken sheet (it is in Reports → Plan vs actual).
   A price not in CAD is not counted (the ERP has no exchange rate) — Partial.
 - Example (test base, sample material prices): order 76006 — glass 1,920.89 (713 ft² of sheets for 565 ft²), Recut 294.67, materials 552.96 → Cost 2,768.51;

@@ -289,7 +289,7 @@ function repBuildStart(key,r,p){
 }
 function repBuildText(b,stale){return `${stale?'Updating':'Building report'} · ${b?b.pct:0}%`;}
 function repChart(r,w){
- if(!repSourceAllowed(w.q.source)){const a=(REP_SRC[w.q.source]||{}).access||'finance';return '<div class="mut">Needs '+a.charAt(0).toUpperCase()+a.slice(1)+' access.</div>';}
+ if(!repSourceAllowed(w.q.source)){const a=(REP_SRC[w.q.source]||{}).access||'finance';return '<div class="mut">Needs '+(a==='cost'?'Cost & margin':a.charAt(0).toUpperCase()+a.slice(1))+' access.</div>';}
  const q=repWidgetQuery(r,w),ctx=repCtx(),key=repResultKey(q,ctx),res=repResults.has(key)?repResults.get(key):repBuild&&repStale.has(key)?repStale.get(key):repResultOf(q,ctx);if(!res)return '<div class="mut">Choose data.</div>';
  const S=REP_SRC[q.source],m=res.metrics[0],fmt=v=>repFmt(m,v),d1=res.dims[0],d2=res.dims[1];
  if(w.type==='number')return repNumbers(res);

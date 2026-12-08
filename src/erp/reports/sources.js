@@ -126,8 +126,9 @@ const REP_SRC={
   metrics:[{k:'hours',label:'Hours',agg:'sum',f:'hours',digits:1},{k:'glassN',label:'Glass pcs',agg:'sum',f:'glassN'},{k:'perHour',label:'Glass per hour',agg:'ratio',num:'glassTimed',den:'hoursTimed',digits:1},
    {k:'count',label:'Person-days',agg:'count'}]}
 };
-/* Источник с access виден только с этой галочкой в Users: деньги — Finance. */
-function repSourceAllowed(k){const S=REP_SRC[k];return !!S&&(!S.access||typeof accessCan!=='function'||accessCan(S.access));}
+/* Источник с access виден только с этой галочкой в Users: деньги — Finance;
+   маржа — Cost & margin, как колонки Sales (accessCost: и администратор). */
+function repSourceAllowed(k){const S=REP_SRC[k];return !!S&&(!S.access||(S.access==='cost'?typeof accessCost!=='function'||accessCost():typeof accessCan!=='function'||accessCan(S.access)));}
 Object.assign(REP_SRC,{
  quotes:{label:'Quotes',group:'Sales',hint:'Won, sent, expired, value',rows:()=>repQuoteFacts(),date:['created','sent','validUntil'],
   fields:()=>[REP_F.date('created','Created'),REP_F.date('sent','Sent'),REP_F.date('validUntil','Valid until'),REP_F.text('quote','Quote'),REP_F.dim('customer','Customer',r=>repCustomer(r.customerId)),
@@ -315,4 +316,15 @@ REP_SRC.stock={label:'Stock now',group:'Inventory',access:'inventory',now:true,h
   REP_F.num('ft2','Sheet ft² on hand',{digits:1}),REP_F.num('pcs','Pieces')],
  metrics:[{k:'onHand',label:'On hand',agg:'sum',f:'onHand',digits:2,unitBy:'unit'},{k:'free',label:'Free',agg:'sum',f:'free',digits:2,unitBy:'unit'},{k:'reserved',label:'Reserved',agg:'sum',f:'reserved',digits:2,unitBy:'unit'},
   {k:'onOrder',label:'On order',agg:'sum',f:'onOrder',digits:2,unitBy:'unit'},{k:'ft2',label:'Sheet ft² on hand',agg:'sum',f:'ft2',digits:1},{k:'pcs',label:'Pieces',agg:'sum',f:'pcs'},{k:'count',label:'Lines',agg:'count'}]};
+/* Маржа заказов (reports/facts-margin) — только с галочкой Cost & margin
+   (владелец, 07.12.2026: «не все должны иметь доступ»). Числа заказа — как
+   колонки Sales Cost и Margin $; накладные — строкой на день. */
+REP_SRC.margin={label:'Sales margin',group:'Sales',access:'cost',hint:'Sales, cost, margin, overheads',rows:h=>repMarginFacts(h),date:['created'],
+ fields:()=>[REP_F.date('created','Created'),REP_F.dim('kind','Row'),REP_F.text('order','Order',r=>r.order||'—'),REP_F.dim('customer','Customer',r=>r.customerId?repCustomer(r.customerId):'—'),
+  REP_F.dim('rep','Sales rep',r=>r.rep||'—'),REP_F.num('sales','Sales before HST',{money:true}),REP_F.num('cost','Cost',{money:true}),REP_F.num('profit','Margin $',{money:true}),
+  REP_F.num('over','Overheads',{money:true}),REP_F.num('net','After overheads',{money:true}),REP_F.num('orderN','Orders')],
+ metrics:[{k:'sales',label:'Sales before HST',agg:'sum',f:'sales',money:true},{k:'cost',label:'Cost',agg:'sum',f:'cost',money:true},{k:'profit',label:'Margin $',agg:'sum',f:'profit',money:true},
+  {k:'margin',label:'Margin %',agg:'ratio',num:'profit',den:'sales',pct:true,digits:1},{k:'over',label:'Overheads',agg:'sum',f:'over',money:true},
+  {k:'net',label:'After overheads',agg:'sum',f:'net',money:true},{k:'netPct',label:'After overheads %',agg:'ratio',num:'net',den:'sales',pct:true,digits:1},
+  {k:'orders',label:'Orders',agg:'sum',f:'orderN'}]};
 const REP_GROUPS=['Production','Shipping','Sales','Customers','Inventory','Purchasing','Finance','Quality','People'];
