@@ -17,11 +17,16 @@
      себестоимости или без итога в деньги не входит — как в итогах Margin
      Sales.
    · Заказ — не квота и не отменённый (отменённое — не продажа, как в
-     Finance). Подгруженный из архива заказ не считается дважды.
+     Finance). Подгруженный из архива заказ не считается дважды; на
+     просмотре (archiveViewing) — строкой архива, не по сегодняшним ценам.
+     День архивного — из createdAt (salesListIsoDay), как у живого.
+   · Себестоимость неизвестна (Partial, валюта не CAD) — заказ в Orders,
+     деньги пусты.
    · Накладные — строка на каждый день: сумма в месяц / средний месяц
      (costPeriodOverheads). Дни — период отчёта, не дальше сегодня; без
      начала периода — с первого заказа, как Sales без фильтра Created.
-     Сумма в месяц — сегодняшняя (истории правок у Data → Setup нет).
+     Средний месяц — 365.25 / 12 = 30.4375 дня. Сумма в месяц — сегодняшняя
+     (истории правок у Data → Setup нет).
      Накладные — у фирмы, а не у клиента: фильтр по клиенту их отсекает.
    ===================================================================== */
 /* Период уходит и сюда, как в Products sold: себестоимость считается только
@@ -34,8 +39,10 @@ function repMarginOrderRows(range){
   const c=cost==null||cost===''?null:+cost,p=profit==null||profit===''?null:+profit,ok=Number.isFinite(c)&&Number.isFinite(p);
   return ok?{sales:finMoney(c+p),cost:c,profit:p,net:p}:{sales:null,cost:null,profit:null,net:null};
  };
+ /* Заказ из архива на просмотре лежит в DB, но считается строкой архива (аудит Codex, C9). */
+ const viewing=o=>typeof archiveViewing==='function'&&archiveViewing(o)&&typeof archiveIndex!=='undefined'&&archiveIndex.has(o.id);
  (DB.salesOrder||[]).forEach(o=>{
-  if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled')return;seen.add(o.id);
+  if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled'||viewing(o))return;seen.add(o.id);
   const day=salesListIsoDay(o.createdAt);if(!inside(day))return;
   const info=salesListInfo(o),c=info.c||{};
   rows.push(Object.assign({id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orders:1,over:0},
@@ -44,7 +51,7 @@ function repMarginOrderRows(range){
  if(typeof archiveIndex!=='undefined'){
   const cust=readMemo('repMarginCust',[DB.customer],()=>new Map((DB.customer||[]).map(x=>[x.id,x])));
   archiveIndex.forEach((x,id)=>{
-   if(seen.has(id)||x.kind!=='order'||x.status==='cancelled')return;const r=x.row||{},day=r.created||salesListIsoDay(x.createdAt);if(!inside(day))return;
+   if(seen.has(id)||x.kind!=='order'||x.status==='cancelled')return;const r=x.row||{},day=salesListIsoDay(x.createdAt)||r.created;if(!inside(day))return;
    rows.push(Object.assign({id,kind:'Order',created:day,order:x.number||'',customerId:x.customerId||'',rep:(cust.get(x.customerId)||{}).salesRep||'',orders:1,over:0},money(r.cost,r.profit)));
   });
  }

@@ -194,17 +194,20 @@ a margin chart in a mixed report says "Needs Cost & margin access." A row is an 
 
 | Field | How it is counted |
 |---|---|
-| Created | the day the order was created — as the Created column in Sales; the period and months go by it |
+| Created | the day the order was created — as the Created column in Sales (an archived one — from its creation time, in this PC's time zone); the period and months go by it |
 | Sales before HST | the order's Cost + Margin $: the total before HST, without the skid deposit |
 | Cost, Margin $ | the same numbers as the Cost and Margin $ columns in Sales; an archived order — its Sales row on the day it left |
 | Margin % | Margin $ ÷ Sales before HST × 100 over all orders of the report row — weighted, not an average of percents |
-| Overheads | overheads from Data → Setup: the monthly sum ÷ 30.44 for each day of the period, not past today |
+| Overheads | overheads from Data → Setup: the monthly sum ÷ 30.4375 (365.25 / 12) for each day of the period, not past today |
 | After overheads, After overheads % | Margin $ − Overheads; the same ÷ Sales before HST × 100 |
 | Orders | orders (no quotes, no cancelled) |
 | Row | Order — an order, Overheads — a day of overheads |
 
-- Quotes and cancelled orders are not sales (as in Finance). An order without a cost or without a total (a missing
-  price) is not in the money — as in the Margin totals of Sales — but it counts in Orders.
+- Quotes and cancelled orders are not sales (as in Finance). An order without a cost or without a total is not in the
+  money — as in the Margin totals of Sales — but it counts in Orders: a cost with Partial (something has no purchase
+  price) is unknown, an order not in CAD has no margin.
+- An archived order open for viewing stays an archive row — its numbers on the day it left, not today's prices.
+- A chart of a closed source (no checkbox) has no Excel button: closed data is not exported.
 - The numbers match Sales: a Created filter for a month in Sales, statuses without Cancelled — the Margin $ and Margin %
   totals equal that month's row in the report.
 - Overheads belong to the company, not to a customer: a Customer or Sales rep filter leaves them out, and After overheads
@@ -214,7 +217,7 @@ a margin chart in a mixed report says "Needs Cost & margin access." A row is an 
   progress — overheads up to today.
 - Cost is counted only for orders of the period: a month does not wait for the whole year.
 - Example (the test shop's year, overheads $270,000 a month): January 2026 — Sales $550,243.52, Cost $180,359.28, Margin
-  $369,884.24 · 67.2%; overheads 270,000 × 31 / 30.44 = $274,989.73; After overheads $94,894.51 · 17.2%.
+  $369,884.24 · 67.2%; overheads 270,000 × 31 / 30.4375 = $274,989.73; After overheads $94,894.51 · 17.2%.
 
 The ready report **Sales · margin by month** (Sales folder, This year; the owner's variant A, December 8, 2026 — "all in
 one table"): on top the period total — Sales before HST, Cost, Margin $, Margin %, After overheads, After overheads %; the

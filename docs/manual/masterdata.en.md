@@ -174,7 +174,7 @@ right; the top line reads “group · customers · prices”.
   Other — **+ Line**, × removes) and **Target margin %**. Nothing else to enter: overheads are not split over orders —
   each order keeps its margin from purchase to sale, and the target is compared with it (below — the pill turns amber).
   In Sales, for the **Created** dates, hover the totals of **Margin $** and **Margin %** — the tip shows them **after
-  overheads**: overheads per month × the days of the filter (up to today) / 30.44. The server opens this card only to
+  overheads**: overheads per month × the days of the filter (up to today) / 30.4375 (the average month 365.25 / 12). The server opens this card only to
   Cost & margin.
 - **Setup** — **Order charges** (defaults for new orders): ES, HST, Card fee, Delivery, Skid deposit and your own
   charges (**+ Charge**: name, **%** or **Fixed**, On, code; × removes). Charged top to bottom: ES → HST → your % → Card
