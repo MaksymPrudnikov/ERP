@@ -38,14 +38,14 @@ function repMarginOrderRows(range){
   if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled')return;seen.add(o.id);
   const day=salesListIsoDay(o.createdAt);if(!inside(day))return;
   const info=salesListInfo(o),c=info.c||{};
-  rows.push(Object.assign({id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orderN:1,over:0},
+  rows.push(Object.assign({id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orders:1,over:0},
    money(salesListValue(info,'cost'),salesListValue(info,'profit'))));
  });
  if(typeof archiveIndex!=='undefined'){
   const cust=readMemo('repMarginCust',[DB.customer],()=>new Map((DB.customer||[]).map(x=>[x.id,x])));
   archiveIndex.forEach((x,id)=>{
    if(seen.has(id)||x.kind!=='order'||x.status==='cancelled')return;const r=x.row||{},day=r.created||salesListIsoDay(x.createdAt);if(!inside(day))return;
-   rows.push(Object.assign({id,kind:'Order',created:day,order:x.number||'',customerId:x.customerId||'',rep:(cust.get(x.customerId)||{}).salesRep||'',orderN:1,over:0},money(r.cost,r.profit)));
+   rows.push(Object.assign({id,kind:'Order',created:day,order:x.number||'',customerId:x.customerId||'',rep:(cust.get(x.customerId)||{}).salesRep||'',orders:1,over:0},money(r.cost,r.profit)));
   });
  }
  return rows;
@@ -57,6 +57,6 @@ function repMarginFacts(h){
  const to=[range&&range[1]||today,today].sort()[0],one=from?costPeriodOverheads(from,from):null;
  if(!one||to<from)return orders;
  const per=one.over,out=orders.slice();
- for(let d=from;d<=to;d=repAddDays(d,1))out.push({id:'OH|'+d,kind:'Overheads',created:d,order:'',customerId:'',rep:'',orderN:0,sales:null,cost:null,profit:null,over:per,net:-per});
+ for(let d=from;d<=to;d=repAddDays(d,1))out.push({id:'OH|'+d,kind:'Overheads',created:d,order:'',customerId:'',rep:'',orders:0,sales:null,cost:null,profit:null,over:per,net:-per});
  return out;
 }

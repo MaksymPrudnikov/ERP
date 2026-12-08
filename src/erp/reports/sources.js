@@ -322,9 +322,9 @@ REP_SRC.stock={label:'Stock now',group:'Inventory',access:'inventory',now:true,h
 REP_SRC.margin={label:'Sales margin',group:'Sales',access:'cost',hint:'Sales, cost, margin, overheads',rows:h=>repMarginFacts(h),date:['created'],
  fields:()=>[REP_F.date('created','Created'),REP_F.dim('kind','Row'),REP_F.text('order','Order',r=>r.order||'—'),REP_F.dim('customer','Customer',r=>r.customerId?repCustomer(r.customerId):'—'),
   REP_F.dim('rep','Sales rep',r=>r.rep||'—'),REP_F.num('sales','Sales before HST',{money:true}),REP_F.num('cost','Cost',{money:true}),REP_F.num('profit','Margin $',{money:true}),
-  REP_F.num('over','Overheads',{money:true}),REP_F.num('net','After overheads',{money:true}),REP_F.num('orderN','Orders')],
+  REP_F.num('over','Overheads',{money:true}),REP_F.num('net','After overheads',{money:true}),REP_F.num('orders','Orders')],
  metrics:[{k:'sales',label:'Sales before HST',agg:'sum',f:'sales',money:true},{k:'cost',label:'Cost',agg:'sum',f:'cost',money:true},{k:'profit',label:'Margin $',agg:'sum',f:'profit',money:true},
   {k:'margin',label:'Margin %',agg:'ratio',num:'profit',den:'sales',pct:true,digits:1},{k:'over',label:'Overheads',agg:'sum',f:'over',money:true},
   {k:'net',label:'After overheads',agg:'sum',f:'net',money:true},{k:'netPct',label:'After overheads %',agg:'ratio',num:'net',den:'sales',pct:true,digits:1},
-  {k:'orders',label:'Orders',agg:'sum',f:'orderN'}]};
+  {k:'orders',label:'Orders',agg:'sum',f:'orders'}]};
 const REP_GROUPS=['Production','Shipping','Sales','Customers','Inventory','Purchasing','Finance','Quality','People'];
