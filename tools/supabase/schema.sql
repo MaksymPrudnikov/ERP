@@ -90,7 +90,7 @@ insert into public.erp_table_rule (tbl, read_section, write_section) values
   ('supplier','purchasing','purchasing'), ('purchasingEvent','purchasing','purchasing'), ('purchaseOrder','purchasing,inventory','purchasing'),
   ('purchaseReceipt','purchasing,inventory','purchasing'), ('purchaseDeliveryRequest','purchasing,inventory','purchasing'),
   ('purchaseInvoice','purchasing','purchasing'), ('purchasePayment','purchasing','purchasing'),
-  ('user',null,'users'), ('authEvent','users',null)
+  ('user',null,'users'), ('authEvent','users',null), ('costSetup','cost','cost')
 on conflict (tbl) do nothing;
 -- Правила меняют в ERP (Users → Cloud → Access, erp_rules_set): повторный
 -- запуск файла их не трогает. Один раз — правки v5.259 поверх правил
@@ -111,6 +111,11 @@ do $$ begin
     update public.erp_table_rule set read_section = 'finance,sales,commissions'
       where tbl in ('receipt','refund') and read_section = 'finance,sales';
     insert into public.erp_counter (name, next) values ('rules-v5263', 1);
+  end if;
+  -- v5.375 (8.12.2026): накладные и цель маржи (costSetup) — только Cost & margin.
+  if not exists (select 1 from public.erp_counter where name = 'rules-v5375') then
+    insert into public.erp_table_rule (tbl, read_section, write_section) values ('costSetup', 'cost', 'cost') on conflict (tbl) do nothing;
+    insert into public.erp_counter (name, next) values ('rules-v5375', 1);
   end if;
 end $$;
 

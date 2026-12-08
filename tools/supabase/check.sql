@@ -229,6 +229,7 @@ do $$ begin
   assert pg_temp.fails('select public.erp_members()', 'Only an administrator%'), 'офис видит людей сервера';
   assert pg_temp.fails('select public.erp_rules_set(''[]'')', 'Only an administrator%'), 'офис меняет правила';
   assert exists (select 1 from jsonb_array_elements(public.erp_rules()) x where x->>'tbl' = 'receipt' and x->>'read' = 'finance,sales,commissions'), 'правила не видны';
+  assert exists (select 1 from jsonb_array_elements(public.erp_rules()) x where x->>'tbl' = 'costSetup' and x->>'read' = 'cost' and x->>'write' = 'cost'), 'накладные не закрыты Cost & margin';
   assert pg_temp.fails('select public.erp_journal()', 'Only an administrator%'), 'офис читает журнал';
 end $$;
 reset role;
@@ -292,6 +293,8 @@ $$;
 grant execute on function pg_temp.row_of(jsonb, text) to authenticated;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+-- Правила выше переписаны проверкой экрана Access; правило накладных — как в новой базе.
+select public.erp_rules_set(public.erp_rules() || '[{"tbl":"costSetup","read":"cost","write":"cost"}]'::jsonb);
 select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{sales,inventory}');
 do $$
 declare a jsonb;
@@ -337,6 +340,12 @@ begin
   assert pg_temp.row_of(g, 'GS-1')->'data' #>> '{}' like '%"purchasePrice":4.25,"freightPct":3%', 'с Cost & margin цены нет: ' || g::text;
   assert pg_temp.row_of(g, 'SO-9')->'data'->'row'->>'cost' = '60', 'с Cost & margin маржи архива нет: ' || g::text;
 end $$;
+-- Накладные и цель маржи (costSetup): с Cost & margin читает и пишет.
+do $$
+declare w jsonb := public.erp_apply('cost-3', 'b1', 'pc2', '[]', '[{"tbl":"costSetup","id":"main","data":{"id":"main","lines":[{"id":"oh-1","name":"Rent","amount":7800}],"targetPct":35}}]');
+begin
+  assert (w->>'ok')::boolean, 'с Cost & margin накладные не пишутся: ' || w;
+end $$;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{purchasing}');
@@ -347,6 +356,12 @@ declare g jsonb := public.erp_get('[{"tbl":"purchaseOrder","id":"PO-1"},{"tbl":"
 begin
   assert pg_temp.row_of(g, 'PO-1')->'data'->'lines'->0->>'price' = '120.5', 'закупщик не видит цену заказа поставщику: ' || g::text;
   assert pg_temp.row_of(g, 'SO-9')->'data'->'row'->'cost' = 'null', 'закупщик видит маржу архива: ' || g::text;
+end $$;
+do $$
+declare w jsonb := public.erp_apply('cost-4', 'b1', 'pc2', '[]', '[{"tbl":"costSetup","id":"main","data":{"id":"main","lines":[]}}]');
+begin
+  assert public.erp_get('[{"tbl":"costSetup","id":"main"}]') = '[]', 'без Cost & margin видны накладные';
+  assert not (w->>'ok')::boolean and w->'denied' = '["costSetup"]', 'без Cost & margin накладные пишутся: ' || w;
 end $$;
 
 -- Отключённый человек больше ничего не может.

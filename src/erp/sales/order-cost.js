@@ -8,8 +8,10 @@
         consPerUnit и перевод единиц consPerUnitOf (STOCK_API), карточки материалов
         и плёнки (interlayerProduct, слои из сохранённого макапа), DB.masterDataEvent
         (цена на день), Recut (unit «R…»), итоги заказа finOrderTotals
-   OUT: orderCost(o) → {cost, revenue, margin, pct, glass, recut, film,
-        materials, est, lines: Map lineId → то же по строке, miss}; costCan();
+   OUT: orderCost(o) → {cost, goods, over, revenue, margin, pct, grossMargin,
+        grossPct, target, glass, recut, film, materials, est, lines: Map lineId
+        → то же по строке, miss}; costCan(); DB.costSetup (накладные и цель),
+        costOverheadRate, costTarget, costSetupHTML (Data → Setup);
         salesCostPill(o) — пилюля Margin в шапке заказа и окошко разбивки;
         costPctText, costMoneyText
 
@@ -38,6 +40,13 @@
    · Плёнка ламината — закупочная цена ft² одного слоя 0.38 мм (как и цена
      продажи) × площадь юнита × слои плёнки макапа. Цена за ft² или m²; за
      рулон — через «в упаковке» (ft² в рулоне), иначе «Price unit».
+   · Накладные (владелец, 08.12.2026, вариант A): строки «в месяц» (аренда,
+     утилиты, зарплаты…), период «с числа по число» и цель маржи — Data →
+     Setup. Ставка = накладные за дни периода / ft² заказов, созданных в эти
+     дни (в работе и в архиве — строка Sales); заказ несёт свои ft² × ставку,
+     строка — свои. Период сам не сдвигается: «остаётся, пока не сменю».
+     Cost, Margin в пилюле, колонках и архиве — уже с накладными; цель
+     сравнивается с маржой после них. Без периода или накладных — только товар.
    · Выручка — всё до HST, без депозита за скид; по строке — Line Total в
      той же доле. Лопнувший лист к заказу не относится (Reports → Plan vs
      actual).
@@ -108,6 +117,38 @@ function costFilmPrice(id,day){
  return ft2==null?{ft2:null,miss:'Price unit · '+name}:{ft2,miss:''};
 }
 
+/* ---------------------- Накладные и цель маржи ---------------------- */
+/* Одна строка `main`: lines [{id, name, amount в месяц}], from / to — дни
+   периода, targetPct. Таблица своя: сервер закрывает её галочкой Cost &
+   margin (erp_table_rule), у остальных её просто нет. */
+DEFAULT.costSetup=[];
+if(!Array.isArray(DB.costSetup))DB.costSetup=[];
+const COST_MONTH_DAYS=365.25/12;
+function costSetupRow(){return (DB.costSetup||[]).find(r=>r&&r.id==='main')||null;}
+function costDay(v){return /^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):'';}
+function costOverheadTotal(r){return (r&&Array.isArray(r.lines)?r.lines:[]).reduce((n,l)=>n+(costNum(l&&l.amount)||0),0);}
+function costTarget(){const r=costSetupRow(),v=r?costNum(r.targetPct):null;return v!=null&&v>0&&v<100?v:null;}
+/* ft² заказов (Area ft² строки Sales), созданных с from по to включительно:
+   в работе и в архиве. Квоты, черновики и отменённые не считаются. */
+function costPeriodFt2(from,to){
+ const build=()=>{
+  let ft2=0,n=0;const inside=d=>{const x=String(d||'').slice(0,10);return x>=from&&x<=to;},off=s=>/cancel|draft/i.test(String(s||''));
+  (DB.salesOrder||[]).forEach(o=>{if(!o||salesIsQuote(o)||off(o.status)||!inside(o.createdAt))return;const v=+salesListValue(salesListInfo(o),'area');if(v>0){ft2+=v;n++;}});
+  if(typeof archiveIndex!=='undefined')archiveIndex.forEach(a=>{if(!a||a.kind!=='order'||off(a.status)||!inside(a.createdAt))return;const v=+(a.row&&a.row.area);if(v>0){ft2+=v;n++;}});
+  return {ft2,n};
+ };
+ if(!readOn())return build();
+ const m=readMemo('costPeriod',[DB.salesOrder,DB.costSetup],()=>new Map()),k=from+'|'+to;
+ if(!m.has(k))m.set(k,build());return m.get(k);
+}
+/* Ставка накладных на ft²; нет накладных или периода — null (только товар). */
+function costOverheadRate(){
+ const r=costSetupRow(),total=costOverheadTotal(r),from=costDay(r&&r.from),to=costDay(r&&r.to);
+ if(!(total>0)||!from||!to||to<from)return null;
+ const days=Math.round((Date.parse(to)-Date.parse(from))/864e5)+1,p=costPeriodFt2(from,to);
+ return p.ft2>0?{rate:total*days/COST_MONTH_DAYS/p.ft2,ft2:p.ft2,orders:p.n,days,total,from,to}:null;
+}
+
 /* --------------------------- Стекло раскроя --------------------------- */
 function costPlanDay(plan,b){
  let d='';(b&&b.items||[]).forEach(i=>{if(i.cutStartedAt&&(!d||i.cutStartedAt<d))d=i.cutStartedAt;});
@@ -146,13 +187,13 @@ function costUsed(code){
    открытый черновик считается заново — его правят без записи. */
 function orderCost(o){
  if(!o)return null;
- const keep=readOn()&&o!==(typeof soDraft==='undefined'?null:soDraft)?readMemo('costOrder',[DB.salesOrder,DB.cutPlan,DB.glassBatch,DB.glassSheet,DB.masterDataEvent,DB.recut],()=>new WeakMap()):null;
+ const keep=readOn()&&o!==(typeof soDraft==='undefined'?null:soDraft)?readMemo('costOrder',[DB.salesOrder,DB.cutPlan,DB.glassBatch,DB.glassSheet,DB.masterDataEvent,DB.recut,DB.costSetup],()=>new WeakMap()):null;
  if(keep&&keep.has(o))return keep.get(o);
  const r=orderCostLive(o);if(keep)keep.set(o,r);return r;
 }
 function orderCostLive(o){
  const today=new Date().toISOString(),lines=new Map(),cut=new Map();
- const L=id=>{let x=lines.get(id);if(!x)lines.set(id,x={glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,cost:0,revenue:null,margin:null,pct:null,miss:new Set()});return x;};
+ const L=id=>{let x=lines.get(id);if(!x)lines.set(id,x={glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,unitFt2:0,goods:0,over:0,cost:0,revenue:null,margin:null,pct:null,miss:new Set()});return x;};
  /* Порезанное и разложенное по листам: цена своего листа на день резки. */
  if(!salesIsQuote(o)&&o.id)glassBatchEntries(o.id).forEach(x=>{
   if(x.item.releasedAt)return;
@@ -163,6 +204,7 @@ function orderCostLive(o){
  });
  (o.lines||[]).forEach(line=>{
   const l=L(line.id),p=salesLineCommercialPrice(line,o),units=p.qty||0,a=salesLineAreas(line,o),ft2=a.valid?a.actual:0;
+  l.unitFt2+=ft2*units;
   glassBatchComponents(o,line).forEach(c=>{
    if(c.missing){l.miss.add('Glass missing');return;}
    const g=costGlassPrice(c.glass,null,today);
@@ -185,23 +227,25 @@ function orderCostLive(o){
   l.lineTotal=p.line;
  });
  const t=finOrderTotals(o),revenue=t&&t.complete?salesMoney(t.grand-(t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
- const r={cost:0,revenue,margin:null,pct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,lines,miss:[]};
+ const oh=costOverheadRate();
+ const r={cost:0,goods:0,over:0,unitFt2:0,rate:oh?oh.rate:null,target:costTarget(),revenue,margin:null,pct:null,grossMargin:null,grossPct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,lines,miss:[]};
  const miss=new Set();
  lines.forEach(l=>{
-  l.cost=l.glass+l.bought+l.est+l.recut+l.film+l.materials;
+  l.goods=l.glass+l.bought+l.est+l.recut+l.film+l.materials;l.over=oh?l.unitFt2*oh.rate:0;l.cost=l.goods+l.over;
   if(revenue!=null&&l.lineTotal!=null){l.revenue=l.lineTotal*k;l.margin=l.revenue-l.cost;l.pct=l.revenue>0?l.margin/l.revenue*100:null;}
-  ['cost','glass','glassFt2','sheetFt2','bought','est','estFt2','recut','recutN','film','filmFt2','materials'].forEach(f=>{r[f]+=l[f];});
+  ['cost','goods','over','unitFt2','glass','glassFt2','sheetFt2','bought','est','estFt2','recut','recutN','film','filmFt2','materials'].forEach(f=>{r[f]+=l[f];});
   l.miss.forEach(m=>miss.add(m));
  });
  r.miss=[...miss];
- if(revenue!=null){r.margin=revenue-r.cost;r.pct=revenue>0?r.margin/revenue*100:null;}
+ if(revenue!=null){r.margin=revenue-r.cost;r.pct=revenue>0?r.margin/revenue*100:null;r.grossMargin=revenue-r.goods;r.grossPct=revenue>0?r.grossMargin/revenue*100:null;}
  return r;
 }
 
 /* ------------------------------ Показ ------------------------------ */
 function costMoneyText(v){return v==null?'—':(v<0?'−':'')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function costPctText(v){return v==null?'—':(v<0?'−':'')+Math.abs(v).toFixed(1)+'%';}
-function costTone(r){return r.miss.length?'warn':r.margin!=null&&r.margin<0?'bad':'ok';}
+/* Убыток — красная; ниже цели или нет цены — жёлтая. */
+function costTone(r){return r.margin!=null&&r.margin<0?'bad':r.miss.length||r.target!=null&&r.pct!=null&&r.pct<r.target?'warn':'ok';}
 let salesCostOpenId=null;
 function salesCostToggle(id){salesCostOpenId=salesCostOpenId===id?null:id;render();}
 /* Пилюля у статуса заказа или квоты (вариант 1 владельца, 07.12.2026);
@@ -224,7 +268,48 @@ function salesCostPop(o,r,id){
   (r.film?row('Laminate film',ft(r.filmFt2)+' of layers',r.film):'')+
   (r.materials?row('Materials','spacer, sealant, gas',r.materials):'')+
   r.miss.slice(0,3).map(m=>`<div class="cost-miss" data-cost-miss>${esc(m)}</div>`).join('')+(r.miss.length>3?`<div class="cost-miss">+${r.miss.length-3} more</div>`:'')+
-  `<div class="cost-row cost-sum"><span>Cost</span><b>${esc(costMoneyText(r.cost))}</b></div>`+
-  `<div class="cost-row"><span>Sales <small>· before HST</small></span><span>${esc(costMoneyText(r.revenue))}</span></div>`+
-  `<div class="cost-row cost-sum"><span>Margin</span><b class="cost-${costTone(r)}">${esc(costMoneyText(r.margin))} · ${esc(costPctText(r.pct))}</b></div></div>`;
+  /* Вариант A владельца (08.12.2026): маржа товара, накладные, маржа после
+     них и цель отдельной строкой. Без накладных — как было. */
+  (r.rate!=null?`<div class="cost-row cost-sum"><span>Cost of goods</span><b>${esc(costMoneyText(r.goods))}</b></div>`+
+   `<div class="cost-row"><span>Sales <small>· before HST</small></span><span>${esc(costMoneyText(r.revenue))}</span></div>`+
+   `<div class="cost-row" data-cost-gross><span>Gross margin <small>· goods only</small></span><span>${esc(costMoneyText(r.grossMargin))} · ${esc(costPctText(r.grossPct))}</span></div>`+
+   row('Overheads',Math.round(r.unitFt2).toLocaleString('en-US')+' ft² × $'+r.rate.toFixed(2),r.over)+
+   `<div class="cost-row cost-sum"><span>Net margin</span><b class="cost-${costTone(r)}">${esc(costMoneyText(r.margin))} · ${esc(costPctText(r.pct))}</b></div>`
+  :`<div class="cost-row cost-sum"><span>Cost</span><b>${esc(costMoneyText(r.cost))}</b></div>`+
+   `<div class="cost-row"><span>Sales <small>· before HST</small></span><span>${esc(costMoneyText(r.revenue))}</span></div>`+
+   `<div class="cost-row cost-sum"><span>Margin</span><b class="cost-${costTone(r)}">${esc(costMoneyText(r.margin))} · ${esc(costPctText(r.pct))}</b></div>`)+
+  (r.target!=null&&r.pct!=null?`<div class="cost-row" data-cost-target><span>Target ${esc(String(r.target))}%</span><b class="cost-${costTone(r)}">${r.pct>=r.target?'+':'−'}${Math.abs(r.pct-r.target).toFixed(1)} pts</b></div>`:'')+
+  `</div>`;
+}
+
+/* ------------------------- Data → Setup ------------------------- */
+/* Карточка «Overheads & target margin» — только с галочкой Cost & margin. */
+function costSetupEdit(fn){
+ let r=costSetupRow();if(!r){r={id:'main',lines:[],from:'',to:'',targetPct:null};DB.costSetup.push(r);}
+ if(!Array.isArray(r.lines))r.lines=[];fn(r);touch();render();
+}
+function costSetupLineAdd(){costSetupEdit(r=>r.lines.push({id:'oh-'+Date.now().toString(36),name:'',amount:null}));}
+function costSetupLineSet(id,k,v){costSetupEdit(r=>{const l=r.lines.find(x=>x.id===id);if(!l)return;if(k==='name')l.name=String(v||'').slice(0,60);else{const n=v===''?null:Number(v);l.amount=n!=null&&Number.isFinite(n)&&n>=0?n:null;}});}
+function costSetupLineRemove(id){costSetupEdit(r=>{r.lines=r.lines.filter(x=>x.id!==id);});}
+function costSetupSet(k,v){costSetupEdit(r=>{if(k==='targetPct'){const n=v===''?null:Number(v);r.targetPct=n!=null&&Number.isFinite(n)&&n>0&&n<100?n:null;}else if(k==='from'||k==='to')r[k]=costDay(v);});}
+function costSetupHTML(){
+ if(!costCan())return '';
+ const r=costSetupRow()||{lines:[]},lines=Array.isArray(r.lines)?r.lines:[],total=costOverheadTotal(r),oh=costOverheadRate();
+ const table=slTable('mdSetupOverheads',{list:lines,id:l=>l.id,cls:'ncr-table',fill:'name',acts:50,empty:'No overheads',noun:l=>l.length+' line'+(l.length===1?'':'s'),
+  columns:()=>[{k:'name',label:'Per month',type:'text',v:l=>l.name,cell:l=>`<input type="text" maxlength="60" placeholder="Rent" data-cost-line-name="${esc(l.id)}" value="${esc(l.name)}" ${onAct('change',costSetupLineSet,String(l.id),'name',EL_VALUE)}>`},
+   {k:'amount',label:'Amount',type:'number',w:170,money:true,v:l=>l.amount,cell:l=>`<span class="md-num"><input type="number" min="0" step="0.01" data-cost-line-amount="${esc(l.id)}" value="${l.amount==null?'':l.amount}" ${onAct('change',costSetupLineSet,String(l.id),'amount',EL_VALUE)}><span class="mut">CAD</span></span>`}],
+  row:i=>({attrs:` data-cost-line="${esc(i.x.id)}"`,last:`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',costSetupLineRemove,String(i.x.id))}>×</button>`})});
+ const day=k=>`<input type="date" data-cost-${k} value="${esc(costDay(r[k]))}" ${onAct('change',costSetupSet,k,EL_VALUE)}>`;
+ const basis=oh?`${Math.round(oh.ft2).toLocaleString('en-US')} ft² · ${oh.orders} orders`:r.from&&r.to?'No orders in these days':'Set the days';
+ return `<h3>Overheads &amp; target margin <span class="pill">Cost &amp; margin</span></h3><p class="mut">Each order carries its ft² × overheads per ft². Only with the Cost &amp; margin box.</p>
+  <div class="cost-setup" data-cost-setup>
+   <div>${table}<div class="row md-setup-row"><button type="button" data-cost-line-add ${onAct('click',costSetupLineAdd)}>+ Line</button><span class="mut">Total per month</span><b data-cost-total>${esc(costMoneyText(total))}</b></div></div>
+   <div class="cost-setup-side">
+    <div class="cost-setup-days"><label>Orders from</label>${day('from')}<label>to</label>${day('to')}</div>
+    <div class="cost-row"><span>Glass ordered <small>· these days</small></span><b data-cost-basis>${esc(basis)}</b></div>
+    <div class="cost-row cost-sum"><span>Overheads per ft²</span><b data-cost-rate>${oh?'$'+oh.rate.toFixed(2):'—'}</b></div>
+    <label class="cost-setup-target"><span>Target margin</span><span class="md-num"><input type="number" min="1" max="99" step="0.1" data-cost-target-pct value="${r.targetPct==null?'':r.targetPct}" ${onAct('change',costSetupSet,'targetPct',EL_VALUE)}><span class="mut">%</span></span></label>
+    <p class="mut">The days stay until you change them. Below the target — the Margin pill turns amber.</p>
+   </div>
+  </div>`;
 }
