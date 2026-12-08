@@ -92,7 +92,6 @@
 /* Data → Setup: накладные и цель маржи (вариант A владельца, 08.12.2026). */
 .cost-setup{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:22px;align-items:start;margin-bottom:18px}
 .cost-setup-side{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.cost-setup-days{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 8px;align-items:center}
 .cost-setup-target{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .cost-setup-side p{margin:0;font-size:12px}
 .md-setup-row b[data-cost-total]{margin-left:auto}
