@@ -239,7 +239,7 @@ function costUsed(code){
    открытый черновик считается заново — его правят без записи. */
 function costKeep(){return readMemo('costOrder',[DB.salesOrder,DB.cutPlan,DB.glassBatch,DB.glassSheet,DB.masterDataEvent,DB.recut,DB.costSetup],()=>new WeakMap());}
 /* Себестоимость заказа уже посчитана (память costOrder живёт до записи) — для расчёта заранее кусками (C13). */
-function costReady(o){return !!o&&readScope(()=>costKeep().has(o));}
+function costReady(o){return !!o&&(readOn()?costKeep().has(o):readScope(()=>costKeep().has(o)));}
 /* Посчитать заранее, кусками ≤ 50 мс: list — заказы; step(done, total) после каждого куска; конец — done(). Новый вызов
    с тем же owner останавливает прежний. Браузер не замирает: «пусть не быстро, но не замораживает» (владелец). */
 const costWarmJobs=new Map();
@@ -260,7 +260,9 @@ function orderCost(o){
  const r=orderCostLive(o);if(keep)keep.set(o,r);return r;
 }
 /* Нормы обвязки в Data правили — рецепт строки (consPerUnitSaved) берётся
-   заново: раз на отрисовку, а не на каждый заказ (аудит Codex, C6). */
+   заново (аудит Codex, C6). Нормы меняет только запись, а она сбрасывает
+   память (READ_KEEP 'costConsFresh'): сверка — раз до следующей записи, а не
+   на каждый кусок расчёта заранее (costWarm). */
 function costConsFresh(){
  if(typeof consPerFresh!=='function')return;
  if(!readOn()){consPerFresh();return;}
