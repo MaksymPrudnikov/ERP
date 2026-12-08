@@ -625,7 +625,7 @@ function salesListCalcCell(c,rows){
  /* Под итогом — после накладных за дни фильтра Created (Data → Setup,
     владелец 08.12.2026: «система сама посчитает средний процент и сумму маржи»). */
  const net=(c.k==='margin'||c.k==='profit')&&kind==='sum'&&typeof costListNet==='function'?costListNet(rows):null;
- const netLine=v=>net?`<small class="sl-net" data-sum-net="${c.k}" title="${esc('Overheads '+salesListShortDay(net.from)+' – '+salesListShortDay(net.to)+': '+costMoneyText(net.over))}">after overheads ${v}</small>`:'';
+ const netLine=v=>net?`<span class="sl-net" data-sum-net="${c.k}" title="${esc('Overheads '+salesListShortDay(net.from)+' – '+salesListShortDay(net.to)+': '+costMoneyText(net.over))}"><small>after overheads</small> <b>${v}</b></span>`:'';
  if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
   const rev=cost+profit;return `<td class="sl-calc n"><small>Total</small><span data-sum="margin">${rev>0?esc(costPctText(profit/rev*100)):'<span class="mut">—</span>'}</span>${netLine(esc(costPctText(net&&net.pct)))}</td>`;}
  if(c.k==='profit'&&kind==='sum')return cell(finFmt(finMoney(total))).replace(/<\/td>$/,netLine(finFmt(finMoney(net?net.net:0)))+'</td>');
