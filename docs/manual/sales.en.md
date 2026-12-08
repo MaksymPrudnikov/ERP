@@ -304,6 +304,12 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   is kept with the shape and prints the same. A dimension line does not turn — it measures its own direction; move it as before.
 - Holes, hinges, clamps, cutouts, frit and the stamp sit on the drawn edge; their numbers are true. Cutting, area,
   price and machine files do not depend on the picture.
+- **Muntin sizes** (clear sizes, gap, the ladder) are drawing labels (owner, 8 Dec 2026): drag one anywhere — the number
+  follows the mouse, the line moves across itself, leaders go back to its old place; click — **A− A+ ↻ Hide Reset**.
+  Numbers have no “″”; on a mm sheet they are in mm, and the mm sheet keeps its own label places. Cell heights stand
+  inside the right column; when inside the numbers would overlap (a narrow grid), the height column goes outside on the
+  **left** — the ladder is on the right — and the overall size moves out. The gap from the edge to the bar is a black
+  band, wider gap — wider band; no dashed line.
 - **Muntin** bars are always plumb and level, 90°; a clear size stands in its own cell, turned when the cell is narrow.
   **Layout**: Grid — the usual grid (Vertical, Horizontal); **Prairie** — a frame along the edge with one number,
   **From edge**: from the glass edge to the middle of the bar on all four sides. When the glass size changes, the frame
