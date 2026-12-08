@@ -317,7 +317,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   "From edge does not fit this glass", and no bars on the drawing.
 - **Angles** are your choice: move the mouse over the drawing and **∠** appears at the corners (hint: degrees); click —
   the angle stays on the drawing and in print (a square mark for a right angle). To remove it click the angle →
-  **hide**. In mm the angles are there as before.
+  **hide**. In mm — the same (from 8 Dec 2026; before, mm angles were always on).
 
 ## Hinges and clamps on a slanted edge
 

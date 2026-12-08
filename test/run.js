@@ -1179,7 +1179,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       ellipse:{texts:11,diameter:[],radius:[],lengths:[],angles:0},
       oval:{texts:17,diameter:[],radius:['R 304.80','R 304.80'],lengths:['(914.40)','(914.40)','R 304.80','R 304.80'],angles:0},
       /* Прямоугольник — габарит с четырёх сторон (владелец, 04.12.2026): плюс ширина сверху и высота справа, каждый с дюймами. */
-      rect:{texts:19,diameter:[],radius:[],lengths:[],angles:4}
+      rect:{texts:15,diameter:[],radius:[],lengths:[],angles:0}
     });
     const customShape = await p.evaluate(() => {
       const creation=shapePresetChoices().map(x=>x.id);
@@ -1631,10 +1631,11 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const printSvg=shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true}),printDoc=new DOMParser().parseFromString(printSvg,'image/svg+xml');
       const move={axis:line&&line.getAttribute('data-layout-axis'),transform:moved&&moved.getAttribute('transform'),stored:JSON.parse(JSON.stringify(sDraft.drawingLayout[wKey+'|line']||{})),menu:menu,
         printMatches:printDoc.querySelector('[data-layout-key="'+wKey+'|line"]').getAttribute('transform')==='translate(0 40)',printClean:!/(shape-layout-menu|onpointerdown)/.test(printSvg)};
-      const aKey=[...document.querySelectorAll('.shape-metric-layer .shape-layout-item')].map(g=>g.getAttribute('data-layout-key')).find(k=>k.indexOf('mm:angle:')===0);
+      /* Углы в мм — по выбору (08.12.2026): прячем второй габарит высоты.  */
+      const aKey=[...document.querySelectorAll('.shape-metric-layer .shape-layout-item')].map(g=>g.getAttribute('data-layout-key')).find(k=>k==='mm:overall:height2');
       shapeLayoutHide(aKey);
       const hiddenPrint=new DOMParser().parseFromString(shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true}),'image/svg+xml');
-      const hidden={key:/^mm:angle:[A-Z]~[A-Z]$/.test(aKey),screen:document.querySelectorAll('.shape-metric-angle').length,ghosts:document.querySelectorAll('.shape-metric-layer .shape-layout-ghost').length,print:hiddenPrint.querySelectorAll('.shape-metric-angle').length,printArcs:hiddenPrint.querySelectorAll('.shape-metric-angle-arc').length,restore:document.querySelectorAll('.shape-hidden-layout button').length,stored:sDraft.drawingLayout[aKey]&&sDraft.drawingLayout[aKey].hide===true};
+      const hidden={key:aKey==='mm:overall:height2',screen:document.querySelectorAll('.shape-metric-layer .shape-layout-item[data-layout-key="'+aKey+'"]').length,ghosts:document.querySelectorAll('.shape-metric-layer .shape-layout-ghost').length,print:hiddenPrint.querySelectorAll('[data-layout-key="'+aKey+'"]').length,angles:document.querySelectorAll('.shape-metric-angle,.shape-angle-label').length,restore:document.querySelectorAll('.shape-hidden-layout button').length,stored:sDraft.drawingLayout[aKey]&&sDraft.drawingLayout[aKey].hide===true};
       shapeLayoutShow(aKey);shapeLayoutReset(wKey+'|line');
       sDraft.lites={'1':{inset:{A:'1',B:'1',C:'1',D:'1'},edgeOps:{}}};sEdgeLite=1;render();
       const liteLayer=document.querySelector('.shape-metric-layer');
@@ -1644,10 +1645,10 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       return {before,on,move,hidden,lite,stable};
     });
     eq('маленькая иконка выключена по умолчанию, включается и запоминается', {before:metricUi.before,on:{layers:metricUi.on.layers,pressed:metricUi.on.pressed,active:metricUi.on.active,title:metricUi.on.title,stored:metricUi.on.stored}}, {before:{state:false,stored:null,layers:0,hatches:0},on:{layers:1,pressed:'true',active:true,title:'Metric detail · mm and angles',stored:'1'}});
-    eq('метрический SVG убирает повтор W/H, но сохраняет все углы', {lengths:metricUi.on.lengths,angles:metricUi.on.angles,featureLeak:metricUi.on.featureLeak,production:metricUi.on.production,cutting:metricUi.on.cutting}, {lengths:0,angles:4,featureLeak:false,production:true,cutting:false});
-    eq('дюймовые справочные размеры серые и отдельно, метрика SemiBold', metricUi.on.hierarchy, {imperialCount:0,imperialEdgeLabels:0,inchLayers:4,inchLabels:4,inchColor:'#98a2b3',inchWeight:'600',summaryHasBox:false,overallFont:'16',overallWeight:'600',color:'#111827',contourFill:'#f2f4f7',movable:12,hatches:1,hatchLines:3,cuttingHatch:false});
+    eq('метрический SVG убирает повтор W/H; углы — по выбору, как на дюймовом (08.12.2026)', {lengths:metricUi.on.lengths,angles:metricUi.on.angles,featureLeak:metricUi.on.featureLeak,production:metricUi.on.production,cutting:metricUi.on.cutting}, {lengths:0,angles:0,featureLeak:false,production:true,cutting:false});
+    eq('дюймовые справочные размеры серые и отдельно, метрика SemiBold', metricUi.on.hierarchy, {imperialCount:0,imperialEdgeLabels:0,inchLayers:4,inchLabels:4,inchColor:'#98a2b3',inchWeight:'600',summaryHasBox:false,overallFont:'16',overallWeight:'600',color:'#111827',contourFill:'#f2f4f7',movable:8,hatches:1,hatchLines:3,cuttingHatch:false});
     eq('мм-размер тянется как дюймовый, лежит в форме и печатается без меню', metricUi.move, {axis:'y',transform:'translate(0 40)',stored:{dy:40},menu:['A−','A+','↻','Hide','Reset'],printMatches:true,printClean:true});
-    eq('Hide у мм-подписи: угол уходит с дугой с экрана и печати, ключ по рёбрам', metricUi.hidden, {key:true,screen:3,ghosts:1,print:3,printArcs:3,restore:1,stored:true});
+    eq('Hide у мм-подписи: второй габарит высоты уходит с экрана и печати, кружок «+» и строка Hidden её возвращают; углов в мм без выбора нет', metricUi.hidden, {key:true,screen:0,ghosts:1,print:0,angles:0,restore:1,stored:true});
     ok('выбранный лайт использует свой inset-контур и назван в сводке', metricUi.lite.width==='1168.40'&&metricUi.lite.label.includes('Lite 2'), metricUi.lite);
     eq('переключатель не меняет fingerprint и машинные файлы', metricUi.stable, {fingerprint:true,machine:true,dxf:true,cutting:true});
     await c.close();

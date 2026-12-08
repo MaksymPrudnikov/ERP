@@ -390,22 +390,11 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
     /* Касательный стык дуги с прямой: на ломаной дуге он недобирает полшага. */
     if(arcSeg[i]!==arcSeg[(i-1+n)%n]){var nb=metric.vertices[arcSeg[i]?(i+1)%n:(i-1+n)%n];if(Math.abs(v.angleDeg-180)<=Math.abs(nb.angleDeg-180)*.6+.05)return;}
     var b=Q[i],prev=Q[(i-1+n)%n],next=Q[(i+1)%n];
-    /* Дюймовый лист: угол ставит только сам владелец (shapeAnnAngleSvg). */
-    if(opts.inchSheet){corners.push([kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],prev,b,next,v.angleDeg]);return;}
-    var a0=Math.atan2(next[1]-b[1],next[0]-b[0]),a1=Math.atan2(prev[1]-b[1],prev[0]-b[0]);
-    var span=orient>0?shapeMetricPositiveAngle(a1-a0):shapeMetricPositiveAngle(a0-a1),delta=orient*span;
-    var r=Math.max(12,Math.min(30,Math.min(Math.hypot(prev[0]-b[0],prev[1]-b[1]),Math.hypot(next[0]-b[0],next[1]-b[1]))*.24));
-    var mid=a0+delta/2,key=kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],angText='('+shapeMetricFormat(v.angleDeg)+'°)',spot=shapeAngleSpot(mo,b,mid,r,15+(cleanMetric||F.px?10:0),angText.length*13.5*.56,Math.abs(delta)),lx=spot[0],ly=spot[1];
-    var angleText='<text class="shape-metric-angle" data-vertex-index="'+i+'" data-convex="'+(v.convex?'true':'false')+'" x="'+lx+'" y="'+(ly+4.5)+'" text-anchor="middle" font-size="13.5" font-weight="600" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill">'+angText+'</text>';
-    /* Скрытый угол уходит вместе с дугой: дуга без числа ничего не говорит. */
-    if(shapeLayoutHidden(mo,key)){o+=shapeAnnItem(mo,key,angleText,lx,ly);return;}
-    var steps=Math.max(5,Math.ceil(span/(Math.PI/12))),arc='';
-    for(var j=0;j<=steps;j++){var t=a0+delta*j/steps,ax=b[0]+Math.cos(t)*r,ay=b[1]+Math.sin(t)*r;arc+=(j?' L ':'M ')+ax+' '+ay;}
-    if(spot.lead)o+=shapeSlopeLeader([b[0]+Math.cos(mid)*r,b[1]+Math.sin(mid)*r],spot.lead);
-    o+='<path class="shape-metric-angle-arc" data-vertex-index="'+i+'" d="'+arc+'" fill="none" stroke="'+c+'" stroke-width="1.15"/>';
-    o+=shapeAnnItem(mo,key,angleText,lx,ly,{from:[b[0],b[1]],vw:mo.vw});
+    /* Угол ставит только сам владелец — и на дюймовом листе, и в мм (08.12.2026: «спрячь, как в других чертежах: при
+       нажатии они появляются»): ∠ у вершины, клик — угол на листе (shapeAnnAngleSvg). */
+    corners.push([kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],prev,b,next,v.angleDeg]);
   });
-  o+=shapeAnnAnglesSvg(mo,corners,orient);
+  o+=shapeAnnAnglesSvg(mo,corners,orient,arcSeg.some(Boolean));
   o+=shapeMetricCurvesSvg(metric,arcSeg,DP,c,mo,F);
   var xs=Q.map(function(p){return p[0];}),ys=Q.map(function(p){return p[1];});
   var box={left:Math.min.apply(null,xs),right:Math.max.apply(null,xs),top:Math.min.apply(null,ys),bottom:Math.max.apply(null,ys)};

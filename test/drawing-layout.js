@@ -77,10 +77,11 @@ module.exports=async function({page,eq}){
   const onGlass=f=>pts.some(p=>Math.abs(p[0]-f[0])<.01&&Math.abs(p[1]-f[1])<.01);
   return {above:+w.getAttribute('y')<top,text:w.textContent,feet:feet.filter(onGlass).length,ends:feet.map(f=>f[0]).sort((a,b)=>a-b).map(x=>Math.round(x))[0]===Math.round(left)&&Math.round(feet.map(f=>f[0]).sort((a,b)=>b-a)[0])===Math.round(right)};
  }),{above:true,text:'1349.38',feet:2,ends:true});
- eq('mm: every label is a layout item with an mm key named by its edges',await t.p.evaluate(()=>{
+ /* Углы в мм — по выбору, как на дюймовом листе (08.12.2026): у прямоугольника их нет. */
+ eq('mm: every label is a layout item with an mm key named by its edges; angles only by choice',await t.p.evaluate(()=>{
   const keys=[...dlMm(dlOwner()).querySelectorAll('.shape-layout-item')].map(g=>g.getAttribute('data-layout-key'));
   return {all:keys.every(k=>k.indexOf('mm:')===0),edges:keys.filter(k=>/^mm:edge:/.test(k)&&!/\|line$/.test(k)).sort(),angles:keys.filter(k=>k.indexOf('mm:angle:')===0).sort(),lines:keys.filter(k=>/\|line$/.test(k)).sort()};
- }),{all:true,edges:['mm:edge:A','mm:edge:B'],angles:['mm:angle:A~D','mm:angle:B~A','mm:angle:C~B','mm:angle:D~C'],lines:['mm:edge:B|line','mm:overall:height|line','mm:overall:width|line']});
+ }),{all:true,edges:['mm:edge:A','mm:edge:B'],angles:[],lines:['mm:edge:B|line','mm:overall:height|line','mm:overall:width|line']});
  eq('mm: the width line can be dragged to the far side; extensions follow it from the glass',await t.p.evaluate(()=>{
   const d=dlOwner();d.drawingLayout={'mm:overall:width|line':{dy:900}};
   const doc=dlMm(d),g=doc.querySelector('[data-layout-key="mm:overall:width|line"]'),line=g.querySelector('line[marker-start]');
@@ -96,13 +97,13 @@ module.exports=async function({page,eq}){
   return {before,after:g&&g.querySelector('.shape-metric-length').getAttribute('data-edge-id'),moved:!!g&&(g.getAttribute('transform')||'').startsWith('translate(24 0)'),inchTouched:inch.querySelectorAll('[data-layout-key^="mm:"]').length};
  }),{before:'B',after:'B',moved:true,inchTouched:0});
  eq('mm: a hidden label leaves the sheet; the hidden list shows only its own mode',await t.p.evaluate(()=>{
-  const oldDraft=sDraft,oldDetail=sMetricDetail,d=dlOwner();d.drawingLayout={'mm:angle:B~A':{hide:true},'op:A':{hide:true}};
+  const oldDraft=sDraft,oldDetail=sMetricDetail,d=dlOwner();d.drawingLayout={'mm:edge:A':{hide:true},'op:A':{hide:true}};
   const sheet=new DOMParser().parseFromString(ShapeModule.productionSvg(ShapeModule.compute(d),{metric:{},sheet:true}),'image/svg+xml');
   sDraft=d;sMetricDetail=true;const mm=shapeMetricHiddenControlsHTML(ShapeModule.compute(d));sMetricDetail=false;const inch=shapeMetricHiddenControlsHTML(ShapeModule.compute(d));
   sDraft=oldDraft;sMetricDetail=oldDetail;
   return {angles:sheet.querySelectorAll('.shape-metric-angle').length,arcs:sheet.querySelectorAll('.shape-metric-angle-arc').length,ui:sheet.querySelectorAll('.shape-layout-ghost,.shape-layout-menu,[data-on-pointerdown]').length,
-   mm:(mm.match(/shapeLayoutShow/g)||[]).length,mmKey:mm.includes('mm:angle:B~A'),inch:(inch.match(/shapeLayoutShow/g)||[]).length,inchKey:inch.includes('op:A')};
- }),{angles:3,arcs:3,ui:0,mm:1,mmKey:true,inch:1,inchKey:true});
+   edge:sheet.querySelectorAll('[data-layout-key="mm:edge:A"]').length,mm:(mm.match(/shapeLayoutShow/g)||[]).length,mmKey:mm.includes('mm:edge:A'),inch:(inch.match(/shapeLayoutShow/g)||[]).length,inchKey:inch.includes('op:A')};
+ }),{angles:0,arcs:0,ui:0,edge:0,mm:1,mmKey:true,inch:1,inchKey:true});
  /* Меню числа лежит внутри его линии размера. Нажатие на A+ уходило линии и
     выделяло её: в мм габарит 508 не увеличивался (владелец, 21.10.2026).
     Настоящий клик мыши — синтетическое событие этого не ловит. */
