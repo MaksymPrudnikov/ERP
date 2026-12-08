@@ -320,6 +320,8 @@ REP_SRC.stock={label:'Stock now',group:'Inventory',access:'inventory',now:true,h
    (владелец, 07.12.2026: «не все должны иметь доступ»). Числа заказа — как
    колонки Sales Cost и Margin $; накладные — строкой на день. */
 REP_SRC.margin={label:'Sales margin',group:'Sales',access:'cost',hint:'Sales, cost, margin, overheads',rows:h=>repMarginFacts(h),date:['created'],
+ /* warm(range) — заказы периода, чья себестоимость ещё не посчитана: views/reports считает их кусками заранее. */
+ warm:range=>repMarginWarm(range),
  fields:()=>[REP_F.date('created','Created'),REP_F.dim('kind','Row'),REP_F.text('order','Order',r=>r.order||'—'),REP_F.dim('customer','Customer',r=>r.customerId?repCustomer(r.customerId):'—'),
   REP_F.dim('rep','Sales rep',r=>r.rep||'—'),REP_F.num('sales','Sales before HST',{money:true}),REP_F.num('cost','Cost',{money:true}),REP_F.num('profit','Margin $',{money:true}),
   REP_F.num('over','Overheads',{money:true}),REP_F.num('net','After overheads',{money:true}),REP_F.num('orders','Orders')],

@@ -43,24 +43,40 @@ function chartBarGrid(rows,cols){
    SVG: каждый столбик виден, при наведении — дата и число, восемь подписей. */
 const CH_DENSE=120;
 function chartColumnsDense(points,opts){
- const n=points.length,max=Math.max(0,...points.map(p=>+p.value||0)),fmt=opts.fmt||(v=>chNum(v));
- const bars=points.map((p,i)=>{const v=+p.value||0;if(!v||!max)return '';const title=`<title>${esc(p.title||p.label+': '+fmt(v))}</title>`;
-  if(!p.parts){const h=v/max*100;return `<rect x="${i}" y="${(100-h).toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}
-  let y=100;return p.parts.filter(x=>x.value>0).map(x=>{const h=x.value/max*100;y-=h;return `<rect class="${x.cls}" x="${i}" y="${y.toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}).join('');}).join('');
+ /* Ниже нуля (убыток месяца) — столбик вниз от оси нуля, внизу — самое малое число (аудит Codex 08.12.2026, C15). */
+ const n=points.length,max=Math.max(0,...points.map(p=>+p.value||0)),min=Math.min(0,...points.map(p=>+p.value||0)),span=max-min,fmt=opts.fmt||(v=>chNum(v)),zero=span?max/span*100:100;
+ const bars=points.map((p,i)=>{const v=+p.value||0;if(!v||!span)return '';const title=`<title>${esc(p.title||p.label+': '+fmt(v))}</title>`;
+  if(v<0){const h=-v/span*100;return `<rect class="ch-neg" x="${i}" y="${zero.toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}
+  if(!p.parts){const h=v/span*100;return `<rect x="${i}" y="${(zero-h).toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}
+  let y=zero;return p.parts.filter(x=>x.value>0).map(x=>{const h=x.value/span*100;y-=h;return `<rect class="${x.cls}" x="${i}" y="${y.toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}).join('');}).join('');
  const every=Math.max(1,Math.ceil(n/8)),ticks=points.map((p,i)=>i%every===0?`<em style="left:${((i+0.5)/n*100).toFixed(2)}%">${esc(p.label)}</em>`:'').join('');
- return `<div class="ch-dense" role="img" aria-label="${esc(opts.label||'')}"><b>${esc(fmt(max))}</b><svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" shape-rendering="crispEdges">${bars}</svg><div class="ch-dense-x">${ticks}</div></div>`;
+ const axis=min<0?`<rect class="ch-zero" x="0" y="${(zero-.4).toFixed(2)}" width="${n}" height=".8"/>`:'';
+ return `<div class="ch-dense${min<0?' ch-has-neg':''}" role="img" aria-label="${esc(opts.label||'')}"><b>${esc(fmt(max))}</b><svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" shape-rendering="crispEdges">${bars}${axis}</svg>${min<0?`<b class="ch-dense-min">${esc(fmt(min))}</b>`:''}<div class="ch-dense-x">${ticks}</div></div>`;
 }
+/* points: [{label, value, …}]. Значения ниже нуля (убыток месяца) — столбик вниз от оси нуля, со знаком и подписью;
+   у самого малого подпись всегда, как у самого большого (аудит Codex 08.12.2026, C15: раньше — полоска 3 % вверх без
+   подписи). Нет данных (value null) — прочерк. Все ≥ 0 — как было. */
 function chartColumns(points,opts){
  opts=opts||{};if(points.length>CH_DENSE)return chartColumnsDense(points,opts);
- const max=Math.max(0,...points.map(p=>+p.value||0)),top=points.reduce((b,p,i)=>(+p.value||0)>(+points[b].value||0)?i:b,0);
+ const max=Math.max(0,...points.map(p=>+p.value||0)),min=Math.min(0,...points.map(p=>+p.value||0)),top=points.reduce((b,p,i)=>(+p.value||0)>(+points[b].value||0)?i:b,0),low=points.reduce((b,p,i)=>(+p.value||0)<(+points[b].value||0)?i:b,0);
+ const lab=v=>`<b>${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`,none=p=>p.value==null?'<b class="ch-none">—</b>':'';
  const cols=points.map((p,i)=>{
-  const v=+p.value||0,h=max?Math.max(v?3:0,Math.round(v/max*100)):0,show=v>0&&(opts.all||i===top||p.on);
+  const v=+p.value||0,h=max?Math.max(v>0?3:0,Math.round(Math.max(0,v)/max*100)):0,show=v>0&&(opts.all||i===top||p.on);
   const bar=p.parts?`<span class="ch-stack" style="height:${h}%">${p.parts.filter(x=>x.value>0).map(x=>`<i class="${x.cls}" style="flex:${x.value} 1 0"></i>`).join('')}</span>`:`<i style="height:${h}%"></i>`;
   /* Combo: второй показатель — узкий столбик внутри, по своей шкале. */
   const inner=p.inner!=null&&p.inner>0?`<s class="ch-inner" style="height:${Math.max(2,Math.round(p.inner))}%"></s>`:'';
-  return `<span class="ch-col${p.on?' on':''}" title="${esc(p.title||p.label+': '+chNum(v))}"${p.attrs||''}><span class="ch-col-bar">${show?`<b>${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`:''}${bar}${inner}</span><em>${p.tick===false?'':esc(p.label)}</em></span>`;
+  const title=` title="${esc(p.title||p.label+': '+chNum(v))}"${p.attrs||''}`,tick=`<em>${p.tick===false?'':esc(p.label)}</em>`;
+  if(min<0){
+   /* Шкала одна и вверх, и вниз; ось нуля — на up % от верха; под самым малым — место под его подпись (14 %). */
+   const k=86/(max-min),up=max*k,hp=v>0?Math.max(1.5,v*k):0,hn=v<0?Math.max(1.5,-v*k):0,showNeg=v<0&&(opts.all||i===low||p.on);
+   return `<span class="ch-col ch-split${p.on?' on':''}"${title}><span class="ch-col-bar"><span class="ch-axis" style="top:${up.toFixed(2)}%"></span>`+
+    (v>0?`<i class="ch-pos" style="bottom:${(100-up).toFixed(2)}%;height:${hp.toFixed(2)}%"></i>`+(show?`<b style="bottom:calc(${(100-up+hp).toFixed(2)}% + 2px)">${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`:''):'')+
+    (v<0?`<i class="ch-neg" style="top:${up.toFixed(2)}%;height:${hn.toFixed(2)}%"></i>`+(showNeg?`<b class="ch-nb" style="top:calc(${(up+hn).toFixed(2)}% + 2px)">${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`:''):'')+
+    (p.value==null?`<b class="ch-none" style="bottom:calc(${(100-up).toFixed(2)}% + 2px)">—</b>`:'')+`</span>${tick}</span>`;
+  }
+  return `<span class="ch-col${p.on?' on':''}"${title}><span class="ch-col-bar">${show?lab(v):none(p)}${bar}${inner}</span>${tick}</span>`;
  }).join('');
- return `<div class="ch-cols${opts.all?' ch-all':''}" role="img" aria-label="${esc(opts.label||'')}">${cols}</div>`;
+ return `<div class="ch-cols${opts.all?' ch-all':''}${min<0?' ch-has-neg':''}" role="img" aria-label="${esc(opts.label||'')}">${cols}</div>`;
 }
 /* Легенда разбивки: цветной квадрат и подпись цветом текста. */
 function chartLegend(items){

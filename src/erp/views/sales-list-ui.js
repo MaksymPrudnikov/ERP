@@ -316,7 +316,7 @@ function salesListValue(info,k){
   /* Себестоимость с «чего нет» (miss) неизвестна: в итоги, сортировку, Excel, архив и отчёт не идёт (аудит Codex
      08.12.2026, C1) — ячейка показывает известную часть с Partial (costInfo). Архивный заказ на просмотре — числа
      строки архива (costOfShown). */
-  case 'cost':case 'profit':case 'margin':{const r=costOfShown(o);info.memo.costInfo=r;v=!r||r.miss.length?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
+  case 'cost':case 'profit':case 'margin':{if(salesCostHold&&!costReady(o))return null;const r=costOfShown(o);info.memo.costInfo=r;v=!r||r.miss.length?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
   case 'balance':if(!q&&finOrderCounts(o)){const b=finOrderBalance(o);info.memo.balanceInfo=b;v=b.balance;}break;
   case 'hold':v=!q&&o.onHold?'On Hold':'Not on hold';break;
   case 'delivery':v=o.delivery==='delivery'?'Delivery':'Pickup';break;
@@ -583,7 +583,7 @@ function salesListCell(info,col){
   case 'area':return `<td class="n">${salesListNum(v,1)}</td>`;
   case 'total':return `<td class="n${!q&&finOrderCounts(o)?'':' mut'}">${finFmt(v)}</td>`;
   case 'receipts':return `<td class="n">${v==null?'<span class="mut">—</span>':finFmt(v)}</td>`;
-  case 'cost':case 'profit':case 'margin':{const r=info.memo.costInfo,part=!!(r&&r.miss.length),mark=part?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&(r.est>0||r.guess)?'<small class="cost-note">est.</small>':'';
+  case 'cost':case 'profit':case 'margin':{if(v==null&&salesCostPending&&!info.a&&!costReady(info.o))return '<td class="n"><span class="mut">…</span></td>';const r=info.memo.costInfo,part=!!(r&&r.miss.length),mark=part?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&(r.est>0||r.guess)?'<small class="cost-note">est.</small>':'';
    /* Известная часть — только у Cost: маржа от неполной себестоимости завышена (Cost 0 — «100 %»), её нет. */
    const x=v!=null||!part||col.k!=='cost'?v:finMoney(r.cost);
    if(x==null)return `<td class="n"><span class="mut">—</span>${mark}</td>`;
@@ -630,6 +630,7 @@ function salesListCalcCell(c,rows){
  /* Под итогом — после накладных за дни фильтра Created (Data → Setup,
     владелец 08.12.2026: «система сама посчитает средний процент и сумму маржи»).
     Не строкой под числом — подсказкой при наведении на итог (владелец). */
+ if(c.cost&&salesCostPending)return `<td class="sl-calc n"><small>${(salesListCalcOptions(c).find(x=>x[0]===kind)||[])[1]}</small><span data-sum="${c.k}"><span class="mut" data-sales-cost-wait>Cost · 0%</span></span></td>`;
  const net=(c.k==='margin'||c.k==='profit')&&kind==='sum'&&typeof costListNet==='function'?costListNet(rows):null;
  const netTip=(td,v)=>net?td.replace('<td class="sl-calc',`<td data-sum-net="${c.k}" title="${esc('After overheads: '+v+' · overheads '+salesListShortDay(net.from)+' – '+salesListShortDay(net.to)+': '+costMoneyText(net.over))}" class="sl-calc`):td;
  if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
@@ -648,9 +649,26 @@ function salesListOpenSelected(){
  if(r.n)ncrView(r.n.id);else if(r.a)archiveOpen(r.o.id);else motionSheet(()=>salesOrderEdit(id));
 }
 function salesListSelectedOrders(){return [...salesListSel].filter(id=>{const o=(DB.salesOrder||[]).find(x=>x.id===id);return !!o&&!salesIsQuote(o);});}
+/* Колонки Cost / Margin (аудит Codex 08.12.2026, C13): себестоимость заказов списка считается заранее кусками ≤ 50 мс с
+   процентом (costWarm) — на годе без архива это 26 с одной задачей на слабом ПК. Пока заказ не посчитан, его ячейка и
+   итоги — «…»; маленький список — сразу. */
+let salesCostHold=false,salesCostPending=0;
+let SALES_COST_SYNC=100;
+function salesCostColsOn(){return salesListScope()==='sales'&&typeof costCan==='function'&&costCan()&&salesListColumns().some(c=>c.cost);}
 function salesListView(){
+ try{return salesListViewIn();}finally{salesCostHold=false;}
+}
+function salesListViewIn(){
  const box=document.querySelector('#app .sl-wide');salesListScrollKeep=box?{x:box.scrollLeft,y:box.scrollTop}:null;salesListStepNow=salesListStep();
- const p=salesListLoadPrefs(),{all,infos,pool}=salesListBase(),own=salesListScope()==='sales',source=own?pool:infos,filtered=salesListRows(source),quick=own?p.quick||'all':'all',anyDate=quick==='all'&&!own?filtered:salesListRows(source,['created']),shown=quick==='all'?filtered:anyDate.filter(r=>salesQuickTest(quick,r)),rows=own&&salesStatusFilter?shown.filter(r=>salesListStatusKey(r)===salesStatusFilter):shown,cols=salesListColumns();
+ const costOn=salesCostColsOn();salesCostHold=costOn;salesCostPending=0;
+ const pick=()=>{const p=salesListLoadPrefs(),{all,infos,pool}=salesListBase(),own=salesListScope()==='sales',source=own?pool:infos,filtered=salesListRows(source),quick=own?p.quick||'all':'all',anyDate=quick==='all'&&!own?filtered:salesListRows(source,['created']),shown=quick==='all'?filtered:anyDate.filter(r=>salesQuickTest(quick,r));return {p,all,infos,pool,own,source,filtered,quick,anyDate,shown,rows:own&&salesStatusFilter?shown.filter(r=>salesListStatusKey(r)===salesStatusFilter):shown};};
+ let got=pick();
+ if(costOn){
+  const pend=got.rows.filter(r=>!r.a&&!r.n&&!costReady(r.o)).map(r=>r.o);
+  if(pend.length<=SALES_COST_SYNC){salesCostHold=false;if(pend.length)got=pick();}
+  else{salesCostPending=pend.length;costWarm('sales',pend,(i,n)=>{const el=document.querySelector('[data-sales-cost-wait]');if(el)el.textContent='Cost · '+Math.floor(i/n*100)+'%';},()=>{if(tab==='sales')render();});}
+ }
+ const {p,all,infos,pool,own,source,filtered,quick,anyDate,shown,rows}=got,cols=salesListColumns();
  salesListSel=new Set([...salesListSel].filter(id=>rows.some(r=>r.o.id===id)));
  const selOrders=salesListSelectedOrders(),allHeld=selOrders.length>0&&selOrders.every(id=>(DB.salesOrder.find(o=>o.id===id)||{}).onHold);
  const holdBtn=`<button type="button" class="sl-quiet sl-hold-quiet" data-hold-button ${selOrders.length?'':'disabled'} ${onAct('click',salesListHoldSelected)}>${allHeld?'Release':'On Hold'}${selOrders.length?' ('+selOrders.length+')':''}</button>`;

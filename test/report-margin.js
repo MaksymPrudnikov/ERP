@@ -114,4 +114,42 @@ module.exports=async function({page,eq}){
    return {view:[v.cost,v.profit],day:a.created===salesListIsoDay(at),n:rows.filter(z=>z.id===id).length};}
   finally{archiveIndex=keepI;archiveVisit=keepV;}
  }),{view:[111,89],day:true,n:1});
+ /* ---------------- PR 2 «скорость и показ» (аудит Codex 08.12.2026) ---------------- */
+ eq('C12: прошлый период — с тем же фильтром по показателю: Margin % ≥ 30 оставляет и в сравнении только такие строки',await t.p.evaluate(()=>{
+  oqReset();DB.costSetup=[];const keep=archiveIndex,mk=(id,num,at,cost,profit)=>[id,{kind:'order',status:'done',customerId:'',number:num,createdAt:at,rep:true,row:{cost,profit}}];
+  archiveIndex=new Map([mk('N1','SO-N1','2026-03-05T15:00:00Z',60,40),mk('N2','SO-N2','2026-03-06T15:00:00Z',90,10),mk('P1','SO-P1','2025-03-05T15:00:00Z',70,30),mk('P2','SO-P2','2025-03-06T15:00:00Z',80,20)]);
+  try{const q=readScope(()=>repQuery(repCleanQuery({source:'margin',date:{f:'created',from:'2026-03-01',to:'2026-03-31'},dims:['order'],metrics:['profit'],having:[{m:'margin',op:'gte',v:['30','']}],compare:'year'}),{}));
+   return {keys:q.keys,now:q.total[0],prev:q.compare.total[0]};}finally{archiveIndex=keep;}
+ }),{keys:['SO-N1'],now:40,prev:30});
+
+ eq('C14: список значений Customer у источника маржи себестоимость не считает',await t.p.evaluate(()=>{
+  oqReset();DB.costSetup=[];rmCut();rmCut();storageInvalidate();const keep=window.orderCost;let n=0;window.orderCost=o=>{n++;return keep(o);};
+  try{const v=readScope(()=>repFieldValues(REP_SRC.margin,'customer'));return {values:v.length>0,costs:n};}finally{window.orderCost=keep;}
+ }),{values:true,costs:0});
+
+ eq('C13: себестоимость заказов периода — заранее кусками (costWarm): после него запрос себестоимость не считает; Sales — «…» и процент, потом числа',await (async()=>{
+  const r=await t.p.evaluate(async()=>{
+   oqReset();DB.costSetup=[];const ids=[rmCut(),rmCut(),rmCut()];storageInvalidate();
+   const before=readScope(()=>repMarginWarm(['',''])).length;
+   await new Promise(res=>costWarm('qa',readScope(()=>repMarginWarm(['',''])),null,res));
+   const keep=window.orderCostLive;let n=0;window.orderCostLive=o=>{n++;return keep(o);};
+   let after,calls;try{after=readScope(()=>repMarginWarm(['',''])).length;readScope(()=>repQuery(repCleanQuery({source:'margin',date:{f:'created',preset:'all'},metrics:['profit']}),{}));calls=n;}finally{window.orderCostLive=keep;}
+   /* Sales: список больше порога — ячейки «…», итог с процентом; посчитали — числа. */
+   storageInvalidate();const sync=SALES_COST_SYNC;SALES_COST_SYNC=1;
+   const pr=salesListLoadPrefs();pr.filters={};pr.quick='all';['cost','profit','margin'].forEach(k=>{const c=pr.cols.find(x=>x.k===k);if(c)c.on=true;});
+   soDraft=null;soEdit=null;tab='sales';render();const dbg='';const wait=!!document.querySelector('[data-sales-cost-wait]'),dots=[...document.querySelectorAll('td')].filter(td=>td.textContent.trim()==='…').length;
+   await new Promise(res=>{const tick=()=>document.querySelector('[data-sales-cost-wait]')?setTimeout(tick,30):res();setTimeout(tick,30);});
+   SALES_COST_SYNC=sync;const done=(document.querySelector('[data-sum="cost"]')||{textContent:''}).textContent;tab='dashboard';render();
+   return {before,after,calls,wait,dots:dots>0,done:/\$\d/.test(done),ids:ids.length};
+  });return r;
+ })(),{before:3,after:0,calls:0,wait:true,dots:true,done:true,ids:3});
+ eq('C15: столбики ниже нуля — вниз от оси нуля, со знаком и подписью; все ≥ 0 — как было; плотная гистограмма — тоже',await t.p.evaluate(()=>{
+  const d=html=>{const x=document.createElement('div');x.innerHTML=html;return x;};
+  const neg=d(chartColumns([{label:'Jan',value:400},{label:'Feb',value:-120},{label:'Mar',value:0},{label:'Apr',value:-45}],{fmt:v=>String(v),all:true}));
+  const pos=d(chartColumns([{label:'Jan',value:400},{label:'Feb',value:120}],{fmt:v=>String(v),all:true}));
+  const dense=d(chartColumns(Array.from({length:130},(_,i)=>({label:'d'+i,value:i===5?-50:i})),{fmt:v=>String(v)}));
+  const top=e=>parseFloat(e.style.top),axis=neg.querySelector('.ch-axis');
+  return {bars:neg.querySelectorAll('.ch-neg').length,labels:[...neg.querySelectorAll('b.ch-nb')].map(b=>b.textContent),below:[...neg.querySelectorAll('i.ch-neg')].every(i=>top(i)===top(axis)),
+   pos:[pos.querySelectorAll('.ch-split,.ch-axis').length,pos.querySelectorAll('.ch-col-bar>i').length],dense:[dense.querySelectorAll('rect.ch-neg').length,(dense.querySelector('.ch-dense-min')||{}).textContent]};
+ }),{bars:2,labels:['-120','-45'],below:true,pos:[0,2],dense:[1,'-50']});
 };

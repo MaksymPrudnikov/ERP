@@ -260,7 +260,9 @@ function repResultOf(q,ctx){
  repResults.set(key,res);return res;
 }
 function repHeavy(){return (DB.stationScan||[]).length+(DB.salesOrder||[]).length*40>60000;}
-function repSlow(q){const c=repCost.get(q.source);return c==null?repHeavy():c>REP_SYNC_MS;}
+/* Источник со строками «заранее» (warm): много непосчитанных — в фоне, даже если прошлый запрос был быстрым (C13). */
+function repSlow(q){const S=REP_SRC[q.source];if(S&&S.warm&&readScope(()=>S.warm(repRange(q.date||{}))).length>REP_WARM_SYNC)return true;const c=repCost.get(q.source);return c==null?repHeavy():c>REP_SYNC_MS;}
+const REP_WARM_SYNC=50;
 function repPageQueries(r,p){return p.widgets.filter(w=>repSourceAllowed(w.q.source)).map(w=>repWidgetQuery(r,w));}
 /* Страница: 'ready' — всё посчитано; 'stale' — показываются прежние графики,
    новые считаются; 'wait' — процент вместо графиков. Быстрые — сразу. */
@@ -280,6 +282,14 @@ function repBuildStart(key,r,p){
   if(repBuild!==b)return;
   const ctx=repCtx(),qs=repPageQueries(r,p),next=qs.find(q=>!repResults.has(repResultKey(q,ctx)));
   if(!next){repBuild=null;render();return;}
+  /* Источник с дорогими строками (маржа: себестоимость заказов периода) сначала считает их кусками ≤ 50 мс с процентом,
+     запрос потом берёт готовое — одной долгой задачи нет (аудит Codex 08.12.2026, C13). */
+  const S=REP_SRC[next.source],range=S&&S.warm?repRange(next.date||{}):null,list=S&&S.warm?readScope(()=>S.warm(range)):[];
+  if(list.length){
+   const show=pct=>{b.pct=pct;const el=document.querySelector('[data-rep-archive-wait]'),up=document.querySelector('[data-rep-updating]');if(el)el.textContent=repBuildText(b);if(up)up.textContent=repBuildText(b,true);};
+   costWarm('reports',list,(i,n)=>{if(repBuild===b)show(Math.floor(i/n*99));},()=>{if(repBuild===b)setTimeout(step,0);});
+   return;
+  }
   readScope(()=>repResultOf(next,ctx));
   b.pct=Math.floor(qs.filter(q=>repResults.has(repResultKey(q,ctx))).length/qs.length*100);
   const el=document.querySelector('[data-rep-archive-wait]'),up=document.querySelector('[data-rep-updating]');if(el)el.textContent=repBuildText(b);if(up)up.textContent=repBuildText(b,true);

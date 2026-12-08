@@ -10,6 +10,7 @@
         (цена на день), Recut (unit «R…»), итоги заказа finOrderTotals
    OUT: orderCost(o) → {cost, revenue, margin, pct, target, glass, recut,
         film, materials, est, lines: Map lineId → то же по строке, miss};
+        costReady(o), costWarm(owner, list, step, done) — расчёт заранее кусками;
         costCan(); DB.costSetup (накладные в месяц и цель), costTarget,
         costPeriodOverheads(from, to), costListNet(rows) — итог Sales после
         накладных, costSetupHTML (Data → Setup);
@@ -236,9 +237,25 @@ function costUsed(code){
 /* ------------------------------ Заказ ------------------------------ */
 /* Посчитанное по записи базы живёт до любой записи (erp/read-scope);
    открытый черновик считается заново — его правят без записи. */
+function costKeep(){return readMemo('costOrder',[DB.salesOrder,DB.cutPlan,DB.glassBatch,DB.glassSheet,DB.masterDataEvent,DB.recut,DB.costSetup],()=>new WeakMap());}
+/* Себестоимость заказа уже посчитана (память costOrder живёт до записи) — для расчёта заранее кусками (C13). */
+function costReady(o){return !!o&&readScope(()=>costKeep().has(o));}
+/* Посчитать заранее, кусками ≤ 50 мс: list — заказы; step(done, total) после каждого куска; конец — done(). Новый вызов
+   с тем же owner останавливает прежний. Браузер не замирает: «пусть не быстро, но не замораживает» (владелец). */
+const costWarmJobs=new Map();
+function costWarm(owner,list,step,done){
+ const job={i:0};costWarmJobs.set(owner,job);
+ const run=()=>{
+  if(costWarmJobs.get(owner)!==job)return;
+  const t=performance.now();readScope(()=>{while(job.i<list.length&&performance.now()-t<40)orderCost(list[job.i++]);});
+  if(job.i<list.length){if(step)step(job.i,list.length);setTimeout(run,0);return;}
+  costWarmJobs.delete(owner);if(done)done();
+ };
+ setTimeout(run,0);
+}
 function orderCost(o){
  if(!o)return null;
- const keep=readOn()&&o!==(typeof soDraft==='undefined'?null:soDraft)?readMemo('costOrder',[DB.salesOrder,DB.cutPlan,DB.glassBatch,DB.glassSheet,DB.masterDataEvent,DB.recut,DB.costSetup],()=>new WeakMap()):null;
+ const keep=readOn()&&o!==(typeof soDraft==='undefined'?null:soDraft)?costKeep():null;
  if(keep&&keep.has(o))return keep.get(o);
  const r=orderCostLive(o);if(keep)keep.set(o,r);return r;
 }
