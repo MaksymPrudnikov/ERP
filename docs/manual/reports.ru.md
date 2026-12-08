@@ -129,6 +129,7 @@ Reports — конструктор отчётов, как Looker Studio: вы с
 | PO lines · Supplier receipts · Supplier bills | закупки | с галочкой Purchasing |
 | Shop now | стекло в цеху сейчас | где стоит, сколько ждёт, просрочка |
 | Customers | клиент | последний заказ, новые, сумма продаж |
+| Sales margin | заказ или день накладных | продажи до HST, себестоимость, маржа, после накладных — только с галочкой Cost & margin (раздел 5.4) |
 
 Работа кромки (Edgework) засчитывается стеклу, в чьём маршруте на этой станции она есть, и делится между такими стёклами
 юнита. Пакет «лайт 1 — ламинат 6+6 с Lami Polish, лайт 2 — 6+6+6 с Flat Polish», 37 × 71: на POLISH плиты лайта 1 получают
@@ -176,6 +177,40 @@ Free, Reserved, On order, Minimum — в единице строки (листы
 - **Отменённые юниты** не ждут: остальное готово к сроку — On time. Исключение: стекло юнита разбили, Recut ждёт
   батча, и клиент отменил этот юнит. Отмена снимает новое стекло Recut, но Recut всё ещё «In queue», и заказ Late.
   Случай редкий — Late правят руками (владелец, 17.11.2026).
+
+### 5.4 Маржа (Sales margin)
+
+Только с галочкой **Cost & margin** (Users) и администратору — как колонки Cost и Margin в Sales. Без неё источника нет в
+списке Data, а отчёт, где все графики — маржа, не виден в каталоге; график маржи в смешанном отчёте пишет «Needs Cost &
+margin access.» Строка — заказ или один день накладных.
+
+| Поле | Как считается |
+|---|---|
+| Created | день создания заказа — как колонка Created в Sales; по нему период и месяцы |
+| Sales before HST | Cost + Margin $ заказа: сумма до HST без депозита за скид |
+| Cost, Margin $ | те же числа, что колонки Cost и Margin $ в Sales; заказ в архиве — его строка Sales на день ухода |
+| Margin % | Margin $ ÷ Sales before HST × 100 по всем заказам строки отчёта — взвешенный, не среднее процентов |
+| Overheads | накладные Data → Setup: сумма в месяц ÷ 30.44 на каждый день периода, не дальше сегодня |
+| After overheads, After overheads % | Margin $ − Overheads; то же ÷ Sales before HST × 100 |
+| Orders | заказы (без квот и отменённых) |
+| Row | Order — заказ, Overheads — день накладных |
+
+- Квоты и отменённые заказы — не продажа (как в Finance). Заказ без себестоимости или без итога (нет цены) в деньги не
+  входит — как в итогах Margin в Sales, — но в Orders считается.
+- Числа совпадают с Sales: фильтр Created в Sales за месяц, статусы без Cancelled — итоги Margin $ и Margin % те же, что
+  строка этого месяца в отчёте.
+- Накладные — у фирмы, а не у клиента: фильтр по клиенту или Sales rep отсекает их, и After overheads тогда равно Margin $.
+- Сумма в месяц — сегодняшняя: правка Data → Setup пересчитывает и прошлые месяцы (истории сумм нет).
+- Период без начала (All time) — накладные с первого заказа, как Sales без фильтра Created. Месяц, который ещё идёт, —
+  накладные по сегодня.
+- Себестоимость считается только у заказов периода: месяц не ждёт расчёта всего года.
+- Пример (год тестового цеха, накладные $270 000 в месяц): январь 2026 — Sales $550 243.52, Cost $180 359.28, Margin
+  $369 884.24 · 67.2%; накладные 270 000 × 31 / 30.44 = $274 989.73; After overheads $94 894.51 · 17.2%.
+
+Готовый отчёт **Sales · margin by month** (папка Sales, This year; вариант A владельца, 08.12.2026 — «всё одной
+таблицей»): сверху итог периода — Sales before HST, Cost, Margin $, Margin %, After overheads, After overheads %; таблица
+**By month** — те же колонки и Overheads по месяцам, строка Total; внизу колонки **Margin $ by month**. Помещается на один
+лист Letter. Месяц другого периода — фильтр Date над отчётом.
 
 ## 6. Свой показатель (Custom metric)
 
@@ -1557,5 +1592,34 @@ Everything on the shelves now.
 | Sheet ft² on hand | Sum of Sheet ft² on hand |
 | Pieces | Sum of Pieces |
 | Lines | Count of rows |
+
+### Sales margin · cost
+
+Sales, cost, margin, overheads.
+
+| Field | Kind |
+|---|---|
+| Created | Date |
+| Row | List |
+| Order | Text |
+| Customer | List |
+| Sales rep | List |
+| Sales before HST | Number |
+| Cost | Number |
+| Margin $ | Number |
+| Overheads | Number |
+| After overheads | Number |
+| Orders | Number |
+
+| Metric | How |
+|---|---|
+| Sales before HST | Sum of Sales before HST |
+| Cost | Sum of Cost |
+| Margin $ | Sum of Margin $ |
+| Margin % | Margin $ ÷ Sales before HST × 100 |
+| Overheads | Sum of Overheads |
+| After overheads | Sum of After overheads |
+| After overheads % | After overheads ÷ Sales before HST × 100 |
+| Orders | Sum of Orders |
 
 <!-- fields:end -->

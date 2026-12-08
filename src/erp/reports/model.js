@@ -23,7 +23,7 @@
 DEFAULT.report=[];
 DEFAULT.reportSeed=0;
 const REP_TYPES=[['number','Number'],['table','Table'],['bars','Bars'],['columns','Columns'],['combo','Combo'],['line','Line'],['pie','Pie']];
-const REP_SEED_VERSION=14;
+const REP_SEED_VERSION=15;
 /* Версия 7 (26.10.2026): стартовые Production — по подпапкам (каталог
    деревом, view/reports). У базы переезжают только те, чью папку не меняли. */
 const REP_START_FOLDERS={plan:'Production / Cutting',cut:'Production / Cutting',sheets:'Production / Cutting',sheetcut:'Production / Cutting',offcuts:'Production / Cutting',
@@ -38,7 +38,10 @@ function repIsAdmin(){return typeof accessCan==='function'&&accessCan(ACCESS_ADM
    Screens в Users (владелец, 11.10.2026: начальник производства, Shipping). */
 function repCanScreens(){return repIsAdmin()||typeof accessCan==='function'&&typeof USER_SECTIONS!=='undefined'&&USER_SECTIONS.includes('screens')&&accessCan('screens');}
 function repCanEdit(r){return !!r&&(repIsAdmin()||!!r.ownerId&&r.ownerId===repMe());}
-function repVisible(r){const me=repMe();return !!r&&(repIsAdmin()||r.share==='all'||r.ownerId===me||Array.isArray(r.share)&&r.share.includes(me));}
+/* Отчёт, где все графики — маржа, без галочки Cost & margin не виден совсем
+   (владелец, 07.12.2026: «не все должны иметь доступ»). */
+function repCostOnly(r){const ws=(r.pages||[]).flatMap(p=>p.widgets||[]);return ws.length>0&&ws.every(w=>w.q&&(REP_SRC[w.q.source]||{}).access==='cost');}
+function repVisible(r){const me=repMe();return !!r&&!(repCostOnly(r)&&!repSourceAllowed('margin'))&&(repIsAdmin()||r.share==='all'||r.ownerId===me||Array.isArray(r.share)&&r.share.includes(me));}
 function repFind(id){return (DB.report||[]).find(r=>r.id===id)||null;}
 
 /* ------------------------------ Чистка ------------------------------- */
@@ -334,7 +337,13 @@ function REP_STARTERS(){
     repW('table','customers',{title:'Not ordering lately',dims:['customer'],metrics:['daysSince','orders'],filters:[{f:'daysSince',op:'gt',v:['90']}],sort:{by:'metric',i:0,dir:'desc'},limit:50})]],
    ['New',[repW('columns','customers',{title:'New customers by month',date:{f:'firstOrder'},dims:['firstOrder:month'],metrics:['customers'],filters:[{f:'orders',op:'gt',v:['0']}]}),
     repW('table','customers',{title:'New customers',date:{f:'firstOrder'},dims:['customer'],metrics:['orders','daysSince'],filters:[{f:'orders',op:'gt',v:['0']}],sort:{by:'metric',i:0,dir:'desc'},limit:50})]],
-   ['Top customers',[repW('table','customers',{title:'Top customers · sales total',dims:['customer'],metrics:['orders','total','avgOrder','daysSince'],filters:[{f:'orders',op:'gt',v:['0']}],sort:{by:'metric',i:1,dir:'desc'},limit:30})]]],12)
+   ['Top customers',[repW('table','customers',{title:'Top customers · sales total',dims:['customer'],metrics:['orders','total','avgOrder','daysSince'],filters:[{f:'orders',op:'gt',v:['0']}],sort:{by:'metric',i:1,dir:'desc'},limit:30})]]],12),
+  /* Версия 15 (08.12.2026): маржа по месяцам создания заказа — вариант A
+     владельца («всё одной таблицей»), только с галочкой Cost & margin. */
+  R('margin','Sales · margin by month','Sales','thisYear',[],[
+   ['Summary',[repW('number','margin',{title:'This period',date:{f:'created'},metrics:['sales','cost','profit','margin','net','netPct']}),
+    repW('table','margin',{title:'By month',date:{f:'created'},dims:['created:month'],metrics:['sales','cost','profit','margin','over','net','netPct']}),
+    repW('columns','margin',{title:'Margin $ by month',date:{f:'created'},dims:['created:month'],metrics:['profit']})]]],15)
  ];
 }
 
