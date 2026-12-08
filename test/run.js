@@ -3961,7 +3961,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const printed=document.createElement('div');printed.innerHTML=shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true});
       const out={axes:g.v,screen:labels(document.getElementById('shapeLivePreview')),print:labels(printed)};
       cancelShapeEdit();return out;
-    }), {axes:[10.0625,20,30,39.9375],screen:['9 5/16″','9 5/16″','9 3/8″','9 5/16″','9 5/16″'],print:['9 5/16″','9 5/16″','9 3/8″','9 5/16″','9 5/16″']});
+    }), {axes:[10.0625,20,30,39.9375],screen:['9 5/16','9 5/16','9 3/8','9 5/16','9 5/16'],print:['9 5/16','9 5/16','9 3/8','9 5/16','9 5/16']});
 
     /* Посадка бара принадлежит изделию: зазор от кромки, торцевой зазор и оси
        задаются в форме и меняют и геометрию, и раскрой. На чертеже виден сам
@@ -3986,10 +3986,11 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
           if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)c++;}return c;};
       const g=shapeMuntinGeoForDraft().geo;
       const v=(g.v||[]).slice().sort((a,b)=>a-b),h=(g.h||[]).slice().sort((a,b)=>a-b);
-      const out={sightline:document.querySelectorAll('#shapeLivePreview .shape-muntin-sightline').length,
+      /* Зазор — чёрная полоса от кромки, пунктира нет; числа без знака дюйма (владелец, 08.12.2026). */
+      const out={sightline:document.querySelectorAll('#shapeLivePreview .shape-muntin-sightline').length+':'+document.querySelectorAll('#shapeLivePreview .shape-muntin-gap').length,
         gap:lab('gap'),clear:lab('clear'),run:lab('run'),overlapping:clash()};
       /* Накопительный размер идёт от зазора до БЛИЖНЕГО лица бара. */
-      out.fromGap=[dimIn(v[1]-g.face/2-g.ix),dimIn(h[1]-g.face/2-g.iy)];
+      out.fromGap=[frac64(v[1]-g.face/2-g.ix),frac64(h[1]-g.face/2-g.iy)];
       setShapeMuntinSetup('verticalBars',1);setShapeMuntinSetup('horizontalBars',1);
       out.singleBarRun=lab('run');
       const cut0=cut();
@@ -4004,10 +4005,10 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       out.cutChanged=cutInset!==cut0;out.clearanceChanged=cutClear!==cutInset;
       sWorkspaceTab='designer';cancelShapeEdit();
       return out;
-    })()`), {sightline:1,gap:['7/16″','7/16″'],
-             clear:['15 5/16″','15 1/4″','15 5/16″','11 5/16″','11 1/4″','11 5/16″'],
-             run:['31 3/16″','23 3/16″'],overlapping:0,
-             fromGap:['31 3/16″','23 3/16″'],singleBarRun:[],
+    })()`), {sightline:'0:1',gap:['7/16','7/16'],
+             clear:['15 5/16','15 1/4','15 5/16','11 5/16','11 1/4','11 5/16'],
+             run:['31 3/16','23 3/16'],overlapping:0,
+             fromGap:['31 3/16','23 3/16'],singleBarRun:[],
              junkIgnored:true,restored:true,cutChanged:true,clearanceChanged:true});
 
     /* Бар — часть юнита, поэтому он рисуется на том же производственном

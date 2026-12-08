@@ -53,7 +53,7 @@ function shapeSlopeFree(Q,a,b,n,off){
 /* Рёбра на листе: куда смотрит, ряд размера, прямой ли он (тот же расчёт, что у
    подписей сторон в shape/drawing). ctx — {def, result, mm, smart, clean, busy}. */
 function shapeSlopeEdges(points,ids,F,straight,ctx){
-  var n=points.length,Q=points.map(function(p){return shapeAt(F,p);}),cw=fabSignedArea(points)<0,sides=shapeEdgeSides(ctx.def),lanes={},count={},lane={};
+  var n=points.length,Q=points.map(function(p){return shapeAt(F,p);}),cw=fabSignedArea(points)<0,sides=shapeEdgeSides(ctx.def,F),lanes={},count={},lane={};
   var side=function(i){
     var a=Q[i],b=Q[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=(b[1]-a[1])/L*(cw?1:-1),ny=-(b[0]-a[0])/L*(cw?1:-1);
     return {nx:nx,ny:ny,key:Math.abs(nx)>Math.abs(ny)?(nx>0?'R':'L'):(ny>0?'B':'T')};
@@ -125,7 +125,8 @@ function shapeSlopeOverallFeet(E,F,ends){
 function shapeOverallGap(F,sides,clean,rows,pushed,key,full){
   var v=key==='L'||key==='R',gap=clean||!full?104:v?48:44,base=sides.base(key),row=rows[key];
   if(F.px)return Math.max(v&&full?48:gap,base,row&&row+66,v?48+pushed[key]:0);
-  return Math.max(gap,base>110?base:0,row>52?row+66:0);
+  /* Лист в мм: габарит — за лесенкой и столбцом раскладки (shapeEdgeSides mun), а не поверх них. */
+  return Math.max(gap,base>110?base:0,row>52?row+66:0,sides.mun&&sides.mun[key]?base+30:0);
 }
 /* Под шапкой листа (PRODUCTION DRAWING и строка под ней). */
 var SHAPE_TITLE_ROOM=64;
@@ -133,7 +134,7 @@ var SHAPE_TITLE_ROOM=64;
    край листа. Дюймовый чертёж с пресетом вмещает две, дальше — по ряду на метку. */
 function shapeSlopePads(points,ids,F,ctx){
   if(!ctx.mm&&!ctx.lite){var m=shapeEdgeSides(ctx.def).mfg,p={};Object.keys(m).forEach(function(k){p[k]=m[k]>2?(m[k]-2)*SHAPE_MARK_ROW+(k==='T'?SHAPE_TITLE_ROOM:0):0;});return p;}
-  var E=shapeSlopeEdges(points,ids,F,shapeSlopeStraight(points,ids),ctx),box=shapeBoxPx(F),sides=shapeEdgeSides(ctx.def),rows={L:0,R:0,T:0,B:0},pushed={L:0,R:0},full={},row=ctx.clean?50:44;
+  var E=shapeSlopeEdges(points,ids,F,shapeSlopeStraight(points,ids),ctx),box=shapeBoxPx(F),sides=shapeEdgeSides(ctx.def,F),rows={L:0,R:0,T:0,B:0},pushed={L:0,R:0},full={},row=ctx.clean?50:44;
   E.forEach(function(e){
     if(!e.near)return;
     var room=e.flat?0:shapeSlopeRoom(F,e.id);
@@ -197,7 +198,8 @@ function shapeSlopeChainAt(o,p){
 }
 function shapeSlopeChainPos(o){return o.pos+o.dir*shapeDimChainShift(o);}
 /* В мм у дюймового числа — знак дюйма. */
-function shapeSlopeChainText(o){return o.text+(o.T&&(o.T.metric||o.T.inchMark)&&!/″$/.test(o.text)?'″':'');}
+/* raw — число уже в единицах листа (размеры раскладки: мм на листе в мм, без знака дюйма). */
+function shapeSlopeChainText(o){return o.text+(!o.raw&&o.T&&(o.T.metric||o.T.inchMark)&&!/″$/.test(o.text)?'″':'');}
 function shapeSlopeChainLines(o){
   var pos=shapeSlopeChainPos(o),put=function(p,far){return shapeSlopeChainAt(o,o.vertical?[far?p[0]:pos,p[1]]:[p[0],far?p[1]:pos]);},out=[[put(o.a),put(o.b)]];
   if(o.witness)[o.a,o.b].forEach(function(p){out.push([put(p,true),put(p)]);});

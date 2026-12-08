@@ -55,5 +55,16 @@ module.exports=async function({page,eq}){
    scale:/scale\(1\.3\)/.test((d.querySelector('[data-mb-dim="mb:cv2"] .shape-mb-num')||{getAttribute:()=>''}).getAttribute('transform')||''),
    hidden:!d.querySelector('[data-mb-dim="mb:cv3"]'),menu:!!d.querySelector('.shape-dim-menu'),ghost:!!d.querySelector('.shape-dim-ghost'),ladder:!!d.querySelector('[data-mb-dim="mb:rh2"]')};
  }),{moved:true,scale:true,hidden:true,menu:false,ghost:false,ladder:true});
+ eq('столбец высот — внутри; тесно (3 × 5 на 32 1/2 × 87) — снаружи слева, лесенка справа; числа без ″; на листе в мм — мм (своё место, ключ mm:); зазор — чёрная полоса, растёт с GAP, пунктира нет',await p.evaluate(()=>{
+  const glassLeft=()=>Math.min(...[...document.querySelectorAll('#shapeLivePreview .shape-muntin-bar')].map(b=>b.getBoundingClientRect().left));
+  const colX=()=>[...document.querySelectorAll('#shapeLivePreview [data-mb-dim^="mb:ch"] .shape-mb-num text')].map(t=>t.getBoundingClientRect().right);
+  const one=(w,h,v,hb)=>{tab='configurators';openShapeNew('rectangle');sDraft.manufacturingItems=[];sDraft.w=w;sDraft.h=h;sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_white',verticalBars:v,horizontalBars:hb});sDraft=normalizeShapeDef(sDraft);sView='production';render();};
+  one('32 1/2','87',3,5);const tight=colX().every(x=>x<glassLeft()),texts=[...document.querySelectorAll('#shapeLivePreview [data-mb-dim] .shape-mb-num text')].some(t=>/″/.test(t.textContent));
+  const band=()=>{const g=document.querySelector('#shapeLivePreview .shape-muntin-gap');return g&&g.getAttribute('d');},b0=band(),dashed=document.querySelectorAll('#shapeLivePreview .shape-muntin-sightline').length;
+  setShapeMuntinSetup('edgeInsetX','1');const b1=band();
+  sMetricDetail=true;render();const mm=[...document.querySelectorAll('#shapeLivePreview [data-mb-dim^="mm:mb:cv"] .shape-mb-num text')].map(t=>t.textContent)[0];sMetricDetail=false;
+  one('36','48',2,2);const inside=colX().every(x=>x>glassLeft());
+  return {tight,inside,inch:texts,band:!!b0&&b1!==b0,dashed,mm};
+ }),{tight:true,inside:true,inch:false,band:true,dashed:0,mm:'180.98'});
  await p.evaluate(()=>{cancelShapeEdit();});
 };
