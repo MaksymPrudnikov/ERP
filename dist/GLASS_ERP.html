@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iymVxQkeXZq6/cQ8Vp7gMgQEf1xIOayhWkp+4dxv6ec=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EfOSnDA+Gmx/hKscvtOLSiecrDpgavkF0KW3cCMQGng=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5100,7 +5100,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='09cd9f088969';
+var ERP_BUILD='e5a968b0dcb0';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -28646,7 +28646,7 @@ function orderLogFor(orderId){
    IN : набор изменений базы (storageDiff) перед записью — touch в
         erp/storage; кто — orderLogActor (erp/sales/order-log)
    OUT: DB.masterDataEvent {id, at, by, byId, tbl, rowId, row, what, field,
-        was, now}; mdLogRows — строки вкладки Change log;
+        was, now, data — у удалённой точки поставки её строка}; mdLogRows — строки вкладки Change log;
         mdExportData / mdImportPlan / mdImportApply — Export / Import только
         Master Data
 
@@ -28668,13 +28668,18 @@ const MD_LOG_TABLES={
  spacerSystem:'Spacer systems',surroundRecipe:'Surround recipes',iguPart:'IGU parts',stockReason:'Stock reasons'
 };
 const MD_LOG_SETTINGS={cutting:'Cutting',company:'Company',stickerTemplate:'Stickers',formTemplate:'Forms',orderSetup:'Setup'};
+/* Удалённая точка поставки остаётся в журнале строкой целиком (data): себестоимость заказов, порезанных до удаления,
+   считается по её цене (erp/sales/order-cost; аудит Codex 08.12.2026, C3). Закупочную цену сервер прячет и здесь. */
+const MD_LOG_KEEP={glassSheet:['productCode','supplier','sheetWIn','sheetHIn','purchasePrice','purchaseUnit','freightPct','currency','priceDate']};
+function mdLogKeep(tbl,row){const f=MD_LOG_KEEP[tbl];if(!f||!row)return null;const out={};f.forEach(k=>{if(row[k]!==undefined)out[k]=row[k];});return out;}
 const MD_LOG_TEXT=120;
 
 function normalizeMdLog(){
  if(!Array.isArray(DB.masterDataEvent))DB.masterDataEvent=[];
  const s=v=>typeof v==='string'?v:'';
  DB.masterDataEvent=DB.masterDataEvent.filter(e=>e&&typeof e==='object'&&typeof e.tbl==='string'&&typeof e.at==='string'&&typeof e.what==='string')
-  .map(e=>({id:s(e.id)||salesUid('MDE'),at:e.at,by:s(e.by),byId:s(e.byId),tbl:e.tbl,rowId:s(e.rowId),row:s(e.row),what:e.what,field:s(e.field),was:s(e.was),now:s(e.now)}));
+  .map(e=>Object.assign({id:s(e.id)||salesUid('MDE'),at:e.at,by:s(e.by),byId:s(e.byId),tbl:e.tbl,rowId:s(e.rowId),row:s(e.row),what:e.what,field:s(e.field),was:s(e.was),now:s(e.now)},
+   e.what==='Deleted'&&MD_LOG_KEEP[e.tbl]&&e.data&&typeof e.data==='object'&&!Array.isArray(e.data)?{data:mdLogKeep(e.tbl,e.data)}:{}));
 }
 function mdLogValue(v){
  if(v===undefined||v===null||v==='')return '';
@@ -28735,7 +28740,7 @@ function mdLogCapture(changes){
   if(!MD_LOG_TABLES[c.tbl]||!storageBase.has(c.tbl))return;
   mdLogPairs(c).forEach(([id,a,b])=>{
    if(!a&&b){push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Created');n++;}
-   else if(a&&!b){push(c.tbl,id,mdLogRowName(a,id,c.tbl),'Deleted');n++;return;}
+   else if(a&&!b){push(c.tbl,id,mdLogRowName(a,id,c.tbl),'Deleted');const keep=mdLogKeep(c.tbl,a);if(keep)DB.masterDataEvent[DB.masterDataEvent.length-1].data=keep;n++;return;}
    else if(a&&b)mdLogFields(a,b).forEach(([k,x,y])=>{if(c.tbl==='priceList'&&k==='rows')return;push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
    if(c.tbl==='priceList'&&b)mdLogPriceRows(a,b).forEach(([k,x,y])=>{push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
   });
@@ -30899,7 +30904,7 @@ let readDepth=0,readMemos=null,readForce=false;
    вкладки, с сервера — сбрасывает (storageInvalidate); новый день тоже:
    «сегодня» и просрочка считаются от даты. От экрана, фильтров и открытого
    заказа эти значения не зависят. Внутри записи — только свежие. */
-const READ_KEEP=new Set(['shopLoad','shopLoadSpeed','costLog','costPlan','costUsed','costOrder','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
+const READ_KEEP=new Set(['shopLoad','shopLoadSpeed','costLog','costGone','costPlan','costUsed','costOrder','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
  'recutByOrder','salesById','salesLineStatus','salesMeasureDraft','shapeById','shippingByOrder','shippingCtx','shippingReady','shippingOrders','stationBatchIndex','stationPieceIndex','stationScansByPiece','unitIdByKey','salesListInfos']);
 function readKeepKey(key){return READ_KEEP.has(key)||key.startsWith('mdById:')||key.startsWith('optQueue:')||key.startsWith('carrierOn:');}
 let readKeep=new Map(),readKeepDay=0;
@@ -31952,6 +31957,11 @@ function cloudPriceRetake(ops){
   if(!CLOUD_PRICE_TABLES.includes(tbl)&&![...rows.values()].some(has))return;
   rows.forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
  });
+ /* Строки архива заказов (Cost, Margin $, Margin %) лежат не в storageBase, а в своём складе: их версии тоже
+    сбрасываются, и опрос с нуля забирает их с новой видимостью (аудит Codex 08.12.2026, C11). Копии `L:` — по своим
+    таблицам, их меняет сужение прав ниже. */
+ const pre=cloudKey('_archive','');
+ [...s.vers.keys()].forEach(k=>{if(k.startsWith(pre)&&!k.slice(pre.length).startsWith('L:')){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
 }
 async function cloudRightsCheck(){
  const s=cloudSync;if(Date.now()-(s.rightsAt||0)<CLOUD_RIGHTS_MS)return;
@@ -53344,7 +53354,10 @@ function salesListValue(info,k){
   case 'area':v=Math.round(lines.reduce((s,l)=>{const a=salesLineAreas(l,o);return s+(a.valid?a.actual*salesPositiveInt(l.qty,1):0);},0)*10)/10;break;
   case 'total':{const t=finOrderTotals(o);v=t.complete?finMoney(t.grand):null;break;}
   case 'receipts':v=!q&&finOrderCounts(o)?finOrderPaid(o.id).paid:null;break;
-  case 'cost':case 'profit':case 'margin':{const r=orderCost(o);info.memo.costInfo=r;v=!r?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
+  /* Себестоимость с «чего нет» (miss) неизвестна: в итоги, сортировку, Excel, архив и отчёт не идёт (аудит Codex
+     08.12.2026, C1) — ячейка показывает известную часть с Partial (costInfo). Архивный заказ на просмотре — числа
+     строки архива (costOfShown). */
+  case 'cost':case 'profit':case 'margin':{const r=costOfShown(o);info.memo.costInfo=r;v=!r||r.miss.length?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
   case 'balance':if(!q&&finOrderCounts(o)){const b=finOrderBalance(o);info.memo.balanceInfo=b;v=b.balance;}break;
   case 'hold':v=!q&&o.onHold?'On Hold':'Not on hold';break;
   case 'delivery':v=o.delivery==='delivery'?'Delivery':'Pickup';break;
@@ -53611,9 +53624,11 @@ function salesListCell(info,col){
   case 'area':return `<td class="n">${salesListNum(v,1)}</td>`;
   case 'total':return `<td class="n${!q&&finOrderCounts(o)?'':' mut'}">${finFmt(v)}</td>`;
   case 'receipts':return `<td class="n">${v==null?'<span class="mut">—</span>':finFmt(v)}</td>`;
-  case 'cost':case 'profit':case 'margin':{const r=info.memo.costInfo,mark=r&&r.miss.length?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&r.est>0?'<small class="cost-note">est.</small>':'';
-   if(v==null)return '<td class="n"><span class="mut">—</span></td>';
-   return `<td class="n">${col.k==='margin'?`<b class="cost-${v<0?'bad':'ok'}">${esc(costPctText(v))}</b>`:finFmt(v)}${mark}</td>`;}
+  case 'cost':case 'profit':case 'margin':{const r=info.memo.costInfo,part=!!(r&&r.miss.length),mark=part?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&(r.est>0||r.guess)?'<small class="cost-note">est.</small>':'';
+   /* Известная часть — только у Cost: маржа от неполной себестоимости завышена (Cost 0 — «100 %»), её нет. */
+   const x=v!=null||!part||col.k!=='cost'?v:finMoney(r.cost);
+   if(x==null)return `<td class="n"><span class="mut">—</span>${mark}</td>`;
+   return `<td class="n">${col.k==='margin'?`<b class="cost-${x<0?'bad':'ok'}">${esc(costPctText(x))}</b>`:finFmt(x)}${mark}</td>`;}
   case 'balance':{
    if(v==null&&!info.memo.balanceInfo)return '<td class="n"><span class="mut">—</span></td>';
    const b=info.memo.balanceInfo;
@@ -66821,16 +66836,30 @@ function cutEstCompare(){
    Recut идёт в себестоимость своей строки при выручке $0.
 
    Как считается:
-   · Лист раскроя стоит цену ft² его точки поставки × площадь листа минус
-     куски, ушедшие в сток (S-); эту сумму делят стёкла листа по площади —
-     отход листа оплачивают его стёкла. Кусок S- вместо листа — по цене ft²
-     этого стекла.
+   · Лист раскроя стоит цену ft² своей точки поставки × площадь листа минус
+     куски, ушедшие в сток (S-). Отход делит весь батч — «процент батча»
+     (владелец, 08.12.2026): листы одного стекла батча складываются, сумму
+     делят все его стёкла (и Recut) по площади. Нет цены у одного листа —
+     Partial у всех стёкол этого стекла батча. Кусок S- вместо листа — по
+     цене ft² этого стекла.
+   · Точка поставки — того же поставщика, что лист плана: того же размера,
+     иначе любого; у другого поставщика цену не берём — «No price · точка»
+     (аудит Codex 08.12.2026, C3). План без поставщика (старый) — тот же
+     размер, иначе любая точка, тогда est. Удалённую точку журнал Data
+     хранит целиком: дни до удаления считаются по ней.
    · Цена — на день резки батча (первое cutStartedAt, иначе день раскроя):
      журнал Master Data хранит каждую смену цены «было → стало», правка
-     прайса старые заказы не двигает. Валюта не CAD — не пересчитываем
-     (курса в ERP нет): строка «USD price», себестоимость неполная.
+     прайса старые заказы не двигает. Материалы и плёнка — на тот же день
+     заказа (первый из его батчей), до батча — сегодня. Валюта цены не CAD —
+     не пересчитываем (курса в ERP нет): «USD price», себестоимость неполная.
+   · Все деньги в ERP — CAD (владелец, 08.12.2026). Заказ в другой валюте —
+     без маржи: пилюля «Cost …», в деньги Sales и отчёта не входит.
+   · Себестоимость с любым «чего нет» (miss) неизвестна: колонки Sales
+     (salesListValue), итоги, сортировка, Excel, архив и отчёт её не берут;
+     ячейка показывает известную часть с Partial.
    · Ещё не порезано (квота, заказ до батча) — прикидка: ft² стекла /
-     средний Used % этого стекла за 30 дней × цена сегодня; помечено est.
+     Used % — этого стекла за 30 дней (от 10 листов), иначе цеха за 30 дней,
+     иначе этого стекла и цеха за всё время — × цена сегодня; помечено est.
    · Покупное стекло (без «We cut it») — цена ft² × площадь, без отхода.
    · Материалы — рецепт юнита склада расходников × цена единицы хранения
      (фут рамки, кг герметика и газа; упаковка — через «в упаковке»).
@@ -66843,7 +66872,9 @@ function cutEstCompare(){
      маржи». У заказа и строки — маржа товара (покупка → продажа), цель
      сравнивается с ней. Накладные в месяц — Data → Setup; в Sales под
      Margin $ и Margin % — итог за дни фильтра Created и он же после
-     накладных этих дней (сумма в месяц × дни / 30.44; дни — до сегодня).
+     накладных этих дней (сумма в месяц × дни / 30.4375 — средний месяц
+     365.25 / 12; дни — до сегодня). Подсказка — только когда список сужен
+     одним Created: у списка одного клиента накладные фирмы не вычитаются.
    · Выручка — всё до HST, без депозита за скид; по строке — Line Total в
      той же доле. Лопнувший лист к заказу не относится (Reports → Plan vs
      actual).
@@ -66871,23 +66902,38 @@ function costSizeDims(size){
  if(m)return {w:+m[1],h:+m[2]};
  return +size.w>0&&+size.h>0?{w:+size.w,h:+size.h}:null;
 }
-/* Цена ft² стекла: точка поставки того же размера и поставщика, иначе того
-   же размера, иначе того же поставщика, иначе любая с ценой. */
+/* Удалённые точки поставки: журнал Data хранит строку целиком (md-log). */
+function costGone(){
+ const build=()=>(DB.masterDataEvent||[]).filter(e=>e&&e.tbl==='glassSheet'&&e.what==='Deleted'&&e.data&&typeof e.data==='object').map(e=>Object.assign({},e.data,{id:e.rowId,goneAt:e.at}));
+ return readOn()?readMemo('costGone',[DB.masterDataEvent],build):build();
+}
+/* Точки стекла на день: нынешние и удалённые после этого дня. */
+function costGlassRows(code,day){
+ const C=String(code||'').toUpperCase(),of=s=>s&&String(s.productCode||'').toUpperCase()===C;
+ return (DB.glassSheet||[]).filter(of).concat(day?costGone().filter(s=>of(s)&&String(s.goneAt)>day):[]);
+}
+function costPointName(code,size){const d=costSizeDims(size);return [code,size&&size.supplier||'',d?d.w+'×'+d.h:''].filter(Boolean).join(' · ');}
+/* Цена ft² стекла. У листа плана — точка его поставщика: того же размера,
+   иначе любого; другой поставщик — нет цены. Лист без поставщика (старый
+   план) — тот же размер, иначе любая, тогда guess (est.). Без листа
+   (покупное, прикидка) — любая с ценой. */
 function costGlassPrice(code,size,day){
- const C=String(code||'').toUpperCase(),all=(DB.glassSheet||[]).filter(s=>s&&String(s.productCode||'').toUpperCase()===C);
+ const all=costGlassRows(code,day);
  if(!all.length)return {ft2:null,miss:'No supply point · '+code};
  const d=costSizeDims(size),sup=size&&size.supplier||'';
  const same=s=>!!d&&s.sheetWIn!=null&&s.sheetHIn!=null&&Math.abs(Math.max(+s.sheetWIn,+s.sheetHIn)-Math.max(d.w,d.h))<0.51&&Math.abs(Math.min(+s.sheetWIn,+s.sheetHIn)-Math.min(d.w,d.h))<0.51;
  const priced=all.filter(s=>costNum(costField('glassSheet',s,'purchasePrice',day))!=null).sort((a,b)=>String(b.priceDate||'').localeCompare(String(a.priceDate||'')));
- const pick=[s=>same(s)&&s.supplier===sup,same,s=>!!sup&&s.supplier===sup,()=>true].reduce((hit,test)=>hit||priced.find(test),null);
- if(!pick)return {ft2:null,miss:'No purchase price · '+code};
+ const tests=sup?[s=>same(s)&&s.supplier===sup,s=>s.supplier===sup]:d?[same,()=>true]:[()=>true];
+ let pick=null,at=0;tests.some((t,i)=>{pick=priced.find(t)||null;at=i;return !!pick;});
+ if(!pick)return {ft2:null,miss:(sup?'No price · '+costPointName(code,size):'No purchase price · '+code)};
+ const guess=!sup&&!!d&&at>0;
  const cur=String(costField('glassSheet',pick,'currency',day)||'CAD').toUpperCase();
  if(cur!=='CAD')return {ft2:null,miss:cur+' price · '+code};
  const price=costNum(costField('glassSheet',pick,'purchasePrice',day)),unit=mdUnitCode(costField('glassSheet',pick,'purchaseUnit',day),'sqft');
  const area=+pick.sheetWIn>0&&+pick.sheetHIn>0?pick.sheetWIn*pick.sheetHIn/144:null;
  const ft2=unit==='sqft'?price:unit==='sqm'?price/10.7639104:area&&['sheet','each','lite'].includes(unit)?price/area:null;
  if(ft2==null)return {ft2:null,miss:'Price unit · '+code};
- return {ft2:ft2*(1+(costNum(costField('glassSheet',pick,'freightPct',day))||0)/100),miss:''};
+ return {ft2:ft2*(1+(costNum(costField('glassSheet',pick,'freightPct',day))||0)/100),miss:'',guess};
 }
 /* Цена единицы хранения материала обвязки (фут рамки, кг остального). */
 function costMatPrice(table,id,day){
@@ -66932,14 +66978,24 @@ function costPeriodOverheads(from,to){
  const days=Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
  return {over:total*days/COST_MONTH_DAYS,days,from:a,to:b,total};
 }
-/* Итог Sales после накладных: дни — фильтр Created, без него — от первого
-   заказа списка. Margin $ и выручка — строк с ценами. */
+/* Итог Sales после накладных: дни — фильтр Created (только From — до
+   сегодня, только To — от первого заказа списка), без него — от первого до
+   последнего заказа. Margin $ и выручка — строк с полной себестоимостью.
+   Список сужен ещё чем-то (клиент, представитель, статус, быстрый вид) —
+   подсказки нет: накладные — у фирмы, а не у клиента (аудит Qwen 08.12.2026). */
+function costListNarrow(){
+ const p=salesListLoadPrefs(),f=p.filters||{};
+ if(Object.keys(f).some(k=>k!=='created'&&typeof salesListFilterActive==='function'&&salesListFilterActive(f[k])))return true;
+ if(p.quick&&p.quick!=='all')return true;
+ if(typeof salesStatusFilter!=='undefined'&&salesStatusFilter)return true;
+ return typeof salesListFind!=='undefined'&&!!String(salesListFind[salesListScope()]||'').trim()&&typeof mobilePhone==='function'&&mobilePhone();
+}
 function costListNet(rows){
- if(!costCan()||!(costOverheadTotal(costSetupRow())>0))return null;
+ if(!costCan()||!(costOverheadTotal(costSetupRow())>0)||costListNarrow())return null;
  const d=typeof salesListDateParts==='function'?salesListDateParts(salesListLoadPrefs().filters.created):{};
  let cost=0,profit=0,first='',last='';
  rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit'),c=salesListValue(r,'created');if(c){if(!first||c<first)first=c;if(!last||c>last)last=c;}if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
- const p=costPeriodOverheads(d.simple&&d.from||first,d.simple&&d.to||last);if(!p)return null;
+ const dated=!!(d.simple&&(d.from||d.to)),p=costPeriodOverheads(dated&&d.from||first,dated?d.to||salesListDay(new Date()):last);if(!p)return null;
  const rev=cost+profit;
  return Object.assign(p,{profit,net:profit-p.over,pct:rev>0?(profit-p.over)/rev*100:null});
 }
@@ -66949,21 +67005,32 @@ function costPlanDay(plan,b){
  let d='';(b&&b.items||[]).forEach(i=>{if(i.cutStartedAt&&(!d||i.cutStartedAt<d))d=i.cutStartedAt;});
  return d||plan.at||(b&&b.createdAt)||'';
 }
-/* Стёкла раскроя: стекло → {cost, area ft², sheet — его доля листа ft², miss}. */
+/* Стёкла раскроя: стекло → {cost, area ft², sheet — его доля листов ft²,
+   miss, guess}. «Процент батча» (владелец, 08.12.2026): листы одной группы
+   раскроя (одно стекло батча) — цена ft² своего листа × (площадь − S-) —
+   складываются, сумму делят все стёкла группы по площади. Два листа по
+   $173.33: заказ A 78 ft², B 12 ft² → A $300.44, B $46.22. */
 function costPlanPieces(plan){
  const memo=readOn()?readMemo('costPlan',[DB.cutPlan,DB.glassSheet,DB.masterDataEvent],()=>new WeakMap()):null;
  let out=memo&&memo.get(plan);if(out)return out;
  out=new Map();const day=costPlanDay(plan,glassBatchFind(plan.batch));
- (plan.groups||[]).forEach(g=>(g.sheets||[]).forEach(s=>{
-  const size=s.size||g.sheet,d=costSizeDims(size),inches=(s.pieces||[]).reduce((n,p)=>n+p.w*p.h,0);if(!inches||!d)return;
-  const price=costGlassPrice(g.glass,size,day),pay=Math.max(0,d.w*d.h/144-(+s.keep||0));
-  (s.pieces||[]).forEach(p=>{const share=p.w*p.h/inches;out.set(p.piece,{cost:price.ft2==null?null:price.ft2*pay*share,area:p.w*p.h/144,sheet:pay*share,miss:price.miss});});
- }));
+ (plan.groups||[]).forEach(g=>{
+  let cost=0,pay=0,inches=0,miss='',guess=false;const pieces=[];
+  (g.sheets||[]).forEach(s=>{
+   const size=s.size||g.sheet,d=costSizeDims(size),own=(s.pieces||[]).reduce((n,p)=>n+p.w*p.h,0);if(!own||!d)return;
+   const price=costGlassPrice(g.glass,size,day),area=Math.max(0,d.w*d.h/144-(+s.keep||0));
+   pay+=area;inches+=own;if(price.miss)miss=miss||price.miss;else cost+=price.ft2*area;if(price.guess)guess=true;
+   (s.pieces||[]).forEach(p=>pieces.push(p));
+  });
+  pieces.forEach(p=>{const share=p.w*p.h/inches;out.set(p.piece,{cost:miss?null:cost*share,area:p.w*p.h/144,sheet:pay*share,miss,guess});});
+ });
  if(memo)memo.set(plan,out);return out;
 }
-/* Used % стекла для прикидки: раскрои этого стекла за 30 дней, иначе за всё
-   время — если листов хотя бы COST_USED_MIN; меньше — средний по цеху (один
-   полупустой лист Recut дал бы Used 7 % и себестоимость втрое больше цены). */
+/* Used % стекла для прикидки: этого стекла за 30 дней (листов хотя бы
+   COST_USED_MIN), иначе цеха за 30 дней, иначе этого стекла за всё время
+   (от COST_USED_MIN), иначе цеха за всё время (аудит Codex 08.12.2026, C5:
+   свежий средний цеха вернее старой истории марки). Меньше листов — не
+   своё: один полупустой лист Recut дал бы Used 7 % и себестоимость втрое. */
 const COST_USED_MIN=10;
 function costUsed(code){
  const build=()=>{
@@ -66973,7 +67040,7 @@ function costUsed(code){
   return {recent,ever};
  };
  const t=readOn()?readMemo('costUsed',[DB.cutPlan],build):build(),k=String(code||'').toUpperCase();
- const big=x=>x&&x.n>=COST_USED_MIN?x:null,x=big(t.recent.get(k))||big(t.ever.get(k))||t.recent.get('*')||t.ever.get('*');
+ const big=x=>x&&x.n>=COST_USED_MIN?x:null,x=big(t.recent.get(k))||t.recent.get('*')||big(t.ever.get(k))||t.ever.get('*');
  return x&&x.s>0?Math.min(1,x.u/x.s):1;
 }
 
@@ -66986,17 +67053,29 @@ function orderCost(o){
  if(keep&&keep.has(o))return keep.get(o);
  const r=orderCostLive(o);if(keep)keep.set(o,r);return r;
 }
+/* Нормы обвязки в Data правили — рецепт строки (consPerUnitSaved) берётся
+   заново: раз на отрисовку, а не на каждый заказ (аудит Codex, C6). */
+function costConsFresh(){
+ if(typeof consPerFresh!=='function')return;
+ if(!readOn()){consPerFresh();return;}
+ readMemo('costConsFresh',[DB.surroundRecipe].concat(typeof CONS_TABLES!=='undefined'?CONS_TABLES.map(t=>DB[t[0]]):[]),()=>{consPerFresh();return true;});
+}
 function orderCostLive(o){
- const today=new Date().toISOString(),lines=new Map(),cut=new Map();
- const L=id=>{let x=lines.get(id);if(!x)lines.set(id,x={glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,cost:0,revenue:null,margin:null,pct:null,miss:new Set()});return x;};
+ const today=new Date().toISOString(),lines=new Map(),cut=new Map(),seen=new Set();let cutDay='',planDay='';
+ costConsFresh();
+ const L=id=>{let x=lines.get(id);if(!x)lines.set(id,x={glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,cost:0,revenue:null,margin:null,pct:null,guess:false,miss:new Set()});return x;};
  /* Порезанное и разложенное по листам: цена своего листа на день резки. */
  if(!salesIsQuote(o)&&o.id)glassBatchEntries(o.id).forEach(x=>{
   if(x.item.releasedAt)return;
   const plan=cutPlanFor(x.batch.number),pc=plan&&costPlanPieces(plan).get(x.item.piece);if(!pc)return;
-  const l=L(x.part.lineId);if(pc.miss)l.miss.add(pc.miss);
+  if(!seen.has(x.batch.number)){seen.add(x.batch.number);(x.batch.items||[]).forEach(i=>{if(i.cutStartedAt&&(!cutDay||i.cutStartedAt<cutDay))cutDay=i.cutStartedAt;});const d=plan.at||x.batch.createdAt||'';if(d&&(!planDay||d<planDay))planDay=d;}
+  const l=L(x.part.lineId);if(pc.miss)l.miss.add(pc.miss);if(pc.guess)l.guess=true;
   if(String(x.item.unit).charAt(0)==='R'){l.recut+=pc.cost||0;l.recutN++;return;}
   l.glass+=pc.cost||0;l.glassFt2+=pc.area;l.sheetFt2+=pc.sheet;cut.set(x.part.key,(cut.get(x.part.key)||0)+1);
  });
+ /* Материалы и плёнка — по цене на день резки заказа (первое cutStartedAt его батчей, иначе день раскроя), до батча —
+    сегодня (аудит Qwen, Р4). */
+ const priceDay=cutDay||planDay||today;
  (o.lines||[]).forEach(line=>{
   const l=L(line.id),p=salesLineCommercialPrice(line,o),units=p.qty||0,a=salesLineAreas(line,o),ft2=a.valid?a.actual:0;
   glassBatchComponents(o,line).forEach(c=>{
@@ -67009,30 +67088,42 @@ function orderCostLive(o){
   /* Плёнка: слои каждого зазора склейки — по площади юнита. */
   const m=salesMakeupById(o,line.makeupId);
   (m&&m.panes||[]).forEach(pane=>{if(pane.category==='laminated')salesLamFilms(pane).forEach(f=>{
-   const layers=salesInterlayerLayerCount(f.layers!=null?f.layers:2),fp=costFilmPrice(f.productId,today);
+   const layers=salesInterlayerLayerCount(f.layers!=null?f.layers:2),fp=costFilmPrice(f.productId,priceDay);
    if(fp.miss){l.miss.add(fp.miss);return;}l.film+=fp.ft2*ft2*layers*units;l.filmFt2+=ft2*layers*units;
   });});
   let per=null;try{per=o===(typeof soDraft==='undefined'?null:soDraft)?consPerUnit(line,o):consPerUnitSaved(line,o);}catch(e){per=null;}
   (per||new Map()).forEach((q,key)=>{
    if(!Number.isFinite(q)){l.miss.add('Recipe incomplete');return;}
-   const i=key.indexOf(':'),m=costMatPrice(key.slice(0,i),key.slice(i+1),today);
+   const i=key.indexOf(':'),m=costMatPrice(key.slice(0,i),key.slice(i+1),priceDay);
    if(m.miss)l.miss.add(m.miss);else l.materials+=m.per*q*units;
   });
   l.lineTotal=p.line;
  });
- const t=finOrderTotals(o),revenue=t&&t.complete?salesMoney(t.grand-(t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
- const r={cost:0,target:costTarget(),revenue,margin:null,pct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,lines,miss:[]};
- const miss=new Set();
+ /* Все деньги в ERP — CAD (владелец, 08.12.2026): заказ в другой валюте —
+    без выручки для маржи (аудит Codex C2, Qwen К1). */
+ const cur=String(o.currency||'CAD').toUpperCase(),t=finOrderTotals(o),revenue=cur==='CAD'&&t&&t.complete?salesMoney(t.grand-(t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
+ const r={cost:0,target:costTarget(),revenue,margin:null,pct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,guess:false,lines,miss:[]};
+ const miss=new Set();if(cur!=='CAD')miss.add(cur+' order · no margin');
  lines.forEach(l=>{
   l.cost=l.glass+l.bought+l.est+l.recut+l.film+l.materials;
   if(revenue!=null&&l.lineTotal!=null){l.revenue=l.lineTotal*k;l.margin=l.revenue-l.cost;l.pct=l.revenue>0?l.margin/l.revenue*100:null;}
   ['cost','glass','glassFt2','sheetFt2','bought','est','estFt2','recut','recutN','film','filmFt2','materials'].forEach(f=>{r[f]+=l[f];});
-  l.miss.forEach(m=>miss.add(m));
+  l.miss.forEach(m=>miss.add(m));if(l.guess)r.guess=true;
  });
  r.miss=[...miss];
  if(revenue!=null){r.margin=revenue-r.cost;r.pct=revenue>0?r.margin/revenue*100:null;}
  return r;
 }
+
+/* Заказ из архива на просмотре (archiveViewing) снова лежит в DB, но его
+   маржа — числа строки архива на день ухода, а не сегодняшние цены (аудит
+   Codex 08.12.2026, C9). Себестоимость неизвестна — null. */
+function costArchived(o){
+ const a=o&&typeof archiveIndex!=='undefined'&&archiveIndex.get(o.id),row=a&&a.row||{},c=costNum(row.cost),p=costNum(row.profit);
+ if(!a||c==null)return null;
+ return {cost:c,revenue:p==null?null:c+p,margin:p,pct:costNum(row.margin),target:costTarget(),glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,guess:false,lines:new Map(),miss:[],archived:a.day||String(a.archivedAt||'').slice(0,10)};
+}
+function costOfShown(o){return typeof archiveViewing==='function'&&archiveViewing(o)?costArchived(o):orderCost(o);}
 
 /* ------------------------------ Показ ------------------------------ */
 function costMoneyText(v){return v==null?'—':(v<0?'−':'')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
@@ -67045,8 +67136,8 @@ function salesCostToggle(id){salesCostOpenId=salesCostOpenId===id?null:id;render
    клик — окошко разбивки. Без галочки Cost & margin её нет совсем. */
 function salesCostPill(o){
  if(!costCan()||!o)return '';
- const r=orderCost(o);if(!r||r.revenue==null&&!r.cost)return '';
- const id=String(o.id||'draft'),est=r.est>0?'≈':'',open=salesCostOpenId===id;
+ const r=costOfShown(o);if(!r||r.revenue==null&&!r.cost)return '';
+ const id=String(o.id||'draft'),est=r.est>0||r.guess?'≈':'',open=salesCostOpenId===id;
  const text=r.pct!=null?'Margin '+est+Math.round(r.pct)+'%'+(r.miss.length?' ?':''):r.margin!=null?'Loss '+costMoneyText(-r.margin):'Cost '+costMoneyText(r.cost);
  return `<span class="cost-wrap"><button type="button" class="pill cost-pill ${costTone(r)}" data-cost-pill aria-expanded="${open}" ${onAct('click',salesCostToggle,id)}>${esc(text)}</button>${open?salesCostPop(o,r,id):''}</span>`;
 }
@@ -67054,7 +67145,8 @@ function salesCostPop(o,r,id){
  const row=(label,note,v,cls)=>`<div class="cost-row${cls?' '+cls:''}"><span>${esc(label)}${note?` <small>· ${esc(note)}</small>`:''}</span><b>${esc(costMoneyText(v))}</b></div>`;
  const ft=v=>Math.round(v).toLocaleString('en-US')+' ft²',reasons=[...new Set(recutRowsOf(o.id).map(x=>x.reason).filter(Boolean))].join(', ');
  return `<div class="cost-pop" role="dialog" aria-label="Cost and margin" data-cost-pop><div class="cost-head"><b>Cost &amp; margin</b><button type="button" class="cost-x" aria-label="Close" ${onAct('click',salesCostToggle,id)}>×</button></div>`+
-  (r.glass||r.sheetFt2?row('Glass',ft(r.sheetFt2)+' of sheets for '+ft(r.glassFt2),r.glass):'')+
+  (r.archived?`<div class="cost-row" data-cost-archived><span><small>As archived ${esc(r.archived)}</small></span></div>`:'')+
+  (r.glass||r.sheetFt2?row('Glass',ft(r.sheetFt2)+' of sheets for '+ft(r.glassFt2)+(r.guess?' · est. price':''),r.glass):'')+
   (r.est?row('Glass, not cut',  'est. · '+ft(r.estFt2),r.est):'')+
   (r.bought?row('Glass, bought','',r.bought):'')+
   (r.recut?row('Recut '+r.recutN,['production loss',reasons].filter(Boolean).join(' · '),r.recut,'cost-loss'):'')+
@@ -74930,11 +75022,16 @@ function repCustomerFacts(){
      себестоимости или без итога в деньги не входит — как в итогах Margin
      Sales.
    · Заказ — не квота и не отменённый (отменённое — не продажа, как в
-     Finance). Подгруженный из архива заказ не считается дважды.
+     Finance). Подгруженный из архива заказ не считается дважды; на
+     просмотре (archiveViewing) — строкой архива, не по сегодняшним ценам.
+     День архивного — из createdAt (salesListIsoDay), как у живого.
+   · Себестоимость неизвестна (Partial, валюта не CAD) — заказ в Orders,
+     деньги пусты.
    · Накладные — строка на каждый день: сумма в месяц / средний месяц
      (costPeriodOverheads). Дни — период отчёта, не дальше сегодня; без
      начала периода — с первого заказа, как Sales без фильтра Created.
-     Сумма в месяц — сегодняшняя (истории правок у Data → Setup нет).
+     Средний месяц — 365.25 / 12 = 30.4375 дня. Сумма в месяц — сегодняшняя
+     (истории правок у Data → Setup нет).
      Накладные — у фирмы, а не у клиента: фильтр по клиенту их отсекает.
    ===================================================================== */
 /* Период уходит и сюда, как в Products sold: себестоимость считается только
@@ -74947,8 +75044,10 @@ function repMarginOrderRows(range){
   const c=cost==null||cost===''?null:+cost,p=profit==null||profit===''?null:+profit,ok=Number.isFinite(c)&&Number.isFinite(p);
   return ok?{sales:finMoney(c+p),cost:c,profit:p,net:p}:{sales:null,cost:null,profit:null,net:null};
  };
+ /* Заказ из архива на просмотре лежит в DB, но считается строкой архива (аудит Codex, C9). */
+ const viewing=o=>typeof archiveViewing==='function'&&archiveViewing(o)&&typeof archiveIndex!=='undefined'&&archiveIndex.has(o.id);
  (DB.salesOrder||[]).forEach(o=>{
-  if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled')return;seen.add(o.id);
+  if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled'||viewing(o))return;seen.add(o.id);
   const day=salesListIsoDay(o.createdAt);if(!inside(day))return;
   const info=salesListInfo(o),c=info.c||{};
   rows.push(Object.assign({id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orders:1,over:0},
@@ -74957,7 +75056,7 @@ function repMarginOrderRows(range){
  if(typeof archiveIndex!=='undefined'){
   const cust=readMemo('repMarginCust',[DB.customer],()=>new Map((DB.customer||[]).map(x=>[x.id,x])));
   archiveIndex.forEach((x,id)=>{
-   if(seen.has(id)||x.kind!=='order'||x.status==='cancelled')return;const r=x.row||{},day=r.created||salesListIsoDay(x.createdAt);if(!inside(day))return;
+   if(seen.has(id)||x.kind!=='order'||x.status==='cancelled')return;const r=x.row||{},day=salesListIsoDay(x.createdAt)||r.created;if(!inside(day))return;
    rows.push(Object.assign({id,kind:'Order',created:day,order:x.number||'',customerId:x.customerId||'',rep:(cust.get(x.customerId)||{}).salesRep||'',orders:1,over:0},money(r.cost,r.profit)));
   });
  }
@@ -76693,7 +76792,7 @@ function repWidgetCard(r,w,i,n){
  const sel=repEditOn&&w.id===repSelW,id=esc(w.id),tools=repEditOn?`<span class="rep-wtools">${repIcoBtn('edge','Edit',[repSelectWidget,String(w.id??'')],'data-rep-wedit')}${repIcoBtn('copy','Duplicate',[repDupWidget,String(w.id??'')])}${repIcoBtn('up','Move up',[repMoveWidget,String(w.id??''),-1],i?'':'disabled')}${repIcoBtn('down','Move down',[repMoveWidget,String(w.id??''),1],i<n-1?'':'disabled')}${repIcoBtn('close','Remove',[repDelWidget,String(w.id??'')],'','dl')}</span>`:'';
  const src=REP_SRC[w.q.source],own=w.q.date.use==='own'?' · '+repDateText(w.q.date):'';
  /* Выгрузка — Excel (владелец, 08.11.2026: «а зачем тогда мне CSV»); repCsvText остаётся для проверки строк. */
- const csv=w.type!=='number'||!repEditOn?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
+ const csv=repSourceAllowed(w.q.source)&&(w.type!=='number'||!repEditOn)?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
  return `<div class="card rep-w${w.width==='half'?' half':''}${sel?' sel':''}" data-rep-widget="${id}" data-rep-type="${w.type}"${w.h?` style="--rep-h:${w.h}px"`:''}${repEditOn&&!sel?` ${onAct('click',repWidgetClick,EVENT,String(w.id??''))}`:''}><div class="rep-wh"><h3 data-raw>${esc(repWidgetTitle(w))}</h3><span class="mut">${esc(src?src.label:'')}${esc(own)}</span><span class="rep-wbtns">${tools}${csv}</span></div>${repChart(r,w)}${repSkipHTML(r,w)}${repEditOn?`<span class="rep-corner" data-rep-corner="${id}" title="Drag to resize" aria-hidden="true"></span>`:''}</div>`;
 }
 
@@ -76776,7 +76875,10 @@ function repSortClick(wid,by,i){
    колонки, как в таблице, строка Total. Ячейка — {v, t:'s'|'n', money}: CSV
    пишет числа без форматирования, Excel — числами (views/sl-excel). */
 function repExportRows(r,w){
- const q=repWidgetQuery(r,w),S=REP_SRC[q.source],res=repResultOf(q,repCtx());if(!S||!res)return null;
+ /* Закрытый источник не выгружается: у графика «Needs … access» не было
+    данных, а Excel отдавал все строки (аудит Codex 08.12.2026, C10). */
+ const q=repWidgetQuery(r,w),S=REP_SRC[q.source];if(!S||!repSourceAllowed(q.source))return null;
+ const res=repResultOf(q,repCtx());if(!res)return null;
  const n=(m,v)=>({v:v==null||!Number.isFinite(+v)?null:+v,t:'n',money:!!m.money}),t=v=>({v:v==null?'':String(v),t:'s'});
  const ms=res.metrics,d1=res.dims[0],d2=res.dims[1],rowDims=d1?[d1].concat(res.more||[]):[],rows=[];
  const keys2=d2?res.keys2:[],head=rowDims.map(d=>repDimLabel(S,d)).concat(d2?keys2.flatMap(b=>ms.map(m=>repKeyText(S,d2,b)+' · '+m.label)).concat(ms.map(m=>'Total · '+m.label)):ms.map(m=>m.label));
@@ -77454,6 +77556,8 @@ function archiveListInfos(test){
 function archiveListValue(info,k){
  const a=info.a;let v=Object.prototype.hasOwnProperty.call(a.row,k)?a.row[k]:null;
  if(k==='customer'||k==='rep'){const c=readMemo('archiveCustomers',[DB.customer],()=>new Map((DB.customer||[]).map(x=>[x.id,x]))).get(a.customerId);if(c)v=k==='customer'?c.displayName||c.legalName||'':c.salesRep||'';}
+ /* День создания — из createdAt тем же salesListIsoDay, что у живого: строка снята в поясе ПК архивации (аудит Codex, C8). */
+ if(k==='created'&&a.createdAt)v=salesListIsoDay(a.createdAt)||v;
  if(k==='balance'&&a.pay)info.memo.balanceInfo=a.pay;
  if(k==='weight'&&a.row.weightPartial)info.memo.weightInfo={complete:false,gaps:[],missingText:a.row.weightPartial};
  /* Order Items появилась 30.10.2026: у ушедших раньше количеств нет — так и
