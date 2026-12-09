@@ -14,7 +14,7 @@
 var sHwLib=null,sHwModal=null,sHwFocus=null;
 function shapeHwLibOpen(type){
   if(!hardwareKindIsKnown(type))return;
-  sHwLib={type:type,q:'',maker:''};sManufacturingPlace=null;render();
+  sHwLib={type:type,q:'',maker:'',sel:''};sManufacturingPlace=null;render();
 }
 function shapeHwLibClose(){sHwLib=null;render();}
 function shapeHwLibFind(v){if(!sHwLib)return;sHwLib.q=String(v||'');var g=document.getElementById('shapeHwLibGrid');if(g)g.innerHTML=shapeHwLibGridHTML();}
@@ -32,9 +32,9 @@ function shapeHwLibGridHTML(){
   return groups.map(function(g){return `<div class='shape-hw-group'>${esc(g)}</div>`+by[g].map(shapeHwTileHTML).join('');}).join('');
 }
 function shapeHwTileHTML(m){
-  return `<div class='shape-hw-tile' role='button' tabindex='0' data-hw-model='${esc(m.id)}' ${onAct('click',shapeHwLibPick,String(m.id))}>
+  /* Копия — одной кнопкой в шапке для выбранной модели (владелец: «выбрать, что используешь, и нажать копировать»). */
+  return `<div class='shape-hw-tile${sHwLib&&sHwLib.sel===m.id?' sel':''}' role='button' tabindex='0' data-hw-model='${esc(m.id)}' ${onAct('click',shapeHwLibPick,String(m.id))}>
     <span class='shape-hw-tile-name'><b data-raw>${esc(m.name)}</b>${m.maker?`<small data-raw>${esc(m.maker)}</small>`:''}</span>
-    <span class='shape-hw-copy' role='button' title='Copy to a new model' ${onActStop('click',shapeHwModalOpen,'copy',String(m.id))}>⧉ Copy</span>
     ${m.cutout?shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true}).replace('<svg ','<svg style="width:100%;height:auto;display:block" '):`<span class='shape-hw-none'>—</span>`}</div>`;
 }
 /* Панель под кнопками меток. Поиск перерисовывает только сетку: поле не теряет фокус. */
@@ -44,15 +44,18 @@ function shapeHwLibHTML(){
   return `<div class='shape-hw-lib' data-hw-lib='${esc(sHwLib.type)}'>
     <div class='shape-hw-head'><input placeholder='Find' value='${esc(sHwLib.q)}' ${onAct('input',shapeHwLibFind,EL_VALUE)}>
       <select ${onAct('change',shapeHwLibMaker,EL_VALUE)}><option value=''>Any maker</option>${makers.map(function(k){return `<option value='${esc(k)}' ${k===sHwLib.maker?'selected':''} data-raw>${esc(k)}</option>`;}).join('')}</select>
-      <button type='button' ${onAct('click',shapeHwModalOpen,'new','')}>✎ New</button><button type='button' title='Close' ${onAct('click',shapeHwLibClose)}>×</button></div>
+      <button type='button' ${onAct('click',shapeHwModalOpen,'new','')}>✎ New</button><button type='button' class='shape-hw-copy' ${sHwLib.sel?'':'disabled'} ${onAct('click',shapeHwLibCopy)}>⧉ Copy</button><button type='button' title='Close' ${onAct('click',shapeHwLibClose)}>×</button></div>
     <div class='shape-hw-grid' id='shapeHwLibGrid'>${shapeHwLibGridHTML()}</div></div>`;
 }
-/* Модель выбрана в библиотеке — дальше как обычно: клик по кромке. */
+/* Модель выбрана в библиотеке: она выделена (⧉ Copy в шапке копирует её), дальше как обычно — клик по кромке. Библиотека
+   закрывается, когда метка встала. */
 function shapeHwLibPick(id){
   var row=hardwareModelById(id);if(!row||!sHwLib)return;
-  var type=sHwLib.type;sHwLib=null;shapeStartManufacturingPlacement(type);
-  if(sManufacturingPlace&&sManufacturingPlace.type===type){sManufacturingPlace.modelId=row.id;render();}
+  var lib=sHwLib;shapeStartManufacturingPlacement(lib.type);sHwLib=lib;lib.sel=row.id;
+  if(sManufacturingPlace&&sManufacturingPlace.type===lib.type)sManufacturingPlace.modelId=row.id;
+  render();
 }
+function shapeHwLibCopy(){if(sHwLib&&sHwLib.sel)shapeHwModalOpen('copy',sHwLib.sel);}
 /* Снимок модели в метке: имя и вырез — как у справочника сейчас; дальше заказ живёт своей копией. */
 function shapeHwApplyModel(item,row){
   if(!item||!row)return;
