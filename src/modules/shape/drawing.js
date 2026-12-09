@@ -232,6 +232,16 @@ function shapeMetricEdgeDimSvg(a,b,nx,ny,off,c,inch){
     '<line x1="'+b[0]+'" y1="'+b[1]+'" x2="'+(x2+nx*e)+'" y2="'+(y2+ny*e)+'" stroke="'+c+'" stroke-width="'+w+'"/>'+
     '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+lw+'" marker-start="url(#'+arrow+')" marker-end="url(#'+arrow+')"/>';
 }
+/* Размер стороны в дюймах — как габарит листа в мм (shapeMetricOverallSvg): за линию мышь ведёт весь размер поперёк себя
+   (drawingLayout[<key>|line]), выносные тянутся от концов кромки (feet), число внутри — своё (владелец, 09.12.2026: «50 или 60
+   я не могу отодвинуть, хотя мне нужно»). − / + сдвига — и в меню линии (chainKey). Без раскладки подписей — прежний рисунок. */
+function shapeInchEdgeDimItem(opts,key,a,b,nx,ny,off,c,inner,chainKey){
+  if(!opts||!key)return shapeMetricEdgeDimSvg(a,b,nx,ny,off,c,true)+inner;
+  var x=nx>0?Math.max(a[0],b[0]):Math.min(a[0],b[0]),y=ny>0?Math.max(a[1],b[1]):Math.min(a[1],b[1]),h=!!ny;
+  var x1=nx?x+nx*off:a[0],y1=ny?y+ny*off:a[1],x2=nx?x1:b[0],y2=ny?y1:b[1];
+  var line='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width=".8" marker-start="url(#shapeInchArrow)" marker-end="url(#shapeInchArrow)"/>';
+  return shapeAnnLineItem(opts,key,line+inner,h?Math.min(x1,x2):Math.min(y1,y2),h?Math.max(x1,x2):Math.max(y1,y2),h?y1:x1,h?'h':'v',chainKey,{pts:[a,b],over:5,color:c,width:.75});
+}
 function shapeMmText(v){return shapeMetricFormat(v*SHAPE_MM_PER_INCH);}
 function shapeMetricPositiveAngle(v){while(v<0)v+=Math.PI*2;while(v>=Math.PI*2)v-=Math.PI*2;return v;}
 /* Дуга в контуре разложена на сотни отрезков. Подписывать каждый нельзя: у
@@ -745,7 +755,8 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
       var opAng=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(opAng>90)opAng-=180;if(opAng<-90)opAng+=180;
       var dimAng=near==='h'?0:dn[0]>0?90:-90;
       var lenTx=named+shapeDrawingDim(length),lenRot='rotate('+dimAng+' '+dimX+' '+dimY+')'+shapeUpright(lenTx,dimAng,dimX,dimY),lenKey='edge:'+g.id,lenText=shapeLabelBg(dimX,dimY+6,lenTx,SHAPE_DIM_FONT,lenRot)+'<text class="shape-inch-edge-length" data-edge-id="'+shapeXml(g.id)+'" x="'+dimX+'" y="'+(dimY+6)+'" text-anchor="middle" font-size="'+SHAPE_DIM_FONT+'" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="'+lenRot+'">'+shapeXml(lenTx)+'</text>';
-      var dimBody=shapeLayoutHidden(layoutOpts,lenKey)?shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY):'<g class="shape-inch-edge-dimension" data-edge-id="'+shapeXml(g.id)+'">'+shapeMetricEdgeDimSvg(a,b,dn[0],dn[1],dimOff,'#344054',true)+lead+shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY,{from:[fx+dn[0]*dimOff,fy+dn[1]*dimOff],axis:'dim',vw:F.vw})+'</g>';
+      var lenHid=shapeAnnDimHidden(layoutOpts,lenKey),lenNum=lead+shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY,{from:[fx+dn[0]*dimOff,fy+dn[1]*dimOff],axis:'dim',vw:F.vw});
+      var dimBody=lenHid?shapeAnnItem(layoutOpts,lenHid,lenText,dimX,dimY):'<g class="shape-inch-edge-dimension" data-edge-id="'+shapeXml(g.id)+'">'+shapeInchEdgeDimItem(layoutOpts,lenKey,a,b,dn[0],dn[1],dimOff,'#344054',lenNum,moveKey)+'</g>';
       /* Осевая сторона во всю ширину или высоту детали уже даёт габарит:
          общий размер рядом повторял бы её («A 48» и «48»). */
       var gone=lean&&shapeLayoutHidden(layoutOpts,lenKey);
@@ -845,10 +856,11 @@ function shapeSandblastDrawingSpec(f,glassPixelWidth){
 }
 function shapeTitleBlock(result,kind,F){
   /* У формы из файла пресета нет: в шапке «DXF» (или «2D sketch»), а не «RECT / Rectangle», с
-     которого форма начиналась. Имя файла — данные клиента, оно в панели слева. */
-  var d=result.definition,p=shapePresetInfo(d.type),rx=(F&&F.vw?F.vw:960)-24,dxf=typeof shapeIsDxfSource==='function'&&shapeIsDxfSource(d);
+     которого форма начиналась. Имя файла — данные клиента, оно в панели слева. Номер фигуры, ревизия и площадь
+     чертёжнику не нужны (владелец, 09.12.2026); площадь — в полосе Net area под чертежом. */
+  var d=result.definition,p=shapePresetInfo(d.type),dxf=typeof shapeIsDxfSource==='function'&&shapeIsDxfSource(d);
   var kindText=dxf?shapeSourceName(d):p.code+' / '+p.label;
-  return '<g font-family="Arial,sans-serif"><text x="24" y="28" font-size="19" font-weight="700" fill="#101828">'+shapeXml(kind)+'</text><text x="24" y="50" font-size="12" fill="#475467">'+shapeXml(d.name||'(unnamed)')+' · '+shapeXml(kindText)+'</text><text x="'+rx+'" y="28" text-anchor="end" font-size="11" fill="#475467">Shape '+shapeXml(d.id)+' · Rev '+shapeXml(d.revision||0)+'</text><text x="'+rx+'" y="48" text-anchor="end" font-size="11" fill="#475467">Area '+(result.area/144).toFixed(2)+' ft²</text></g>';
+  return '<g font-family="Arial,sans-serif"><text x="24" y="28" font-size="19" font-weight="700" fill="#101828">'+shapeXml(kind)+'</text><text x="24" y="50" font-size="12" fill="#475467">'+shapeXml(d.name||'(unnamed)')+' · '+shapeXml(kindText)+'</text></g>';
 }
 /* Рамка листа одного стекла с планом мест — одна на перерисовку. Её просят сам лист
    (shapeLiteSheetSvg) и накладка меток экрана (дважды): без памяти план строился трижды,

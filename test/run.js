@@ -1174,12 +1174,13 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       }
       return {circle:stat('circle','36','36'),ellipse:stat('ellipse','48','30'),oval:stat('oval','60','24'),rect:stat('rectangle','48','36')};
     });
+    /* Шапка листа — без номера фигуры и площади (владелец, 09.12.2026): на два текста меньше. */
     eq('Метрика кривых: диаметр у круга, радиусы у овала, оси у эллипса', curveMetric, {
-      circle:{texts:12,diameter:['Ø 914.40'],radius:[],lengths:['Ø 914.40'],angles:0},
-      ellipse:{texts:11,diameter:[],radius:[],lengths:[],angles:0},
-      oval:{texts:17,diameter:[],radius:['R 304.80','R 304.80'],lengths:['(914.40)','(914.40)','R 304.80','R 304.80'],angles:0},
+      circle:{texts:10,diameter:['Ø 914.40'],radius:[],lengths:['Ø 914.40'],angles:0},
+      ellipse:{texts:9,diameter:[],radius:[],lengths:[],angles:0},
+      oval:{texts:15,diameter:[],radius:['R 304.80','R 304.80'],lengths:['(914.40)','(914.40)','R 304.80','R 304.80'],angles:0},
       /* Прямоугольник — габарит с четырёх сторон (владелец, 04.12.2026): плюс ширина сверху и высота справа, каждый с дюймами. */
-      rect:{texts:15,diameter:[],radius:[],lengths:[],angles:0}
+      rect:{texts:13,diameter:[],radius:[],lengths:[],angles:0}
     });
     const customShape = await p.evaluate(() => {
       const creation=shapePresetChoices().map(x=>x.id);
@@ -4037,9 +4038,9 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
               junkIgnored:moved.join()===junk.join(),restored:even.join()===back.join()};
     })()`), {count:3,kept:3,movedFirst:true,restTouched:false,junkIgnored:true,restored:true});
 
-    /* Размеры раскладки — подписи чертежа (08.12.2026): мышь ведёт их куда угодно,
-       меню A− / A+ / ↻ / Hide / Reset, запись — sDraft.drawingLayout (прежде — −/+ в
-       sDraft.dims). В отпечаток формы оформление НЕ входит — подвинутая подпись
+    /* Размеры раскладки — обычные размеры чертежа (09.12.2026): за линию весь размер
+       поперёк (drawingLayout['mb:…|line']), за число — по одной оси, меню числа
+       A− / A+ / ↻ / Hide / Reset (прежде — −/+ в sDraft.dims). В отпечаток формы оформление НЕ входит — подвинутая подпись
        не должна помечать все строки заказов устаревшими. На печати ни пилюль,
        ни следов скрытых размеров нет, а сама лесенка печатается. */
     eq('размер раскладки двигается, прячется и не меняет отпечаток', await t.p.evaluate(`(()=>{
@@ -4051,9 +4052,9 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       setShapeMuntinEnabled(true);
       setShapeMuntinSetup('verticalBars',2);setShapeMuntinSetup('horizontalBars',2);
       /* Высота линии на листе — с её сдвигами (размер раскладки — подпись чертежа: test/muntin-labels.js). */
-      const lineY=()=>{const l=document.querySelector('#shapeLivePreview .shape-mi-prod-dims.clear line'),svg=l.ownerSVGElement,q=svg.createSVGPoint();q.y=+l.getAttribute('y1');return Math.round(q.matrixTransform(svg.getCTM().inverse().multiply(l.getCTM())).y);};
+      const lineY=()=>{const l=document.querySelector('#shapeLivePreview .shape-mi-prod-dims.clear line[marker-end]'),svg=l.ownerSVGElement,q=svg.createSVGPoint();q.y=+l.getAttribute('y1');return Math.round(q.matrixTransform(svg.getCTM().inverse().multiply(l.getCTM())).y);};
       const at0=lineY();
-      shapeLayoutSet('mb:cv1',0,-28);render();
+      shapeLayoutSet('mb:cv1|line',0,-28);render();
       const out={shift:at0-lineY(),stored:JSON.parse(JSON.stringify(sDraft.drawingLayout||{}))};
       shapeLayoutSelect('mb:cv1');
       out.menu=[...document.querySelectorAll('#shapeLivePreview .shape-layout-menu .shape-dim-btn text')].map(x=>x.textContent);
@@ -4067,14 +4068,14 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       out.fingerprintSame=shapeDraftResult().fingerprint===fp0;
       const printed=shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true});
       out.print={menu:/shape-dim-menu/.test(printed),ghost:/shape-dim-ghost/.test(printed),ladder:/mb:rv2/.test(printed)};
-      shapeLayoutShow('mb:cv1');shapeLayoutReset('mb:cv1');
+      shapeLayoutShow('mb:cv1');shapeLayoutReset('mb:cv1');shapeLayoutReset('mb:cv1|line');
       out.back=JSON.parse(JSON.stringify(sDraft.drawingLayout||{}));
       shapeLayoutSet('mb:rv2',0,28);
       setShapeMuntinSetup('verticalBars',0);
       out.prunedWhenBarsGone=Object.keys(sDraft.drawingLayout||{}).concat(Object.keys(sDraft.dims||{})).filter(k=>k.indexOf('mb:')===0).length;
       cancelShapeEdit();
       return out;
-    })()`), {shift:28,stored:{'mb:cv1':{dy:-28}},menu:['A−','A+','↻','Hide','Reset'],noFeatureCard:true,
+    })()`), {shift:28,stored:{'mb:cv1|line':{dy:-28}},menu:['A−','A+','↻','Hide','Reset'],noFeatureCard:true,
              hidden:{clears:5,ghost:1},fingerprintSame:true,
              print:{menu:false,ghost:false,ladder:true},back:{},prunedWhenBarsGone:0});
 

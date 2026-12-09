@@ -323,9 +323,13 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   is kept with the shape and prints the same. A dimension line does not turn — it measures its own direction; move it as before.
 - Holes, hinges, clamps, cutouts, frit and the stamp sit on the drawn edge; their numbers are true. Cutting, area,
   price and machine files do not depend on the picture.
-- **Muntin sizes** (clear sizes, gap, the ladder) are drawing labels (owner, 8 Dec 2026): drag one anywhere — the number
-  follows the mouse, the line moves across itself, leaders go back to its old place; click — **A− A+ ↻ Hide Reset**.
-  Numbers have no “″”; on a mm sheet they are in mm, and the mm sheet keeps its own label places. Cell heights stand
+- **Muntin sizes** (clear sizes, gap, the ladder) move like the other drawing dimensions (owner, 9 Dec 2026): **by the
+  line** — the whole size moves across itself, leaders go back to its old place; **by the number** — along its line or
+  straight away from it, one axis at a time, with a leader; never diagonally. The line and the number stay on the sheet.
+  Click the number — **A− A+ ↻ Hide Reset**, the line — **Hide Reset**. An edge size (50, 60) in inches moves by its line
+  the same way; its line menu also has **Chain − / Chain +**. On a big grid the sheet is wider: the ladder stays off the
+  header and the overall sizes stay on the sheet. Muntin size arrows are always drawn, with or without a stamp. The drawing
+  header shows only the title; the area is Net area under the drawing. Numbers have no “″”; on a mm sheet they are in mm, and the mm sheet keeps its own label places. Cell heights stand
   inside the right column; when inside the numbers would overlap (a narrow grid), the height column goes outside on the
   **left** — the ladder is on the right — and the overall size moves out. The gap from the edge to the bar is a black
   band, wider gap — wider band; no dashed line. Muntin numbers keep clear of the sizes of holes, cutouts and hardware.

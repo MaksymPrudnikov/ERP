@@ -1,9 +1,11 @@
 /* Размеры раскладки (Muntin bar) на чертеже цеха — подписи чертежа (владелец, 08.12.2026: «всё двигается и размеры тоже
    уменьшаются, как и в других видах настройки чертежа, и чтобы двигать можно было везде и всюду»; картинки: сетка 3 × 5
    на 32 1/2 × 87 — «7 7/16″» на «13 7/8″», ряд посередине, «выше 10 1/8 не поднять»).
-   Числа в свету не стоят друг на друге и на барах, ряд ширин — в верхнем ряду клеток; мышь ведёт размер без предела
-   −4…12 (drawingLayout, как у подписей); A− / A+ / ↻ / Hide / Reset — меню подписи; старые −/+ (sDraft.dims)
-   переезжают при первой правке; в отпечаток ревизии оформление не входит. Нажатие — как у человека, 90 мс. */
+   Числа в свету не стоят друг на друге и на барах, ряд ширин — в верхнем ряду клеток; с 09.12 — готовый механизм размеров
+   чертежа: за линию весь размер поперёк (drawingLayout[id|line]), за число — по одной оси с выноской (drawingLayout[id]);
+   A− / A+ / ↻ / Hide / Reset — меню числа; габариты 50 / 60 тянутся за линию; на большой сетке габариты на листе; стрелки
+   без штампа; в шапке нет номера фигуры и площади. Старые −/+ (sDraft.dims) переезжают при первой правке; в отпечаток
+   ревизии оформление не входит. Нажатие — как у человека, 90 мс. */
 module.exports=async function({page,eq}){
  console.log('muntin labels');const t=await page(undefined,{width:1820,height:900}),p=t.p;
  const open=(v,h)=>p.evaluate(([v,h])=>{tab='configurators';openShapeNew('rectangle');sDraft.manufacturingItems=[];sDraft.w='32 1/2';sDraft.h='87';
@@ -32,27 +34,27 @@ module.exports=async function({page,eq}){
  eq('A+ дважды, ↻, Hide — кружок «+», клик по нему возвращает, Reset — место по умолчанию; отпечаток ревизии тот же',await (async()=>{
   const fp=await p.evaluate(()=>shapeDraftResult().fingerprint);
   await btn('A+');await btn('A+');await btn('↻');const after=await p.evaluate(()=>{const r=sDraft.drawingLayout['mb:cv1'];return [r.scale,r.turn,r.dy<0];});
-  await btn('Hide');const ghost=await p.locator('#shapeLivePreview .shape-layout-ghost[data-mb-dim="mb:cv1"]').count();
-  const [gx,gy]=await box('#shapeLivePreview .shape-layout-ghost[data-mb-dim="mb:cv1"]');await press(gx,gy);
+  await btn('Hide');const ghost=await p.locator('#shapeLivePreview [data-mb-dim="mb:cv1"] .shape-layout-ghost').count();
+  const [gx,gy]=await box('#shapeLivePreview [data-mb-dim="mb:cv1"] .shape-layout-ghost');await press(gx,gy);
   const shown=await p.locator(num).count();await btn('Reset');
   return p.evaluate(([after,ghost,shown,fp])=>({after,ghost,shown,reset:(sDraft.drawingLayout||{})['mb:cv1']||null,fp:shapeDraftResult().fingerprint===fp}),[after,ghost,shown,fp]);
  })(),{after:[1.2,90,true],ghost:1,shown:1,reset:null,fp:true});
 
  eq('старый сдвиг −/+ (sDraft.dims) виден как раньше и при первой правке переезжает в drawingLayout; бары убрали — оформление их размеров уходит',await p.evaluate(()=>{
   sLayoutEdit=null;sDraft.drawingLayout={};sDraft.dims={'mb:cv2':{h:{off:2,turn:90}}};render();
-  const g=document.querySelector('#shapeLivePreview [data-mb-dim="mb:cv2"]'),legacy=g.getAttribute('transform');
-  shapeLayoutScale('mb:cv2',1);const moved=JSON.stringify(sDraft.drawingLayout['mb:cv2']),left=JSON.stringify(sDraft.dims||{});
-  shapeLayoutSet('mb:rh3',30,0);setShapeMuntinSetup('verticalBars',0);setShapeMuntinSetup('horizontalBars',0);
+  const g=document.querySelector('#shapeLivePreview [data-layout-key="mb:cv2|line"]'),legacy=g.getAttribute('transform');
+  shapeLayoutScale('mb:cv2',1);const moved=JSON.stringify(sDraft.drawingLayout['mb:cv2'])+' '+JSON.stringify(sDraft.drawingLayout['mb:cv2|line']),left=JSON.stringify(sDraft.dims||{});
+  shapeLayoutSet('mb:rh3|line',30,0);setShapeMuntinSetup('verticalBars',0);setShapeMuntinSetup('horizontalBars',0);
   return {legacy,moved,left,pruned:Object.keys(sDraft.drawingLayout||{}).filter(k=>k.indexOf('mb:')===0)};
- }),{legacy:'translate(0 -28)',moved:'{"dy":-28,"turn":90,"scale":1.1}',left:'{}',pruned:[]});
+ }),{legacy:'translate(0 -28)',moved:'{"turn":90,"scale":1.1} {"dy":-28}',left:'{}',pruned:[]});
 
  await open(2,5);
  eq('печатный лист: размеры раскладки там же, где на экране, без меню и кружков; лесенка печатается',await p.evaluate(()=>{
   shapeLayoutSet('mb:cv1',0,-60);shapeLayoutEntry('mb:cv2').scale=1.3;shapeLayoutEntry('mb:cv3').hide=true;render();
   const d=document.createElement('div');d.innerHTML=shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true});
-  const scr=document.querySelector('#shapeLivePreview [data-mb-dim="mb:cv1"]').getAttribute('transform');
-  return {moved:(d.querySelector('[data-mb-dim="mb:cv1"]')||{getAttribute:()=>null}).getAttribute('transform')===scr,
-   scale:/scale\(1\.3\)/.test((d.querySelector('[data-mb-dim="mb:cv2"] .shape-mb-num')||{getAttribute:()=>''}).getAttribute('transform')||''),
+  const scr=document.querySelector('#shapeLivePreview [data-layout-key="mb:cv1"]').getAttribute('transform');
+  return {moved:!!scr&&(d.querySelector('[data-layout-key="mb:cv1"]')||{getAttribute:()=>null}).getAttribute('transform')===scr,
+   scale:/scale\(1\.3\)/.test((d.querySelector('[data-layout-key="mb:cv2"]')||{getAttribute:()=>''}).getAttribute('transform')||''),
    hidden:!d.querySelector('[data-mb-dim="mb:cv3"]'),menu:!!d.querySelector('.shape-dim-menu'),ghost:!!d.querySelector('.shape-dim-ghost'),ladder:!!d.querySelector('[data-mb-dim="mb:rh2"]')};
  }),{moved:true,scale:true,hidden:true,menu:false,ghost:false,ladder:true});
  eq('столбец высот — внутри; тесно (3 × 5 на 32 1/2 × 87) — снаружи слева, лесенка справа; числа без ″; на листе в мм — мм (своё место, ключ mm:); зазор — чёрная полоса, растёт с GAP, пунктира нет',await p.evaluate(()=>{
@@ -81,5 +83,31 @@ module.exports=async function({page,eq}){
   const mb=[...document.querySelectorAll('#shapeLivePreview [data-mb-dim] .shape-mb-num text')].map(R),hw=[...document.querySelectorAll('#shapeLivePreview g.shape-mi-prod-dims:not([data-mb-dim]) text')].map(R);
   return {edgeOk,edgeTop,holeOk,holeTop,mbOnHardware:mb.some(a=>hw.some(b=>hit(a,b)))};
  }),{edgeOk:true,edgeTop:true,holeOk:true,holeTop:true,mbOnHardware:false});
+ /* Пачка 09.12.2026 (PR A): №1 — мышью по осям, как у остальных размеров; №2 — сетка 8 × 8 не выталкивает габариты; №3 —
+    стрелки раскладки без штампа; №4 — шапка без номера фигуры и площади. */
+ const drag=async(sel,dx,dy,fx)=>{const b=await p.locator(sel).first().boundingBox();const x=b.x+b.width*(fx||.5),y=b.y+b.height/2;await p.mouse.move(x,y);await p.mouse.down();await p.waitForTimeout(90);
+  for(let i=1;i<=10;i++){await p.mouse.move(x+dx*i/10,y+dy*i/10);await p.waitForTimeout(16);}await p.mouse.up();await p.waitForTimeout(200);};
+ const rect=(w,h,v,hb,mm)=>p.evaluate(([w,h,v,hb,mm])=>{tab='configurators';openShapeNew('rectangle');sDraft.manufacturingItems=[];sDraft.w=w;sDraft.h=h;sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:v,horizontalBars:hb,edgeInsetX:'2',edgeInsetY:'2'});sDraft=normalizeShapeDef(sDraft);sView='production';sMetricDetail=!!mm;render();},[w,h,v,hb,mm]);
+ await rect('50','60',4,1);
+ eq('мышью по осям: число раскладки наискосок — по одной оси; за линию — весь размер поперёк, число с ней; габарит 50 — за линию, в меню линии Hide Reset и −/+',await (async()=>{
+  const m=()=>p.evaluate(()=>document.querySelector('#shapeLivePreview svg').getScreenCTM().a),k=await m();
+  await drag('#shapeLivePreview [data-mb-dim="mb:cv3"] .shape-mb-num text',60,150);
+  await drag('#shapeLivePreview [data-layout-key="mb:rv2|line"] .shape-layout-hit',40,-50,.2);
+  await drag('#shapeLivePreview [data-layout-key="edge:D|line"] .shape-layout-hit',20,-40,.2);
+  await press(...(await (async()=>{const b=await p.locator('#shapeLivePreview [data-layout-key="edge:D|line"] .shape-layout-hit').first().boundingBox();return [b.x+b.width*.2,b.y+b.height/2];})()));
+  return p.evaluate(k=>{const L=sDraft.drawingLayout,r=v=>Math.round(v*k/10)*10;
+   return {num:Object.keys(L['mb:cv3']),numDy:r(L['mb:cv3'].dy),line:Object.keys(L['mb:rv2|line']),lineDy:r(L['mb:rv2|line'].dy),follows:!!document.querySelector('[data-layout-key="mb:rv2|line"] [data-layout-key="mb:rv2"]'),
+    edge:Object.keys(L['edge:D|line']),edgeDy:r(L['edge:D|line'].dy),menu:[...document.querySelectorAll('#shapeLivePreview .shape-layout-menu .shape-dim-btn')].map(x=>x.textContent)};},k);
+ })(),{num:['dy'],numDy:150,line:['dy'],lineDy:-50,follows:true,edge:['dy'],edgeDy:-40,menu:['Hide','Reset','Chain −','Chain +']});
+ const sheet=()=>p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),R=svg.getBoundingClientRect(),T=[...svg.querySelectorAll('text')],
+   title=T.find(t=>/PRODUCTION DRAWING/.test(t.textContent)).getBoundingClientRect(),hit=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+  return {off:T.filter(t=>{const r=t.getBoundingClientRect();return r.width&&(r.left<R.left-1||r.right>R.right+1||r.top<R.top-1||r.bottom>R.bottom+1);}).map(t=>t.textContent),
+   onTitle:[...svg.querySelectorAll('[data-mb-dim] .shape-mb-num text')].filter(t=>hit(t.getBoundingClientRect(),{left:R.left,right:R.right,top:title.top,bottom:title.bottom+20})).length,
+   arrows:!!svg.querySelector('marker#shapeMiDimArrow')&&!!svg.querySelector('[data-mb-dim] line[marker-end="url(#shapeMiDimArrow)"]'),head:T.some(t=>/^(Shape |Area )/.test(t.textContent))};});
+ eq('сетка 8 × 8 на 50 × 60 в дюймах и в мм: всё на листе, лесенка не на шапке; стрелки раскладки без штампа; в шапке нет номера фигуры и площади',await (async()=>{
+  await rect('50','60',8,8);const inch=await sheet();await rect('50','60',8,8,true);const mm=await sheet();await rect('50','50',1,1);const one=await sheet();
+  const net=await p.evaluate(()=>/net area/i.test(document.querySelector('#shapeEditorRoot').textContent));await p.evaluate(()=>{sMetricDetail=false;});
+  return {inch,mm,arrows1x1:one.arrows,net};
+ })(),{inch:{off:[],onTitle:0,arrows:true,head:false},mm:{off:[],onTitle:0,arrows:true,head:false},arrows1x1:true,net:true});
  await p.evaluate(()=>{cancelShapeEdit();});
 };
