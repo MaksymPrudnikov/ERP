@@ -1196,7 +1196,8 @@ function shapeDimChainSvg(o){
       <line class='shape-dim-hit' x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}'/>
       `;
     body=`${hLines}${o.upright?spin(`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+tw/2,pos-12-F18*.35)}'>${text}</text>`,mid+6-F18*.35,pos-12-tw/2):spin(`<text x='${mid}' y='${ty}' text-anchor='middle'${fs}>${text}</text>`,mid,ty-F18*.35)}`;
-    menuX=mid;menuY=pos+(o.side>0?38:-34);
+    /* Панель — за числом, не на нём: над числом над линией, под числом под линией (аудит 08.12.2026: размер отверстия). */
+    menuX=mid;menuY=side>0?ty+22:ty-31;
     if(free)return shapeMbDimSvg(o,fkey,lrec,{lines:hLines,ends:[[ax,pos],[bx,pos]],vertical:false,pos:pos,text:tc,half:o.upright?[F18*.5,tw/2]:[tw/2,F18*.5]});
   }else{
     var midY=(o.mid!=null?o.mid:(o.a[1]+o.b[1])/2)+spot.d,tx=pos+(side>0?19:-19),sy=o.b[1]>=o.a[1]?1:-1,ay=o.a[1],by=o.b[1];
@@ -1811,8 +1812,12 @@ function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX){
       back=function(px,f,a,b){var p=f(a),q=f(b);return a+(b-a)*(px-p)/((q-p)||1);},
       width=function(c){return shapeMbText(T,c[1]-c[0]).length*10.8;},
       on=function(b,x,y,gap){return x!=null?b.x<x+gap&&b.x+b.w>x-gap:b.y<y+gap&&b.y+b.h>y-gap;},
+      /* Числа размеров фурнитуры, вырезов и отверстий — число раскладки на них не встаёт (аудит подписей 08.12.2026:
+         «27 11/16» Muntin лежал на «35 11/16» отверстия). Их места — тем же проходом вхолостую, что и у плана листа. */
+      others=(function(){if(T.collect)return [];var C=Object.assign({},T,{collect:[]});try{shapeManufacturingMarkersSvg(null,C);shapeCutoutDimsSvg(C);shapeAnnotationDimsSvg(C);}catch(e){return [];}
+        return C.collect.map(function(o){return shapeSlopeChainBoxes(o)[0];}).filter(Boolean);})(),
       foul=function(b){
-        return (bars.some(function(c){return shapeSlopeBoxHit(b,c,0);})?3:0)+
+        return (bars.some(function(c){return shapeSlopeBoxHit(b,c,0);})?3:0)+(others.some(function(c){return shapeSlopeBoxHit(b,c,2);})?2.5:0)+
           (glass.some(function(g,i){return shapeSlopeSegHit(g,glass[(i+1)%glass.length],b);})||!fabPointInPoly([b.x+b.w/2,b.y+b.h/2],glass)?2:0);
       },
       /* Число ячейки [a, c]: по центру, а задевает линию line — по одну её сторону. */
@@ -2006,9 +2011,21 @@ function shapeDerivedHTML(r){
     <div class='shape-requirements ${req.length?'':'empty'}'><b>Manufacturing requirements</b>${req.length?shapeRequirementRows(req).map(function(q){return `<span><i>${esc(q.stationClass)}</i> ${esc(q.label)}${q.n>1?' × '+q.n:''}</span>`;}).join(''):'<span>No additional operations</span>'}</div>
     ${warns.length?`<div class='validation-box warnbox'>${warns.map(function(w){return esc(String(w||''));}).join('<br>')}</div>`:`<div class='validation-box okbox'>Contour valid · Production Drawing and Cutting Geometry synchronized · ${esc(r.fingerprint)}</div>`}`;
 }
+/* Открытое меню подписи или размера — поверх всего листа на том же месте: размеры раскладки и фурнитуры рисуются позже
+   и закрывали его кнопки (аудит подписей 08.12.2026). Узел меню переезжает в конец своего SVG в обёртке с прежним
+   преобразованием родителей — место на экране то же, обработчики на атрибутах остаются. */
+function shapeMenusOnTop(){
+  if(typeof document==='undefined')return;
+  document.querySelectorAll('#shapeLivePreview svg .shape-dim-menu').forEach(function(m){
+    var svg=m.ownerSVGElement,par=m.parentNode;if(!svg||!par||par.hasAttribute&&par.hasAttribute('data-menu-top'))return;
+    var a=par.getCTM&&par.getCTM(),s=svg.getCTM&&svg.getCTM();if(!a||!s)return;
+    var x=s.inverse().multiply(a),g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('data-menu-top','');g.setAttribute('transform','matrix('+[x.a,x.b,x.c,x.d,x.e,x.f].join(' ')+')');svg.appendChild(g);g.appendChild(m);
+  });
+}
 function refreshShapeEditor(){
   if(!sDraft)return;var r=shapeDraftResult(),p=document.getElementById('shapeLivePreview'),d=document.getElementById('shapeLiveDerived');
-  if(p)p.innerHTML=shapePreviewMarkup(r);if(d)d.innerHTML=shapeDerivedHTML(r);
+  if(p){p.innerHTML=shapePreviewMarkup(r);shapeMenusOnTop();}if(d)d.innerHTML=shapeDerivedHTML(r);
   var hidden=document.getElementById('shapeHiddenMetricControls');
   if(!hidden&&p&&p.parentNode){hidden=document.createElement('div');hidden.id='shapeHiddenMetricControls';p.parentNode.insertBefore(hidden,p);}
   if(hidden)hidden.innerHTML=shapeMetricHiddenControlsHTML(r);

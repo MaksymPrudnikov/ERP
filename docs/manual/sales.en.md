@@ -326,7 +326,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   Numbers have no “″”; on a mm sheet they are in mm, and the mm sheet keeps its own label places. Cell heights stand
   inside the right column; when inside the numbers would overlap (a narrow grid), the height column goes outside on the
   **left** — the ladder is on the right — and the overall size moves out. The gap from the edge to the bar is a black
-  band, wider gap — wider band; no dashed line.
+  band, wider gap — wider band; no dashed line. Muntin numbers keep clear of the sizes of holes, cutouts and hardware.
+- **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
+  (left and right edge processing) — under its lower end, for a size above its line — above the number.
 - **Muntin** bars are always plumb and level, 90°; a clear size stands in its own cell, turned when the cell is narrow.
   **Layout**: Grid — the usual grid (Vertical, Horizontal); **Prairie** — a frame along the edge with one number,
   **From edge**: from the glass edge to the middle of the bar on all four sides. When the glass size changes, the frame
