@@ -5,7 +5,8 @@
    IN : DB.salesOrder, salesListValue (колонки Sales Cost и Margin $ —
         erp/sales/order-cost), archiveIndex (строка Sales на день ухода),
         накладные в месяц costPeriodOverheads
-   OUT: repMarginFacts({range}) — строка на заказ и строка накладных на день
+   OUT: repMarginFacts({range}) — строка на заказ и строка накладных на день;
+        repMarginWarm(range) — заказы периода, которые считать заранее
    Правило: файл ничего не рисует.
 
    Владелец, 08.12.2026: накладные на заказы не делятся — «система сама
@@ -44,9 +45,12 @@ function repMarginOrderRows(range){
  (DB.salesOrder||[]).forEach(o=>{
   if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled'||viewing(o))return;seen.add(o.id);
   const day=salesListIsoDay(o.createdAt);if(!inside(day))return;
-  const info=salesListInfo(o),c=info.c||{};
-  rows.push(Object.assign({id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orders:1,over:0},
-   money(salesListValue(info,'cost'),salesListValue(info,'profit'))));
+  const info=salesListInfo(o),c=info.c||{},row={id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orders:1,over:0};
+  /* Деньги строки — ленивые (repLazy): список значений Customer / Sales rep / Row читает только своё поле и себестоимость
+     не считает (аудит Codex 08.12.2026, C14: 30 с на ×4 ради списка клиентов). */
+  let m=null;const once=()=>m||(m=money(salesListValue(info,'cost'),salesListValue(info,'profit')));
+  ['sales','cost','profit','net'].forEach(k=>repLazy(row,k,()=>once()[k]));
+  rows.push(row);
  });
  if(typeof archiveIndex!=='undefined'){
   const cust=readMemo('repMarginCust',[DB.customer],()=>new Map((DB.customer||[]).map(x=>[x.id,x])));
@@ -56,6 +60,12 @@ function repMarginOrderRows(range){
   });
  }
  return rows;
+}
+/* Заказы периода без посчитанной себестоимости (costReady): отчёт считает их заранее кусками ≤ 50 мс с процентом, а запрос
+   берёт готовое (аудит Codex 08.12.2026, C13: без архива This year — одна задача 26 с на ×4). */
+function repMarginWarm(range){
+ const a=range&&range[0]||'',b=range&&range[1]||'',inside=d=>!!d&&(!a||d>=a)&&(!b||d<=b)||!a&&!b;
+ return (DB.salesOrder||[]).filter(o=>o&&!salesIsQuote(o)&&!salesIsDraft(o)&&o.status!=='cancelled'&&!(typeof archiveViewing==='function'&&archiveViewing(o))&&!costReady(o)&&inside(salesListIsoDay(o.createdAt)));
 }
 function repMarginFacts(h){
  const range=h&&h.range,orders=repMarginOrderRows(range),today=finToday();

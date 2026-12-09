@@ -80,7 +80,7 @@ Starter reports are edited by an administrator; everyone else uses Copy and edit
 | Filter / + Add filter | Filter rows by a field: Is any of, Contains, >, Between… |
 | + Metric filter | Filter by a metric (section 7). |
 | Date range | Report period or the chart's own period; the date field when there are several (Created, Due, Shipped…). |
-| Comparison | Previous period or Same period last year: the previous number and ▲▼ % next to it. |
+| Comparison | Previous period or Same period last year: the previous number and ▲▼ % next to it. A Metric filter applies to the previous period too: the same kind of rows is compared. |
 | Sort · rows | Row order; Top N keeps the first N, Other row shows the rest as one row. By default everything is shown. |
 | Style | The Style tab: Title, width (Full / Half) and height, Total row of a table, colours (click a colour in the legend), Reset to default. |
 
@@ -98,7 +98,9 @@ Starter reports are edited by an administrator; everyone else uses Copy and edit
 - **Combo** — two metrics on one chart: the column is the first metric, a narrow inner column is the second on its
   own scale. For example "sheets cut per month" with "batches" inside. Hover to see both numbers.
 - Bars and the pie legend show every value and scroll inside the card. The pie sits left, its labels right in columns.
-- **Columns:** a number above every column; hover — the column is outlined and the number is large.
+- **Columns:** a number above every column; hover — the column is outlined and the number is large. A value below zero
+  (a month with a margin loss) — a red column down from the zero axis with the signed number under it; one scale up
+  and down. No data — “—”.
 - Days over years become a dense histogram: every day is visible; hover for the date and number.
 
 ## 5. Data sources
@@ -215,7 +217,9 @@ a margin chart in a mixed report says "Needs Cost & margin access." A row is an 
 - The monthly sum is today's: editing Data → Setup changes past months too (there is no history of the sums).
 - A period without a start (All time) — overheads from the first order, as Sales without a Created filter. The month in
   progress — overheads up to today.
-- Cost is counted only for orders of the period: a month does not wait for the whole year.
+- Cost is counted only for orders of the period: a month does not wait for the whole year. Orders not counted yet
+  are counted ahead in pieces with a percent (“Building report · N%”) — the browser does not freeze; what is counted is
+  kept until the first write. The value list of a filter (Customer, Sales rep) does not count cost.
 - Example (the test shop's year, overheads $270,000 a month): January 2026 — Sales $550,243.52, Cost $180,359.28, Margin
   $369,884.24 · 67.2%; overheads 270,000 × 31 / 30.4375 = $274,989.73; After overheads $94,894.51 · 17.2%.
 

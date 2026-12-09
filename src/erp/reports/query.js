@@ -328,16 +328,21 @@ function repQuery(q,ctx){
  if(q.compare&&range&&range[0]&&range[1]){
   const cr=repCompareRange(range,q.compare);
   if(cr){
-   const crows=repSelect(S,df,cr,q.filters,ctx),c={range:cr,kind:q.compare,total:vals(crows),rowTotals:new Map()};
+   /* Прошлый период — с тем же фильтром по показателю (having), что и нынешний: иначе сравнивались разные выборки
+      (аудит Codex 08.12.2026, C12). Итог сравнения — по прошедшим группам. */
+   let crows=repSelect(S,df,cr,q.filters,ctx);
+   if(having.length&&!dims[0]&&!pass(crows))crows=[];
+   const c={range:cr,kind:q.compare,total:null,rowTotals:new Map()};
    if(dims[0]){
     const g=repGroupBy(S,crows,dims[0],rowKey);
+    if(having.length){[...g.keys()].forEach(k=>{if(!pass(g.get(k)))g.delete(k);});crows=[...g.values()].flat();}
     /* Даты сравниваются по месту: первый месяц с первым месяцем. */
     if(repIsTime(S,dims[0])){const ck=repDateKeys(repDimParse(dims[0]).g||'day',cr,[...g.keys()]);out.keys.forEach((k,i)=>c.rowTotals.set(k,vals(g.get(ck[i])||[])));}
     /* Other прошлого периода — всё, что не в показанном Top N, и то, чего
        сейчас нет (аудит 25.10.2026, R-4): сумма строк — итог периода. */
     else{const shown=new Set(out.keys);out.keys.forEach(k=>c.rowTotals.set(k,vals(k==='__other'?[...g.keys()].filter(x=>!shown.has(x)).flatMap(x=>g.get(x)):g.get(k)||[])));}
    }
-   out.compare=c;
+   c.total=vals(crows);out.compare=c;
   }
  }
  return out;

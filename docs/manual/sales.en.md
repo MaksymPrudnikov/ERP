@@ -69,6 +69,8 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
 - Sales: columns **Cost**, **Margin $**, **Margin %** — in ⚙ Columns. The total under Margin % is the margin of all rows
   (Margin $ over sales), not an average of percents. An archived order keeps its numbers from the day it left — a date
   filter for last year shows the year's margin; Excel from ⚙ exports these columns.
+- A big list with the Cost / Margin columns (a year without the archive) counts cost ahead in pieces: until then the
+  cell shows “…” and the total “Cost · N%”, the browser does not freeze; what is counted is kept until the first write.
 - **Partial** — something has no purchase price: the order cost is **unknown**. Cost shows the known part with an amber
   Partial mark (hover — what is missing), Margin $ and Margin % — “—” with Partial; the order goes into no totals,
   sorting, Excel, archive or margin report: otherwise Cost 0 would give a 100% margin. **est.** is an estimate and goes into the totals.
