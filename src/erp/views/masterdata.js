@@ -920,6 +920,8 @@ function viewMdHardware(){
 ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
    const used=mdHwModelUsage(m.id),kind=hardwareKindRow(m.kind);
    return `<tr data-md-row="hardwareModel:${esc(m.id)}"><td><b>${raw(m.name)}</b>${m.note?`<div class="mut">${raw(m.note)}</div>`:''}</td>
+    <td class="md-hw-cut">${m.cutout?`<span class="md-hw-pic">${shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true})}</span><span class="mut">${esc(SHAPE_HW_CUT_NAMES[m.cutout.type])}</span>`:'<span class="mut">name only</span>'}</td>
+    <td>${m.maker?raw(m.maker):'<span class="mut">—</span>'}${m.link?` · <a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer">link</a>`:''}</td>
     <td>${kind?raw(hardwareKindName(m.kind)):'<span class="pill warn">no kind</span>'}</td>
     <td>${m.series?raw(m.series):'<span class="mut">—</span>'}</td>
     <td class="mono"><b>${raw(hardwareModelShort(m))}</b>${m.short?'':'<div class="mut">auto</div>'}</td>
@@ -929,7 +931,7 @@ ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
     <td><span class="pill ${m.active===false?'warn':'ok'}">${m.active===false?'inactive':'active'}</span></td>
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwModelEditRow,String(m.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwModelDelete,String(m.id??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no models',noun:l=>l.length+' models',fill:'name',
-   columns:()=>[{k:'name',label:'Model',type:'text',td:0,v:m=>m.name},{k:'kind',label:'Kind',type:'list',td:1,v:m=>hardwareKindRow(m.kind)?hardwareKindName(m.kind):'no kind'},{k:'series',label:'Series',type:'list',td:2,v:m=>m.series||''},{k:'short',label:'On the drawing',type:'text',td:3,v:m=>hardwareModelShort(m)},{k:'mm',label:'Glass thickness',type:'text',td:4,v:m=>m.thickness||''},{k:'supplierCode',label:'Supplier code',type:'text',td:5,v:m=>m.supplierCode||''},{k:'used',label:'On drawings',type:'number',td:6,v:m=>mdHwModelUsage(m.id)},{k:'status',label:'Status',type:'list',td:7,v:m=>m.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:m=>m.note||''}]})}
+   columns:()=>[{k:'name',label:'Model',type:'text',td:0,v:m=>m.name},{k:'cutout',label:'Cutout',type:'list',td:1,v:m=>m.cutout?SHAPE_HW_CUT_NAMES[m.cutout.type]:'name only'},{k:'maker',label:'Maker · Link',type:'list',td:2,v:m=>m.maker||''},{k:'kind',label:'Kind',type:'list',td:3,v:m=>hardwareKindRow(m.kind)?hardwareKindName(m.kind):'no kind'},{k:'series',label:'Series',type:'list',td:4,v:m=>m.series||''},{k:'short',label:'On the drawing',type:'text',td:5,v:m=>hardwareModelShort(m)},{k:'mm',label:'Glass thickness',type:'text',td:6,v:m=>m.thickness||''},{k:'supplierCode',label:'Supplier code',type:'text',td:7,v:m=>m.supplierCode||''},{k:'used',label:'On drawings',type:'number',td:8,v:m=>mdHwModelUsage(m.id)},{k:'status',label:'Status',type:'list',td:9,v:m=>m.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:m=>m.note||''}]})}
   <div class="section-title"><h3>Kinds</h3><span class="pill info">code goes on the drawing</span></div>
 ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
    const used=mdHwKindUsage(k.code);
@@ -995,21 +997,32 @@ function mdHwModelForm(){
    <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')}" maxlength="10"><div class="hint">Empty — from the name.</div></div>
    <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″"><div class="hint">Note, not calculated.</div></div>
    <div><label>Supplier code</label><input id="md_hwModelCode" value="${esc(r.supplierCode||'')}"></div>
+   <div><label>Maker</label><input id="md_hwModelMaker" list="mdHwMakers" value="${esc(r.maker||'')}"><datalist id="mdHwMakers">${hardwareMakers().map(k=>`<option value="${esc(k)}">`).join('')}</datalist></div>
+   <div class="md-wide"><label>Link</label><input id="md_hwModelLink" value="${esc(r.link||'')}" placeholder="https://"></div>
    <div><label>Status</label><select id="md_hwModelActive"><option value="1" ${r.active===false?'':'selected'}>active</option><option value="0" ${r.active===false?'selected':''}>inactive</option></select><div class="hint">Inactive — hidden in new orders.</div></div>
   </div>
-  <div style="margin-top:12px"><label>Note</label><input id="md_hwModelNote" value="${esc(r.note||'')}"></div>`;
+  <div style="margin-top:12px"><label>Note</label><input id="md_hwModelNote" value="${esc(r.note||'')}"></div>
+  <div class="md-hw-cutout" data-md-hw-cutout><label>Cutout</label><div class="md-hw-cutout-row">${r.cutout?shapeHwCutPictureSvg(r.cutout,{w:300,h:240}):'<span class="mut">name only</span>'}<button class="sm" ${onAct('click',mdHwModelCutout)}>✎ Cutout</button></div></div>`;
  return mdCardHTML({form:'hwModel',crumb:['Hardware'].concat(r.kind&&hardwareKindRow(r.kind)?[hardwareKindName(r.kind)]:[]),title:isNew?'New model':raw(r.name),
   status:isNew?null:r.active===false?['inactive','warn']:['active','ok'],code:isNew?'':hardwareModelShort(r),
   tabs:[{k:'general',label:'General',html:fields}],
-  foot:`<div class="err" id="e_mdHwModel"></div><div class="row"><button class="pri" ${onAct('click',mdHwModelSave)}>Save</button><button ${onAct('click',mdHwModelCancel)}>Cancel</button></div>`});
+  foot:`<div class="err" id="e_mdHwModel"></div><div class="row"><button class="pri" ${onAct('click',mdHwModelSave)}>Save</button><button ${onAct('click',mdHwModelCancel)}>Cancel</button></div>`})+shapeHwModalHTML();
 }
+/* Поля формы — в черновик до перерисовки: окно выреза перерисовывает карточку, введённое не теряется. */
+function mdHwModelSync(){
+ const r=mdHwModelDraft;if(!r)return;
+ [['kind','md_hwModelKind'],['name','md_hwModelName'],['series','md_hwModelSeries'],['short','md_hwModelShort'],['thickness','md_hwModelThickness'],['supplierCode','md_hwModelCode'],['note','md_hwModelNote'],['maker','md_hwModelMaker'],['link','md_hwModelLink']]
+  .forEach(([k,id])=>{if(document.getElementById(id))r[k]=mdVal(id);});
+}
+function mdHwModelCutout(){mdHwModelSync();shapeHwModalOpen('md','');}
 function mdHwModelSave(){
  const e=document.getElementById('e_mdHwModel'),isNew=mdHwModelEdit==='new';e.style.display='none';
  if(!isNew){const stale=mdStale('hwModel',hardwareModelById(mdHwModelEdit));if(stale)return fail(e,stale);}
  const kind=mdVal('md_hwModelKind'),name=mdVal('md_hwModelName');
  if(!kind)return fail(e,'Create a hardware kind first');
  if(!name)return fail(e,'The model name is required');
- const next=normalizeHardwareModel({id:isNew?'':mdHwModelDraft.id,kind,name,series:mdVal('md_hwModelSeries'),short:mdVal('md_hwModelShort'),thickness:mdVal('md_hwModelThickness'),supplierCode:mdVal('md_hwModelCode'),active:mdVal('md_hwModelActive')==='1',note:mdVal('md_hwModelNote'),system:!isNew&&mdHwModelDraft.system===true});
+ const next=normalizeHardwareModel({id:isNew?'':mdHwModelDraft.id,kind,name,series:mdVal('md_hwModelSeries'),short:mdVal('md_hwModelShort'),thickness:mdVal('md_hwModelThickness'),supplierCode:mdVal('md_hwModelCode'),active:mdVal('md_hwModelActive')==='1',note:mdVal('md_hwModelNote'),system:!isNew&&mdHwModelDraft.system===true,
+   maker:mdVal('md_hwModelMaker'),link:mdVal('md_hwModelLink'),cutout:mdHwModelDraft.cutout||null});
  if(!next)return fail(e,'The model name is required');
  const clash=(DB.hardwareModel||[]).some(m=>m.id!==next.id&&m.kind===next.kind&&m.name.toLowerCase()===next.name.toLowerCase());
  if(clash)return fail(e,'A model with this name already exists for this kind');

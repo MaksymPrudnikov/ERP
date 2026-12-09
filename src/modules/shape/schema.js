@@ -242,6 +242,8 @@ function shapeNormalizeManufacturingItem(raw){
     /* На краю внутреннего выреза (27.11.2026): id выреза, край — его сторона,
        расстояние — от его угла. Пишется только когда есть. */
     var cutoutId=shapeTextValue(raw.cutoutId,'').trim().slice(0,64);if(cutoutId)out.cutoutId=cutoutId;
+    /* Вырез модели снимком (09.12.2026): числа на момент выбора, правка — только этого заказа. Пишется только когда есть. */
+    var hwCut=typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cut):null;if(hwCut)out.cut=hwCut;
   }
   return out;
 }

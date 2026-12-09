@@ -70,7 +70,11 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
 - **Spandrel colours** — the palette with manufacturer codes. Used rows are switched off, not deleted.
 - **Hardware** — Kind → series → models (hinges, clamps, patches). Models: Model, Kind, Series, On the drawing, Glass
   thickness, Supplier code, On drawings, Status. We do not sell hardware — only the cutouts for it; cutout prices are in
-  Works (owner, 26 Oct 2026).
+  Works (owner, 26 Oct 2026). Since 9 Dec 2026 a model also has **Cutout** (the cutout picture and type) and **Maker ·
+  Link**: the cutout template with numbers as on the maker's sheet, the maker and a link to its page. The model card
+  has **✎ Cutout**: the type (Edge notch, Corner notch, Slot from edge, Holes from edge, Patch notch, or Name only), the
+  numbers, the picture. The factory CRL models (Geneva, Pinnacle, Vienna, the PH20 patch) follow the CRL sheets. A
+  model with no numbers is name only.
 - **Stock items** — doors, kits, supplies: **Kind** (door, kit, consumable and your own), tabs General · Measurements ·
   Stock · Prices. Measurements are rows “what · value · unit”; a new door gets Width, Height, Thickness, Weight by
   itself; **Name from measurements** fills the name when pressed. The code is typed by hand.
