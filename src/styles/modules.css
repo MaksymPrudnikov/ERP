@@ -362,6 +362,8 @@ svg.shape-mini.mirrored path{stroke:var(--warning);fill:color-mix(in srgb,var(--
 .shape-layout-item:hover{filter:drop-shadow(0 0 1.5px rgba(21,112,239,.7))}
 .shape-layout-item.active,.shape-layout-item.dragging{filter:drop-shadow(0 0 2px #1570ef) drop-shadow(0 0 1px #1570ef)}
 .shape-layout-leader{pointer-events:none}
+/* Выноска отведённой подписи внутри метки — тонкая серая, как отвод отверстия: стили метки (цвет, толщина выбранной) её не красят. */
+svg .shape-mi-marker line.shape-layout-leader{stroke:var(--text-3);stroke-width:1.15;fill:none}
 .shape-dim-ghost circle{fill:var(--surface);stroke:var(--text-3);stroke-width:1.2;stroke-dasharray:2.5 2.5}
 /* Кружок ∠ у вершины виден, пока мышь на чертеже; при установке метки не мешает. */
 .shape-angle-spot{opacity:0;transition:opacity .12s}

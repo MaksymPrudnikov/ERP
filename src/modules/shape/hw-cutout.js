@@ -99,10 +99,11 @@ function shapeHwCutPictureSvg(c,opt){
   /* Поля под размеры: в плитке узкие, на большой картинке — под две цепочки слева и подписи. */
   var sm=!!opt.simple;
   if(corner){x0=sm?36:62;y0=sm?30:62;sc=Math.min((W-x0-12)/(span*1.2),(H-y0-10)/(deep*1.55));P=function(u,v){return [x0+u*sc,y0+v*sc];};}
-  else{x0=sm?34:108;y0=H/2+(sm?2:8);sc=Math.min((W-x0-(sm?12:46))/(deep*1.3),(H-(sm?34:70))/(span*1.3+(sm?.2:.6)));P=function(u,v){return [x0+v*sc,y0-u*sc];};}
-  var f=function(n){return Math.round(n*10)/10;},on=function(k){return opt.hl===k;};
+  else{x0=sm?34:Math.round(108*Math.max(1,Math.min(1.8,W/400)));y0=H/2+(sm?2:8);sc=Math.min((W-x0-(sm?12:46))/(deep*1.3),(H-(sm?34:70))/(span*1.3+(sm?.2:.6)));P=function(u,v){return [x0+v*sc,y0-u*sc];};}
+  /* Большая картинка (лист шаблона) — крупнее числа и отступы размеров. */
+  var K=sm?1:Math.max(1,Math.min(1.8,W/400)),f=function(n){return Math.round(n*10)/10;},on=function(q){return opt.hl===q;};
   var mk=function(col,n){return '<marker id="'+id+n+'" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0,0 L7,3.5 L0,7 Z" fill="'+col+'"/></marker>';};
-  var lbl=function(k,x,y,s,rot){var hl=on(k),fs=hl?17:14;return '<text x="'+f(x)+'" y="'+f(y)+'" text-anchor="middle" font-size="'+fs+'" font-weight="700" fill="'+(hl?HL:RED)+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+(rot?' transform="rotate(-90 '+f(x)+' '+f(y)+')"':'')+'>'+s+'</text>';};
+  var lbl=function(q,x,y,s,rot){var hl=on(q),fs=(hl?17:14)*K;return '<text x="'+f(x)+'" y="'+f(y)+'" text-anchor="middle" font-size="'+fs+'" font-weight="700" fill="'+(hl?HL:RED)+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+(rot?' transform="rotate(-90 '+f(x)+' '+f(y)+')"':'')+'>'+s+'</text>';};
   /* Размер между точками a и b (в своих осях), линия сдвинута на off px поперёк; выносные — пунктиром от самих точек. */
   var dim=function(k,a,b,off,label,ext){
     var A=P(a[0],a[1]),B=P(b[0],b[1]),dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,ax=A[0]+nx*off,ay=A[1]+ny*off,bx=B[0]+nx*off,by=B[1]+ny*off,hl=on(k),col=hl?HL:RED,s='';
@@ -112,7 +113,7 @@ function shapeHwCutPictureSvg(c,opt){
     return s+(vert?lbl(k,mx+so*10,my,label,true):lbl(k,mx,my+(so<0?-7:17),label));
   };
   var note=function(k,at,label,to){var A=P(at[0],at[1]),hl=on(k),col=hl?HL:RED,s='';if(to){var Tp=P(to[0],to[1]);s='<line x1="'+f(A[0])+'" y1="'+f(A[1])+'" x2="'+f(Tp[0])+'" y2="'+f(Tp[1])+'" stroke="'+col+'" stroke-width="'+(hl?2:1)+'"/>';}
-    return s+'<text x="'+f(A[0]+3)+'" y="'+f(A[1]-4)+'" font-size="'+(hl?17:14)+'" font-weight="700" fill="'+col+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+'>'+label+'</text>';};
+    return s+'<text x="'+f(A[0]+3)+'" y="'+f(A[1]-4)+'" font-size="'+(hl?17:14)*K+'" font-weight="700" fill="'+col+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+'>'+label+'</text>';};
   var cross=function(u,v){var C=P(u,v);return '<path d="M '+f(C[0]-6)+' '+f(C[1])+' H '+f(C[0]+6)+' M '+f(C[0])+' '+f(C[1]-6)+' V '+f(C[1]+6)+'" stroke="'+INK+'" stroke-width=".8"/>';};
   var glass,edges,ds='';
   if(corner){
@@ -133,8 +134,9 @@ function shapeHwCutPictureSvg(c,opt){
     var half=span/2;
     edges=c.type==='holes'?[[-Hu,0,Hu,0]]:[[-Hu,0,-half,0],[half,0,Hu,0]];
     if(c.type==='notch'){
-      ds+=dim('depth',[half,0],[half,c.depth],-(opt.simple?12:52),fr(c.depth),!opt.simple)+dim('length',[-half,0],[half,0],-(opt.simple?14:58),fr(c.length));
-      if(!opt.simple&&c.corners==='holes')ds+=dim('toCentre',[c.centres/2,0],[c.centres/2,c.toCentre],-26,fr(c.toCentre),true)+dim('centres',[-c.centres/2,c.toCentre],[c.centres/2,c.toCentre],-(c.toCentre*sc+30),fr(c.centres),true)+note('hole',[c.centres/2+c.hole*.9,c.toCentre+c.hole*.95],'Ø '+fr(c.hole),[c.centres/2+c.hole*.35,c.toCentre+c.hole*.35])+cross(-c.centres/2,c.toCentre)+cross(c.centres/2,c.toCentre);
+      ds+=dim('depth',[half,0],[half,c.depth],-(opt.simple?12:52*K),fr(c.depth),!opt.simple)+dim('length',[-half,0],[half,0],-(opt.simple?14:58*K),fr(c.length));
+      /* От кромки до центров — над пазом, под глубиной, как на листе CRL; к нему — пунктир от центра отверстия. */
+      if(!opt.simple&&c.corners==='holes')ds+=dim('toCentre',[half,0],[half,c.toCentre],-26*K,fr(c.toCentre))+(function(){var C0=P(c.centres/2,c.toCentre),T0=P(half,c.toCentre),y=T0[1]-26*K-5;return '<line x1="'+f(C0[0])+'" y1="'+f(C0[1])+'" x2="'+f(C0[0])+'" y2="'+f(y)+'" stroke="#98a2b3" stroke-width=".8" stroke-dasharray="4 3"/>';})()+dim('centres',[-c.centres/2,c.toCentre],[c.centres/2,c.toCentre],-(c.toCentre*sc+30*K),fr(c.centres),true)+note('hole',[c.centres/2+c.hole*.9,c.toCentre+c.hole*.95],'Ø '+fr(c.hole),[c.centres/2+c.hole*.35,c.toCentre+c.hole*.35])+cross(-c.centres/2,c.toCentre)+cross(c.centres/2,c.toCentre);
       if(!opt.simple&&c.corners==='radius')ds+=note('r',[half+.15,c.depth+.3],'R '+fr(c.r));
     }else if(c.type==='slot'){
       ds+=dim('opening',[-c.opening/2,0],[c.opening/2,0],-(opt.simple?14:34),fr(c.opening))+dim('toCentre',[c.hole/2+.05,0],[c.hole/2+.05,c.toCentre],-(opt.simple?18:40),fr(c.toCentre),!opt.simple)+cross(0,c.toCentre);
