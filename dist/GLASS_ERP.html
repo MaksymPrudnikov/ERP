@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 237 модулей, 30 стиля.
+  Состав сборки: 239 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yWTugCsxOd9LtqXBq3flWN2FTB69bsTZ1Otep9ERWFk=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KQ58Rfyx+Mo8LIa7yMa23RDt1JRZWn90Ey788aKB37A=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -1327,6 +1327,11 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .mt-bar .sp{flex:1}
 .mt-err{color:var(--danger);font-size:12.5px}
 @media(max-width:1350px){.mt-layout{grid-template-columns:200px minmax(0,1fr) minmax(240px,.8fr)}.mt-view{grid-column:1/-1;border-top:1px solid var(--line-soft)}}
+/* Библиотека вырезов фурнитуры (shape-hw-lib-ui): шапка одной высоты, плитки, Template, окно модели */
+.shape-hw-lib{margin:8px 0 10px;padding:8px 10px;border:1px solid var(--accent-line);border-radius:12px;background:var(--surface)}.shape-hw-head{display:flex;gap:6px;align-items:center;margin-bottom:6px}.shape-hw-head input{flex:1}.shape-hw-head select{width:130px}.shape-hw-head input,.shape-hw-head select,.shape-hw-head button{height:34px;min-height:34px;margin:0;box-sizing:border-box;font-size:12px;padding-top:0;padding-bottom:0}.shape-hw-head button{min-width:34px;padding:0 10px}.shape-hw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:620px;overflow:auto}.shape-hw-group{grid-column:1/-1;font:700 10px Arial,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}.shape-hw-tile{position:relative;border:1px solid var(--line);border-radius:8px;padding:3px 5px;background:var(--surface);cursor:pointer;text-align:left}.shape-hw-tile:hover{border-color:var(--accent);background:var(--accent-soft)}.shape-hw-tile-name{display:flex;gap:4px;align-items:baseline;font-size:11px;padding-right:18px}.shape-hw-tile-name small{font-size:10px;color:var(--mut)}.shape-hw-copy{position:absolute;right:5px;top:3px;font-size:12px;color:var(--mut);cursor:pointer}.shape-hw-copy:hover{color:var(--accent)}.shape-hw-none{display:flex;align-items:center;justify-content:center;height:84px;color:var(--line);font-size:22px}.shape-hw-empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:16px}
+.shape-hw-modelrow{display:flex;gap:6px;align-items:center}.shape-hw-modelrow select{flex:1}.shape-hw-tpl{grid-column:1/-1;border:1px solid var(--accent-line);border-radius:12px;background:var(--surface-2);padding:8px 10px;margin:4px 0;display:grid;gap:8px}.shape-hw-pic{display:flex;justify-content:center}.shape-hw-pic svg{max-width:100%;height:auto;background:var(--surface);border:1px solid var(--line2);border-radius:8px}.shape-hw-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}.shape-hw-fields label.chg input{background:var(--warning-soft);border-color:var(--warning)}.shape-hw-fields label.on input,.shape-hw-two label.on input{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.shape-hw-acts{display:flex;gap:6px;align-items:center}.shape-hw-acts span{flex:1}.shape-hw-seg{display:flex}.shape-hw-seg button{border-radius:0;margin:0}.shape-hw-seg button:first-child{border-radius:6px 0 0 6px}.shape-hw-seg button:last-child{border-radius:0 6px 6px 0}.shape-hw-seg button.on{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+.shape-hw-modal{max-width:900px;width:900px}.shape-hw-modal-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 16px}.shape-hw-modal-form{display:grid;gap:8px;align-content:start}.shape-hw-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.shape-hw-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 14px}.md-hw-cut{display:flex;align-items:center;gap:8px}.md-hw-pic svg{width:120px;height:auto;display:block}.md-hw-cutout{margin-top:12px}.md-hw-cutout-row{display:flex;gap:12px;align-items:flex-start}
+@media(max-width:720px){.shape-hw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shape-hw-modal-body{grid-template-columns:1fr}.shape-hw-fields{grid-template-columns:1fr 1fr}}
 
 /* ---- src/styles/service-sets.css ---- */
 /* =====================================================================
@@ -5111,7 +5116,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='f0ac9138d2cc';
+var ERP_BUILD='63ac887cdc08';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16497,6 +16502,8 @@ function shapeNormalizeManufacturingItem(raw){
     /* На краю внутреннего выреза (27.11.2026): id выреза, край — его сторона,
        расстояние — от его угла. Пишется только когда есть. */
     var cutoutId=shapeTextValue(raw.cutoutId,'').trim().slice(0,64);if(cutoutId)out.cutoutId=cutoutId;
+    /* Вырез модели снимком (09.12.2026): числа на момент выбора, правка — только этого заказа. Пишется только когда есть. */
+    var hwCut=typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cut):null;if(hwCut)out.cut=hwCut;
   }
   return out;
 }
@@ -18312,6 +18319,162 @@ function shapeSlopeOutsSvg(outs,ann,kp,vw){
       (o.lead&&!shapeLayoutMoved(ann,key)?shapeSlopeLeader(o.at,o.lead):'')+item+'</g>';
   }).join('');
   return out?'<g class="shape-slope-layer">'+out+'</g>':'';
+}
+
+/* ==== src/modules/shape/hw-cutout.js ==== */
+/* =====================================================================
+   shape/hw-cutout · вырезы фурнитуры по числам: что вырезать и чертёж как на листе CRL
+   Модель петли, клеммы или патча хранит вид выреза и его числа (владелец, 09.12.2026:
+   «как в Smart glass» — шаблон с размерами; рез при этом не меняется). Здесь — только
+   геометрия и рисунок: из чисел — контур выреза в своих осях (u — вдоль кромки, v —
+   внутрь стекла) и картинка с размерами, как на листе производителя.
+   IN : вырез {type, числа в дюймах}; для рисунка — размер картинки, подсвеченное поле,
+        упрощённый вид (плитка библиотеки)
+   OUT: shapeHwCutNormalize (вырез или null), shapeHwCutFields (поля вида по порядку),
+        shapeHwCutShapes (фигуры «убрать стекло»), shapeHwCutSvgOnGlass (контур на
+        чертеже по своей точке кромки), shapeHwCutPictureSvg (картинка с размерами)
+   Решения владельца: числа — как на листе CRL (глубина, длина, Ø отверстий, от кромки
+   до центров, между центрами), непонятных смещений нет; в плитке — упрощённо; поле,
+   где курсор, подсвечено на картинке; угол выреза — Square / Radius / Holes (у
+   углового — Relief hole); патч PH20 — верхний угол.
+   ===================================================================== */
+var SHAPE_HW_CUT_TYPES=['notch','corner','slot','holes','patch'];
+var SHAPE_HW_CUT_NAMES={notch:'Edge notch',corner:'Corner notch',slot:'Slot from edge',holes:'Holes from edge',patch:'Patch notch'};
+/* Поля вида: [ключ, подпись]. Угол паза выбирают кнопками, он не число. */
+function shapeHwCutFields(cut){
+  var t=cut&&cut.type;
+  if(t==='notch')return [['depth','Depth'],['length','Length']].concat(cut.corners==='holes'?[['hole','Hole Ø'],['toCentre','Edge to hole centre'],['centres','Hole centres']]:cut.corners==='radius'?[['r','Radius']]:[]);
+  if(t==='corner')return [['along','Along edge'],['up','Up the side']].concat(cut.corners==='hole'?[['hole','Relief hole Ø'],['over','Hole past lines']]:cut.corners==='radius'?[['r','Radius']]:[]);
+  if(t==='slot')return [['opening','Opening at edge'],['hole','End Ø'],['toCentre','Edge to centre']];
+  if(t==='holes')return [['hole','Hole Ø'],['toCentre','Edge to hole centre']].concat(cut.count===2?[['centres','Hole centres']]:[]);
+  if(t==='patch')return [['depth','Depth'],['flat','Flat'],['r1','Curve R 1'],['r2','Curve R 2'],['hole','Hole Ø'],['holeAlong','Hole along'],['holeIn','Hole in']];
+  return [];
+}
+function shapeHwNum(v){var n=+v;return isFinite(n)&&n>0?Math.round(n*1024)/1024:0;}
+/* Вырез из данных: вид известен и все его числа больше нуля, иначе null (модель — только имя). */
+function shapeHwCutNormalize(raw){
+  if(!raw||typeof raw!=='object'||SHAPE_HW_CUT_TYPES.indexOf(raw.type)<0)return null;
+  var out={type:raw.type};
+  if(raw.type==='notch')out.corners=['square','radius','holes'].indexOf(raw.corners)>=0?raw.corners:'holes';
+  if(raw.type==='corner')out.corners=['square','radius','hole'].indexOf(raw.corners)>=0?raw.corners:'hole';
+  if(raw.type==='holes')out.count=+raw.count===2?2:1;
+  var ok=true;
+  shapeHwCutFields(out).forEach(function(f){var n=shapeHwNum(raw[f[0]]);if(!n&&!(f[0]==='over'&&+raw.over===0))ok=false;out[f[0]]=n;});
+  return ok?out:null;
+}
+/* Патч: полка flat на глубине depth, затем две дуги (r1 у полки, r2 у кромки) касаются друг друга; длина вдоль кромки
+   выходит из них сама. */
+function shapeHwPatchGeo(c){
+  var C1=[c.flat,c.depth-c.r1],dy=c.r1+c.r2-c.depth,L=c.flat+Math.sqrt(Math.max(0,(c.r1+c.r2)*(c.r1+c.r2)-dy*dy)),C2=[L,c.r2],k=c.r1/(c.r1+c.r2),T=[C1[0]+(C2[0]-C1[0])*k,C1[1]+(C2[1]-C1[1])*k];
+  var arc=function(C,r,a0,a1){var out=[];for(var i=0;i<=24;i++){var a=a0+(a1-a0)*i/24;out.push([C[0]+r*Math.cos(a),C[1]+r*Math.sin(a)]);}return out;};
+  return {length:L,curve:arc(C1,c.r1,Math.PI/2,Math.atan2(T[1]-C1[1],T[0]-C1[0])).concat(arc(C2,c.r2,Math.atan2(T[1]-C2[1],T[0]-C2[0]),-Math.PI/2).slice(1))};
+}
+/* Угловые виды стоят в углу (u от угла вдоль кромки), остальные — серединой на точке кромки. */
+function shapeHwCutAtCorner(c){return !!c&&(c.type==='corner'||c.type==='patch');}
+/* Фигуры «убрать стекло» в своих осях: poly — многоугольник, circle — круг. Объединение рисуется обводкой. */
+function shapeHwCutShapes(c){
+  var B=4,out=[];if(!c)return out;
+  if(c.type==='notch'){
+    var h=c.length/2,D=c.depth;
+    if(c.corners==='radius'){var r=Math.min(c.r,h,D),pts=[[-h,-B],[-h,D-r]],k;for(k=1;k<=8;k++){var a=Math.PI-k*Math.PI/16;pts.push([-h+r+r*Math.cos(a),D-r+r*Math.sin(a)]);}for(k=0;k<=8;k++){var b=Math.PI/2-k*Math.PI/16;pts.push([h-r+r*Math.cos(b),D-r+r*Math.sin(b)]);}pts.push([h,-B]);out.push({k:'poly',pts:pts});}
+    else out.push({k:'poly',pts:[[-h,-B],[-h,D],[h,D],[h,-B]]});
+    if(c.corners==='holes')[-c.centres/2,c.centres/2].forEach(function(u){out.push({k:'circle',u:u,v:c.toCentre,r:c.hole/2});});
+  }else if(c.type==='corner'){
+    var A=c.along,U=c.up;
+    if(c.corners==='radius'){var rr=Math.min(c.r,A,U),cp=[[-B,-B],[-B,U]];for(var j=0;j<=8;j++){var t=Math.PI/2-j*Math.PI/16;cp.push([A-rr+rr*Math.cos(t),U-rr+rr*Math.sin(t)]);}cp.push([A,-B]);out.push({k:'poly',pts:cp});}
+    else out.push({k:'poly',pts:[[-B,-B],[-B,U],[A,U],[A,-B]]});
+    if(c.corners==='hole')out.push({k:'circle',u:A+(c.over||0)-c.hole/2,v:U+(c.over||0)-c.hole/2,r:c.hole/2});
+  }else if(c.type==='slot'){
+    var o=Math.max(c.opening,c.hole),rs=c.hole/2,tan=function(s){var P=[s*o/2,0],dx=P[0],dy=P[1]-c.toCentre,L=Math.hypot(dx,dy),a=Math.atan2(dy,dx),b=Math.acos(Math.min(1,rs/L)),t1=[rs*Math.cos(a+b),c.toCentre+rs*Math.sin(a+b)],t2=[rs*Math.cos(a-b),c.toCentre+rs*Math.sin(a-b)];return s<0?(t1[0]<t2[0]?t1:t2):(t1[0]>t2[0]?t1:t2);};
+    out.push({k:'poly',pts:[[-o/2,-B],[-o/2,0],tan(-1),tan(1),[o/2,0],[o/2,-B]]},{k:'circle',u:0,v:c.toCentre,r:rs});
+  }else if(c.type==='holes'){
+    (c.count===2?[-c.centres/2,c.centres/2]:[0]).forEach(function(u){out.push({k:'circle',u:u,v:c.toCentre,r:c.hole/2,hole:true});});
+  }else if(c.type==='patch'){
+    var g=shapeHwPatchGeo(c);out.push({k:'poly',pts:[[-B,-B],[-B,c.depth]].concat(g.curve,[[g.length,-B]])},{k:'circle',u:c.holeAlong,v:c.holeIn,r:c.hole/2,hole:true});
+  }
+  return out;
+}
+var SHAPE_HW_SVG_ID=0;
+/* Объединение фигур: сначала все жирной обводкой, поверх те же — белым; остаётся контур. Обрезано по стеклу (v ≥ 0). */
+function shapeHwUnionSvg(shapes,P,sc,sw,ink,corner){
+  var id='hwc'+(++SHAPE_HW_SVG_ID),f=function(n){return Math.round(n*10)/10;},pt=function(q){var p=P(q[0],q[1]);return f(p[0])+','+f(p[1]);};
+  var clip=(corner?[[0,0],[40,0],[40,40],[0,40]]:[[-40,0],[40,0],[40,40],[-40,40]]).map(pt).join(' ');
+  /* Цвет — в style: стили метки чертежа (.shape-mi-marker circle …) иначе перекрасили бы оба прохода. */
+  var sh=function(s,fill,stroke){var st=' style="fill:'+fill+';'+(stroke?'stroke:'+ink+';stroke-width:'+(sw*2):'stroke:none')+'"';
+    if(s.k==='poly')return '<polygon points="'+s.pts.map(pt).join(' ')+'"'+st+'/>';
+    var c=P(s.u,s.v);return '<circle cx="'+f(c[0])+'" cy="'+f(c[1])+'" r="'+f(s.r*sc)+'"'+st+'/>';};
+  return '<defs><clipPath id="'+id+'"><polygon points="'+clip+'"/></clipPath></defs><g class="shape-hw-cut" clip-path="url(#'+id+')">'+shapes.map(function(s){return sh(s,ink,true);}).join('')+shapes.map(function(s){return sh(s,'#fff',false);}).join('')+'</g>';
+}
+/* Контур выреза на чертеже: o = {x, y} — точка кромки в px, (tx, ty) — вдоль кромки, (nx, ny) — внутрь стекла, sc — px на дюйм. */
+function shapeHwCutSvgOnGlass(c,o){
+  if(!c)return '';var P=function(u,v){return [o.x+o.tx*u*o.sc+o.nx*v*o.sc,o.y+o.ty*u*o.sc+o.ny*v*o.sc];};
+  return shapeHwUnionSvg(shapeHwCutShapes(c),P,o.sc,o.sw||1.1,o.ink||'#101828',shapeHwCutAtCorner(c));
+}
+/* Картинка выреза с размерами, как на листе производителя. Кромка — слева (у углового — сверху, угол слева).
+   opt = {w, h, hl — ключ подсвеченного поля, simple — только два главных размера}. */
+function shapeHwCutPictureSvg(c,opt){
+  opt=opt||{};var W=opt.w||380,H=opt.h||340,RED='#d92d20',HL='#0e9384',INK='#101828',GL='#eaf2f7',id='hwp'+(++SHAPE_HW_SVG_ID),fr=typeof frac64==='function'?frac64:function(v){return String(v);},fr16=function(v){return fr(Math.round(v*16)/16);};
+  if(!c)return '<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'"><text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" font-size="24" fill="#d0d5dd">—</text></svg>';
+  var corner=shapeHwCutAtCorner(c),pg=c.type==='patch'?shapeHwPatchGeo(c):null;
+  /* Протяжённость выреза: вдоль кромки (span) и внутрь (deep). */
+  var span=c.type==='notch'?c.length:c.type==='corner'?c.along:c.type==='slot'?Math.max(c.opening,c.hole):c.type==='holes'?(c.count===2?c.centres:0)+c.hole:pg.length;
+  var deep=c.type==='notch'?Math.max(c.depth,c.corners==='holes'?c.toCentre+c.hole/2:0):c.type==='corner'?c.up:c.type==='slot'?c.toCentre+c.hole/2:c.type==='holes'?c.toCentre+c.hole/2:Math.max(c.depth,c.holeIn+c.hole/2);
+  var sc,P,x0,y0;
+  /* Поля под размеры: в плитке узкие, на большой картинке — под две цепочки слева и подписи. */
+  var sm=!!opt.simple;
+  if(corner){x0=sm?36:62;y0=sm?30:62;sc=Math.min((W-x0-12)/(span*1.2),(H-y0-10)/(deep*1.55));P=function(u,v){return [x0+u*sc,y0+v*sc];};}
+  else{x0=sm?34:108;y0=H/2+(sm?2:8);sc=Math.min((W-x0-(sm?12:46))/(deep*1.3),(H-(sm?34:70))/(span*1.3+(sm?.2:.6)));P=function(u,v){return [x0+v*sc,y0-u*sc];};}
+  var f=function(n){return Math.round(n*10)/10;},on=function(k){return opt.hl===k;};
+  var mk=function(col,n){return '<marker id="'+id+n+'" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0,0 L7,3.5 L0,7 Z" fill="'+col+'"/></marker>';};
+  var lbl=function(k,x,y,s,rot){var hl=on(k),fs=hl?17:14;return '<text x="'+f(x)+'" y="'+f(y)+'" text-anchor="middle" font-size="'+fs+'" font-weight="700" fill="'+(hl?HL:RED)+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+(rot?' transform="rotate(-90 '+f(x)+' '+f(y)+')"':'')+'>'+s+'</text>';};
+  /* Размер между точками a и b (в своих осях), линия сдвинута на off px поперёк; выносные — пунктиром от самих точек. */
+  var dim=function(k,a,b,off,label,ext){
+    var A=P(a[0],a[1]),B=P(b[0],b[1]),dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,ax=A[0]+nx*off,ay=A[1]+ny*off,bx=B[0]+nx*off,by=B[1]+ny*off,hl=on(k),col=hl?HL:RED,s='';
+    if(ext)s+='<line x1="'+f(A[0])+'" y1="'+f(A[1])+'" x2="'+f(ax+nx*5*Math.sign(off||1))+'" y2="'+f(ay+ny*5*Math.sign(off||1))+'" stroke="#98a2b3" stroke-width=".8" stroke-dasharray="4 3"/><line x1="'+f(B[0])+'" y1="'+f(B[1])+'" x2="'+f(bx+nx*5*Math.sign(off||1))+'" y2="'+f(by+ny*5*Math.sign(off||1))+'" stroke="#98a2b3" stroke-width=".8" stroke-dasharray="4 3"/>';
+    s+='<line x1="'+f(ax)+'" y1="'+f(ay)+'" x2="'+f(bx)+'" y2="'+f(by)+'" stroke="'+col+'" stroke-width="'+(hl?2.4:1)+'" marker-start="url(#'+id+(hl?'h':'a')+')" marker-end="url(#'+id+(hl?'h':'a')+')"/>';
+    var vert=Math.abs(dy)>Math.abs(dx),mx=(ax+bx)/2,my=(ay+by)/2,so=Math.sign(off||-1);
+    return s+(vert?lbl(k,mx+so*10,my,label,true):lbl(k,mx,my+(so<0?-7:17),label));
+  };
+  var note=function(k,at,label,to){var A=P(at[0],at[1]),hl=on(k),col=hl?HL:RED,s='';if(to){var Tp=P(to[0],to[1]);s='<line x1="'+f(A[0])+'" y1="'+f(A[1])+'" x2="'+f(Tp[0])+'" y2="'+f(Tp[1])+'" stroke="'+col+'" stroke-width="'+(hl?2:1)+'"/>';}
+    return s+'<text x="'+f(A[0]+3)+'" y="'+f(A[1]-4)+'" font-size="'+(hl?17:14)+'" font-weight="700" fill="'+col+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+'>'+label+'</text>';};
+  var cross=function(u,v){var C=P(u,v);return '<path d="M '+f(C[0]-6)+' '+f(C[1])+' H '+f(C[0]+6)+' M '+f(C[0])+' '+f(C[1]-6)+' V '+f(C[1]+6)+'" stroke="'+INK+'" stroke-width=".8"/>';};
+  var glass,edges,ds='';
+  if(corner){
+    var Wu=(W-x0-8)/sc,Hv=(H-y0-8)/sc;glass=[[0,0],[Wu,0],[Wu,Hv],[0,Hv]];
+    var endU=c.type==='corner'?c.along:pg.length,endV=c.type==='corner'?c.up:c.depth;
+    edges=[[endU,0,Wu,0],[0,endV,0,Hv]];
+    ds+=dim(c.type==='corner'?'along':'length',[0,0],[endU,0],-(sm?14:24),c.type==='patch'?fr16(endU):fr(endU))+dim(c.type==='corner'?'up':'depth',[0,0],[0,endV],sm?14:24,fr(endV));
+    if(!opt.simple){
+      if(c.type==='corner'&&c.corners==='radius')ds+=note('r',[c.along+.1,c.up+.35],'R '+fr(c.r));
+      if(c.type==='corner'&&c.corners==='hole')ds+=note(on('over')?'over':'hole',[c.along+.25,c.up+.6],'Ø '+fr(c.hole),[c.along+(c.over||0)-c.hole/2,c.up+(c.over||0)-c.hole/2]);
+      if(c.type==='patch')ds+=dim('flat',[0,c.depth],[c.flat,c.depth],14,fr(c.flat))+note('r1',[c.flat+.3,c.depth+.55],'R '+fr(c.r1))+note('r2',[pg.length-2.1,.3],'R '+fr(c.r2))+
+        cross(c.holeAlong,c.holeIn)+note('hole',[c.holeAlong+c.hole/2+.12,c.holeIn+c.hole/2+.45],'Ø '+fr(c.hole))+
+        dim('holeAlong',[0,c.holeIn+c.hole/2+.9],[c.holeAlong,c.holeIn+c.hole/2+.9],0,fr(c.holeAlong))+'<line x1="'+f(P(c.holeAlong,c.holeIn)[0])+'" y1="'+f(P(c.holeAlong,c.holeIn)[1])+'" x2="'+f(P(c.holeAlong,c.holeIn+c.hole/2+.95)[0])+'" y2="'+f(P(c.holeAlong,c.holeIn+c.hole/2+.95)[1])+'" stroke="#98a2b3" stroke-width=".8" stroke-dasharray="4 3"/>'+
+        dim('holeIn',[c.holeAlong+c.hole/2+.7,0],[c.holeAlong+c.hole/2+.7,c.holeIn],0,fr(c.holeIn));
+    }
+  }else{
+    var Hu=(y0-8)/sc,Wv=(W-x0-8)/sc;glass=[[-Hu,0],[Hu,0],[Hu,Wv],[-Hu,Wv]];
+    var half=span/2;
+    edges=c.type==='holes'?[[-Hu,0,Hu,0]]:[[-Hu,0,-half,0],[half,0,Hu,0]];
+    if(c.type==='notch'){
+      ds+=dim('depth',[half,0],[half,c.depth],-(opt.simple?12:52),fr(c.depth),!opt.simple)+dim('length',[-half,0],[half,0],-(opt.simple?14:58),fr(c.length));
+      if(!opt.simple&&c.corners==='holes')ds+=dim('toCentre',[c.centres/2,0],[c.centres/2,c.toCentre],-26,fr(c.toCentre),true)+dim('centres',[-c.centres/2,c.toCentre],[c.centres/2,c.toCentre],-(c.toCentre*sc+30),fr(c.centres),true)+note('hole',[c.centres/2+c.hole*.9,c.toCentre+c.hole*.95],'Ø '+fr(c.hole),[c.centres/2+c.hole*.35,c.toCentre+c.hole*.35])+cross(-c.centres/2,c.toCentre)+cross(c.centres/2,c.toCentre);
+      if(!opt.simple&&c.corners==='radius')ds+=note('r',[half+.15,c.depth+.3],'R '+fr(c.r));
+    }else if(c.type==='slot'){
+      ds+=dim('opening',[-c.opening/2,0],[c.opening/2,0],-(opt.simple?14:34),fr(c.opening))+dim('toCentre',[c.hole/2+.05,0],[c.hole/2+.05,c.toCentre],-(opt.simple?18:40),fr(c.toCentre),!opt.simple)+cross(0,c.toCentre);
+      if(!opt.simple)ds+=note('hole',[c.hole*.9,c.toCentre+c.hole*.8],'Ø '+fr(c.hole),[c.hole*.35,c.toCentre+c.hole*.35]);
+    }else if(c.type==='holes'){
+      var us=c.count===2?[-c.centres/2,c.centres/2]:[0];
+      ds+=us.map(function(u){return cross(u,c.toCentre);}).join('')+dim('toCentre',[us[us.length-1],0],[us[us.length-1],c.toCentre],-(c.hole/2*sc+22),fr(c.toCentre),true);
+      if(c.count===2)ds+=dim('centres',[-c.centres/2,c.toCentre],[c.centres/2,c.toCentre],-(c.toCentre*sc+(opt.simple?14:30)),fr(c.centres),true);
+      if(!opt.simple)ds+=note('hole',[us[0]+c.hole*.9,c.toCentre-c.hole*.95],'Ø '+fr(c.hole),[us[0]+c.hole*.35,c.toCentre-c.hole*.35]);
+    }
+  }
+  var pt=function(q){var p=P(q[0],q[1]);return f(p[0])+','+f(p[1]);};
+  var edgeSvg=edges.map(function(e){var a=P(e[0],e[1]),b=P(e[2],e[3]);return '<line x1="'+f(a[0])+'" y1="'+f(a[1])+'" x2="'+f(b[0])+'" y2="'+f(b[1])+'" stroke="'+INK+'" stroke-width="1.6"/>';}).join('');
+  var label=corner?'<text x="'+(x0+4)+'" y="'+(y0-40)+'" font-size="11" fill="#667085">'+(c.type==='patch'?'Top edge':'Edge')+'</text>':'<text x="'+(x0-6)+'" y="16" font-size="11" fill="#667085" text-anchor="end">Edge</text>';
+  return '<svg class="shape-hw-picture" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" font-family="Arial"><defs>'+mk(RED,'a')+mk(HL,'h')+'</defs><polygon points="'+glass.map(pt).join(' ')+'" fill="'+GL+'"/>'+
+    shapeHwUnionSvg(shapeHwCutShapes(c),P,sc,1.6,INK,corner)+edgeSvg+ds+(opt.simple?'':label)+'</svg>';
 }
 
 /* ==== src/modules/shape/cutting.js ==== */
@@ -23646,7 +23809,8 @@ function mdUnitName(code){const u=mdUnit(code);if(!u)return String(code==null?''
    erp/masterdata/hardware  ·  masterdata-1.0
    Справочник фурнитуры: ВИДЫ (петля, зажим, патч, …) и МОДЕЛИ (Vienna 180).
    IN : —
-   OUT: DEFAULT.hardwareKind · DEFAULT.hardwareModel · нормализация DB
+   OUT: DEFAULT.hardwareKind · DEFAULT.hardwareModel (с шаблонами CRL) · нормализация DB · hardwareMakers ·
+        hardwareModelByName
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
 
    ПОЧЕМУ В СПРАВОЧНИКЕ ТОЛЬКО ИМЯ, А НЕ ГЕОМЕТРИЯ ПОСАДОЧНОГО МЕСТА
@@ -23665,6 +23829,13 @@ function mdUnitName(code){const u=mdUnit(code);if(!u)return String(code==null?''
    Когда появится станок, который режет посадочные места, к записи модели
    доцепится геометрия шаблона, и те же самые метки начнут отдавать вырезы.
    Заказы переделывать не придётся: в них уже лежит id модели и её имя.
+
+   09.12.2026 владелец: «как в Smart glass» — у модели есть шаблон выреза с
+   размерами (вид и числа, `cutout`, рисует shape/hw-cutout), производитель
+   (`maker`) и ссылка на его страницу (`link`). Вырез рисуется на чертеже и
+   правится в заказе только для заказа; Cutting Shape и файл станка НЕ меняются.
+   Модель без чисел — по-прежнему только имя (метка). Заводские модели CRL —
+   по листам шаблонов, присланным владельцем (числа сверены им по таблице).
 
    ПОЧЕМУ ВИДЫ — ТАБЛИЦА, А НЕ КОНСТАНТА В КОДЕ
 
@@ -23775,8 +23946,63 @@ function normalizeHardwareModel(raw){
        вроде «3/8″ · 1/2″» всё равно нечего. */
     thickness:hwStr(raw.thickness).slice(0,40),
     supplierCode:hwStr(raw.supplierCode).slice(0,40),
-    active:raw.active!==false,system:raw.system===true,note:hwStr(raw.note).slice(0,200)};
+    active:raw.active!==false,system:raw.system===true,note:hwStr(raw.note).slice(0,200),
+    /* Производитель — свой список владельца (CRL и другие); ссылка — только http(s), открывается в новой вкладке. */
+    maker:hwStr(raw.maker).slice(0,40),link:hwLink(raw.link),
+    cutout:typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cutout):null};
 }
+function hwLink(v){var s=hwStr(v).slice(0,400);return /^https?:\/\/[^\s"'<>]+$/i.test(s)?s:'';}
+/* Шаблоны CRL (09.12.2026) — по листам, присланным владельцем; каждая модель со своими числами, варианты одного листа —
+   отдельные модели с подписью (Regular / Tight, Mouse-ear / Rectangular, Door / Fixed panel / Mitered panel). */
+var HW_CRL='https://www.crlaurence.com/All-Products/Shower-Hardware/Shower-Door-Hinges/';
+function hwCrlNotch(d,l,h,e,c){return {type:'notch',corners:'holes',depth:d,length:l,hole:h,toCentre:e,centres:c};}
+function hwCrlRect(d,l){return {type:'notch',corners:'radius',depth:d,length:l,r:.25};}
+function hwCrlHoles(h,e,c){return {type:'holes',count:2,hole:h,toCentre:e,centres:c};}
+(function(){
+  var G=HW_CRL+'Geneva-Hinges/Geneva-Hinges---',P=HW_CRL+'Pinnacle-Hinges/Pinnacle-Hinges---',V=HW_CRL+'Vienna-Hinges/Vienna-Hinges---';
+  var gen=hwCrlNotch(1.75,2.5,.625,1.5,2.25),vie=hwCrlNotch(1.8125,3,.625,1.5625,2.75);
+  var L={
+    GEN037:G+'Full-Back/CRL-Polished-Chrome-Geneva-037-Series-Wall-Mount-Full-Back-Plate-Standard-Hinge/p/GEN037CH',
+    GEN044:G+'Offset-Back/CRL-Polished-Chrome-Geneva-044-Series-Wall-Mount-Offset-Back-Plate-Hinge/p/GEN044CH',
+    GEN180:G+'Glass-To-Glass/CRL-Polished-Chrome-Geneva-180-Series-180-Degree-Glass-to-Glass-Standard-Hinge/p/GEN180CH',
+    GEN537:G+'Full-Back/CRL-Polished-Chrome-Geneva-537-Series-Wall-Mount-Full-Back-Plate-Standard-Hinge-With-5-Degree-Offset/p/GEN537CH',
+    GEN544:G+'Offset-Back/CRL-Polished-Chrome-Geneva-544-Series-Wall-Mount-Offset-Back-Plate-Hinge/p/GEN544CH',
+    GEN580:G+'Glass-To-Glass/CRL-Polished-Chrome-Geneva-580-Series-180-Degree-Glass-to-Glass-Hinge-with-5-Degree-Offset/p/GEN580CH',
+    GEN074:G+'Short-Back/CRL-Chrome-Geneva-074-Series-Wall-Mount-Short-Back-Plate-Hinge/p/GEN074CH',
+    GEN045:G+'Glass-To-Glass/CRL-Chrome-Geneva-045-Series-135%C2%BA-Glass-to-Glass-Hinge/p/GEN045CH',
+    GEN092:G+'Glass-To-Glass/CRL-Polished-Chrome-Geneva-092-Series-90-Degree-Glass-to-Glass-Hinge/p/GEN092CH',
+    PIN037:P+'%27H%27-Back/CRL-Polished-Chrome-Pinnacle-037-Series-Wall-Mount-%27H%27-Back-Plate-Hinge/p/P1N037CH',
+    PIN180:P+'Glass-To-Glass/CRL-Polished-Chrome-Pinnacle-180-Series-180-Degree-Glass-to-Glass-Standard-Hinge/p/P1N180CH',
+    PIN092:P+'Glass-To-Glass/CRL-Polished-Chrome-Pinnacle-092-Series-90-Degree-Glass-to-Glass-Hinge/p/P1N092CH',
+    PIN045:P+'Glass-To-Glass/CRL-Polished-Chrome-Pinnacle-045-Series-135-Degree-Glass-to-Glass-Standard-Hinge/p/P1N045CH',
+    VIE037:V+'Full-Back/CRL-Polished-Chrome-Vienna-037-Series-Wall-Mount-Full-Back-Plate-Hinge/p/V1E037CH',
+    VIE044:V+'Offset-Back/CRL-Polished-Chrome-Vienna-044-Series-Wall-Mount-Offset-Back-Plate-Hinge/p/V1E044CH',
+    VIE074:V+'Short-Back/CRL-Polished-Chrome-Vienna-074-Series-Wall-Mount-Short-Back-Plate-Hinge/p/V1E074CH',
+    VIE180:V+'Glass-To-Glass/CRL-Chrome-Vienna-180-Series-Glass-to-Glass-Hinge/p/V1E180CH',
+    VIE092:V+'Glass-To-Glass/CRL-Polished-Chrome-Vienna-092-Series-90-Degree-Glass-to-Glass-Hinge/p/V1E092CH',
+    VIE045:HW_CRL+'Glass-to-Glass-Hinges/Glass-To-Glass/Vienna-Hinges---Glass-To-Glass/CRL-Polished-Chrome-Vienna-045-Series-135-Degree-Glass-to-Glass-Hinge/p/V1E045CH'};
+  var seeds=[
+    ['GEN037','Geneva',gen],['GEN044','Geneva',gen],['GEN180','Geneva',gen],['GEN537','Geneva',gen],['GEN544','Geneva',gen],['GEN580','Geneva',gen],
+    ['GEN074','Geneva',gen,'Regular','R'],['GEN074','Geneva',hwCrlNotch(1.875,2.5,.625,1.625,2.25),'Tight','T'],
+    ['GEN045','Geneva',hwCrlNotch(1.9375,2.5,.75,1.6875,2.25)],['GEN092','Geneva',hwCrlHoles(.625,1.4375,2.25)],
+    ['PIN037','Pinnacle',gen],['PIN180','Pinnacle',gen],['PIN092','Pinnacle',gen,'Door','D'],['PIN092','Pinnacle',hwCrlHoles(.625,1.4375,2.25),'Fixed panel','F'],
+    ['PIN045','Pinnacle',hwCrlNotch(1.75,2.5,.75,1.5,2.25),'Door','D'],['PIN045','Pinnacle',hwCrlNotch(1.9375,2.5,.75,1.6875,2.25),'Mitered panel','M'],
+    ['VIE037','Vienna',vie,'Mouse-ear','ME'],['VIE037','Vienna',hwCrlRect(1.8125,3),'Rectangular','R'],
+    ['VIE044','Vienna',vie,'Mouse-ear','ME'],['VIE044','Vienna',hwCrlRect(1.8125,3),'Rectangular','R'],
+    ['VIE074','Vienna',hwCrlNotch(1.9375,3,.625,1.6875,2.75),'Mouse-ear','ME'],['VIE074','Vienna',hwCrlRect(1.9375,3),'Rectangular','R'],
+    ['VIE180','Vienna',vie,'Mouse-ear','ME'],['VIE180','Vienna',hwCrlRect(1.8125,3),'Rectangular','R'],
+    ['VIE092','Vienna',vie,'Door','D'],['VIE092','Vienna',hwCrlHoles(.625,1.4375,2.0625),'Fixed panel','F'],
+    ['VIE045','Vienna',vie,'Door','D'],['VIE045','Vienna',hwCrlNotch(2.25,3,.625,2,2.75),'Mitered panel','M']];
+  seeds.forEach(function(q){
+    DEFAULT.hardwareModel.push({id:'hw-hinge-'+q[0].toLowerCase()+(q[4]?'-'+q[4].toLowerCase():''),kind:'hinge',name:q[0]+(q[3]?' · '+q[3]:''),series:q[1],
+      short:q[0]+(q[4]?'-'+q[4]:''),thickness:'',supplierCode:'',active:true,system:true,note:'',maker:'CRL',link:L[q[0]],cutout:q[2]});
+  });
+  /* PH20 — верхний патч (владелец: «PH20 — это ТОП патчи»; остальные PH20B, PH10C… — копии, не нужны). Модель уже была
+     именем — числа листа CRL дописываются к ней. */
+  var ph=DEFAULT.hardwareModel.find(function(m){return m.id==='hw-patch-ph20';});
+  if(ph)Object.assign(ph,{maker:'CRL',link:'https://www.crlaurence.com/All-Products/Glass-Entrance-&-Interior-Systems/Patch-Fitting-Glass-Door-Systems/Top-&-Bottom-Door-Patch-Fittings/Top-&-Bottom-Door-Patch-Fittings---North-American-Series/CRL-Brushed-Stainless-Top-Door-Patch-Fitting-With-1NT303-Insert/p/PH20ABS',
+    cutout:{type:'patch',depth:1.4375,flat:2.6875,r1:3.15625,r2:2.15625,hole:.75,holeAlong:5.8125,holeIn:1.40625}});
+})();
 /* Заводской засев идёт ОДИН раз на версию, а не при каждой загрузке. Разница
    принципиальная: удалённую владельцем заводскую модель обратно не возвращает.
    Строка, которая после удаления приходит снова, читается как поломка, и
@@ -23789,7 +24015,7 @@ function normalizeHardwareModel(raw){
 
    Именно поэтому hardwareKind / hardwareModel НЕ входят в REFERENCE_TABLES:
    там пересев заменяет таблицу целиком и стёр бы записи владельца (erp/data). */
-const HW_SEED_VERSION=2;
+const HW_SEED_VERSION=3;
 DEFAULT.hardwareSeed=0;
 function normalizeHardwareCatalog(){
   if(!Array.isArray(DB.hardwareKind))DB.hardwareKind=[];
@@ -23806,7 +24032,10 @@ function normalizeHardwareCatalog(){
       if(!kSeen[seed.code]){DB.hardwareKind.push(normalizeHardwareKind(seed));kSeen[seed.code]=true;}
     });
     DEFAULT.hardwareModel.forEach(function(seed){
-      if(!mSeen[seed.id]){DB.hardwareModel.push(normalizeHardwareModel(seed));mSeen[seed.id]=true;}
+      if(!mSeen[seed.id]){DB.hardwareModel.push(normalizeHardwareModel(seed));mSeen[seed.id]=true;return;}
+      /* Заводская модель, которая была только именем (PH20), получает шаблон один раз; правку владельца не трогаем. */
+      var row=DB.hardwareModel.find(function(m){return m.id===seed.id;}),n=normalizeHardwareModel(seed);
+      if(row&&row.system&&!row.cutout&&n.cutout){row.cutout=n.cutout;if(!row.maker)row.maker=n.maker;if(!row.link)row.link=n.link;}
     });
     DB.hardwareSeed=HW_SEED_VERSION;
   }
@@ -23869,6 +24098,16 @@ function hardwareItemModelShort(item){
   var row=hardwareModelById(item.modelId);
   if(row)return hardwareModelShort(row);
   return hwDeriveModelShort(hwStr(item.model),'');
+}
+/* Производители для списка Maker: свои из моделей, CRL — всегда. */
+function hardwareMakers(){
+  var seen={CRL:1},out=['CRL'];
+  (DB.hardwareModel||[]).forEach(function(m){var k=hwStr(m.maker);if(k&&!seen[k]){seen[k]=1;out.push(k);}});
+  return out;
+}
+function hardwareModelByName(name,kind){
+  var n=hwStr(name).toLowerCase();if(!n)return null;kind=hwCode(kind);
+  return (DB.hardwareModel||[]).find(function(m){return m.name.toLowerCase()===n&&(!kind||m.kind===kind);})||null;
 }
 function hardwareItemIsCustomModel(item){
   return !!(item&&!hwStr(item.modelId)&&hwStr(item.model));
@@ -43259,18 +43498,18 @@ const SHAPE_MI_CUSTOM_MODEL='__custom';
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
 function shapeSetManufacturingModel(id,value){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole')return;
-  if(value===SHAPE_MI_CUSTOM_MODEL){sManufacturingCustomId=id;item.modelId='';render();return;}
+  if(value===SHAPE_MI_CUSTOM_MODEL){sManufacturingCustomId=id;item.modelId='';delete item.cut;render();return;}
   sManufacturingCustomId=null;
-  if(!value){item.modelId='';item.model='';render();return;}
+  if(!value){item.modelId='';item.model='';delete item.cut;render();return;}
   var row=hardwareModelById(value);
   if(!row){alert('This hardware model is no longer in the catalog.');render();return;}
   /* Имя кладётся снимком рядом с id: справочник переименуют, а принятый
      заказ обязан показывать то, что заказывали. */
-  item.modelId=row.id;item.model=row.name;render();
+  shapeHwApplyModel(item,row);shapeHwSnapCorner(item);render();
 }
 function shapeSetManufacturingModelText(id,value){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole')return;
-  item.modelId='';item.model=String(value==null?'':value).trim().slice(0,60);
+  item.modelId='';delete item.cut;item.model=String(value==null?'':value).trim().slice(0,60);
   /* refreshShapeEditor, а не render: иначе поле теряет фокус на каждой букве. */
   refreshShapeEditor();
 }
@@ -43337,7 +43576,10 @@ function shapePlaceManufacturingFromEvent(ev,svg){
     var snap=shapeNearestManufacturingEdge(x,y,g);if(!snap){alert('No valid glass edge is available for this item.');return;}data.edge=snap.edge;data.distance=snap.distance;if(snap.cutoutId)data.cutoutId=snap.cutoutId;
   }
   if(sManufacturingPlace.moveId){var moving=shapeManufacturingItems().find(function(v){return v.id===sManufacturingPlace.moveId;});if(moving){if(type==='hole'){moving.x=data.x;moving.y=data.y;}else{moving.edge=data.edge;moving.distance=data.distance;if(data.cutoutId)moving.cutoutId=data.cutoutId;else delete moving.cutoutId;}}}
-  else{var raw={id:shapeNewEntityId('mi-'),type:type,note:''};Object.keys(data).forEach(function(k){raw[k]=data[k];});var item=shapeNormalizeManufacturingItem(raw);shapeManufacturingItems().push(item);}
+  else{var raw={id:shapeNewEntityId('mi-'),type:type,note:''};Object.keys(data).forEach(function(k){raw[k]=data[k];});var item=shapeNormalizeManufacturingItem(raw);
+    /* Модель, выбранная в библиотеке: имя и вырез снимком; угловой вырез садится в угол. */
+    var libRow=sManufacturingPlace.modelId&&hardwareModelById(sManufacturingPlace.modelId);if(libRow){shapeHwApplyModel(item,libRow);item=shapeNormalizeManufacturingItem(item);}
+    shapeManufacturingItems().push(item);shapeHwSnapCorner(item);}
   sManufacturingSelected=null;sManufacturingPlace=null;render();
 }
 /* ---------- Размерные цепочки на чертеже ----------
@@ -43729,7 +43971,9 @@ function shapeManufacturingMarkersSvg(source,T){
     /* Свой значок нарисован только у зажима: у него другая посадка. Остальная
        фурнитура, включая виды, добавленные владельцем, берёт общий значок —
        что именно стоит, говорит подпись с кодом вида и именем модели. */
-    if(item.type==='clamp')mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
+    /* Модель с вырезом — сам вырез на стекле (shape/hw-cutout), рез от него не меняется; без чисел — значок, как было. */
+    if(item.cut)mark=shapeHwItemCutSvg(item,T,pt,AT);
+    else if(item.type==='clamp')mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
     else mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/><circle cx='-7' cy='0' r='2.4'/><circle cx='7' cy='0' r='2.4'/></g>`;
     var edge=item.edge||e.edge,by=shapeMiBy(item,e),
       /* Кромка выреза стоит не по габариту: размер — у неё самой, а не у края листа (04.12.2026). */
@@ -43861,8 +44105,9 @@ function shapeManufacturingServicesHTML(){
 function shapeMarksToolbarHTML(hint){
   var kinds=hardwareKinds();
   return `<div class='shape-mi-toolbar'><button class='sm' ${onAct('click',shapeStartManufacturingPlacement,'hole',1)}>+ Hole</button>${kinds.map(function(k){
-    return `<button class='sm' ${onAct('click',shapeStartManufacturingPlacement,String(k.code??''))}>+ ${raw(hardwareKindName(k.code))}</button>`;
-  }).join('')}<button class='sm shape-add-stamp' ${onAct('click',addShapeFeature,'stamp')}>+ Stamp</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'sandblast')}>+ Sandblast</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorbacker')}>+ Mirror backer</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorsealant')}>+ Mirror sealant</button></div>`;
+    /* Петля, клемма, патч — сначала библиотека моделей (shapeHwLibOpen), потом клик по кромке. */
+    return `<button class='sm${sHwLib&&sHwLib.type===k.code?' on':''}' ${onAct('click',shapeHwLibOpen,String(k.code??''))}>+ ${raw(hardwareKindName(k.code))}</button>`;
+  }).join('')}<button class='sm shape-add-stamp' ${onAct('click',addShapeFeature,'stamp')}>+ Stamp</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'sandblast')}>+ Sandblast</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorbacker')}>+ Mirror backer</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorsealant')}>+ Mirror sealant</button></div>`+shapeHwLibHTML();
 }
 /* Выбор модели. Владелец: «у него есть заготовленные шаблоны петель, он видит
    например Vienna 180 и использует тот шаблон» — значит цеху нужно название, а
@@ -43884,7 +44129,9 @@ function shapeMarkModelFieldHTML(item){
     (orphan||inactive?`<option value='${esc(current)}' selected data-raw>${esc(shapeManufacturingModelName(item)||current)}</option>`:'')+
     models.map(function(m){return `<option value='${esc(m.id)}' ${current===m.id?'selected':''} data-raw>${esc(m.name)}</option>`;}).join('')+
     `<option value='${SHAPE_MI_CUSTOM_MODEL}' ${custom?'selected':''}>Own model</option>`;
-  return `<label>Model<select class='${chosen?'':'bad'}' ${onAct('change',shapeSetManufacturingModel,String(item.id??''),EL_VALUE)}>${options}</select><small>${note}</small></label>`+
+  /* ⧉ — копия выбранной модели в библиотеку под новым именем (окно shapeHwModalHTML). */
+  var copy=row?`<button type='button' class='sm shape-hw-copybtn' title='Copy' ${onAct('click',shapeHwModalOpen,'copy',String(row.id))}>⧉</button>`:'';
+  return `<label>Model<span class='shape-hw-modelrow'><select class='${chosen?'':'bad'}' ${onAct('change',shapeSetManufacturingModel,String(item.id??''),EL_VALUE)}>${options}</select>${copy}</span><small>${note}</small></label>`+shapeHwTemplateHTML(item)+
     (custom?`<label>Model name<input data-raw value='${esc(item.model||'')}' placeholder='Vienna 180' ${onAct('input',shapeSetManufacturingModelText,String(item.id??''),EL_VALUE)}></label>`:'');
 }
 /* Метка на карточке. Дублирует подпись группы намеренно: группа уезжает вверх
@@ -45977,8 +46224,201 @@ shapeForm=function(){
   var tabs=external
     ? `<div class='shape-view-tabs'><button data-shape-view='production' class='${sView!=='cutting'?'on':''}' ${onAct('click',setShapeView,'production')}>Production Drawing</button><button data-shape-view='cutting' class='${sView==='cutting'?'on':''}' ${onAct('click',setShapeView,'cutting')}>${shapeIsSketch(sDraft)?'Cutting Shape':'Cutting DXF'}</button>${shapeMetricToggleButton(sView==='cutting')}${shapePrintButtonHTML()}</div>`
     : `<div class='shape-view-tabs'><button data-shape-view='production' class='${sView!=='cutting'?'on':''}' ${onAct('click',setShapeView,'production')}>Production Drawing</button><button data-shape-view='cutting' class='${sView==='cutting'?'on':''}' ${onAct('click',setShapeView,'cutting')}>Cutting Shape</button>${shapeMetricToggleButton(sView==='cutting')}${shapePrintButtonHTML()}</div>`;
-  return `<div class='module-editor shape-workspace-editor' id='shapeEditorRoot'>${shapeLiteBanner()}<div class='shape-workspace-toolbar'><div class='shape-workspace-identity'><b>${typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.recutId?'Recut drawing':sEdit==='new'?'New Production Shape':'Edit Production Shape'}</b><span data-raw>${esc(sDraft.name||shapePresetInfo(sDraft.type).label)}</span></div><span class='sp'></span><div class='shape-workspace-actions'><button ${onAct('click',cancelShapeEdit)}>Cancel</button><button class='pri' ${onAct('click',saveShape)}>Save revision</button></div></div><div class='err' id='e_shape'></div><div class='shape-editor-layout'><div class='shape-workspace-left'>${workspaceTabs}<div class='shape-controls'>${controls}</div></div><div class='shape-preview-side'>${tabs}<div id='shapeHiddenMetricControls'>${shapeMetricHiddenControlsHTML(r)}</div><div id='shapeLivePreview' class='shape-drawing-preview'>${shapePreviewMarkup(r)}</div><div id='shapeLiveDerived'>${shapeDerivedHTML(r)}</div>${shapeArtifacts(r)}</div></div></div>`;
+  return `<div class='module-editor shape-workspace-editor' id='shapeEditorRoot'>${shapeLiteBanner()}<div class='shape-workspace-toolbar'><div class='shape-workspace-identity'><b>${typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.recutId?'Recut drawing':sEdit==='new'?'New Production Shape':'Edit Production Shape'}</b><span data-raw>${esc(sDraft.name||shapePresetInfo(sDraft.type).label)}</span></div><span class='sp'></span><div class='shape-workspace-actions'><button ${onAct('click',cancelShapeEdit)}>Cancel</button><button class='pri' ${onAct('click',saveShape)}>Save revision</button></div></div><div class='err' id='e_shape'></div><div class='shape-editor-layout'><div class='shape-workspace-left'>${workspaceTabs}<div class='shape-controls'>${controls}</div></div><div class='shape-preview-side'>${tabs}<div id='shapeHiddenMetricControls'>${shapeMetricHiddenControlsHTML(r)}</div><div id='shapeLivePreview' class='shape-drawing-preview'>${shapePreviewMarkup(r)}</div><div id='shapeLiveDerived'>${shapeDerivedHTML(r)}</div>${shapeArtifacts(r)}</div></div>${shapeHwModalHTML()}</div>`;
 };
+
+/* ==== src/erp/views/shape-hw-lib-ui.js ==== */
+/* =====================================================================
+   erp/views/shape-hw-lib-ui · библиотека вырезов фурнитуры в Fabrication
+   «+ Hinge / + Clamp / + Patch» открывает библиотеку моделей вида: поиск, производитель, картинка выреза у каждой; клик
+   по модели — и по кромке стекла. В карточке метки — Template: картинка и числа выреза; правка — только этот заказ
+   (жёлтое, наведи — число библиотеки), ↺ — вернуть, ⧉ — сохранить как новую модель. Окно New / Copy: имя (старое
+   нельзя), производитель, ссылка, вид выреза и его числа; поле, где курсор, подсвечено на картинке. Рез (Cutting Shape)
+   вырез не меняет: это рисунок и шаблон для цеха.
+   IN : справочник фурнитуры (erp/masterdata/hardware), метки фигуры (sDraft.manufacturingItems), shape/hw-cutout
+   OUT: shapeHwLibOpen, shapeHwLibHTML (панель под кнопками), shapeHwTemplateHTML (блок карточки), shapeHwModalHTML,
+        shapeHwModalOpen (и для Master Data), shapeHwApplyModel (снимок выреза в метку), shapeHwItemCutSvg (контур на чертеже)
+   Решения владельца 09.12.2026: минимум текста, подсказок нет — подсветка на картинке; кнопки шапки одной высоты; в
+   плитке упрощённо; числа — как на листе CRL; копия модели с новым именем, старое имя нельзя; Maker — свой список.
+   ===================================================================== */
+var sHwLib=null,sHwModal=null,sHwFocus=null;
+function shapeHwLibOpen(type){
+  if(!hardwareKindIsKnown(type))return;
+  sHwLib={type:type,q:'',maker:''};sManufacturingPlace=null;render();
+}
+function shapeHwLibClose(){sHwLib=null;render();}
+function shapeHwLibFind(v){if(!sHwLib)return;sHwLib.q=String(v||'');var g=document.getElementById('shapeHwLibGrid');if(g)g.innerHTML=shapeHwLibGridHTML();}
+function shapeHwLibMaker(v){if(!sHwLib)return;sHwLib.maker=String(v||'');render();}
+function shapeHwLibModels(){
+  var q=sHwLib.q.trim().toLowerCase(),mk=sHwLib.maker;
+  return hardwareModelsFor(sHwLib.type).filter(function(m){
+    return (!mk||m.maker===mk)&&(!q||[m.name,m.series,m.maker].join(' ').toLowerCase().indexOf(q)>=0);
+  });
+}
+function shapeHwLibGridHTML(){
+  var list=shapeHwLibModels(),groups=[],by={};
+  list.forEach(function(m){var g=m.series||'Other';if(!by[g]){by[g]=[];groups.push(g);}by[g].push(m);});
+  if(!list.length)return `<div class='shape-hw-empty'>—</div>`;
+  return groups.map(function(g){return `<div class='shape-hw-group'>${esc(g)}</div>`+by[g].map(shapeHwTileHTML).join('');}).join('');
+}
+function shapeHwTileHTML(m){
+  return `<div class='shape-hw-tile' role='button' tabindex='0' data-hw-model='${esc(m.id)}' ${onAct('click',shapeHwLibPick,String(m.id))}>
+    <span class='shape-hw-tile-name'><b data-raw>${esc(m.name)}</b>${m.maker?`<small data-raw>${esc(m.maker)}</small>`:''}</span>
+    <span class='shape-hw-copy' title='Copy' ${onActStop('click',shapeHwModalOpen,'copy',String(m.id))}>⧉</span>
+    ${m.cutout?shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true}).replace('<svg ','<svg style="width:100%;height:auto;display:block" '):`<span class='shape-hw-none'>—</span>`}</div>`;
+}
+/* Панель под кнопками меток. Поиск перерисовывает только сетку: поле не теряет фокус. */
+function shapeHwLibHTML(){
+  if(!sHwLib)return '';
+  var makers=hardwareMakers();
+  return `<div class='shape-hw-lib' data-hw-lib='${esc(sHwLib.type)}'>
+    <div class='shape-hw-head'><input placeholder='Find' value='${esc(sHwLib.q)}' ${onAct('input',shapeHwLibFind,EL_VALUE)}>
+      <select ${onAct('change',shapeHwLibMaker,EL_VALUE)}><option value=''>Any maker</option>${makers.map(function(k){return `<option value='${esc(k)}' ${k===sHwLib.maker?'selected':''} data-raw>${esc(k)}</option>`;}).join('')}</select>
+      <button type='button' ${onAct('click',shapeHwModalOpen,'new','')}>✎ New</button><button type='button' title='Close' ${onAct('click',shapeHwLibClose)}>×</button></div>
+    <div class='shape-hw-grid' id='shapeHwLibGrid'>${shapeHwLibGridHTML()}</div></div>`;
+}
+/* Модель выбрана в библиотеке — дальше как обычно: клик по кромке. */
+function shapeHwLibPick(id){
+  var row=hardwareModelById(id);if(!row||!sHwLib)return;
+  var type=sHwLib.type;sHwLib=null;shapeStartManufacturingPlacement(type);
+  if(sManufacturingPlace&&sManufacturingPlace.type===type){sManufacturingPlace.modelId=row.id;render();}
+}
+/* Снимок модели в метке: имя и вырез — как у справочника сейчас; дальше заказ живёт своей копией. */
+function shapeHwApplyModel(item,row){
+  if(!item||!row)return;
+  item.modelId=row.id;item.model=row.name;
+  if(row.cutout)item.cut=JSON.parse(JSON.stringify(row.cutout));else delete item.cut;
+}
+/* Угловой вырез стоит в углу: метка садится на ближний конец своей кромки. */
+function shapeHwSnapCorner(item){
+  if(!item||!item.cut||!shapeHwCutAtCorner(item.cut))return;
+  var pt=shapeManufacturingEdgePoint(Object.assign({},item,{distance:0}),shapeManufacturingGeometry());
+  var len=pt&&pt.edge&&pt.edge.len;if(!(len>0))return;
+  item.distance=item.distance>len/2?Math.round(len*16)/16:0;
+}
+/* ---------- Template в карточке метки ---------- */
+function shapeHwFocus(id,key){
+  sHwFocus={id:String(id),key:String(key)};
+  var item=shapeManufacturingItemById(id),box=document.getElementById('shapeHwPic_'+id);
+  if(item&&item.cut&&box)box.innerHTML=shapeHwCutPictureSvg(item.cut,{w:400,h:330,hl:key});
+}
+function shapeHwCutSet(id,key,v){
+  var item=shapeManufacturingItemById(id);if(!item||!item.cut)return;
+  var p=fabParseDimStrict(String(v==null?'':v));
+  if(!(p.ok&&p.v>=0))return render();
+  var next=Object.assign({},item.cut);next[key]=p.v;
+  var n=shapeHwCutNormalize(next);if(!n)return render();
+  item.cut=n;sHwFocus={id:String(id),key:String(key)};render();
+}
+function shapeHwCutCorners(id,v){
+  var item=shapeManufacturingItemById(id);if(!item||!item.cut)return;
+  var next=Object.assign({},item.cut,{corners:v});
+  if(v==='radius'&&!next.r)next.r=.25;
+  if((v==='holes'||v==='hole')&&!next.hole){next.hole=.625;next.toCentre=Math.max(.25,(next.depth||next.up||1)-.25);next.centres=Math.max(.25,(next.length||1)-.25);next.over=.125;}
+  var n=shapeHwCutNormalize(next);if(n){item.cut=n;render();}
+}
+function shapeHwCutReset(id){
+  var item=shapeManufacturingItemById(id),row=item&&hardwareModelById(item.modelId);
+  if(row&&row.cutout){item.cut=JSON.parse(JSON.stringify(row.cutout));render();}
+}
+function shapeHwCornersHTML(cut,act){
+  if(cut.type!=='notch'&&cut.type!=='corner')return '';
+  var opts=cut.type==='notch'?[['square','Square'],['radius','Radius'],['holes','Holes']]:[['square','Square'],['radius','Radius'],['hole','Hole']];
+  return `<span class='shape-hw-seg'>${opts.map(function(o){return `<button type='button' class='sm${cut.corners===o[0]?' on':''}' ${act(o[0])}>${o[1]}</button>`;}).join('')}</span>`;
+}
+function shapeHwTemplateHTML(item){
+  if(!item||item.type==='hole'||!item.cut)return '';
+  var id=String(item.id),cut=item.cut,row=hardwareModelById(item.modelId),lib=row&&row.cutout&&row.cutout.type===cut.type?row.cutout:null,changed=false;
+  var hl=sHwFocus&&sHwFocus.id===id?sHwFocus.key:null;
+  var fields=shapeHwCutFields(cut).map(function(f){
+    var diff=lib&&lib[f[0]]!=null&&Math.abs(lib[f[0]]-cut[f[0]])>1e-6;if(diff)changed=true;
+    return `<label class='${diff?'chg':''}${hl===f[0]?' on':''}'${diff?` title='${esc('Library '+frac64(lib[f[0]]))}'`:''}>${f[1]}<input data-hw-field='${f[0]}' value='${esc(frac64(cut[f[0]]))}' ${onAct('change',shapeHwCutSet,id,f[0],EL_VALUE)} ${onAct('focus',shapeHwFocus,id,f[0])}></label>`;
+  }).join('');
+  if(lib&&lib.corners&&lib.corners!==cut.corners)changed=true;
+  return `<div class='shape-hw-tpl' data-hw-template='${esc(id)}'>
+    <div class='shape-hw-pic' id='shapeHwPic_${esc(id)}'>${shapeHwCutPictureSvg(cut,{w:400,h:330,hl:hl})}</div>
+    ${shapeHwCornersHTML(cut,function(v){return onAct('click',shapeHwCutCorners,id,v);})}
+    <div class='shape-hw-fields'>${fields}</div>
+    <div class='shape-hw-acts'>${changed?`<button type='button' class='sm' title='Back to library' ${onAct('click',shapeHwCutReset,id)}>↺</button>`:''}<button type='button' class='sm' ${onAct('click',shapeHwModalOpen,'save',id)}>⧉ Save as new</button><span></span>${row&&row.link?`<button type='button' class='sm' title='${esc(row.link)}' ${onAct('click',shapeHwOpenLink,row.link)}>Open ↗</button>`:''}</div></div>`;
+}
+/* Страница производителя — в новой вкладке, без доступа к ERP (noopener). */
+function shapeHwOpenLink(url){if(/^https?:\/\//i.test(String(url||'')))window.open(String(url),'_blank','noopener,noreferrer');}
+/* ---------- Окно: новая модель, копия, сохранить как новую, правка из Master Data ---------- */
+/* mode: new — из библиотеки; copy — копия модели id; save — из Template метки id; md — карточка Master Data. */
+function shapeHwModalOpen(mode,id){
+  var kind=sHwLib?sHwLib.type:'',d={name:'',series:'',maker:'',link:'',cut:null,kind:kind};
+  if(mode==='copy'){var r=hardwareModelById(id);if(!r)return;d={name:r.name+' copy',series:r.series,maker:r.maker,link:r.link,cut:r.cutout?JSON.parse(JSON.stringify(r.cutout)):null,kind:r.kind};}
+  if(mode==='save'){var it=shapeManufacturingItemById(id),rr=it&&hardwareModelById(it.modelId);if(!it)return;d={name:(it.model||'')+' copy',series:rr?rr.series:'',maker:rr?rr.maker:'',link:rr?rr.link:'',cut:it.cut?JSON.parse(JSON.stringify(it.cut)):null,kind:it.type};}
+  if(mode==='md'){if(typeof mdHwModelDraft==='undefined'||!mdHwModelDraft)return;var m=mdHwModelDraft;d={name:m.name,series:m.series,maker:m.maker,link:m.link,cut:m.cutout?JSON.parse(JSON.stringify(m.cutout)):null,kind:m.kind};}
+  if(!d.kind)return;
+  sHwModal={mode:mode,id:String(id||''),d:d,focus:null};render();
+}
+function shapeHwModalClose(){sHwModal=null;render();}
+/* Имя занято другой моделью того же вида — сохранить нельзя (владелец: «по старому нельзя сохранить»). */
+function shapeHwModalNameTaken(){
+  var d=sHwModal.d,own=sHwModal.mode==='md'&&typeof mdHwModelDraft!=='undefined'&&mdHwModelDraft?mdHwModelDraft.id:null,row=hardwareModelByName(d.name,d.kind);
+  return !!row&&row.id!==own;
+}
+function shapeHwModalOk(){var d=sHwModal&&sHwModal.d;return !!d&&!!String(d.name||'').trim()&&!shapeHwModalNameTaken()&&(!d.cut||!!shapeHwCutNormalize(d.cut));}
+function shapeHwModalLive(){
+  var d=sHwModal.d,pic=document.getElementById('shapeHwModalPic'),add=document.getElementById('shapeHwModalAdd'),nm=document.getElementById('shapeHwModalName');
+  var c=d.cut&&shapeHwCutNormalize(d.cut);
+  if(pic)pic.innerHTML=shapeHwCutPictureSvg(c,{w:400,h:360,hl:sHwModal.focus});
+  if(add)add.disabled=!shapeHwModalOk();
+  if(nm)nm.classList.toggle('bad',!String(d.name||'').trim()||shapeHwModalNameTaken());
+}
+function shapeHwModalSet(key,v){if(!sHwModal)return;sHwModal.d[key]=String(v==null?'':v);shapeHwModalLive();}
+function shapeHwModalNum(key,v){
+  if(!sHwModal||!sHwModal.d.cut)return;var p=fabParseDimStrict(String(v==null?'':v));
+  sHwModal.d.cut[key]=p.ok?p.v:0;sHwModal.focus=key;shapeHwModalLive();
+}
+function shapeHwModalFocus(key){if(!sHwModal)return;sHwModal.focus=String(key);shapeHwModalLive();}
+function shapeHwModalType(v){
+  if(!sHwModal)return;var d=sHwModal.d;
+  var base={notch:{type:'notch',corners:'holes',depth:1.75,length:2.5,hole:.625,toCentre:1.5,centres:2.25},corner:{type:'corner',corners:'hole',along:2,up:2,hole:.5,over:.125},
+    slot:{type:'slot',opening:1,hole:.75,toCentre:.875},holes:{type:'holes',count:2,hole:.625,toCentre:1.4375,centres:2.25},patch:{type:'patch',depth:1.4375,flat:2.6875,r1:3.15625,r2:2.15625,hole:.75,holeAlong:5.8125,holeIn:1.40625}};
+  d.cut=base[v]?JSON.parse(JSON.stringify(base[v])):null;sHwModal.focus=null;render();
+}
+function shapeHwModalCorners(v){if(!sHwModal||!sHwModal.d.cut)return;var c=sHwModal.d.cut;c.corners=v;if(v==='radius'&&!c.r)c.r=.25;if((v==='holes'||v==='hole')&&!c.hole){c.hole=.625;c.toCentre=Math.max(.25,(c.depth||c.up||1)-.25);c.centres=Math.max(.25,(c.length||1)-.25);c.over=.125;}render();}
+function shapeHwModalCount(v){if(!sHwModal||!sHwModal.d.cut)return;sHwModal.d.cut.count=+v===2?2:1;if(sHwModal.d.cut.count===2&&!sHwModal.d.cut.centres)sHwModal.d.cut.centres=2.25;render();}
+function shapeHwModalSave(){
+  if(!sHwModal||!shapeHwModalOk())return;
+  var m=sHwModal,d=m.d,cut=d.cut?shapeHwCutNormalize(d.cut):null;
+  if(m.mode==='md'){mdHwModelDraft.name=d.name.trim();mdHwModelDraft.series=d.series;mdHwModelDraft.maker=d.maker.trim();mdHwModelDraft.link=d.link.trim();mdHwModelDraft.cutout=cut;sHwModal=null;render();return;}
+  var row=normalizeHardwareModel({kind:d.kind,name:d.name.trim(),series:d.series,maker:d.maker.trim(),link:d.link.trim(),cutout:cut,active:true});
+  if(!row)return;DB.hardwareModel.push(row);normalizeHardwareCatalog();
+  if(m.mode==='save'){var it=shapeManufacturingItemById(m.id);if(it){it.modelId=row.id;it.model=row.name;if(cut)it.cut=JSON.parse(JSON.stringify(cut));}}
+  sHwModal=null;touch();render();
+}
+function shapeHwModalHTML(){
+  if(!sHwModal)return '';
+  var m=sHwModal,d=m.d,c=d.cut,ok=shapeHwModalOk(),taken=shapeHwModalNameTaken();
+  var title=(m.mode==='md'?'Cutout · ':m.mode==='new'?'New ':'Copy · ')+(m.mode==='new'?esc(hardwareKindName(d.kind)).toLowerCase():esc(d.name.replace(/ copy$/,'')));
+  var num=function(f){return `<label class='${m.focus===f[0]?'on':''}'>${f[1]}<input data-hw-field='${f[0]}' value='${esc(c&&c[f[0]]?frac64(c[f[0]]):'')}' ${onAct('input',shapeHwModalNum,f[0],EL_VALUE)} ${onAct('focus',shapeHwModalFocus,f[0])}></label>`;};
+  var types=[['','Name only']].concat(SHAPE_HW_CUT_TYPES.map(function(t){return [t,SHAPE_HW_CUT_NAMES[t]];}));
+  return `<div class='sales-service-modal-back sales-dialog-back' ${onActSelf('click',shapeHwModalClose)}><div class='sales-service-modal sales-dialog shape-hw-modal' role='dialog' aria-modal='true' aria-label='${title}'>
+    <div class='sales-service-modal-head'><div><h3 data-raw>${title}</h3></div><button type='button' aria-label='Close' ${onAct('click',shapeHwModalClose)}>×</button></div>
+    <div class='sales-dialog-body shape-hw-modal-body'><div class='shape-hw-modal-form'>
+      <div class='shape-hw-two'><label>Name<input id='shapeHwModalName' class='${!String(d.name).trim()||taken?'bad':''}' value='${esc(d.name)}' ${onAct('input',shapeHwModalSet,'name',EL_VALUE)}></label>
+        <label>Maker<input list='shapeHwMakers' value='${esc(d.maker||'')}' ${onAct('input',shapeHwModalSet,'maker',EL_VALUE)}><datalist id='shapeHwMakers'>${hardwareMakers().map(function(k){return `<option value='${esc(k)}'>`;}).join('')}</datalist></label></div>
+      <label>Link<input value='${esc(d.link||'')}' placeholder='https://' ${onAct('input',shapeHwModalSet,'link',EL_VALUE)}></label>
+      <label>Cutout<select ${onAct('change',shapeHwModalType,EL_VALUE)}>${types.map(function(t){return `<option value='${t[0]}' ${(c?c.type:'')===t[0]?'selected':''}>${t[1]}</option>`;}).join('')}</select></label>
+      ${c&&(c.type==='notch'||c.type==='corner')?shapeHwCornersHTML(c,function(v){return onAct('click',shapeHwModalCorners,v);}):c&&c.type==='holes'?`<label>Holes<select ${onAct('change',shapeHwModalCount,EL_VALUE)}><option value='1' ${c.count!==2?'selected':''}>1</option><option value='2' ${c.count===2?'selected':''}>2</option></select></label>`:''}
+      <div class='shape-hw-two'>${c?shapeHwCutFields(shapeHwCutNormalize(c)||c).map(num).join(''):''}</div></div>
+      <div class='shape-hw-pic' id='shapeHwModalPic'>${shapeHwCutPictureSvg(c&&shapeHwCutNormalize(c),{w:400,h:360,hl:m.focus})}</div></div>
+    <div class='shape-hw-modal-foot'><button type='button' class='sm' ${onAct('click',shapeHwModalClose)}>Cancel</button><button type='button' class='pri sm' id='shapeHwModalAdd' ${ok?'':'disabled'} ${onAct('click',shapeHwModalSave)}>${m.mode==='md'?'Apply':'Add'}</button></div></div></div>`;
+}
+/* ---------- Вырез на чертеже ----------
+   Контур — по точке метки на её кромке: вдоль кромки (от начала к концу) и внутрь стекла. Угловой — от ближнего угла. */
+function shapeHwItemCutSvg(item,T,pt,AT){
+  if(!item||!item.cut||!pt||!pt.edge)return '';
+  var e=pt.edge,a=AT(e.start),b=AT(e.end),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,tx=dx/L,ty=dy/L,p=AT([pt.x,pt.y]);
+  var poly=T.px||T.P.map(function(q){return shapeAt(T,q);}),cx=0,cy=0;poly.forEach(function(q){cx+=q[0];cy+=q[1];});cx/=poly.length;cy/=poly.length;
+  var nx=-ty,ny=tx;if((cx-p[0])*nx+(cy-p[1])*ny<0){nx=-nx;ny=-ny;}
+  var o={x:p[0],y:p[1],tx:tx,ty:ty,nx:nx,ny:ny,sc:T.sc||1,sw:1.1};
+  if(shapeHwCutAtCorner(item.cut)){var atEnd=Math.hypot(p[0]-b[0],p[1]-b[1])<Math.hypot(p[0]-a[0],p[1]-a[1]),c0=atEnd?b:a;o.x=c0[0];o.y=c0[1];if(atEnd){o.tx=-tx;o.ty=-ty;}}
+  return shapeHwCutSvgOnGlass(item.cut,o);
+}
 
 /* ==== src/erp/views/shape-sketch-ui.js ==== */
 /* =====================================================================
@@ -49675,6 +50115,8 @@ function viewMdHardware(){
 ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
    const used=mdHwModelUsage(m.id),kind=hardwareKindRow(m.kind);
    return `<tr data-md-row="hardwareModel:${esc(m.id)}"><td><b>${raw(m.name)}</b>${m.note?`<div class="mut">${raw(m.note)}</div>`:''}</td>
+    <td class="md-hw-cut">${m.cutout?`<span class="md-hw-pic">${shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true})}</span><span class="mut">${esc(SHAPE_HW_CUT_NAMES[m.cutout.type])}</span>`:'<span class="mut">name only</span>'}</td>
+    <td>${m.maker?raw(m.maker):'<span class="mut">—</span>'}${m.link?` · <a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer">link</a>`:''}</td>
     <td>${kind?raw(hardwareKindName(m.kind)):'<span class="pill warn">no kind</span>'}</td>
     <td>${m.series?raw(m.series):'<span class="mut">—</span>'}</td>
     <td class="mono"><b>${raw(hardwareModelShort(m))}</b>${m.short?'':'<div class="mut">auto</div>'}</td>
@@ -49684,7 +50126,7 @@ ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
     <td><span class="pill ${m.active===false?'warn':'ok'}">${m.active===false?'inactive':'active'}</span></td>
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwModelEditRow,String(m.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwModelDelete,String(m.id??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no models',noun:l=>l.length+' models',fill:'name',
-   columns:()=>[{k:'name',label:'Model',type:'text',td:0,v:m=>m.name},{k:'kind',label:'Kind',type:'list',td:1,v:m=>hardwareKindRow(m.kind)?hardwareKindName(m.kind):'no kind'},{k:'series',label:'Series',type:'list',td:2,v:m=>m.series||''},{k:'short',label:'On the drawing',type:'text',td:3,v:m=>hardwareModelShort(m)},{k:'mm',label:'Glass thickness',type:'text',td:4,v:m=>m.thickness||''},{k:'supplierCode',label:'Supplier code',type:'text',td:5,v:m=>m.supplierCode||''},{k:'used',label:'On drawings',type:'number',td:6,v:m=>mdHwModelUsage(m.id)},{k:'status',label:'Status',type:'list',td:7,v:m=>m.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:m=>m.note||''}]})}
+   columns:()=>[{k:'name',label:'Model',type:'text',td:0,v:m=>m.name},{k:'cutout',label:'Cutout',type:'list',td:1,v:m=>m.cutout?SHAPE_HW_CUT_NAMES[m.cutout.type]:'name only'},{k:'maker',label:'Maker · Link',type:'list',td:2,v:m=>m.maker||''},{k:'kind',label:'Kind',type:'list',td:3,v:m=>hardwareKindRow(m.kind)?hardwareKindName(m.kind):'no kind'},{k:'series',label:'Series',type:'list',td:4,v:m=>m.series||''},{k:'short',label:'On the drawing',type:'text',td:5,v:m=>hardwareModelShort(m)},{k:'mm',label:'Glass thickness',type:'text',td:6,v:m=>m.thickness||''},{k:'supplierCode',label:'Supplier code',type:'text',td:7,v:m=>m.supplierCode||''},{k:'used',label:'On drawings',type:'number',td:8,v:m=>mdHwModelUsage(m.id)},{k:'status',label:'Status',type:'list',td:9,v:m=>m.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:m=>m.note||''}]})}
   <div class="section-title"><h3>Kinds</h3><span class="pill info">code goes on the drawing</span></div>
 ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
    const used=mdHwKindUsage(k.code);
@@ -49750,21 +50192,32 @@ function mdHwModelForm(){
    <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')}" maxlength="10"><div class="hint">Empty — from the name.</div></div>
    <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″"><div class="hint">Note, not calculated.</div></div>
    <div><label>Supplier code</label><input id="md_hwModelCode" value="${esc(r.supplierCode||'')}"></div>
+   <div><label>Maker</label><input id="md_hwModelMaker" list="mdHwMakers" value="${esc(r.maker||'')}"><datalist id="mdHwMakers">${hardwareMakers().map(k=>`<option value="${esc(k)}">`).join('')}</datalist></div>
+   <div class="md-wide"><label>Link</label><input id="md_hwModelLink" value="${esc(r.link||'')}" placeholder="https://"></div>
    <div><label>Status</label><select id="md_hwModelActive"><option value="1" ${r.active===false?'':'selected'}>active</option><option value="0" ${r.active===false?'selected':''}>inactive</option></select><div class="hint">Inactive — hidden in new orders.</div></div>
   </div>
-  <div style="margin-top:12px"><label>Note</label><input id="md_hwModelNote" value="${esc(r.note||'')}"></div>`;
+  <div style="margin-top:12px"><label>Note</label><input id="md_hwModelNote" value="${esc(r.note||'')}"></div>
+  <div class="md-hw-cutout" data-md-hw-cutout><label>Cutout</label><div class="md-hw-cutout-row">${r.cutout?shapeHwCutPictureSvg(r.cutout,{w:300,h:240}):'<span class="mut">name only</span>'}<button class="sm" ${onAct('click',mdHwModelCutout)}>✎ Cutout</button></div></div>`;
  return mdCardHTML({form:'hwModel',crumb:['Hardware'].concat(r.kind&&hardwareKindRow(r.kind)?[hardwareKindName(r.kind)]:[]),title:isNew?'New model':raw(r.name),
   status:isNew?null:r.active===false?['inactive','warn']:['active','ok'],code:isNew?'':hardwareModelShort(r),
   tabs:[{k:'general',label:'General',html:fields}],
-  foot:`<div class="err" id="e_mdHwModel"></div><div class="row"><button class="pri" ${onAct('click',mdHwModelSave)}>Save</button><button ${onAct('click',mdHwModelCancel)}>Cancel</button></div>`});
+  foot:`<div class="err" id="e_mdHwModel"></div><div class="row"><button class="pri" ${onAct('click',mdHwModelSave)}>Save</button><button ${onAct('click',mdHwModelCancel)}>Cancel</button></div>`})+shapeHwModalHTML();
 }
+/* Поля формы — в черновик до перерисовки: окно выреза перерисовывает карточку, введённое не теряется. */
+function mdHwModelSync(){
+ const r=mdHwModelDraft;if(!r)return;
+ [['kind','md_hwModelKind'],['name','md_hwModelName'],['series','md_hwModelSeries'],['short','md_hwModelShort'],['thickness','md_hwModelThickness'],['supplierCode','md_hwModelCode'],['note','md_hwModelNote'],['maker','md_hwModelMaker'],['link','md_hwModelLink']]
+  .forEach(([k,id])=>{if(document.getElementById(id))r[k]=mdVal(id);});
+}
+function mdHwModelCutout(){mdHwModelSync();shapeHwModalOpen('md','');}
 function mdHwModelSave(){
  const e=document.getElementById('e_mdHwModel'),isNew=mdHwModelEdit==='new';e.style.display='none';
  if(!isNew){const stale=mdStale('hwModel',hardwareModelById(mdHwModelEdit));if(stale)return fail(e,stale);}
  const kind=mdVal('md_hwModelKind'),name=mdVal('md_hwModelName');
  if(!kind)return fail(e,'Create a hardware kind first');
  if(!name)return fail(e,'The model name is required');
- const next=normalizeHardwareModel({id:isNew?'':mdHwModelDraft.id,kind,name,series:mdVal('md_hwModelSeries'),short:mdVal('md_hwModelShort'),thickness:mdVal('md_hwModelThickness'),supplierCode:mdVal('md_hwModelCode'),active:mdVal('md_hwModelActive')==='1',note:mdVal('md_hwModelNote'),system:!isNew&&mdHwModelDraft.system===true});
+ const next=normalizeHardwareModel({id:isNew?'':mdHwModelDraft.id,kind,name,series:mdVal('md_hwModelSeries'),short:mdVal('md_hwModelShort'),thickness:mdVal('md_hwModelThickness'),supplierCode:mdVal('md_hwModelCode'),active:mdVal('md_hwModelActive')==='1',note:mdVal('md_hwModelNote'),system:!isNew&&mdHwModelDraft.system===true,
+   maker:mdVal('md_hwModelMaker'),link:mdVal('md_hwModelLink'),cutout:mdHwModelDraft.cutout||null});
  if(!next)return fail(e,'The model name is required');
  const clash=(DB.hardwareModel||[]).some(m=>m.id!==next.id&&m.kind===next.kind&&m.name.toLowerCase()===next.name.toLowerCase());
  if(clash)return fail(e,'A model with this name already exists for this kind');
