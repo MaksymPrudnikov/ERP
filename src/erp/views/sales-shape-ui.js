@@ -1124,9 +1124,10 @@ function shapeMbDimItem(o,key,c){
   var line=lim(m[lk]||lg.line,c.dir==='h'?(c.a+c.b)/2:c.pos,c.dir==='h'?c.pos:(c.a+c.b)/2),lx=line&&+line.dx||0,ly=line&&+line.dy||0;
   layout[lk]=line;layout[key]=lim(m[key]||lg.num,t.x+lx,t.y+ly);
   var opts={layout:layout,interactive:!!shapeDimUi,layoutSelected:shapeDimUi&&sLayoutEdit?sLayoutEdit.key:null,vw:o.T&&o.T.vw};
-  var wrap=function(svg){return svg?`<g class='shape-mi-prod-dims${o.cls?' '+o.cls:''}' data-mb-dim='${esc(key)}'>${svg}</g>`:'';};
+  var wrap=function(svg,cls){return svg?`<g class='${cls||'shape-mi-prod-dims'+(o.cls?' '+o.cls:'')}' data-mb-dim='${esc(key)}'>${svg}</g>`:'';};
   var label=`<g class='shape-mb-num'>${t.svg}</g>`,hid=shapeAnnDimHidden(opts,key);
-  if(hid)return wrap(shapeAnnItem(opts,hid,label,t.x,t.y));
+  /* Скрытый — только кружок «+» в редакторе, на печати ничего; размером он не считается. */
+  if(hid)return wrap(shapeAnnItem(opts,hid,label,t.x,t.y),'shape-mb-hidden');
   return wrap(shapeAnnLineItem(opts,key,c.lines+shapeAnnItem(opts,key,label,t.x,t.y,{from:c.from,axis:'dim',vw:opts.vw}),c.a,c.b,c.pos,c.dir));
 }
 /* o = {id, axis, a:[x,y], b:[x,y], pos, dir, text, side, selected}
