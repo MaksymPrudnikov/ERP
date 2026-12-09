@@ -3018,13 +3018,15 @@ function saveShape(){
 function cancelShapeEdit(){if(typeof salesBridgeCancel==='function'&&salesBridgeCancel('shape'))return;sEdit=null;sDraft=null;render();}
 function shapeSafeFileName(s){return String(s||'shape').trim().replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^_+|_+$/g,'')||'shape';}
 function shapeDownload(textValue,mime,name){var b=new Blob([textValue],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}
-function downloadShapeArtifact(kind){
+/* cuts — для Finished DXF: 'with' / 'none'; не задано и на стекле есть вырез фурнитуры — сначала окно выбора. */
+function downloadShapeArtifact(kind,cuts){
+  if(kind==='finished'&&!cuts&&typeof shapeHwDxfCuts==='function'&&shapeHwDxfCuts())return shapeHwDxfOpen('draft');
   var r=shapeDraftResult();if(r.externalFile)return alert('ERP-generated artifacts are unavailable for an external DXF source.');if(!r.valid)return alert(String(r&&r.reason||''));var base=shapeSafeFileName(r.definition.name)+'_R'+(r.definition.revision||0);
   if(kind==='production')shapeDownload(shapeDrawnProductionSvg(r,false),'image/svg+xml',base+'_production.svg');
   if(kind==='cutting')shapeDownload(ShapeModule.cuttingSvg(r),'image/svg+xml',base+'_cutting.svg');
   if(kind==='json')shapeDownload(JSON.stringify(ShapeModule.machinePayload(r),null,2),'application/json',base+'_machine.json');
   if(kind==='dxf')shapeDownload(ShapeModule.genericDxf(r),'application/dxf',base+'_cutting.dxf');
-  if(kind==='finished')shapeDownload(ShapeModule.finishedDxf(r),'application/dxf',base+'_finished.dxf');
+  if(kind==='finished'){var hw=cuts==='with'?shapeHwGlassCuts((r.cutting&&r.cutting.finishedPoints)||r.points):null;shapeDownload(ShapeModule.finishedDxf(r,hw),'application/dxf',base+(hw?'_finished_cutouts.dxf':'_finished.dxf'));}
   if(kind==='check')shapeDownload(ShapeModule.checkDxf(r),'application/dxf',base+'_check.dxf');
 }
 function delShape(i){var s=DB.shapeDef[i];if(typeof salesShapeHasReferences==='function'&&salesShapeHasReferences(s.id))return alert('Cannot delete — this Shape is used by a Sales Order');if(!confirm('Delete this shape?'))return;DB.shapeDef.splice(i,1);touch();render();}

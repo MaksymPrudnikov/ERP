@@ -142,7 +142,7 @@ function normalizeHardwareModel(raw){
     active:raw.active!==false,system:raw.system===true,note:hwStr(raw.note).slice(0,200),
     /* Производитель — свой список владельца (CRL и другие); ссылка — только http(s), открывается в новой вкладке. */
     maker:hwStr(raw.maker).slice(0,40),link:hwLink(raw.link),
-    cutout:typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cutout):null};
+    cutout:typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cutout,true):null};
 }
 function hwLink(v){var s=hwStr(v).slice(0,400);return /^https?:\/\/[^\s"'<>]+$/i.test(s)?s:'';}
 /* Шаблоны CRL (09.12.2026) — по листам, присланным владельцем; каждая модель со своими числами, варианты одного листа —

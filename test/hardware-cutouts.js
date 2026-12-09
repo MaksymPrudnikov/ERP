@@ -1,7 +1,9 @@
 /* Библиотека вырезов фурнитуры (09.12.2026, владелец: «как в Smart glass»): модели CRL по листам — вид выреза и числа как
    на листе, производитель, ссылка; + Hinge открывает библиотеку, клик по модели и по кромке ставит метку с вырезом снимком;
    правка в Template — только этот заказ; ⧉ — новая модель, старое имя нельзя; вырез на чертеже, рез (Cutting Shape) тот же;
-   Master Data показывает вырез. Нажатие — как у человека, 90 мс. */
+   Master Data показывает вырез. PR C: ✎ Edit модели прямо из библиотеки, Print template — лист шаблона по кнопке,
+   Finished DXF — без вырезов или с ними, свой вырез из 2D sketch, выноска Ø отверстия прямая. Нажатие — как у человека,
+   90 мс. */
 module.exports=async function({page,eq}){
  console.log('hardware cutouts');const t=await page(undefined,{width:1920,height:990}),p=t.p;
  const press=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(200);};
@@ -14,7 +16,7 @@ module.exports=async function({page,eq}){
    vieRect:'{"type":"notch","corners":"radius","depth":1.8125,"length":3,"r":0.25}',fixed:'{"type":"holes","count":2,"hole":0.625,"toCentre":1.4375,"centres":2.0625}',ph20:'patch',maker:'CRL',link:true,oldNameOnly:true});
  await p.evaluate(()=>{tab='configurators';openShapeNew('rectangle');sDraft.w='50';sDraft.h='60';sDraft.manufacturingItems=[];sDraft=normalizeShapeDef(sDraft);sView='production';render();});
  await press(...(await at('text=Fabrication')));
- eq('мышью: + Hinge — библиотека (поиск, производитель, ✎ New, ⧉ Copy, × одной высоты); gen037 — одна плитка; выбрал — ⧉ Copy копирует её; клик по кромке — метка GEN037 с вырезом на чертеже',await (async()=>{
+ eq('мышью: + Hinge — библиотека (поиск, производитель, + New, ✎ Edit, ⧉ Copy, × одной высоты); gen037 — одна плитка; выбрал — ⧉ Copy копирует её; клик по кромке — метка GEN037 с вырезом на чертеже',await (async()=>{
   await press(...(await at('.shape-mi-toolbar button:has-text("+ Hinge")')));
   const heights=await p.evaluate(()=>[...new Set([...document.querySelectorAll('.shape-hw-head > *')].map(e=>Math.round(e.getBoundingClientRect().height)))]);
   /* ⧉ Copy в шапке — только для выбранной модели: без выбора выключена, у плиток своей кнопки нет. */
@@ -46,6 +48,67 @@ module.exports=async function({page,eq}){
   await p.locator('#shapeHwModalName').fill('GEN037 shop');await p.waitForTimeout(120);await press(...(await at('#shapeHwModalAdd')));
   return p.evaluate(dup=>{const m=hardwareModelByName('GEN037 shop','hinge');return {dup,added:!!m&&m.cutout.type,item:!!m&&sDraft.manufacturingItems[0].modelId===m.id};},dup);
  })(),{dup:true,added:'notch',item:true});
+ eq('✎ Edit в библиотеке: без выбора серая; выбрал модель — то же окно, чужое имя нельзя; Save меняет модель, метка на стекле держит свою копию',await (async()=>{
+  await press(...(await at('.shape-mi-toolbar button:has-text("+ Hinge")')));
+  const editOff=await p.evaluate(()=>[...document.querySelectorAll('.shape-hw-head button')].find(b=>b.textContent==='✎ Edit').disabled);
+  await p.locator('.shape-hw-head input').fill('shop');await p.waitForTimeout(150);
+  await press(...(await at('.shape-hw-tile:has-text("GEN037 shop")')));
+  await press(...(await at('.shape-hw-head button:has-text("✎ Edit")')));await p.waitForTimeout(300);
+  const title=await p.evaluate(()=>document.querySelector('.shape-hw-modal h3').textContent);
+  await p.locator('#shapeHwModalName').fill('GEN037');await p.waitForTimeout(120);const dup=await p.evaluate(()=>document.getElementById('shapeHwModalAdd').disabled);
+  await p.locator('#shapeHwModalName').fill('GEN037 shop');await p.locator('.shape-hw-modal input[data-hw-field="depth"]').fill('2');await p.waitForTimeout(120);
+  await press(...(await at('#shapeHwModalAdd')));
+  return p.evaluate(([editOff,title,dup])=>{const m=hardwareModelByName('GEN037 shop','hinge');return {editOff,title,dup,lib:m.cutout.depth,item:sDraft.manufacturingItems[0].cut.depth,closed:!sHwModal};},[editOff,title,dup]);
+ })(),{editOff:true,title:'Edit · GEN037 shop',dup:true,lib:2,item:1.75,closed:true});
+ eq('Print template — по кнопке, когда нужен: лист — вид · модель и где стоит в шапке, QR маленький (ссылка CRL), вырез во весь лист',await (async()=>{
+  await p.evaluate(()=>{shapeHwLibClose();sManufacturingSelected=sDraft.manufacturingItems[0].id;render();window.print=()=>{};});await p.waitForTimeout(200);
+  const before=await p.evaluate(()=>!!document.querySelector('#printSheetHost .print-hw-sheet'));
+  await press(...(await at('.shape-hw-acts button:has-text("Print template")')));
+  const r=await p.evaluate(()=>{const h=document.querySelector('#printSheetHost .print-hw-sheet');if(!h)return null;const qr=h.querySelector('svg.print-hw-qr'),pic=h.querySelector('.print-hw-pic svg');
+   return {head:h.querySelector('.print-hw-head b').textContent,where:/Left · 46 1\/16″? from the bottom corner to the center/.test(h.querySelector('.print-hw-head span').textContent),qr:!!qr&&Math.round(qr.getBoundingClientRect().width),pic:+pic.getAttribute('width'),dims:pic.querySelectorAll('text').length>=5};});
+  await p.evaluate(()=>printSheetCleanup());return {before,...r};
+ })(),{before:false,head:'HINGE · GEN037 shop',where:true,qr:77,pic:720,dims:true});
+ eq('Finished DXF: есть вырез — окно No cutouts / With cutouts; без вырезов — прежний файл; с вырезами — контур без паза (площадь меньше), ноль тот же; Cutting Shape тот же',await (async()=>{
+  await p.evaluate(()=>{window.__dl=[];shapeDownload=(t,m,n)=>window.__dl.push([n,t]);});
+  const cut0=await p.evaluate(()=>JSON.stringify(shapeDraftResult().cutting.points));
+  await press(...(await at('.shape-artifacts button:has-text("Finished DXF")')));await p.waitForTimeout(300);
+  const dlg=await p.evaluate(()=>[!!document.querySelector('.shape-hw-dxf'),document.querySelector('.shape-hw-dxf-opt.on b').textContent]);
+  await press(...(await at('#shapeHwDxfGo')));await p.waitForTimeout(150);
+  await press(...(await at('.shape-artifacts button:has-text("Finished DXF")')));await p.waitForTimeout(300);
+  await press(...(await at('.shape-hw-dxf-opt:has-text("With cutouts")')));await press(...(await at('#shapeHwDxfGo')));await p.waitForTimeout(150);
+  return p.evaluate(([dlg,cut0])=>{
+   const poly=t=>{const out=[],L=t.split('\n');for(let i=0;i<L.length-1;i++)if(L[i]==='10'&&L[i+2]==='20')out.push([+L[i+1],+L[i+3]]);return out;};
+   const area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2);};
+   const [a,b]=window.__dl,pb=poly(b[1].split('SEQEND')[0]);
+   return {dlg,names:[a[0].replace(/^.*_R\d+/,''),b[0].replace(/^.*_R\d+/,'')],same:a[1]===ShapeModule.finishedDxf(shapeDraftResult()),area:Math.round(area(pb)*100)/100,minX:Math.min(...pb.map(q=>q[0])),cut:JSON.stringify(shapeDraftResult().cutting.points)===cut0};
+  },[dlg,cut0]);
+ })(),{dlg:[true,'No cutouts'],names:['_finished.dxf','_finished_cutouts.dxf'],same:true,area:2995.44,minX:0,cut:true});
+ eq('Свой вырез: Cutout — Own drawing (2D) → ✎ Draw in 2D — тот же 2D sketch (окно модели спрятано); Save — контур в модели с чертежом, метка без чертежа; в DXF с вырезами',await (async()=>{
+  await p.evaluate(()=>{shapeHwLibOpen('clamp');});await p.waitForTimeout(150);
+  await press(...(await at('.shape-hw-head button:has-text("+ New")')));await p.waitForTimeout(300);
+  await p.locator('#shapeHwModalName').fill('China clamp');await p.locator('.shape-hw-modal select').selectOption('own');await p.waitForTimeout(150);
+  const addOff=await p.evaluate(()=>document.getElementById('shapeHwModalAdd').disabled);
+  await press(...(await at('.shape-hw-draw')));await p.waitForTimeout(200);
+  const open=await p.evaluate(()=>[!!document.querySelector('.sk[role="dialog"]'),!document.querySelector('.shape-hw-modal')]);
+  await p.evaluate(()=>{const s=ShapeSketch.empty(),q=[[0,0],[1,0],[1,2],[0,2]].map(c=>ShapeSketch.addPt(s,c[0],c[1]).id);[[0,1],[1,2],[2,3],[3,0]].forEach(e=>ShapeSketch.addSide(s,q[e[0]],q[e[1]]));shapeSketchWin.app.set(s);});
+  await press(...(await at("[data-sk='save']")));await p.waitForTimeout(300);
+  for(const [k,v] of [['hole','1/2'],['holeAlong','1'],['holeIn','1/2']])await p.locator(`.shape-hw-modal input[data-hw-field="${k}"]`).fill(v);
+  await p.waitForTimeout(150);const pic=await p.evaluate(()=>!!document.querySelector('#shapeHwModalPic .shape-hw-cut'));
+  await press(...(await at('#shapeHwModalAdd')));
+  return p.evaluate(([addOff,open,pic])=>{
+   const m=hardwareModelByName('China clamp','clamp'),it=shapeNormalizeManufacturingItem({id:'own1',type:'clamp',edge:'right',distance:30});shapeHwApplyModel(it,m);sDraft.manufacturingItems.push(it);
+   const hw=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2);};
+   return {addOff,open,pic,model:[m.cutout.type,m.cutout.pts.length,!!m.cutout.sketch,m.cutout.hole],item:[it.cut.type,!it.cut.sketch],area:Math.round(area(hw.outer[0])*100)/100,holes:hw.holes.length,sk:!shapeSketchWin};
+  },[addOff,open,pic]);
+ })(),{addOff:true,open:[true,true],pic:true,model:['own',4,true,.5],item:['own',true],area:2993.44,holes:1,sk:true});
+ eq('Выноска Ø отверстия: отвели подпись мышью — одна тонкая серая линия прямо от края отверстия (без отвода и ломаной)',await (async()=>{
+  await p.evaluate(()=>{sHwLib=null;sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'h1',type:'hole',x:39.5,y:8.0625,diameter:'1/2'})];sManufacturingSelected='h1';render();});await p.waitForTimeout(200);
+  const lb=await p.locator("#shapeLivePreview [data-layout-key='feat:h1:dia']").first().boundingBox(),sx=lb.x+lb.width/2,sy=lb.y+lb.height/2;
+  await p.mouse.move(sx,sy,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.move(sx-220,sy-60,{steps:12});await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(250);
+  return p.evaluate(()=>{const g=document.querySelector('#shapeLivePreview .shape-mi-marker.hole'),c=g.querySelector('circle.shape-feature'),ls=[...g.querySelectorAll('line.shape-layout-leader,line.shape-mi-hole-leader')];
+   const l=ls[0],d=Math.hypot(l.getAttribute('x1')-c.getAttribute('cx'),l.getAttribute('y1')-c.getAttribute('cy'));
+   return {lines:ls.map(x=>x.getAttribute('class')),thin:getComputedStyle(l).strokeWidth,fromEdge:Math.abs(d-c.getAttribute('r'))<.2};});
+ })(),{lines:['shape-layout-leader'],thin:'1.15px',fromEdge:true});
  eq('Master Data: у моделей — картинка выреза и Maker · Link; модель без чисел — name only',await p.evaluate(()=>{
   cancelShapeEdit();tab='masterdata';mdTab='hardware';render();
   const row=id=>document.querySelector('tr[data-md-row="hardwareModel:'+id+'"]');
