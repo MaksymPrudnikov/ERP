@@ -4705,7 +4705,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     console.log('Cutout · справочник фурнитуры');
     let t = await page();
     eq('справочник фурнитуры засевается один раз: удалённая заводская строка не возвращается', await t.p.evaluate(() => {
-      const seeded={kinds:DB.hardwareKind.map(k=>k.code),hinge:hardwareModelsFor('hinge').map(m=>m.name),seed:DB.hardwareSeed};
+      const seeded={kinds:DB.hardwareKind.map(k=>k.code),hinge:hardwareModelsFor('hinge').filter(m=>!m.maker).map(m=>m.name),crl:hardwareModelsFor('hinge').filter(m=>m.maker==='CRL'&&m.cutout).length,seed:DB.hardwareSeed};
       DB.hardwareModel=DB.hardwareModel.filter(m=>m.id!=='hw-clamp-scu4');
       DB.hardwareKind.push(normalizeHardwareKind({code:'pivot',name:'Пивот',nameEn:'Pivot',short:'PVT'}));
       DB.hardwareModel.push(normalizeHardwareModel({id:'own-1',kind:'pivot',name:'Мой пивот'}));
@@ -4715,7 +4715,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       DB.hardwareSeed=0;normalizeHardwareCatalog();
       return {seeded,afterDelete,afterBump:!!hardwareModelById('hw-clamp-scu4'),ownSurvivedBump:!!hardwareModelById('own-1')};
     }), {
-      seeded:{kinds:['hinge','clamp','patch'],hinge:['Geneva 135 / 45','Geneva 180','Geneva 37','Geneva 90','Vienna 135 / 45','Vienna 180','Vienna 37','Vienna 90'],seed:2},
+      /* С 09.12.2026 (v5.382, засев 3) ещё 28 петель CRL с вырезами — test/hardware-cutouts.js. */
+      seeded:{kinds:['hinge','clamp','patch'],hinge:['Geneva 135 / 45','Geneva 180','Geneva 37','Geneva 90','Vienna 135 / 45','Vienna 180','Vienna 37','Vienna 90'],crl:28,seed:3},
       afterDelete:{scu4:false,ownKind:true,ownModel:true},afterBump:true,ownSurvivedBump:true});
     eq('битая строка справочника отбрасывается, модель без вида остаётся видимой', await t.p.evaluate(() => {
       DB.hardwareKind=DB.hardwareKind.concat([{code:'ПЕТЛЯ',name:'x',nameEn:'x'},{code:'ok-kind',name:'',nameEn:''}]);
@@ -4744,7 +4745,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         groups:[...root.querySelectorAll('.shape-cut-group-head b')].map(x=>x.textContent),
         flags:{draw:root.querySelectorAll('.shape-cut-flag.draw').length,cut:root.querySelectorAll('.shape-cut-flag.cut').length},
         kinds:kinds,
-        modelOptions:model?[...model.options].map(o=>o.textContent):[],
+        modelOptions:model?[...model.options].map(o=>o.textContent).filter(x=>!/^(GEN|PIN|VIE)\d/.test(x)):[],crlOptions:model?[...model.options].filter(o=>/^(GEN|PIN|VIE)\d/.test(o.textContent)).length:0,
         markerHasModel:marker.indexOf('VIE180')>=0};
       sEdit=null;sDraft=null;render();return out;
     /* Двух секций больше нет: «Manufacturing items» и «Geometry modifiers» сведены
@@ -4754,7 +4755,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       /* Зеркальные позиции заведены 10 сентября 2026 по решению владельца:
          «добавь в раздел Fabrication, пусть работают как сандбласт». */
       kinds:['+ Hole','+ Hinge','+ Clamp','+ Patch','+ Stamp','+ Sandblast','+ Mirror backer','+ Mirror sealant'],
-      modelOptions:['— not selected —','Geneva 135 / 45','Geneva 180','Geneva 37','Geneva 90','Vienna 135 / 45','Vienna 180','Vienna 37','Vienna 90','Own model'],
+      modelOptions:['— not selected —','Geneva 135 / 45','Geneva 180','Geneva 37','Geneva 90','Vienna 135 / 45','Vienna 180','Vienna 37','Vienna 90','Own model'],crlOptions:28,
       markerHasModel:true});
     eq('Библиотека Hole выбирает Single / Double / Triple, C-C двигаются, подсказки скрыты', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';
