@@ -1579,7 +1579,7 @@ function shapeMarkModelFieldHTML(item){
     models.map(function(m){return `<option value='${esc(m.id)}' ${current===m.id?'selected':''} data-raw>${esc(m.name)}</option>`;}).join('')+
     `<option value='${SHAPE_MI_CUSTOM_MODEL}' ${custom?'selected':''}>Own model</option>`;
   /* ⧉ — копия выбранной модели в библиотеку под новым именем (окно shapeHwModalHTML). */
-  var copy=row?`<button type='button' class='sm shape-hw-copybtn' title='Copy' ${onAct('click',shapeHwModalOpen,'copy',String(row.id))}>⧉</button>`:'';
+  var copy=row?`<button type='button' class='sm shape-hw-copybtn' title='Copy to a new model' ${onAct('click',shapeHwModalOpen,'copy',String(row.id))}>⧉ Copy</button>`:'';
   return `<label>Model<span class='shape-hw-modelrow'><select class='${chosen?'':'bad'}' ${onAct('change',shapeSetManufacturingModel,String(item.id??''),EL_VALUE)}>${options}</select>${copy}</span><small>${note}</small></label>`+shapeHwTemplateHTML(item)+
     (custom?`<label>Model name<input data-raw value='${esc(item.model||'')}' placeholder='Vienna 180' ${onAct('input',shapeSetManufacturingModelText,String(item.id??''),EL_VALUE)}></label>`:'');
 }

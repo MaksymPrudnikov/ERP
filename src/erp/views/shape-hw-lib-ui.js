@@ -34,7 +34,7 @@ function shapeHwLibGridHTML(){
 function shapeHwTileHTML(m){
   return `<div class='shape-hw-tile' role='button' tabindex='0' data-hw-model='${esc(m.id)}' ${onAct('click',shapeHwLibPick,String(m.id))}>
     <span class='shape-hw-tile-name'><b data-raw>${esc(m.name)}</b>${m.maker?`<small data-raw>${esc(m.maker)}</small>`:''}</span>
-    <span class='shape-hw-copy' title='Copy' ${onActStop('click',shapeHwModalOpen,'copy',String(m.id))}>⧉</span>
+    <span class='shape-hw-copy' role='button' title='Copy to a new model' ${onActStop('click',shapeHwModalOpen,'copy',String(m.id))}>⧉ Copy</span>
     ${m.cutout?shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true}).replace('<svg ','<svg style="width:100%;height:auto;display:block" '):`<span class='shape-hw-none'>—</span>`}</div>`;
 }
 /* Панель под кнопками меток. Поиск перерисовывает только сетку: поле не теряет фокус. */
