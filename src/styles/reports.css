@@ -46,6 +46,16 @@ button.ch-stat.warn b{color:var(--warning)}
 .ch-col.on .ch-col-bar>i,.ch-col:hover .ch-col-bar>i{opacity:1}
 .ch-col-bar b{flex-shrink:0;font-size:11.5px;font-weight:650;color:var(--text);margin-bottom:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ch-col em{font-style:normal;font-size:11px;color:var(--text-3);height:18px;line-height:18px;text-align:center;white-space:nowrap}
+/* Ниже нуля (C15): ось нуля внутри шкалы, столбики от неё — вверх и вниз (убыток — цветом убытка), подписи — у концов. */
+.ch-split .ch-col-bar{display:block;position:relative;border-bottom:none}
+.ch-split .ch-axis{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--text-3)}
+.ch-split .ch-col-bar>i{position:absolute;left:1px;right:1px;margin:0 auto;width:auto;max-width:24px;opacity:.78}
+.ch-split .ch-col-bar>i.ch-pos{background:var(--accent);border-radius:4px 4px 0 0}
+.ch-split .ch-col-bar>i.ch-neg{background:var(--danger);border-radius:0 0 4px 4px}
+.ch-split.on .ch-col-bar>i,.ch-split:hover .ch-col-bar>i{opacity:1}
+.ch-split .ch-col-bar>b{position:absolute;left:-30px;right:-30px;text-align:center;margin:0}
+.ch-split .ch-col-bar>b.ch-nb{color:var(--danger)}
+.ch-col-bar b.ch-none{color:var(--text-3);font-weight:500}
 
 /* ---- разбивка цветом: слои снизу вверх, 2 px поверхности между ними ---- */
 .ch-stack{display:flex;flex-shrink:0;flex-direction:column-reverse;width:100%;max-width:24px;gap:2px}
@@ -212,6 +222,7 @@ body.rep-resizing{cursor:nwse-resize;user-select:none}
 /* Плотная гистограмма (chartColumnsDense) и граница печатного листа в Edit. */
 .ch-dense{position:relative;padding-top:16px}.ch-dense>b{position:absolute;top:0;right:0;font-size:11.5px}
 .ch-dense svg{display:block;width:100%;height:132px;border-bottom:1px solid var(--line)}.ch-dense rect:not([class]){fill:var(--accent);opacity:.8}.ch-dense rect:hover{opacity:1}
+.ch-dense rect.ch-neg{fill:var(--danger);opacity:.8}.ch-dense rect.ch-zero{fill:var(--text-3)}.ch-dense>b.ch-dense-min{position:static;display:block;text-align:right;font-size:11.5px;color:var(--danger)}
 .ch-dense-x{position:relative;height:18px}.ch-dense-x em{position:absolute;top:2px;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--text-3);white-space:nowrap}
 .rep-ws{position:relative}
 .ch-col-bar{position:relative}.ch-inner{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:34%;max-width:9px;background:var(--series-3);border-radius:2px 2px 0 0;text-decoration:none}

@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pEplefUD8+DUAQG8y3JkizxzO6S8TMVwO5OYzG6G3lc=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7neFm2SHmcotShQ6t/NFuNRJ2H2S8XhRXzf/3zdNujQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -4132,6 +4132,16 @@ button.ch-stat.warn b{color:var(--warning)}
 .ch-col.on .ch-col-bar>i,.ch-col:hover .ch-col-bar>i{opacity:1}
 .ch-col-bar b{flex-shrink:0;font-size:11.5px;font-weight:650;color:var(--text);margin-bottom:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ch-col em{font-style:normal;font-size:11px;color:var(--text-3);height:18px;line-height:18px;text-align:center;white-space:nowrap}
+/* Ниже нуля (C15): ось нуля внутри шкалы, столбики от неё — вверх и вниз (убыток — цветом убытка), подписи — у концов. */
+.ch-split .ch-col-bar{display:block;position:relative;border-bottom:none}
+.ch-split .ch-axis{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--text-3)}
+.ch-split .ch-col-bar>i{position:absolute;left:1px;right:1px;margin:0 auto;width:auto;max-width:24px;opacity:.78}
+.ch-split .ch-col-bar>i.ch-pos{background:var(--accent);border-radius:4px 4px 0 0}
+.ch-split .ch-col-bar>i.ch-neg{background:var(--danger);border-radius:0 0 4px 4px}
+.ch-split.on .ch-col-bar>i,.ch-split:hover .ch-col-bar>i{opacity:1}
+.ch-split .ch-col-bar>b{position:absolute;left:-30px;right:-30px;text-align:center;margin:0}
+.ch-split .ch-col-bar>b.ch-nb{color:var(--danger)}
+.ch-col-bar b.ch-none{color:var(--text-3);font-weight:500}
 
 /* ---- разбивка цветом: слои снизу вверх, 2 px поверхности между ними ---- */
 .ch-stack{display:flex;flex-shrink:0;flex-direction:column-reverse;width:100%;max-width:24px;gap:2px}
@@ -4298,6 +4308,7 @@ body.rep-resizing{cursor:nwse-resize;user-select:none}
 /* Плотная гистограмма (chartColumnsDense) и граница печатного листа в Edit. */
 .ch-dense{position:relative;padding-top:16px}.ch-dense>b{position:absolute;top:0;right:0;font-size:11.5px}
 .ch-dense svg{display:block;width:100%;height:132px;border-bottom:1px solid var(--line)}.ch-dense rect:not([class]){fill:var(--accent);opacity:.8}.ch-dense rect:hover{opacity:1}
+.ch-dense rect.ch-neg{fill:var(--danger);opacity:.8}.ch-dense rect.ch-zero{fill:var(--text-3)}.ch-dense>b.ch-dense-min{position:static;display:block;text-align:right;font-size:11.5px;color:var(--danger)}
 .ch-dense-x{position:relative;height:18px}.ch-dense-x em{position:absolute;top:2px;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--text-3);white-space:nowrap}
 .rep-ws{position:relative}
 .ch-col-bar{position:relative}.ch-inner{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:34%;max-width:9px;background:var(--series-3);border-radius:2px 2px 0 0;text-decoration:none}
@@ -5100,7 +5111,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='c59d941d8d7f';
+var ERP_BUILD='61e88c969411';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -30898,7 +30909,7 @@ let readDepth=0,readMemos=null,readForce=false;
    вкладки, с сервера — сбрасывает (storageInvalidate); новый день тоже:
    «сегодня» и просрочка считаются от даты. От экрана, фильтров и открытого
    заказа эти значения не зависят. Внутри записи — только свежие. */
-const READ_KEEP=new Set(['shopLoad','shopLoadSpeed','costLog','costGone','costPlan','costUsed','costOrder','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
+const READ_KEEP=new Set(['shopLoad','shopLoadSpeed','costLog','costGone','costPlan','costUsed','costOrder','costConsFresh','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
  'recutByOrder','salesById','salesLineStatus','salesMeasureDraft','shapeById','shippingByOrder','shippingCtx','shippingReady','shippingOrders','stationBatchIndex','stationPieceIndex','stationScansByPiece','unitIdByKey','salesListInfos']);
 function readKeepKey(key){return READ_KEEP.has(key)||key.startsWith('mdById:')||key.startsWith('optQueue:')||key.startsWith('carrierOn:');}
 let readKeep=new Map(),readKeepDay=0;
@@ -53451,7 +53462,7 @@ function salesListValue(info,k){
   /* Себестоимость с «чего нет» (miss) неизвестна: в итоги, сортировку, Excel, архив и отчёт не идёт (аудит Codex
      08.12.2026, C1) — ячейка показывает известную часть с Partial (costInfo). Архивный заказ на просмотре — числа
      строки архива (costOfShown). */
-  case 'cost':case 'profit':case 'margin':{const r=costOfShown(o);info.memo.costInfo=r;v=!r||r.miss.length?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
+  case 'cost':case 'profit':case 'margin':{if(salesCostHold&&!costReady(o))return null;const r=costOfShown(o);info.memo.costInfo=r;v=!r||r.miss.length?null:k==='cost'?finMoney(r.cost):k==='profit'?(r.margin==null?null:finMoney(r.margin)):(r.pct==null?null:Math.round(r.pct*10)/10);break;}
   case 'balance':if(!q&&finOrderCounts(o)){const b=finOrderBalance(o);info.memo.balanceInfo=b;v=b.balance;}break;
   case 'hold':v=!q&&o.onHold?'On Hold':'Not on hold';break;
   case 'delivery':v=o.delivery==='delivery'?'Delivery':'Pickup';break;
@@ -53718,7 +53729,7 @@ function salesListCell(info,col){
   case 'area':return `<td class="n">${salesListNum(v,1)}</td>`;
   case 'total':return `<td class="n${!q&&finOrderCounts(o)?'':' mut'}">${finFmt(v)}</td>`;
   case 'receipts':return `<td class="n">${v==null?'<span class="mut">—</span>':finFmt(v)}</td>`;
-  case 'cost':case 'profit':case 'margin':{const r=info.memo.costInfo,part=!!(r&&r.miss.length),mark=part?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&(r.est>0||r.guess)?'<small class="cost-note">est.</small>':'';
+  case 'cost':case 'profit':case 'margin':{if(v==null&&salesCostPending&&!info.a&&!costReady(info.o))return '<td class="n"><span class="mut">…</span></td>';const r=info.memo.costInfo,part=!!(r&&r.miss.length),mark=part?`<span class="pill warn sl-partial" title="${esc(r.miss.join(' · '))}">Partial</span>`:r&&(r.est>0||r.guess)?'<small class="cost-note">est.</small>':'';
    /* Известная часть — только у Cost: маржа от неполной себестоимости завышена (Cost 0 — «100 %»), её нет. */
    const x=v!=null||!part||col.k!=='cost'?v:finMoney(r.cost);
    if(x==null)return `<td class="n"><span class="mut">—</span>${mark}</td>`;
@@ -53765,6 +53776,7 @@ function salesListCalcCell(c,rows){
  /* Под итогом — после накладных за дни фильтра Created (Data → Setup,
     владелец 08.12.2026: «система сама посчитает средний процент и сумму маржи»).
     Не строкой под числом — подсказкой при наведении на итог (владелец). */
+ if(c.cost&&salesCostPending)return `<td class="sl-calc n"><small>${(salesListCalcOptions(c).find(x=>x[0]===kind)||[])[1]}</small><span data-sum="${c.k}"><span class="mut" data-sales-cost-wait>Cost · 0%</span></span></td>`;
  const net=(c.k==='margin'||c.k==='profit')&&kind==='sum'&&typeof costListNet==='function'?costListNet(rows):null;
  const netTip=(td,v)=>net?td.replace('<td class="sl-calc',`<td data-sum-net="${c.k}" title="${esc('After overheads: '+v+' · overheads '+salesListShortDay(net.from)+' – '+salesListShortDay(net.to)+': '+costMoneyText(net.over))}" class="sl-calc`):td;
  if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
@@ -53783,9 +53795,26 @@ function salesListOpenSelected(){
  if(r.n)ncrView(r.n.id);else if(r.a)archiveOpen(r.o.id);else motionSheet(()=>salesOrderEdit(id));
 }
 function salesListSelectedOrders(){return [...salesListSel].filter(id=>{const o=(DB.salesOrder||[]).find(x=>x.id===id);return !!o&&!salesIsQuote(o);});}
+/* Колонки Cost / Margin (аудит Codex 08.12.2026, C13): себестоимость заказов списка считается заранее кусками ≤ 50 мс с
+   процентом (costWarm) — на годе без архива это 26 с одной задачей на слабом ПК. Пока заказ не посчитан, его ячейка и
+   итоги — «…»; маленький список — сразу. */
+let salesCostHold=false,salesCostPending=0;
+let SALES_COST_SYNC=100;
+function salesCostColsOn(){return salesListScope()==='sales'&&typeof costCan==='function'&&costCan()&&salesListColumns().some(c=>c.cost);}
 function salesListView(){
+ try{return salesListViewIn();}finally{salesCostHold=false;}
+}
+function salesListViewIn(){
  const box=document.querySelector('#app .sl-wide');salesListScrollKeep=box?{x:box.scrollLeft,y:box.scrollTop}:null;salesListStepNow=salesListStep();
- const p=salesListLoadPrefs(),{all,infos,pool}=salesListBase(),own=salesListScope()==='sales',source=own?pool:infos,filtered=salesListRows(source),quick=own?p.quick||'all':'all',anyDate=quick==='all'&&!own?filtered:salesListRows(source,['created']),shown=quick==='all'?filtered:anyDate.filter(r=>salesQuickTest(quick,r)),rows=own&&salesStatusFilter?shown.filter(r=>salesListStatusKey(r)===salesStatusFilter):shown,cols=salesListColumns();
+ const costOn=salesCostColsOn();salesCostHold=costOn;salesCostPending=0;
+ const pick=()=>{const p=salesListLoadPrefs(),{all,infos,pool}=salesListBase(),own=salesListScope()==='sales',source=own?pool:infos,filtered=salesListRows(source),quick=own?p.quick||'all':'all',anyDate=quick==='all'&&!own?filtered:salesListRows(source,['created']),shown=quick==='all'?filtered:anyDate.filter(r=>salesQuickTest(quick,r));return {p,all,infos,pool,own,source,filtered,quick,anyDate,shown,rows:own&&salesStatusFilter?shown.filter(r=>salesListStatusKey(r)===salesStatusFilter):shown};};
+ let got=pick();
+ if(costOn){
+  const pend=got.rows.filter(r=>!r.a&&!r.n&&!costReady(r.o)).map(r=>r.o);
+  if(pend.length<=SALES_COST_SYNC){salesCostHold=false;if(pend.length)got=pick();}
+  else{salesCostPending=pend.length;costWarm('sales',pend,(i,n)=>{const el=document.querySelector('[data-sales-cost-wait]');if(el)el.textContent='Cost · '+Math.floor(i/n*100)+'%';},()=>{if(tab==='sales')render();});}
+ }
+ const {p,all,infos,pool,own,source,filtered,quick,anyDate,shown,rows}=got,cols=salesListColumns();
  salesListSel=new Set([...salesListSel].filter(id=>rows.some(r=>r.o.id===id)));
  const selOrders=salesListSelectedOrders(),allHeld=selOrders.length>0&&selOrders.every(id=>(DB.salesOrder.find(o=>o.id===id)||{}).onHold);
  const holdBtn=`<button type="button" class="sl-quiet sl-hold-quiet" data-hold-button ${selOrders.length?'':'disabled'} ${onAct('click',salesListHoldSelected)}>${allHeld?'Release':'On Hold'}${selOrders.length?' ('+selOrders.length+')':''}</button>`;
@@ -66915,6 +66944,7 @@ function cutEstCompare(){
         (цена на день), Recut (unit «R…»), итоги заказа finOrderTotals
    OUT: orderCost(o) → {cost, revenue, margin, pct, target, glass, recut,
         film, materials, est, lines: Map lineId → то же по строке, miss};
+        costReady(o), costWarm(owner, list, step, done) — расчёт заранее кусками;
         costCan(); DB.costSetup (накладные в месяц и цель), costTarget,
         costPeriodOverheads(from, to), costListNet(rows) — итог Sales после
         накладных, costSetupHTML (Data → Setup);
@@ -67141,14 +67171,32 @@ function costUsed(code){
 /* ------------------------------ Заказ ------------------------------ */
 /* Посчитанное по записи базы живёт до любой записи (erp/read-scope);
    открытый черновик считается заново — его правят без записи. */
+function costKeep(){return readMemo('costOrder',[DB.salesOrder,DB.cutPlan,DB.glassBatch,DB.glassSheet,DB.masterDataEvent,DB.recut,DB.costSetup],()=>new WeakMap());}
+/* Себестоимость заказа уже посчитана (память costOrder живёт до записи) — для расчёта заранее кусками (C13). */
+function costReady(o){return !!o&&(readOn()?costKeep().has(o):readScope(()=>costKeep().has(o)));}
+/* Посчитать заранее, кусками ≤ 50 мс: list — заказы; step(done, total) после каждого куска; конец — done(). Новый вызов
+   с тем же owner останавливает прежний. Браузер не замирает: «пусть не быстро, но не замораживает» (владелец). */
+const costWarmJobs=new Map();
+function costWarm(owner,list,step,done){
+ const job={i:0};costWarmJobs.set(owner,job);
+ const run=()=>{
+  if(costWarmJobs.get(owner)!==job)return;
+  const t=performance.now();readScope(()=>{while(job.i<list.length&&performance.now()-t<40)orderCost(list[job.i++]);});
+  if(job.i<list.length){if(step)step(job.i,list.length);setTimeout(run,0);return;}
+  costWarmJobs.delete(owner);if(done)done();
+ };
+ setTimeout(run,0);
+}
 function orderCost(o){
  if(!o)return null;
- const keep=readOn()&&o!==(typeof soDraft==='undefined'?null:soDraft)?readMemo('costOrder',[DB.salesOrder,DB.cutPlan,DB.glassBatch,DB.glassSheet,DB.masterDataEvent,DB.recut,DB.costSetup],()=>new WeakMap()):null;
+ const keep=readOn()&&o!==(typeof soDraft==='undefined'?null:soDraft)?costKeep():null;
  if(keep&&keep.has(o))return keep.get(o);
  const r=orderCostLive(o);if(keep)keep.set(o,r);return r;
 }
 /* Нормы обвязки в Data правили — рецепт строки (consPerUnitSaved) берётся
-   заново: раз на отрисовку, а не на каждый заказ (аудит Codex, C6). */
+   заново (аудит Codex, C6). Нормы меняет только запись, а она сбрасывает
+   память (READ_KEEP 'costConsFresh'): сверка — раз до следующей записи, а не
+   на каждый кусок расчёта заранее (costWarm). */
 function costConsFresh(){
  if(typeof consPerFresh!=='function')return;
  if(!readOn()){consPerFresh();return;}
@@ -75104,7 +75152,8 @@ function repCustomerFacts(){
    IN : DB.salesOrder, salesListValue (колонки Sales Cost и Margin $ —
         erp/sales/order-cost), archiveIndex (строка Sales на день ухода),
         накладные в месяц costPeriodOverheads
-   OUT: repMarginFacts({range}) — строка на заказ и строка накладных на день
+   OUT: repMarginFacts({range}) — строка на заказ и строка накладных на день;
+        repMarginWarm(range) — заказы периода, которые считать заранее
    Правило: файл ничего не рисует.
 
    Владелец, 08.12.2026: накладные на заказы не делятся — «система сама
@@ -75143,9 +75192,12 @@ function repMarginOrderRows(range){
  (DB.salesOrder||[]).forEach(o=>{
   if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled'||viewing(o))return;seen.add(o.id);
   const day=salesListIsoDay(o.createdAt);if(!inside(day))return;
-  const info=salesListInfo(o),c=info.c||{};
-  rows.push(Object.assign({id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orders:1,over:0},
-   money(salesListValue(info,'cost'),salesListValue(info,'profit'))));
+  const info=salesListInfo(o),c=info.c||{},row={id:o.id,kind:'Order',created:day,order:o.businessNumber||'',customerId:o.customerId||'',rep:c.salesRep||'',orders:1,over:0};
+  /* Деньги строки — ленивые (repLazy): список значений Customer / Sales rep / Row читает только своё поле и себестоимость
+     не считает (аудит Codex 08.12.2026, C14: 30 с на ×4 ради списка клиентов). */
+  let m=null;const once=()=>m||(m=money(salesListValue(info,'cost'),salesListValue(info,'profit')));
+  ['sales','cost','profit','net'].forEach(k=>repLazy(row,k,()=>once()[k]));
+  rows.push(row);
  });
  if(typeof archiveIndex!=='undefined'){
   const cust=readMemo('repMarginCust',[DB.customer],()=>new Map((DB.customer||[]).map(x=>[x.id,x])));
@@ -75155,6 +75207,12 @@ function repMarginOrderRows(range){
   });
  }
  return rows;
+}
+/* Заказы периода без посчитанной себестоимости (costReady): отчёт считает их заранее кусками ≤ 50 мс с процентом, а запрос
+   берёт готовое (аудит Codex 08.12.2026, C13: без архива This year — одна задача 26 с на ×4). */
+function repMarginWarm(range){
+ const a=range&&range[0]||'',b=range&&range[1]||'',inside=d=>!!d&&(!a||d>=a)&&(!b||d<=b)||!a&&!b;
+ return (DB.salesOrder||[]).filter(o=>o&&!salesIsQuote(o)&&!salesIsDraft(o)&&o.status!=='cancelled'&&!(typeof archiveViewing==='function'&&archiveViewing(o))&&!costReady(o)&&inside(salesListIsoDay(o.createdAt)));
 }
 function repMarginFacts(h){
  const range=h&&h.range,orders=repMarginOrderRows(range),today=finToday();
@@ -75490,6 +75548,8 @@ REP_SRC.stock={label:'Stock now',group:'Inventory',access:'inventory',now:true,h
    (владелец, 07.12.2026: «не все должны иметь доступ»). Числа заказа — как
    колонки Sales Cost и Margin $; накладные — строкой на день. */
 REP_SRC.margin={label:'Sales margin',group:'Sales',access:'cost',hint:'Sales, cost, margin, overheads',rows:h=>repMarginFacts(h),date:['created'],
+ /* warm(range) — заказы периода, чья себестоимость ещё не посчитана: views/reports считает их кусками заранее. */
+ warm:range=>repMarginWarm(range),
  fields:()=>[REP_F.date('created','Created'),REP_F.dim('kind','Row'),REP_F.text('order','Order',r=>r.order||'—'),REP_F.dim('customer','Customer',r=>r.customerId?repCustomer(r.customerId):'—'),
   REP_F.dim('rep','Sales rep',r=>r.rep||'—'),REP_F.num('sales','Sales before HST',{money:true}),REP_F.num('cost','Cost',{money:true}),REP_F.num('profit','Margin $',{money:true}),
   REP_F.num('over','Overheads',{money:true}),REP_F.num('net','After overheads',{money:true}),REP_F.num('orders','Orders')],
@@ -75930,16 +75990,21 @@ function repQuery(q,ctx){
  if(q.compare&&range&&range[0]&&range[1]){
   const cr=repCompareRange(range,q.compare);
   if(cr){
-   const crows=repSelect(S,df,cr,q.filters,ctx),c={range:cr,kind:q.compare,total:vals(crows),rowTotals:new Map()};
+   /* Прошлый период — с тем же фильтром по показателю (having), что и нынешний: иначе сравнивались разные выборки
+      (аудит Codex 08.12.2026, C12). Итог сравнения — по прошедшим группам. */
+   let crows=repSelect(S,df,cr,q.filters,ctx);
+   if(having.length&&!dims[0]&&!pass(crows))crows=[];
+   const c={range:cr,kind:q.compare,total:null,rowTotals:new Map()};
    if(dims[0]){
     const g=repGroupBy(S,crows,dims[0],rowKey);
+    if(having.length){[...g.keys()].forEach(k=>{if(!pass(g.get(k)))g.delete(k);});crows=[...g.values()].flat();}
     /* Даты сравниваются по месту: первый месяц с первым месяцем. */
     if(repIsTime(S,dims[0])){const ck=repDateKeys(repDimParse(dims[0]).g||'day',cr,[...g.keys()]);out.keys.forEach((k,i)=>c.rowTotals.set(k,vals(g.get(ck[i])||[])));}
     /* Other прошлого периода — всё, что не в показанном Top N, и то, чего
        сейчас нет (аудит 25.10.2026, R-4): сумма строк — итог периода. */
     else{const shown=new Set(out.keys);out.keys.forEach(k=>c.rowTotals.set(k,vals(k==='__other'?[...g.keys()].filter(x=>!shown.has(x)).flatMap(x=>g.get(x)):g.get(k)||[])));}
    }
-   out.compare=c;
+   c.total=vals(crows);out.compare=c;
   }
  }
  return out;
@@ -76377,24 +76442,40 @@ function chartBarGrid(rows,cols){
    SVG: каждый столбик виден, при наведении — дата и число, восемь подписей. */
 const CH_DENSE=120;
 function chartColumnsDense(points,opts){
- const n=points.length,max=Math.max(0,...points.map(p=>+p.value||0)),fmt=opts.fmt||(v=>chNum(v));
- const bars=points.map((p,i)=>{const v=+p.value||0;if(!v||!max)return '';const title=`<title>${esc(p.title||p.label+': '+fmt(v))}</title>`;
-  if(!p.parts){const h=v/max*100;return `<rect x="${i}" y="${(100-h).toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}
-  let y=100;return p.parts.filter(x=>x.value>0).map(x=>{const h=x.value/max*100;y-=h;return `<rect class="${x.cls}" x="${i}" y="${y.toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}).join('');}).join('');
+ /* Ниже нуля (убыток месяца) — столбик вниз от оси нуля, внизу — самое малое число (аудит Codex 08.12.2026, C15). */
+ const n=points.length,max=Math.max(0,...points.map(p=>+p.value||0)),min=Math.min(0,...points.map(p=>+p.value||0)),span=max-min,fmt=opts.fmt||(v=>chNum(v)),zero=span?max/span*100:100;
+ const bars=points.map((p,i)=>{const v=+p.value||0;if(!v||!span)return '';const title=`<title>${esc(p.title||p.label+': '+fmt(v))}</title>`;
+  if(v<0){const h=-v/span*100;return `<rect class="ch-neg" x="${i}" y="${zero.toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}
+  if(!p.parts){const h=v/span*100;return `<rect x="${i}" y="${(zero-h).toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}
+  let y=zero;return p.parts.filter(x=>x.value>0).map(x=>{const h=x.value/span*100;y-=h;return `<rect class="${x.cls}" x="${i}" y="${y.toFixed(2)}" width="1" height="${h.toFixed(2)}">${title}</rect>`;}).join('');}).join('');
  const every=Math.max(1,Math.ceil(n/8)),ticks=points.map((p,i)=>i%every===0?`<em style="left:${((i+0.5)/n*100).toFixed(2)}%">${esc(p.label)}</em>`:'').join('');
- return `<div class="ch-dense" role="img" aria-label="${esc(opts.label||'')}"><b>${esc(fmt(max))}</b><svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" shape-rendering="crispEdges">${bars}</svg><div class="ch-dense-x">${ticks}</div></div>`;
+ const axis=min<0?`<rect class="ch-zero" x="0" y="${(zero-.4).toFixed(2)}" width="${n}" height=".8"/>`:'';
+ return `<div class="ch-dense${min<0?' ch-has-neg':''}" role="img" aria-label="${esc(opts.label||'')}"><b>${esc(fmt(max))}</b><svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" shape-rendering="crispEdges">${bars}${axis}</svg>${min<0?`<b class="ch-dense-min">${esc(fmt(min))}</b>`:''}<div class="ch-dense-x">${ticks}</div></div>`;
 }
+/* points: [{label, value, …}]. Значения ниже нуля (убыток месяца) — столбик вниз от оси нуля, со знаком и подписью;
+   у самого малого подпись всегда, как у самого большого (аудит Codex 08.12.2026, C15: раньше — полоска 3 % вверх без
+   подписи). Нет данных (value null) — прочерк. Все ≥ 0 — как было. */
 function chartColumns(points,opts){
  opts=opts||{};if(points.length>CH_DENSE)return chartColumnsDense(points,opts);
- const max=Math.max(0,...points.map(p=>+p.value||0)),top=points.reduce((b,p,i)=>(+p.value||0)>(+points[b].value||0)?i:b,0);
+ const max=Math.max(0,...points.map(p=>+p.value||0)),min=Math.min(0,...points.map(p=>+p.value||0)),top=points.reduce((b,p,i)=>(+p.value||0)>(+points[b].value||0)?i:b,0),low=points.reduce((b,p,i)=>(+p.value||0)<(+points[b].value||0)?i:b,0);
+ const lab=v=>`<b>${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`,none=p=>p.value==null?'<b class="ch-none">—</b>':'';
  const cols=points.map((p,i)=>{
-  const v=+p.value||0,h=max?Math.max(v?3:0,Math.round(v/max*100)):0,show=v>0&&(opts.all||i===top||p.on);
+  const v=+p.value||0,h=max?Math.max(v>0?3:0,Math.round(Math.max(0,v)/max*100)):0,show=v>0&&(opts.all||i===top||p.on);
   const bar=p.parts?`<span class="ch-stack" style="height:${h}%">${p.parts.filter(x=>x.value>0).map(x=>`<i class="${x.cls}" style="flex:${x.value} 1 0"></i>`).join('')}</span>`:`<i style="height:${h}%"></i>`;
   /* Combo: второй показатель — узкий столбик внутри, по своей шкале. */
   const inner=p.inner!=null&&p.inner>0?`<s class="ch-inner" style="height:${Math.max(2,Math.round(p.inner))}%"></s>`:'';
-  return `<span class="ch-col${p.on?' on':''}" title="${esc(p.title||p.label+': '+chNum(v))}"${p.attrs||''}><span class="ch-col-bar">${show?`<b>${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`:''}${bar}${inner}</span><em>${p.tick===false?'':esc(p.label)}</em></span>`;
+  const title=` title="${esc(p.title||p.label+': '+chNum(v))}"${p.attrs||''}`,tick=`<em>${p.tick===false?'':esc(p.label)}</em>`;
+  if(min<0){
+   /* Шкала одна и вверх, и вниз; ось нуля — на up % от верха; под самым малым — место под его подпись (14 %). */
+   const k=86/(max-min),up=max*k,hp=v>0?Math.max(1.5,v*k):0,hn=v<0?Math.max(1.5,-v*k):0,showNeg=v<0&&(opts.all||i===low||p.on);
+   return `<span class="ch-col ch-split${p.on?' on':''}"${title}><span class="ch-col-bar"><span class="ch-axis" style="top:${up.toFixed(2)}%"></span>`+
+    (v>0?`<i class="ch-pos" style="bottom:${(100-up).toFixed(2)}%;height:${hp.toFixed(2)}%"></i>`+(show?`<b style="bottom:calc(${(100-up+hp).toFixed(2)}% + 2px)">${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`:''):'')+
+    (v<0?`<i class="ch-neg" style="top:${up.toFixed(2)}%;height:${hn.toFixed(2)}%"></i>`+(showNeg?`<b class="ch-nb" style="top:calc(${(up+hn).toFixed(2)}% + 2px)">${esc(opts.fmt?opts.fmt(v):chNum(v))}</b>`:''):'')+
+    (p.value==null?`<b class="ch-none" style="bottom:calc(${(100-up).toFixed(2)}% + 2px)">—</b>`:'')+`</span>${tick}</span>`;
+  }
+  return `<span class="ch-col${p.on?' on':''}"${title}><span class="ch-col-bar">${show?lab(v):none(p)}${bar}${inner}</span>${tick}</span>`;
  }).join('');
- return `<div class="ch-cols${opts.all?' ch-all':''}" role="img" aria-label="${esc(opts.label||'')}">${cols}</div>`;
+ return `<div class="ch-cols${opts.all?' ch-all':''}${min<0?' ch-has-neg':''}" role="img" aria-label="${esc(opts.label||'')}">${cols}</div>`;
 }
 /* Легенда разбивки: цветной квадрат и подпись цветом текста. */
 function chartLegend(items){
@@ -76802,7 +76883,9 @@ function repResultOf(q,ctx){
  repResults.set(key,res);return res;
 }
 function repHeavy(){return (DB.stationScan||[]).length+(DB.salesOrder||[]).length*40>60000;}
-function repSlow(q){const c=repCost.get(q.source);return c==null?repHeavy():c>REP_SYNC_MS;}
+/* Источник со строками «заранее» (warm): много непосчитанных — в фоне, даже если прошлый запрос был быстрым (C13). */
+function repSlow(q){const S=REP_SRC[q.source];if(S&&S.warm&&readScope(()=>S.warm(repRange(q.date||{}))).length>REP_WARM_SYNC)return true;const c=repCost.get(q.source);return c==null?repHeavy():c>REP_SYNC_MS;}
+const REP_WARM_SYNC=50;
 function repPageQueries(r,p){return p.widgets.filter(w=>repSourceAllowed(w.q.source)).map(w=>repWidgetQuery(r,w));}
 /* Страница: 'ready' — всё посчитано; 'stale' — показываются прежние графики,
    новые считаются; 'wait' — процент вместо графиков. Быстрые — сразу. */
@@ -76822,6 +76905,14 @@ function repBuildStart(key,r,p){
   if(repBuild!==b)return;
   const ctx=repCtx(),qs=repPageQueries(r,p),next=qs.find(q=>!repResults.has(repResultKey(q,ctx)));
   if(!next){repBuild=null;render();return;}
+  /* Источник с дорогими строками (маржа: себестоимость заказов периода) сначала считает их кусками ≤ 50 мс с процентом,
+     запрос потом берёт готовое — одной долгой задачи нет (аудит Codex 08.12.2026, C13). */
+  const S=REP_SRC[next.source],range=S&&S.warm?repRange(next.date||{}):null,list=S&&S.warm?readScope(()=>S.warm(range)):[];
+  if(list.length){
+   const show=pct=>{b.pct=pct;const el=document.querySelector('[data-rep-archive-wait]'),up=document.querySelector('[data-rep-updating]');if(el)el.textContent=repBuildText(b);if(up)up.textContent=repBuildText(b,true);};
+   costWarm('reports',list,(i,n)=>{if(repBuild===b)show(Math.floor(i/n*99));},()=>{if(repBuild===b)setTimeout(step,0);});
+   return;
+  }
   readScope(()=>repResultOf(next,ctx));
   b.pct=Math.floor(qs.filter(q=>repResults.has(repResultKey(q,ctx))).length/qs.length*100);
   const el=document.querySelector('[data-rep-archive-wait]'),up=document.querySelector('[data-rep-updating]');if(el)el.textContent=repBuildText(b);if(up)up.textContent=repBuildText(b,true);
