@@ -66,5 +66,20 @@ module.exports=async function({page,eq}){
   one('36','48',2,2);const inside=colX().every(x=>x>glassLeft());
   return {tight,inside,inch:texts,band:!!b0&&b1!==b0,dashed,mm};
  }),{tight:true,inside:true,inch:false,band:true,dashed:0,mm:'180.98'});
+ eq('аудит подписей: меню вертикальной подписи кромки и панель размера отверстия — не на числе; кнопки меню — поверх листа; число раскладки не на размере фурнитуры',await p.evaluate(()=>{
+  tab='configurators';openShapeNew('custom');sDraft.polygon=[[0,0],[0,85.1875],[32.4375,85.1875],[32.4375,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
+  const mk=o=>shapeNormalizeManufacturingItem(Object.assign({id:shapeNewEntityId('mi-'),note:''},o));
+  sDraft.manufacturingItems=[mk({type:'hinge',edge:'left',distance:'10'}),mk({type:'hinge',edge:'left',distance:'70'}),mk({type:'clamp',edge:'bottom',distance:'12'}),mk({type:'hole',x:'26',y:'40',diameter:'1/2'})];
+  sDraft.features=[{id:'cut1',type:'cutout',x:'20',y:'45',width:'6',height:'9'}];sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_white',verticalBars:1,horizontalBars:2});
+  sDraft=normalizeShapeDef(sDraft);sView='production';render();
+  const hit=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top,R=e=>e.getBoundingClientRect();
+  const on=sel=>{const m=document.querySelector('#shapeLivePreview .shape-dim-menu');return m?[...m.querySelectorAll('.shape-dim-btn')].every(g=>{const r=R(g),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e&&e.closest('.shape-dim-btn')===g;}):false;};
+  shapeLayoutSelect('edge:E:PV1');const edge=document.querySelector('#shapeLivePreview [data-layout-key="edge:E:PV1"]'),edgeOk=!hit(R(edge),R(document.querySelector('#shapeLivePreview .shape-layout-menu'))),edgeTop=on();
+  sLayoutEdit=null;const hole=shapeManufacturingItems().find(x=>x.type==='hole');shapeSelectDim(hole.id,'h');
+  const ht=document.querySelector('#shapeLivePreview g.shape-mi-prod-dims.active text'),holeOk=!!ht&&!hit(R(ht),R(document.querySelector('#shapeLivePreview .shape-dim-menu'))),holeTop=on();
+  sDimEdit=null;render();
+  const mb=[...document.querySelectorAll('#shapeLivePreview [data-mb-dim] .shape-mb-num text')].map(R),hw=[...document.querySelectorAll('#shapeLivePreview g.shape-mi-prod-dims:not([data-mb-dim]) text')].map(R);
+  return {edgeOk,edgeTop,holeOk,holeTop,mbOnHardware:mb.some(a=>hw.some(b=>hit(a,b)))};
+ }),{edgeOk:true,edgeTop:true,holeOk:true,holeTop:true,mbOnHardware:false});
  await p.evaluate(()=>{cancelShapeEdit();});
 };

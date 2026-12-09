@@ -144,7 +144,10 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
   var head=label.slice(0,label.indexOf('>'));
   if(o.inline&&/^<text\b/.test(label)&&!/\b(?:transform|class)=/.test(head)&&label.indexOf('<text',1)<0)out+=label.replace(/^<text\b/,'<text '+attrs);
   else out+='<g '+attrs+'>'+label+'</g>';
-  if(sel)out+=shapeLayoutMenuSvg(key,ax+dx,ay+dy+(o.menuGap||30)*sc,o.vw||opts.vw,o);
+  /* Вертикальная подпись (обработка левой и правой кромки, повёрнутая ↻) — меню под её нижним концом, а не на ней
+     (аудит подписей 08.12.2026: меню ложилось на подпись). */
+  var vert=/rotate\(-?90[ )]/.test(label)!==!!(turn%180),gap=o.menuGap||(vert?Math.max(30,SHAPE_LAYOUT_TEXT[key].length*5+22):30);
+  if(sel)out+=shapeLayoutMenuSvg(key,ax+dx,ay+dy+gap*sc,o.vw||opts.vw,o);
   return out;
 }
 /* ---------- раскладка подписей без наложений ----------
