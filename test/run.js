@@ -4052,7 +4052,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       setShapeMuntinEnabled(true);
       setShapeMuntinSetup('verticalBars',2);setShapeMuntinSetup('horizontalBars',2);
       /* Высота линии на листе — с её сдвигами (размер раскладки — подпись чертежа: test/muntin-labels.js). */
-      const lineY=()=>{const l=document.querySelector('#shapeLivePreview .shape-mi-prod-dims.clear line'),svg=l.ownerSVGElement,q=svg.createSVGPoint();q.y=+l.getAttribute('y1');return Math.round(q.matrixTransform(svg.getCTM().inverse().multiply(l.getCTM())).y);};
+      const lineY=()=>{const l=document.querySelector('#shapeLivePreview .shape-mi-prod-dims.clear line[marker-end]'),svg=l.ownerSVGElement,q=svg.createSVGPoint();q.y=+l.getAttribute('y1');return Math.round(q.matrixTransform(svg.getCTM().inverse().multiply(l.getCTM())).y);};
       const at0=lineY();
       shapeLayoutSet('mb:cv1|line',0,-28);render();
       const out={shift:at0-lineY(),stored:JSON.parse(JSON.stringify(sDraft.drawingLayout||{}))};
