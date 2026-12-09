@@ -14,15 +14,21 @@ module.exports=async function({page,eq}){
    vieRect:'{"type":"notch","corners":"radius","depth":1.8125,"length":3,"r":0.25}',fixed:'{"type":"holes","count":2,"hole":0.625,"toCentre":1.4375,"centres":2.0625}',ph20:'patch',maker:'CRL',link:true,oldNameOnly:true});
  await p.evaluate(()=>{tab='configurators';openShapeNew('rectangle');sDraft.w='50';sDraft.h='60';sDraft.manufacturingItems=[];sDraft=normalizeShapeDef(sDraft);sView='production';render();});
  await press(...(await at('text=Fabrication')));
- eq('мышью: + Hinge — библиотека (поиск, производитель, ✎ New, × одной высоты); gen037 — одна плитка; клик по ней и по левой кромке — метка GEN037 с вырезом, вырез на чертеже',await (async()=>{
+ eq('мышью: + Hinge — библиотека (поиск, производитель, ✎ New, ⧉ Copy, × одной высоты); gen037 — одна плитка; выбрал — ⧉ Copy копирует её; клик по кромке — метка GEN037 с вырезом на чертеже',await (async()=>{
   await press(...(await at('.shape-mi-toolbar button:has-text("+ Hinge")')));
   const heights=await p.evaluate(()=>[...new Set([...document.querySelectorAll('.shape-hw-head > *')].map(e=>Math.round(e.getBoundingClientRect().height)))]);
+  /* ⧉ Copy в шапке — только для выбранной модели: без выбора выключена, у плиток своей кнопки нет. */
+  const copyOff=await p.evaluate(()=>[document.querySelector('.shape-hw-head .shape-hw-copy').disabled,document.querySelectorAll('.shape-hw-tile .shape-hw-copy').length]);
   await p.locator('.shape-hw-head input').fill('gen037');await p.waitForTimeout(150);const found=await p.locator('.shape-hw-tile').count();
   await press(...(await at('.shape-hw-tile[data-hw-model="hw-hinge-gen037"]')));
+  const copyOn=await p.evaluate(()=>[!document.querySelector('.shape-hw-head .shape-hw-copy').disabled,!!document.querySelector('.shape-hw-tile.sel[data-hw-model="hw-hinge-gen037"]')]);
+  await press(...(await at('.shape-hw-head .shape-hw-copy')));const copyWin=await p.evaluate(()=>!!sHwModal&&sHwModal.mode==='copy'&&sHwModal.id==='hw-hinge-gen037');
+  /* Окно появляется с анимацией — нажимаем, когда встало, как человек. */
+  await p.waitForTimeout(300);await press(...(await at('.shape-hw-modal-foot button:has-text("Cancel")')));
   const pt=await p.evaluate(()=>{const T=shapeDrawnPreviewTransform(shapeDraftResult()),s=document.querySelector('#shapeLivePreview svg'),q=shapeAt(T,[T.b.minX,T.b.maxY-14]),pp=s.createSVGPoint();pp.x=q[0];pp.y=q[1];const w=pp.matrixTransform(s.getScreenCTM());return [w.x,w.y];});
   await press(pt[0],pt[1]);
-  return p.evaluate(([heights,found])=>{const it=sDraft.manufacturingItems[0];return {heights,found,item:it&&[it.edge,it.modelId,it.model,it.cut&&it.cut.type],onDrawing:document.querySelectorAll('#shapeLivePreview .shape-hw-cut').length};},[heights,found]);
- })(),{heights:[34],found:1,item:['left','hw-hinge-gen037','GEN037','notch'],onDrawing:1});
+  return p.evaluate(([heights,found,copyOff,copyOn,copyWin])=>{const it=sDraft.manufacturingItems[0];return {heights,found,item:it&&[it.edge,it.modelId,it.model,it.cut&&it.cut.type],onDrawing:document.querySelectorAll('#shapeLivePreview .shape-hw-cut').length,libClosed:!document.querySelector('.shape-hw-lib'),copy:[copyOff,copyOn,copyWin]};},[heights,found,copyOff,copyOn,copyWin]);
+ })(),{heights:[34],found:1,item:['left','hw-hinge-gen037','GEN037','notch'],onDrawing:1,libClosed:true,copy:[[true,0],[true,true],true]});
  eq('Template: правка глубины — только этот заказ (жёлтое, в библиотеке 1 3/4), поле под курсором подсвечено на картинке; ↺ возвращает; рез не меняется',await (async()=>{
   await p.evaluate(()=>{sManufacturingSelected=sDraft.manufacturingItems[0].id;render();});await p.waitForTimeout(200);
   const cut0=await p.evaluate(()=>JSON.stringify(shapeDraftResult().points));

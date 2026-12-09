@@ -360,7 +360,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 
 - **+ Hinge**, **+ Clamp**, **+ Patch** open the library of that kind: **Find**, the maker, ✎ **New**, × — all one
   height; models by series, each with its cutout picture (simplified — length and depth); “—” is a model with no numbers
-  (a mark, as before). Click a model, then the edge — the mark gets the cutout. ⧉ in the corner copies the model.
+  (a mark, as before). Clicking a model selects it; then click the edge — the mark gets the cutout. **⧉ Copy** in the
+  header copies the selected model (grey with nothing selected); in the mark's card **⧉ Copy** next to Model copies the
+  model chosen there.
 - The cutout is drawn on the Production Drawing and on the print; **the Cutting Shape and the machine file do not
   change**. A corner cutout (Corner notch, the PH20 patch) sits in the nearer corner of its edge.
 - The mark's card has a **Template**: the picture with dimensions, as on the maker's sheet, and the numbers. Hinge
