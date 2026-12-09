@@ -353,13 +353,16 @@ function shapeBorderZoneRect(c){
   return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
 }
 /* Чертёж: то, что получает клиент. Отверстия и вырезы делаются после кромки,
-   но на чертеже они обязаны быть. */
-function shapeFinishedDxf(result){
+   но на чертеже они обязаны быть. hw — «With cutouts» (владелец, 09.12.2026): контур стекла уже без вырезов фурнитуры
+   (outer — петли в координатах формы) и её отверстия внутри стекла (holes: {c, r}); ноль тот же, что без вырезов, —
+   два файла накладываются. Cutting Shape от этого не меняется. */
+function shapeFinishedDxf(result,hw){
   var c=result&&result.cutting;
   var P=(c&&c.finishedPoints)||(result&&result.points);
   if(!P||!P.length)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
-  o+=shapeDxfPolyline(shapeDxfShift(P,d),'FINISHED_OUTER');
+  ((hw&&hw.outer&&hw.outer.length)?hw.outer:[P]).forEach(function(L){o+=shapeDxfPolyline(shapeDxfShift(L,d),'FINISHED_OUTER');});
+  (hw&&hw.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.c[0]-d[0],h.c[1]-d[1]],h.r,'HOLES');});
   (fg.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.center[0]-d[0],h.center[1]-d[1]],h.diameter/2,'HOLES');});
   (fg.cutouts||[]).forEach(function(x){o+=shapeDxfPolyline(shapeDxfShift(x.points,d),'CUTOUTS');});
   return o+shapeDxfClose();

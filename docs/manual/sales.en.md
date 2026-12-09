@@ -323,6 +323,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   is kept with the shape and prints the same. A dimension line does not turn — it measures its own direction; move it as before.
 - Holes, hinges, clamps, cutouts, frit and the stamp sit on the drawn edge; their numbers are true. Cutting, area,
   price and machine files do not depend on the picture.
+- Drag a hole's **Ø** label with the mouse — one thin leader goes straight from the hole edge to the label; while the
+  label is in its own place, a short tail from the hole stays, as before.
 - **Muntin sizes** (clear sizes, gap, the ladder) move like the other drawing dimensions (owner, 9 Dec 2026): **by the
   line** — the whole size moves across itself, leaders go back to its old place; **by the number** — along its line or
   straight away from it, one axis at a time, with a leader; never diagonally. The line and the number stay on the sheet.
@@ -358,18 +360,34 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 
 ## Hardware cutout library (9 Dec 2026)
 
-- **+ Hinge**, **+ Clamp**, **+ Patch** open the library of that kind: **Find**, the maker, ✎ **New**, × — all one
-  height; models by series, each with its cutout picture (simplified — length and depth); “—” is a model with no numbers
-  (a mark, as before). Click a model, then the edge — the mark gets the cutout. ⧉ in the corner copies the model.
+- **+ Hinge**, **+ Clamp**, **+ Patch** open the library of that kind: **Find**, the maker, **+ New**, **✎ Edit**,
+  **⧉ Copy**, × — all one height; models by series, each with its cutout picture (simplified — length and depth); “—” is
+  a model with no numbers (a mark, as before). Click a model to select it, then click the edge — the mark gets the cutout.
+- **✎ Edit** and **⧉ Copy** work on the selected model and are grey with nothing selected. Edit is the same window as
+  New: fix the model right here, without Master Data (say, SCU4 with no drawing — pick the type and enter the numbers);
+  Save changes the model for new marks, marks already on glass keep their own copy — orders do not change. Copy makes a
+  new model with the same numbers.
 - The cutout is drawn on the Production Drawing and on the print; **the Cutting Shape and the machine file do not
   change**. A corner cutout (Corner notch, the PH20 patch) sits in the nearer corner of its edge.
 - The mark's card has a **Template**: the picture with dimensions, as on the maker's sheet, and the numbers. Hinge
   numbers are Depth, Length, Hole Ø, Edge to hole centre, Hole centres; notch corners are Square / Radius / Holes. The
   field with the cursor is highlighted on the picture. A change is **for this order only**: the field turns yellow and
   shows the library number on hover; **↺** brings it back; **⧉ Save as new** saves the cutout as a new model; **Open ↗**
-  opens the maker's page.
-- A new model (✎ New, ⧉): name, Maker (your own list), Link, cutout type and numbers. A name this kind already has
-  cannot be saved — the field turns red and Add is off.
+  opens the maker's page; **Print template** prints a template sheet when one is needed (nothing prints by itself): the
+  top has type · model, order, line, edge and the distance to the centre, a small QR on the right (the maker's page), the
+  rest of the sheet is the cutout with every dimension.
+- A new model (+ New, ⧉ Copy): name, Maker (your own list), Link, cutout type and numbers. A name this kind already
+  has cannot be saved — the field turns red and Add is off.
+- **Your own cutout** — type **Own drawing (2D)** → **✎ Draw in 2D**: the same 2D sketch as for a shape. Draw the cutout
+  outline: the left side of the drawing lies on the glass edge, the bottom is where “along the edge” starts; Save brings
+  you back to the model window with the picture. A hole — Hole Ø, Hole along (from the bottom of the outline), Hole in
+  (from the edge); an empty Hole Ø means no hole. The drawing is kept with the model: ✎ Draw in 2D opens it again. Phones
+  have no such button.
+- **Finished DXF**, when the glass has a hardware cutout, asks: **No cutouts** — as before, like the Cutting Shape
+  (chosen at once); **With cutouts** — the glass outline already has the hinge, clamp and patch cutouts, their holes inside
+  the glass are circles on the HOLES layer, the origin is the same (the files overlay), the name is
+  `…_finished_cutouts.dxf`. A mark on an inner cutout side is not cut into the outline. The Cutting Shape and the machine
+  file do not change.
 
 ## Hinges and clamps on a cutout edge
 

@@ -8,14 +8,17 @@
         упрощённый вид (плитка библиотеки)
    OUT: shapeHwCutNormalize (вырез или null), shapeHwCutFields (поля вида по порядку),
         shapeHwCutShapes (фигуры «убрать стекло»), shapeHwCutSvgOnGlass (контур на
-        чертеже по своей точке кромки), shapeHwCutPictureSvg (картинка с размерами)
+        чертеже по своей точке кромки), shapeHwCutPictureSvg (картинка с размерами),
+        shapeHwCutOwnFromSketch (свой вырез из контура 2D sketch), shapeHwCutShapesAt
+        (фигуры в координатах формы), shapeHwGlassMinus (контур стекла без вырезов — для DXF)
    Решения владельца: числа — как на листе CRL (глубина, длина, Ø отверстий, от кромки
    до центров, между центрами), непонятных смещений нет; в плитке — упрощённо; поле,
    где курсор, подсвечено на картинке; угол выреза — Square / Radius / Holes (у
-   углового — Relief hole); патч PH20 — верхний угол.
+   углового — Relief hole); патч PH20 — верхний угол. Свой вырез (Own drawing) — контур из 2D sketch: левая
+   сторона чертежа ложится на кромку, к нему одно круглое отверстие по желанию (PR C, 09.12.2026).
    ===================================================================== */
-var SHAPE_HW_CUT_TYPES=['notch','corner','slot','holes','patch'];
-var SHAPE_HW_CUT_NAMES={notch:'Edge notch',corner:'Corner notch',slot:'Slot from edge',holes:'Holes from edge',patch:'Patch notch'};
+var SHAPE_HW_CUT_TYPES=['notch','corner','slot','holes','patch','own'];
+var SHAPE_HW_CUT_NAMES={notch:'Edge notch',corner:'Corner notch',slot:'Slot from edge',holes:'Holes from edge',patch:'Patch notch',own:'Own drawing (2D)'};
 /* Поля вида: [ключ, подпись]. Угол паза выбирают кнопками, он не число. */
 function shapeHwCutFields(cut){
   var t=cut&&cut.type;
@@ -24,12 +27,16 @@ function shapeHwCutFields(cut){
   if(t==='slot')return [['opening','Opening at edge'],['hole','End Ø'],['toCentre','Edge to centre']];
   if(t==='holes')return [['hole','Hole Ø'],['toCentre','Edge to hole centre']].concat(cut.count===2?[['centres','Hole centres']]:[]);
   if(t==='patch')return [['depth','Depth'],['flat','Flat'],['r1','Curve R 1'],['r2','Curve R 2'],['hole','Hole Ø'],['holeAlong','Hole along'],['holeIn','Hole in']];
+  /* Свой вырез: контур — из чертежа, числами только отверстие (пустое Hole Ø — без отверстия). */
+  if(t==='own')return [['hole','Hole Ø'],['holeAlong','Hole along'],['holeIn','Hole in']];
   return [];
 }
 function shapeHwNum(v){var n=+v;return isFinite(n)&&n>0?Math.round(n*1024)/1024:0;}
-/* Вырез из данных: вид известен и все его числа больше нуля, иначе null (модель — только имя). */
-function shapeHwCutNormalize(raw){
+/* Вырез из данных: вид известен и все его числа больше нуля, иначе null (модель — только имя). keepSketch — модель
+   справочника хранит и сам чертёж своего выреза (открыть снова); метке на стекле нужен только контур. */
+function shapeHwCutNormalize(raw,keepSketch){
   if(!raw||typeof raw!=='object'||SHAPE_HW_CUT_TYPES.indexOf(raw.type)<0)return null;
+  if(raw.type==='own')return shapeHwOwnNormalize(raw,keepSketch);
   var out={type:raw.type};
   if(raw.type==='notch')out.corners=['square','radius','holes'].indexOf(raw.corners)>=0?raw.corners:'holes';
   if(raw.type==='corner')out.corners=['square','radius','hole'].indexOf(raw.corners)>=0?raw.corners:'hole';
@@ -37,6 +44,28 @@ function shapeHwCutNormalize(raw){
   var ok=true;
   shapeHwCutFields(out).forEach(function(f){var n=shapeHwNum(raw[f[0]]);if(!n&&!(f[0]==='over'&&+raw.over===0))ok=false;out[f[0]]=n;});
   return ok?out:null;
+}
+/* Свой вырез: pts — контур [u, v] в дюймах, u — вдоль кромки от нижнего конца, v — внутрь стекла от кромки. */
+function shapeHwOwnNormalize(raw,keepSketch){
+  var pts=(Array.isArray(raw.pts)?raw.pts:[]).filter(function(q){return Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1]);}).map(function(q){return [Math.round(+q[0]*1e4)/1e4,Math.max(0,Math.round(+q[1]*1e4)/1e4)];});
+  if(pts.length<3||pts.length>1000)return null;
+  var out={type:'own',pts:pts},h=shapeHwNum(raw.hole),a=shapeHwNum(raw.holeAlong),i=shapeHwNum(raw.holeIn);
+  /* Отверстие — все три числа или ничего. */
+  out.hole=h&&a&&i?h:0;out.holeAlong=out.hole?a:0;out.holeIn=out.hole?i:0;
+  if(keepSketch&&raw.sketch&&typeof raw.sketch==='object')out.sketch=JSON.parse(JSON.stringify(raw.sketch));
+  return out;
+}
+/* Контур 2D sketch → свой вырез: левая сторона чертежа — кромка стекла, низ — начало u. points — preview чертежа
+   (от нижнего левого угла, дюймы). */
+function shapeHwCutOwnFromSketch(points,sketch,old){
+  var pts=(points||[]).map(function(p){return [p[1],p[0]];}),o=old||{};
+  return shapeHwOwnNormalize({type:'own',pts:pts,hole:o.hole,holeAlong:o.holeAlong,holeIn:o.holeIn,sketch:sketch},true);
+}
+/* Длина вдоль кромки, глубина и отрезок кромки, который вырез открывает (точки на v = 0). */
+function shapeHwOwnSpan(c){
+  var len=0,deep=0,lo=Infinity,hi=-Infinity;
+  c.pts.forEach(function(q){len=Math.max(len,q[0]);deep=Math.max(deep,q[1]);if(q[1]<1e-6){lo=Math.min(lo,q[0]);hi=Math.max(hi,q[0]);}});
+  return {len:len,deep:deep,lo:lo,hi:hi};
 }
 /* Патч: полка flat на глубине depth, затем две дуги (r1 у полки, r2 у кромки) касаются друг друга; длина вдоль кромки
    выходит из них сама. */
@@ -67,6 +96,12 @@ function shapeHwCutShapes(c){
     (c.count===2?[-c.centres/2,c.centres/2]:[0]).forEach(function(u){out.push({k:'circle',u:u,v:c.toCentre,r:c.hole/2,hole:true});});
   }else if(c.type==='patch'){
     var g=shapeHwPatchGeo(c);out.push({k:'poly',pts:[[-B,-B],[-B,c.depth]].concat(g.curve,[[g.length,-B]])},{k:'circle',u:c.holeAlong,v:c.holeIn,r:c.hole/2,hole:true});
+  }else if(c.type==='own'){
+    /* Стороны на самой кромке уводим наружу на B: контур режет кромку, а не ложится на неё. */
+    var sp=shapeHwOwnSpan(c),m=sp.len/2,own=[],n=c.pts.length;
+    c.pts.forEach(function(q,i){var nx=c.pts[(i+1)%n];own.push([q[0]-m,q[1]]);if(q[1]<1e-6&&nx[1]<1e-6)own.push([q[0]-m,-B],[nx[0]-m,-B]);});
+    out.push({k:'poly',pts:own});
+    if(c.hole)out.push({k:'circle',u:c.holeAlong-m,v:c.holeIn,r:c.hole/2,hole:true});
   }
   return out;
 }
@@ -93,16 +128,18 @@ function shapeHwCutPictureSvg(c,opt){
   if(!c)return '<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'"><text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" font-size="24" fill="#d0d5dd">—</text></svg>';
   var corner=shapeHwCutAtCorner(c),pg=c.type==='patch'?shapeHwPatchGeo(c):null;
   /* Протяжённость выреза: вдоль кромки (span) и внутрь (deep). */
-  var span=c.type==='notch'?c.length:c.type==='corner'?c.along:c.type==='slot'?Math.max(c.opening,c.hole):c.type==='holes'?(c.count===2?c.centres:0)+c.hole:pg.length;
-  var deep=c.type==='notch'?Math.max(c.depth,c.corners==='holes'?c.toCentre+c.hole/2:0):c.type==='corner'?c.up:c.type==='slot'?c.toCentre+c.hole/2:c.type==='holes'?c.toCentre+c.hole/2:Math.max(c.depth,c.holeIn+c.hole/2);
+  var os=c.type==='own'?shapeHwOwnSpan(c):null;
+  var span=c.type==='notch'?c.length:c.type==='corner'?c.along:c.type==='slot'?Math.max(c.opening,c.hole):c.type==='holes'?(c.count===2?c.centres:0)+c.hole:os?os.len:pg.length;
+  var deep=c.type==='notch'?Math.max(c.depth,c.corners==='holes'?c.toCentre+c.hole/2:0):c.type==='corner'?c.up:c.type==='slot'?c.toCentre+c.hole/2:c.type==='holes'?c.toCentre+c.hole/2:os?Math.max(os.deep,c.hole?c.holeIn+c.hole/2:0):Math.max(c.depth,c.holeIn+c.hole/2);
   var sc,P,x0,y0;
   /* Поля под размеры: в плитке узкие, на большой картинке — под две цепочки слева и подписи. */
   var sm=!!opt.simple;
   if(corner){x0=sm?36:62;y0=sm?30:62;sc=Math.min((W-x0-12)/(span*1.2),(H-y0-10)/(deep*1.55));P=function(u,v){return [x0+u*sc,y0+v*sc];};}
-  else{x0=sm?34:108;y0=H/2+(sm?2:8);sc=Math.min((W-x0-(sm?12:46))/(deep*1.3),(H-(sm?34:70))/(span*1.3+(sm?.2:.6)));P=function(u,v){return [x0+v*sc,y0-u*sc];};}
-  var f=function(n){return Math.round(n*10)/10;},on=function(k){return opt.hl===k;};
+  else{x0=sm?34:Math.round(108*Math.max(1,Math.min(1.8,W/400)));y0=H/2+(sm?2:8);sc=Math.min((W-x0-(sm?12:46))/(deep*1.3),(H-(sm?34:70))/(span*1.3+(sm?.2:.6)));P=function(u,v){return [x0+v*sc,y0-u*sc];};}
+  /* Большая картинка (лист шаблона) — крупнее числа и отступы размеров. */
+  var K=sm?1:Math.max(1,Math.min(1.8,W/400)),f=function(n){return Math.round(n*10)/10;},on=function(q){return opt.hl===q;};
   var mk=function(col,n){return '<marker id="'+id+n+'" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0,0 L7,3.5 L0,7 Z" fill="'+col+'"/></marker>';};
-  var lbl=function(k,x,y,s,rot){var hl=on(k),fs=hl?17:14;return '<text x="'+f(x)+'" y="'+f(y)+'" text-anchor="middle" font-size="'+fs+'" font-weight="700" fill="'+(hl?HL:RED)+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+(rot?' transform="rotate(-90 '+f(x)+' '+f(y)+')"':'')+'>'+s+'</text>';};
+  var lbl=function(q,x,y,s,rot){var hl=on(q),fs=(hl?17:14)*K;return '<text x="'+f(x)+'" y="'+f(y)+'" text-anchor="middle" font-size="'+fs+'" font-weight="700" fill="'+(hl?HL:RED)+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+(rot?' transform="rotate(-90 '+f(x)+' '+f(y)+')"':'')+'>'+s+'</text>';};
   /* Размер между точками a и b (в своих осях), линия сдвинута на off px поперёк; выносные — пунктиром от самих точек. */
   var dim=function(k,a,b,off,label,ext){
     var A=P(a[0],a[1]),B=P(b[0],b[1]),dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,ax=A[0]+nx*off,ay=A[1]+ny*off,bx=B[0]+nx*off,by=B[1]+ny*off,hl=on(k),col=hl?HL:RED,s='';
@@ -112,7 +149,7 @@ function shapeHwCutPictureSvg(c,opt){
     return s+(vert?lbl(k,mx+so*10,my,label,true):lbl(k,mx,my+(so<0?-7:17),label));
   };
   var note=function(k,at,label,to){var A=P(at[0],at[1]),hl=on(k),col=hl?HL:RED,s='';if(to){var Tp=P(to[0],to[1]);s='<line x1="'+f(A[0])+'" y1="'+f(A[1])+'" x2="'+f(Tp[0])+'" y2="'+f(Tp[1])+'" stroke="'+col+'" stroke-width="'+(hl?2:1)+'"/>';}
-    return s+'<text x="'+f(A[0]+3)+'" y="'+f(A[1]-4)+'" font-size="'+(hl?17:14)+'" font-weight="700" fill="'+col+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+'>'+label+'</text>';};
+    return s+'<text x="'+f(A[0]+3)+'" y="'+f(A[1]-4)+'" font-size="'+(hl?17:14)*K+'" font-weight="700" fill="'+col+'"'+(hl?' stroke="#ccfbef" stroke-width="7" paint-order="stroke"':'')+'>'+label+'</text>';};
   var cross=function(u,v){var C=P(u,v);return '<path d="M '+f(C[0]-6)+' '+f(C[1])+' H '+f(C[0]+6)+' M '+f(C[0])+' '+f(C[1]-6)+' V '+f(C[1]+6)+'" stroke="'+INK+'" stroke-width=".8"/>';};
   var glass,edges,ds='';
   if(corner){
@@ -131,14 +168,19 @@ function shapeHwCutPictureSvg(c,opt){
   }else{
     var Hu=(y0-8)/sc,Wv=(W-x0-8)/sc;glass=[[-Hu,0],[Hu,0],[Hu,Wv],[-Hu,Wv]];
     var half=span/2;
-    edges=c.type==='holes'?[[-Hu,0,Hu,0]]:[[-Hu,0,-half,0],[half,0,Hu,0]];
+    edges=c.type==='holes'?[[-Hu,0,Hu,0]]:os?(os.lo<=os.hi?[[-Hu,0,os.lo-half,0],[os.hi-half,0,Hu,0]]:[[-Hu,0,Hu,0]]):[[-Hu,0,-half,0],[half,0,Hu,0]];
     if(c.type==='notch'){
-      ds+=dim('depth',[half,0],[half,c.depth],-(opt.simple?12:52),fr(c.depth),!opt.simple)+dim('length',[-half,0],[half,0],-(opt.simple?14:58),fr(c.length));
-      if(!opt.simple&&c.corners==='holes')ds+=dim('toCentre',[c.centres/2,0],[c.centres/2,c.toCentre],-26,fr(c.toCentre),true)+dim('centres',[-c.centres/2,c.toCentre],[c.centres/2,c.toCentre],-(c.toCentre*sc+30),fr(c.centres),true)+note('hole',[c.centres/2+c.hole*.9,c.toCentre+c.hole*.95],'Ø '+fr(c.hole),[c.centres/2+c.hole*.35,c.toCentre+c.hole*.35])+cross(-c.centres/2,c.toCentre)+cross(c.centres/2,c.toCentre);
+      ds+=dim('depth',[half,0],[half,c.depth],-(opt.simple?12:52*K),fr(c.depth),!opt.simple)+dim('length',[-half,0],[half,0],-(opt.simple?14:58*K),fr(c.length));
+      /* От кромки до центров — над пазом, под глубиной, как на листе CRL; к нему — пунктир от центра отверстия. */
+      if(!opt.simple&&c.corners==='holes')ds+=dim('toCentre',[half,0],[half,c.toCentre],-26*K,fr(c.toCentre))+(function(){var C0=P(c.centres/2,c.toCentre),T0=P(half,c.toCentre),y=T0[1]-26*K-5;return '<line x1="'+f(C0[0])+'" y1="'+f(C0[1])+'" x2="'+f(C0[0])+'" y2="'+f(y)+'" stroke="#98a2b3" stroke-width=".8" stroke-dasharray="4 3"/>';})()+dim('centres',[-c.centres/2,c.toCentre],[c.centres/2,c.toCentre],-(c.toCentre*sc+30*K),fr(c.centres),true)+note('hole',[c.centres/2+c.hole*.9,c.toCentre+c.hole*.95],'Ø '+fr(c.hole),[c.centres/2+c.hole*.35,c.toCentre+c.hole*.35])+cross(-c.centres/2,c.toCentre)+cross(c.centres/2,c.toCentre);
       if(!opt.simple&&c.corners==='radius')ds+=note('r',[half+.15,c.depth+.3],'R '+fr(c.r));
     }else if(c.type==='slot'){
       ds+=dim('opening',[-c.opening/2,0],[c.opening/2,0],-(opt.simple?14:34),fr(c.opening))+dim('toCentre',[c.hole/2+.05,0],[c.hole/2+.05,c.toCentre],-(opt.simple?18:40),fr(c.toCentre),!opt.simple)+cross(0,c.toCentre);
       if(!opt.simple)ds+=note('hole',[c.hole*.9,c.toCentre+c.hole*.8],'Ø '+fr(c.hole),[c.hole*.35,c.toCentre+c.hole*.35]);
+    }else if(os){
+      /* Свой вырез: общая длина вдоль кромки и глубина; отверстие — Ø и от кромки. */
+      ds+=dim('length',[-half,0],[half,0],-(opt.simple?14:58*K),fr16(os.len))+dim('depth',[half,0],[half,os.deep],-(opt.simple?12:52*K),fr16(os.deep),!opt.simple);
+      if(c.hole){var hu=c.holeAlong-half;ds+=cross(hu,c.holeIn);if(!opt.simple)ds+=note('hole',[hu+c.hole*.9,c.holeIn+c.hole*.95],'Ø '+fr(c.hole),[hu+c.hole*.35,c.holeIn+c.hole*.35])+dim('holeIn',[hu,0],[hu,c.holeIn],-(c.hole/2*sc+22),fr(c.holeIn),true)+dim('holeAlong',[-half,c.holeIn],[hu,c.holeIn],c.holeIn*sc+(os.deep-c.holeIn)*sc+30*K,fr(c.holeAlong),true);}
     }else if(c.type==='holes'){
       var us=c.count===2?[-c.centres/2,c.centres/2]:[0];
       ds+=us.map(function(u){return cross(u,c.toCentre);}).join('')+dim('toCentre',[us[us.length-1],0],[us[us.length-1],c.toCentre],-(c.hole/2*sc+22),fr(c.toCentre),true);
@@ -151,4 +193,48 @@ function shapeHwCutPictureSvg(c,opt){
   var label=corner?'<text x="'+(x0+4)+'" y="'+(y0-40)+'" font-size="11" fill="#667085">'+(c.type==='patch'?'Top edge':'Edge')+'</text>':'<text x="'+(x0-6)+'" y="16" font-size="11" fill="#667085" text-anchor="end">Edge</text>';
   return '<svg class="shape-hw-picture" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" font-family="Arial"><defs>'+mk(RED,'a')+mk(HL,'h')+'</defs><polygon points="'+glass.map(pt).join(' ')+'" fill="'+GL+'"/>'+
     shapeHwUnionSvg(shapeHwCutShapes(c),P,sc,1.6,INK,corner)+edgeSvg+ds+(opt.simple?'':label)+'</svg>';
+}
+/* ---------- DXF «With cutouts»: стекло без вырезов фурнитуры ----------
+   Фигуры выреза в координатах формы (дюймы): o — как в shapeHwCutSvgOnGlass, без sc. Круг — многоугольником; отверстие
+   внутри стекла (hole) остаётся кругом — в DXF оно CIRCLE на слое HOLES. */
+function shapeHwCutShapesAt(c,o){
+  var P=function(u,v){return [o.x+o.tx*u+o.nx*v,o.y+o.ty*u+o.ny*v];};
+  return shapeHwCutShapes(c).map(function(s){
+    if(s.k==='poly')return {k:'poly',pts:s.pts.map(function(q){return P(q[0],q[1]);})};
+    var C=P(s.u,s.v),pts=[];for(var i=0;i<72;i++){var a=i/72*Math.PI*2;pts.push([C[0]+s.r*Math.cos(a),C[1]+s.r*Math.sin(a)]);}
+    return {k:'circle',c:C,r:s.r,hole:!!s.hole,pts:pts};
+  });
+}
+/* Контур стекла G минус многоугольники cuts. Стороны режутся во всех точках пересечения; остаются куски стекла вне
+   вырезов и куски вырезов внутри стекла (и вне соседних вырезов); куски сшиваются в петли. Ответ — петли по убыванию
+   площади: первая — новый внешний контур. */
+function shapeHwGlassMinus(G,cuts){
+  var area=function(P){var a=0;for(var i=0;i<P.length;i++){var p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
+  var ccw=function(P){return area(P)<0?P.slice().reverse():P.slice();};
+  var inside=function(p,P){var c=false;for(var i=0,j=P.length-1;i<P.length;j=i++){var a=P[i],b=P[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
+  var polys=[ccw(G)].concat((cuts||[]).filter(function(P){return P&&P.length>2;}).map(ccw)),pieces=[];
+  var segs=function(P){return P.map(function(p,i){return [p,P[(i+1)%P.length]];});};
+  var all=polys.map(segs);
+  all.forEach(function(S,pi){S.forEach(function(s){
+    var a=s[0],b=s[1],dx=b[0]-a[0],dy=b[1]-a[1],ts=[0,1];
+    all.forEach(function(T,qi){if(qi===pi)return;T.forEach(function(t){
+      var ex=t[1][0]-t[0][0],ey=t[1][1]-t[0][1],den=dx*ey-dy*ex;if(Math.abs(den)<1e-14)return;
+      var wx=t[0][0]-a[0],wy=t[0][1]-a[1],u=(wx*ey-wy*ex)/den,v=(wx*dy-wy*dx)/den;
+      if(u>1e-9&&u<1-1e-9&&v>=-1e-9&&v<=1+1e-9)ts.push(u);});});
+    ts.sort(function(x,y){return x-y;});
+    for(var k=0;k<ts.length-1;k++){if(ts[k+1]-ts[k]<1e-9)continue;
+      var p=[a[0]+dx*ts[k],a[1]+dy*ts[k]],q=[a[0]+dx*ts[k+1],a[1]+dy*ts[k+1]],m=[(p[0]+q[0])/2,(p[1]+q[1])/2],keep;
+      if(pi===0)keep=!polys.some(function(P,j){return j>0&&inside(m,P);});
+      else keep=inside(m,polys[0])&&!polys.some(function(P,j){return j>0&&j!==pi&&inside(m,P);});
+      if(keep)pieces.push(pi===0?[p,q]:[q,p]);}
+  });});
+  var used=pieces.map(function(){return false;}),loops=[],near=function(p,q){return Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6;};
+  for(var i=0;i<pieces.length;i++){if(used[i])continue;
+    var loop=[pieces[i][0]],cur=pieces[i];used[i]=true;
+    for(var guard=0;guard<pieces.length;guard++){
+      if(near(cur[1],loop[0]))break;
+      var nx=-1;for(var j=0;j<pieces.length;j++)if(!used[j]&&near(pieces[j][0],cur[1])){nx=j;break;}
+      if(nx<0)break;loop.push(pieces[nx][0]);used[nx]=true;cur=pieces[nx];}
+    if(loop.length>2)loops.push(loop);}
+  return loops.sort(function(x,y){return Math.abs(area(y))-Math.abs(area(x));});
 }
