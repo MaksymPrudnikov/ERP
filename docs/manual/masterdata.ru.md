@@ -71,7 +71,10 @@
 - **Spandrel colours** — палитра с кодами производителя. Используемые строки выключают, а не удаляют.
 - **Hardware** — Kind → series → models (петли, клэмпы, патчи). Models: Model, Kind, Series, On the drawing, Glass
   thickness, Supplier code, On drawings, Status. Фурнитуру не продаём — только вырезы под неё; цены вырезов — в Works
-  (владелец, 26.10.2026).
+  (владелец, 26.10.2026). С 09.12.2026 у модели ещё **Cutout** (картинка выреза и вид) и **Maker · Link**: шаблон
+  выреза с числами, как на листе производителя, свой производитель и ссылка на его страницу. В карточке модели —
+  **✎ Cutout**: вид (Edge notch, Corner notch, Slot from edge, Holes from edge, Patch notch, или Name only), числа,
+  картинка. Заводские модели CRL (Geneva, Pinnacle, Vienna, патч PH20) — по листам CRL. Модель без чисел — name only.
 - **Stock items** — двери, комплекты, расходка: **Kind** (door, kit, consumable и свои), вкладки General ·
   Measurements · Stock · Prices. Measurements — строки «что · значение · единица»; у новой двери сами появляются Width,
   Height, Thickness, Weight; **Name from measurements** подставляет имя по нажатию. Код вписывают руками.

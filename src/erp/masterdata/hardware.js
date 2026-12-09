@@ -2,7 +2,8 @@
    erp/masterdata/hardware  ·  masterdata-1.0
    Справочник фурнитуры: ВИДЫ (петля, зажим, патч, …) и МОДЕЛИ (Vienna 180).
    IN : —
-   OUT: DEFAULT.hardwareKind · DEFAULT.hardwareModel · нормализация DB
+   OUT: DEFAULT.hardwareKind · DEFAULT.hardwareModel (с шаблонами CRL) · нормализация DB · hardwareMakers ·
+        hardwareModelByName
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
 
    ПОЧЕМУ В СПРАВОЧНИКЕ ТОЛЬКО ИМЯ, А НЕ ГЕОМЕТРИЯ ПОСАДОЧНОГО МЕСТА
@@ -21,6 +22,13 @@
    Когда появится станок, который режет посадочные места, к записи модели
    доцепится геометрия шаблона, и те же самые метки начнут отдавать вырезы.
    Заказы переделывать не придётся: в них уже лежит id модели и её имя.
+
+   09.12.2026 владелец: «как в Smart glass» — у модели есть шаблон выреза с
+   размерами (вид и числа, `cutout`, рисует shape/hw-cutout), производитель
+   (`maker`) и ссылка на его страницу (`link`). Вырез рисуется на чертеже и
+   правится в заказе только для заказа; Cutting Shape и файл станка НЕ меняются.
+   Модель без чисел — по-прежнему только имя (метка). Заводские модели CRL —
+   по листам шаблонов, присланным владельцем (числа сверены им по таблице).
 
    ПОЧЕМУ ВИДЫ — ТАБЛИЦА, А НЕ КОНСТАНТА В КОДЕ
 
@@ -131,8 +139,63 @@ function normalizeHardwareModel(raw){
        вроде «3/8″ · 1/2″» всё равно нечего. */
     thickness:hwStr(raw.thickness).slice(0,40),
     supplierCode:hwStr(raw.supplierCode).slice(0,40),
-    active:raw.active!==false,system:raw.system===true,note:hwStr(raw.note).slice(0,200)};
+    active:raw.active!==false,system:raw.system===true,note:hwStr(raw.note).slice(0,200),
+    /* Производитель — свой список владельца (CRL и другие); ссылка — только http(s), открывается в новой вкладке. */
+    maker:hwStr(raw.maker).slice(0,40),link:hwLink(raw.link),
+    cutout:typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cutout):null};
 }
+function hwLink(v){var s=hwStr(v).slice(0,400);return /^https?:\/\/[^\s"'<>]+$/i.test(s)?s:'';}
+/* Шаблоны CRL (09.12.2026) — по листам, присланным владельцем; каждая модель со своими числами, варианты одного листа —
+   отдельные модели с подписью (Regular / Tight, Mouse-ear / Rectangular, Door / Fixed panel / Mitered panel). */
+var HW_CRL='https://www.crlaurence.com/All-Products/Shower-Hardware/Shower-Door-Hinges/';
+function hwCrlNotch(d,l,h,e,c){return {type:'notch',corners:'holes',depth:d,length:l,hole:h,toCentre:e,centres:c};}
+function hwCrlRect(d,l){return {type:'notch',corners:'radius',depth:d,length:l,r:.25};}
+function hwCrlHoles(h,e,c){return {type:'holes',count:2,hole:h,toCentre:e,centres:c};}
+(function(){
+  var G=HW_CRL+'Geneva-Hinges/Geneva-Hinges---',P=HW_CRL+'Pinnacle-Hinges/Pinnacle-Hinges---',V=HW_CRL+'Vienna-Hinges/Vienna-Hinges---';
+  var gen=hwCrlNotch(1.75,2.5,.625,1.5,2.25),vie=hwCrlNotch(1.8125,3,.625,1.5625,2.75);
+  var L={
+    GEN037:G+'Full-Back/CRL-Polished-Chrome-Geneva-037-Series-Wall-Mount-Full-Back-Plate-Standard-Hinge/p/GEN037CH',
+    GEN044:G+'Offset-Back/CRL-Polished-Chrome-Geneva-044-Series-Wall-Mount-Offset-Back-Plate-Hinge/p/GEN044CH',
+    GEN180:G+'Glass-To-Glass/CRL-Polished-Chrome-Geneva-180-Series-180-Degree-Glass-to-Glass-Standard-Hinge/p/GEN180CH',
+    GEN537:G+'Full-Back/CRL-Polished-Chrome-Geneva-537-Series-Wall-Mount-Full-Back-Plate-Standard-Hinge-With-5-Degree-Offset/p/GEN537CH',
+    GEN544:G+'Offset-Back/CRL-Polished-Chrome-Geneva-544-Series-Wall-Mount-Offset-Back-Plate-Hinge/p/GEN544CH',
+    GEN580:G+'Glass-To-Glass/CRL-Polished-Chrome-Geneva-580-Series-180-Degree-Glass-to-Glass-Hinge-with-5-Degree-Offset/p/GEN580CH',
+    GEN074:G+'Short-Back/CRL-Chrome-Geneva-074-Series-Wall-Mount-Short-Back-Plate-Hinge/p/GEN074CH',
+    GEN045:G+'Glass-To-Glass/CRL-Chrome-Geneva-045-Series-135%C2%BA-Glass-to-Glass-Hinge/p/GEN045CH',
+    GEN092:G+'Glass-To-Glass/CRL-Polished-Chrome-Geneva-092-Series-90-Degree-Glass-to-Glass-Hinge/p/GEN092CH',
+    PIN037:P+'%27H%27-Back/CRL-Polished-Chrome-Pinnacle-037-Series-Wall-Mount-%27H%27-Back-Plate-Hinge/p/P1N037CH',
+    PIN180:P+'Glass-To-Glass/CRL-Polished-Chrome-Pinnacle-180-Series-180-Degree-Glass-to-Glass-Standard-Hinge/p/P1N180CH',
+    PIN092:P+'Glass-To-Glass/CRL-Polished-Chrome-Pinnacle-092-Series-90-Degree-Glass-to-Glass-Hinge/p/P1N092CH',
+    PIN045:P+'Glass-To-Glass/CRL-Polished-Chrome-Pinnacle-045-Series-135-Degree-Glass-to-Glass-Standard-Hinge/p/P1N045CH',
+    VIE037:V+'Full-Back/CRL-Polished-Chrome-Vienna-037-Series-Wall-Mount-Full-Back-Plate-Hinge/p/V1E037CH',
+    VIE044:V+'Offset-Back/CRL-Polished-Chrome-Vienna-044-Series-Wall-Mount-Offset-Back-Plate-Hinge/p/V1E044CH',
+    VIE074:V+'Short-Back/CRL-Polished-Chrome-Vienna-074-Series-Wall-Mount-Short-Back-Plate-Hinge/p/V1E074CH',
+    VIE180:V+'Glass-To-Glass/CRL-Chrome-Vienna-180-Series-Glass-to-Glass-Hinge/p/V1E180CH',
+    VIE092:V+'Glass-To-Glass/CRL-Polished-Chrome-Vienna-092-Series-90-Degree-Glass-to-Glass-Hinge/p/V1E092CH',
+    VIE045:HW_CRL+'Glass-to-Glass-Hinges/Glass-To-Glass/Vienna-Hinges---Glass-To-Glass/CRL-Polished-Chrome-Vienna-045-Series-135-Degree-Glass-to-Glass-Hinge/p/V1E045CH'};
+  var seeds=[
+    ['GEN037','Geneva',gen],['GEN044','Geneva',gen],['GEN180','Geneva',gen],['GEN537','Geneva',gen],['GEN544','Geneva',gen],['GEN580','Geneva',gen],
+    ['GEN074','Geneva',gen,'Regular','R'],['GEN074','Geneva',hwCrlNotch(1.875,2.5,.625,1.625,2.25),'Tight','T'],
+    ['GEN045','Geneva',hwCrlNotch(1.9375,2.5,.75,1.6875,2.25)],['GEN092','Geneva',hwCrlHoles(.625,1.4375,2.25)],
+    ['PIN037','Pinnacle',gen],['PIN180','Pinnacle',gen],['PIN092','Pinnacle',gen,'Door','D'],['PIN092','Pinnacle',hwCrlHoles(.625,1.4375,2.25),'Fixed panel','F'],
+    ['PIN045','Pinnacle',hwCrlNotch(1.75,2.5,.75,1.5,2.25),'Door','D'],['PIN045','Pinnacle',hwCrlNotch(1.9375,2.5,.75,1.6875,2.25),'Mitered panel','M'],
+    ['VIE037','Vienna',vie,'Mouse-ear','ME'],['VIE037','Vienna',hwCrlRect(1.8125,3),'Rectangular','R'],
+    ['VIE044','Vienna',vie,'Mouse-ear','ME'],['VIE044','Vienna',hwCrlRect(1.8125,3),'Rectangular','R'],
+    ['VIE074','Vienna',hwCrlNotch(1.9375,3,.625,1.6875,2.75),'Mouse-ear','ME'],['VIE074','Vienna',hwCrlRect(1.9375,3),'Rectangular','R'],
+    ['VIE180','Vienna',vie,'Mouse-ear','ME'],['VIE180','Vienna',hwCrlRect(1.8125,3),'Rectangular','R'],
+    ['VIE092','Vienna',vie,'Door','D'],['VIE092','Vienna',hwCrlHoles(.625,1.4375,2.0625),'Fixed panel','F'],
+    ['VIE045','Vienna',vie,'Door','D'],['VIE045','Vienna',hwCrlNotch(2.25,3,.625,2,2.75),'Mitered panel','M']];
+  seeds.forEach(function(q){
+    DEFAULT.hardwareModel.push({id:'hw-hinge-'+q[0].toLowerCase()+(q[4]?'-'+q[4].toLowerCase():''),kind:'hinge',name:q[0]+(q[3]?' · '+q[3]:''),series:q[1],
+      short:q[0]+(q[4]?'-'+q[4]:''),thickness:'',supplierCode:'',active:true,system:true,note:'',maker:'CRL',link:L[q[0]],cutout:q[2]});
+  });
+  /* PH20 — верхний патч (владелец: «PH20 — это ТОП патчи»; остальные PH20B, PH10C… — копии, не нужны). Модель уже была
+     именем — числа листа CRL дописываются к ней. */
+  var ph=DEFAULT.hardwareModel.find(function(m){return m.id==='hw-patch-ph20';});
+  if(ph)Object.assign(ph,{maker:'CRL',link:'https://www.crlaurence.com/All-Products/Glass-Entrance-&-Interior-Systems/Patch-Fitting-Glass-Door-Systems/Top-&-Bottom-Door-Patch-Fittings/Top-&-Bottom-Door-Patch-Fittings---North-American-Series/CRL-Brushed-Stainless-Top-Door-Patch-Fitting-With-1NT303-Insert/p/PH20ABS',
+    cutout:{type:'patch',depth:1.4375,flat:2.6875,r1:3.15625,r2:2.15625,hole:.75,holeAlong:5.8125,holeIn:1.40625}});
+})();
 /* Заводской засев идёт ОДИН раз на версию, а не при каждой загрузке. Разница
    принципиальная: удалённую владельцем заводскую модель обратно не возвращает.
    Строка, которая после удаления приходит снова, читается как поломка, и
@@ -145,7 +208,7 @@ function normalizeHardwareModel(raw){
 
    Именно поэтому hardwareKind / hardwareModel НЕ входят в REFERENCE_TABLES:
    там пересев заменяет таблицу целиком и стёр бы записи владельца (erp/data). */
-const HW_SEED_VERSION=2;
+const HW_SEED_VERSION=3;
 DEFAULT.hardwareSeed=0;
 function normalizeHardwareCatalog(){
   if(!Array.isArray(DB.hardwareKind))DB.hardwareKind=[];
@@ -162,7 +225,10 @@ function normalizeHardwareCatalog(){
       if(!kSeen[seed.code]){DB.hardwareKind.push(normalizeHardwareKind(seed));kSeen[seed.code]=true;}
     });
     DEFAULT.hardwareModel.forEach(function(seed){
-      if(!mSeen[seed.id]){DB.hardwareModel.push(normalizeHardwareModel(seed));mSeen[seed.id]=true;}
+      if(!mSeen[seed.id]){DB.hardwareModel.push(normalizeHardwareModel(seed));mSeen[seed.id]=true;return;}
+      /* Заводская модель, которая была только именем (PH20), получает шаблон один раз; правку владельца не трогаем. */
+      var row=DB.hardwareModel.find(function(m){return m.id===seed.id;}),n=normalizeHardwareModel(seed);
+      if(row&&row.system&&!row.cutout&&n.cutout){row.cutout=n.cutout;if(!row.maker)row.maker=n.maker;if(!row.link)row.link=n.link;}
     });
     DB.hardwareSeed=HW_SEED_VERSION;
   }
@@ -225,6 +291,16 @@ function hardwareItemModelShort(item){
   var row=hardwareModelById(item.modelId);
   if(row)return hardwareModelShort(row);
   return hwDeriveModelShort(hwStr(item.model),'');
+}
+/* Производители для списка Maker: свои из моделей, CRL — всегда. */
+function hardwareMakers(){
+  var seen={CRL:1},out=['CRL'];
+  (DB.hardwareModel||[]).forEach(function(m){var k=hwStr(m.maker);if(k&&!seen[k]){seen[k]=1;out.push(k);}});
+  return out;
+}
+function hardwareModelByName(name,kind){
+  var n=hwStr(name).toLowerCase();if(!n)return null;kind=hwCode(kind);
+  return (DB.hardwareModel||[]).find(function(m){return m.name.toLowerCase()===n&&(!kind||m.kind===kind);})||null;
 }
 function hardwareItemIsCustomModel(item){
   return !!(item&&!hwStr(item.modelId)&&hwStr(item.model));

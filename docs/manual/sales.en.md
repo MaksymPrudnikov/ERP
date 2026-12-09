@@ -356,6 +356,21 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - Where to measure from is **Reference** on the card: one end of the edge or the other.
 - A DXF shape: after **+ Clamp**, **+ Hinge**, **+ Patch** click on the line itself or next to it.
 
+## Hardware cutout library (9 Dec 2026)
+
+- **+ Hinge**, **+ Clamp**, **+ Patch** open the library of that kind: **Find**, the maker, ✎ **New**, × — all one
+  height; models by series, each with its cutout picture (simplified — length and depth); “—” is a model with no numbers
+  (a mark, as before). Click a model, then the edge — the mark gets the cutout. ⧉ in the corner copies the model.
+- The cutout is drawn on the Production Drawing and on the print; **the Cutting Shape and the machine file do not
+  change**. A corner cutout (Corner notch, the PH20 patch) sits in the nearer corner of its edge.
+- The mark's card has a **Template**: the picture with dimensions, as on the maker's sheet, and the numbers. Hinge
+  numbers are Depth, Length, Hole Ø, Edge to hole centre, Hole centres; notch corners are Square / Radius / Holes. The
+  field with the cursor is highlighted on the picture. A change is **for this order only**: the field turns yellow and
+  shows the library number on hover; **↺** brings it back; **⧉ Save as new** saves the cutout as a new model; **Open ↗**
+  opens the maker's page.
+- A new model (✎ New, ⧉): name, Maker (your own list), Link, cutout type and numbers. A name this kind already has
+  cannot be saved — the field turns red and Add is off.
+
 ## Hinges and clamps on a cutout edge
 
 - Hardware (Hinge, Clamp, Patch and your own kinds) sits on an edge: the card's **Edge** lists the glass edges (Left,

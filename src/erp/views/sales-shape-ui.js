@@ -947,18 +947,18 @@ const SHAPE_MI_CUSTOM_MODEL='__custom';
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
 function shapeSetManufacturingModel(id,value){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole')return;
-  if(value===SHAPE_MI_CUSTOM_MODEL){sManufacturingCustomId=id;item.modelId='';render();return;}
+  if(value===SHAPE_MI_CUSTOM_MODEL){sManufacturingCustomId=id;item.modelId='';delete item.cut;render();return;}
   sManufacturingCustomId=null;
-  if(!value){item.modelId='';item.model='';render();return;}
+  if(!value){item.modelId='';item.model='';delete item.cut;render();return;}
   var row=hardwareModelById(value);
   if(!row){alert('This hardware model is no longer in the catalog.');render();return;}
   /* Имя кладётся снимком рядом с id: справочник переименуют, а принятый
      заказ обязан показывать то, что заказывали. */
-  item.modelId=row.id;item.model=row.name;render();
+  shapeHwApplyModel(item,row);shapeHwSnapCorner(item);render();
 }
 function shapeSetManufacturingModelText(id,value){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole')return;
-  item.modelId='';item.model=String(value==null?'':value).trim().slice(0,60);
+  item.modelId='';delete item.cut;item.model=String(value==null?'':value).trim().slice(0,60);
   /* refreshShapeEditor, а не render: иначе поле теряет фокус на каждой букве. */
   refreshShapeEditor();
 }
@@ -1025,7 +1025,10 @@ function shapePlaceManufacturingFromEvent(ev,svg){
     var snap=shapeNearestManufacturingEdge(x,y,g);if(!snap){alert('No valid glass edge is available for this item.');return;}data.edge=snap.edge;data.distance=snap.distance;if(snap.cutoutId)data.cutoutId=snap.cutoutId;
   }
   if(sManufacturingPlace.moveId){var moving=shapeManufacturingItems().find(function(v){return v.id===sManufacturingPlace.moveId;});if(moving){if(type==='hole'){moving.x=data.x;moving.y=data.y;}else{moving.edge=data.edge;moving.distance=data.distance;if(data.cutoutId)moving.cutoutId=data.cutoutId;else delete moving.cutoutId;}}}
-  else{var raw={id:shapeNewEntityId('mi-'),type:type,note:''};Object.keys(data).forEach(function(k){raw[k]=data[k];});var item=shapeNormalizeManufacturingItem(raw);shapeManufacturingItems().push(item);}
+  else{var raw={id:shapeNewEntityId('mi-'),type:type,note:''};Object.keys(data).forEach(function(k){raw[k]=data[k];});var item=shapeNormalizeManufacturingItem(raw);
+    /* Модель, выбранная в библиотеке: имя и вырез снимком; угловой вырез садится в угол. */
+    var libRow=sManufacturingPlace.modelId&&hardwareModelById(sManufacturingPlace.modelId);if(libRow){shapeHwApplyModel(item,libRow);item=shapeNormalizeManufacturingItem(item);}
+    shapeManufacturingItems().push(item);shapeHwSnapCorner(item);}
   sManufacturingSelected=null;sManufacturingPlace=null;render();
 }
 /* ---------- Размерные цепочки на чертеже ----------
@@ -1417,7 +1420,9 @@ function shapeManufacturingMarkersSvg(source,T){
     /* Свой значок нарисован только у зажима: у него другая посадка. Остальная
        фурнитура, включая виды, добавленные владельцем, берёт общий значок —
        что именно стоит, говорит подпись с кодом вида и именем модели. */
-    if(item.type==='clamp')mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
+    /* Модель с вырезом — сам вырез на стекле (shape/hw-cutout), рез от него не меняется; без чисел — значок, как было. */
+    if(item.cut)mark=shapeHwItemCutSvg(item,T,pt,AT);
+    else if(item.type==='clamp')mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
     else mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/><circle cx='-7' cy='0' r='2.4'/><circle cx='7' cy='0' r='2.4'/></g>`;
     var edge=item.edge||e.edge,by=shapeMiBy(item,e),
       /* Кромка выреза стоит не по габариту: размер — у неё самой, а не у края листа (04.12.2026). */
@@ -1549,8 +1554,9 @@ function shapeManufacturingServicesHTML(){
 function shapeMarksToolbarHTML(hint){
   var kinds=hardwareKinds();
   return `<div class='shape-mi-toolbar'><button class='sm' ${onAct('click',shapeStartManufacturingPlacement,'hole',1)}>+ Hole</button>${kinds.map(function(k){
-    return `<button class='sm' ${onAct('click',shapeStartManufacturingPlacement,String(k.code??''))}>+ ${raw(hardwareKindName(k.code))}</button>`;
-  }).join('')}<button class='sm shape-add-stamp' ${onAct('click',addShapeFeature,'stamp')}>+ Stamp</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'sandblast')}>+ Sandblast</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorbacker')}>+ Mirror backer</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorsealant')}>+ Mirror sealant</button></div>`;
+    /* Петля, клемма, патч — сначала библиотека моделей (shapeHwLibOpen), потом клик по кромке. */
+    return `<button class='sm${sHwLib&&sHwLib.type===k.code?' on':''}' ${onAct('click',shapeHwLibOpen,String(k.code??''))}>+ ${raw(hardwareKindName(k.code))}</button>`;
+  }).join('')}<button class='sm shape-add-stamp' ${onAct('click',addShapeFeature,'stamp')}>+ Stamp</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'sandblast')}>+ Sandblast</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorbacker')}>+ Mirror backer</button><button class='sm shape-add-sandblast' ${onAct('click',addShapeFeature,'mirrorsealant')}>+ Mirror sealant</button></div>`+shapeHwLibHTML();
 }
 /* Выбор модели. Владелец: «у него есть заготовленные шаблоны петель, он видит
    например Vienna 180 и использует тот шаблон» — значит цеху нужно название, а
@@ -1572,7 +1578,9 @@ function shapeMarkModelFieldHTML(item){
     (orphan||inactive?`<option value='${esc(current)}' selected data-raw>${esc(shapeManufacturingModelName(item)||current)}</option>`:'')+
     models.map(function(m){return `<option value='${esc(m.id)}' ${current===m.id?'selected':''} data-raw>${esc(m.name)}</option>`;}).join('')+
     `<option value='${SHAPE_MI_CUSTOM_MODEL}' ${custom?'selected':''}>Own model</option>`;
-  return `<label>Model<select class='${chosen?'':'bad'}' ${onAct('change',shapeSetManufacturingModel,String(item.id??''),EL_VALUE)}>${options}</select><small>${note}</small></label>`+
+  /* ⧉ — копия выбранной модели в библиотеку под новым именем (окно shapeHwModalHTML). */
+  var copy=row?`<button type='button' class='sm shape-hw-copybtn' title='Copy' ${onAct('click',shapeHwModalOpen,'copy',String(row.id))}>⧉</button>`:'';
+  return `<label>Model<span class='shape-hw-modelrow'><select class='${chosen?'':'bad'}' ${onAct('change',shapeSetManufacturingModel,String(item.id??''),EL_VALUE)}>${options}</select>${copy}</span><small>${note}</small></label>`+shapeHwTemplateHTML(item)+
     (custom?`<label>Model name<input data-raw value='${esc(item.model||'')}' placeholder='Vienna 180' ${onAct('input',shapeSetManufacturingModelText,String(item.id??''),EL_VALUE)}></label>`:'');
 }
 /* Метка на карточке. Дублирует подпись группы намеренно: группа уезжает вверх
