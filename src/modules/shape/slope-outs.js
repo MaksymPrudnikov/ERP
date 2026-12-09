@@ -130,10 +130,15 @@ function shapeOverallGap(F,sides,clean,rows,pushed,key,full){
 }
 /* Под шапкой листа (PRODUCTION DRAWING и строка под ней). */
 var SHAPE_TITLE_ROOM=64;
+/* Габарит за лесенкой раскладки: отступ от неё и само число. */
+var SHAPE_MUN_OVERALL=64;
 /* Сколько полю листа не хватает: габарит за размерами двух-трёх петель уходил за
    край листа. Дюймовый чертёж с пресетом вмещает две, дальше — по ряду на метку. */
 function shapeSlopePads(points,ids,F,ctx){
-  if(!ctx.mm&&!ctx.lite){var m=shapeEdgeSides(ctx.def).mfg,p={};Object.keys(m).forEach(function(k){p[k]=m[k]>2?(m[k]-2)*SHAPE_MARK_ROW+(k==='T'?SHAPE_TITLE_ROOM:0):0;});return p;}
+  /* Лесенка раскладки (shapeEdgeSides mun) тоже: габарит встаёт за ней, а сверху ещё шапка листа — иначе на большой сетке
+     габарит уходил за край листа (владелец, 09.12.2026: «даты могут выгнать основные размеры из чертежа»). */
+  if(!ctx.mm&&!ctx.lite){var S=shapeEdgeSides(ctx.def),m=S.mfg,bx=shapeBoxPx(F),has={L:bx.left,R:F.vw-bx.right,T:bx.top,B:F.vh-bx.bottom},p={};Object.keys(m).forEach(function(k){p[k]=m[k]>2?(m[k]-2)*SHAPE_MARK_ROW+(k==='T'?SHAPE_TITLE_ROOM:0):0;
+    if(S.mun[k]){var need=S.base(k)+SHAPE_MUN_OVERALL+(k==='T'?SHAPE_TITLE_ROOM:0);p[k]=Math.max(p[k],Math.ceil(need-has[k]));}});return p;}
   var E=shapeSlopeEdges(points,ids,F,shapeSlopeStraight(points,ids),ctx),box=shapeBoxPx(F),sides=shapeEdgeSides(ctx.def,F),rows={L:0,R:0,T:0,B:0},pushed={L:0,R:0},full={},row=ctx.clean?50:44;
   E.forEach(function(e){
     if(!e.near)return;
