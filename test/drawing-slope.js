@@ -78,7 +78,7 @@ module.exports=async function({page,eq}){
   return {n:n>400,worst:worst<1/64,edge:it.edge,near:Math.abs(it.distance-16.21875)<=1/8};
  }),{n:true,worst:true,edge:'bottom',near:true});
 
- eq('углы в дюймах — по выбору: сами не стоят; кружок ∠ у вершины включает, печать видит; Hide убирает совсем, в «Hidden» не висит; Save и чтение хранят; у прямоугольника и в мм — как были',await run(()=>{
+ eq('углы в дюймах — по выбору: сами не стоят; кружок ∠ у вершины включает, печать видит; Hide убирает совсем, в «Hidden» не висит; Save и чтение хранят; у прямоугольника нет; в мм — так же, по выбору (08.12.2026)',await run(()=>{
   slOpen('custom',slCustom(slDoor));const spots=()=>[...document.querySelectorAll('#shapeLivePreview .shape-angle-spot')];
   const first=[spots().length,slPrint().querySelectorAll('.shape-angle-spot,.shape-angle-arc,.shape-right-angle').length];
   spots()[3].dispatchEvent(new MouseEvent('click',{bubbles:true}));spots()[3].dispatchEvent(new MouseEvent('click',{bubbles:true}));
@@ -91,7 +91,7 @@ module.exports=async function({page,eq}){
   slOpen('rectangle');const rect=spots().length;
   slDxf();render();const dxf=[spots().length,document.querySelectorAll('#shapeLivePreview .shape-angle-arc').length];spots()[0].dispatchEvent(new MouseEvent('click',{bubbles:true}));
   return {first,shown,kept,stays,off,mm,mmSpots,rect,dxf,dxfOn:slSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('.shape-angle-arc').length};
- }),{first:[6,0],shown:[1,1,'269.67°'],kept:'{"angle:PV4":{"show":true},"angle:PV5":{"show":true}}',stays:{show:true},off:['{}',0,6,false],mm:6,mmSpots:0,rect:0,dxf:[6,0],dxfOn:1});
+ }),{first:[6,0],shown:[1,1,'269.67°'],kept:'{"angle:PV4":{"show":true},"angle:PV5":{"show":true}}',stays:{show:true},off:['{}',0,6,false],mm:0,mmSpots:6,rect:0,dxf:[6,0],dxfOn:1});
 
  eq('подпись ухода двигается (с тонкой выноской), скрывается и возвращается, как любая; в мм — свой ключ; размер почти ровной кромки в мм прямо, а длина вдоль скоса — рядом, если её сотые другие',await run(()=>{
   slOpen('custom',slCustom(slDoor));const key='out:E:PV3',outs=()=>[...slPrint().querySelectorAll('.shape-slope-out text')].map(x=>x.textContent);
@@ -162,7 +162,7 @@ module.exports=async function({page,eq}){
     d.filter(q=>q.x.upright||q.x.flat).length];
   };
   return [see('rectangle'),see('rectangle',null,['8','40'],['8','52']),see('rectangle',null,['4','44'],['4','56']),see('custom',skew),see('custom',skew,['8','40'],['8','52']),see('custom',skew,['4','44'],['4','56'])];
- }),[[6,false,false,false,0],[6,false,false,false,0],[6,false,false,false,4],[6,false,false,false,0],[6,false,false,false,0],[6,false,false,false,4]]);
+ }),[[6,false,false,false,0],[6,false,false,false,0],[6,false,false,false,4],[6,false,false,false,0],[6,false,false,false,1],[6,false,false,false,3]]);
  eq('Prairie: рамка на From edge от края держится при смене размера; обычная сетка хранится как раньше; не помещается — раскладки нет',await run(()=>{
   slOpen('rectangle',s=>{s.w='48';s.h='60';s.muntin=shapeNormalizeMuntin({enabled:true,verticalBars:3,horizontalBars:1,vertical:['5']});});
   const at=()=>{const g=shapeMuntinGeoForDraft();return g&&[g.geo.v,g.geo.h,g.result.count];},r={grid:sDraft.muntin.fromEdge===undefined&&sDraft.muntin.vertical[0]==='5'};

@@ -103,7 +103,7 @@ function shapeMetricProductionOptions(result,interactive){
 let sLayoutEdit=null,sLayoutDrag=null;
 var SHAPE_LAYOUT_GRID=4,SHAPE_LAYOUT_STICK=6,SHAPE_LAYOUT_MAX=1200;
 function shapeLayoutMap(){if(!sDraft.drawingLayout||typeof sDraft.drawingLayout!=='object'||Array.isArray(sDraft.drawingLayout))sDraft.drawingLayout={};return sDraft.drawingLayout;}
-function shapeLayoutEntry(key){var m=shapeLayoutMap();return m[key]||(m[key]={});}
+function shapeLayoutEntry(key){var m=shapeLayoutMap();if(!m[key])shapeMbAdopt(key);return m[key]||(m[key]={});}
 function shapeLayoutPrune(key){var m=shapeLayoutMap(),r=m[key];if(r&&!r.dx&&!r.dy&&(!r.scale||r.scale===1)&&r.hide!==true&&r.show!==true&&!r.off&&!r.turn)delete m[key];}
 /* Сдвиги цепочек кнопками −/+ раньше жили только в этом браузере. При первой
    правке формы они переезжают в саму форму и дальше идут с заказом. */
@@ -1088,6 +1088,52 @@ function shapeDimMenuSvg(id,axis,cx,cy,by){
     return `<g class='shape-dim-btn${b.by!=null&&b.by===by?' on':''}' ${call}><rect x='${bx}' y='${cy-h/2}' width='${w[i]}' height='${h}' rx='4'/><text x='${bx+w[i]/2}' y='${cy+4}' text-anchor='middle'>${b.t}</text></g>`;
   }).join('')}</g>`;
 }
+/* Размеры раскладки (mb:…) — подписи чертежа (владелец, 08.12.2026: «всё двигается и размеры тоже уменьшаются, как и в
+   других видах настройки чертежа, и чтобы двигать можно было везде и всюду»). Запись — drawingLayout[id] {dx, dy, scale,
+   turn, hide}, как у подписей (shapeAnnItem): мышь ведёт размер куда угодно — число за ней, линия поперёк себя, концы
+   остаются у своих баров (выноски до прежнего места); A− / A+, ↻, Hide, Reset — меню подписи. Прежние −/+ / hide / ↻
+   (sDraft.dims) читаются, пока размер не тронули; первая правка переносит их сюда (shapeMbAdopt). Оформление листа,
+   в отпечаток ревизии не входит. */
+var SHAPE_MB_SEEN={},SHAPE_MB_MENU='';
+function shapeMbRec(id,axis,dir){
+  var m=sDraft&&sDraft.drawingLayout,r=m&&m[id];
+  if(r){SHAPE_MB_SEEN[id]=null;return r;}
+  var old=String(id).indexOf('mm:')!==0&&sDraft&&sDraft.dims&&sDraft.dims[id]&&sDraft.dims[id][axis],out={};
+  if(old){
+    var sh=Math.round(+old.off||0)*SHAPE_DIM_STEP*(dir||1);if(sh){if(axis==='h')out.dy=sh;else out.dx=sh;}
+    if(old.hide===true)out.hide=true;if(+old.turn)out.turn=+old.turn;
+  }
+  SHAPE_MB_SEEN[id]=old?{axis:axis,rec:out}:null;return out;
+}
+function shapeMbAdopt(key){
+  var seen=SHAPE_MB_SEEN[key];if(!seen||!sDraft)return;
+  var m=shapeLayoutMap();if(!m[key]&&Object.keys(seen.rec).length)m[key]=Object.assign({},seen.rec);
+  var d=sDraft.dims&&sDraft.dims[key];if(d){delete d[seen.axis];if(!Object.keys(d).length)delete sDraft.dims[key];}
+  SHAPE_MB_SEEN[key]=null;
+}
+/* Размер раскладки целиком: снаружи сдвиг (dx, dy) — его и меняет мышь; внутри линия возвращена поперёк себя, число
+   повёрнуто и увеличено вокруг своей середины. c.half — полуширина и полувысота числа до ↻. */
+function shapeMbDimSvg(o,key,rec,c){
+  key=String(key);var dx=+rec.dx||0,dy=+rec.dy||0,sc=+rec.scale||1,turn=+rec.turn||0,t=c.text||{svg:'',x:0,y:0},vw=o.T&&o.T.vw,vh=o.T&&o.T.vh;
+  /* Число не уходит за лист: иначе его не достать мышью (Reset — в его меню). */
+  if(vw>24)dx=Math.max(12-t.x,Math.min(vw-12-t.x,dx));if(vh>24)dy=Math.max(12-t.y,Math.min(vh-12-t.y,dy));
+  var lx=c.vertical?dx:0,ly=c.vertical?0:dy,ui=!!shapeDimUi,sel=ui&&!!sLayoutEdit&&sLayoutEdit.key===key;
+  SHAPE_LAYOUT_TEXT[key]=shapeLayoutPlain(t.svg).slice(0,40);
+  var shift=c.vertical?dx:dy,ext=Math.abs(shift)>6?c.ends.map(function(p){return c.vertical?`<line class='shape-dim-tick shape-mb-ext' x1='${p[0]}' y1='${p[1]}' x2='${p[0]+dx}' y2='${p[1]}'/>`:`<line class='shape-dim-tick shape-mb-ext' x1='${p[0]}' y1='${p[1]}' x2='${p[0]}' y2='${p[1]+dy}'/>`;}).join(''):'';
+  var tf=(turn||sc!==1)?` transform='translate(${t.x} ${t.y})${turn?' rotate('+turn+')':''}${sc!==1?' scale('+sc+')':''} translate(${-t.x} ${-t.y})'`:'';
+  var inner=`<g${lx-dx||ly-dy?` transform='translate(${lx-dx} ${ly-dy})'`:''}>${c.lines}</g>`+(ext?`<g transform='translate(${-dx} ${-dy})'>${ext}</g>`:'')+`<g class='shape-mb-num'${tf}>${t.svg}</g>`;
+  var attrs=`class='shape-mi-prod-dims shape-layout-item${sel?' active':''}${o.cls?' '+o.cls:''}' data-mb-dim='${esc(key)}' data-layout-key='${esc(key)}'`+(dx||dy?` transform='translate(${dx} ${dy})'`:'')+
+    (ui?` data-layout-ax='${t.x}' data-layout-ay='${t.y}' data-layout-dx='${dx}' data-layout-dy='${dy}' data-layout-s='1' data-layout-axis='free' ${onAct('pointerdown',shapeLayoutPointerDown,EVENT,EL)} ${onAct('click',actStop,EVENT)}`:'');
+  var out=`<g ${attrs}>${inner}</g>`;
+  if(sel){
+    /* Под числом и под линией горизонтального размера — панель не ложится ни на то, ни на другое. */
+    var hy=(turn%180?c.half[0]:c.half[1])*sc,low=c.vertical?t.y+dy+hy:Math.max(t.y+dy+hy,c.pos+dy+6),my=low+20;
+    if(vh&&my>vh-16)my=t.y+dy-hy-22;
+    /* Меню — поверх всего листа (shapeDrawnProductionBody): лесенка и подписи рисуются позже и закрывали бы кнопки. */
+    SHAPE_MB_MENU=shapeLayoutMenuSvg(key,t.x+dx,my,o.T&&o.T.vw,{});
+  }
+  return out;
+}
 /* o = {id, axis, a:[x,y], b:[x,y], pos, dir, text, side, selected}
    axis 'h' — линия горизонтальна на y=pos, 'v' и 'e' — вертикальна на x=pos.
    dir — в какую сторону «дальше от детали».
@@ -1106,8 +1152,9 @@ function shapeDimChainSvg(o){
      направление выводилось из ключа, зажим на нижней кромке получал
      вертикальную линию с повёрнутым текстом и координатой Y, поставленной
      вместо X. */
-  var vertical=o.vertical!=null?!!o.vertical:o.axis!=='h',hidden=shapeDimHidden(sDraft,o.id,o.axis);
-  var pos=o.pos+o.dir*shapeDimChainShift(o);
+  /* Лист в мм — свой набор мест подписей (ключ mm:…), как у остальных подписей мм-листа. */
+  var vertical=o.vertical!=null?!!o.vertical:o.axis!=='h',free=!!o.free,fkey=free?(shapeMbMm(o.T)?'mm:':'')+o.id:'',lrec=free?shapeMbRec(fkey,o.axis,o.dir):null,hidden=free?lrec.hide===true:shapeDimHidden(sDraft,o.id,o.axis);
+  var pos=o.pos+(free?0:o.dir*shapeDimChainShift(o));
   var active=shapeDimUi&&shapeDimIsActive(o.id,o.axis);
   var pick=`${onActStop('click',shapeSelectDim,String(o.id??''),String(o.axis??''))}`;
   var turn=o.turn,rad=turn?turn.ang*Math.PI/180:0,at=function(x,y){return turn?[turn.x+x*Math.cos(rad)-y*Math.sin(rad),turn.y+x*Math.sin(rad)+y*Math.cos(rad)]:[x,y];};
@@ -1116,6 +1163,7 @@ function shapeDimChainSvg(o){
        остаётся чистым, ради чего размер и убирали. На печати следа нет вообще. */
     if(!o.selected||!shapeDimUi)return '';
     var ghost=at(vertical?pos:(o.a[0]+o.b[0])/2,vertical?(o.a[1]+o.b[1])/2:pos),gx=ghost[0],gy=ghost[1];
+    if(free){var gw=o.T&&o.T.vw,gh=o.T&&o.T.vh;gx+=+lrec.dx||0;gy+=+lrec.dy||0;if(gw>24)gx=Math.max(12,Math.min(gw-12,gx));if(gh>24)gy=Math.max(12,Math.min(gh-12,gy));return `<g class='shape-dim-ghost shape-layout-ghost${o.cls?' '+o.cls:''}' data-mb-dim='${esc(fkey)}' data-layout-key='${esc(fkey)}' ${onActStop('click',shapeLayoutShow,String(fkey))}><circle cx='${gx}' cy='${gy}' r='7'/><text x='${gx}' y='${gy+3.5}' text-anchor='middle'>+</text></g>`;}
     return `<g class='shape-dim-ghost${o.cls?' '+o.cls:''}' ${pick}><circle cx='${gx}' cy='${gy}' r='7'/><text x='${gx}' y='${gy+3.5}' text-anchor='middle'>+</text></g>`+
       (active?shapeDimMenuSvg(o.id,o.axis,shapeDimMenuX(gx,o.T,o.by),gy+(vertical?0:22),o.by):'');
   }
@@ -1135,28 +1183,36 @@ function shapeDimChainSvg(o){
   /* 6 и 9 на повороте стоят прямо (shapeUpright): поворот числа на листе — свой и группы turn; кегль листа 18. */
   var F18=+o.fs||18,tilt=(o.turn?+o.turn.ang||0:0)-90;
   /* ↻ чертёжника (dims.<id>.<axis>.turn): число поворачивается вокруг своей середины на листе. */
-  var dturn=+((sDraft&&sDraft.dims&&sDraft.dims[o.id]&&sDraft.dims[o.id][o.axis])||{}).turn||0,tw=text.length*F18*.6,
-      spin=function(svg,cx,cy){return dturn?`<g transform='rotate(${dturn} ${cx} ${cy})'>${svg}</g>`:svg;};
+  /* Размер раскладки (free) поворачивает ↻ подписи чертежа — свой turn в drawingLayout (shapeMbDimSvg). */
+  var dturn=free?0:+((sDraft&&sDraft.dims&&sDraft.dims[o.id]&&sDraft.dims[o.id][o.axis])||{}).turn||0,tw=text.length*F18*.6,tc=null,
+      spin=function(svg,cx,cy){tc={svg:svg,x:cx,y:cy};return dturn?`<g transform='rotate(${dturn} ${cx} ${cy})'>${svg}</g>`:svg;};
   var TICK=5,trimA=+o.trimA||0,trimB=+o.trimB||0;
   if(!vertical){
     var mid=(o.mid!=null?o.mid:(o.a[0]+o.b[0])/2)+spot.d,lift=+o.lift||0,sx=o.b[0]>=o.a[0]?1:-1,ax=o.a[0],bx=o.b[0],ty=pos+(side>0?Math.max(19,lift+15):-Math.max(11,lift+3));
     if(Math.abs(bx-ax)>trimA+trimB+6){ax+=sx*trimA;bx-=sx*trimB;}
-    body=`<line x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
+    var hLines=`<line x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
       <line class='shape-dim-tick' x1='${ax}' y1='${pos-TICK}' x2='${ax}' y2='${pos+TICK}'/>
       <line class='shape-dim-tick' x1='${bx}' y1='${pos-TICK}' x2='${bx}' y2='${pos+TICK}'/>
       <line class='shape-dim-hit' x1='${ax}' y1='${pos}' x2='${bx}' y2='${pos}'/>
-      ${o.upright?spin(`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+tw/2,pos-12-F18*.35)}'>${text}</text>`,mid+6-F18*.35,pos-12-tw/2):spin(`<text x='${mid}' y='${ty}' text-anchor='middle'${fs}>${text}</text>`,mid,ty-F18*.35)}`;
+      `;
+    body=`${hLines}${o.upright?spin(`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+tw/2,pos-12-F18*.35)}'>${text}</text>`,mid+6-F18*.35,pos-12-tw/2):spin(`<text x='${mid}' y='${ty}' text-anchor='middle'${fs}>${text}</text>`,mid,ty-F18*.35)}`;
     menuX=mid;menuY=pos+(o.side>0?38:-34);
+    if(free)return shapeMbDimSvg(o,fkey,lrec,{lines:hLines,ends:[[ax,pos],[bx,pos]],vertical:false,pos:pos,text:tc,half:o.upright?[F18*.5,tw/2]:[tw/2,F18*.5]});
   }else{
     var midY=(o.mid!=null?o.mid:(o.a[1]+o.b[1])/2)+spot.d,tx=pos+(side>0?19:-19),sy=o.b[1]>=o.a[1]?1:-1,ay=o.a[1],by=o.b[1];
     if(Math.abs(by-ay)>trimA+trimB+6){ay+=sy*trimA;by-=sy*trimB;}
-    body=`<line x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
+    var vLines=`<line x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}' marker-start='url(#shapeMiDimArrow)' marker-end='url(#shapeMiDimArrow)'/>
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${ay}' x2='${pos+TICK}' y2='${ay}'/>
       <line class='shape-dim-tick' x1='${pos-TICK}' y1='${by}' x2='${pos+TICK}' y2='${by}'/>
       <line class='shape-dim-hit' x1='${pos}' y1='${ay}' x2='${pos}' y2='${by}'/>
-      ${spot.flat?spin(`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`,pos+(side>0?8+tw/2:-8-tw/2),midY+6-F18*.35):spin(`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})${shapeUpright(text,tilt,tx,midY-F18*.35)}'>${text}</text>`,tx-F18*.35,midY)}`;
+      `;
+    body=`${vLines}${spot.flat?spin(`<text x='${pos+(side>0?8:-8)}' y='${midY+6}' text-anchor='${side>0?'start':'end'}'${fs}>${text}</text>`,pos+(side>0?8+tw/2:-8-tw/2),midY+6-F18*.35):spin(`<text x='${tx}' y='${midY}' text-anchor='middle'${fs} transform='rotate(-90 ${tx} ${midY})${shapeUpright(text,tilt,tx,midY-F18*.35)}'>${text}</text>`,tx-F18*.35,midY)}`;
     /* Панель — под числом и от стекла наружу, а не на числе: после ↻ видно, как оно повернулось. */
     menuX=(spot.flat?pos+(side>0?8+tw/2:-8-tw/2):tx)+(side>0?46:-46);menuY=midY+(spot.flat?6:tw/2)+24;
+    if(free){
+      var wit=o.witness?[o.a,o.b].map(function(p){return `<line class='shape-dim-tick' x1='${p[0]+o.dir*6}' y1='${p[1]}' x2='${pos}' y2='${p[1]}'/>`;}).join(''):'';
+      return shapeMbDimSvg(o,fkey,lrec,{lines:wit+vLines,ends:[[pos,ay],[pos,by]],vertical:true,pos:pos,text:tc,half:spot.flat?[tw/2,F18*.5]:[F18*.5,tw/2]});
+    }
   }
   /* Панель с выбором шире обычной: у прямого размера она встаёт мимо числа. */
   if(o.by&&vertical){menuX=pos;menuY=Math.max(o.a[1],o.b[1])+26;}
@@ -1623,7 +1679,11 @@ function shapeDrawnProductionSvg(result,interactive,extra){
     var stepLine=shapeBridgeLine(),stepInfo=stepLine?salesShapeStepInfo(sDraft||result.definition,stepLine,salesSheetOrder()):null;
     if(stepInfo&&stepInfo.step)metricOpts.step=salesStepDrawingData(stepInfo,shapeEdgeNames(result.geometry));
   }
-  var svg=ShapeModule.productionSvg(result,metricOpts),T=shapeDrawnPreviewTransform(result,extra);if(!T)return svg;
+  /* Раскладка решает до листа, встанет ли столбец высот снаружи слева (тесно внутри): тогда длина левой стороны
+     отодвигается за него (shapeEdgeSides, F.munLeft). */
+  var T=shapeDrawnPreviewTransform(result,extra);
+  if(T&&(!T.lite||T.unit)&&shapeMuntinDef()){shapeMuntinBarsSvg(T);if(T.munLeft)metricOpts.munLeft=true;}
+  var svg=ShapeModule.productionSvg(result,metricOpts);if(!T)return svg;
   /* The footer remains in downloaded/printed production files. In the live
      workspace it only consumed drawing area and repeated information already
      represented by the active drawing tab. */
@@ -1707,31 +1767,49 @@ function shapeMuntinBarsSvg(T){
      развёрнутого двухцветного профиля это вторая. */
   var flip=!!(got.def&&got.def.flipped);
   var fill=(flip?bar.interiorHex:bar.exteriorHex)||'#202020',half=face/2,out='';
+  out+=shapeMuntinGapSvg(T,g);
   /* Концы бара — на кромке своей стороны. */
   shapeMuntinBoxes(T).forEach(function(r){
     if(r.w>0&&r.h>0)out+=`<rect x='${r.x.toFixed(2)}' y='${r.y.toFixed(2)}' width='${r.w.toFixed(2)}' height='${r.h.toFixed(2)}' class='shape-muntin-bar' fill='${fill}' stroke='#101828' stroke-width='.6'/>`;
   });
   return out+shapeMuntinSightlineSvg(T,g,half);
 }
+/* Зазор от кромки стекла до пунктира раскладки — чёрная полоса (владелец, 08.12.2026: «от края стекла до GAP сделай
+   чёрную заливку; если GAP увеличивается, то и заполнение»). Контур стекла минус прямоугольник зазора; на скошенной
+   фигуре заливка обрезана по стеклу. */
+var SHAPE_MB_CLIP=0;
+function shapeMuntinGapSvg(T,g){
+  var b=T.b,ix=Math.max(0,+g.ix||0),iy=Math.max(0,+g.iy||0);if(!(ix>0||iy>0))return '';
+  var left=b.minX+ix,right=b.maxX-ix,bottom=b.minY+iy,top=b.maxY-iy;if(!(right>left&&top>bottom))return '';
+  var Q=(T.px||T.P.map(function(p){return shapeAt(T,p);})),pt=function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1);};
+  var outer='M '+Q.map(pt).join(' L ')+' Z',inner='M '+[[left,bottom],[left,top],[right,top],[right,bottom]].map(function(p){return pt(shapeAt(T,p));}).join(' L ')+' Z',id='shapeMbGap'+(++SHAPE_MB_CLIP);
+  return `<defs><clipPath id='${id}'><path d='${outer}'/></clipPath></defs><path class='shape-muntin-gap' d='${outer} ${inner}' fill='#000' fill-rule='evenodd' clip-path='url(#${id})'/>`;
+}
 /* Sightline: расстояния в свету — от зазора до первого бара, между барами и до
    противоположной кромки. Это главное, что читает цех: бар ставят по этим
    размерам, а не по осям. Меряется по ЛИЦУ бара, поэтому от оси отнимается
    половина профиля.
 
-   Каждый размер идёт через общий shapeDimChainSvg и потому умеет то же, что
-   размеры отверстий и фурнитуры: клик открывает пилюлю − / + / hide, сдвиг и
-   скрытие живут в sDraft.dims и в отпечаток формы не входят — подвинутая
-   подпись не должна помечать строки заказов устаревшими. */
-const SHAPE_MUNTIN_DIM='mb:';
+   Каждый размер рисует общий shapeDimChainSvg (free): это подпись чертежа —
+   мышь, A− / A+ / ↻ / Hide / Reset (shapeMbDimSvg, drawingLayout['mb:…']);
+   оформление в отпечаток формы не входит — подвинутая подпись не должна
+   помечать строки заказов устаревшими. */
+const SHAPE_MUNTIN_DIM='mb:',SHAPE_MUNTIN_COL_GAP=24;
 /* Где стоят ряд и столбец размеров в свету: обычное место — 0.94 высоты и 0.86
    ширины; если там число встаёт на бар, на кромку или на линию другого размера —
    другое место той же ячейки или другая ячейка (у Prairie — средняя). Число
    остаётся в своей ячейке; шире её — повёрнуто. h / v — места чисел по ячейкам. */
-function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h){
+/* Число размера раскладки — без знака дюйма (владелец, 08.12.2026: «и так ясно, что используем»); на листе в мм — мм. */
+function shapeMbMm(T){return !!(T&&(T.metric||T.inchMark));}
+function shapeMbText(T,v){return shapeMbMm(T)?shapeMetricFormat(v*SHAPE_MM_PER_INCH):frac64(v);}
+/* outX — место столбца высот снаружи стекла слева. Столбец — внутри, как всегда; наружу — только когда внутри числа налезли
+   бы друг на друга (владелец, 08.12.2026: «всегда внутри», а наружу — «не в ту сторону, где размеры от отступа, а в другую»:
+   лесенка — справа, столбец — слева). */
+function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX){
   var cells=function(list,lo,hi){var out=[],from=lo;list.forEach(function(p){out.push([from,p-half]);from=p+half;});out.push([from,hi]);return out;},
       V=v.length?cells(v,left,right):[],H=h.length?cells(h,bottom,top):[],bars=shapeMuntinBoxes(T),glass=(T.px||T.P.map(function(p){return shapeAt(T,p);})).filter(function(p,i,all){return all.length<60||!(i%Math.ceil(all.length/60));}),
       back=function(px,f,a,b){var p=f(a),q=f(b);return a+(b-a)*(px-p)/((q-p)||1);},
-      width=function(c){return dimIn(c[1]-c[0]).length*10.8;},
+      width=function(c){return shapeMbText(T,c[1]-c[0]).length*10.8;},
       on=function(b,x,y,gap){return x!=null?b.x<x+gap&&b.x+b.w>x-gap:b.y<y+gap&&b.y+b.h>y-gap;},
       foul=function(b){
         return (bars.some(function(c){return shapeSlopeBoxHit(b,c,0);})?3:0)+
@@ -1747,19 +1825,25 @@ function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h){
         return best;
       },
       plan=function(x,y){
-        var yv=back(y,at.y,bottom,top),xv=back(x,at.x,left,right),nh=V.length-1,nv=H.length-1,
+        var out=outX!=null&&x===outX;
+        var yv=back(y,at.y,bottom,top),xv=out?left:back(x,at.x,left,right),nh=V.length-1,nv=H.length-1,
             boxH=function(w){return function(m,t){return t?{x:m-8,y:y-12-w,w:16,h:w+14}:{x:m-w/2,y:y-28,w:w,h:30};};},
             boxV=function(w){var f=function(m,t){return t?{x:x-8-w,y:m-8,w:w+10,h:15}:{x:x-36,y:m-w/2,w:38,h:w};};f.h=true;return f;},
             row=V.map(function(c,i){return spot(i?at.x(c[0]):shapeAt(T,[left,yv])[0],i<nh?at.x(c[1]):shapeAt(T,[right,yv])[0],width(c),boxH(width(c)),H.length?x:null);}),
-            col=H.map(function(c,i){return spot(i?at.y(c[0]):shapeAt(T,[xv,bottom])[1],i<nv?at.y(c[1]):shapeAt(T,[xv,top])[1],width(c),boxV(width(c)),V.length?y:null);}),cost=0;
+            col=H.map(function(c,i){
+              var lo=i?at.y(c[0]):shapeAt(T,[xv,bottom])[1],hi=i<nv?at.y(c[1]):shapeAt(T,[xv,top])[1];
+              /* Снаружи стекла число столбца ничему не мешает: по середине своей клетки. */
+              if(out)return {cost:0,m:(lo+hi)/2,tight:width(c)+6>Math.abs(hi-lo),b:{x:x,y:Math.min(lo,hi),w:24,h:Math.abs(hi-lo)},out:true};
+              return spot(lo,hi,width(c),boxV(width(c)),V.length?y:null);}),cost=out?1.5:0;
         row.concat(col).forEach(function(q){cost+=q.cost;});
         row.forEach(function(q){col.forEach(function(z){if(shapeSlopeBoxHit(q.b,z.b,2))cost+=2;});});
-        if(H.length&&[.03,.97].some(function(k){return !fabPointInPoly([x,at.y(bottom+(top-bottom)*k)],glass);}))cost+=2;
-        bars.forEach(function(b){if(b.h>b.w&&H.length&&on(b,x,null,4)||b.w>b.h&&V.length&&on(b,null,y,4))cost+=3;});
-        return {cost:cost,x:xv,y:yv,h:row,v:col};
+        if(!out&&H.length&&[.03,.97].some(function(k){return !fabPointInPoly([x,at.y(bottom+(top-bottom)*k)],glass);}))cost+=2;
+        bars.forEach(function(b){if(!out&&b.h>b.w&&H.length&&on(b,x,null,4)||b.w>b.h&&V.length&&on(b,null,y,4))cost+=3;});
+        return {cost:cost,x:xv,y:yv,h:row,v:col,outX:out?x:null};
       },best=null,
       xs=[at.x(left+(right-left)*.86)],ys=[at.y(bottom+(top-bottom)*.94)];
   if(H.length)(V.length?V:[[left,right]]).slice().reverse().forEach(function(c){xs.push(at.x(c[1])-7,at.x(c[0])+40);});
+  if(outX!=null)xs.push(outX);
   if(V.length)(H.length?H:[[bottom,top]]).slice().reverse().forEach(function(c){ys.push(at.y(c[1])+36,at.y(c[0])-10);});
   /* Обычное место свободно — дальше не ищем. */
   ys.forEach(function(y,j){xs.forEach(function(x,i){if(best&&best.cost<1)return;var q=plan(x,y);q.cost+=(i+j)*.05;if(!best||q.cost<best.cost)best=q;});});
@@ -1777,26 +1861,39 @@ function shapeMuntinSightlineSvg(T,g,half){
   var ix=Math.max(0,+g.ix||0),iy=Math.max(0,+g.iy||0);
   var left=b.minX+ix,right=b.maxX-ix,bottom=b.minY+iy,top=b.maxY-iy;
   if(!(right>left&&top>bottom))return '';
-  out+=shapeBoxSvg(T,left,bottom,right,top,1,`class='shape-muntin-sightline' fill='none' stroke='#0057b8' stroke-width='.8' stroke-dasharray='4 3' opacity='.7'`);
+  /* Пунктира зазора нет: его край показывает чёрная полоса зазора (shapeMuntinGapSvg; владелец, 08.12.2026). */
   /* Конец размера: у бара — по бару, у края — по самой кромке. */
   var end=function(x,y,lo,hi,k){var v=k?y:x;return v>lo+1e-6&&v<hi-1e-6?(k?at.y(y):at.x(x)):shapeAt(T,[x,y])[k];};
   var dimH=function(id,x1,x2,y,value,cls,q){
     if(!(value>1/64))return '';
-    var yy=at.y(y),a=end(x1,y,left,right,0),c=end(x2,y,left,right,0),text=dimIn(value);
+    var yy=at.y(y),a=end(x1,y,left,right,0),c=end(x2,y,left,right,0),text=shapeMbText(T,value);
     if(Math.abs(c-a)<6)return '';
     return shapeDimChainSvg({id:SHAPE_MUNTIN_DIM+id,axis:'h',vertical:false,cls:cls,selected:true,T:T,
-      a:[a,yy],b:[c,yy],pos:yy,dir:-1,side:-1,text:text,mid:q&&q.m,upright:!!(q&&q.tight),cell:true});
+      a:[a,yy],b:[c,yy],pos:yy,dir:-1,side:-1,text:text,mid:q&&q.m,upright:!!(q&&q.tight),cell:true,free:true,raw:true});
   };
   var dimV=function(id,y1,y2,x,value,cls,q){
     if(!(value>1/64))return '';
-    var xx=at.x(x),a=end(x,y1,bottom,top,1),c=end(x,y2,bottom,top,1),text=dimIn(value);
+    var xx=at.x(x),a=end(x,y1,bottom,top,1),c=end(x,y2,bottom,top,1),text=shapeMbText(T,value);
     if(Math.abs(c-a)<6)return '';
     return shapeDimChainSvg({id:SHAPE_MUNTIN_DIM+id,axis:'v',vertical:true,cls:cls,selected:true,T:T,
-      a:[xx,a],b:[xx,c],pos:xx,dir:-1,side:-1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),cell:true});
+      a:[xx,a],b:[xx,c],pos:xx,dir:-1,side:-1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),cell:true,free:true,raw:true});
   };
   var v=(g.v||[]).slice().sort(function(a,c){return a-c;});
   var h=(g.h||[]).slice().sort(function(a,c){return a-c;});
-  var place=shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h),rowY=place.y,colX=place.x;
+  var box=shapeBoxPx(T),outX=h.length?box.left-SHAPE_MUNTIN_COL_GAP:null;
+  var place=shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX),rowY=place.y,colX=place.x;
+  /* Столбец снаружи слева: линия за кромкой, выносные от кромки, число наружу. */
+  T.munLeft=place.outX!=null;
+  if(place.outX!=null){
+    var oX=place.outX,edge=box.left;
+    dimV=function(id,y1,y2,x,value,cls,q){
+      if(!(value>1/64))return '';
+      var a=end(left,y1,bottom,top,1),c=end(left,y2,bottom,top,1),text=shapeMbText(T,value);
+      if(Math.abs(c-a)<6)return '';
+      return shapeDimChainSvg({id:SHAPE_MUNTIN_DIM+id,axis:'v',vertical:true,cls:cls,selected:true,T:T,
+        a:[edge,a],b:[edge,c],pos:oX,dir:-1,side:-1,text:text,mid:q&&q.m,flat:!!(q&&q.tight),witness:true,cell:true,free:true,raw:true});
+    };
+  }
   /* Зазор подписан отдельно — по нему видно, откуда идёт отсчёт; число — за кромкой. */
   out+=dimH('gx',b.minX,left,rowY,ix,'gap',{m:shapeAt(T,[b.minX,rowY])[0]-11,tight:true});
   out+=dimV('gy',b.minY,bottom,colX,iy,'gap',{m:shapeAt(T,[colX,b.minY])[1]+11,tight:true});
@@ -1826,7 +1923,7 @@ function shapeMuntinRunDimsSvg(T,g,half,ctx){
     if(!(value>1/64))return;
     var y=glassTop-i*pv;
     out+=shapeDimChainSvg({id:ctx.dimId+'rv'+(i+1),axis:'h',vertical:false,cls:'run',selected:true,T:T,
-      a:[shapeAt(T,[ctx.left,ctx.top])[0],y],b:[ctx.at.x(x-half),y],pos:y,dir:-1,side:-1,text:dimIn(value)});
+      a:[shapeAt(T,[ctx.left,ctx.top])[0],y],b:[ctx.at.x(x-half),y],pos:y,dir:-1,side:-1,text:shapeMbText(T,value),free:true,raw:true});
   });
   h.forEach(function(y,i){
     if(i===0||!(ph>0))return;
@@ -1834,14 +1931,14 @@ function shapeMuntinRunDimsSvg(T,g,half,ctx){
     if(!(value>1/64))return;
     var x=glassRight+i*ph;
     out+=shapeDimChainSvg({id:ctx.dimId+'rh'+(i+1),axis:'v',vertical:true,cls:'run',selected:true,T:T,
-      a:[x,shapeAt(T,[ctx.right,ctx.bottom])[1]],b:[x,ctx.at.y(y-half)],pos:x,dir:1,side:1,text:dimIn(value)});
+      a:[x,shapeAt(T,[ctx.right,ctx.bottom])[1]],b:[x,ctx.at.y(y-half)],pos:x,dir:1,side:1,text:shapeMbText(T,value),free:true,raw:true});
   });
   return out;
 }
 /* Баров стало меньше — оформление исчезнувших размеров осталось бы мусором в
    форме и вернулось бы, когда бар снова добавят. */
 function shapeMuntinPruneDims(){
-  var all=sDraft&&sDraft.dims;if(!all)return;
+  if(!sDraft)return;var all=sDraft.dims||{};
   var m=sDraft.muntin,live={};
   if(m&&m.enabled){
     var got=shapeMuntinGeoForDraft(),geo=got&&got.geo;
@@ -1855,13 +1952,16 @@ function shapeMuntinPruneDims(){
   Object.keys(all).forEach(function(id){
     if(String(id).indexOf(SHAPE_MUNTIN_DIM)===0&&!live[id])delete all[id];
   });
+  var lay=sDraft.drawingLayout;
+  if(lay&&typeof lay==='object')Object.keys(lay).forEach(function(id){var k=String(id).replace(/^mm:/,'');if(k.indexOf(SHAPE_MUNTIN_DIM)===0&&!live[k])delete lay[id];});
 }
 function shapeDrawnProductionBody(svg,T,interactive){
   /* Стрелку размера объявляем один раз: метки объявляют её сами, а если меток
      нет — её объявляет блок выреза, иначе линии остались бы без наконечников. */
   var marks=shapeManufacturingMarkersSvg(null,T),cuts=shapeCutoutDimsSvg(T),annotations=shapeAnnotationDimsSvg(T),dims=cuts+annotations;
   /* Бары — в камере юнита: на листе одного стекла их нет. */
-  var extra=(T.lite&&!T.unit?'':shapeMuntinBarsSvg(T))+marks+(dims?(marks?'':shapeDimArrowDefs())+dims:'');
+  SHAPE_MB_MENU='';
+  var extra=(T.lite&&!T.unit?'':shapeMuntinBarsSvg(T))+marks+(dims?(marks?'':shapeDimArrowDefs())+dims:'')+SHAPE_MB_MENU;SHAPE_MB_MENU='';
   if(extra)svg=svg.replace('</svg>',extra+'</svg>');
   if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace?' placing':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
   return svg;

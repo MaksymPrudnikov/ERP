@@ -531,10 +531,10 @@ function shapeAnnOverhead(r,F,left,right){
    мышью), убрать — Hide в меню угла. Лежит в раскладке формы (show:true),
    печать и станции видят то же. Прямой угол — уголок, остальные — дуга и
    градусы; углы берутся из настоящих точек. У фигуры, где все углы прямые
-   и нет скруглённых, отмечать нечего. Metric detail показывает углы сам, как раньше.
+   и нет скруглённых, отмечать нечего. Лист в мм — так же (08.12.2026; раньше углы в мм стояли всегда).
    Уголок ставится, только когда угол прямой до сотой градуса: метка утверждает
    «этот угол прямой», и уход даже в 1/16″ делает её ложной. */
-function shapeAngleByChoice(key){return /(^|:)angle:/.test(key)&&key.indexOf('mm:')!==0;}
+function shapeAngleByChoice(key){return /(^|:)angle:/.test(key);}
 /* corners — [ключ, соседняя, вершина, соседняя (точки листа), градусы]. */
 function shapeAnnAnglesSvg(opts,corners,orient,rounded){
   var skewed=rounded||corners.some(function(c){return Math.abs(c[4]-90)>=.005&&Math.abs(c[4]-270)>=.005;});

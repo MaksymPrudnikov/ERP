@@ -234,11 +234,13 @@ module.exports=async function({page,eq}){
   return [side(noisy),salesSoldInches(42.0001),salesSoldInches(42.0625),salesSoldInches(42),[0,.00005,-.00005].map(v=>side(cut(v)))];
  }),['0,0,0,0',42,43,42,['1.5,1.5,0,0','1.5,1.5,0,0','1.5,1.5,0,0']]);
 
- eq('лист в мм: углы у дуги — по касательной (90.00 у арки, 180 не подписан), радиус — короткой выноской с хордой, если её нет среди размеров',await run(()=>{
-  const mm=k=>{skOpen(SKEX[k]());sMetricDetail=true;const d=skSvg(shapeProdDxfDrawingSvg(false,true));sMetricDetail=false;return d;},inch=k=>{skOpen(SKEX[k]());return skSvg(shapeProdDxfDrawingSvg(false,true));};
-  const deg=d=>[...d.querySelectorAll('.shape-metric-angle')].map(x=>x.textContent).sort(),rad=d=>[...d.querySelectorAll('.shape-metric-radius')].map(g=>{const l=g.querySelector('line'),v=k=>+l.getAttribute(k);return [g.querySelector('text').textContent.trim(),Math.hypot(v('x1')-v('x2'),v('y1')-v('y2'))<120];});
+ /* Углы в мм — по выбору (08.12.2026): ∠ у каждой вершины, где угол есть; включили все — по касательной у дуги. */
+ eq('лист в мм: углы у дуги — по касательной (90.00 у арки — уголок, 180 не подписан), радиус — короткой выноской с хордой, если её нет среди размеров',await run(()=>{
+  const mm=k=>{skOpen(SKEX[k]());sMetricDetail=true;const spots=[...skSvg(shapeProdDxfDrawingSvg(true,true)).querySelectorAll('.shape-angle-spot')].map(g=>g.getAttribute('data-layout-key'));
+   sDraft.drawingLayout=Object.assign({},sDraft.drawingLayout||{});spots.forEach(k=>{sDraft.drawingLayout[k]={show:true};});const d=skSvg(shapeProdDxfDrawingSvg(false,true));sMetricDetail=false;d.spots=spots.length;return d;},inch=k=>{skOpen(SKEX[k]());return skSvg(shapeProdDxfDrawingSvg(false,true));};
+  const deg=d=>[d.spots,d.querySelectorAll('.shape-right-angle').length].concat([...d.querySelectorAll('.shape-angle-label')].map(x=>x.textContent).sort()),rad=d=>[...d.querySelectorAll('.shape-metric-radius')].map(g=>{const l=g.querySelector('line'),v=k=>+l.getAttribute(k);return [g.querySelector('text').textContent.trim(),Math.hypot(v('x1')-v('x2'),v('y1')-v('y2'))<120];});
   return [deg(mm('arch')),deg(mm('quarter')),rad(inch('arch')),rad(inch('pillow')).length,rad(inch('corner'))];
- }),[['(157.38°)','(157.38°)','(90.00°)','(90.00°)'],['(90.00°)','(90.00°)','(90.00°)'],[['R 19 1/2',true]],4,[['R 6',true]]]);
+ }),[[4,2,'157.38°','157.38°'],[3,3],[['R 19 1/2',true]],4,[['R 6',true]]]);
 
  eq('лист цеха: катеты среза угла, отверстия одного ряда — разными строками, клемма на кромке выреза — размер у выреза, обработка не на числах',await run(()=>{
   skOpen(SKEX.corner());const legs=[...skSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('.shape-metric-length')].map(x=>x.textContent.trim()).filter(x=>/×/.test(x));

@@ -308,7 +308,7 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
   var near=metric.segments.map(function(seg){return shapeNearAxisOf(seg.p1,seg.p2,msize);});
   function runMm(seg,i){return near[i]?shapeMetricRound(shapeNearAxisRun(seg.p1,seg.p2)*SHAPE_MM_PER_INCH):seg.lengthMm;}
   /* Прямой размер наклонной кромки — за размерами её фурнитуры. */
-  var sides=shapeEdgeSides(result&&result.definition);
+  var sides=shapeEdgeSides(result&&result.definition,F);
   /* Размер, отодвинутый подписью ухода, отодвигает и общий габарит. */
   var pushed={L:0,R:0},rows={L:0,R:0,T:0,B:0};
   /* Габарит скрыт — число остаётся у наклонной кромки: раньше стояли оба. */
@@ -390,22 +390,11 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
     /* Касательный стык дуги с прямой: на ломаной дуге он недобирает полшага. */
     if(arcSeg[i]!==arcSeg[(i-1+n)%n]){var nb=metric.vertices[arcSeg[i]?(i+1)%n:(i-1+n)%n];if(Math.abs(v.angleDeg-180)<=Math.abs(nb.angleDeg-180)*.6+.05)return;}
     var b=Q[i],prev=Q[(i-1+n)%n],next=Q[(i+1)%n];
-    /* Дюймовый лист: угол ставит только сам владелец (shapeAnnAngleSvg). */
-    if(opts.inchSheet){corners.push([kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],prev,b,next,v.angleDeg]);return;}
-    var a0=Math.atan2(next[1]-b[1],next[0]-b[0]),a1=Math.atan2(prev[1]-b[1],prev[0]-b[0]);
-    var span=orient>0?shapeMetricPositiveAngle(a1-a0):shapeMetricPositiveAngle(a0-a1),delta=orient*span;
-    var r=Math.max(12,Math.min(30,Math.min(Math.hypot(prev[0]-b[0],prev[1]-b[1]),Math.hypot(next[0]-b[0],next[1]-b[1]))*.24));
-    var mid=a0+delta/2,key=kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],angText='('+shapeMetricFormat(v.angleDeg)+'°)',spot=shapeAngleSpot(mo,b,mid,r,15+(cleanMetric||F.px?10:0),angText.length*13.5*.56,Math.abs(delta)),lx=spot[0],ly=spot[1];
-    var angleText='<text class="shape-metric-angle" data-vertex-index="'+i+'" data-convex="'+(v.convex?'true':'false')+'" x="'+lx+'" y="'+(ly+4.5)+'" text-anchor="middle" font-size="13.5" font-weight="600" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill">'+angText+'</text>';
-    /* Скрытый угол уходит вместе с дугой: дуга без числа ничего не говорит. */
-    if(shapeLayoutHidden(mo,key)){o+=shapeAnnItem(mo,key,angleText,lx,ly);return;}
-    var steps=Math.max(5,Math.ceil(span/(Math.PI/12))),arc='';
-    for(var j=0;j<=steps;j++){var t=a0+delta*j/steps,ax=b[0]+Math.cos(t)*r,ay=b[1]+Math.sin(t)*r;arc+=(j?' L ':'M ')+ax+' '+ay;}
-    if(spot.lead)o+=shapeSlopeLeader([b[0]+Math.cos(mid)*r,b[1]+Math.sin(mid)*r],spot.lead);
-    o+='<path class="shape-metric-angle-arc" data-vertex-index="'+i+'" d="'+arc+'" fill="none" stroke="'+c+'" stroke-width="1.15"/>';
-    o+=shapeAnnItem(mo,key,angleText,lx,ly,{from:[b[0],b[1]],vw:mo.vw});
+    /* Угол ставит только сам владелец — и на дюймовом листе, и в мм (08.12.2026: «спрячь, как в других чертежах: при
+       нажатии они появляются»): ∠ у вершины, клик — угол на листе (shapeAnnAngleSvg). */
+    corners.push([kp+'angle:'+ek[(i-1+n)%n]+'~'+ek[i],prev,b,next,v.angleDeg]);
   });
-  o+=shapeAnnAnglesSvg(mo,corners,orient);
+  o+=shapeAnnAnglesSvg(mo,corners,orient,arcSeg.some(Boolean));
   o+=shapeMetricCurvesSvg(metric,arcSeg,DP,c,mo,F);
   var xs=Q.map(function(p){return p[0];}),ys=Q.map(function(p){return p[1];});
   var box={left:Math.min.apply(null,xs),right:Math.max.apply(null,xs),top:Math.min.apply(null,ys),bottom:Math.max.apply(null,ys)};
@@ -687,8 +676,9 @@ function shapeOpText(o){
 /* Шаг рядов размеров фурнитуры у одной стороны: число ряда не ложится на соседнюю
    линию (владелец, 03.12.2026: «число затмило линию»). */
 var SHAPE_MARK_ROW=36,SHAPE_MUNTIN_ROW=28;
-function shapeEdgeSides(def){
-  var mfg={L:0,R:0,T:0,B:0},keys={left:'L',right:'R',top:'T',bottom:'B'},mun={T:0,R:0},m=def&&def.muntin;
+/* F.munLeft — столбец высот раскладки встал снаружи слева (тесно внутри; ERP решает до листа): длина левой стороны — за ним. */
+function shapeEdgeSides(def,F){
+  var mfg={L:0,R:0,T:0,B:0},keys={left:'L',right:'R',top:'T',bottom:'B'},mun={T:0,R:0,L:F&&F.munLeft?1:0},m=def&&def.muntin;
   ((def&&def.manufacturingItems)||[]).forEach(function(it){var k=it&&it.type!=='hole'&&!it.cutoutId&&keys[it.edge||it.edgeId&&shapeDxfItemSide(it,def)];if(k)mfg[k]=Math.min(4,mfg[k]+1);});
   /* Раскладка ставит «лесенку» накопительных размеров над стеклом (ряд на
      каждый вертикальный бар со второго) и справа (горизонтальные), шаг до
@@ -709,7 +699,7 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
      стороны: ряд 34 px + SHAPE_MARK_ROW на следующий, подпись ещё на 19 px наружу. Длина
      стороны — общий размер — уходит за них: крупная подпись иначе ложилась
      на их подписи (28.09.2026, кегль 18). */
-  var sides=shapeEdgeSides(result.definition),mfgSide=sides.mfg,munRows=sides.mun,sideBase=sides.base;
+  var sides=shapeEdgeSides(result.definition,F),mfgSide=sides.mfg,munRows=sides.mun,sideBase=sides.base;
   ['L','R','T','B'].forEach(function(k){if(mfgSide[k])ext[k]=Math.max(ext[k],62+(mfgSide[k]-1)*SHAPE_MARK_ROW);if(munRows[k])ext[k]=Math.max(ext[k],munRows[k]*22+25);});
   var orient=fabSignedArea(result.points),lanes={},out='',DP=(layer&&layer.DP)||function(p){return shapeAt(F,p);};
   shapeEdgeGroups(result.geometry).forEach(function(g){
@@ -896,6 +886,8 @@ function shapeProductionDrawingFrame(result,opts){
   var framePoints=(result.points||[]).slice();
   if(metric)metric.vertices.forEach(function(v){framePoints.push(v.point);});
   var pT=(shapeAnnNeedsOverhead(result)?210:150)+(+opts.padT||0),pB=170+(+opts.padB||0),pL=170+(+opts.padL||0),pR=190+(+opts.padR||0);
+  /* Лист в мм: габарит ширины (мм и дюймы под ним) — над лесенкой раскладки, не на ней и не под шапкой листа. */
+  var munDef=result&&result.definition&&result.definition.muntin;if((metric||opts.units==='mm')&&munDef&&munDef.enabled&&(+munDef.verticalBars||0)>1)pT+=60;
   /* Скос (shape/slope): рамка вмещает и увеличенный контур, а габариты F.b,
      F.W, F.H остаются настоящими. У Smart-Shape усиление своё (shapeAnnDisplay). */
   var smart=shapeIsSmartResult(result),points=result.points||[],geo=result.geometry||{},ids=geo.pointEdgeIds||(geo.edges||[]).map(function(e){return e.id;}),
@@ -906,7 +898,7 @@ function shapeProductionDrawingFrame(result,opts){
      SVG целиком, поэтому ручная расстановка не сжимается повторно. */
   var LONG=SHAPE_SLOPE_LONG,SHORT=260;
   var aw=ar>=1?LONG:Math.max(SHORT,LONG*ar),ah=ar>=1?Math.max(SHORT,LONG/ar):LONG;
-  var F=shapeDrawingFrame(framePoints,{vw:Math.round(aw+pL+pR),vh:Math.round(ah+pT+pB),pL:pL,pR:pR,pT:pT,pB:pB});
+  var F=shapeDrawingFrame(framePoints,{vw:Math.round(aw+pL+pR),vh:Math.round(ah+pT+pB),pL:pL,pR:pR,pT:pT,pB:pB});F.munLeft=!!opts.munLeft;
   if(disp){
     F.b=trueB;F.W=Math.max(.001,trueB.maxX-trueB.minX);F.H=Math.max(.001,trueB.maxY-trueB.minY);
     F.x0=F.X(trueB.minX);F.y0=F.Y(trueB.maxY);F.dw=F.W*F.sc;F.dh=F.H*F.sc;
