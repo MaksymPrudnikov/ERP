@@ -1455,7 +1455,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       return {legacySource:legacy.source,legacyFingerprintStable:shapeFingerprint(legacy)===oldFingerprint,
         parsed:{ok:parsed.ok,width16:parsed.preview.width16,height16:parsed.preview.height16,points:parsed.preview.points.length,mm:badUnits.ok&&[badUnits.preview.width16,badUnits.preview.height16],open:openContour.ok},
         external:{valid:r.valid,external:r.externalFile,sourceValid:r.sourceValid,cutting:!!r.cutting,fingerprint:!!r.fingerprint,width16:Math.round(r.width*16),height16:Math.round(r.height*16),billable:+(r.billableArea/144).toFixed(4)},
-        muntin:{valid:mr.valid,code:mr.code},bad:{sourceValid:bad.sourceValid},concave:{valid:concaveResult.valid,cuttingValid:!!(concaveCut&&concaveCut.valid),points:concaveCut&&concaveCut.points.length,removed:concaveCut&&concaveCut.notchesRemoved,exact:!!(concaveCut&&JSON.stringify(concaveCut.points)===JSON.stringify(concavePoints)),machineExact:!!(concavePayload&&JSON.stringify(concavePayload.outer.points)===JSON.stringify(concavePoints)),dxfVertices:(concaveDxf&&concaveDxf.match(/\nVERTEX\n/g)||[]).length}};
+        muntin:{valid:mr.valid,code:mr.code},bad:{sourceValid:bad.sourceValid},concave:{valid:concaveResult.valid,cuttingValid:!!(concaveCut&&concaveCut.valid),points:concaveCut&&concaveCut.points.length,removed:concaveCut&&concaveCut.notchesRemoved,exact:!!(concaveCut&&JSON.stringify(concaveCut.points)===JSON.stringify(concavePoints)),machineExact:!!(concavePayload&&JSON.stringify(concavePayload.outer.points)===JSON.stringify(concavePoints)),dxfLines:(concaveDxf&&concaveDxf.match(/\nLINE\n/g)||[]).length}};
     });
     eq('legacy Shape получает drawn source без изменения fingerprint', {source:dxfSource.legacySource,stable:dxfSource.legacyFingerprintStable}, {source:{kind:'drawn',fileName:'',fileSize:0,uploadedAt:'',note:''},stable:true});
     eq('Fusion DXF читается в inches и округляется до 1/16; файл в мм пересчитывается', dxfSource.parsed, {ok:true,width16:391,height16:1295,points:4,mm:[15,51],open:false});
@@ -1463,8 +1463,9 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     eq('Muntin не использует внешний DXF как рассчитанную ERP-геометрию', dxfSource.muntin, {valid:false,code:'MUNTIN_SHAPE_INVALID'});
     eq('битый DXF source отклоняется', dxfSource.bad, {sourceValid:false});
     /* С 10.12.2026 стол режет внешнюю оболочку и у DXF (владелец: «никаких внутренних в cutting table — может угробить стекло»):
-       вогнутый файл на стол — 4 точки оболочки, выемка после кромки; чертёж и Finished DXF — файл как есть. */
-    eq('вогнутый DXF: на стол — внешняя оболочка (выемка после кромки), файл на чертеже — как есть', dxfSource.concave, {valid:true,cuttingValid:true,points:4,removed:4,exact:false,machineExact:false,dxfVertices:4});
+       вогнутый файл на стол — 4 точки оболочки, выемка после кромки; чертёж и Finished DXF — файл как есть. С 10.12 DXF пишет
+       прямые LINE, а не точки POLYLINE: на стол — 4 прямые. */
+    eq('вогнутый DXF: на стол — внешняя оболочка (выемка после кромки), файл на чертеже — как есть', dxfSource.concave, {valid:true,cuttingValid:true,points:4,removed:4,exact:false,machineExact:false,dxfLines:4});
 
     const manufacturing = await p.evaluate(() => {
       const base=newShapeDef('rectangle');base.id='mi-base';base.w='20';base.h='40';
