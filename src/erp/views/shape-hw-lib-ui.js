@@ -143,7 +143,7 @@ function shapeHwItemWhereText(item){
   var g=shapeManufacturingGeometry(),edge=item.edge||'left',ed=g&&shapeMiEdgeDefs(item,g)[edge];if(!ed)return '';
   var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,ed.len,shapeMiRun(item,ed)),d=+item.distance||0;
   /* Угловой в самом углу — так и пишем: «Top · left corner» (аудит 10.12.2026: шапка писала 15″, а вырез стоял в углу). */
-  if(item.cut&&shapeHwCutAtCorner(item.cut)&&Math.min(d,ed.len-d)<1/32){var atEnd=d>ed.len/2,v=edge==='left'||edge==='right';return shapeMiEdgeTitle(item)+' · '+(v?(atEnd?'top':'bottom'):(atEnd?'right':'left'))+' corner';}
+  if(item.cut&&shapeHwCutAtCorner(item.cut)&&Math.min(d,ed.len-d)<1/32){var atEnd=d>ed.len/2,v=edge==='left'||edge==='right',side=shapeHwCornerSide(item,g,shapeHwWindows());return shapeMiEdgeTitle(item)+' · '+(v?(atEnd?'top':'bottom'):(atEnd?'right':'left'))+' corner'+(side?' · side '+shapeDim16(side.len):'');}
   return shapeMiEdgeTitle(item)+' · '+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd,!!shapeMiCutout(item));
 }
 function shapeHwTemplateSheetHTML(id){
@@ -310,11 +310,27 @@ function shapeHwItemFrame(item,g,wins){
   if(!glass([q[0]+nx*.01,q[1]+ny*.01])&&glass([q[0]-nx*.01,q[1]-ny*.01])){nx=-nx;ny=-ny;}
   return {x:p[0],y:p[1],tx:tx,ty:ty,nx:nx,ny:ny,off:off};
 }
+/* Угловой вырез в непрямом углу: форма — под прямым углом к своей кромке (владелец 10.12.2026: «вариант А самый правильный»),
+   но по боковой кромке выходит другая длина — её и пишем («нужно показывать реальную цифру»). Ответ: {len, C, s, t} в дюймах
+   или null (прямой угол, не в углу, не угловой). */
+function shapeHwCornerSide(item,g,wins){
+  if(!item||!item.cut||!shapeHwCutAtCorner(item.cut)||!g||!g.P)return null;
+  var o=shapeHwItemFrame(item,g,wins||[]);if(!o||o.off)return null;
+  var P=g.P,C=[o.x,o.y],k=-1,best=1e-6;P.forEach(function(q,i){var d=Math.hypot(q[0]-C[0],q[1]-C[1]);if(d<best){best=d;k=i;}});if(k<0)return null;
+  var nb=[P[(k-1+P.length)%P.length],P[(k+1)%P.length]].map(function(q){var dx=q[0]-C[0],dy=q[1]-C[1],L=Math.hypot(dx,dy)||1;return [dx/L,dy/L];});
+  var s=nb.sort(function(a,b){return Math.abs(a[0]*o.tx+a[1]*o.ty)-Math.abs(b[0]*o.tx+b[1]*o.ty);})[0];
+  if(Math.abs(s[0]*o.tx+s[1]*o.ty)<1e-3)return null;
+  var len=0;shapeHwCutShapesAt(item.cut,o).forEach(function(sh){if(sh.hole)return;var Q=sh.pts;for(var i=0;i<Q.length;i++){var a=Q[i],b=Q[(i+1)%Q.length],ex=b[0]-a[0],ey=b[1]-a[1],den=s[0]*ey-s[1]*ex;if(Math.abs(den)<1e-12)continue;
+    var wx=a[0]-C[0],wy=a[1]-C[1],lam=(wx*ey-wy*ex)/den,mu=(wx*s[1]-wy*s[0])/den;if(mu>=-1e-9&&mu<=1+1e-9&&lam>len)len=lam;}});
+  return len>1e-6?{len:len,C:C,s:s,t:[o.tx,o.ty]}:null;
+}
 /* Вырез на чертеже: оси из shapeHwItemFrame (дюймы) переводятся в точки экрана; обрезка — по стеклу и окнам. */
 function shapeHwItemCutSvg(item,T,pt,AT){
   if(!item||!item.cut||!pt||!pt.edge||!T||!T.P)return '';
   var wins=shapeHwWindows(),o=shapeHwItemFrame(item,{P:T.P,b:T.b},wins);if(!o)return '';
   var P0=AT([o.x,o.y]),Pt=AT([o.x+o.tx,o.y+o.ty]),Pn=AT([o.x+o.nx,o.y+o.ny]),sc=T.sc||1,f=function(n){return Math.round(n*10)/10;};
   var ring=function(P){return 'M'+P.map(function(q){var z=AT(q);return f(z[0])+' '+f(z[1]);}).join('L')+'Z';};
-  return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')});
+  var side=shapeHwCornerSide(item,{P:T.P,b:T.b},wins),sideTxt='';
+  if(side){var m=AT([side.C[0]+side.s[0]*side.len/2-side.t[0]*.45,side.C[1]+side.s[1]*side.len/2-side.t[1]*.45]);sideTxt='<text class="shape-hw-side" x="'+f(m[0])+'" y="'+f(m[1])+'" text-anchor="middle" font-size="12" font-weight="700" fill="#d92d20">'+esc(shapeDrawingDim16(side.len))+'</text>';}
+  return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')})+sideTxt;
 }
