@@ -167,7 +167,10 @@ function shapeHwCutPictureSvg(c,opt){
     ds+=dim(c.type==='corner'?'along':'length',[0,0],[endU,0],-(sm?14:24),c.type==='patch'?fr16(endU):fr(endU))+dim(c.type==='corner'?'up':'depth',[0,0],[0,endV],sm?14:24,fr(endV));
     if(!opt.simple){
       if(c.type==='corner'&&c.corners==='radius')ds+=note('r',[c.along+.1,c.up+.35],'R '+fr(c.r));
-      if(c.type==='corner'&&c.corners==='hole')ds+=note(on('over')?'over':'hole',[c.along+.25,c.up+.6],'Ø '+fr(c.hole),[c.along+(c.over||0)-c.hole/2,c.up+(c.over||0)-c.hole/2]);
+      if(c.type==='corner'&&c.corners==='hole'){ds+=note('hole',[c.along+.25,c.up+.6],'Ø '+fr(c.hole),[c.along+(c.over||0)-c.hole/2,c.up+(c.over||0)-c.hole/2]);
+        /* Насколько отверстие выходит за линии паза (Hole past lines) — тоже размером: без него отверстие на шаблоне не
+           разметить (аудит 10.12.2026). */
+        if(c.over)ds+=dim('over',[c.along,c.up+(c.over||0)-c.hole/2],[c.along+c.over,c.up+(c.over||0)-c.hole/2],-(c.hole/2*sc+16*K),fr(c.over),true);}
       if(c.type==='patch')ds+=dim('flat',[0,c.depth],[c.flat,c.depth],14,fr(c.flat))+note('r1',[c.flat+.3,c.depth+.55],'R '+fr(c.r1))+note('r2',[pg.length-2.1,.3],'R '+fr(c.r2))+
         cross(c.holeAlong,c.holeIn)+note('hole',[c.holeAlong+c.hole/2+.12,c.holeIn+c.hole/2+.45],'Ø '+fr(c.hole))+
         dim('holeAlong',[0,c.holeIn+c.hole/2+.9],[c.holeAlong,c.holeIn+c.hole/2+.9],0,fr(c.holeAlong))+'<line x1="'+f(P(c.holeAlong,c.holeIn)[0])+'" y1="'+f(P(c.holeAlong,c.holeIn)[1])+'" x2="'+f(P(c.holeAlong,c.holeIn+c.hole/2+.95)[0])+'" y2="'+f(P(c.holeAlong,c.holeIn+c.hole/2+.95)[1])+'" stroke="#98a2b3" stroke-width=".8" stroke-dasharray="4 3"/>'+

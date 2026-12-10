@@ -68,8 +68,10 @@ function shapeHwCutSnap(cut){return cut?shapeHwCutNormalize(cut):null;}
 /* Снимок модели в метке: имя и вырез — как у справочника сейчас; дальше заказ живёт своей копией. */
 function shapeHwApplyModel(item,row){
   if(!item||!row)return;
-  item.modelId=row.id;item.model=row.name;
-  var c=shapeHwCutSnap(row.cutout);if(c)item.cut=c;else delete item.cut;
+  item.modelId=row.id;item.model=row.name;item.modelShort=typeof hardwareModelShort==='function'?hardwareModelShort(row):'';if(!item.modelShort)delete item.modelShort;
+  /* libCut — числа модели на момент постановки: жёлтое и ↺ — от них, а не от сегодняшней модели (после ✎ Edit поставленные
+     метки не «изменены» и ↺ не подставляет новые числа, аудит 10.12.2026). */
+  var c=shapeHwCutSnap(row.cutout);if(c){item.cut=c;item.libCut=JSON.parse(JSON.stringify(c));}else{delete item.cut;delete item.libCut;}
 }
 /* Угловой вырез стоит в углу: метка садится на ближний конец своей кромки. */
 function shapeHwSnapCorner(item){
@@ -87,10 +89,20 @@ function shapeHwFocus(id,key){
 function shapeHwCutSet(id,key,v){
   var item=shapeManufacturingItemById(id);if(!item||!item.cut)return;
   var p=fabParseDimStrict(String(v==null?'':v));
-  if(!(p.ok&&p.v>=0))return render();
+  if(!(p.ok&&p.v>=0))return shapeHwRenderKeep();
   var next=Object.assign({},item.cut);next[key]=p.v;
-  var n=shapeHwCutNormalize(next);if(!n)return render();
-  item.cut=n;sHwFocus={id:String(id),key:String(key)};render();
+  var n=shapeHwCutNormalize(next);if(!n)return shapeHwRenderKeep();
+  item.cut=n;sHwFocus={id:String(id),key:String(key)};shapeHwRenderKeep();
+}
+/* Перерисовка после ввода числа — когда фокус уже ушёл туда, куда кликнули или нажали Tab, и с возвратом фокуса в это же поле:
+   раньше render() в change заменял поле под мышью, и следующее число никуда не вводилось (аудит 10.12.2026). */
+function shapeHwRenderKeep(){
+  setTimeout(function(){
+    var a=document.activeElement,k=a&&a.getAttribute&&a.getAttribute('data-hw-field'),box=k&&a.closest&&a.closest('[data-hw-template]'),tid=box&&box.getAttribute('data-hw-template'),s0=a&&a.selectionStart,s1=a&&a.selectionEnd;
+    render();
+    if(!k)return;var n=document.querySelector((tid?'[data-hw-template="'+tid+'"] ':'')+'input[data-hw-field="'+k+'"]');
+    if(n){n.focus();try{n.setSelectionRange(s0,s1);}catch(e){}}
+  },0);
 }
 function shapeHwCutCorners(id,v){
   var item=shapeManufacturingItemById(id);if(!item||!item.cut)return;
@@ -101,7 +113,7 @@ function shapeHwCutCorners(id,v){
 }
 function shapeHwCutReset(id){
   var item=shapeManufacturingItemById(id),row=item&&hardwareModelById(item.modelId);
-  var c=row&&shapeHwCutSnap(row.cutout);if(c){item.cut=c;render();}
+  var c=item&&(item.libCut?shapeHwCutSnap(item.libCut):row&&shapeHwCutSnap(row.cutout));if(c){item.cut=c;render();}
 }
 function shapeHwCornersHTML(cut,act){
   if(cut.type!=='notch'&&cut.type!=='corner')return '';
@@ -110,7 +122,7 @@ function shapeHwCornersHTML(cut,act){
 }
 function shapeHwTemplateHTML(item){
   if(!item||item.type==='hole'||!item.cut)return '';
-  var id=String(item.id),cut=item.cut,row=hardwareModelById(item.modelId),lib=row&&row.cutout&&row.cutout.type===cut.type?row.cutout:null,changed=false;
+  var id=String(item.id),cut=item.cut,row=hardwareModelById(item.modelId),base=item.libCut||(row&&row.cutout),lib=base&&base.type===cut.type?base:null,changed=false;
   var hl=sHwFocus&&sHwFocus.id===id?sHwFocus.key:null;
   var fields=shapeHwCutFields(cut).map(function(f){
     var diff=lib&&lib[f[0]]!=null&&Math.abs(lib[f[0]]-cut[f[0]])>1e-6;if(diff)changed=true;

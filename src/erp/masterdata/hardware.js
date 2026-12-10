@@ -288,6 +288,7 @@ function hardwareModelShort(row){
 }
 function hardwareItemModelShort(item){
   if(!item)return '';
+  if(item.modelShort)return item.modelShort;
   var row=hardwareModelById(item.modelId);
   if(row)return hardwareModelShort(row);
   return hwDeriveModelShort(hwStr(item.model),'');

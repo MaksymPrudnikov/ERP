@@ -1013,6 +1013,8 @@ function mdHwModelSync(){
  const r=mdHwModelDraft;if(!r)return;
  [['kind','md_hwModelKind'],['name','md_hwModelName'],['series','md_hwModelSeries'],['short','md_hwModelShort'],['thickness','md_hwModelThickness'],['supplierCode','md_hwModelCode'],['note','md_hwModelNote'],['maker','md_hwModelMaker'],['link','md_hwModelLink']]
   .forEach(([k,id])=>{if(document.getElementById(id))r[k]=mdVal(id);});
+ /* Status — тоже в черновик: после ✎ Cutout → Apply форма строится из черновика (аудит 10.12.2026: inactive возвращался). */
+ if(document.getElementById('md_hwModelActive'))r.active=mdVal('md_hwModelActive')!=='0';
 }
 function mdHwModelCutout(){mdHwModelSync();shapeHwModalOpen('md','');}
 function mdHwModelSave(){
