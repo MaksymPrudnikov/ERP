@@ -113,15 +113,20 @@ const FIN_TOTALS_NEUTRAL=new Set(['stationScan','stationScanSeq','productionRout
  'skidReturn','sheetBreak','stockOffcut','stockOffcutSeq','inventoryEvent','consumableEvent','stockItemEvent','purchasingEvent','purchaseOrder','purchaseOrderSeq','purchaseReceipt','purchaseReceiptSeq',
  'report','archiveRunDay','terminal','skip','productionUnbatch']);
 let finTotalsKeep=new Map();
-/* Фигура строки (ownerLineId) — забыть её заказ; новая фигура — ничего (от
-   неё не зависел ни один посчитанный заказ); фигура библиотеки — все. */
+/* Фигура строки (ownerLineId) — забыть её заказ; фигура библиотеки — все.
+   Заказ, строка которого ссылается на фигуру (shapeRef, liteShapes), забывается
+   при любой её записи — и новой: заказ и его фигура приходят с сервера разными
+   порциями, сумма, посчитанная между ними без фигуры, оставалась в памяти
+   (аудит Codex 10.12.2026: 810,91 вместо 1 651,83). */
 /* own — своя запись (storageBaseApply): только она прогревает итоги заново. */
 function finTotalsForget(changes,own){
  if(!finTotalsKeep.size)return;
- let lines=null;
+ let lines=null,refs=null;
  for(const c of changes){
   if(c.tbl==='salesOrder'||c.tbl==='financeTerms')finTotalsKeep.delete(String(c.id));
   else if(c.tbl==='shapeDef'){
+   if(!refs){refs=new Map();finTotalsKeep.forEach((k,id)=>(k.order&&k.order.lines||[]).forEach(l=>[l.shapeRef].concat(Object.values(l.liteShapes||{})).forEach(r=>{if(!r||!r.id)return;let set=refs.get(String(r.id));if(!set)refs.set(String(r.id),set=new Set());set.add(id);})));}
+   (refs.get(String(c.id))||[]).forEach(id=>finTotalsKeep.delete(id));
    const was=storageBase.get('shapeDef'),old=was&&was.get(c.id);if(!old)continue;
    const owners=[old.t,c.del?null:c.data].filter(Boolean).map(t=>{try{return JSON.parse(t).ownerLineId||'';}catch(e){return '';}});
    if(owners.some(x=>!x)){finTotalsKeep=new Map();if(own)finTotalsWarm();return;}

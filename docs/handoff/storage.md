@@ -24,5 +24,7 @@
 (`READ_KEEP`): суммы заказов (`finTotalsKeep`, после F5 — в простое сразу), себестоимость (`costOrder`), цена, площадь
 и отпечаток строки заказа из базы (`readLine`, `readDbOrder`; черновик `soDraft` — на отрисовку). Запись сбрасывает
 всё, кроме своей записи только заказов и их журнала (Notes списка — `touchScope`, On Hold): себестоимость других
-заказов остаётся (`readMemoReset(lines, orders)`). Тесты сверяют память с расчётом заново (`GF_SCOPE_CHECK`). Сторожа:
+заказов остаётся (`readMemoReset(lines, orders)`). Фоном после открытия: итоги заказов (`finTotalsWarm`), архив
+(`archiveAuto`), свежие количества строк со старым отпечатком (`salesMeasureRefreshAuto`, через 20 с; со связью с
+сервером — один ПК в день по замку архива `erp_archive_take`); в тестах и замерах их выключает `GF_NO_ARCHIVE`. Тесты сверяют память с расчётом заново (`GF_SCOPE_CHECK`). Сторожа:
 `test/storage-records.js`, `storage-cold`, `archive`, `base-start`, `read-scope`, `narrow-write`, `sales-speed`.
