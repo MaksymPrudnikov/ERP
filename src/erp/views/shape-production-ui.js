@@ -435,7 +435,13 @@ shapePlaceManufacturingFromEvent=function(ev,svg){
   if(!sManufacturingPlace||!sDraft||!shapeIsDxfSource(sDraft)||sManufacturingPlace.type==='hole')return __shapeProdPlaceManufacturing(ev,svg);
   var T=shapeProdDxfTransform();if(!T)return;var pt=svg.createSVGPoint(),M=svg.getScreenCTM();if(!M)return;pt.x=ev.clientX;pt.y=ev.clientY;pt=pt.matrixTransform(M.inverse());var glass=shapeInv(T,[pt.x,pt.y]),snap=shapeProdNearestDxfEdge(glass[0],glass[1]);if(!snap){alert('No valid DXF segment is available for this item.');return;}
   if(sManufacturingPlace.moveId){var moving=shapeManufacturingItems().find(function(v){return v.id===sManufacturingPlace.moveId;});if(moving){moving.edgeId=snap.edgeId;delete moving.edge;moving.distance=snap.distance;}}
-  else shapeManufacturingItems().push(shapeNormalizeManufacturingItem({id:shapeNewEntityId('mi-'),type:sManufacturingPlace.type,note:'',edgeId:snap.edgeId,distance:snap.distance}));
+  else{
+    /* Модель из библиотеки — как у обычной формы: снимок имени и выреза, угловой — в ближний угол, библиотека закрывается
+       (аудит 10.12.2026: у формы из DXF и 2D sketch метка вставала без модели). */
+    var made=shapeNormalizeManufacturingItem({id:shapeNewEntityId('mi-'),type:sManufacturingPlace.type,note:'',edgeId:snap.edgeId,distance:snap.distance}),libRow=sManufacturingPlace.modelId&&typeof hardwareModelById==='function'&&hardwareModelById(sManufacturingPlace.modelId);
+    shapeManufacturingItems().push(made);
+    if(libRow){shapeHwApplyModel(made,libRow);shapeHwSnapCorner(made);sHwLib=null;}
+  }
   sManufacturingSelected=null;sManufacturingPlace=null;render();
 };
 function shapeProdSetManufacturingSegment(id,edgeId){
@@ -486,7 +492,7 @@ shapeManufacturingMarkersSvg=function(source,T){
   if(drawn.length){var all=sDraft.manufacturingItems;try{sDraft.manufacturingItems=drawn;holesSvg+=__shapeProdManufacturingMarkers(source,T);}finally{sDraft.manufacturingItems=all;}}
   return shapeDimArrowDefs()+holesSvg+items.filter(function(item){return item.type!=='hole'&&onEdge.indexOf(item)<0;}).map(function(item,i){
     var chosen=item.id===sManufacturingSelected,selected=chosen?' selected':'',label=shapeMarkDrawingLabel(item);
-    var pt=shapeManufacturingEdgePoint(item,{P:T.P,b:T.b});if(!pt)return'';var e=pt.edge,q=shapeAt(T,[pt.x,pt.y]),x=q[0],y=q[1],q1=shapeAt(T,e.start),q2=shapeAt(T,e.end),ang=Math.atan2(q2[1]-q1[1],q2[0]-q1[0])*180/Math.PI,mark=item.type==='clamp'?`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`:`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/></g>`;return `<g class='shape-mi-marker ${item.type}${selected}' ${onActStop('click',shapeMiCardSet,String(item.id??''))}>${mark}<text data-raw x='${x+20}' y='${y-16}'>${esc(label+' · '+item.edgeId+' @ '+shapeDrawingDim16(shapeMiShownDistance(item,pt.edge&&pt.edge.len)))}</text></g>`;
+    var pt=shapeManufacturingEdgePoint(item,{P:T.P,b:T.b});if(!pt)return'';var e=pt.edge,q=shapeAt(T,[pt.x,pt.y]),x=q[0],y=q[1],q1=shapeAt(T,e.start),q2=shapeAt(T,e.end),ang=Math.atan2(q2[1]-q1[1],q2[0]-q1[0])*180/Math.PI,mark=item.type==='clamp'?`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`:`<g transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/></g>`;return `<g class='shape-mi-marker ${item.type}${selected}' ${onActStop('click',shapeMiCardSet,String(item.id??''))}>${item.cut?shapeHwItemCutSvg(item,T,pt,function(q){return shapeAt(T,q);}):mark}<text data-raw x='${x+20}' y='${y-16}'>${esc(label+' · '+item.edgeId+' @ '+shapeDrawingDim16(shapeMiShownDistance(item,pt.edge&&pt.edge.len)))}</text></g>`;
   }).join('');
 };
 /* Список меток для фигуры из DXF. Отличие одно: метка привязана к конкретному
@@ -620,7 +626,7 @@ function shapeProdDownloadDxf(kind,cuts){
   if(kind==='finished'&&!cuts&&typeof shapeHwDxfCuts==='function'&&shapeHwDxfCuts())return shapeHwDxfOpen('prod');
   var pr=ShapeModule.dxfProductionResult(sDraft);if(!pr.valid)return alert(pr.reason||'Cutting is blocked.');var base=shapeSafeFileName((sDraft.name||'Shape')+'_R'+(sDraft.revision||0));
   if(kind==='dxf')return shapeDownload(ShapeModule.genericDxf(pr),'application/dxf',base+'_cutting.dxf');
-  if(kind==='finished'){var hw=cuts==='with'?shapeHwGlassCuts((pr.cutting&&pr.cutting.finishedPoints)||pr.points):null;return shapeDownload(ShapeModule.finishedDxf(pr,hw),'application/dxf',base+(hw?'_finished_cutouts.dxf':'_finished.dxf'));}
+  if(kind==='finished'){var hw=cuts==='with'?shapeHwGlassCuts((pr.cutting&&pr.cutting.finishedPoints)||pr.points,((pr.featureGeometry||{}).cutouts||[]).map(function(x){return x.points;})):null;if(hw&&hw.error)return alert(hw.error);return shapeDownload(ShapeModule.finishedDxf(pr,hw),'application/dxf',base+(hw?'_finished_cutouts.dxf':'_finished.dxf'));}
   if(kind==='check')return shapeDownload(ShapeModule.checkDxf(pr),'application/dxf',base+'_check.dxf');
   if(kind==='json')return shapeDownload(JSON.stringify(ShapeModule.machinePayload(pr),null,2),'application/json',base+'_machine.json');
   var plan=pr.cutting,P=plan.points,b=fabEdgeBounds(P),pad=Math.max(.25,Math.max(plan.width,plan.height)*.03),pts=P.map(function(p){return (p[0]-b.minX+pad)+','+(b.maxY-p[1]+pad);}).join(' '),svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${plan.width+2*pad} ${plan.height+2*pad}"><polygon points="${pts}" fill="none" stroke="black"/></svg>`;shapeDownload(svg,'image/svg+xml',base+'_cutting.svg');

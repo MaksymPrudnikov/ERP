@@ -60,14 +60,14 @@ module.exports=async function({page,eq}){
   await press(...(await at('#shapeHwModalAdd')));
   return p.evaluate(([editOff,title,dup])=>{const m=hardwareModelByName('GEN037 shop','hinge');return {editOff,title,dup,lib:m.cutout.depth,item:sDraft.manufacturingItems[0].cut.depth,closed:!sHwModal};},[editOff,title,dup]);
  })(),{editOff:true,title:'Edit · GEN037 shop',dup:true,lib:2,item:1.75,closed:true});
- eq('Print template — по кнопке, когда нужен: лист — вид · модель и где стоит в шапке, QR маленький (ссылка CRL), вырез во весь лист',await (async()=>{
+ eq('Print template — по кнопке, когда нужен: лист — вид · модель и где стоит в шапке, без QR (владелец 10.12), вырез во весь лист',await (async()=>{
   await p.evaluate(()=>{shapeHwLibClose();sManufacturingSelected=sDraft.manufacturingItems[0].id;render();window.print=()=>{};});await p.waitForTimeout(200);
   const before=await p.evaluate(()=>!!document.querySelector('#printSheetHost .print-hw-sheet'));
   await press(...(await at('.shape-hw-acts button:has-text("Print template")')));
   const r=await p.evaluate(()=>{const h=document.querySelector('#printSheetHost .print-hw-sheet');if(!h)return null;const qr=h.querySelector('svg.print-hw-qr'),pic=h.querySelector('.print-hw-pic svg');
-   return {head:h.querySelector('.print-hw-head b').textContent,where:/Left · 46 1\/16″? from the bottom corner to the center/.test(h.querySelector('.print-hw-head span').textContent),qr:!!qr&&Math.round(qr.getBoundingClientRect().width),pic:+pic.getAttribute('width'),dims:pic.querySelectorAll('text').length>=5};});
+   return {head:h.querySelector('.print-hw-head b').textContent,where:/Left · 46 1\/16″? from the bottom corner to the center/.test(h.querySelector('.print-hw-head span').textContent),qr:!!qr||!!h.querySelector('svg:not(.shape-hw-picture)'),pic:+pic.getAttribute('width'),dims:pic.querySelectorAll('text').length>=5};});
   await p.evaluate(()=>printSheetCleanup());return {before,...r};
- })(),{before:false,head:'HINGE · GEN037 shop',where:true,qr:77,pic:720,dims:true});
+ })(),{before:false,head:'HINGE · GEN037 shop',where:true,qr:false,pic:720,dims:true});
  eq('Finished DXF: есть вырез — окно No cutouts / With cutouts; без вырезов — прежний файл; с вырезами — контур без паза (площадь меньше), ноль тот же; Cutting Shape тот же',await (async()=>{
   await p.evaluate(()=>{window.__dl=[];shapeDownload=(t,m,n)=>window.__dl.push([n,t]);});
   const cut0=await p.evaluate(()=>JSON.stringify(shapeDraftResult().cutting.points));
@@ -97,10 +97,14 @@ module.exports=async function({page,eq}){
   await press(...(await at('#shapeHwModalAdd')));
   return p.evaluate(([addOff,open,pic])=>{
    const m=hardwareModelByName('China clamp','clamp'),it=shapeNormalizeManufacturingItem({id:'own1',type:'clamp',edge:'right',distance:30});shapeHwApplyModel(it,m);sDraft.manufacturingItems.push(it);
-   const hw=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2);};
-   return {addOff,open,pic,model:[m.cutout.type,m.cutout.pts.length,!!m.cutout.sketch,m.cutout.hole],item:[it.cut.type,!it.cut.sketch],area:Math.round(area(hw.outer[0])*100)/100,holes:hw.holes.length,sk:!shapeSketchWin};
+   const area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2);};
+   /* Hole in 1/2 при глубине выреза 1 — отверстие внутри самого выреза: кругом в файл не идёт (аудит 10.12, Codex №18, Qwen К2). */
+   const hw=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),inside={area:Math.round(area(hw.outer[0])*100)/100,holes:hw.holes.length};
+   /* Hole in 1 1/2 — в стекле за вырезом: CIRCLE на HOLES. */
+   it.cut.holeIn=1.5;const hw2=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),c=hw2.holes[0];
+   return {addOff,open,pic,model:[m.cutout.type,m.cutout.pts.length,!!m.cutout.sketch,m.cutout.hole],item:[it.cut.type,!it.cut.sketch],inside,inGlass:[hw2.holes.length,c&&Math.round(c.c[0]*100)/100,c&&c.r],sk:!shapeSketchWin};
   },[addOff,open,pic]);
- })(),{addOff:true,open:[true,true],pic:true,model:['own',4,true,.5],item:['own',true],area:2993.44,holes:1,sk:true});
+ })(),{addOff:true,open:[true,true],pic:true,model:['own',4,true,.5],item:['own',true],inside:{area:2993.44,holes:0},inGlass:[1,48.5,.25],sk:true});
  eq('Выноска Ø отверстия: отвели подпись мышью — одна тонкая серая линия прямо от края отверстия (без отвода и ломаной)',await (async()=>{
   await p.evaluate(()=>{sHwLib=null;sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'h1',type:'hole',x:39.5,y:8.0625,diameter:'1/2'})];sManufacturingSelected='h1';render();});await p.waitForTimeout(200);
   const lb=await p.locator("#shapeLivePreview [data-layout-key='feat:h1:dia']").first().boundingBox(),sx=lb.x+lb.width/2,sy=lb.y+lb.height/2;

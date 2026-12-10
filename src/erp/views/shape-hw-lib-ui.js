@@ -132,19 +132,17 @@ function shapeHwItemWhereText(item){
   var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,ed.len,shapeMiRun(item,ed));
   return shapeMiEdgeTitle(item)+' · '+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd,!!shapeMiCutout(item));
 }
-function shapeHwQrSvg(text){
-  var m=typeof qrMatrix==='function'&&text?qrMatrix(String(text)):null;if(!m)return '';var n=m.length;
-  return `<svg class='print-hw-qr' viewBox='-2 -2 ${n+4} ${n+4}' shape-rendering='crispEdges'><rect x='-2' y='-2' width='${n+4}' height='${n+4}' fill='#fff'/><path d='${qrRuns(m).map(function(r){return 'M'+r.x+' '+r.y+'h'+r.w+'v1h'+(-r.w)+'z';}).join('')}' fill='#000'/></svg>`;
-}
 function shapeHwTemplateSheetHTML(id){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole'||!item.cut)return '';
   var row=hardwareModelById(item.modelId),order=typeof salesSheetOrder==='function'?salesSheetOrder():null,line=typeof shapeBridgeLine==='function'?shapeBridgeLine():null;
   var no=line&&typeof salesSheetLineNumber==='function'?salesSheetLineNumber(line):'';
-  var head=[order&&order.businessNumber||'',no?'Line '+no:'',shapeHwItemWhereText(item)].filter(Boolean).join(' · '),qr=row&&/^https?:\/\//i.test(row.link||'')?shapeHwQrSvg(row.link):'';
-  return `<div class='print-hw-sheet'><div class='print-hw-head'><div><b data-raw>${esc(hardwareKindName(item.type).toUpperCase()+' · '+(item.model||''))}</b><span data-raw>${esc(head)}</span></div>${qr?`<div class='print-hw-qrbox'><span data-raw>${esc(row.maker||'')}<br>${esc(row.name)}</span>${qr}</div>`:''}</div>
+  var head=[order&&order.businessNumber||'',no?'Line '+no:'',shapeHwItemWhereText(item)].filter(Boolean).join(' · ');
+  return `<div class='print-hw-sheet'><div class='print-hw-head'><div><b data-raw>${esc(hardwareKindName(item.type).toUpperCase()+' · '+(item.model||''))}</b><span data-raw>${esc(head)}</span></div></div>
     <div class='print-hw-pic'>${shapeHwCutPictureSvg(item.cut,{w:720,h:820})}</div>
-    <div class='print-hw-foot'><span>Template · the cut file does not change</span><span>${new Date().toISOString().slice(0,10)}</span></div></div>`;
+    <div class='print-hw-foot'><span>Template · the cut file does not change</span><span>${shapeHwToday()}</span></div></div>`;
 }
+/* Дата листа — по часам этого ПК (Торонто), а не UTC: вечером UTC уже завтра (аудит 10.12.2026). */
+function shapeHwToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function shapeHwPrintTemplate(id){var html=shapeHwTemplateSheetHTML(id);if(html)printSheet(html,'');}
 /* Страница производителя — в новой вкладке, без доступа к ERP (noopener). */
 function shapeHwOpenLink(url){if(/^https?:\/\//i.test(String(url||'')))window.open(String(url),'_blank','noopener,noreferrer');}
@@ -236,9 +234,9 @@ function shapeHwModalHTML(){
     <div class='shape-hw-modal-foot'><button type='button' class='sm' ${onAct('click',shapeHwModalClose)}>Cancel</button><button type='button' class='pri sm' id='shapeHwModalAdd' ${ok?'':'disabled'} ${onAct('click',shapeHwModalSave)}>${m.mode==='md'?'Apply':m.mode==='edit'?'Save':'Add'}</button></div></div></div>`;
 }
 /* ---------- Finished DXF: без вырезов или с ними (владелец 09.12.2026) ----------
-   Окно — только если на стекле есть вырез фурнитуры; без вырезов файл такой же, как раньше. Метка на стороне
-   внутреннего выреза в контур не входит. */
-function shapeHwDxfCuts(){return !!sDraft&&shapeManufacturingItems().some(function(it){return it.type!=='hole'&&it.cut&&!it.cutoutId;});}
+   Окно — только если на стекле есть вырез фурнитуры; без вырезов файл такой же, как раньше. Метки на стороне внутреннего
+   выреза (#504) входят: окно + его пазы — одна петля на CUTOUTS (владелец 10.12.2026). */
+function shapeHwDxfCuts(){return !!sDraft&&shapeManufacturingItems().some(function(it){return it.type!=='hole'&&it.cut;});}
 function shapeHwDxfOpen(src){sHwDxf={src:src==='prod'?'prod':'draft',cuts:false};render();}
 function shapeHwDxfClose(){sHwDxf=null;render();}
 function shapeHwDxfPick(v){if(sHwDxf){sHwDxf.cuts=v==='with';render();}}
@@ -254,32 +252,55 @@ function shapeHwDxfHTML(){
     <div class='sales-dialog-body shape-hw-dxf-body'>${opt('none','No cutouts','as the Cutting Shape')}${opt('with','With cutouts','hinge, clamp and patch cutouts')}</div>
     <div class='shape-hw-modal-foot'><button type='button' class='sm' ${onAct('click',shapeHwDxfClose)}>Cancel</button><button type='button' class='pri sm' id='shapeHwDxfGo' ${onAct('click',shapeHwDxfGo)}>Download</button></div></div></div>`;
 }
-/* Стекло без вырезов фурнитуры для DXF: P — контур в координатах формы. {outer: петли, holes: отверстия внутри}. */
-function shapeHwGlassCuts(P){
+/* Стекло без вырезов фурнитуры для DXF «With cutouts»: P — контур в координатах формы, cutouts — окна формы точками (как в
+   Finished DXF). Окна вычитаются вместе с пазами меток (и меток на стороне окна): окно + его вырезы — одна петля на CUTOUTS.
+   Отверстие целиком в оставшемся стекле — CIRCLE; задевает кромку, окно или паз — частью контура. Не собралось — error, файла нет
+   (владелец 10.12.2026: «лучше не давать скачивать, чем выдавать пустотой файл»). */
+function shapeHwGlassCuts(P,cutouts){
   var g=shapeManufacturingGeometry();if(!g||!P||!P.length)return null;
-  var cx=0,cy=0;g.P.forEach(function(q){cx+=q[0];cy+=q[1];});cx/=g.P.length;cy/=g.P.length;
-  var polys=[],holes=[];
+  var wins=shapeHwWindows(),polys=[],holes=[];
   shapeManufacturingItems().forEach(function(it){
-    if(it.type==='hole'||!it.cut||it.cutoutId)return;var pt=shapeManufacturingEdgePoint(it,g);if(!pt||!pt.edge)return;
-    var o=shapeHwFrame(pt.edge.start,pt.edge.end,[pt.x,pt.y],[cx,cy],shapeHwCutAtCorner(it.cut));
-    shapeHwCutShapesAt(it.cut,o).forEach(function(s){if(s.hole)holes.push({c:s.c,r:s.r});else polys.push(s.pts);});
+    if(it.type==='hole'||!it.cut)return;var o=shapeHwItemFrame(it,g,wins);if(!o)return;
+    shapeHwCutShapesAt(it.cut,o).forEach(function(s){if(s.hole)holes.push(s);else polys.push(s.pts);});
   });
-  return {outer:polys.length?shapeHwGlassMinus(P,polys):[P],holes:holes};
+  var winPolys=(cutouts&&cutouts.length?cutouts:wins).filter(function(W){return W&&W.length>2;});
+  var cutsAll=polys.concat(winPolys),inGlass=function(x){return shapeHwIn(x,P)&&!cutsAll.some(function(C){return shapeHwIn(x,C);});},circles=[];
+  holes.forEach(function(h){if(inGlass(h.c)&&h.pts.every(inGlass))circles.push({c:h.c,r:h.r});else polys.push(h.pts);});
+  var res=shapeHwGlassMinus(P,polys.concat(winPolys));
+  if(!res.ok)return {error:'The cutouts could not be joined into one outline — check marks that overlap.'};
+  var sa=function(L){var a=0;for(var i=0;i<L.length;i++){var p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
+  return {outer:res.loops.filter(function(L){return sa(L)>0;}),inner:res.loops.filter(function(L){return sa(L)<0;}),holes:circles};
 }
 /* ---------- Вырез на чертеже ----------
    Контур — по точке метки на её кромке: вдоль кромки (от начала к концу) и внутрь стекла. Угловой — от ближнего угла. */
-/* Оси выреза на кромке a→b в точке p: вдоль кромки и внутрь стекла (к центру cen); угловой — от ближнего конца.
-   Одна и та же для чертежа (px) и для DXF (дюймы). */
-function shapeHwFrame(a,b,p,cen,corner){
-  var dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,tx=dx/L,ty=dy/L,nx=-ty,ny=tx;
-  if((cen[0]-p[0])*nx+(cen[1]-p[1])*ny<0){nx=-nx;ny=-ny;}
-  var o={x:p[0],y:p[1],tx:tx,ty:ty,nx:nx,ny:ny};
-  if(corner){var atEnd=Math.hypot(p[0]-b[0],p[1]-b[1])<Math.hypot(p[0]-a[0],p[1]-a[1]),c0=atEnd?b:a;o.x=c0[0];o.y=c0[1];if(atEnd){o.tx=-tx;o.ty=-ty;}}
-  return o;
+/* Окна формы (внутренние вырезы) — прямоугольники в координатах формы: по ним проба «стекло или нет». */
+function shapeHwWindows(){
+  return (typeof shapeCutoutFeatures==='function'?shapeCutoutFeatures():[]).map(function(f){
+    var x=inch(f.x),y=inch(f.y),w=inch(f.width),h=inch(f.height);return isFinite(x+y+w+h)&&w>0&&h>0?[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]:null;}).filter(Boolean);
 }
+/* Оси выреза метки в координатах формы, одни для чертежа и DXF (аудит 10.12.2026). Вдоль кромки — по отрезку контура или окна
+   под точкой метки (у дуги — касательная, а не хорда); внутрь — туда, где проба точкой попадает в стекло, а не в окно и не наружу
+   (у вогнутой формы и у стороны окна среднее вершин ошибалось). Угловой — от ближнего конца своей кромки; не в самом углу
+   (Distance) — off: за u = 0 стекло не трогаем. */
+function shapeHwItemFrame(item,g,wins){
+  var pt=shapeManufacturingEdgePoint(item,g);if(!pt||!pt.edge)return null;
+  var p=[pt.x,pt.y],a=pt.edge.start,b=pt.edge.end,ex=b[0]-a[0],ey=b[1]-a[1],eL=Math.hypot(ex,ey)||1;ex/=eL;ey/=eL;
+  var tx=ex,ty=ey,off=false,best=null;
+  if(shapeHwCutAtCorner(item.cut)){var dA=Math.hypot(p[0]-a[0],p[1]-a[1]),dB=Math.hypot(p[0]-b[0],p[1]-b[1]);if(dB<dA){tx=-ex;ty=-ey;}off=Math.min(dA,dB)>1e-3;}
+  else{
+    [g.P].concat(wins).forEach(function(P){for(var i=0;i<P.length;i++){var s0=P[i],s1=P[(i+1)%P.length],dx=s1[0]-s0[0],dy=s1[1]-s0[1],L2=dx*dx+dy*dy;if(L2<1e-12)continue;
+      var u=Math.max(0,Math.min(1,((p[0]-s0[0])*dx+(p[1]-s0[1])*dy)/L2)),qx=s0[0]+dx*u-p[0],qy=s0[1]+dy*u-p[1],d=qx*qx+qy*qy;if(!best||d<best.d)best={d:d,dx:dx,dy:dy,L:Math.sqrt(L2)};}});
+    if(best&&best.d<1e-4){tx=best.dx/best.L;ty=best.dy/best.L;if(tx*ex+ty*ey<0){tx=-tx;ty=-ty;}}
+  }
+  var nx=-ty,ny=tx,glass=function(x){return shapeHwIn(x,g.P)&&!wins.some(function(W){return shapeHwIn(x,W);});},q=[p[0]+tx*.02,p[1]+ty*.02];
+  if(!glass([q[0]+nx*.01,q[1]+ny*.01])&&glass([q[0]-nx*.01,q[1]-ny*.01])){nx=-nx;ny=-ny;}
+  return {x:p[0],y:p[1],tx:tx,ty:ty,nx:nx,ny:ny,off:off};
+}
+/* Вырез на чертеже: оси из shapeHwItemFrame (дюймы) переводятся в точки экрана; обрезка — по стеклу и окнам. */
 function shapeHwItemCutSvg(item,T,pt,AT){
-  if(!item||!item.cut||!pt||!pt.edge)return '';
-  var poly=T.px||T.P.map(function(q){return shapeAt(T,q);}),cx=0,cy=0;poly.forEach(function(q){cx+=q[0];cy+=q[1];});cx/=poly.length;cy/=poly.length;
-  var o=shapeHwFrame(AT(pt.edge.start),AT(pt.edge.end),AT([pt.x,pt.y]),[cx,cy],shapeHwCutAtCorner(item.cut));o.sc=T.sc||1;o.sw=1.1;
-  return shapeHwCutSvgOnGlass(item.cut,o);
+  if(!item||!item.cut||!pt||!pt.edge||!T||!T.P)return '';
+  var wins=shapeHwWindows(),o=shapeHwItemFrame(item,{P:T.P,b:T.b},wins);if(!o)return '';
+  var P0=AT([o.x,o.y]),Pt=AT([o.x+o.tx,o.y+o.ty]),Pn=AT([o.x+o.nx,o.y+o.ny]),sc=T.sc||1,f=function(n){return Math.round(n*10)/10;};
+  var ring=function(P){return 'M'+P.map(function(q){var z=AT(q);return f(z[0])+' '+f(z[1]);}).join('L')+'Z';};
+  return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')});
 }

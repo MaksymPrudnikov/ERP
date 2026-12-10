@@ -49,9 +49,11 @@ function shapeHwCutNormalize(raw,keepSketch){
 function shapeHwOwnNormalize(raw,keepSketch){
   var pts=(Array.isArray(raw.pts)?raw.pts:[]).filter(function(q){return Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1]);}).map(function(q){return [Math.round(+q[0]*1e4)/1e4,Math.max(0,Math.round(+q[1]*1e4)/1e4)];});
   if(pts.length<3||pts.length>1000)return null;
-  var out={type:'own',pts:pts},h=shapeHwNum(raw.hole),a=shapeHwNum(raw.holeAlong),i=shapeHwNum(raw.holeIn);
-  /* Отверстие — все три числа или ничего. */
-  out.hole=h&&a&&i?h:0;out.holeAlong=out.hole?a:0;out.holeIn=out.hole?i:0;
+  /* «Негатив от стекла»: хотя бы одна сторона лежит на кромке (две соседние точки на v = 0), иначе выреза нет — касание
+     кромки одной точкой давало петлю-восьмёрку (аудит 10.12.2026). */
+  if(!pts.some(function(q,k){var nx=pts[(k+1)%pts.length];return q[1]<1e-6&&nx[1]<1e-6&&Math.abs(nx[0]-q[0])>1e-6;}))return null;
+  /* Числа отверстия хранятся по одному (в Template их вводят по очереди); отверстие есть, когда заполнены все три. */
+  var out={type:'own',pts:pts};out.hole=shapeHwNum(raw.hole);out.holeAlong=shapeHwNum(raw.holeAlong);out.holeIn=shapeHwNum(raw.holeIn);
   if(keepSketch&&raw.sketch&&typeof raw.sketch==='object')out.sketch=JSON.parse(JSON.stringify(raw.sketch));
   return out;
 }
@@ -77,8 +79,10 @@ function shapeHwPatchGeo(c){
 /* Угловые виды стоят в углу (u от угла вдоль кромки), остальные — серединой на точке кромки. */
 function shapeHwCutAtCorner(c){return !!c&&(c.type==='corner'||c.type==='patch');}
 /* Фигуры «убрать стекло» в своих осях: poly — многоугольник, circle — круг. Объединение рисуется обводкой. */
-function shapeHwCutShapes(c){
-  var B=4,out=[];if(!c)return out;
+function shapeHwCutShapes(c,opt){
+  /* off — угловой вид стоит не в самом углу (Distance от угла): за u = 0 стекло не трогаем (владелец 10.12.2026: расстояние
+     оставить — тогда это уже не угловой, а паз от этой точки). */
+  var B=4,out=[],U0=opt&&opt.off?0:-B;if(!c)return out;
   if(c.type==='notch'){
     var h=c.length/2,D=c.depth;
     if(c.corners==='radius'){var r=Math.min(c.r,h,D),pts=[[-h,-B],[-h,D-r]],k;for(k=1;k<=8;k++){var a=Math.PI-k*Math.PI/16;pts.push([-h+r+r*Math.cos(a),D-r+r*Math.sin(a)]);}for(k=0;k<=8;k++){var b=Math.PI/2-k*Math.PI/16;pts.push([h-r+r*Math.cos(b),D-r+r*Math.sin(b)]);}pts.push([h,-B]);out.push({k:'poly',pts:pts});}
@@ -86,40 +90,44 @@ function shapeHwCutShapes(c){
     if(c.corners==='holes')[-c.centres/2,c.centres/2].forEach(function(u){out.push({k:'circle',u:u,v:c.toCentre,r:c.hole/2});});
   }else if(c.type==='corner'){
     var A=c.along,U=c.up;
-    if(c.corners==='radius'){var rr=Math.min(c.r,A,U),cp=[[-B,-B],[-B,U]];for(var j=0;j<=8;j++){var t=Math.PI/2-j*Math.PI/16;cp.push([A-rr+rr*Math.cos(t),U-rr+rr*Math.sin(t)]);}cp.push([A,-B]);out.push({k:'poly',pts:cp});}
-    else out.push({k:'poly',pts:[[-B,-B],[-B,U],[A,U],[A,-B]]});
+    if(c.corners==='radius'){var rr=Math.min(c.r,A,U),cp=[[U0,-B],[U0,U]];for(var j=0;j<=8;j++){var t=Math.PI/2-j*Math.PI/16;cp.push([A-rr+rr*Math.cos(t),U-rr+rr*Math.sin(t)]);}cp.push([A,-B]);out.push({k:'poly',pts:cp});}
+    else out.push({k:'poly',pts:[[U0,-B],[U0,U],[A,U],[A,-B]]});
     if(c.corners==='hole')out.push({k:'circle',u:A+(c.over||0)-c.hole/2,v:U+(c.over||0)-c.hole/2,r:c.hole/2});
   }else if(c.type==='slot'){
-    var o=Math.max(c.opening,c.hole),rs=c.hole/2,tan=function(s){var P=[s*o/2,0],dx=P[0],dy=P[1]-c.toCentre,L=Math.hypot(dx,dy),a=Math.atan2(dy,dx),b=Math.acos(Math.min(1,rs/L)),t1=[rs*Math.cos(a+b),c.toCentre+rs*Math.sin(a+b)],t2=[rs*Math.cos(a-b),c.toCentre+rs*Math.sin(a-b)];return s<0?(t1[0]<t2[0]?t1:t2):(t1[0]>t2[0]?t1:t2);};
+    /* Вход у кромки — как введён: уже конца (замочная скважина) или шире (раструб) (аудит 10.12.2026: был max). */
+    var o=c.opening,rs=c.hole/2,tan=function(s){var P=[s*o/2,0],dx=P[0],dy=P[1]-c.toCentre,L=Math.hypot(dx,dy),a=Math.atan2(dy,dx),b=Math.acos(Math.min(1,rs/L)),t1=[rs*Math.cos(a+b),c.toCentre+rs*Math.sin(a+b)],t2=[rs*Math.cos(a-b),c.toCentre+rs*Math.sin(a-b)];return s<0?(t1[0]<t2[0]?t1:t2):(t1[0]>t2[0]?t1:t2);};
     out.push({k:'poly',pts:[[-o/2,-B],[-o/2,0],tan(-1),tan(1),[o/2,0],[o/2,-B]]},{k:'circle',u:0,v:c.toCentre,r:rs});
   }else if(c.type==='holes'){
     (c.count===2?[-c.centres/2,c.centres/2]:[0]).forEach(function(u){out.push({k:'circle',u:u,v:c.toCentre,r:c.hole/2,hole:true});});
   }else if(c.type==='patch'){
-    var g=shapeHwPatchGeo(c);out.push({k:'poly',pts:[[-B,-B],[-B,c.depth]].concat(g.curve,[[g.length,-B]])},{k:'circle',u:c.holeAlong,v:c.holeIn,r:c.hole/2,hole:true});
+    var g=shapeHwPatchGeo(c);out.push({k:'poly',pts:[[U0,-B],[U0,c.depth]].concat(g.curve,[[g.length,-B]])},{k:'circle',u:c.holeAlong,v:c.holeIn,r:c.hole/2,hole:true});
   }else if(c.type==='own'){
     /* Стороны на самой кромке уводим наружу на B: контур режет кромку, а не ложится на неё. */
     var sp=shapeHwOwnSpan(c),m=sp.len/2,own=[],n=c.pts.length;
     c.pts.forEach(function(q,i){var nx=c.pts[(i+1)%n];own.push([q[0]-m,q[1]]);if(q[1]<1e-6&&nx[1]<1e-6)own.push([q[0]-m,-B],[nx[0]-m,-B]);});
     out.push({k:'poly',pts:own});
-    if(c.hole)out.push({k:'circle',u:c.holeAlong-m,v:c.holeIn,r:c.hole/2,hole:true});
+    if(c.hole&&c.holeAlong&&c.holeIn)out.push({k:'circle',u:c.holeAlong-m,v:c.holeIn,r:c.hole/2,hole:true});
   }
   return out;
 }
 var SHAPE_HW_SVG_ID=0;
 /* Объединение фигур: сначала все жирной обводкой, поверх те же — белым; остаётся контур. Обрезано по стеклу (v ≥ 0). */
-function shapeHwUnionSvg(shapes,P,sc,sw,ink,corner){
+function shapeHwUnionSvg(shapes,P,sc,sw,ink,corner,clipD){
   var id='hwc'+(++SHAPE_HW_SVG_ID),f=function(n){return Math.round(n*10)/10;},pt=function(q){var p=P(q[0],q[1]);return f(p[0])+','+f(p[1]);};
   var clip=(corner?[[0,0],[40,0],[40,40],[0,40]]:[[-40,0],[40,0],[40,40],[-40,40]]).map(pt).join(' ');
+  /* На чертеже — обрезка по самому стеклу (контур и окна), а не по своей кромке: у угла паз не вылезает за соседнюю кромку. */
+  if(clipD)return '<defs><clipPath id="'+id+'"><path d="'+clipD+'" clip-rule="evenodd"/></clipPath></defs><g class="shape-hw-cut" clip-path="url(#'+id+')">'+shapes.map(function(s){return shUnion(s,ink,true);}).join('')+shapes.map(function(s){return shUnion(s,'#fff',false);}).join('')+'</g>';
   /* Цвет — в style: стили метки чертежа (.shape-mi-marker circle …) иначе перекрасили бы оба прохода. */
-  var sh=function(s,fill,stroke){var st=' style="fill:'+fill+';'+(stroke?'stroke:'+ink+';stroke-width:'+(sw*2):'stroke:none')+'"';
+  function shUnion(s,fill,stroke){var st=' style="fill:'+fill+';'+(stroke?'stroke:'+ink+';stroke-width:'+(sw*2):'stroke:none')+'"';
     if(s.k==='poly')return '<polygon points="'+s.pts.map(pt).join(' ')+'"'+st+'/>';
-    var c=P(s.u,s.v);return '<circle cx="'+f(c[0])+'" cy="'+f(c[1])+'" r="'+f(s.r*sc)+'"'+st+'/>';};
+    var c=P(s.u,s.v);return '<circle cx="'+f(c[0])+'" cy="'+f(c[1])+'" r="'+f(s.r*sc)+'"'+st+'/>';}
+  var sh=shUnion;
   return '<defs><clipPath id="'+id+'"><polygon points="'+clip+'"/></clipPath></defs><g class="shape-hw-cut" clip-path="url(#'+id+')">'+shapes.map(function(s){return sh(s,ink,true);}).join('')+shapes.map(function(s){return sh(s,'#fff',false);}).join('')+'</g>';
 }
 /* Контур выреза на чертеже: o = {x, y} — точка кромки в px, (tx, ty) — вдоль кромки, (nx, ny) — внутрь стекла, sc — px на дюйм. */
 function shapeHwCutSvgOnGlass(c,o){
   if(!c)return '';var P=function(u,v){return [o.x+o.tx*u*o.sc+o.nx*v*o.sc,o.y+o.ty*u*o.sc+o.ny*v*o.sc];};
-  return shapeHwUnionSvg(shapeHwCutShapes(c),P,o.sc,o.sw||1.1,o.ink||'#101828',shapeHwCutAtCorner(c));
+  return shapeHwUnionSvg(shapeHwCutShapes(c,{off:!!o.off}),P,o.sc,o.sw||1.1,o.ink||'#101828',shapeHwCutAtCorner(c),o.clipD);
 }
 /* Картинка выреза с размерами, как на листе производителя. Кромка — слева (у углового — сверху, угол слева).
    opt = {w, h, hl — ключ подсвеченного поля, simple — только два главных размера}. */
@@ -180,7 +188,7 @@ function shapeHwCutPictureSvg(c,opt){
     }else if(os){
       /* Свой вырез: общая длина вдоль кромки и глубина; отверстие — Ø и от кромки. */
       ds+=dim('length',[-half,0],[half,0],-(opt.simple?14:58*K),fr16(os.len))+dim('depth',[half,0],[half,os.deep],-(opt.simple?12:52*K),fr16(os.deep),!opt.simple);
-      if(c.hole){var hu=c.holeAlong-half;ds+=cross(hu,c.holeIn);if(!opt.simple)ds+=note('hole',[hu+c.hole*.9,c.holeIn+c.hole*.95],'Ø '+fr(c.hole),[hu+c.hole*.35,c.holeIn+c.hole*.35])+dim('holeIn',[hu,0],[hu,c.holeIn],-(c.hole/2*sc+22),fr(c.holeIn),true)+dim('holeAlong',[-half,c.holeIn],[hu,c.holeIn],c.holeIn*sc+(os.deep-c.holeIn)*sc+30*K,fr(c.holeAlong),true);}
+      if(c.hole&&c.holeAlong&&c.holeIn){var hu=c.holeAlong-half;ds+=cross(hu,c.holeIn);if(!opt.simple)ds+=note('hole',[hu+c.hole*.9,c.holeIn+c.hole*.95],'Ø '+fr(c.hole),[hu+c.hole*.35,c.holeIn+c.hole*.35])+dim('holeIn',[hu,0],[hu,c.holeIn],-(c.hole/2*sc+22),fr(c.holeIn),true)+dim('holeAlong',[-half,c.holeIn],[hu,c.holeIn],c.holeIn*sc+(os.deep-c.holeIn)*sc+30*K,fr(c.holeAlong),true);}
     }else if(c.type==='holes'){
       var us=c.count===2?[-c.centres/2,c.centres/2]:[0];
       ds+=us.map(function(u){return cross(u,c.toCentre);}).join('')+dim('toCentre',[us[us.length-1],0],[us[us.length-1],c.toCentre],-(c.hole/2*sc+22),fr(c.toCentre),true);
@@ -199,42 +207,49 @@ function shapeHwCutPictureSvg(c,opt){
    внутри стекла (hole) остаётся кругом — в DXF оно CIRCLE на слое HOLES. */
 function shapeHwCutShapesAt(c,o){
   var P=function(u,v){return [o.x+o.tx*u+o.nx*v,o.y+o.ty*u+o.ny*v];};
-  return shapeHwCutShapes(c).map(function(s){
+  return shapeHwCutShapes(c,{off:!!o.off}).map(function(s){
     if(s.k==='poly')return {k:'poly',pts:s.pts.map(function(q){return P(q[0],q[1]);})};
     var C=P(s.u,s.v),pts=[];for(var i=0;i<72;i++){var a=i/72*Math.PI*2;pts.push([C[0]+s.r*Math.cos(a),C[1]+s.r*Math.sin(a)]);}
     return {k:'circle',c:C,r:s.r,hole:!!s.hole,pts:pts};
   });
 }
-/* Контур стекла G минус многоугольники cuts. Стороны режутся во всех точках пересечения; остаются куски стекла вне
-   вырезов и куски вырезов внутри стекла (и вне соседних вырезов); куски сшиваются в петли. Ответ — петли по убыванию
-   площади: первая — новый внешний контур. */
+/* Точка внутри многоугольника (луч). */
+function shapeHwIn(p,P){var c=false;for(var i=0,j=P.length-1;i<P.length;j=i++){var a=P[i],b=P[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+/* Контур стекла G минус многоугольники cuts (пазы, окна, отверстия контуром). Стороны режутся во всех точках пересечения и
+   на концах совпадающих (коллинеарных) отрезков; кусок остаётся, если по одну его сторону — стекло без вырезов, а по другую —
+   нет (проба на 1e-5″ слева и справа). Так совпадающие стороны, две одинаковые метки и паз вровень с углом не ломают контур
+   (аудит 10.12.2026: снималось 60 вместо 6, 3000 вместо 2992). Ответ: {ok, loops} — петли по убыванию площади, внешняя против
+   часовой, окна по часовой; ok = false — петля не замкнулась, файл не давать. */
 function shapeHwGlassMinus(G,cuts){
   var area=function(P){var a=0;for(var i=0;i<P.length;i++){var p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
-  var ccw=function(P){return area(P)<0?P.slice().reverse():P.slice();};
-  var inside=function(p,P){var c=false;for(var i=0,j=P.length-1;i<P.length;j=i++){var a=P[i],b=P[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
-  var polys=[ccw(G)].concat((cuts||[]).filter(function(P){return P&&P.length>2;}).map(ccw)),pieces=[];
-  var segs=function(P){return P.map(function(p,i){return [p,P[(i+1)%P.length]];});};
-  var all=polys.map(segs);
+  var polys=[G].concat((cuts||[]).filter(function(P){return P&&P.length>2;})),E=1e-5;
+  var region=function(x){if(!shapeHwIn(x,G))return false;for(var k=1;k<polys.length;k++)if(shapeHwIn(x,polys[k]))return false;return true;};
+  var all=polys.map(function(P){return P.map(function(p,i){return [p,P[(i+1)%P.length]];});}),pieces=[],seen={};
   all.forEach(function(S,pi){S.forEach(function(s){
-    var a=s[0],b=s[1],dx=b[0]-a[0],dy=b[1]-a[1],ts=[0,1];
+    var a=s[0],b=s[1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(L2<1e-18)return;var ts=[0,1];
     all.forEach(function(T,qi){if(qi===pi)return;T.forEach(function(t){
-      var ex=t[1][0]-t[0][0],ey=t[1][1]-t[0][1],den=dx*ey-dy*ex;if(Math.abs(den)<1e-14)return;
-      var wx=t[0][0]-a[0],wy=t[0][1]-a[1],u=(wx*ey-wy*ex)/den,v=(wx*dy-wy*dx)/den;
+      var ex=t[1][0]-t[0][0],ey=t[1][1]-t[0][1],den=dx*ey-dy*ex,wx=t[0][0]-a[0],wy=t[0][1]-a[1];
+      if(Math.abs(den)<1e-12){
+        /* Параллельные: если на одной прямой — режем по концам чужого отрезка. */
+        if(Math.abs(wx*dy-wy*dx)/Math.sqrt(L2)>1e-7)return;
+        [t[0],t[1]].forEach(function(q){var u=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;if(u>1e-9&&u<1-1e-9)ts.push(u);});return;}
+      var u=(wx*ey-wy*ex)/den,v=(wx*dy-wy*dx)/den;
       if(u>1e-9&&u<1-1e-9&&v>=-1e-9&&v<=1+1e-9)ts.push(u);});});
     ts.sort(function(x,y){return x-y;});
+    var L=Math.sqrt(L2),nx=-dy/L,ny=dx/L;
     for(var k=0;k<ts.length-1;k++){if(ts[k+1]-ts[k]<1e-9)continue;
-      var p=[a[0]+dx*ts[k],a[1]+dy*ts[k]],q=[a[0]+dx*ts[k+1],a[1]+dy*ts[k+1]],m=[(p[0]+q[0])/2,(p[1]+q[1])/2],keep;
-      if(pi===0)keep=!polys.some(function(P,j){return j>0&&inside(m,P);});
-      else keep=inside(m,polys[0])&&!polys.some(function(P,j){return j>0&&j!==pi&&inside(m,P);});
-      if(keep)pieces.push(pi===0?[p,q]:[q,p]);}
+      var p=[a[0]+dx*ts[k],a[1]+dy*ts[k]],q=[a[0]+dx*ts[k+1],a[1]+dy*ts[k+1]],m=[(p[0]+q[0])/2,(p[1]+q[1])/2];
+      var fl=region([m[0]+nx*E,m[1]+ny*E]),fr=region([m[0]-nx*E,m[1]-ny*E]),pc=fl&&!fr?[p,q]:fr&&!fl?[q,p]:null;if(!pc)continue;
+      var key=pc.map(function(z){return Math.round(z[0]*1e6)+','+Math.round(z[1]*1e6);}).join('>');if(seen[key])continue;seen[key]=1;pieces.push(pc);}
   });});
-  var used=pieces.map(function(){return false;}),loops=[],near=function(p,q){return Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6;};
+  var used=pieces.map(function(){return false;}),loops=[],ok=true,near=function(p,q){return Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6;};
   for(var i=0;i<pieces.length;i++){if(used[i])continue;
-    var loop=[pieces[i][0]],cur=pieces[i];used[i]=true;
-    for(var guard=0;guard<pieces.length;guard++){
-      if(near(cur[1],loop[0]))break;
+    var loop=[pieces[i][0]],cur=pieces[i],closed=false;used[i]=true;
+    for(var guard=0;guard<=pieces.length;guard++){
+      if(near(cur[1],loop[0])){closed=true;break;}
       var nx=-1;for(var j=0;j<pieces.length;j++)if(!used[j]&&near(pieces[j][0],cur[1])){nx=j;break;}
       if(nx<0)break;loop.push(pieces[nx][0]);used[nx]=true;cur=pieces[nx];}
+    if(!closed)ok=false;
     if(loop.length>2)loops.push(loop);}
-  return loops.sort(function(x,y){return Math.abs(area(y))-Math.abs(area(x));});
+  return {ok:ok&&loops.length>0,loops:loops.sort(function(x,y){return Math.abs(area(y))-Math.abs(area(x));})};
 }
