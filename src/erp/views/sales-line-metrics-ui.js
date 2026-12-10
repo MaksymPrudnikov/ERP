@@ -124,7 +124,8 @@ function salesMetricCell(line,c,context,price,a,weight){
    есть число — известное и Partial. Строки, скрытые фильтром, не входят. */
 function salesMetricFootValue(key,lines){
  if(key==='cost'||key==='margin'){const r=orderCost(soDraft),ls=lines.map(l=>r&&r.lines.get(l.id)).filter(Boolean),cost=ls.reduce((n,l)=>n+l.cost,0),rev=ls.reduce((n,l)=>n+(l.revenue||0),0);
-  return {value:!ls.length?null:key==='cost'?cost:rev>0?(rev-cost)/rev*100:null,partial:ls.some(l=>l.miss.size>0)};}
+  const partial=ls.some(l=>l.miss.size>0);
+  return {value:!ls.length?null:key==='cost'?cost:partial?null:rev>0?(rev-cost)/rev*100:null,partial};}
  let sum=0,any=false,miss=0;
  lines.forEach(l=>{
   let v=null;
@@ -515,7 +516,8 @@ function salesCostCell(line,c){
  const r=orderCost(soDraft),l=r&&r.lines.get(line.id);
  if(!l)return `<td class="line-metric metric-incomplete" data-metric="${c.key}"><b data-raw>—</b></td>`;
  const part=l.miss.size?`<span class="pill warn sl-partial" title="${esc([...l.miss].join(' · '))}">Partial</span>`:'';
- if(c.key==='margin')return `<td class="line-metric" data-metric="margin"><b data-raw class="cost-${l.margin!=null&&l.margin<0?'bad':'ok'}">${esc(costPctText(l.pct))}</b>${part}</td>`;
+ /* Неизвестная себестоимость — маржи нет: «—» и Partial, как в Sales (аудит 10.12.2026: было «100.0% Partial»). */
+ if(c.key==='margin')return `<td class="line-metric" data-metric="margin"><b data-raw class="cost-${l.margin!=null&&l.margin<0?'bad':'ok'}">${l.miss.size?'—':esc(costPctText(l.pct))}</b>${part}</td>`;
  const note=[l.recutN?'incl. Recut':'',l.est>0?'est.':''].filter(Boolean).join(' · ');
  return `<td class="line-metric" data-metric="cost"><b data-raw>${l.cost.toFixed(2)}</b>${part}${note?`<small class="cost-note">${esc(note)}</small>`:''}</td>`;
 }

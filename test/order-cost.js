@@ -234,4 +234,36 @@ module.exports=async function({page,eq}){
   const rows=[{n:null,a:{row:{cost:60,profit:40,margin:40}},memo:{}},{n:null,a:{row:{cost:240,profit:60,margin:20}},memo:{}}];
   const tr=document.createElement('tr');tr.innerHTML=salesListCalcCell(salesListColumn('margin'),rows);return tr.querySelector('[data-sum="margin"]').textContent;
  }),'25.0%');
+
+ eq('аудит 10.12 (Codex №14): точка поставки, созданная после резки, цену того дня не меняет; точек тогда не было вовсе — нынешние',await t.p.evaluate(()=>{
+  const keep=DB.glassSheet,all=keep.slice(),sz={key:'130x96',w:130,h:96,supplier:'QA Glass'},born=(id,at)=>({id:'MDE-b'+id,at,tbl:'glassSheet',rowId:id,row:'6CLEAR',what:'Created',field:'',was:'',now:''});
+  const pt=o=>normalizeGlassSheet(Object.assign({productCode:'6CLEAR',supplier:'QA Glass',sheetWIn:130,sheetHIn:96,purchaseUnit:'sqft',freightPct:0,currency:'CAD'},o));
+  try{
+   DB.glassSheet=all.filter(s=>s.productCode!=='6CLEAR').concat(pt({id:'GS-new',purchasePrice:5,priceDate:'2026-12-06'}));
+   DB.masterDataEvent=[{id:'MDE-gone',at:'2026-12-05T09:00:00.000Z',tbl:'glassSheet',rowId:'GS-gone',row:'6CLEAR',what:'Deleted',field:'',was:'',now:'',data:{productCode:'6CLEAR',supplier:'QA Glass',sheetWIn:130,sheetHIn:96,purchasePrice:2,purchaseUnit:'sqft',freightPct:0,currency:'CAD'}},born('GS-new','2026-12-06T09:00:00.000Z')];
+   const cut=costGlassPrice('6CLEAR',sz,'2026-12-02T10:00:00.000Z').ft2,later=costGlassPrice('6CLEAR',sz,'2026-12-07T10:00:00.000Z').ft2;
+   DB.masterDataEvent=[born('GS-new','2026-12-06T09:00:00.000Z')];const first=costGlassPrice('6CLEAR',sz,'2026-12-02T10:00:00.000Z').ft2;
+   return [cut,later,first];
+  }finally{DB.glassSheet=keep;DB.masterDataEvent=[];}
+ }),[2,5,5]);
+ eq('аудит 10.12 (Codex №15): размер упаковки — на день резки, как цена (80 → 40 после резки: 1 за единицу, а не 2)',await t.p.evaluate(()=>{
+  const [tbl]=CONS_TABLES[0],x=(DB[tbl]||[])[0];if(!x)return 'no material';const keep=JSON.parse(JSON.stringify(x));
+  try{Object.assign(x,{purchasePrice:80,purchaseUnit:'box',currency:'CAD',packs:[{unit:'box',qty:40}]});
+   DB.masterDataEvent=[{id:'MDE-pack',at:'2026-12-08T09:00:00.000Z',tbl,rowId:x.id,row:'',what:'Edited',field:'packs',was:JSON.stringify([{unit:'box',qty:80}]),now:JSON.stringify([{unit:'box',qty:40}])}];
+   return [costMatPrice(tbl,x.id,'2026-12-02T10:00:00.000Z').per,costMatPrice(tbl,x.id,'2026-12-09T10:00:00.000Z').per];
+  }finally{Object.keys(x).forEach(k=>{if(!(k in keep))delete x[k];});Object.assign(x,keep);DB.masterDataEvent=[];}
+ }),[1,2]);
+ eq('аудит 10.12 (Codex №16): цены нет — маржи нет: пилюля «Cost … ?», в разбивке «Margin — · Partial», в строке «—»',await t.p.evaluate(()=>{
+  const {id}=ocCut(),o=salesRecord(id);DB.glassSheet.filter(s=>s.productCode==='6CLEAR').forEach(s=>s.purchasePrice=null);readMemoReset();
+  const r=orderCost(o),host=document.createElement('div');salesCostOpenId=String(o.id);host.innerHTML=salesCostPill(o);salesCostOpenId=null;
+  const pill=host.querySelector('[data-cost-pill]').textContent,margin=[...host.querySelectorAll('.cost-row.cost-sum')].pop().textContent;
+  const line=(o.lines||[])[0],cell=line?salesCostCell(line,{key:'margin'}):'';
+  return {miss:r.miss.length>0,pill:/^Cost .*\?$/.test(pill)&&!/Margin/.test(pill),margin:/— · Partial/.test(margin)};
+ }),{miss:true,pill:true,margin:true});
+ eq('аудит 10.12 (Codex №17): сохранённый фильтр Sales «Cost > 1» — после F5 непосчитанный заказ считается и виден',await (async()=>{
+  await t.p.evaluate(()=>{ocCut();tab='sales';salesDraftDrop();salesListClearAll();readMemoReset();const prefs=salesListLoadPrefs();prefs.createdRangeInitialized=true;prefs.cols.find(c=>c.k==='cost').on=true;salesListSavePrefs();render();salesListSetFilter('cost',{conds:[{op:'gt',v:'1'}]});touch();});
+  const before=await t.p.evaluate(()=>salesListLastRows.sales.length);await t.p.waitForTimeout(1500);
+  await t.p.reload();await t.p.evaluate(()=>window.storageReady);
+  return [before,await t.p.evaluate(()=>{tab='sales';salesDraftDrop();render();return salesListLastRows.sales.length;})];
+ })(),[1,1]);
 };
