@@ -10,9 +10,9 @@
    действие внутри неё указатели тоже не используют.
    IN : DB, storageDepth
    OUT: readScope(fn), readScopeNow(fn), readOn(), readMemo(key,sources,build), readLine(key,line,order,build), readDbOrder(order),
-        readMemoReset(lines,orders)
+        readKeepCheck(hit), readMemoReset(lines,orders)
    ===================================================================== */
-let readDepth=0,readMemos=null,readForce=false;
+let readDepth=0,readMemos=null,readForce=false,readGen=0;
 /* Что считается только из базы, живёт и между отрисовками, пока база та же:
    клик по галочке не пересчитывает числа вкладок и указатели всего цеха
    (владелец, 02.11.2026: «работает рывками»). Любая запись — своя, другой
@@ -24,7 +24,7 @@ const READ_KEEP=new Set(['readDbOrders','salesMeasureSigKeep','salesMeasurePartK
 function readKeepKey(key){return READ_KEEP.has(key)||key.startsWith('line:')||key.startsWith('mdById:')||key.startsWith('optQueue:')||key.startsWith('carrierOn:');}
 let readKeep=new Map(),readKeepDay=0;
 function readScope(fn){
- if(!readDepth++){readMemos=new Map();const d=new Date().getDate();if(d!==readKeepDay){readKeepDay=d;readKeep=new Map();}}
+ if(!readDepth++){readMemos=new Map();readGen++;const d=new Date().getDate();if(d!==readKeepDay){readKeepDay=d;readKeep=new Map();}}
  try{return fn();}finally{if(!--readDepth)readMemos=null;}
 }
 /* sources — таблицы, из которых строится указатель: другая ссылка или
@@ -45,9 +45,18 @@ function readMemo(key,sources,build){
    считали цену каждой строки дважды (10.12.2026). Черновик — на отрисовку. */
 function readLine(key,line,order,build){
  if(!readOn()||!line||salesBookRec||salesMeasureOff)return build();
- const memo=readMemo((readDbOrder(order)?'line:':'lineDraft:')+key,[],()=>new WeakMap()),hit=memo.get(line);
- if(hit&&hit.order===order)return hit.value;
- const value=build();memo.set(line,{order,value});return value;
+ const keep=readDbOrder(order),memo=readMemo((keep?'line:':'lineDraft:')+key,[],()=>new WeakMap()),hit=memo.get(line);
+ if(hit&&hit.order===order){
+  if(keep&&readKeepCheck(hit)&&JSON.stringify(build())!==JSON.stringify(hit.value))console.error('Stale line memo: '+key+' · '+(order.businessNumber||order.id)+' · line '+line.id);
+  return hit.value;
+ }
+ const value=build();memo.set(line,{order,value,gen:readGen});return value;
+}
+/* Тесты (GF_SCOPE_CHECK): посчитанное до записи при первом вопросе новой отрисовки сверяется с расчётом заново,
+   как суммы заказа (finTotalsCheck) и количества строки (salesMeasureCheck). */
+function readKeepCheck(hit){
+ if(typeof window==='undefined'||!window.GF_SCOPE_CHECK||hit.gen===readGen)return false;
+ hit.gen=readGen;return true;
 }
 /* Заказ из базы, не открытый черновик: его меняет только запись, а она сбрасывает
    память (storageInvalidate). Черновик (soDraft) правится на месте без записи. */

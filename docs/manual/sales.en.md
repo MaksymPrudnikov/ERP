@@ -70,7 +70,10 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
   (Margin $ over sales), not an average of percents. An archived order keeps its numbers from the day it left — a date
   filter for last year shows the year's margin; Excel from ⚙ exports these columns.
 - A big list with the Cost / Margin columns (a year without the archive) counts cost ahead in pieces: until then the
-  cell shows “…” and the total “Cost · N%”, the browser does not freeze; what is counted is kept until the first write.
+  cell shows “…” and the total “Cost · N%”, the browser does not freeze; what is counted is kept until a write. A note
+  (Notes) or On Hold in the list forgets the cost of its own order only — the other numbers are not counted again.
+- Order totals (Total, Receipts, Balance) are counted in idle time right after F5: Sales opened a second or two later
+  does not count them.
 - **Partial** — something has no purchase price: the order cost is **unknown**: the pill reads **Cost … ?** (no margin), the
   window shows **Margin — · Partial**, order lines show Margin “—”.
 - In Sales, Cost shows the known part with an amber

@@ -18,8 +18,11 @@
 
 **Как устроено**: движок `salesListTableHTML`, адаптеры `views/sl-generic.js` (`slTable`); быстрый фильтр
 `sl-quick-filter.js`; Excel `sl-excel.js` (`.xlsx` без библиотек); ширины `col-widths.js` (`cwRegister`); длинные
-таблицы рисуют видимое (`list-window.js`: 60 строк сразу, до 400 в простое). Сторожа: `test/sales-list.js`,
-`tables-like-sales`, `col-widths`, `table-freeze`, `excel-production`.
+таблицы рисуют видимое (`list-window.js`: 60 строк сразу, до 400 в простое; первый раз — 400, чтобы запомнить
+ширины, кроме таблицы на заданных ширинах — Sales, `opt.fixed`). `:has()` в CSS таблиц — у шапки или строки, не у
+самой `table`: иначе любая смена текста в ней пересчитывает стили всех ячеек (10.12.2026, ~70 мс на слабом ПК на
+каждый процент «Cost · N%»). Сторожа: `test/sales-list.js`, `tables-like-sales`, `col-widths`, `table-freeze`,
+`excel-production`, `sales-speed`.
 
 Не на общем движке и так решено: стикеры батча («оставь, там ничего править не нужно») и «Last movements» Stock item
 («не переводить», полный журнал — Inventory → Journal) — владелец 07.11; Reports (свой движок), экраны станций, бланки. Лист тары на экране

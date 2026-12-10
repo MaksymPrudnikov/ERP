@@ -80,9 +80,10 @@ function salesMeasureWrite(order,pre){
    из базы — до записи (readDbOrder, 10.12.2026): JSON и хеш отпечатка были почти
    половиной первого расчёта сумм года. */
 function salesLineSig(line,order){
- const memo=readOn()?readMemo(readDbOrder(order)?'salesMeasureSigKeep':'salesMeasureSig',[],()=>new WeakMap()):null,hit=memo&&memo.get(line);
+ const keep=readOn()&&readDbOrder(order),memo=readOn()?readMemo(keep?'salesMeasureSigKeep':'salesMeasureSig',[],()=>new WeakMap()):null,hit=memo&&memo.get(line);
  const sig=hit&&hit.order===order?hit.sig:salesMeasureSig(line,order);
- if(memo&&!hit)memo.set(line,{order,sig});
+ if(keep&&hit&&hit.order===order&&readKeepCheck(hit)&&salesMeasureSig(line,order)!==sig)console.error('Stale line memo: sig · '+(order.businessNumber||order.id)+' · line '+line.id);
+ if(memo&&!hit)memo.set(line,{order,sig,gen:readGen});
  return sig;
 }
 /* Строка, ещё не записанная Save (новая, правленая), считается по фигуре один
