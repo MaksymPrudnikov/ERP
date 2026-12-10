@@ -1123,9 +1123,10 @@ function shapeMbAdopt(key){
 function shapeMbDimItem(o,key,c){
   var lg=shapeMbLegacy(key,o.axis,o.dir),m=(sDraft&&sDraft.drawingLayout)||{},lk=key+'|line',t=c.text||{svg:'',x:0,y:0},layout={},vw=o.T&&o.T.vw,vh=o.T&&o.T.vh;
   /* Линия и число не уходят за лист: иначе их не достать мышью, а Reset — в их меню. */
-  var lim=function(r,x,y){if(!r||!(vw>24&&vh>24))return r;var dx=+r.dx||0,dy=+r.dy||0,ex=Math.max(12-x,Math.min(vw-12-x,dx)),ey=Math.max(12-y,Math.min(vh-12-y,dy));return ex===dx&&ey===dy?r:Object.assign({},r,{dx:ex,dy:ey});};
+  /* m — запас от края: у линии 12 px, у числа 28 — чтобы на листе было всё число, а не его половина (аудит 10.12.2026). */
+  var lim=function(r,x,y,m){if(!r||!(vw>24&&vh>24))return r;m=m||12;var dx=+r.dx||0,dy=+r.dy||0,ex=Math.max(m-x,Math.min(vw-m-x,dx)),ey=Math.max(m-y,Math.min(vh-m-y,dy));return ex===dx&&ey===dy?r:Object.assign({},r,{dx:ex,dy:ey});};
   var line=lim(m[lk]||lg.line,c.dir==='h'?(c.a+c.b)/2:c.pos,c.dir==='h'?c.pos:(c.a+c.b)/2),lx=line&&+line.dx||0,ly=line&&+line.dy||0;
-  layout[lk]=line;layout[key]=lim(m[key]||lg.num,t.x+lx,t.y+ly);
+  layout[lk]=line;layout[key]=lim(m[key]||lg.num,t.x+lx,t.y+ly,28);
   var opts={layout:layout,interactive:!!shapeDimUi,layoutSelected:shapeDimUi&&sLayoutEdit?sLayoutEdit.key:null,vw:o.T&&o.T.vw};
   var wrap=function(svg,cls){return svg?`<g class='${cls||'shape-mi-prod-dims'+(o.cls?' '+o.cls:'')}' data-mb-dim='${esc(key)}'>${svg}</g>`:'';};
   var label=`<g class='shape-mb-num'>${t.svg}</g>`,hid=shapeAnnDimHidden(opts,key);

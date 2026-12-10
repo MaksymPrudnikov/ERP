@@ -459,14 +459,16 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
       [extreme(1,false),extreme(1,true)],fmt(metric.bbox.heightMm),echo(metric.bbox.heightMm),'height',heightRight?1:-1);
   }
   /* На печатном листе своя шапка: периметр и толщина там уже есть, а сводка
-     садилась поверх чертежа вторым набором тех же чисел. В окне формы они — в полосе под чертежом (10.12.2026). */
-  if(opts.sheet||opts.screen)return o+'</g>';
+     садилась поверх чертежа вторым набором тех же чисел. В окне формы периметр и толщина — в полосе под чертежом, остаётся
+     только имя лайта (10.12.2026). */
+  if(opts.sheet)return o+'</g>';
   var summary=[];
   if(opts.liteLabel)summary.push(String(opts.liteLabel));
   /* W/H уже стоят на габаритных линиях; в сводке оставляем только то, чего
      больше нигде на листе нет. */
-  summary.push('Perimeter '+fmt(metric.perimeterMm)+(inUnits?'″':' mm'));
-  summary.push('Thickness '+shapeMetricFormat(opts.thicknessMm==null?shapeThicknessMm(result.definition):opts.thicknessMm)+' mm');
+  if(!opts.screen){summary.push('Perimeter '+fmt(metric.perimeterMm)+(inUnits?'″':' mm'));
+  summary.push('Thickness '+shapeMetricFormat(opts.thicknessMm==null?shapeThicknessMm(result.definition):opts.thicknessMm)+' mm');}
+  if(!summary.length)return o+'</g>';
   o+='<g class="shape-metric-summary" font-family="Arial,sans-serif" text-anchor="end" fill="'+c+'">'+summary.map(function(s,i){return '<text x="'+(F.vw-24)+'" y="'+(68+i*17)+'" font-size="'+(i===0&&opts.liteLabel?'13':'12')+'" font-weight="600">'+shapeXml(s)+'</text>';}).join('')+'</g>';
   return o+'</g>';
 }
@@ -756,7 +758,11 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
       var dimAng=near==='h'?0:dn[0]>0?90:-90;
       var lenTx=named+shapeDrawingDim(length),lenRot='rotate('+dimAng+' '+dimX+' '+dimY+')'+shapeUpright(lenTx,dimAng,dimX,dimY),lenKey='edge:'+g.id,lenText=shapeLabelBg(dimX,dimY+6,lenTx,SHAPE_DIM_FONT,lenRot)+'<text class="shape-inch-edge-length" data-edge-id="'+shapeXml(g.id)+'" x="'+dimX+'" y="'+(dimY+6)+'" text-anchor="middle" font-size="'+SHAPE_DIM_FONT+'" font-weight="700" fill="#344054" stroke="#fff" stroke-width="4" paint-order="stroke fill" transform="'+lenRot+'">'+shapeXml(lenTx)+'</text>';
       var lenHid=shapeAnnDimHidden(layoutOpts,lenKey),lenNum=lead+shapeAnnItem(layoutOpts,lenKey,lenText,dimX,dimY,{from:[fx+dn[0]*dimOff,fy+dn[1]*dimOff],axis:'dim',vw:F.vw});
-      var dimBody=lenHid?shapeAnnItem(layoutOpts,lenHid,lenText,dimX,dimY):'<g class="shape-inch-edge-dimension" data-edge-id="'+shapeXml(g.id)+'">'+shapeInchEdgeDimItem(layoutOpts,lenKey,a,b,dn[0],dn[1],dimOff,'#344054',lenNum,moveKey)+'</g>';
+      /* Линия габарита (с числом над ней — запас 30 px) не уходит за лист: иначе её не достать мышью, а Reset — в её меню (аудит 10.12.2026, Codex №13). */
+      var lineOpts=layoutOpts,lrec=layoutOpts&&layoutOpts.layout&&layoutOpts.layout[lenKey+'|line'];
+      if(lrec&&F.vw>24&&F.vh>24){var lx0=fx+dn[0]*dimOff,ly0=fy+dn[1]*dimOff,ldx=+lrec.dx||0,ldy=+lrec.dy||0,cdx=dn[0]?Math.max(30-lx0,Math.min(F.vw-30-lx0,ldx)):ldx,cdy=dn[1]?Math.max(30-ly0,Math.min(F.vh-30-ly0,ldy)):ldy;
+        if(cdx!==ldx||cdy!==ldy){var lmap=Object.assign({},layoutOpts.layout);lmap[lenKey+'|line']=Object.assign({},lrec,{dx:cdx,dy:cdy});lineOpts=Object.assign({},layoutOpts,{layout:lmap});}}
+      var dimBody=lenHid?shapeAnnItem(layoutOpts,lenHid,lenText,dimX,dimY):'<g class="shape-inch-edge-dimension" data-edge-id="'+shapeXml(g.id)+'">'+shapeInchEdgeDimItem(lineOpts,lenKey,a,b,dn[0],dn[1],dimOff,'#344054',lenNum,moveKey)+'</g>';
       /* Осевая сторона во всю ширину или высоту детали уже даёт габарит:
          общий размер рядом повторял бы её («A 48» и «48»). */
       var gone=lean&&shapeLayoutHidden(layoutOpts,lenKey);

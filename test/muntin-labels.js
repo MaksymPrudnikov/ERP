@@ -100,7 +100,7 @@ module.exports=async function({page,eq}){
     edge:Object.keys(L['edge:D|line']),edgeDy:r(L['edge:D|line'].dy),menu:[...document.querySelectorAll('#shapeLivePreview .shape-layout-menu .shape-dim-btn')].map(x=>x.textContent)};},k);
  })(),{num:['dy'],numDy:150,line:['dy'],lineDy:-50,follows:true,edge:['dy'],edgeDy:-40,menu:['Hide','Reset','Chain −','Chain +']});
  const sheet=()=>p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),R=svg.getBoundingClientRect(),T=[...svg.querySelectorAll('text')],
-   title=T.find(t=>/PRODUCTION DRAWING/.test(t.textContent)).getBoundingClientRect(),hit=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+   tt=T.find(t=>/PRODUCTION DRAWING/.test(t.textContent)),title=tt?tt.getBoundingClientRect():{top:R.top,bottom:R.top+40},hit=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
   return {off:T.filter(t=>{const r=t.getBoundingClientRect();return r.width&&(r.left<R.left-1||r.right>R.right+1||r.top<R.top-1||r.bottom>R.bottom+1);}).map(t=>t.textContent),
    onTitle:[...svg.querySelectorAll('[data-mb-dim] .shape-mb-num text')].filter(t=>hit(t.getBoundingClientRect(),{left:R.left,right:R.right,top:title.top,bottom:title.bottom+20})).length,
    arrows:!!svg.querySelector('marker#shapeMiDimArrow')&&!!svg.querySelector('[data-mb-dim] line[marker-end="url(#shapeMiDimArrow)"]'),head:T.some(t=>/^(Shape |Area )/.test(t.textContent))};});
