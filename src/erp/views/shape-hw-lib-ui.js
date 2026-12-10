@@ -270,13 +270,16 @@ function shapeHwDxfHTML(){
 /* Стекло без вырезов фурнитуры для DXF «With cutouts»: P — контур в координатах формы, cutouts — окна формы точками (как в
    Finished DXF). Окна вычитаются вместе с пазами меток (и меток на стороне окна): окно + его вырезы — одна петля на CUTOUTS.
    Отверстие целиком в оставшемся стекле — CIRCLE; задевает кромку, окно или паз — частью контура. Не собралось — error, файла нет
-   (владелец 10.12.2026: «лучше не давать скачивать, чем выдавать пустотой файл»). */
+   (владелец 10.12.2026: «лучше не давать скачивать, чем выдавать пустотой файл»). circles — окружности дуг и кругов вырезов:
+   DXF пишет их дуги этими числами точно (shape/dxf-arcs). */
 function shapeHwGlassCuts(P,cutouts){
   var g=shapeManufacturingGeometry();if(!g||!P||!P.length)return null;
-  var wins=shapeHwWindows(),polys=[],holes=[];
+  var wins=shapeHwWindows(),polys=[],holes=[],arcs=[];
   shapeManufacturingItems().forEach(function(it){
     if(it.type==='hole'||!it.cut)return;var o=shapeHwItemFrame(it,g,wins);if(!o)return;
-    shapeHwCutShapesAt(it.cut,o).forEach(function(s){if(s.hole)holes.push(s);else polys.push(s.pts);});
+    shapeHwCutShapesAt(it.cut,o).forEach(function(s){
+      if(s.k==='circle')arcs.push({cx:s.c[0],cy:s.c[1],r:s.r});else arcs.push.apply(arcs,s.arcs||[]);
+      if(s.hole)holes.push(s);else polys.push(s.pts);});
   });
   var winPolys=(cutouts&&cutouts.length?cutouts:wins).filter(function(W){return W&&W.length>2;});
   var cutsAll=polys.concat(winPolys),inGlass=function(x){return shapeHwIn(x,P)&&!cutsAll.some(function(C){return shapeHwIn(x,C);});},circles=[];
@@ -284,7 +287,7 @@ function shapeHwGlassCuts(P,cutouts){
   var res=shapeHwGlassMinus(P,polys.concat(winPolys));
   if(!res.ok)return {error:'The cutouts could not be joined into one outline — check marks that overlap.'};
   var sa=function(L){var a=0;for(var i=0;i<L.length;i++){var p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
-  return {outer:res.loops.filter(function(L){return sa(L)>0;}),inner:res.loops.filter(function(L){return sa(L)<0;}),holes:circles};
+  return {outer:res.loops.filter(function(L){return sa(L)>0;}),inner:res.loops.filter(function(L){return sa(L)<0;}),holes:circles,circles:arcs};
 }
 /* ---------- Вырез на чертеже ----------
    Контур — по точке метки на её кромке: вдоль кромки (от начала к концу) и внутрь стекла. Угловой — от ближнего угла. */

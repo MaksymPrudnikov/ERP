@@ -341,7 +341,7 @@ function shapeMachinePayload(result){
   return {schema:'glass-erp-cutting/v1',units:'inch',shapeId:result.definition.id,revision:result.definition.revision||0,type:result.definition.type,toleranceIn:c.toleranceIn,outer:{closed:true,points:pts(c.points)},safetyBorder:{value:round(brd.value),state:brd.state,applies:!!brd.applies,edgeIds:(brd.edgeIds||[]).slice()},billableFootprint:{width:round(fp.width),height:round(fp.height),sides:(fp.sides||[]).slice()},holes:c.holes.map(function(h){return {id:h.id,center:pts([h.center])[0],diameter:round(h.diameter)};}),cutouts:c.cutouts.map(function(x){return {id:x.id,closed:true,points:pts(x.points),cornerRadius:round(x.cornerRadius||0)};}),hardware:c.hardware.map(function(h){return {id:h.id,name:h.name,closed:true,points:pts(h.points),hole:{center:pts([h.hole.center])[0],diameter:round(h.hole.diameter)}};}),requirements:(result.requirements||[]).filter(function(q){return q.source!=='MANUFACTURING';})};
 }
 /* ---------- DXF ----------
-   Три файла разного назначения:
+   Три файла разного назначения (петли — прямыми и дугами, shape/dxf-arcs; POLYLINE точками — только если честно не сложить):
    · чертёж   — готовая деталь, что получает клиент;
    · резка    — ТОЛЬКО линия реза. Неизвестно, как станок отреагирует на
                 постороннюю геометрию, поэтому её там нет вообще;
@@ -363,7 +363,7 @@ function shapeDxfShift(P,d){return (P||[]).map(function(q){return [q[0]-d[0],q[1
 function shapeDxfFinishedOrigin(result){
   var c=result&&result.cutting,P=(c&&c.finishedPoints&&c.finishedPoints.length)?c.finishedPoints:((result&&result.points)||[]);
   if(!P.length)return [0,0];
-  var b=fabEdgeBounds(P);return [b.minX,b.minY];
+  return shapeDxfLowLeft(P);
 }
 /* Зона раскроя: прямоугольник контура реза плюс бордер с тех сторон, где он
    стоит. Бордер меряется по прямой, под 90°, а не параллельно скосу. */
@@ -376,27 +376,35 @@ function shapeBorderZoneRect(c){
 }
 /* Чертёж: то, что получает клиент. Отверстия и вырезы делаются после кромки,
    но на чертеже они обязаны быть. hw — «With cutouts» (владелец, 09.12.2026): контур стекла уже без вырезов фурнитуры
-   (outer — петли в координатах формы) и её отверстия внутри стекла (holes: {c, r}); ноль тот же, что без вырезов, —
-   два файла накладываются. Cutting Shape от этого не меняется. */
+   (outer — петли в координатах формы), её отверстия внутри стекла (holes: {c, r}) и окружности её вырезов (circles —
+   числа точно для дуг DXF); ноль тот же, что без вырезов, — два файла накладываются. Cutting Shape от этого не меняется.
+   Петли — прямыми и дугами (shape/dxf-arcs, 10.12.2026). */
 function shapeFinishedDxf(result,hw){
   var c=result&&result.cutting;
   var P=(c&&c.finishedPoints)||(result&&result.points);
   if(!P||!P.length)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
-  ((hw&&hw.outer&&hw.outer.length)?hw.outer:[P]).forEach(function(L){o+=shapeDxfPolyline(shapeDxfShift(L,d),'FINISHED_OUTER');});
+  var hints=shapeDxfShiftHints((hw&&hw.circles||[]).concat(shapeDxfWindowHints(fg.cutouts)),d);
+  ((hw&&hw.outer&&hw.outer.length)?hw.outer:[P]).forEach(function(L){o+=shapeDxfContour(shapeDxfShift(L,d),'FINISHED_OUTER',hints);});
   /* Окна вместе с пазами меток на их сторонах — уже готовые петли hw.inner; отдельные окна тогда не пишутся второй раз. */
-  (hw&&hw.inner||[]).forEach(function(L){o+=shapeDxfPolyline(shapeDxfShift(L,d),'CUTOUTS');});
+  (hw&&hw.inner||[]).forEach(function(L){o+=shapeDxfContour(shapeDxfShift(L,d),'CUTOUTS',hints);});
   (hw&&hw.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.c[0]-d[0],h.c[1]-d[1]],h.r,'HOLES');});
   (fg.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.center[0]-d[0],h.center[1]-d[1]],h.diameter/2,'HOLES');});
   if(hw&&hw.inner)fg={holes:[],cutouts:[]};
-  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfPolyline(shapeDxfShift(x.points,d),'CUTOUTS');});
+  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfContour(shapeDxfShift(x.points,d),'CUTOUTS',hints);});
   return o+shapeDxfClose();
 }
+/* Скругления окон — их окружности точно (центр и радиус из чисел окна, в координатах формы). */
+function shapeDxfWindowHints(cutouts){
+  var out=[];(cutouts||[]).forEach(function(x){var r=+x.cornerRadius,X=+x.x,Y=+x.y,W=+x.width,H=+x.height;if(!(r>0)||!isFinite(X+Y+W+H))return;r=Math.min(r,W/2,H/2);
+    [[X+r,Y+r],[X+W-r,Y+r],[X+W-r,Y+H-r],[X+r,Y+H-r]].forEach(function(q){out.push({cx:q[0],cy:q[1],r:r});});});
+  return out;
+}
+function shapeDxfShiftHints(H,d){return (H||[]).map(function(h){return {cx:h.cx-d[0],cy:h.cy-d[1],r:h.r};});}
 /* Файл для станка: одна линия реза и ничего больше. */
 function shapeGenericDxf(result){
   var p=shapeMachinePayload(result);if(!p)return null;
-  var b=fabEdgeBounds(p.outer.points);
-  return shapeDxfOpen()+shapeDxfPolyline(shapeDxfShift(p.outer.points,[b.minX,b.minY]),'CUT_OUTER')+shapeDxfClose();
+  return shapeDxfOpen()+shapeDxfContour(shapeDxfShift(p.outer.points,shapeDxfLowLeft(p.outer.points)),'CUT_OUTER')+shapeDxfClose();
 }
 /* Проверочный файл: готовый контур, рез, зона бордера и справочные фичи —
    слоями, в одном нуле. */
@@ -404,11 +412,12 @@ function shapeCheckDxf(result){
   var c=result&&result.cutting;
   if(!c||!c.valid)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
-  o+=shapeDxfPolyline(shapeDxfShift(c.finishedPoints,d),'FINISHED_OUTER');
-  o+=shapeDxfPolyline(shapeDxfShift(c.points,d),'CUT_OUTER');
+  o+=shapeDxfContour(shapeDxfShift(c.finishedPoints,d),'FINISHED_OUTER');
+  o+=shapeDxfContour(shapeDxfShift(c.points,d),'CUT_OUTER');
   var zone=shapeBorderZoneRect(c);
-  if(zone)o+=shapeDxfPolyline(shapeDxfShift(zone,d),'SAFETY_BORDER');
+  if(zone)o+=shapeDxfContour(shapeDxfShift(zone,d),'SAFETY_BORDER');
   (fg.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.center[0]-d[0],h.center[1]-d[1]],h.diameter/2,'REFERENCE');});
-  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfPolyline(shapeDxfShift(x.points,d),'REFERENCE');});
+  var hints=shapeDxfShiftHints(shapeDxfWindowHints(fg.cutouts),d);
+  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfContour(shapeDxfShift(x.points,d),'REFERENCE',hints);});
   return o+shapeDxfClose();
 }

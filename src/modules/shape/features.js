@@ -94,7 +94,10 @@ function shapeFeatureGeometry(def,geo){
 function shapeRoundedRectPoints(x,y,w,h,r){
   r=Math.max(0,Math.min(+r||0,Math.max(0,w/2),Math.max(0,h/2)));if(!(r>0))return [[x,y],[x,y+h],[x+w,y+h],[x+w,y]];
   var target=1/2048,n=Math.max(6,Math.ceil((Math.PI/2)/Math.acos(Math.max(-1,1-target/Math.max(r,target))))),P=[],centers=[[x+r,y+h-r],[x+w-r,y+h-r],[x+w-r,y+r],[x+r,y+r]],starts=[Math.PI,Math.PI/2,0,-Math.PI/2];
-  for(var q=0;q<4;q++)for(var i=0;i<n;i++){var a=starts[q]-Math.PI*i/(2*n);P.push([centers[q][0]+r*Math.cos(a),centers[q][1]+r*Math.sin(a)]);}
+  /* Каждая дуга — с обоими концами: стороны окна ровно прямые (было: конец дуги терялся, сторона шла косо на 0,0005″ у
+     R 3/16, в DXF — 8.000263 вместо 8, проверка 10.12.2026). Совпавшие точки (r = половине стороны) — одной. */
+  for(var q=0;q<4;q++)for(var i=0;i<=n;i++){var a=starts[q]-Math.PI*i/(2*n),p=[centers[q][0]+r*Math.cos(a),centers[q][1]+r*Math.sin(a)],l=P[P.length-1];if(!l||Math.hypot(p[0]-l[0],p[1]-l[1])>1e-9)P.push(p);}
+  if(P.length>1&&Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<=1e-9)P.pop();
   return P;
 }
 function shapeThicknessMm(def){var v=Number(String(def&&def.thickness==null?'':def.thickness).trim());return isFinite(v)?v:NaN;}

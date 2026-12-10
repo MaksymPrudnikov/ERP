@@ -50,6 +50,7 @@
   "src/modules/shape/slope.js",
     "src/modules/shape/slope-outs.js",
     "src/modules/shape/hw-cutout.js",
+    "src/modules/shape/dxf-arcs.js",
   "src/modules/shape/cutting.js",
   "src/modules/shape/annotate.js",
   "src/modules/shape/drawing.js",
