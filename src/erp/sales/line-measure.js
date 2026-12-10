@@ -11,7 +11,9 @@
         sales/line-metrics)
    OUT: line.measure {sig, rows, areas, lites — геометрия лайтов для веса}; salesMeasureFor — записанное, если
         отпечаток сошёлся; salesLineSig — отпечаток; salesMeasureWrite — запись
-        заказа (Save, правка данных 9); SALES_MEASURE_RULES — метка правил количеств
+        заказа (Save, правка данных 9); SALES_MEASURE_RULES — метка правил количеств;
+        salesMeasureStale(o), salesMeasureRefreshStep() — старые отпечатки заказов в работе
+        записываются заново в простое (salesMeasureRefreshAuto)
 
    Отпечаток (sig) — всё, что читает расчёт количеств из самого заказа:
    строка без полей учёта (батч, Hold, Cancel, количество, ставки, заметки),
@@ -121,3 +123,80 @@ normalizeSalesOrderLine=function(line){
  if(m)out.measure=m;else delete out.measure;
  return out;
 };
+
+/* --------------------------- Старые отпечатки --------------------------- */
+/* Сменили правила количеств (SALES_MEASURE_RULES) или заказ записала прежняя
+   версия ERP — записанное в строке не сходится с отпечатком, и каждая такая
+   строка после каждого F5 и каждой записи считается по фигуре. Тестовая база
+   владельца (10.12.2026): все 3 419 строк в работе, первый вход в Sales 8,4 с
+   на слабом ПК; со свежими — 2,9 с, суммы те же до цента.
+   В простое заказы в работе получают свежие количества, как при Save: считаются
+   кусками ≤ 40 мс (сумма «до» — тем же расчётом, что на экране), пишутся пачкой
+   по 10 заказов с областью; сумма «после» должна совпасть — иначе заказ не
+   пишется и ошибка в консоли. Пишется только measure: дата правки и журнал
+   заказа (orderLogQuiet) те же. Со связью с сервером — один ПК в день (замок
+   архива erp_archive_take): остальные получают заказы синхронизацией.
+   Открытый заказ, станция, чужая вкладка, ввод, синхронизация — подождать. */
+const SALES_MEASURE_BATCH=10,SALES_MEASURE_SLICE=40;
+let salesMeasureRefreshAt=0,salesMeasureRefreshPending=[],salesMeasureRefreshLock='',salesMeasureRefreshTimer=null;
+function salesMeasureStale(o){return !!o&&(o.lines||[]).some(l=>!l.measure||l.measure.sig!==salesMeasureSig(l,o));}
+/* Записать посчитанное пачкой: одна команда с областью этих заказов. */
+function salesMeasureRefreshWrite(list){
+ const out={written:0,mismatch:[]},ids=list.map(p=>p.o.id);
+ if(typeof orderLogQuiet!=='undefined')orderLogQuiet++;
+ let res;
+ try{
+  res=storageCommand(()=>{
+   list.forEach(p=>{
+    const o=p.o,draft=typeof soDraft==='undefined'?null:soDraft;if(draft&&draft.id===o.id||!(DB.salesOrder||[]).includes(o))return;
+    const lines=o.lines||[],old=lines.map(l=>l.measure);
+    salesMeasureWrite(o,p.pre);
+    if(JSON.stringify(salesOrderCommercialTotals(o))!==p.before){lines.forEach((l,i)=>{if(old[i]===undefined)delete l.measure;else l.measure=old[i];});out.mismatch.push(o.businessNumber||o.id);return;}
+    out.written++;
+   });
+   return true;
+  },{salesOrder:ids});
+ }finally{if(typeof orderLogQuiet!=='undefined')orderLogQuiet--;}
+ if(out.mismatch.length)console.error('Measure refresh changed totals: '+out.mismatch.slice(0,6).join(', '));
+ return Object.assign(out,{ok:res.ok,error:res.error||''});
+}
+/* Один кусок: найти и посчитать заказы со старым отпечатком (≤ 40 мс), набралась
+   пачка или список кончился — записать. done — весь список пройден. */
+function salesMeasureRefreshStep(){
+ const list=DB.salesOrder||[],t=performance.now(),draft=typeof soDraft==='undefined'?null:soDraft;
+ readScope(()=>{
+  const keep=readMemo('salesMeasureDraft',[],()=>new Map());
+  while(salesMeasureRefreshAt<list.length&&salesMeasureRefreshPending.length<SALES_MEASURE_BATCH&&performance.now()-t<SALES_MEASURE_SLICE){
+   const o=list[salesMeasureRefreshAt++];if(!o||draft&&draft.id===o.id||!salesMeasureStale(o))continue;
+   /* Сумма «до» — как на экране (старые строки — по фигуре); посчитанное по фигуре и пишется. */
+   const before=JSON.stringify(salesOrderCommercialTotals(o)),pre=new Map();
+   (o.lines||[]).forEach(l=>{const sig=salesMeasureSig(l,o);let m=keep.get(sig);if(!m){m=salesMeasureLive(l,o);keep.set(sig,m);}pre.set(l.id,Object.assign({sig},m));});
+   salesMeasureRefreshPending.push({o,before,pre});
+  }
+ });
+ const end=salesMeasureRefreshAt>=list.length;let wrote=null;
+ if(salesMeasureRefreshPending.length&&(end||salesMeasureRefreshPending.length>=SALES_MEASURE_BATCH)){
+  wrote=salesMeasureRefreshWrite(salesMeasureRefreshPending);salesMeasureRefreshPending=[];
+ }
+ return {done:end&&!salesMeasureRefreshPending.length,wrote};
+}
+function salesMeasureRefreshAuto(){
+ salesMeasureRefreshTimer=null;
+ const next=ms=>{salesMeasureRefreshTimer=setTimeout(salesMeasureRefreshAuto,ms);};
+ if(typeof window==='undefined'||window.GF_NO_ARCHIVE)return;
+ const cloud=typeof cloudSync!=='undefined'&&cloudSync;
+ if(tab==='station'||!storageWriter||storageRecovery||storageStale||storageStarting||storageDepth||(typeof soDraft!=='undefined'&&soDraft)
+  ||(typeof archiveVisit!=='undefined'&&archiveVisit)||(typeof archiveScope!=='undefined'&&archiveScope)||cloud&&(cloud.busy||cloud.uploading||cloud.running)
+  ||typeof archiveInputAt!=='undefined'&&Date.now()-archiveInputAt<2000){next(10e3);return;}
+ const day=new Date().toISOString().slice(0,10);
+ if(cloud&&cloud.on&&salesMeasureRefreshLock!==day){
+  salesMeasureRefreshTimer=-1;
+  cloudRpc('erp_archive_take',{day,device:cloudDevice()}).then(ok=>{salesMeasureRefreshTimer=null;if(ok===true){salesMeasureRefreshLock=day;next(0);}else next(30*60e3);},()=>{salesMeasureRefreshTimer=null;next(10*60e3);});
+  return;
+ }
+ const r=salesMeasureRefreshStep();
+ if(r.wrote&&!r.wrote.ok){salesMeasureRefreshAt=0;salesMeasureRefreshPending=[];next(60e3);return;}
+ /* Весь список пройден — до следующего F5: новые заказы пишет Save. */
+ if(!r.done)next(r.wrote?50:0);
+}
+if(typeof window!=='undefined')setTimeout(salesMeasureRefreshAuto,20e3);

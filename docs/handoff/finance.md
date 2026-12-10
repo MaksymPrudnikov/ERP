@@ -76,7 +76,8 @@
   права в командах — `finNeedAccess`. Общий сторож трёх разделов — `erp/sections.js` и `test/sections-api.js`
   («Outside section: …»).
 - `finance/ledger.js`: `finBillingDate`, `finPaymentDue`, `finAllocate` / `finUnallocate`, журнал
-  `finJournalEntries`, `finExportPending`; итоги заказа `finOrderTotals` хранит `finTotalsKeep`; архивный заказ
+  `finJournalEntries`, `finExportPending`; итоги заказа `finOrderTotals` хранит `finTotalsKeep` (забывает `finTotalsForget`: заказ, его условия, фигура,
+  на которую ссылается строка, — и новая, 10.12); архивный заказ
   сначала возвращается в работу (`finBringBack`). Номера возврата RF- — с сервера.
 - Экраны Finance — на действиях `onAct`: поля прихода — `finDraftSet`, окна действия по
   заказу — `finActionSet`; действия строки списка (`r.acts`) — `[label, [функция, …аргументы], атрибуты]`, меню

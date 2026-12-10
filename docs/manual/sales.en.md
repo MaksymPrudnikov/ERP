@@ -74,6 +74,9 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
   (Notes) or On Hold in the list forgets the cost of its own order only — the other numbers are not counted again.
 - Order totals (Total, Receipts, Balance) are counted in idle time right after F5: Sales opened a second or two later
   does not count them.
+- After an ERP update that changes how work quantities are counted, older orders in work get fresh quantities on their
+  own 20 seconds after opening — as Save does; totals do not change, the Activity log and the edit date stay the same.
+  With the server connected, one computer does it per day; the others get the orders by sync.
 - **Partial** — something has no purchase price: the order cost is **unknown**: the pill reads **Cost … ?** (no margin), the
   window shows **Margin — · Partial**, order lines show Margin “—”.
 - In Sales, Cost shows the known part with an amber
