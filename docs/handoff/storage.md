@@ -23,6 +23,6 @@
 `archiveReturn`, `archiveOpen`); указатели `readScope` / `readMemo`. Посчитанное только из базы живёт до записи
 (`READ_KEEP`): суммы заказов (`finTotalsKeep`, после F5 — в простое сразу), себестоимость (`costOrder`), цена, площадь
 и отпечаток строки заказа из базы (`readLine`, `readDbOrder`; черновик `soDraft` — на отрисовку). Запись сбрасывает
-всё, кроме своей записи только заказов и их журнала (Notes, On Hold списка — `touchScope`): себестоимость других
+всё, кроме своей записи только заказов и их журнала (Notes списка — `touchScope`, On Hold): себестоимость других
 заказов остаётся (`readMemoReset(lines, orders)`). Тесты сверяют память с расчётом заново (`GF_SCOPE_CHECK`). Сторожа:
 `test/storage-records.js`, `storage-cold`, `archive`, `base-start`, `read-scope`, `narrow-write`, `sales-speed`.

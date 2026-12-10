@@ -961,7 +961,10 @@ function salesNoteInput(v){if(salesNoteDialog)salesNoteDialog.text=v;}
 function salesNoteSave(){
  const d=salesNoteDialog;if(!d)return;const o=(DB.salesOrder||[]).find(x=>x.id===d.id);salesNoteDialog=null;if(!o){render();return;}
  const text=String(d.text||'').trim(),now=new Date().toISOString();
- if(text!==(o.notes||'')){o.notes=text;o.updatedAt=now;if(soDraft&&soDraft.id===o.id){soDraft.notes=text;soDraft.updatedAt=now;}touchScope({salesOrder:[o.id]});}
+ if(text!==(o.notes||'')){o.notes=text;o.updatedAt=now;if(soDraft&&soDraft.id===o.id){soDraft.notes=text;soDraft.updatedAt=now;}
+  /* Заметка — запись с областью (свой заказ), а не сравнение всей базы: на годе без архива 2,9 с на слабом ПК на
+     каждую заметку (10.12.2026). */
+  touchScope({salesOrder:[o.id]});}
  render();
 }
 function salesNoteDialogHTML(){
@@ -998,7 +1001,7 @@ function salesHoldApply(ids,reason){
   Object.assign(o,{onHold:true,holdReason:String(reason).slice(0,200),holdAt:now,updatedAt:now});
   if(soDraft&&soDraft.id===id)Object.assign(soDraft,{onHold:true,holdReason:o.holdReason,holdAt:now,updatedAt:now});
  });
- touchScope({salesOrder:ids||[]});render();
+ touch();render();
 }
 /* После Release статус — по стеклу, как после скана (unitRelease делает так
    же): скан во время Hold (стекло отложили на другой скид — SET ASIDE)
@@ -1012,15 +1015,7 @@ function salesReleaseHold(ids){
   if(soDraft&&soDraft.id===id)Object.assign(soDraft,{onHold:false,holdReason:'',holdAt:'',updatedAt:now});
   if(typeof shippingSyncOrder==='function')shippingSyncOrder(o,now);
  });
- touchScope(salesListOrdersScope(ids));render();
-}
-/* Notes и On Hold пишут с областью (storage touchScope), а не сравнением всей базы: на годе без архива это 2,9 с
-   на слабом ПК на каждую заметку (10.12.2026). Release пересчитывает статус по стеклу (shippingSyncOrder) и может
-   вернуть оплату на депозит — область как у Save заказа (salesOrderScope). */
-function salesListOrdersScope(ids){
- const out={};
- (ids||[]).forEach(id=>Object.entries(salesOrderScope(id)).forEach(([k,v])=>{out[k]=v===true||out[k]===true?true:(out[k]||[]).concat(v);}));
- return out;
+ touch();render();
 }
 function salesHoldBar(o){
  if(!o||salesIsQuote(o)||!o.onHold)return '';

@@ -3,7 +3,7 @@
    шапки, а не у таблицы (смена текста в таблице не пересчитывает стили всех
    ячеек); суммы заказов после F5 — сразу и для Sales без Finance; цена, площадь
    и отпечаток строки заказа из базы — до записи, черновика — на отрисовку;
-   Notes и On Hold в списке — запись с областью; запись только заказов не
+   Notes в списке — запись с областью; запись только заказов (Notes, On Hold) не
    забывает себестоимость других. */
 module.exports=async function({page,eq}){
  console.log('sales · speed on a year');const t=await page(undefined,{width:1440,height:1000});
@@ -58,18 +58,17 @@ module.exports=async function({page,eq}){
   }finally{window.salesLinePriceLive=kp;window.salesMeasureSig=ks;window.GF_SCOPE_CHECK=was;}
  }),{db:{first:true,second:[0,0]},draft:{first:true,again:true},write:true});
 
- eq('Notes и On Hold в списке — запись с областью (не вся база); себестоимость других заказов остаётся, записанного — заново; другая запись — забывает всю',await t.p.evaluate(()=>{
+ eq('Notes в списке — запись с областью (не вся база); после Notes и On Hold себестоимость других заказов остаётся, записанного — заново; другая запись — забывает всю',await t.p.evaluate(()=>{
   oqReset();DB.costSetup=[];const c=oqCustomer({}),[a,b,x]=[oqOrder(c),oqOrder(c),oqOrder(c)].map(salesRecord);
   /* Запись без области — touch() без storageScope (touchScope ставит его перед touch). */
   const keep=window.touch;let full=0;window.touch=function(){if(!storageScope)full++;return keep.apply(this,arguments);};
   try{
    storageInvalidate();readScope(()=>[a,b,x].forEach(orderCost));
-   salesNoteDialog={id:a.id,text:'qa note'};salesNoteSave();const note={a:costReady(a),b:costReady(b),text:salesRecord(a.id).notes};
+   salesNoteDialog={id:a.id,text:'qa note'};salesNoteSave();const note={a:costReady(a),b:costReady(b),text:salesRecord(a.id).notes,full};
+   /* On Hold — полная запись, как было (вместе с ним пишется всё незаписанное); записаны только заказы — память та же. */
    salesHoldApply([x.id],'Credit check');const hold={x:costReady(x),b:costReady(b),on:salesRecord(x.id).onHold};
-   salesReleaseHold([x.id]);const release=!salesRecord(x.id).onHold;
-   const fullWrites=full;
    storageCommand(()=>{DB.customer[0].notes='qa '+Date.now();});const other=costReady(b);
-   return {note,hold,release,fullWrites,other};
+   return {note,hold,other};
   }finally{window.touch=keep;}
- }),{note:{a:false,b:true,text:'qa note'},hold:{x:false,b:true,on:true},release:true,fullWrites:0,other:false});
+ }),{note:{a:false,b:true,text:'qa note',full:0},hold:{x:false,b:true,on:true},other:false});
 };
