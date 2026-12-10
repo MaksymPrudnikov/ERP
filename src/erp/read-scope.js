@@ -9,7 +9,8 @@
    (проверка Codex 22.10.2026). Запись посреди отрисовки (touch) и
    действие внутри неё указатели тоже не используют.
    IN : DB, storageDepth
-   OUT: readScope(fn), readScopeNow(fn), readOn(), readMemo(key,sources,build), readLine(key,line,order,build), readMemoReset()
+   OUT: readScope(fn), readScopeNow(fn), readOn(), readMemo(key,sources,build), readLine(key,line,order,build), readDbOrder(order),
+        readMemoReset(lines,orders)
    ===================================================================== */
 let readDepth=0,readMemos=null,readForce=false;
 /* Что считается только из базы, живёт и между отрисовками, пока база та же:
@@ -18,9 +19,9 @@ let readDepth=0,readMemos=null,readForce=false;
    вкладки, с сервера — сбрасывает (storageInvalidate); новый день тоже:
    «сегодня» и просрочка считаются от даты. От экрана, фильтров и открытого
    заказа эти значения не зависят. Внутри записи — только свежие. */
-const READ_KEEP=new Set(['shopLoad','shopLoadSpeed','costLog','costGone','costPlan','costUsed','costOrder','costConsFresh','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
+const READ_KEEP=new Set(['readDbOrders','salesMeasureSigKeep','salesMeasurePartKeep','shopLoad','shopLoadSpeed','costLog','costGone','costPlan','costUsed','costOrder','costConsFresh','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
  'recutByOrder','salesById','salesLineStatus','salesMeasureDraft','shapeById','shippingByOrder','shippingCtx','shippingReady','shippingOrders','stationBatchIndex','stationPieceIndex','stationScansByPiece','unitIdByKey','salesListInfos']);
-function readKeepKey(key){return READ_KEEP.has(key)||key.startsWith('mdById:')||key.startsWith('optQueue:')||key.startsWith('carrierOn:');}
+function readKeepKey(key){return READ_KEEP.has(key)||key.startsWith('line:')||key.startsWith('mdById:')||key.startsWith('optQueue:')||key.startsWith('carrierOn:');}
 let readKeep=new Map(),readKeepDay=0;
 function readScope(fn){
  if(!readDepth++){readMemos=new Map();const d=new Date().getDate();if(d!==readKeepDay){readKeepDay=d;readKeep=new Map();}}
@@ -39,12 +40,20 @@ function readMemo(key,sources,build){
    (заказ на 521 строку — 1,6 с на клик, 2.11.2026). Save считает мимо: он
    записывает прайс заказа по ходу расчёта. Ключ — строка и её заказ: расчёт
    получает заказ параметром (этап 4 плана «до 10»), открытый в Sales ему не
-   нужен. */
+   нужен. Строки заказа из базы — до записи, как суммы заказа и себестоимость
+   (readDbOrder): Total списка Sales и расчёт Cost в фоне (costWarm, свои куски)
+   считали цену каждой строки дважды (10.12.2026). Черновик — на отрисовку. */
 function readLine(key,line,order,build){
  if(!readOn()||!line||salesBookRec||salesMeasureOff)return build();
- const memo=readMemo('line:'+key,[],()=>new WeakMap()),hit=memo.get(line);
+ const memo=readMemo((readDbOrder(order)?'line:':'lineDraft:')+key,[],()=>new WeakMap()),hit=memo.get(line);
  if(hit&&hit.order===order)return hit.value;
  const value=build();memo.set(line,{order,value});return value;
+}
+/* Заказ из базы, не открытый черновик: его меняет только запись, а она сбрасывает
+   память (storageInvalidate). Черновик (soDraft) правится на месте без записи. */
+function readDbOrder(order){
+ if(!order||!readOn()||typeof soDraft!=='undefined'&&order===soDraft)return false;
+ return readMemo('readDbOrders',[DB.salesOrder],()=>new Set(DB.salesOrder||[])).has(order);
 }
 /* Чистое чтение посреди действия (документ PS, проверка выбора): свои
    указатели на время fn. Внутри fn база не меняется — указатели не соврут;
@@ -57,8 +66,12 @@ function readScopeNow(fn){
 function readOn(){return !!readMemos&&(readForce||!(typeof storageDepth!=='undefined'&&storageDepth));}
 /* Запись (storageInvalidate) — указатели этой отрисовки больше не верны.
    lines — запись только фигур: посчитанное по строке держит их в отпечатке (sales/line-measure), правка одного размера не считает заново
-   весь заказ. */
-function readMemoReset(lines){
+   весь заказ. orders — своя запись только заказов и их журнала (Notes, On Hold в списке Sales): себестоимость других
+   заказов от них не зависит — забываются только записанные (10.12.2026: одна заметка с колонками Cost пересчитывала
+   себестоимость всего года, 9,8 с на слабом ПК). */
+function readMemoReset(lines,orders){
  const keep=lines?['salesLineStatus','salesMeasureDraft'].filter(k=>readKeep.has(k)).map(k=>[k,readKeep.get(k)]):[];
+ const cost=orders&&readKeep.get('costOrder');
  readKeep=new Map(keep);if(readMemos)readMemos=new Map();
+ if(cost){orders.forEach(o=>{if(o)cost.value.delete(o);});readKeep.set('costOrder',cost);}
 }

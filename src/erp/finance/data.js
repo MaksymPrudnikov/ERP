@@ -143,11 +143,14 @@ function finOrderTotals(order){
  return t;
 }
 /* После F5 итоги заказов считаются понемногу в простое (30 мс за шаг), и
-   первый вход в Finance берёт готовое. Не на станции, не без Finance и не
-   во время ввода: скан и набор заказа важнее. Правка, после которой итоги
-   забыты все (клиент, прайс, настройки — finTotalsForget), прогревает их
-   заново с начала: иначе следующий вход в Finance считал бы весь год
-   (2,5 с на слабом ПК, задание скорости 24.11.2026). */
+   первый вход в Finance и Sales берёт готовое. Не на станции, не без Finance
+   или Sales и не во время ввода: скан и набор заказа важнее. После F5 — сразу
+   (storageStart, delay 0): с паузой 3 с вход в Sales в первые секунды считал
+   суммы всего года сам — 2,9 с на слабом ПК без архива, 1,4 с с архивом
+   (10.12.2026). Правка, после которой итоги забыты все (клиент, прайс,
+   настройки — finTotalsForget), прогревает их заново с начала через 3 с:
+   иначе следующий вход в Finance считал бы весь год (2,5 с на слабом ПК,
+   задание скорости 24.11.2026). */
 let finTotalsWarmTimer=null;
 function finTotalsWarm(delay){
  if(typeof window==='undefined'||window.GF_NO_ARCHIVE)return;
@@ -155,7 +158,7 @@ function finTotalsWarm(delay){
  let i=0;
  const step=()=>{
   finTotalsWarmTimer=null;
-  if(tab==='station'||!accessCan('finance'))return;
+  if(tab==='station'||!accessCan('finance')&&!accessCan('sales'))return;
   if(storageDepth||Date.now()-archiveInputAt<2000){finTotalsWarmTimer=setTimeout(step,2000);return;}
   const list=DB.salesOrder||[],t=performance.now();
   readScope(()=>{while(i<list.length&&performance.now()-t<30)finOrderTotals(list[i++]);});

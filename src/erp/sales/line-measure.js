@@ -34,23 +34,24 @@ function salesMeasureHash(s){
  return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
 }
 /* Хеш части (makeup, фигура, прайс заказа) — один раз на объект за
-   отрисовку: makeup общий у позиций заказа и длиннее самой строки. */
-function salesMeasurePart(x){
+   отрисовку: makeup общий у позиций заказа и длиннее самой строки. keep — часть
+   заказа из базы: хеш живёт до записи (readDbOrder); черновика — на отрисовку. */
+function salesMeasurePart(x,keep){
  if(!x||typeof x!=='object')return JSON.stringify(x===undefined?null:x);
- const memo=readOn()?readMemo('salesMeasurePart',[],()=>new WeakMap()):null,hit=memo&&memo.get(x);if(hit)return hit;
+ const memo=readOn()?readMemo(keep?'salesMeasurePartKeep':'salesMeasurePart',[],()=>new WeakMap()):null,hit=memo&&memo.get(x);if(hit)return hit;
  const h=salesMeasureHash(JSON.stringify(x));if(memo)memo.set(x,h);return h;
 }
 function salesMeasureSig(line,order){
- const own={};Object.keys(line).forEach(k=>{if(!SALES_MEASURE_SKIP.has(k))own[k]=line[k];});
- const shape=ref=>salesMeasurePart(ref&&ref.id?salesShapeByRef(ref):null),lites={};
+ const own={},keep=readDbOrder(order);Object.keys(line).forEach(k=>{if(!SALES_MEASURE_SKIP.has(k))own[k]=line[k];});
+ const shape=ref=>salesMeasurePart(ref&&ref.id?salesShapeByRef(ref):null,keep),lites={};
  Object.keys(line.liteShapes||{}).sort().forEach(k=>{lites[k]=shape(line.liteShapes[k]);});
  const m=(order.makeups||[]).find(x=>x&&x.id===line.makeupId)||null;
  /* Числа надбавок заказа (минимальная площадь) — только когда они есть:
     отпечатки заказов без них прежние. */
- const parts=[own,shape(line.shapeRef),lites,salesMeasurePart(m),order.customerId||'',salesMeasurePart(order.serviceSets||[]),salesMeasurePart(order.priceBook||{})];
- if(order.surchargeRates)parts.push(salesMeasurePart(order.surchargeRates));
+ const parts=[own,shape(line.shapeRef),lites,salesMeasurePart(m,keep),order.customerId||'',salesMeasurePart(order.serviceSets||[],keep),salesMeasurePart(order.priceBook||{},keep)];
+ if(order.surchargeRates)parts.push(salesMeasurePart(order.surchargeRates,keep));
  /* Минимум площади заказа по макапу (17.11.2026) — только когда он есть. */
- if(order.minArea)parts.push('min:'+salesMeasurePart(order.minArea));
+ if(order.minArea)parts.push('min:'+salesMeasurePart(order.minArea,keep));
  /* Фигура по режущему прямоугольнику — только у новых заказов: отпечатки старых прежние. */
  if(order.shapeCut)parts.push('shape-cut');
  /* Метка правил количеств: сменили правило — сменить метку, и записанные раньше строки считаются заново
@@ -75,9 +76,11 @@ function salesMeasureWrite(order,pre){
  });
 }
 /* Отпечаток — один раз на строку за отрисовку (erp/read-scope): расчёт
-   суммы спрашивает строки работ и площадь позиции несколько раз. */
+   суммы спрашивает строки работ и площадь позиции несколько раз. Строка заказа
+   из базы — до записи (readDbOrder, 10.12.2026): JSON и хеш отпечатка были почти
+   половиной первого расчёта сумм года. */
 function salesLineSig(line,order){
- const memo=readOn()?readMemo('salesMeasureSig',[],()=>new WeakMap()):null,hit=memo&&memo.get(line);
+ const memo=readOn()?readMemo(readDbOrder(order)?'salesMeasureSigKeep':'salesMeasureSig',[],()=>new WeakMap()):null,hit=memo&&memo.get(line);
  const sig=hit&&hit.order===order?hit.sig:salesMeasureSig(line,order);
  if(memo&&!hit)memo.set(line,{order,sig});
  return sig;

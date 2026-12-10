@@ -227,10 +227,13 @@ th.n .sl-th [data-cw-label]:has(.sl-qf){flex:1 1 auto}th.n .sl-qf{text-align:rig
 /* Первая колонка (07.11.2026, владелец: «шестерня не отцентрована»): ⚙ и
    галочки строк — по центру колонки, ⚙ на одной высоте с названиями. */
 .sl-table thead th{vertical-align:middle}
-/* Только где в шапке одна ⚙ (без галочки «все», как в Sales — там галочки строк под ней). */
-.sl-table:not(:has(thead th.sl-check input)) th.sl-check .sl-header-tools{justify-content:center}
-.sl-table:not(:has(thead th.sl-check input)) th.sl-check:has(.sl-header-tools){padding-left:4px;padding-right:4px}
-.sl-table:not(:has(thead th.sl-check input)) td.sl-check{text-align:center;padding-left:4px;padding-right:4px}
+/* Только где в шапке одна ⚙ (без галочки «все», как в Sales — там галочки строк под ней).
+   :has() — у шапки, не у таблицы (10.12.2026): с :has() у таблицы любая смена текста в ней (процент «Cost · N%»,
+   дорисовка строк) пересчитывала стили всех ячеек — 7 243 элемента, ~70 мс на слабом ПК на каждое обновление.
+   Строки тела и подвала — соседи шапки (~); :where — та же специфичность, что была. */
+.sl-table>thead:not(:has(th.sl-check input)) th.sl-check .sl-header-tools{justify-content:center}
+.sl-table>thead:not(:has(th.sl-check input)) th.sl-check:has(.sl-header-tools){padding-left:4px;padding-right:4px}
+.sl-table>thead:not(:has(th.sl-check input))~:where(tbody,tfoot) td.sl-check{text-align:center;padding-left:4px;padding-right:4px}
 .sl-settings{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0}
 /* Окно Production из Sales (views/sales-production, владелец 08.11.2026): клетки — как In production. */
 .sales-prod-modal{width:min(1000px,96vw)}.sales-prod-table td.pb-st,.sales-prod-table th.pb-st{text-align:center}
