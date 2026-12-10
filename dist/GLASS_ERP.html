@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1R378mzKUtekKaLun6tA8jMepMCj9bzKFAdykVGiAmY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VTKDM7l6JDnn2nRPlf1SuWVs1lvrf5MkpbaoIkZQrE0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5125,7 +5125,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='b84a8d4e1cea';
+var ERP_BUILD='dbf59783ced6';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -28921,7 +28921,8 @@ function salesQuoteGroupPill(o){
         печать и письма — orderLogAdd из Documents и Stickers;
         кто — signinUser() (erp/signin) или рабочий станции
    OUT: DB.orderEvent {id, at, orderId, no, what, note, by, byId};
-        orderLogFor(id) — строки окна вместе с оплатами из Finance
+        orderLogFor(id) — строки окна вместе с оплатами из Finance;
+        orderLogQuiet — счётчик служебной записи, которая в журнал не идёт
 
    Изменения не размечаются по всему коду: журнал сравнивает заказ с тем,
    что лежало в базе до записи, поэтому ловит правку из любого экрана —
@@ -29009,8 +29010,10 @@ function orderLogBaseMap(){return typeof storageBaseTexts==='function'?storageBa
 /* touch(): перед записью — события по разнице с базой. ids — область
    записи команды (storageCommand): из записанных заказов смотрятся только
    эти. */
+/* Служебная запись без правки заказа (свежие количества строк, sales/line-measure) — не в журнал. */
+let orderLogQuiet=0;
 function orderLogCapture(ids){
- if(!Array.isArray(DB.salesOrder))return;
+ if(!Array.isArray(DB.salesOrder)||orderLogQuiet)return;
  /* Импорт JSON заменяет базу целиком — это не правка заказов. */
  if(typeof storageImporting!=='undefined'&&storageImporting)return;
  const base=orderLogBaseMap();if(!base)return;
@@ -29562,15 +29565,20 @@ const FIN_TOTALS_NEUTRAL=new Set(['stationScan','stationScanSeq','productionRout
  'skidReturn','sheetBreak','stockOffcut','stockOffcutSeq','inventoryEvent','consumableEvent','stockItemEvent','purchasingEvent','purchaseOrder','purchaseOrderSeq','purchaseReceipt','purchaseReceiptSeq',
  'report','archiveRunDay','terminal','skip','productionUnbatch']);
 let finTotalsKeep=new Map();
-/* Фигура строки (ownerLineId) — забыть её заказ; новая фигура — ничего (от
-   неё не зависел ни один посчитанный заказ); фигура библиотеки — все. */
+/* Фигура строки (ownerLineId) — забыть её заказ; фигура библиотеки — все.
+   Заказ, строка которого ссылается на фигуру (shapeRef, liteShapes), забывается
+   при любой её записи — и новой: заказ и его фигура приходят с сервера разными
+   порциями, сумма, посчитанная между ними без фигуры, оставалась в памяти
+   (аудит Codex 10.12.2026: 810,91 вместо 1 651,83). */
 /* own — своя запись (storageBaseApply): только она прогревает итоги заново. */
 function finTotalsForget(changes,own){
  if(!finTotalsKeep.size)return;
- let lines=null;
+ let lines=null,refs=null;
  for(const c of changes){
   if(c.tbl==='salesOrder'||c.tbl==='financeTerms')finTotalsKeep.delete(String(c.id));
   else if(c.tbl==='shapeDef'){
+   if(!refs){refs=new Map();finTotalsKeep.forEach((k,id)=>(k.order&&k.order.lines||[]).forEach(l=>[l.shapeRef].concat(Object.values(l.liteShapes||{})).forEach(r=>{if(!r||!r.id)return;let set=refs.get(String(r.id));if(!set)refs.set(String(r.id),set=new Set());set.add(id);})));}
+   (refs.get(String(c.id))||[]).forEach(id=>finTotalsKeep.delete(id));
    const was=storageBase.get('shapeDef'),old=was&&was.get(c.id);if(!old)continue;
    const owners=[old.t,c.del?null:c.data].filter(Boolean).map(t=>{try{return JSON.parse(t).ownerLineId||'';}catch(e){return '';}});
    if(owners.some(x=>!x)){finTotalsKeep=new Map();if(own)finTotalsWarm();return;}
@@ -37319,7 +37327,9 @@ function salesKgText(kg){return kg==null?'—':kg<10?kg.toFixed(2):Math.round(kg
         sales/line-metrics)
    OUT: line.measure {sig, rows, areas, lites — геометрия лайтов для веса}; salesMeasureFor — записанное, если
         отпечаток сошёлся; salesLineSig — отпечаток; salesMeasureWrite — запись
-        заказа (Save, правка данных 9); SALES_MEASURE_RULES — метка правил количеств
+        заказа (Save, правка данных 9); SALES_MEASURE_RULES — метка правил количеств;
+        salesMeasureStale(o), salesMeasureRefreshStep() — старые отпечатки заказов в работе
+        записываются заново в простое (salesMeasureRefreshAuto)
 
    Отпечаток (sig) — всё, что читает расчёт количеств из самого заказа:
    строка без полей учёта (батч, Hold, Cancel, количество, ставки, заметки),
@@ -37429,6 +37439,83 @@ normalizeSalesOrderLine=function(line){
  if(m)out.measure=m;else delete out.measure;
  return out;
 };
+
+/* --------------------------- Старые отпечатки --------------------------- */
+/* Сменили правила количеств (SALES_MEASURE_RULES) или заказ записала прежняя
+   версия ERP — записанное в строке не сходится с отпечатком, и каждая такая
+   строка после каждого F5 и каждой записи считается по фигуре. Тестовая база
+   владельца (10.12.2026): все 3 419 строк в работе, первый вход в Sales 8,4 с
+   на слабом ПК; со свежими — 2,9 с, суммы те же до цента.
+   В простое заказы в работе получают свежие количества, как при Save: считаются
+   кусками ≤ 40 мс (сумма «до» — тем же расчётом, что на экране), пишутся пачкой
+   по 10 заказов с областью; сумма «после» должна совпасть — иначе заказ не
+   пишется и ошибка в консоли. Пишется только measure: дата правки и журнал
+   заказа (orderLogQuiet) те же. Со связью с сервером — один ПК в день (замок
+   архива erp_archive_take): остальные получают заказы синхронизацией.
+   Открытый заказ, станция, чужая вкладка, ввод, синхронизация — подождать. */
+const SALES_MEASURE_BATCH=10,SALES_MEASURE_SLICE=40;
+let salesMeasureRefreshAt=0,salesMeasureRefreshPending=[],salesMeasureRefreshLock='',salesMeasureRefreshTimer=null;
+function salesMeasureStale(o){return !!o&&(o.lines||[]).some(l=>!l.measure||l.measure.sig!==salesMeasureSig(l,o));}
+/* Записать посчитанное пачкой: одна команда с областью этих заказов. */
+function salesMeasureRefreshWrite(list){
+ const out={written:0,mismatch:[]},ids=list.map(p=>p.o.id);
+ if(typeof orderLogQuiet!=='undefined')orderLogQuiet++;
+ let res;
+ try{
+  res=storageCommand(()=>{
+   list.forEach(p=>{
+    const o=p.o,draft=typeof soDraft==='undefined'?null:soDraft;if(draft&&draft.id===o.id||!(DB.salesOrder||[]).includes(o))return;
+    const lines=o.lines||[],old=lines.map(l=>l.measure);
+    salesMeasureWrite(o,p.pre);
+    if(JSON.stringify(salesOrderCommercialTotals(o))!==p.before){lines.forEach((l,i)=>{if(old[i]===undefined)delete l.measure;else l.measure=old[i];});out.mismatch.push(o.businessNumber||o.id);return;}
+    out.written++;
+   });
+   return true;
+  },{salesOrder:ids});
+ }finally{if(typeof orderLogQuiet!=='undefined')orderLogQuiet--;}
+ if(out.mismatch.length)console.error('Measure refresh changed totals: '+out.mismatch.slice(0,6).join(', '));
+ return Object.assign(out,{ok:res.ok,error:res.error||''});
+}
+/* Один кусок: найти и посчитать заказы со старым отпечатком (≤ 40 мс), набралась
+   пачка или список кончился — записать. done — весь список пройден. */
+function salesMeasureRefreshStep(){
+ const list=DB.salesOrder||[],t=performance.now(),draft=typeof soDraft==='undefined'?null:soDraft;
+ readScope(()=>{
+  const keep=readMemo('salesMeasureDraft',[],()=>new Map());
+  while(salesMeasureRefreshAt<list.length&&salesMeasureRefreshPending.length<SALES_MEASURE_BATCH&&performance.now()-t<SALES_MEASURE_SLICE){
+   const o=list[salesMeasureRefreshAt++];if(!o||draft&&draft.id===o.id||!salesMeasureStale(o))continue;
+   /* Сумма «до» — как на экране (старые строки — по фигуре); посчитанное по фигуре и пишется. */
+   const before=JSON.stringify(salesOrderCommercialTotals(o)),pre=new Map();
+   (o.lines||[]).forEach(l=>{const sig=salesMeasureSig(l,o);let m=keep.get(sig);if(!m){m=salesMeasureLive(l,o);keep.set(sig,m);}pre.set(l.id,Object.assign({sig},m));});
+   salesMeasureRefreshPending.push({o,before,pre});
+  }
+ });
+ const end=salesMeasureRefreshAt>=list.length;let wrote=null;
+ if(salesMeasureRefreshPending.length&&(end||salesMeasureRefreshPending.length>=SALES_MEASURE_BATCH)){
+  wrote=salesMeasureRefreshWrite(salesMeasureRefreshPending);salesMeasureRefreshPending=[];
+ }
+ return {done:end&&!salesMeasureRefreshPending.length,wrote};
+}
+function salesMeasureRefreshAuto(){
+ salesMeasureRefreshTimer=null;
+ const next=ms=>{salesMeasureRefreshTimer=setTimeout(salesMeasureRefreshAuto,ms);};
+ if(typeof window==='undefined'||window.GF_NO_ARCHIVE)return;
+ const cloud=typeof cloudSync!=='undefined'&&cloudSync;
+ if(tab==='station'||!storageWriter||storageRecovery||storageStale||storageStarting||storageDepth||(typeof soDraft!=='undefined'&&soDraft)
+  ||(typeof archiveVisit!=='undefined'&&archiveVisit)||(typeof archiveScope!=='undefined'&&archiveScope)||cloud&&(cloud.busy||cloud.uploading||cloud.running)
+  ||typeof archiveInputAt!=='undefined'&&Date.now()-archiveInputAt<2000){next(10e3);return;}
+ const day=new Date().toISOString().slice(0,10);
+ if(cloud&&cloud.on&&salesMeasureRefreshLock!==day){
+  salesMeasureRefreshTimer=-1;
+  cloudRpc('erp_archive_take',{day,device:cloudDevice()}).then(ok=>{salesMeasureRefreshTimer=null;if(ok===true){salesMeasureRefreshLock=day;next(0);}else next(30*60e3);},()=>{salesMeasureRefreshTimer=null;next(10*60e3);});
+  return;
+ }
+ const r=salesMeasureRefreshStep();
+ if(r.wrote&&!r.wrote.ok){salesMeasureRefreshAt=0;salesMeasureRefreshPending=[];next(60e3);return;}
+ /* Весь список пройден — до следующего F5: новые заказы пишет Save. */
+ if(!r.done)next(r.wrote?50:0);
+}
+if(typeof window!=='undefined')setTimeout(salesMeasureRefreshAuto,20e3);
 
 /* ==== src/erp/sales/save-job.js ==== */
 /* =====================================================================
