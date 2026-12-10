@@ -7,7 +7,8 @@
         печать и письма — orderLogAdd из Documents и Stickers;
         кто — signinUser() (erp/signin) или рабочий станции
    OUT: DB.orderEvent {id, at, orderId, no, what, note, by, byId};
-        orderLogFor(id) — строки окна вместе с оплатами из Finance
+        orderLogFor(id) — строки окна вместе с оплатами из Finance;
+        orderLogQuiet — счётчик служебной записи, которая в журнал не идёт
 
    Изменения не размечаются по всему коду: журнал сравнивает заказ с тем,
    что лежало в базе до записи, поэтому ловит правку из любого экрана —
@@ -95,8 +96,10 @@ function orderLogBaseMap(){return typeof storageBaseTexts==='function'?storageBa
 /* touch(): перед записью — события по разнице с базой. ids — область
    записи команды (storageCommand): из записанных заказов смотрятся только
    эти. */
+/* Служебная запись без правки заказа (свежие количества строк, sales/line-measure) — не в журнал. */
+let orderLogQuiet=0;
 function orderLogCapture(ids){
- if(!Array.isArray(DB.salesOrder))return;
+ if(!Array.isArray(DB.salesOrder)||orderLogQuiet)return;
  /* Импорт JSON заменяет базу целиком — это не правка заказов. */
  if(typeof storageImporting!=='undefined'&&storageImporting)return;
  const base=orderLogBaseMap();if(!base)return;
