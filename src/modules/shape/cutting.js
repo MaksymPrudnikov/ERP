@@ -276,14 +276,36 @@ function shapeFillNotches(points,dist,ids,corners){
   }
   return {points:P,dist:D,ids:I,reduced:removed>0,removed:removed};
 }
-/* Custom Shape и внешний DXF уже являются явным finished contour. Их вогнутые
-   участки нельзя «исправлять» выпуклой оболочкой: это меняет то, что должен
-   вырезать станок, и может многократно увеличить путь реза. Исторические
-   preset-notch остаются в режиме post-edge, поэтому для них по-прежнему нужна
-   shapeFillNotches(). */
+/* Стол режет только внешнюю оболочку — у любой фигуры: Custom Shape, DXF, 2D sketch, Smart shape, пресеты (владелец,
+   10.12.2026: «никаких внутренних в cutting table, потому что это может угробить стекло»; «на стол не уходит никаких
+   контуров, только линии, по которым резать»; «внешне можно, а вовнутрь нельзя»). Пресеты с пазом сперва заливаются
+   продолжением кромок (shapeFillNotches); что осталось вогнутым — оболочкой. Внутренние углы делают после кромки (CNC,
+   waterjet). Чертёж и Finished DXF — фигура как есть. Раньше (03.09) Custom и DXF резались «как файл» с вогнутыми участками. */
 function shapePrepareCuttingContour(points,dist,ids,preserveConcave,corners){
-  if(preserveConcave)return {points:(points||[]).map(function(p){return p.slice();}),dist:(dist||[]).slice(),ids:(ids||[]).slice(),reduced:false,removed:0};
-  return shapeFillNotches(points,dist,ids,corners);
+  var c=preserveConcave?{points:(points||[]).map(function(p){return p.slice();}),dist:(dist||[]).slice(),ids:(ids||[]).slice(),reduced:false,removed:0}:shapeFillNotches(points,dist,ids,corners);
+  return shapeHullContour(c);
+}
+/* Выпуклая оболочка контура в его же порядке обхода. Кромка между соседними точками оболочки — своя; линия через выемку
+   получает id первой снятой кромки и наибольший припуск снятых (CNC доводит выемку от края с запасом). */
+function shapeHullContour(c){
+  var P=c.points,n=P.length;if(n<4)return c;
+  var orient=fabSignedArea(P)>=0?1:-1,concave=false,i;
+  for(i=0;i<n;i++)if(shapeConcaveVertex(P,i,orient)){concave=true;break;}
+  if(!concave)return c;
+  var idx=P.map(function(_,k){return k;}).sort(function(a,b){return P[a][0]-P[b][0]||P[a][1]-P[b][1];});
+  var cross=function(o,a,b){return (P[a][0]-P[o][0])*(P[b][1]-P[o][1])-(P[a][1]-P[o][1])*(P[b][0]-P[o][0]);},lo=[],up=[];
+  idx.forEach(function(k){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],k)<=1e-9)lo.pop();lo.push(k);});
+  idx.slice().reverse().forEach(function(k){while(up.length>=2&&cross(up[up.length-2],up[up.length-1],k)<=1e-9)up.pop();up.push(k);});
+  var on={};lo.slice(0,-1).concat(up.slice(0,-1)).forEach(function(k){on[k]=1;});
+  var keep=[];for(i=0;i<n;i++)if(on[i])keep.push(i);
+  if(keep.length<3)return c;
+  var D=c.dist||[],I=c.ids||[],out={points:[],dist:[],ids:[],reduced:true,removed:(c.removed||0)+(n-keep.length)};
+  keep.forEach(function(a,k){
+    var b=keep[(k+1)%keep.length],m=0,j=a;
+    do{m=Math.max(m,+D[j]||0);j=(j+1)%n;}while(j!==b);
+    out.points.push(P[a].slice());out.dist.push(m);out.ids.push(I[a]);
+  });
+  return out;
 }
 function shapeRadiusCorners(def,geo){
   var out={};Object.keys(geo.radiusMeta||{}).forEach(function(rid){
@@ -362,8 +384,11 @@ function shapeFinishedDxf(result,hw){
   if(!P||!P.length)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
   ((hw&&hw.outer&&hw.outer.length)?hw.outer:[P]).forEach(function(L){o+=shapeDxfPolyline(shapeDxfShift(L,d),'FINISHED_OUTER');});
+  /* Окна вместе с пазами меток на их сторонах — уже готовые петли hw.inner; отдельные окна тогда не пишутся второй раз. */
+  (hw&&hw.inner||[]).forEach(function(L){o+=shapeDxfPolyline(shapeDxfShift(L,d),'CUTOUTS');});
   (hw&&hw.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.c[0]-d[0],h.c[1]-d[1]],h.r,'HOLES');});
   (fg.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.center[0]-d[0],h.center[1]-d[1]],h.diameter/2,'HOLES');});
+  if(hw&&hw.inner)fg={holes:[],cutouts:[]};
   (fg.cutouts||[]).forEach(function(x){o+=shapeDxfPolyline(shapeDxfShift(x.points,d),'CUTOUTS');});
   return o+shapeDxfClose();
 }

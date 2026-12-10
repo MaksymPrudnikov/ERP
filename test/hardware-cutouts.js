@@ -2,8 +2,9 @@
    на листе, производитель, ссылка; + Hinge открывает библиотеку, клик по модели и по кромке ставит метку с вырезом снимком;
    правка в Template — только этот заказ; ⧉ — новая модель, старое имя нельзя; вырез на чертеже, рез (Cutting Shape) тот же;
    Master Data показывает вырез. PR C: ✎ Edit модели прямо из библиотеки, Print template — лист шаблона по кнопке,
-   Finished DXF — без вырезов или с ними, свой вырез из 2D sketch, выноска Ø отверстия прямая. Нажатие — как у человека,
-   90 мс. */
+   Finished DXF — без вырезов или с ними, свой вырез из 2D sketch, выноска Ø отверстия прямая. Аудит 10.12: вырез всегда в
+   стекло (вогнутая кромка, окно, дуга), вычитание без сбоев, оболочка на стол, снимок числа модели, фокус Template. Нажатие —
+   как у человека, 90 мс. */
 module.exports=async function({page,eq}){
  console.log('hardware cutouts');const t=await page(undefined,{width:1920,height:990}),p=t.p;
  const press=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(200);};
@@ -60,14 +61,14 @@ module.exports=async function({page,eq}){
   await press(...(await at('#shapeHwModalAdd')));
   return p.evaluate(([editOff,title,dup])=>{const m=hardwareModelByName('GEN037 shop','hinge');return {editOff,title,dup,lib:m.cutout.depth,item:sDraft.manufacturingItems[0].cut.depth,closed:!sHwModal};},[editOff,title,dup]);
  })(),{editOff:true,title:'Edit · GEN037 shop',dup:true,lib:2,item:1.75,closed:true});
- eq('Print template — по кнопке, когда нужен: лист — вид · модель и где стоит в шапке, QR маленький (ссылка CRL), вырез во весь лист',await (async()=>{
+ eq('Print template — по кнопке, когда нужен: лист — вид · модель и где стоит в шапке, без QR (владелец 10.12), вырез во весь лист',await (async()=>{
   await p.evaluate(()=>{shapeHwLibClose();sManufacturingSelected=sDraft.manufacturingItems[0].id;render();window.print=()=>{};});await p.waitForTimeout(200);
   const before=await p.evaluate(()=>!!document.querySelector('#printSheetHost .print-hw-sheet'));
   await press(...(await at('.shape-hw-acts button:has-text("Print template")')));
   const r=await p.evaluate(()=>{const h=document.querySelector('#printSheetHost .print-hw-sheet');if(!h)return null;const qr=h.querySelector('svg.print-hw-qr'),pic=h.querySelector('.print-hw-pic svg');
-   return {head:h.querySelector('.print-hw-head b').textContent,where:/Left · 46 1\/16″? from the bottom corner to the center/.test(h.querySelector('.print-hw-head span').textContent),qr:!!qr&&Math.round(qr.getBoundingClientRect().width),pic:+pic.getAttribute('width'),dims:pic.querySelectorAll('text').length>=5};});
+   return {head:h.querySelector('.print-hw-head b').textContent,where:/Left · 46 1\/16″? from the bottom corner to the center/.test(h.querySelector('.print-hw-head span').textContent),qr:!!qr||!!h.querySelector('svg:not(.shape-hw-picture)'),pic:+pic.getAttribute('width'),dims:pic.querySelectorAll('text').length>=5};});
   await p.evaluate(()=>printSheetCleanup());return {before,...r};
- })(),{before:false,head:'HINGE · GEN037 shop',where:true,qr:77,pic:720,dims:true});
+ })(),{before:false,head:'HINGE · GEN037 shop',where:true,qr:false,pic:720,dims:true});
  eq('Finished DXF: есть вырез — окно No cutouts / With cutouts; без вырезов — прежний файл; с вырезами — контур без паза (площадь меньше), ноль тот же; Cutting Shape тот же',await (async()=>{
   await p.evaluate(()=>{window.__dl=[];shapeDownload=(t,m,n)=>window.__dl.push([n,t]);});
   const cut0=await p.evaluate(()=>JSON.stringify(shapeDraftResult().cutting.points));
@@ -97,10 +98,14 @@ module.exports=async function({page,eq}){
   await press(...(await at('#shapeHwModalAdd')));
   return p.evaluate(([addOff,open,pic])=>{
    const m=hardwareModelByName('China clamp','clamp'),it=shapeNormalizeManufacturingItem({id:'own1',type:'clamp',edge:'right',distance:30});shapeHwApplyModel(it,m);sDraft.manufacturingItems.push(it);
-   const hw=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2);};
-   return {addOff,open,pic,model:[m.cutout.type,m.cutout.pts.length,!!m.cutout.sketch,m.cutout.hole],item:[it.cut.type,!it.cut.sketch],area:Math.round(area(hw.outer[0])*100)/100,holes:hw.holes.length,sk:!shapeSketchWin};
+   const area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2);};
+   /* Hole in 1/2 при глубине выреза 1 — отверстие внутри самого выреза: кругом в файл не идёт (аудит 10.12, Codex №18, Qwen К2). */
+   const hw=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),inside={area:Math.round(area(hw.outer[0])*100)/100,holes:hw.holes.length};
+   /* Hole in 1 1/2 — в стекле за вырезом: CIRCLE на HOLES. */
+   it.cut.holeIn=1.5;const hw2=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),c=hw2.holes[0];
+   return {addOff,open,pic,model:[m.cutout.type,m.cutout.pts.length,!!m.cutout.sketch,m.cutout.hole],item:[it.cut.type,!it.cut.sketch],inside,inGlass:[hw2.holes.length,c&&Math.round(c.c[0]*100)/100,c&&c.r],sk:!shapeSketchWin};
   },[addOff,open,pic]);
- })(),{addOff:true,open:[true,true],pic:true,model:['own',4,true,.5],item:['own',true],area:2993.44,holes:1,sk:true});
+ })(),{addOff:true,open:[true,true],pic:true,model:['own',4,true,.5],item:['own',true],inside:{area:2993.44,holes:0},inGlass:[1,48.5,.25],sk:true});
  eq('Выноска Ø отверстия: отвели подпись мышью — одна тонкая серая линия прямо от края отверстия (без отвода и ломаной)',await (async()=>{
   await p.evaluate(()=>{sHwLib=null;sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'h1',type:'hole',x:39.5,y:8.0625,diameter:'1/2'})];sManufacturingSelected='h1';render();});await p.waitForTimeout(200);
   const lb=await p.locator("#shapeLivePreview [data-layout-key='feat:h1:dia']").first().boundingBox(),sx=lb.x+lb.width/2,sy=lb.y+lb.height/2;
@@ -109,6 +114,53 @@ module.exports=async function({page,eq}){
    const l=ls[0],d=Math.hypot(l.getAttribute('x1')-c.getAttribute('cx'),l.getAttribute('y1')-c.getAttribute('cy'));
    return {lines:ls.map(x=>x.getAttribute('class')),thin:getComputedStyle(l).strokeWidth,fromEdge:Math.abs(d-c.getAttribute('r'))<.2};});
  })(),{lines:['shape-layout-leader'],thin:'1.15px',fromEdge:true});
+ eq('Аудит 10.12: Template — после числа фокус там, куда кликнули: Depth, потом Length мышью — оба числа вошли',await (async()=>{
+  await p.evaluate(()=>{sHwLib=null;const it=shapeNormalizeManufacturingItem({id:'f1',type:'hinge',edge:'left',distance:30});shapeHwApplyModel(it,hardwareModelById('hw-hinge-gen037'));sDraft.manufacturingItems=[it];sManufacturingSelected='f1';render();});await p.waitForTimeout(200);
+  await press(...(await at('.shape-hw-tpl input[data-hw-field="depth"]')));await p.keyboard.press('ControlOrMeta+A');await p.keyboard.type('2');
+  await press(...(await at('.shape-hw-tpl input[data-hw-field="length"]')));await p.waitForTimeout(150);await p.keyboard.press('ControlOrMeta+A');await p.keyboard.type('3');await p.keyboard.press('Tab');await p.waitForTimeout(250);
+  return p.evaluate(()=>{const c=sDraft.manufacturingItems[0].cut;return [c.depth,c.length,document.activeElement&&document.activeElement.getAttribute('data-hw-field')];});
+ })(),[2,3,'hole']);
+ eq('Аудит 10.12: ✎ Edit модели — поставленная метка не жёлтая, ↺ возвращает её числа; переименование не меняет подпись на чертеже',await p.evaluate(()=>{
+  const row=hardwareModelById('hw-hinge-gen037'),it=shapeNormalizeManufacturingItem({id:'e1',type:'hinge',edge:'left',distance:30});shapeHwApplyModel(it,row);sDraft.manufacturingItems=[it];sManufacturingSelected='e1';
+  const keep=JSON.parse(JSON.stringify(row));row.cutout=Object.assign({},row.cutout,{depth:2});row.short='ZZ9';render();
+  const chg=document.querySelectorAll('.shape-hw-fields label.chg').length;shapeHwCutReset('e1');
+  const back=sDraft.manufacturingItems[0].cut.depth,short=hardwareItemModelShort(sDraft.manufacturingItems[0]);Object.assign(row,keep);return {chg,back,short};
+ }),{chg:0,back:1.75,short:'GEN037'});
+ eq('Аудит 10.12: вырез всегда в стекло и DXF «With cutouts» верен — L-форма (внутренняя кромка), сторона окна, две метки в одном месте, паз вровень с углом',await p.evaluate(()=>{
+  const area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;},sq={type:'notch',corners:'square',depth:2,length:3};
+  const mk=(o)=>{const it=shapeNormalizeManufacturingItem(Object.assign({id:'a'+Math.random().toString(36).slice(2,7),type:'clamp'},o));shapeHwApplyModel(it,{id:'x',name:'X',cutout:sq});it.cut=shapeHwCutNormalize(sq);return it;};
+  const res=()=>{const r=shapeDraftResult(),hw=shapeHwGlassCuts(r.cutting.finishedPoints,((r.featureGeometry||{}).cutouts||[]).map(x=>x.points));return hw.error?hw.error:hw.outer.map(L=>+area(L).toFixed(2)).concat(hw.inner.map(L=>+area(L).toFixed(2)));};
+  const out={};
+  /* прямоугольник 50 × 60: две метки в одном месте и паз вровень с верхним углом */
+  sDraft.w='50';sDraft.h='60';sDraft.features=[];sDraft.manufacturingItems=[mk({edge:'left',distance:20}),mk({edge:'left',distance:20})];out.same=res();
+  sDraft.manufacturingItems=[mk({edge:'left',distance:58.5})];out.flush=res();
+  /* окно 10 × 20 и паз на его правой стороне — в стекло, одна петля окна на CUTOUTS */
+  sDraft.features=[{id:'w1',type:'cutout',x:'10',y:'20',width:'10',height:'20'}];sDraft.manufacturingItems=[mk({edge:'right',cutoutId:'w1',distance:10})];out.window=res();
+  /* L-стекло из 2D sketch 40 × 40, рука 10: паз на внутренней горизонтали y = 10 уходит вниз, в стекло — снято 6, а не 12 */
+  sDraft.features=[];sDraft.manufacturingItems=[];render();shapeSketchOpen();
+  const k=ShapeSketch.empty(),Q=[[0,0],[40,0],[40,10],[10,10],[10,40],[0,40]].map(q=>ShapeSketch.addPt(k,q[0],q[1]).id);Q.forEach((id,i)=>ShapeSketch.addSide(k,id,Q[(i+1)%Q.length]));shapeSketchWin.app.set(k);document.querySelector("[data-sk='save']").click();
+  const inner=ShapeModule.dxfEdges(sDraft).find(e=>Math.abs(e.p1[1]-10)<1e-6&&Math.abs(e.p2[1]-10)<1e-6);sDraft.manufacturingItems=[mk({edgeId:inner.id,distance:15})];
+  const pr=ShapeModule.dxfProductionResult(sDraft),hw=shapeHwGlassCuts(pr.cutting.finishedPoints,[]),o=shapeHwItemFrame(sDraft.manufacturingItems[0],shapeManufacturingGeometry(),[]);
+  out.L=[+area(hw.outer[0]).toFixed(2),Math.round(o.ny)];
+  return out;
+ }),{same:[2994],flush:[2994],window:[3000,-206],L:[694,-1]});
+ eq('Аудит 10.12: стол — внешняя оболочка у 2D sketch (V-выемки после кромки, с предупреждением); модель из библиотеки ставится и на форму из 2D sketch',await p.evaluate(()=>{
+  const concave=P=>{const o=fabSignedArea(P)>=0?1:-1;let n=0;for(let i=0;i<P.length;i++)if(shapeConcaveVertex(P,i,o))n++;return n;};
+  cancelShapeEdit();tab='configurators';openShapeNew('smart');sDraft.thickness='10';render();shapeSketchOpen();
+  const s=ShapeSketch.empty(),Q=[[0,0],[29.8,5.29],[21.27,19.18],[19.9,14.66],[16.05,19.18],[12.21,14.77],[4.51,19.18]].map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);Q.forEach((id,i)=>ShapeSketch.addSide(s,id,Q[(i+1)%Q.length]));shapeSketchWin.app.set(s);document.querySelector("[data-sk='save']").click();
+  const pr=ShapeModule.dxfProductionResult(sDraft),seg=ShapeModule.dxfEdges(sDraft).find(e=>Math.abs(e.p1[1])<1e-6||Math.abs(e.p2[1])<1e-6);
+  shapeHwLibOpen('hinge');shapeHwLibPick('hw-hinge-gen037');
+  const T=shapeProdDxfTransform(),mid=[(seg.p1[0]+seg.p2[0])/2,(seg.p1[1]+seg.p2[1])/2],q=shapeAt(T,mid),svg=document.querySelector('#shapeLivePreview svg'),pt=svg.createSVGPoint();pt.x=q[0];pt.y=q[1];const w=pt.matrixTransform(svg.getScreenCTM());
+  shapePlaceManufacturingFromEvent({clientX:w.x,clientY:w.y},svg);const it=sDraft.manufacturingItems[0];
+  return {cut:[pr.cutting.points.length,concave(pr.cutting.points),(pr.cutting.warnings||[]).some(x=>/after edgework/.test(x))],shape:[pr.points.length,concave(pr.points)],placed:it&&[it.modelId,it.cut&&it.cut.type,!sHwLib]};
+ }),{cut:[4,0,true],shape:[7,2],placed:['hw-hinge-gen037','notch',true]});
+ eq('Аудит 10.12: угловой в углу — без размера до центра, в шапке «left corner»; на скосе — настоящая длина по боковой кромке (3 1/16), на прямом угле — нет',await p.evaluate(()=>{
+  cancelShapeEdit();tab='configurators';const row=normalizeHardwareModel({kind:'clamp',name:'Corner audit',cutout:{type:'corner',corners:'square',along:2,up:3},active:true});DB.hardwareModel.push(row);normalizeHardwareCatalog();
+  const put=(type,w,h)=>{openShapeNew(type);sDraft.w=w;sDraft.h=h;sDraft=normalizeShapeDef(sDraft);sView='production';const it=shapeNormalizeManufacturingItem({id:'k1',type:'clamp',edge:'top',distance:0});shapeHwApplyModel(it,row);sDraft.manufacturingItems=[it];render();
+   const g=document.querySelector('#shapeLivePreview .shape-mi-marker.clamp');return {where:shapeHwItemWhereText(it),side:((g&&g.textContent||'').match(/side ([\d \/]+)″?/)||[])[1]||'',dims:g?g.querySelectorAll('.shape-dim-chain,[data-dim-id]').length:-1};};
+  const raked=put('raked','48','72'),rect=put('rectangle','50','60');
+  return {raked:[/left corner · side 3 1\/16/.test(raked.where),raked.side.trim()],rect:[/left corner$/.test(rect.where),rect.side,rect.dims]};
+ }),{raked:[true,'3 1/16'],rect:[true,'',0]});
  eq('Master Data: у моделей — картинка выреза и Maker · Link; модель без чисел — name only',await p.evaluate(()=>{
   cancelShapeEdit();tab='masterdata';mdTab='hardware';render();
   const row=id=>document.querySelector('tr[data-md-row="hardwareModel:'+id+'"]');

@@ -664,7 +664,10 @@ function salesListViewIn(){
  const pick=()=>{const p=salesListLoadPrefs(),{all,infos,pool}=salesListBase(),own=salesListScope()==='sales',source=own?pool:infos,filtered=salesListRows(source),quick=own?p.quick||'all':'all',anyDate=quick==='all'&&!own?filtered:salesListRows(source,['created']),shown=quick==='all'?filtered:anyDate.filter(r=>salesQuickTest(quick,r));return {p,all,infos,pool,own,source,filtered,quick,anyDate,shown,rows:own&&salesStatusFilter?shown.filter(r=>salesListStatusKey(r)===salesStatusFilter):shown};};
  let got=pick();
  if(costOn){
-  const pend=got.rows.filter(r=>!r.a&&!r.n&&!costReady(r.o)).map(r=>r.o);
+  /* Денежный фильтр (Cost / Profit / Margin) отсекает ещё не посчитанные заказы (значение пустое) — считать надо и их, иначе
+     после F5 подходящий заказ пропадал навсегда (аудит 10.12.2026). */
+  const money=['cost','profit','margin'].filter(k=>got.p.filters&&got.p.filters[k]&&salesListFilterActive(got.p.filters[k])),cand=money.length?salesListRows(got.source,money):got.rows;
+  const pend=cand.filter(r=>!r.a&&!r.n&&!costReady(r.o)).map(r=>r.o);
   if(pend.length<=SALES_COST_SYNC){salesCostHold=false;if(pend.length)got=pick();}
   else{salesCostPending=pend.length;costWarm('sales',pend,(i,n)=>{const el=document.querySelector('[data-sales-cost-wait]');if(el)el.textContent='Cost · '+Math.floor(i/n*100)+'%';},()=>{if(tab==='sales')render();});}
  }

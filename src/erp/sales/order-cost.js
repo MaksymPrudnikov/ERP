@@ -76,7 +76,7 @@ function costNum(v){if(v==null||v==='')return null;const n=Number(v);return Numb
 /* --------------------------- Цена на день --------------------------- */
 /* Журнал Master Data по полю: «таблица|строка|поле» → правки по времени. */
 function costLog(){
- const build=()=>{const m=new Map();(DB.masterDataEvent||[]).forEach(e=>{if(!e||!['purchasePrice','purchaseUnit','freightPct','currency'].includes(e.field))return;const k=e.tbl+'|'+e.rowId+'|'+e.field;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(e);});m.forEach(a=>a.sort((x,y)=>String(x.at).localeCompare(String(y.at))));return m;};
+ const build=()=>{const m=new Map();(DB.masterDataEvent||[]).forEach(e=>{if(!e||!['purchasePrice','purchaseUnit','freightPct','currency','packs','packQty'].includes(e.field))return;const k=e.tbl+'|'+e.rowId+'|'+e.field;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(e);});m.forEach(a=>a.sort((x,y)=>String(x.at).localeCompare(String(y.at))));return m;};
  return readOn()?readMemo('costLog',[DB.masterDataEvent],build):build();
 }
 /* Значение поля на день: первая правка после дня хранит в «было» то, что
@@ -97,10 +97,25 @@ function costGone(){
  const build=()=>(DB.masterDataEvent||[]).filter(e=>e&&e.tbl==='glassSheet'&&e.what==='Deleted'&&e.data&&typeof e.data==='object').map(e=>Object.assign({},e.data,{id:e.rowId,goneAt:e.at}));
  return readOn()?readMemo('costGone',[DB.masterDataEvent],build):build();
 }
-/* Точки стекла на день: нынешние и удалённые после этого дня. */
+/* День создания строки по журналу Data (Created): точки ещё не было — в цену того дня она не идёт. */
+function costBorn(){
+ const build=()=>{const m=new Map();(DB.masterDataEvent||[]).forEach(e=>{if(e&&e.tbl==='glassSheet'&&e.what==='Created'&&!m.has(String(e.rowId)))m.set(String(e.rowId),String(e.at||''));});return m;};
+ return readOn()?readMemo('costBorn',[DB.masterDataEvent],build):build();
+}
+/* Точки стекла на день: нынешние, созданные до этого дня, и удалённые после него (аудит 10.12.2026: новая точка, созданная
+   после резки, меняла себестоимость уже порезанного стекла — 346,67 → 866,67 CAD). Точек на тот день не было вовсе (цены
+   завели позже) — нынешние, как раньше. */
 function costGlassRows(code,day){
- const C=String(code||'').toUpperCase(),of=s=>s&&String(s.productCode||'').toUpperCase()===C;
- return (DB.glassSheet||[]).filter(of).concat(day?costGone().filter(s=>of(s)&&String(s.goneAt)>day):[]);
+ const C=String(code||'').toUpperCase(),of=s=>s&&String(s.productCode||'').toUpperCase()===C,born=day?costBorn():null;
+ const now=(DB.glassSheet||[]).filter(of),gone=day?costGone().filter(s=>of(s)&&String(s.goneAt)>day):[];
+ const then=now.filter(s=>!(born&&born.has(String(s.id))&&born.get(String(s.id))>day)).concat(gone);
+ return then.length?then:now;
+}
+/* Упаковка на день резки: размер упаковки — как цена, из журнала (аудит 10.12.2026: цена старая, а упаковка — сегодняшняя). */
+function costPackRow(tbl,x,day){
+ if(!day)return x;const packs=costField(tbl,x,'packs',day),qty=costField(tbl,x,'packQty',day);
+ const arr=Array.isArray(packs)?packs:(()=>{try{const v=JSON.parse(String(packs||''));return Array.isArray(v)?v:[];}catch(e){return [];}})();
+ return Object.assign({},x,{packs:arr,packQty:+qty>0?+qty:null});
 }
 function costPointName(code,size){const d=costSizeDims(size);return [code,size&&size.supplier||'',d?d.w+'×'+d.h:''].filter(Boolean).join(' · ');}
 /* Цена ft² стекла. У листа плана — точка его поставщика: того же размера,
@@ -134,7 +149,7 @@ function costMatPrice(table,id,day){
  if(cur!=='CAD')return {per:null,miss:cur+' price · '+name};
  /* Сколько единиц хранения в единице закупки — склад (consPerUnitOf); у
     старой карточки без единицы — «в упаковке» за коробку, иначе сама единица. */
- const unit=mdUnitCode(costField(table,x,'purchaseUnit',day),''),n=unit?consPerUnitOf(x,table,unit):+x.packQty>0?+x.packQty:1;
+ const hx=costPackRow(table,x,day),unit=mdUnitCode(costField(table,x,'purchaseUnit',day),''),n=unit?consPerUnitOf(hx,table,unit):+hx.packQty>0?+hx.packQty:1;
  return n>0?{per:price/n,miss:''}:{per:null,miss:'Per pack not set · '+name};
 }
 
@@ -145,7 +160,7 @@ function costFilmPrice(id,day){
  if(price==null)return {ft2:null,miss:'No purchase price · '+name};
  const cur=String(costField('interlayerProduct',x,'currency',day)||'CAD').toUpperCase();
  if(cur!=='CAD')return {ft2:null,miss:cur+' price · '+name};
- const unit=mdUnitCode(costField('interlayerProduct',x,'purchaseUnit',day),'sqft'),pack=unit==='sqft'||unit==='sqm'?null:consPacks(x).find(p=>p.unit===unit);
+ const unit=mdUnitCode(costField('interlayerProduct',x,'purchaseUnit',day),'sqft'),pack=unit==='sqft'||unit==='sqm'?null:consPacks(costPackRow('interlayerProduct',x,day)).find(p=>p.unit===unit);
  const ft2=unit==='sqft'?price:unit==='sqm'?price/10.7639104:pack&&pack.qty>0?price/pack.qty:null;
  return ft2==null?{ft2:null,miss:'Price unit · '+name}:{ft2,miss:''};
 }
@@ -346,7 +361,8 @@ function salesCostPill(o){
  if(!costCan()||!o)return '';
  const r=costOfShown(o);if(!r||r.revenue==null&&!r.cost)return '';
  const id=String(o.id||'draft'),est=r.est>0||r.guess?'≈':'',open=salesCostOpenId===id;
- const text=r.pct!=null?'Margin '+est+Math.round(r.pct)+'%'+(r.miss.length?' ?':''):r.margin!=null?'Loss '+costMoneyText(-r.margin):'Cost '+costMoneyText(r.cost);
+ /* Чего-то нет в цене — маржи нет: известная часть себестоимости с «?», как Partial в Sales (аудит 10.12.2026: было «Margin 100% ?»). */
+ const text=r.miss.length?'Cost '+est+costMoneyText(r.cost)+' ?':r.pct!=null?'Margin '+est+Math.round(r.pct)+'%':r.margin!=null?'Loss '+costMoneyText(-r.margin):'Cost '+costMoneyText(r.cost);
  return `<span class="cost-wrap"><button type="button" class="pill cost-pill ${costTone(r)}" data-cost-pill aria-expanded="${open}" ${onAct('click',salesCostToggle,id)}>${esc(text)}</button>${open?salesCostPop(o,r,id):''}</span>`;
 }
 function salesCostPop(o,r,id){
@@ -363,8 +379,8 @@ function salesCostPop(o,r,id){
   r.miss.slice(0,3).map(m=>`<div class="cost-miss" data-cost-miss>${esc(m)}</div>`).join('')+(r.miss.length>3?`<div class="cost-miss">+${r.miss.length-3} more</div>`:'')+
   `<div class="cost-row cost-sum"><span>Cost</span><b>${esc(costMoneyText(r.cost))}</b></div>`+
   `<div class="cost-row"><span>Sales <small>· before HST</small></span><span>${esc(costMoneyText(r.revenue))}</span></div>`+
-  `<div class="cost-row cost-sum"><span>Margin</span><b class="cost-${costTone(r)}">${esc(costMoneyText(r.margin))} · ${esc(costPctText(r.pct))}</b></div>`+
-  (r.target!=null&&r.pct!=null?`<div class="cost-row" data-cost-target><span>Target ${esc(String(r.target))}%</span><b class="cost-${costTone(r)}">${r.pct>=r.target?'+':'−'}${Math.abs(r.pct-r.target).toFixed(1)} pts</b></div>`:'')+
+  `<div class="cost-row cost-sum"><span>Margin</span><b class="cost-${costTone(r)}">${r.miss.length?'— · Partial':esc(costMoneyText(r.margin))+' · '+esc(costPctText(r.pct))}</b></div>`+
+  (r.target!=null&&r.pct!=null&&!r.miss.length?`<div class="cost-row" data-cost-target><span>Target ${esc(String(r.target))}%</span><b class="cost-${costTone(r)}">${r.pct>=r.target?'+':'−'}${Math.abs(r.pct-r.target).toFixed(1)} pts</b></div>`:'')+
   `</div>`;
 }
 

@@ -244,6 +244,10 @@ function shapeNormalizeManufacturingItem(raw){
     var cutoutId=shapeTextValue(raw.cutoutId,'').trim().slice(0,64);if(cutoutId)out.cutoutId=cutoutId;
     /* Вырез модели снимком (09.12.2026): числа на момент выбора, правка — только этого заказа. Пишется только когда есть. */
     var hwCut=typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cut):null;if(hwCut)out.cut=hwCut;
+    /* Числа модели на момент постановки (libCut) и её короткое имя (modelShort) — снимком: правка модели в библиотеке и
+       переименование не трогают поставленную метку и её чертёж (аудит 10.12.2026). */
+    var hwLib=typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.libCut):null;if(hwLib)out.libCut=hwLib;
+    var modelShort=shapeTextValue(raw.modelShort,'').trim().slice(0,40);if(modelShort)out.modelShort=modelShort;
   }
   return out;
 }

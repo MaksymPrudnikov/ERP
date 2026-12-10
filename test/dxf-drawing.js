@@ -28,15 +28,15 @@ module.exports=async function({page,eq}){
   const rp=ShapeModule.compute(rect).cutting.footprint;
   return {auto,manual,preset:[fp.pad.top,fp.pad.bottom],rect:rp.sides.length+':'+Object.values(rp.pad).sort().join(',')};
  }),{auto:[1,1,1,0],manual:[20,20,20,20],preset:[1,0],rect:'1:0,0,0,2'});
- eq('чертёж DXF: длины кромок, отступ вершины, углов сами не ставим; мм — мм, углы и в мм по выбору (08.12.2026); печать — тот же чертёж',await t.p.evaluate(()=>{
+ eq('чертёж DXF: длины кромок, отступ вершины, углов сами не ставим, шапки на экране нет (10.12.2026); мм — мм, углы и в мм по выбору (08.12.2026); печать — тот же чертёж',await t.p.evaluate(()=>{
   dxTri();setShapeMetricDetail(false);sView='production';render();
   const txt=s=>{const d=document.createElement('div');d.innerHTML=s;return d.textContent;};
   const inch=txt(document.getElementById('shapeLivePreview').innerHTML),print=txt(shapeSheetSvgBody(shapeDraftResult(),false));
   setShapeMetricDetail(true);const mm=txt(document.getElementById('shapeLivePreview').innerHTML);setShapeMetricDetail(false);
-  return {sides:(inch.match(/93 1\/8/g)||[]).length,apex:inch.includes('39 7/16'),angle:[...document.querySelectorAll('#shapeLivePreview .shape-angle-arc')].length,file:inch.includes('Tri · DXF'),
+  return {sides:(inch.match(/93 1\/8/g)||[]).length,apex:inch.includes('39 7/16'),angle:[...document.querySelectorAll('#shapeLivePreview .shape-angle-arc')].length,noHead:!inch.includes('PRODUCTION DRAWING')&&!inch.includes('Tri · DXF'),
    oldRed:!!document.querySelector('#shapeLivePreview .shape-dxf-dim-line'),print:print.includes('39 7/16')&&print.includes('93 1/8'),
    mm:mm.includes('2365.34')&&mm.includes('1000.92')&&!mm.includes('(50.06°)')&&!document.querySelector('#shapeLivePreview .shape-angle-label'),mmButton:!document.querySelector('.shape-metric-toggle').disabled};
- }),{sides:2,apex:true,angle:0,file:true,oldRed:false,print:true,mm:true,mmButton:true});
+ }),{sides:2,apex:true,angle:0,noHead:true,oldRed:false,print:true,mm:true,mmButton:true});
  eq('Cutting allowance: 5″ принимается, 12″ — нет',await t.p.evaluate(()=>{
   dxTri();setShapeEdgeAllowanceEdge('seg1','5');const a=(sDraft.edgeAllowances||{}).seg1;setShapeEdgeAllowanceEdge('seg2','12');
   return [a,(sDraft.edgeAllowances||{}).seg2||null,SHAPE_ALLOWANCE_MAX_IN];
