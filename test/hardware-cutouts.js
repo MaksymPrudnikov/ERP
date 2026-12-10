@@ -157,9 +157,9 @@ module.exports=async function({page,eq}){
  eq('Аудит 10.12: угловой в углу — без размера до центра, в шапке «left corner»; на скосе — настоящая длина по боковой кромке (3 1/16), на прямом угле — нет',await p.evaluate(()=>{
   cancelShapeEdit();tab='configurators';const row=normalizeHardwareModel({kind:'clamp',name:'Corner audit',cutout:{type:'corner',corners:'square',along:2,up:3},active:true});DB.hardwareModel.push(row);normalizeHardwareCatalog();
   const put=(type,w,h)=>{openShapeNew(type);sDraft.w=w;sDraft.h=h;sDraft=normalizeShapeDef(sDraft);sView='production';const it=shapeNormalizeManufacturingItem({id:'k1',type:'clamp',edge:'top',distance:0});shapeHwApplyModel(it,row);sDraft.manufacturingItems=[it];render();
-   const g=document.querySelector('#shapeLivePreview .shape-mi-marker.clamp');return {where:shapeHwItemWhereText(it),side:(g&&g.querySelector('.shape-hw-side')||{}).textContent||'',dims:g?g.querySelectorAll('.shape-dim-chain,[data-dim-id]').length:-1};};
+   const g=document.querySelector('#shapeLivePreview .shape-mi-marker.clamp');return {where:shapeHwItemWhereText(it),side:((g&&g.textContent||'').match(/side ([\d \/]+)″?/)||[])[1]||'',dims:g?g.querySelectorAll('.shape-dim-chain,[data-dim-id]').length:-1};};
   const raked=put('raked','48','72'),rect=put('rectangle','50','60');
-  return {raked:[/left corner · side 3 1\/16/.test(raked.where),raked.side.replace('″','')],rect:[/left corner$/.test(rect.where),rect.side,rect.dims]};
+  return {raked:[/left corner · side 3 1\/16/.test(raked.where),raked.side.trim()],rect:[/left corner$/.test(rect.where),rect.side,rect.dims]};
  }),{raked:[true,'3 1/16'],rect:[true,'',0]});
  eq('Master Data: у моделей — картинка выреза и Maker · Link; модель без чисел — name only',await p.evaluate(()=>{
   cancelShapeEdit();tab='masterdata';mdTab='hardware';render();

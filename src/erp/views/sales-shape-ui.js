@@ -1394,7 +1394,9 @@ function shapeManufacturingMarkersSvg(source,T){
   });
   return shapeDimArrowDefs()+items.map(function(item,i){
     var pt=item.type==='hole'?{x:item.x,y:item.y}:shapeManufacturingEdgePoint(item,g);if(!pt)return '';
-    var AT=shapeMarkAt(T,pt),px=AT([pt.x,pt.y]),x=px[0],y=px[1],box=shapeBoxPx(T),chosen=item.id===sManufacturingSelected,selected=chosen?' selected':'',label=shapeMarkDrawingLabel(item);
+    var AT=shapeMarkAt(T,pt),px=AT([pt.x,pt.y]),x=px[0],y=px[1],box=shapeBoxPx(T),chosen=item.id===sManufacturingSelected,selected=chosen?' selected':'',label=shapeMarkDrawingLabel(item),side=item.cut&&typeof shapeHwCornerSide==='function'?shapeHwCornerSide(item,{P:T.P,b:T.b},shapeHwWindows()):null;
+    /* Угловой в непрямом углу — настоящая длина по боковой кромке прямо в подписи метки (владелец 10.12.2026). */
+    if(side)label+=' · side '+shapeDrawingDim16(side.len);
     if(item.type==='hole'){
       var d=fabParseDimStrict(item.diameter),dia=d.ok&&d.v>0?d.v:.75,r=Math.max(4,Math.min(14,dia*T.sc/2)),pos=shapeManufacturingHolePosition(item,g),centers=shapeHoleCenters(item),centerPx=centers.map(function(c){return shapeAt(T,c);});if(!pos)return '';
       /* Выноска начинается ОТ ТОЙ ЖЕ кромки, по которой посчитана цифра. */

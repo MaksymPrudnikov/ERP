@@ -331,7 +331,5 @@ function shapeHwItemCutSvg(item,T,pt,AT){
   var wins=shapeHwWindows(),o=shapeHwItemFrame(item,{P:T.P,b:T.b},wins);if(!o)return '';
   var P0=AT([o.x,o.y]),Pt=AT([o.x+o.tx,o.y+o.ty]),Pn=AT([o.x+o.nx,o.y+o.ny]),sc=T.sc||1,f=function(n){return Math.round(n*10)/10;};
   var ring=function(P){return 'M'+P.map(function(q){var z=AT(q);return f(z[0])+' '+f(z[1]);}).join('L')+'Z';};
-  var side=shapeHwCornerSide(item,{P:T.P,b:T.b},wins),sideTxt='';
-  if(side){var m=AT([side.C[0]+side.s[0]*side.len/2-side.t[0]*.45,side.C[1]+side.s[1]*side.len/2-side.t[1]*.45]);sideTxt='<text class="shape-hw-side" x="'+f(m[0])+'" y="'+f(m[1])+'" text-anchor="middle" font-size="12" font-weight="700" fill="#d92d20">'+esc(shapeDrawingDim16(side.len))+'</text>';}
-  return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')})+sideTxt;
+  return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')});
 }
