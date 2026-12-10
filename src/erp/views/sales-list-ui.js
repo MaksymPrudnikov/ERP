@@ -698,7 +698,7 @@ function salesListViewIn(){
   if(r.a)return archiveListRow(r,cols);
   const o=r.o,sel=salesListSel.has(o.id),cls=[salesIsDraft(o)?'sl-row-draft':'',!r.q&&o.onHold?'sl-row-hold':'',!r.q&&o.status==='batched'?'sl-row-work':'',!r.q&&o.status==='done'?'sl-row-done':'',!r.q&&o.status==='closed'?'sl-row-closed':'',sel?'sl-row-sel':''].filter(Boolean).join(' ');
   return `<tr data-order-row="${esc(o.id)}"${cls?` class="${cls}"`:''} ${onAct('contextmenu',salesListContext,EVENT,String(o.id??''))}><td class="sl-check"><input type="checkbox" data-row-check ${sel?'checked':''} aria-label="Select ${esc(salesListValue(r,'number'))}" ${onAct('click',salesListToggleRow,EVENT,String(o.id??''))}></td>${cols.map(c=>salesListCell(r,c)).join('')}<td></td></tr>`;
- },cols.length+2);
+ },cols.length+2,{fixed:cw&&!!cwTableClass('sales')});
  const empty=`<tr><td colspan="${cols.length+2}" class="empty">${all.length?'Nothing matches the filters.':'No Sales Orders yet'}</td></tr>`;
  const wide=window.innerWidth>=1600,dateBtn=salesListDateButton(),chips=salesStatusChips(shown);salesListChipsNow=chips;
  return `<div class="card sales-list-card sl-foot-pin"><div class="sales-toolbar">${salesListShowButton()}${openBtn}${deleteBtn}${holdBtn}${stickersBtn}${estBtn}${prodBtn}<span class="sales-toolbar-sp"></span>${wide?'':dateBtn}<button ${onAct('click',salesOrderNew,'quote')}>+ New Quote</button><button class="pri" ${onAct('click',salesOrderNew,'order')}>+ New Sales Order</button></div><div class="sl-filter-row">${salesQuickHTML(filtered,anyDate,{cur:salesStatusFilter?'-':quick,set:salesQuickPick,name:salesListShortLabel,invoice:true})}${salesListStatusPills(chips)}${wide?`<span class="sales-toolbar-sp"></span>${dateBtn}`:''}</div>${salesListStatusRow(chips)}${salesListFilterChips()}<div class="sales-table-wrap"><table class="sl-table${cw?cwTableClass('sales'):''}"${cw?cwTableAttrs('sales',keys):''}>${cw?cwColgroup('sales',keys):''}<thead><tr><th class="sl-check"><span class="sl-header-tools"><input type="checkbox" data-select-all ${allSel?'checked':''} aria-label="Select all rows" ${onAct('click',salesListToggleAll,EL_CHECKED)}><button type="button" class="sl-settings" data-columns-button title="Columns" aria-label="Columns" ${onAct('click',salesListOpenColumns,EVENT)}>${ico('settings')}</button></span></th>${cols.map(th).join('')}<th></th></tr></thead><tbody>${body||empty}</tbody>${rows.length?salesListFooter(rows,cols):''}</table></div>${salesListMenuHTML(infos)}${salesHoldDialogHTML()}${salesNoteDialogHTML()}${typeof ncrModalHTML==='function'?ncrModalHTML():''}${typeof stkDialogHTML==='function'?stkDialogHTML():''}</div>`;
@@ -961,7 +961,10 @@ function salesNoteInput(v){if(salesNoteDialog)salesNoteDialog.text=v;}
 function salesNoteSave(){
  const d=salesNoteDialog;if(!d)return;const o=(DB.salesOrder||[]).find(x=>x.id===d.id);salesNoteDialog=null;if(!o){render();return;}
  const text=String(d.text||'').trim(),now=new Date().toISOString();
- if(text!==(o.notes||'')){o.notes=text;o.updatedAt=now;if(soDraft&&soDraft.id===o.id){soDraft.notes=text;soDraft.updatedAt=now;}touch();}
+ if(text!==(o.notes||'')){o.notes=text;o.updatedAt=now;if(soDraft&&soDraft.id===o.id){soDraft.notes=text;soDraft.updatedAt=now;}
+  /* Заметка — запись с областью (свой заказ), а не сравнение всей базы: на годе без архива 2,9 с на слабом ПК на
+     каждую заметку (10.12.2026). */
+  touchScope({salesOrder:[o.id]});}
  render();
 }
 function salesNoteDialogHTML(){

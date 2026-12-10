@@ -9,19 +9,22 @@
    после перерисовки (renderFocusBack) не уходит в чужую строку заказа.
    Ширину колонок задают все строки: дорисовка сдвигала их на глазах (Production
    на 65 px). Поэтому первая отрисовка экрана длинная, запоминает ширины, а
-   дальше колонки стоят на них с первого кадра.
+   дальше колонки стоят на них с первого кадра. Таблице на заданных ширинах
+   (opt.fixed: table-layout fixed, ширины в colgroup — список Sales) замер не
+   нужен: первая отрисовка сразу короткая (10.12.2026: 400 строк при первом входе
+   в Sales — 0,55 с на слабом ПК).
    IN:  storageLockButtons (erp/storage), readScope (erp/read-scope)
    OUT: listWindowBody(rows,rowHTML,span,opt), listWindowAll(), listWindowAfter(),
         listWindowDrop(table) */
 const LIST_BATCH=60,LIST_IDLE_ROWS=400,LIST_ROW_PX=55,LIST_ROW_MIN=28,LIST_AHEAD_PX=1500;
 let listRest=null,listScrollWait=false,listDraw=null;
 const listSizes=new Map();
-/* opt: table — селектор таблицы, rowPx — высота строки. */
+/* opt: table — селектор таблицы, rowPx — высота строки, fixed — ширины колонок заданы (замер не нужен). */
 function listWindowBody(rows,rowHTML,span,opt){
  const table=opt&&opt.table||'.sl-table',rowPx=opt&&opt.rowPx||LIST_ROW_PX;
  /* Перерисовка при прокрутке вниз: всё выше экрана на месте, страница не прыгает. */
  const box=document.querySelector('#app .sl-wide'),fit=Math.max(LIST_BATCH,Math.ceil((window.scrollY+(box?box.scrollTop:0)+window.innerHeight)/LIST_ROW_MIN)+20);
- const key=tab+':'+subtab+table,now=listSizes.has(key)?fit:Math.max(fit,LIST_IDLE_ROWS);
+ const key=tab+':'+subtab+table,now=listSizes.has(key)||opt&&opt.fixed?fit:Math.max(fit,LIST_IDLE_ROWS);
  listDraw=rows.length>fit?{key,table}:null;
  if(rows.length<=now){listRest=null;return rows.map(rowHTML).join('');}
  listRest={rows,rowHTML,at:now,rowPx,table};

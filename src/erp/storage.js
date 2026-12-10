@@ -66,7 +66,7 @@ function storageBackupDrop(){
  storageBackupPresent=false;storageCopyAt='';
  return storageIdbCopyDrop().catch(e=>console.warn('Pre-import copy was not removed:',e.message));
 }
-function storageInvalidate(lines){
+function storageInvalidate(lines,orders){
  if(typeof stationRouteCache!=='undefined')stationRouteCache=new Map();
  if(typeof prodBoardCache!=='undefined')prodBoardCache={stamp:'',data:null};
  if(typeof stationAreaCache!=='undefined')stationAreaCache=new Map();
@@ -83,7 +83,7 @@ function storageInvalidate(lines){
  if(typeof repSoldCache!=='undefined'){repSoldCache={stamp:'',sets:new Map()};repSoldByOrder=new Map();}
  /* Посчитанные графики отчёта — по прежним данным (views/reports). */
  if(typeof repResultsDrop==='function')repResultsDrop();
- if(typeof readMemoReset==='function')readMemoReset(lines);
+ if(typeof readMemoReset==='function')readMemoReset(lines,orders);
  /* Пересборка таблицы (откат, чужая запись) — строки просмотра из архива на место. */
  if(typeof archiveVisitKeep==='function')archiveVisitKeep();
 }
@@ -347,7 +347,10 @@ function touch(){
   /* Сервер (erp/cloud-sync.js): набор встаёт в очередь отправки той же записью. */
   const out=typeof cloudOutbox==='function'?cloudOutbox(changes):null;
   storageWrite(changes,out&&out.ops);if(out)out.done();storageBaseApply(changes,true);if(typeof archiveIndexApply==='function')archiveIndexApply(changes.filter(c=>c.tbl==='_archive').map(c=>[c.id,c.del?null:JSON.parse(c.data)]),changes.some(c=>c.coldClear));
-  storageLastSaved=new Date().toISOString();storageLastError='';storageWarningShown=false;dirty=true;storageInvalidate(changes.every(c=>c.tbl==='shapeDef'));storageScopeMark();return true;
+  storageLastSaved=new Date().toISOString();storageLastError='';storageWarningShown=false;dirty=true;
+  /* Записаны только заказы и их журнал (Notes, On Hold) — память себестоимости других заказов остаётся (readMemoReset). */
+  const orders=changes.every(c=>(c.tbl==='salesOrder'||c.tbl==='orderEvent')&&!c.cold&&!c.coldClear)?changes.filter(c=>c.tbl==='salesOrder').map(c=>(DB.salesOrder||[]).find(o=>o.id===c.id)):null;
+  storageInvalidate(changes.every(c=>c.tbl==='shapeDef'),orders);storageScopeMark();return true;
  }catch(e){
   storageLastError=storageStale?storageReadOnlyText():'Not saved. Your operation is still open; retry or export your changes.';
   if(!storageCommanding)storageRollback();
@@ -637,7 +640,7 @@ function storageStart(){
  const ready=()=>{storageStarting=false;storageBackupCheck();const tr=performance.now();render();if(storageBootMs)storageBootMs.render=performance.now()-tr;
   /* Другие вкладки узнают, что открыта эта сборка. */
   if(storageChannel&&!storageRecovery)try{storageChannel.postMessage({type:'hello',build:storageBuildId()});}catch(e){}
-  storageUsageCheck();finTotalsWarm();if(typeof cloudSyncStart==='function')cloudSyncStart();storageReadyResolve();};
+  storageUsageCheck();finTotalsWarm(0);if(typeof cloudSyncStart==='function')cloudSyncStart();storageReadyResolve();};
  if(!navigator.locks){storageLastError='This browser cannot coordinate editing safely.';boot().then(ready);return;}
  navigator.locks.request(STORAGE_LOCK,{ifAvailable:true},async lock=>{
   storageWriter=!!lock;await boot();ready();
