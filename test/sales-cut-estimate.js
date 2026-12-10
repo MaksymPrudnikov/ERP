@@ -14,7 +14,8 @@ module.exports=async function({page,eq,ok}){
    soDraft.lines=sizes.map(([w,h,q],i)=>{const l=normalizeSalesOrderLine({makeupId:m.id,width16:w*16,height16:h*16,qty:q||1,mark:'M'+(i+1)});salesEnsureLineShape(l);return l;});
    soDraft.lines.forEach(l=>salesLineChargeRows(l).forEach(r=>{salesEnsureChargePricing(l,r).orderRate=0.013;}));
    if(!soDraft.customerPo)soDraft.customerPo='PO-QA';if(!salesOrderSave())throw new Error('record not saved');soDraft=null;soEdit=null;
-   if(code)salesRecord(id).makeups[0].panes[0].glassProductId=glassProductByCode(code).id;
+   /* Стекло записи — правкой с записью: память цены строки живёт до записи (erp/read-scope, 10.12.2026). */
+   if(code){salesRecord(id).makeups[0].panes[0].glassProductId=glassProductByCode(code).id;touch();}
    return id;
   };
   window.ceSetup=()=>{oqReset();DB.sheetBreak=[];DB.glassSheet=[];DB.cutting=cutSettingsDefault();ceSheet('6CLEAR',96,144);cutEstClose();

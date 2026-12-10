@@ -47,7 +47,7 @@ function readLine(key,line,order,build){
  if(!readOn()||!line||salesBookRec||salesMeasureOff)return build();
  const keep=readDbOrder(order),memo=readMemo((keep?'line:':'lineDraft:')+key,[],()=>new WeakMap()),hit=memo.get(line);
  if(hit&&hit.order===order){
-  if(keep&&readKeepCheck(hit)&&JSON.stringify(build())!==JSON.stringify(hit.value))console.error('Stale line memo: '+key+' · '+(order.businessNumber||order.id)+' · line '+line.id);
+  if(keep&&readKeepCheck(hit)&&JSON.stringify(build())!==JSON.stringify(hit.value))console.error('Stale line memo: '+key+' · '+(order.businessNumber||order.id)+' · line '+line.id+' · '+String(new Error().stack).split('\n').slice(2,7).map(x=>x.trim().split(' ')[1]).join(' < '));
   return hit.value;
  }
  const value=build();memo.set(line,{order,value,gen:readGen});return value;
