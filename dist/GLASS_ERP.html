@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 239 модулей, 30 стиля.
+  Состав сборки: 240 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VTKDM7l6JDnn2nRPlf1SuWVs1lvrf5MkpbaoIkZQrE0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bZtToU9KZ1wsfpr46NyL+wjSJm7Qj5HxEUayV08Aqnw=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5125,7 +5125,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='dbf59783ced6';
+var ERP_BUILD='ce0e5be83a74';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16881,7 +16881,10 @@ function shapeFeatureGeometry(def,geo){
 function shapeRoundedRectPoints(x,y,w,h,r){
   r=Math.max(0,Math.min(+r||0,Math.max(0,w/2),Math.max(0,h/2)));if(!(r>0))return [[x,y],[x,y+h],[x+w,y+h],[x+w,y]];
   var target=1/2048,n=Math.max(6,Math.ceil((Math.PI/2)/Math.acos(Math.max(-1,1-target/Math.max(r,target))))),P=[],centers=[[x+r,y+h-r],[x+w-r,y+h-r],[x+w-r,y+r],[x+r,y+r]],starts=[Math.PI,Math.PI/2,0,-Math.PI/2];
-  for(var q=0;q<4;q++)for(var i=0;i<n;i++){var a=starts[q]-Math.PI*i/(2*n);P.push([centers[q][0]+r*Math.cos(a),centers[q][1]+r*Math.sin(a)]);}
+  /* Каждая дуга — с обоими концами: стороны окна ровно прямые (было: конец дуги терялся, сторона шла косо на 0,0005″ у
+     R 3/16, в DXF — 8.000263 вместо 8, проверка 10.12.2026). Совпавшие точки (r = половине стороны) — одной. */
+  for(var q=0;q<4;q++)for(var i=0;i<=n;i++){var a=starts[q]-Math.PI*i/(2*n),p=[centers[q][0]+r*Math.cos(a),centers[q][1]+r*Math.sin(a)],l=P[P.length-1];if(!l||Math.hypot(p[0]-l[0],p[1]-l[1])>1e-9)P.push(p);}
+  if(P.length>1&&Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<=1e-9)P.pop();
   return P;
 }
 function shapeThicknessMm(def){var v=Number(String(def&&def.thickness==null?'':def.thickness).trim());return isFinite(v)?v:NaN;}
@@ -18344,7 +18347,8 @@ function shapeSlopeOutsSvg(outs,ann,kp,vw){
    IN : вырез {type, числа в дюймах}; для рисунка — размер картинки, подсвеченное поле,
         упрощённый вид (плитка библиотеки)
    OUT: shapeHwCutNormalize (вырез или null), shapeHwCutFields (поля вида по порядку),
-        shapeHwCutShapes (фигуры «убрать стекло»), shapeHwCutSvgOnGlass (контур на
+        shapeHwCutShapes (фигуры «убрать стекло», у дуг — их окружности arcs), shapeHwArcPts (дуга точками, прогиб
+        хорды до 1/2048″), shapeHwCutSvgOnGlass (контур на
         чертеже по своей точке кромки), shapeHwCutPictureSvg (картинка с размерами),
         shapeHwCutOwnFromSketch (свой вырез из контура 2D sketch), shapeHwCutShapesAt
         (фигуры в координатах формы), shapeHwIn (точка в многоугольнике), shapeHwGlassMinus (контур стекла без вырезов — для
@@ -18385,7 +18389,7 @@ function shapeHwCutNormalize(raw,keepSketch){
 }
 /* Свой вырез: pts — контур [u, v] в дюймах, u — вдоль кромки от нижнего конца, v — внутрь стекла от кромки. */
 function shapeHwOwnNormalize(raw,keepSketch){
-  var pts=(Array.isArray(raw.pts)?raw.pts:[]).filter(function(q){return Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1]);}).map(function(q){return [Math.round(+q[0]*1e4)/1e4,Math.max(0,Math.round(+q[1]*1e4)/1e4)];});
+  var pts=(Array.isArray(raw.pts)?raw.pts:[]).filter(function(q){return Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1]);}).map(function(q){return [Math.round(+q[0]*1e6)/1e6,Math.max(0,Math.round(+q[1]*1e6)/1e6)];});
   if(pts.length<3||pts.length>1000)return null;
   /* «Негатив от стекла»: хотя бы одна сторона лежит на кромке (две соседние точки на v = 0), иначе выреза нет — касание
      кромки одной точкой давало петлю-восьмёрку (аудит 10.12.2026). */
@@ -18407,38 +18411,48 @@ function shapeHwOwnSpan(c){
   c.pts.forEach(function(q){len=Math.max(len,q[0]);deep=Math.max(deep,q[1]);if(q[1]<1e-6){lo=Math.min(lo,q[0]);hi=Math.max(hi,q[0]);}});
   return {len:len,deep:deep,lo:lo,hi:hi};
 }
+/* Дуга точками от a0 до a1 (оба конца), шаг — прогиб хорды не больше 1/2048″, как у всех кривых ERP: по таким точкам
+   DXF узнаёт дугу (shape/dxf-arcs; было 8 шагов на четверть круга и 24 на кривую патча — 11°, дугой не узнать). */
+function shapeHwArcPts(C,r,a0,a1){
+  var n=Math.max(2,Math.ceil(Math.abs(a1-a0)/Math.acos(Math.max(-1,1-(1/2048)/Math.max(r,1/2048))))),out=[];
+  for(var i=0;i<=n;i++){var a=a0+(a1-a0)*i/n;out.push([C[0]+r*Math.cos(a),C[1]+r*Math.sin(a)]);}
+  return out;
+}
 /* Патч: полка flat на глубине depth, затем две дуги (r1 у полки, r2 у кромки) касаются друг друга; длина вдоль кромки
    выходит из них сама. */
 function shapeHwPatchGeo(c){
   var C1=[c.flat,c.depth-c.r1],dy=c.r1+c.r2-c.depth,L=c.flat+Math.sqrt(Math.max(0,(c.r1+c.r2)*(c.r1+c.r2)-dy*dy)),C2=[L,c.r2],k=c.r1/(c.r1+c.r2),T=[C1[0]+(C2[0]-C1[0])*k,C1[1]+(C2[1]-C1[1])*k];
-  var arc=function(C,r,a0,a1){var out=[];for(var i=0;i<=24;i++){var a=a0+(a1-a0)*i/24;out.push([C[0]+r*Math.cos(a),C[1]+r*Math.sin(a)]);}return out;};
-  return {length:L,curve:arc(C1,c.r1,Math.PI/2,Math.atan2(T[1]-C1[1],T[0]-C1[0])).concat(arc(C2,c.r2,Math.atan2(T[1]-C2[1],T[0]-C2[0]),-Math.PI/2).slice(1))};
+  return {length:L,C1:C1,C2:C2,curve:shapeHwArcPts(C1,c.r1,Math.PI/2,Math.atan2(T[1]-C1[1],T[0]-C1[0])).concat(shapeHwArcPts(C2,c.r2,Math.atan2(T[1]-C2[1],T[0]-C2[0]),-Math.PI/2).slice(1))};
 }
 /* Угловые виды стоят в углу (u от угла вдоль кромки), остальные — серединой на точке кромки. */
 function shapeHwCutAtCorner(c){return !!c&&(c.type==='corner'||c.type==='patch');}
-/* Фигуры «убрать стекло» в своих осях: poly — многоугольник, circle — круг. Объединение рисуется обводкой. */
+/* Фигуры «убрать стекло» в своих осях: poly — многоугольник, circle — круг. Объединение рисуется обводкой. arcs у poly — его
+   окружности ({u, v, r}): DXF пишет эти дуги их числами точно. */
 function shapeHwCutShapes(c,opt){
   /* off — угловой вид стоит не в самом углу (Distance от угла): за u = 0 стекло не трогаем (владелец 10.12.2026: расстояние
      оставить — тогда это уже не угловой, а паз от этой точки). */
   var B=4,out=[],U0=opt&&opt.off?0:-B;if(!c)return out;
   if(c.type==='notch'){
     var h=c.length/2,D=c.depth;
-    if(c.corners==='radius'){var r=Math.min(c.r,h,D),pts=[[-h,-B],[-h,D-r]],k;for(k=1;k<=8;k++){var a=Math.PI-k*Math.PI/16;pts.push([-h+r+r*Math.cos(a),D-r+r*Math.sin(a)]);}for(k=0;k<=8;k++){var b=Math.PI/2-k*Math.PI/16;pts.push([h-r+r*Math.cos(b),D-r+r*Math.sin(b)]);}pts.push([h,-B]);out.push({k:'poly',pts:pts});}
+    if(c.corners==='radius'){var r=Math.min(c.r,h,D);out.push({k:'poly',pts:[[-h,-B]].concat(shapeHwArcPts([-h+r,D-r],r,Math.PI,Math.PI/2),shapeHwArcPts([h-r,D-r],r,Math.PI/2,0),[[h,-B]]),arcs:[{u:-h+r,v:D-r,r:r},{u:h-r,v:D-r,r:r}]});}
     else out.push({k:'poly',pts:[[-h,-B],[-h,D],[h,D],[h,-B]]});
     if(c.corners==='holes')[-c.centres/2,c.centres/2].forEach(function(u){out.push({k:'circle',u:u,v:c.toCentre,r:c.hole/2});});
   }else if(c.type==='corner'){
     var A=c.along,U=c.up;
-    if(c.corners==='radius'){var rr=Math.min(c.r,A,U),cp=[[U0,-B],[U0,U]];for(var j=0;j<=8;j++){var t=Math.PI/2-j*Math.PI/16;cp.push([A-rr+rr*Math.cos(t),U-rr+rr*Math.sin(t)]);}cp.push([A,-B]);out.push({k:'poly',pts:cp});}
+    if(c.corners==='radius'){var rr=Math.min(c.r,A,U);out.push({k:'poly',pts:[[U0,-B],[U0,U]].concat(shapeHwArcPts([A-rr,U-rr],rr,Math.PI/2,0),[[A,-B]]),arcs:[{u:A-rr,v:U-rr,r:rr}]});}
     else out.push({k:'poly',pts:[[U0,-B],[U0,U],[A,U],[A,-B]]});
     if(c.corners==='hole')out.push({k:'circle',u:A+(c.over||0)-c.hole/2,v:U+(c.over||0)-c.hole/2,r:c.hole/2});
   }else if(c.type==='slot'){
     /* Вход у кромки — как введён: уже конца (замочная скважина) или шире (раструб) (аудит 10.12.2026: был max). */
     var o=c.opening,rs=c.hole/2,tan=function(s){var P=[s*o/2,0],dx=P[0],dy=P[1]-c.toCentre,L=Math.hypot(dx,dy),a=Math.atan2(dy,dx),b=Math.acos(Math.min(1,rs/L)),t1=[rs*Math.cos(a+b),c.toCentre+rs*Math.sin(a+b)],t2=[rs*Math.cos(a-b),c.toCentre+rs*Math.sin(a-b)];return s<0?(t1[0]<t2[0]?t1:t2):(t1[0]>t2[0]?t1:t2);};
-    out.push({k:'poly',pts:[[-o/2,-B],[-o/2,0],tan(-1),tan(1),[o/2,0],[o/2,-B]]},{k:'circle',u:0,v:c.toCentre,r:rs});
+    /* Одна фигура: вход и дуга конца от касания до касания через дальнюю сторону (было: многоугольник + круг — на стыке
+       ступенька 0,0004″, а на скошенной кромке «With cutouts» не собирался, проверка 10.12.2026). */
+    var A1=tan(-1),Z=tan(1),a0=Math.atan2(A1[1]-c.toCentre,A1[0]),a1=Math.atan2(Z[1]-c.toCentre,Z[0]);while(a0<a1)a0+=2*Math.PI;
+    out.push({k:'poly',pts:[[-o/2,-B],[-o/2,0]].concat(shapeHwArcPts([0,c.toCentre],rs,a0,a1),[[o/2,0],[o/2,-B]]),arcs:[{u:0,v:c.toCentre,r:rs}]});
   }else if(c.type==='holes'){
     (c.count===2?[-c.centres/2,c.centres/2]:[0]).forEach(function(u){out.push({k:'circle',u:u,v:c.toCentre,r:c.hole/2,hole:true});});
   }else if(c.type==='patch'){
-    var g=shapeHwPatchGeo(c);out.push({k:'poly',pts:[[U0,-B],[U0,c.depth]].concat(g.curve,[[g.length,-B]])},{k:'circle',u:c.holeAlong,v:c.holeIn,r:c.hole/2,hole:true});
+    var g=shapeHwPatchGeo(c);out.push({k:'poly',pts:[[U0,-B],[U0,c.depth]].concat(g.curve,[[g.length,-B]]),arcs:[{u:g.C1[0],v:g.C1[1],r:c.r1},{u:g.C2[0],v:g.C2[1],r:c.r2}]},{k:'circle',u:c.holeAlong,v:c.holeIn,r:c.hole/2,hole:true});
   }else if(c.type==='own'){
     /* Стороны на самой кромке уводим наружу на B: контур режет кромку, а не ложится на неё. */
     var sp=shapeHwOwnSpan(c),m=sp.len/2,own=[],n=c.pts.length;
@@ -18544,13 +18558,14 @@ function shapeHwCutPictureSvg(c,opt){
     shapeHwUnionSvg(shapeHwCutShapes(c),P,sc,1.6,INK,corner)+edgeSvg+ds+(opt.simple?'':label)+'</svg>';
 }
 /* ---------- DXF «With cutouts»: стекло без вырезов фурнитуры ----------
-   Фигуры выреза в координатах формы (дюймы): o — как в shapeHwCutSvgOnGlass, без sc. Круг — многоугольником; отверстие
-   внутри стекла (hole) остаётся кругом — в DXF оно CIRCLE на слое HOLES. */
+   Фигуры выреза в координатах формы (дюймы): o — как в shapeHwCutSvgOnGlass, без sc. Круг — многоугольником (прогиб хорды
+   до 1/2048″); отверстие внутри стекла (hole) остаётся кругом — в DXF оно CIRCLE на слое HOLES. arcs — окружности дуг
+   ({cx, cy, r}) для точных чисел в DXF. */
 function shapeHwCutShapesAt(c,o){
   var P=function(u,v){return [o.x+o.tx*u+o.nx*v,o.y+o.ty*u+o.ny*v];};
   return shapeHwCutShapes(c,{off:!!o.off}).map(function(s){
-    if(s.k==='poly')return {k:'poly',pts:s.pts.map(function(q){return P(q[0],q[1]);})};
-    var C=P(s.u,s.v),pts=[];for(var i=0;i<72;i++){var a=i/72*Math.PI*2;pts.push([C[0]+s.r*Math.cos(a),C[1]+s.r*Math.sin(a)]);}
+    if(s.k==='poly')return {k:'poly',pts:s.pts.map(function(q){return P(q[0],q[1]);}),arcs:(s.arcs||[]).map(function(a){var C=P(a.u,a.v);return {cx:C[0],cy:C[1],r:a.r};})};
+    var C=P(s.u,s.v),pts=shapeHwArcPts(C,s.r,0,2*Math.PI);pts.pop();if(pts.length<72){pts=[];for(var i=0;i<72;i++){var a=i/72*Math.PI*2;pts.push([C[0]+s.r*Math.cos(a),C[1]+s.r*Math.sin(a)]);}}
     return {k:'circle',c:C,r:s.r,hole:!!s.hole,pts:pts};
   });
 }
@@ -18593,6 +18608,190 @@ function shapeHwGlassMinus(G,cuts){
     if(!closed)ok=false;
     if(loop.length>2)loops.push(loop);}
   return {ok:ok&&loops.length>0,loops:loops.sort(function(x,y){return Math.abs(area(y))-Math.abs(area(x));})};
+}
+
+/* ==== src/modules/shape/dxf-arcs.js ==== */
+/* =====================================================================
+   shape/dxf-arcs · DXF из точек ERP: прямые и дуги вместо ломаной
+   Внутри ERP любая кривая — точки с прогибом хорды не больше 1/2048″ (пресеты, DXF, 2D sketch, вырезы фурнитуры). В DXF
+   такая петля пишется прямыми LINE и дугами ARC, круг целиком — CIRCLE, как в файле Smart glass (владелец 10.12.2026:
+   «если это радиус, то почему в нём столько точек? точка должна быть по началу радиуса и по концу, которые стыкуют прямые
+   линии»).
+   IN : петля точек в дюймах (координаты файла), слой; известные окружности — вырезы фурнитуры и скругления окон, их числа
+        точные (hints: {cx, cy, r})
+   OUT: shapeDxfFold (петля → прямые и дуги или null), shapeDxfContour (текст DXF петли: LINE / ARC / CIRCLE, не
+        сложилось — POLYLINE точками, как раньше), shapeDxfLowLeft (ноль файла — нижний левый угол самой фигуры)
+   Решения (10.12.2026, проверка 582 случаев: все виды фигур, вырезы, модели CRL, DXF, 185 фигур 2D sketch):
+   · дуга — только если её внутренние точки лежат на одной окружности до 0,000005″, концы (точка пересечения на хорде) — до
+     1/2048″, каждая хорда отходит от дуги не больше 1/1024″; станочный сборщик (cutShapeFit, допуск 0,1 мм) не годится —
+     склеивал слот и соседнее отверстие в одну окружность;
+   · окружность выреза или окна, если точки на ней, — её числа точно; куски одной окружности — одним кругом; радиус и центр,
+     почти попавшие на 1/1024″, — на сетку (точки DXF и 2D sketch хранятся до 0,000001″: короткий кусок дуги давал 3.001152);
+   · стык прямой и дуги — их пересечение (по касательной — точка касания), двух дуг — пересечение окружностей: конец LINE и
+     конец ARC в CAD совпадают;
+   · самопроверка: любая точка ERP дальше 1/2048″ от записанного — петля пишется точками, как раньше. Эллипс и сплайн —
+     точками: радиуса у них нет.
+   ===================================================================== */
+var SHAPE_DXF_ARC_SAG=1/2048,SHAPE_DXF_ARC_TIGHT=5e-6,SHAPE_DXF_ARC_CHORD=1/1024,SHAPE_DXF_ARC_TAU=2*Math.PI;
+/* Окружность по точкам — алгебраический МНК (Kåsa) от центра тяжести точек. */
+function shapeDxfArcFit(P){
+  var n=P.length;if(n<3)return null;
+  var mx=0,my=0,i;for(i=0;i<n;i++){mx+=P[i][0];my+=P[i][1];}mx/=n;my/=n;
+  var suu=0,svv=0,suv=0,suuu=0,svvv=0,suvv=0,svuu=0;
+  for(i=0;i<n;i++){var u=P[i][0]-mx,v=P[i][1]-my;suu+=u*u;svv+=v*v;suv+=u*v;suuu+=u*u*u;svvv+=v*v*v;suvv+=u*v*v;svuu+=v*u*u;}
+  var det=suu*svv-suv*suv;if(!(Math.abs(det)>1e-24))return null;
+  var d=(suuu+suvv)/2,e=(svvv+svuu)/2,uc=(d*svv-suv*e)/det,vc=(suu*e-suv*d)/det,r=Math.sqrt(uc*uc+vc*vc+(suu+svv)/n);
+  return isFinite(r)?{cx:uc+mx,cy:vc+my,r:r}:null;
+}
+function shapeDxfArcOff(q,C){return Math.abs(Math.hypot(q[0]-C.cx,q[1]-C.cy)-C.r);}
+function shapeDxfArcAng(C,q){return Math.atan2(q[1]-C.cy,q[0]-C.cx);}
+function shapeDxfArcWrap(a){a=(a+Math.PI)%SHAPE_DXF_ARC_TAU;if(a<0)a+=SHAPE_DXF_ARC_TAU;return a-Math.PI;}
+/* Точки S по порядку идут по окружности C: каждая до tol, прогиб хорды до 1/1024″, в одну сторону, меньше полного круга.
+   Ответ — направление (1 против часовой, −1 по часовой) или 0. */
+function shapeDxfArcRun(S,C,tol){
+  var dir=0,sum=0;
+  for(var k=0;k<S.length;k++){
+    if(shapeDxfArcOff(S[k],C)>tol)return 0;if(!k)continue;
+    var a=S[k-1],b=S[k],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(C.r-Math.sqrt(Math.max(0,C.r*C.r-L*L/4))>SHAPE_DXF_ARC_CHORD)return 0;
+    var t=shapeDxfArcWrap(shapeDxfArcAng(C,b)-shapeDxfArcAng(C,a));if(Math.abs(t)<1e-12)return 0;
+    var s=t>0?1:-1;if(dir&&s!==dir)return 0;dir=s;sum+=t;
+  }
+  return Math.abs(sum)<SHAPE_DXF_ARC_TAU-1e-6?dir:0;
+}
+/* Кусок дуги: внутренние точки — до 0,000005″, концы (пересечение на хорде) — до 1/2048″. */
+function shapeDxfArcPiece(S,C){
+  for(var k=1;k<S.length-1;k++)if(shapeDxfArcOff(S[k],C)>SHAPE_DXF_ARC_TIGHT)return 0;
+  if(shapeDxfArcOff(S[0],C)>SHAPE_DXF_ARC_SAG||shapeDxfArcOff(S[S.length-1],C)>SHAPE_DXF_ARC_SAG)return 0;
+  return shapeDxfArcRun(S,C,SHAPE_DXF_ARC_SAG);
+}
+/* Расстояние от точки до записанного: прямая — до отрезка; дуга — до окружности, если точка в её пролёте (у края — запас
+   1/128″ по дуге: точка у стыка лежит чуть за концом), иначе до ближнего конца. */
+function shapeDxfArcDist(q,p){
+  if(p.type==='line'){var dx=p.x1-p.x0,dy=p.y1-p.y0,L2=dx*dx+dy*dy,t=L2?Math.max(0,Math.min(1,((q[0]-p.x0)*dx+(q[1]-p.y0)*dy)/L2)):0;return Math.hypot(q[0]-p.x0-t*dx,q[1]-p.y0-t*dy);}
+  if(p.type==='circle')return shapeDxfArcOff(q,p);
+  var T=SHAPE_DXF_ARC_TAU,s=p.ccw?p.a0:p.a1,sw=((p.ccw?p.a1-p.a0:p.a0-p.a1)%T+T)%T,a=((shapeDxfArcAng(p,q)-s)%T+T)%T,m=(1/128)/p.r;
+  return (a<=sw+m||a>=T-m)?shapeDxfArcOff(q,p):Math.min(Math.hypot(q[0]-p.x0,q[1]-p.y0),Math.hypot(q[0]-p.x1,q[1]-p.y1));
+}
+/* Петля точек → [{type:'line', x0,y0,x1,y1} | {type:'arc', cx,cy,r, ccw, a0,a1 (радианы), x0,y0,x1,y1} | {type:'circle'}]
+   или null, если честно сложить нельзя (эллипс, сплайн, точка дальше 1/2048″). */
+function shapeDxfFold(Pin,hints){
+  var SAG=SHAPE_DXF_ARC_SAG,TIGHT=SHAPE_DXF_ARC_TIGHT,H=(hints||[]).filter(function(h){return h&&h.r>0&&isFinite(h.cx)&&isFinite(h.cy);});
+  var Q=[];(Pin||[]).forEach(function(p){var x=+p[0],y=+p[1],l=Q[Q.length-1];if(isFinite(x)&&isFinite(y)&&(!l||Math.hypot(x-l[0],y-l[1])>1e-7))Q.push([x,y]);});
+  while(Q.length>3&&Math.hypot(Q[0][0]-Q[Q.length-1][0],Q[0][1]-Q[Q.length-1][1])<=1e-7)Q.pop();
+  var n=Q.length,i,k;if(n<3)return null;
+  var chordOk=function(C){for(var t=0;t<n;t++){var w=Q[(t+1)%n],L=Math.hypot(w[0]-Q[t][0],w[1]-Q[t][1]);if(C.r-Math.sqrt(Math.max(0,C.r*C.r-L*L/4))>SHAPE_DXF_ARC_CHORD)return false;}return true;};
+  /* Круг целиком. */
+  var C0=null;for(k=0;k<H.length&&!C0;k++)if(Q.every(function(q){return shapeDxfArcOff(q,H[k])<=TIGHT;}))C0=H[k];
+  if(!C0)C0=shapeDxfArcFit(Q);
+  if(C0&&Q.every(function(q){return shapeDxfArcOff(q,C0)<=TIGHT;})&&chordOk(C0)){
+    var g0=function(v){var q=Math.round(v*1024)/1024;return Math.abs(q-v)<=1e-5?q:v;};
+    return [{type:'circle',cx:g0(C0.cx),cy:g0(C0.cy),r:g0(C0.r)}];
+  }
+  /* Начало — настоящий угол (больше 25°); у гладкой петли — самая длинная хорда (прямая, если она есть). */
+  var turn=function(t){var a=Q[(t+n-1)%n],p=Q[t],b=Q[(t+1)%n];return Math.abs(shapeDxfArcWrap(Math.atan2(b[1]-p[1],b[0]-p[0])-Math.atan2(p[1]-a[1],p[0]-a[0])));};
+  var s0=0,best=-1;for(i=0;i<n;i++){var tt=turn(i);if(tt>best){best=tt;s0=i;}}
+  if(best<25*Math.PI/180){best=-1;for(i=0;i<n;i++){var w=Q[(i+1)%n],L=Math.hypot(w[0]-Q[i][0],w[1]-Q[i][1]);if(L>best){best=L;s0=i;}}}
+  var R=Q.slice(s0).concat(Q.slice(0,s0),[Q[s0]]),m=R.length-1,runs=[];
+  /* Жадно: самая длинная дуга от точки i (по известной окружности — от 2 хорд, по точкам — от 4), иначе прямая на хорду. */
+  for(i=0;i<m;){
+    var got=null;
+    for(var j=i+2;j<=m;j++){
+      var S=R.slice(i,j+1),I=S.slice(1,-1),C=null,hint=false;
+      for(k=0;k<H.length;k++)if(shapeDxfArcPiece(S,H[k])){C=H[k];hint=true;break;}
+      if(!C&&I.length>=3){C=shapeDxfArcFit(I);if(C&&!shapeDxfArcPiece(S,C))C=null;}
+      if(!C){if(I.length>=3)break;continue;}
+      got={i:i,j:j,C:C,hint:hint};
+    }
+    if(got&&(got.hint||got.j-got.i>=4)){runs.push({type:'arc',i:got.i,j:got.j,C:got.C,hint:got.hint});i=got.j;}
+    else{runs.push({type:'line',i:i,j:i+1});i++;}
+  }
+  /* Остаток хорды у дуги — одна прямая на хорду, оба конца у окружности до 1/2048″ — часть этой дуги. */
+  for(k=0;k<runs.length;k++){
+    var r=runs[k];if(r.type!=='line'||r.j-r.i!==1)continue;
+    var prev=runs[k-1],next=runs[k+1],ok=function(A,S2){return A&&A.type==='arc'&&shapeDxfArcRun(S2,A.C,SAG)&&shapeDxfArcOff(S2[0],A.C)<=SAG&&shapeDxfArcOff(S2[S2.length-1],A.C)<=SAG;};
+    if(prev&&ok(prev,R.slice(prev.i,r.j+1))){prev.j=r.j;runs.splice(k,1);k--;continue;}
+    if(next&&ok(next,R.slice(r.i,next.j+1))){next.i=r.i;runs.splice(k,1);k--;}
+  }
+  /* Куски одной окружности — один круг по всем их внутренним точкам. */
+  var own=runs.filter(function(x){return x.type==='arc'&&!x.hint;});
+  own.forEach(function(a){
+    if(a.joint)return;var tol=1e-3*Math.max(1,a.C.r);
+    var grp=own.filter(function(b){return Math.hypot(b.C.cx-a.C.cx,b.C.cy-a.C.cy)<=tol&&Math.abs(b.C.r-a.C.r)<=tol;});if(grp.length<2)return;
+    var pts=[];grp.forEach(function(b){for(var t=b.i+1;t<b.j;t++)pts.push(R[t]);});var Cj=shapeDxfArcFit(pts);
+    if(Cj&&grp.every(function(b){return shapeDxfArcPiece(R.slice(b.i,b.j+1),Cj);}))grp.forEach(function(b){b.C=Cj;b.joint=true;});
+  });
+  /* Радиус и центр в шаге от 1/1024″ — на сетку: допуск по длине дуги, у короткого куска по округлённым точкам шире
+     (2e-6 / (1 − cos(дуга/2))), не больше 1/8192″. */
+  runs.forEach(function(x){
+    if(x.type!=='arc'||x.hint)return;var S=R.slice(x.i,x.j+1),sw=0;for(var t=1;t<S.length;t++)sw+=shapeDxfArcWrap(shapeDxfArcAng(x.C,S[t])-shapeDxfArcAng(x.C,S[t-1]));
+    var tol=Math.min(1/8192,Math.max(1e-5,2e-7*x.C.r,2e-6/Math.max(1e-9,1-Math.cos(Math.abs(sw)/2))));
+    var g=function(v){var q=Math.round(v*1024)/1024;return Math.abs(q-v)<=tol?q:v;};
+    x.C={cx:g(x.C.cx),cy:g(x.C.cy),r:g(x.C.r)};
+  });
+  /* Соседние куски одной окружности — одна дуга (и через начало петли). */
+  var same=function(a,b){if(a.type!=='arc'||b.type!=='arc')return false;var t=1e-6*Math.max(1,a.C.r);return Math.hypot(a.C.cx-b.C.cx,a.C.cy-b.C.cy)<=t&&Math.abs(a.C.r-b.C.r)<=t;};
+  for(k=0;k+1<runs.length;k++)if(same(runs[k],runs[k+1])){runs[k].j=runs[k+1].j;runs.splice(k+1,1);k--;}
+  if(runs.length>1&&same(runs[runs.length-1],runs[0]))runs[0].from=runs.pop().i;
+  /* Прямые на одной прямой — одна (и через начало петли). */
+  var straight=function(A,B,C2){var L=Math.hypot(C2[0]-A[0],C2[1]-A[1]);return L>0&&Math.abs((C2[0]-A[0])*(A[1]-B[1])-(A[0]-B[0])*(C2[1]-A[1]))/L<=1e-7&&((B[0]-A[0])*(C2[0]-B[0])+(B[1]-A[1])*(C2[1]-B[1]))>0;};
+  for(k=0;k+1<runs.length;k++){var a1=runs[k],b1=runs[k+1];if(a1.type==='line'&&b1.type==='line'&&straight(R[a1.i],R[a1.j],R[b1.j])){a1.j=b1.j;runs.splice(k+1,1);k--;}}
+  if(runs.length>1){var la=runs[runs.length-1],fb=runs[0];if(la.type==='line'&&fb.type==='line'&&straight(R[la.i],R[la.j],R[fb.j])){fb.from=la.i;runs.pop();}}
+  var N=runs.length;if(N===1&&runs[0].type==='arc')return null;
+  var start=function(x){return R[x.from!=null?x.from:x.i];},end=function(x){return R[x.j];};
+  /* Стыки: прямая–дуга — пересечение с окружностью (по касательной — основание перпендикуляра), дуга–дуга — пересечение
+     окружностей; точка — на окружности, конец LINE и ARC в CAD один. */
+  var J=[];
+  for(k=0;k<N;k++){
+    var A=runs[k],B=runs[(k+1)%N],V=end(A),pt=V;
+    var lineArc=function(F,Cc){var dx=V[0]-F[0],dy=V[1]-F[1],len=Math.hypot(dx,dy);if(!(len>0))return V;var ux=dx/len,uy=dy/len,t0=(Cc.cx-F[0])*ux+(Cc.cy-F[1])*uy,fx=F[0]+t0*ux,fy=F[1]+t0*uy,d=Math.hypot(fx-Cc.cx,fy-Cc.cy),X=[fx,fy];
+      if(d<Cc.r){var h=Math.sqrt(Cc.r*Cc.r-d*d);if(h>SAG){var c1=[fx+h*ux,fy+h*uy],c2=[fx-h*ux,fy-h*uy];X=Math.hypot(c1[0]-V[0],c1[1]-V[1])<Math.hypot(c2[0]-V[0],c2[1]-V[1])?c1:c2;}}
+      var gg=Math.hypot(X[0]-Cc.cx,X[1]-Cc.cy);return gg>0?[Cc.cx+(X[0]-Cc.cx)*Cc.r/gg,Cc.cy+(X[1]-Cc.cy)*Cc.r/gg]:V;};
+    if(A.type==='line'&&B.type==='arc')pt=lineArc(start(A),B.C);
+    else if(A.type==='arc'&&B.type==='line')pt=lineArc(end(B),A.C);
+    else if(A.type==='arc'&&B.type==='arc'){
+      var P1=A.C,P2=B.C,ddx=P2.cx-P1.cx,ddy=P2.cy-P1.cy,dd=Math.hypot(ddx,ddy);if(!(dd>0))return null;
+      var x=(dd*dd+P1.r*P1.r-P2.r*P2.r)/(2*dd),h2=P1.r*P1.r-x*x,mx=P1.cx+ddx*x/dd,my=P1.cy+ddy*x/dd;
+      if(h2<=SAG*SAG)pt=[mx,my];else{var hh=Math.sqrt(h2),q1=[mx-ddy*hh/dd,my+ddx*hh/dd],q2=[mx+ddy*hh/dd,my-ddx*hh/dd];pt=Math.hypot(q1[0]-V[0],q1[1]-V[1])<Math.hypot(q2[0]-V[0],q2[1]-V[1])?q1:q2;}
+    }
+    if(!(Math.hypot(pt[0]-V[0],pt[1]-V[1])<=1/64))return null;
+    J.push(pt);
+  }
+  var out=runs.map(function(x,t){
+    var s=J[(t+N-1)%N],e=J[t];if(x.type==='line')return {type:'line',x0:s[0],y0:s[1],x1:e[0],y1:e[1]};
+    var dir=shapeDxfArcRun(R.slice(x.from!=null?x.from:x.i,x.j+1),x.C,SAG)||shapeDxfArcRun(R.slice(x.i,x.j+1),x.C,SAG)||1;
+    return {type:'arc',cx:x.C.cx,cy:x.C.cy,r:x.C.r,ccw:dir>0,a0:shapeDxfArcAng(x.C,s),a1:shapeDxfArcAng(x.C,e),x0:s[0],y0:s[1],x1:e[0],y1:e[1]};
+  }).filter(function(p){return p.type!=='line'||Math.hypot(p.x1-p.x0,p.y1-p.y0)>1e-9;});
+  if(out.some(function(p){return [p.x0,p.y0,p.x1,p.y1,p.cx,p.cy,p.r].some(function(v){return v!=null&&!isFinite(v);});}))return null;
+  /* Самопроверка: каждая точка ERP — на записанном не дальше 1/2048″. */
+  for(i=0;i<n;i++){var dm=Infinity;for(k=0;k<out.length;k++)dm=Math.min(dm,shapeDxfArcDist(Q[i],out[k]));if(dm>SAG*1.01)return null;}
+  return out;
+}
+/* Нижний левый угол петли по самой фигуре: у дуги — её крайняя точка, а не ближняя точка выборки (у овала она недотягивала
+   на 0.000122″ — и все числа файла выходили 17.999878 вместо 18). Не сложилась — по точкам, как раньше. */
+function shapeDxfLowLeft(P){
+  var F=shapeDxfFold(P),x=Infinity,y=Infinity,see=function(q){x=Math.min(x,q[0]);y=Math.min(y,q[1]);};
+  if(!F){(P||[]).forEach(see);return [x,y];}
+  F.forEach(function(p){
+    if(p.type==='circle'){see([p.cx-p.r,p.cy-p.r]);return;}
+    see([p.x0,p.y0]);see([p.x1,p.y1]);if(p.type!=='arc')return;
+    var T=SHAPE_DXF_ARC_TAU,s=p.ccw?p.a0:p.a1,sw=((p.ccw?p.a1-p.a0:p.a0-p.a1)%T+T)%T;
+    [Math.PI,-Math.PI/2].forEach(function(a){if((((a-s)%T)+T)%T<=sw)see([p.cx+p.r*Math.cos(a),p.cy+p.r*Math.sin(a)]);});
+  });
+  return [x,y];
+}
+/* Число в файл: до 10 знаков без хвостовых нулей (4, 0.1875, 23.3339470...). */
+function shapeDxfArcNum(v){var s=(+v).toFixed(10).replace(/0+$/,'').replace(/\.$/,'');return s==='-0'?'0':s;}
+function shapeDxfArcDeg(a){var d=(a*180/Math.PI)%360;if(d<0)d+=360;return shapeDxfArcNum(d);}
+/* Петля в DXF: прямые и дуги, не сложилась — POLYLINE точками, как раньше. */
+function shapeDxfContour(P,layer,hints){
+  var F=shapeDxfFold(P,hints);if(!F)return shapeDxfPolyline(P,layer);
+  var N=shapeDxfArcNum,o='';
+  F.forEach(function(p){
+    if(p.type==='line')o+='0\nLINE\n8\n'+layer+'\n10\n'+N(p.x0)+'\n20\n'+N(p.y0)+'\n30\n0\n11\n'+N(p.x1)+'\n21\n'+N(p.y1)+'\n31\n0\n';
+    else if(p.type==='circle')o+='0\nCIRCLE\n8\n'+layer+'\n10\n'+N(p.cx)+'\n20\n'+N(p.cy)+'\n30\n0\n40\n'+N(p.r)+'\n';
+    else o+='0\nARC\n8\n'+layer+'\n10\n'+N(p.cx)+'\n20\n'+N(p.cy)+'\n30\n0\n40\n'+N(p.r)+'\n50\n'+shapeDxfArcDeg(p.ccw?p.a0:p.a1)+'\n51\n'+shapeDxfArcDeg(p.ccw?p.a1:p.a0)+'\n';
+  });
+  return o;
 }
 
 /* ==== src/modules/shape/cutting.js ==== */
@@ -18939,7 +19138,7 @@ function shapeMachinePayload(result){
   return {schema:'glass-erp-cutting/v1',units:'inch',shapeId:result.definition.id,revision:result.definition.revision||0,type:result.definition.type,toleranceIn:c.toleranceIn,outer:{closed:true,points:pts(c.points)},safetyBorder:{value:round(brd.value),state:brd.state,applies:!!brd.applies,edgeIds:(brd.edgeIds||[]).slice()},billableFootprint:{width:round(fp.width),height:round(fp.height),sides:(fp.sides||[]).slice()},holes:c.holes.map(function(h){return {id:h.id,center:pts([h.center])[0],diameter:round(h.diameter)};}),cutouts:c.cutouts.map(function(x){return {id:x.id,closed:true,points:pts(x.points),cornerRadius:round(x.cornerRadius||0)};}),hardware:c.hardware.map(function(h){return {id:h.id,name:h.name,closed:true,points:pts(h.points),hole:{center:pts([h.hole.center])[0],diameter:round(h.hole.diameter)}};}),requirements:(result.requirements||[]).filter(function(q){return q.source!=='MANUFACTURING';})};
 }
 /* ---------- DXF ----------
-   Три файла разного назначения:
+   Три файла разного назначения (петли — прямыми и дугами, shape/dxf-arcs; POLYLINE точками — только если честно не сложить):
    · чертёж   — готовая деталь, что получает клиент;
    · резка    — ТОЛЬКО линия реза. Неизвестно, как станок отреагирует на
                 постороннюю геометрию, поэтому её там нет вообще;
@@ -18961,7 +19160,7 @@ function shapeDxfShift(P,d){return (P||[]).map(function(q){return [q[0]-d[0],q[1
 function shapeDxfFinishedOrigin(result){
   var c=result&&result.cutting,P=(c&&c.finishedPoints&&c.finishedPoints.length)?c.finishedPoints:((result&&result.points)||[]);
   if(!P.length)return [0,0];
-  var b=fabEdgeBounds(P);return [b.minX,b.minY];
+  return shapeDxfLowLeft(P);
 }
 /* Зона раскроя: прямоугольник контура реза плюс бордер с тех сторон, где он
    стоит. Бордер меряется по прямой, под 90°, а не параллельно скосу. */
@@ -18974,27 +19173,35 @@ function shapeBorderZoneRect(c){
 }
 /* Чертёж: то, что получает клиент. Отверстия и вырезы делаются после кромки,
    но на чертеже они обязаны быть. hw — «With cutouts» (владелец, 09.12.2026): контур стекла уже без вырезов фурнитуры
-   (outer — петли в координатах формы) и её отверстия внутри стекла (holes: {c, r}); ноль тот же, что без вырезов, —
-   два файла накладываются. Cutting Shape от этого не меняется. */
+   (outer — петли в координатах формы), её отверстия внутри стекла (holes: {c, r}) и окружности её вырезов (circles —
+   числа точно для дуг DXF); ноль тот же, что без вырезов, — два файла накладываются. Cutting Shape от этого не меняется.
+   Петли — прямыми и дугами (shape/dxf-arcs, 10.12.2026). */
 function shapeFinishedDxf(result,hw){
   var c=result&&result.cutting;
   var P=(c&&c.finishedPoints)||(result&&result.points);
   if(!P||!P.length)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
-  ((hw&&hw.outer&&hw.outer.length)?hw.outer:[P]).forEach(function(L){o+=shapeDxfPolyline(shapeDxfShift(L,d),'FINISHED_OUTER');});
+  var hints=shapeDxfShiftHints((hw&&hw.circles||[]).concat(shapeDxfWindowHints(fg.cutouts)),d);
+  ((hw&&hw.outer&&hw.outer.length)?hw.outer:[P]).forEach(function(L){o+=shapeDxfContour(shapeDxfShift(L,d),'FINISHED_OUTER',hints);});
   /* Окна вместе с пазами меток на их сторонах — уже готовые петли hw.inner; отдельные окна тогда не пишутся второй раз. */
-  (hw&&hw.inner||[]).forEach(function(L){o+=shapeDxfPolyline(shapeDxfShift(L,d),'CUTOUTS');});
+  (hw&&hw.inner||[]).forEach(function(L){o+=shapeDxfContour(shapeDxfShift(L,d),'CUTOUTS',hints);});
   (hw&&hw.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.c[0]-d[0],h.c[1]-d[1]],h.r,'HOLES');});
   (fg.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.center[0]-d[0],h.center[1]-d[1]],h.diameter/2,'HOLES');});
   if(hw&&hw.inner)fg={holes:[],cutouts:[]};
-  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfPolyline(shapeDxfShift(x.points,d),'CUTOUTS');});
+  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfContour(shapeDxfShift(x.points,d),'CUTOUTS',hints);});
   return o+shapeDxfClose();
 }
+/* Скругления окон — их окружности точно (центр и радиус из чисел окна, в координатах формы). */
+function shapeDxfWindowHints(cutouts){
+  var out=[];(cutouts||[]).forEach(function(x){var r=+x.cornerRadius,X=+x.x,Y=+x.y,W=+x.width,H=+x.height;if(!(r>0)||!isFinite(X+Y+W+H))return;r=Math.min(r,W/2,H/2);
+    [[X+r,Y+r],[X+W-r,Y+r],[X+W-r,Y+H-r],[X+r,Y+H-r]].forEach(function(q){out.push({cx:q[0],cy:q[1],r:r});});});
+  return out;
+}
+function shapeDxfShiftHints(H,d){return (H||[]).map(function(h){return {cx:h.cx-d[0],cy:h.cy-d[1],r:h.r};});}
 /* Файл для станка: одна линия реза и ничего больше. */
 function shapeGenericDxf(result){
   var p=shapeMachinePayload(result);if(!p)return null;
-  var b=fabEdgeBounds(p.outer.points);
-  return shapeDxfOpen()+shapeDxfPolyline(shapeDxfShift(p.outer.points,[b.minX,b.minY]),'CUT_OUTER')+shapeDxfClose();
+  return shapeDxfOpen()+shapeDxfContour(shapeDxfShift(p.outer.points,shapeDxfLowLeft(p.outer.points)),'CUT_OUTER')+shapeDxfClose();
 }
 /* Проверочный файл: готовый контур, рез, зона бордера и справочные фичи —
    слоями, в одном нуле. */
@@ -19002,12 +19209,13 @@ function shapeCheckDxf(result){
   var c=result&&result.cutting;
   if(!c||!c.valid)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
-  o+=shapeDxfPolyline(shapeDxfShift(c.finishedPoints,d),'FINISHED_OUTER');
-  o+=shapeDxfPolyline(shapeDxfShift(c.points,d),'CUT_OUTER');
+  o+=shapeDxfContour(shapeDxfShift(c.finishedPoints,d),'FINISHED_OUTER');
+  o+=shapeDxfContour(shapeDxfShift(c.points,d),'CUT_OUTER');
   var zone=shapeBorderZoneRect(c);
-  if(zone)o+=shapeDxfPolyline(shapeDxfShift(zone,d),'SAFETY_BORDER');
+  if(zone)o+=shapeDxfContour(shapeDxfShift(zone,d),'SAFETY_BORDER');
   (fg.holes||[]).forEach(function(h){o+=shapeDxfCircle([h.center[0]-d[0],h.center[1]-d[1]],h.diameter/2,'REFERENCE');});
-  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfPolyline(shapeDxfShift(x.points,d),'REFERENCE');});
+  var hints=shapeDxfShiftHints(shapeDxfWindowHints(fg.cutouts),d);
+  (fg.cutouts||[]).forEach(function(x){o+=shapeDxfContour(shapeDxfShift(x.points,d),'REFERENCE',hints);});
   return o+shapeDxfClose();
 }
 
@@ -46800,13 +47008,16 @@ function shapeHwDxfHTML(){
 /* Стекло без вырезов фурнитуры для DXF «With cutouts»: P — контур в координатах формы, cutouts — окна формы точками (как в
    Finished DXF). Окна вычитаются вместе с пазами меток (и меток на стороне окна): окно + его вырезы — одна петля на CUTOUTS.
    Отверстие целиком в оставшемся стекле — CIRCLE; задевает кромку, окно или паз — частью контура. Не собралось — error, файла нет
-   (владелец 10.12.2026: «лучше не давать скачивать, чем выдавать пустотой файл»). */
+   (владелец 10.12.2026: «лучше не давать скачивать, чем выдавать пустотой файл»). circles — окружности дуг и кругов вырезов:
+   DXF пишет их дуги этими числами точно (shape/dxf-arcs). */
 function shapeHwGlassCuts(P,cutouts){
   var g=shapeManufacturingGeometry();if(!g||!P||!P.length)return null;
-  var wins=shapeHwWindows(),polys=[],holes=[];
+  var wins=shapeHwWindows(),polys=[],holes=[],arcs=[];
   shapeManufacturingItems().forEach(function(it){
     if(it.type==='hole'||!it.cut)return;var o=shapeHwItemFrame(it,g,wins);if(!o)return;
-    shapeHwCutShapesAt(it.cut,o).forEach(function(s){if(s.hole)holes.push(s);else polys.push(s.pts);});
+    shapeHwCutShapesAt(it.cut,o).forEach(function(s){
+      if(s.k==='circle')arcs.push({cx:s.c[0],cy:s.c[1],r:s.r});else arcs.push.apply(arcs,s.arcs||[]);
+      if(s.hole)holes.push(s);else polys.push(s.pts);});
   });
   var winPolys=(cutouts&&cutouts.length?cutouts:wins).filter(function(W){return W&&W.length>2;});
   var cutsAll=polys.concat(winPolys),inGlass=function(x){return shapeHwIn(x,P)&&!cutsAll.some(function(C){return shapeHwIn(x,C);});},circles=[];
@@ -46814,7 +47025,7 @@ function shapeHwGlassCuts(P,cutouts){
   var res=shapeHwGlassMinus(P,polys.concat(winPolys));
   if(!res.ok)return {error:'The cutouts could not be joined into one outline — check marks that overlap.'};
   var sa=function(L){var a=0;for(var i=0;i<L.length;i++){var p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
-  return {outer:res.loops.filter(function(L){return sa(L)>0;}),inner:res.loops.filter(function(L){return sa(L)<0;}),holes:circles};
+  return {outer:res.loops.filter(function(L){return sa(L)>0;}),inner:res.loops.filter(function(L){return sa(L)<0;}),holes:circles,circles:arcs};
 }
 /* ---------- Вырез на чертеже ----------
    Контур — по точке метки на её кромке: вдоль кромки (от начала к концу) и внутрь стекла. Угловой — от ближнего угла. */
@@ -48373,7 +48584,7 @@ function salesDownloadEffectiveCutting(lineId,kind,liteIndex){
     if(!lite)return alert('Lite is unavailable.');
     points=lite.outer.points;base=base+'_LITE'+(liteIndex+1);
   }
-  if(kind==='dxf'){var dxf='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n1\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n'+shapeDxfPolyline(points,'CUT_OUTER')+'0\nENDSEC\n0\nEOF\n';salesDownloadBlob(dxf,'application/dxf',base+'.dxf');return;}
+  if(kind==='dxf'){var dxf='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n1\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n'+shapeDxfContour(points,'CUT_OUTER')+'0\nENDSEC\n0\nEOF\n';salesDownloadBlob(dxf,'application/dxf',base+'.dxf');return;}
   var b=fabEdgeBounds(points),w=Math.max(.001,b.maxX-b.minX),h=Math.max(.001,b.maxY-b.minY),pad=Math.max(.25,Math.max(w,h)*.03),pts=points.map(function(p){return (p[0]-b.minX+pad)+','+(b.maxY-p[1]+pad);}).join(' ');salesDownloadBlob(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w+pad*2} ${h+pad*2}'><polygon points='${pts}' fill='none' stroke='black'/></svg>`,'image/svg+xml',base+'.svg');
 }
 function salesEffectiveMachineCard(line,shape,plan){var issue=salesEffectiveMachineIssue(line,shape,plan);if(issue)return `<div class='ss-machine blocked'><b>ORDER EFFECTIVE · machine cutting</b><span>BLOCKED · ${esc(issue)}</span></div>`;return `<div class='ss-machine ok'><div><b>ORDER EFFECTIVE · machine cutting</b><small>Same Effective edge map as Services & prices.</small></div><code>${esc(salesEffectiveProductionFingerprint(line,shape,plan))}</code><div>${salesEffectiveCuttingButtons(line,plan)}</div></div>`;}
