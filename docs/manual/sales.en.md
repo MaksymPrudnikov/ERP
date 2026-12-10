@@ -303,6 +303,12 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   outlines and no dotted lines; inner corners and recesses are made after edgework (CNC, waterjet), the Cutting Shape says
   “fabricated after edgework”. DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
+- **DXF files from ERP are lines and arcs** (Finished DXF with and without cutouts, Cutting DXF, the check file, a lite DXF):
+  a radius is one ARC, with points only at its start and end where it meets the lines; a circle is one CIRCLE, as in Smart
+  glass files (owner, 10 Dec 2026). Hardware cutouts and window corner radii keep their exact numbers (R 3/16, R 3/8,
+  R 3 5/32…). An ellipse and a spline stay points, as before — they have no radius; so does an outline that cannot be
+  folded honestly (a point more than 1/2048″ off). The file origin is the lower-left corner of the shape. Your own cutout
+  (2D) placed before 10 Dec stays points until the model is saved again (✎ Draw in 2D → Save).
 - The drawing in the shape window has no “PRODUCTION DRAWING” header and no Perimeter / Thickness — they are already in the
   window title and in the strip under the drawing; the print is as before. The 50 / 60 overall size and Muntin numbers
   cannot be dragged off the sheet.

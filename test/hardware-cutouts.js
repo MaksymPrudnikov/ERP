@@ -78,9 +78,15 @@ module.exports=async function({page,eq}){
   await press(...(await at('.shape-artifacts button:has-text("Finished DXF")')));await p.waitForTimeout(300);
   await press(...(await at('.shape-hw-dxf-opt:has-text("With cutouts")')));await press(...(await at('#shapeHwDxfGo')));await p.waitForTimeout(150);
   return p.evaluate(([dlg,cut0])=>{
-   const poly=t=>{const out=[],L=t.split('\n');for(let i=0;i<L.length-1;i++)if(L[i]==='10'&&L[i+2]==='20')out.push([+L[i+1],+L[i+3]]);return out;};
+   /* Контур слоя FINISHED_OUTER из прямых и дуг файла (с 10.12.2026 DXF пишет LINE и ARC): куски сцепляются концами, дуга — точками. */
+   const poly=t=>{const L=t.split('\n'),E=[];let cur=null;
+    for(let i=0;i+1<L.length;i+=2){if(L[i]==='0'){cur=['LINE','ARC'].includes(L[i+1])?{t:L[i+1],g:{}}:null;if(cur)E.push(cur);}else if(cur)cur.g[L[i]]=L[i]==='8'?L[i+1]:+L[i+1];}
+    const segs=E.filter(e=>e.g[8]==='FINISHED_OUTER').map(e=>{if(e.t==='LINE')return [[e.g[10],e.g[20]],[e.g[11],e.g[21]]];const a=e.g[50],b=e.g[51]<a?e.g[51]+360:e.g[51],o=[];for(let k=0;k<=32;k++){const d=(a+(b-a)*k/32)*Math.PI/180;o.push([e.g[10]+e.g[40]*Math.cos(d),e.g[20]+e.g[40]*Math.sin(d)]);}return o;});
+    const near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<1e-6;let out=segs.shift()||[];
+    while(segs.length){const z=out[out.length-1],k=segs.findIndex(g=>near(g[0],z)||near(g[g.length-1],z));if(k<0)break;let g=segs.splice(k,1)[0];if(!near(g[0],z))g=g.slice().reverse();out=out.concat(g.slice(1));}
+    return out.slice(0,-1);};
    const area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2);};
-   const [a,b]=window.__dl,pb=poly(b[1].split('SEQEND')[0]);
+   const [a,b]=window.__dl,pb=poly(b[1]);
    return {dlg,names:[a[0].replace(/^.*_R\d+/,''),b[0].replace(/^.*_R\d+/,'')],same:a[1]===ShapeModule.finishedDxf(shapeDraftResult()),area:Math.round(area(pb)*100)/100,minX:Math.min(...pb.map(q=>q[0])),cut:JSON.stringify(shapeDraftResult().cutting.points)===cut0};
   },[dlg,cut0]);
  })(),{dlg:[true,'No cutouts'],names:['_finished.dxf','_finished_cutouts.dxf'],same:true,area:2995.44,minX:0,cut:true});
