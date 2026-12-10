@@ -385,7 +385,7 @@ function salesDownloadEffectiveCutting(lineId,kind,liteIndex){
     if(!lite)return alert('Lite is unavailable.');
     points=lite.outer.points;base=base+'_LITE'+(liteIndex+1);
   }
-  if(kind==='dxf'){var dxf='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n1\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n'+shapeDxfPolyline(points,'CUT_OUTER')+'0\nENDSEC\n0\nEOF\n';salesDownloadBlob(dxf,'application/dxf',base+'.dxf');return;}
+  if(kind==='dxf'){var dxf='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n1\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n'+shapeDxfContour(points,'CUT_OUTER')+'0\nENDSEC\n0\nEOF\n';salesDownloadBlob(dxf,'application/dxf',base+'.dxf');return;}
   var b=fabEdgeBounds(points),w=Math.max(.001,b.maxX-b.minX),h=Math.max(.001,b.maxY-b.minY),pad=Math.max(.25,Math.max(w,h)*.03),pts=points.map(function(p){return (p[0]-b.minX+pad)+','+(b.maxY-p[1]+pad);}).join(' ');salesDownloadBlob(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w+pad*2} ${h+pad*2}'><polygon points='${pts}' fill='none' stroke='black'/></svg>`,'image/svg+xml',base+'.svg');
 }
 function salesEffectiveMachineCard(line,shape,plan){var issue=salesEffectiveMachineIssue(line,shape,plan);if(issue)return `<div class='ss-machine blocked'><b>ORDER EFFECTIVE · machine cutting</b><span>BLOCKED · ${esc(issue)}</span></div>`;return `<div class='ss-machine ok'><div><b>ORDER EFFECTIVE · machine cutting</b><small>Same Effective edge map as Services & prices.</small></div><code>${esc(salesEffectiveProductionFingerprint(line,shape,plan))}</code><div>${salesEffectiveCuttingButtons(line,plan)}</div></div>`;}
