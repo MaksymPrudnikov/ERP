@@ -459,8 +459,8 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
       [extreme(1,false),extreme(1,true)],fmt(metric.bbox.heightMm),echo(metric.bbox.heightMm),'height',heightRight?1:-1);
   }
   /* На печатном листе своя шапка: периметр и толщина там уже есть, а сводка
-     садилась поверх чертежа вторым набором тех же чисел. */
-  if(opts.sheet)return o+'</g>';
+     садилась поверх чертежа вторым набором тех же чисел. В окне формы они — в полосе под чертежом (10.12.2026). */
+  if(opts.sheet||opts.screen)return o+'</g>';
   var summary=[];
   if(opts.liteLabel)summary.push(String(opts.liteLabel));
   /* W/H уже стоят на габаритных линиях; в сводке оставляем только то, чего
@@ -605,7 +605,7 @@ function shapeLiteSheetSvg(result,opts){
      annotation подписи дюймового листа не тянулись мышкой и не открывали меню
      (владелец, 25.11.2026: «мм можно тянуть, а инчи нельзя»). */
   var src=opts.metric||opts.annotation||{};
-  var mo=Object.assign({},src,{keyPrefix:units+':lite'+lite.index+':',layout:src.layout||(result.definition&&result.definition.drawingLayout)||{},vw:F.vw,plan:F,sheet:!!opts.sheet,units:units,points:pts,cleanParallelogram:true});
+  var mo=Object.assign({},src,{keyPrefix:units+':lite'+lite.index+':',layout:src.layout||(result.definition&&result.definition.drawingLayout)||{},vw:F.vw,plan:F,sheet:!!opts.sheet,screen:!!opts.screen,units:units,points:pts,cleanParallelogram:true});
   /* В дюймах — оформление обычного дюймового чертежа (пункт 1 плана v1.16,
      листы 4/7/15 контрольного заказа): белое стекло с чёрным контуром, без
      заливки, знака стекла и подписей прямых углов — их нет и у листа
@@ -615,7 +615,7 @@ function shapeLiteSheetSvg(result,opts){
      размера Size — с кружком «+», число вдоль косой стороны — совсем (auto). */
   (lite.notes||[]).forEach(function(n){var k=n.hide&&mo.keyPrefix+n.hide;if(k&&!mo.layout[k]){mo.layout=Object.assign({},mo.layout);mo.layout[k]=n.slant?{hide:true,auto:true}:{hide:true};}});
   if(mo.inchSheet)mo.layout=shapeLiteAngles(result,mo.layout,mo.keyPrefix);
-  var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(opts.sheet?'':shapeTitleBlock(result,'PRODUCTION DRAWING'+(lite.label?' · '+lite.label:''),F));
+  var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(opts.sheet||opts.screen?'':shapeTitleBlock(result,'PRODUCTION DRAWING'+(lite.label?' · '+lite.label:''),F));
   o+='<path class="shape-sheet-glass" d="'+path+'" fill="#fff" stroke="none"/>';
   o+=shapeMetricLayerSvg(result,F,null,metric,mo)+(mo.inchSheet?'':shapeGlassHatchSvg({path:path,points:disp,box:{left:Math.min.apply(null,xs),right:Math.max.apply(null,xs),top:Math.min.apply(null,ys),bottom:Math.max.apply(null,ys)}}));
   o+=shapeStepOverlaySvg({geometry:{edges:(lite.edgeIds||[]).map(function(id){return {id:id};})}},F,{points:disp},opts.step,mo,units==='mm');
@@ -951,7 +951,7 @@ function shapeProductionSvg(result,opts){
      другой компьютер видят то же, что редактор. */
   if(!ann.layout)ann.layout=(result.definition&&result.definition.drawingLayout)||{};ann.vw=F.vw;ann.plan=F;
   var L=shapeAnnotationLayer(result,F,null,ann);
-  var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(sheet?'':shapeTitleBlock(result,'PRODUCTION DRAWING',F));
+  var o='<rect width="'+F.vw+'" height="'+F.vh+'" fill="#fff"/>'+shapeAnnotationDefs()+(sheet||opts.screen?'':shapeTitleBlock(result,'PRODUCTION DRAWING',F));
   /* Белое поле и цветные рёбра — производственная договорённость чертежа:
      цвет опознаёт ребро, поэтому подписи несут только обработку. */
   o+=L.contour?('<path class="shape-sheet-glass" d="'+L.path+'" fill="#fff" stroke="none"/>'+L.contour)
@@ -963,7 +963,7 @@ function shapeProductionSvg(result,opts){
   if(!F.metric)o+=L.annotations;
   var metricClean=SHAPE_METRIC_CLEAN_TYPES.indexOf(result.definition.type)>=0;
   /* Опции мм-слоя: та же раскладка формы, что у дюймов, но свои ключи. */
-  var metricOpts=F.metric?Object.assign({keyPrefix:'mm:'},opts.metric,{sheet:sheet,cleanParallelogram:metricClean,vw:F.vw,plan:F}):null;
+  var metricOpts=F.metric?Object.assign({keyPrefix:'mm:'},opts.metric,{sheet:sheet,screen:!!opts.screen,cleanParallelogram:metricClean,vw:F.vw,plan:F}):null;
   if(metricOpts&&!metricOpts.layout)metricOpts.layout=ann.layout;
   if(F.metric)o+=shapeMetricLayerSvg(result,F,L,F.metric,metricOpts)+shapeGlassHatchSvg(L);
   o+=shapeStepOverlaySvg(result,F,L,opts.step,metricOpts||ann,!!F.metric);

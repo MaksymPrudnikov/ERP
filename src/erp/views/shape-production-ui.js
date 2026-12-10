@@ -595,7 +595,9 @@ function shapeProdDxfProductionSvg(){
   var svg=shapeProdDxfDrawingSvg(true,false);if(!svg)return `<div class='module-invalid'>DXF preview unavailable</div>`;
   /* Без своей карточки: окно подгоняет чертёж так же, как у обычной формы
      (shapeFitPreview). */
-  return (sManufacturingPlace?`<div class='shape-prod-place-note'><b>Placement mode:</b> click ${sManufacturingPlace.type==='hole'?'inside the finished contour':'near the required physical SEG'}.</div>`:'')+svg;
+  /* Подсказка постановки — в панели слева («Add: Hinge · Click near …»); здесь она вставала перед чертежом и сдвигала его
+     (владелец, 10.12.2026: «экран как-то прыгнул»). */
+  return svg;
 }
 function shapeProdDxfCuttingSvg(){
   var plan=ShapeModule.dxfCuttingPlan(sDraft);if(!plan.valid)return `<div class='shape-prod-cut-block'><b>CUTTING BLOCKED</b><span>${esc(plan.error||'Invalid cutting input.')}</span></div>`;

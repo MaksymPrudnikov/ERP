@@ -1681,7 +1681,9 @@ function shapeDxfPreviewSvg(source,includeMarks,still){
 function shapeDrawnProductionSvg(result,interactive,extra){
   /* extra — режим печатного листа: он несёт свою шапку и свою подпись, поэтому
      чертёж рисуется без заголовка и в чёрно-белом варианте. */
-  var metricOpts=Object.assign({busy:shapeSheetBusy((extra&&extra.lite&&extra.lite.points)||result.points)},shapeMetricProductionOptions(result,interactive),extra||{});
+  /* screen — чертёж в окне формы: шапка (вид, SO · Line) и Perimeter / Thickness уже есть в интерфейсе вокруг, на листе их нет
+     (владелец, 10.12.2026: «зачем дубль»). Скачанный Production SVG и печать — как были. */
+  var metricOpts=Object.assign({busy:shapeSheetBusy((extra&&extra.lite&&extra.lite.points)||result.points),screen:!!interactive},shapeMetricProductionOptions(result,interactive),extra||{});
   /* Ступенчатый юнит: меньший лайт пунктиром на чертеже юнита (sales/
      step-unit). На вкладке одного лайта и на листе стекла (noStep — лист
      стекла размером с форму) — без пунктира. */
