@@ -19,7 +19,7 @@ let readDepth=0,readMemos=null,readForce=false,readGen=0;
    вкладки, с сервера — сбрасывает (storageInvalidate); новый день тоже:
    «сегодня» и просрочка считаются от даты. От экрана, фильтров и открытого
    заказа эти значения не зависят. Внутри записи — только свежие. */
-const READ_KEEP=new Set(['readDbOrders','salesMeasureSigKeep','salesMeasurePartKeep','shopLoad','shopLoadSpeed','costLog','costGone','costPlan','costUsed','costOrder','costConsFresh','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
+const READ_KEEP=new Set(['salesMeasureSigKeep','salesMeasurePartKeep','shopLoad','shopLoadSpeed','costLog','costGone','costPlan','costUsed','costOrder','costConsFresh','carrierContents','carrierUnitOf','stationAsmsLines','glassQueueEnsure','sheetUsageRows','finHistoryBy','cutPlanByBatch','finPaidByOrder','finTermsByOrder','glassBatchByNo','glassBatchByOrder','glassByCode','glassPieceByOrder','glassProductByCode',
  'recutByOrder','salesById','salesLineStatus','salesMeasureDraft','shapeById','shippingByOrder','shippingCtx','shippingReady','shippingOrders','stationBatchIndex','stationPieceIndex','stationScansByPiece','unitIdByKey','salesListInfos']);
 function readKeepKey(key){return READ_KEEP.has(key)||key.startsWith('line:')||key.startsWith('mdById:')||key.startsWith('optQueue:')||key.startsWith('carrierOn:');}
 let readKeep=new Map(),readKeepDay=0;
@@ -60,9 +60,13 @@ function readKeepCheck(hit){
 }
 /* Заказ из базы, не открытый черновик: его меняет только запись, а она сбрасывает
    память (storageInvalidate). Черновик (soDraft) правится на месте без записи. */
+let readDbSet=null,readDbKeep=null,readDbList=null,readDbLen=-1;
 function readDbOrder(order){
  if(!order||!readOn()||typeof soDraft!=='undefined'&&order===soDraft)return false;
- return readMemo('readDbOrders',[DB.salesOrder],()=>new Set(DB.salesOrder||[])).has(order);
+ /* Набор заказов базы — до записи (readKeep сменился — запись или новый день); вопрос задают на каждую строку. */
+ const list=DB.salesOrder||[];
+ if(readDbKeep!==readKeep||readDbList!==list||readDbLen!==list.length){readDbSet=new Set(list);readDbKeep=readKeep;readDbList=list;readDbLen=list.length;}
+ return readDbSet.has(order);
 }
 /* Чистое чтение посреди действия (документ PS, проверка выбора): свои
    указатели на время fn. Внутри fn база не меняется — указатели не соврут;
