@@ -71,7 +71,9 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
   filter for last year shows the year's margin; Excel from ⚙ exports these columns.
 - A big list with the Cost / Margin columns (a year without the archive) counts cost ahead in pieces: until then the
   cell shows “…” and the total “Cost · N%”, the browser does not freeze; what is counted is kept until the first write.
-- **Partial** — something has no purchase price: the order cost is **unknown**. Cost shows the known part with an amber
+- **Partial** — something has no purchase price: the order cost is **unknown**: the pill reads **Cost … ?** (no margin), the
+  window shows **Margin — · Partial**, order lines show Margin “—”.
+- In Sales, Cost shows the known part with an amber
   Partial mark (hover — what is missing), Margin $ and Margin % — “—” with Partial; the order goes into no totals,
   sorting, Excel, archive or margin report: otherwise Cost 0 would give a 100% margin. **est.** is an estimate and goes into the totals.
 
@@ -293,6 +295,14 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 
 ## Shape from DXF: drawing and stamp
 
+- **The cutting table cuts only the outer hull** — for every shape (2D sketch, DXF, Custom Shape, Smart shape; owner,
+  10 Dec 2026: “no inner cuts on the cutting table — it can ruin the glass”). Only cut lines go to the table, no recess
+  outlines and no dotted lines; inner corners and recesses are made after edgework (CNC, waterjet), the Cutting Shape says
+  “fabricated after edgework”. DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
+  the shape as it is.
+- The drawing in the shape window has no “PRODUCTION DRAWING” header and no Perimeter / Thickness — they are already in the
+  window title and in the strip under the drawing; the print is as before. The 50 / 60 overall size and Muntin numbers
+  cannot be dragged off the sheet.
 - The **Production Drawing** of a DXF shape is the same drawing as for a regular shape: the length of every edge of
   the file, overall size and the apex offset from the left edge (a triangle's "39 7/16"). Edge processing is
   labelled inside the contour; a click on an edge selects it in Edge processing. **Print / PDF** prints this drawing.
@@ -374,20 +384,31 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   field with the cursor is highlighted on the picture. A change is **for this order only**: the field turns yellow and
   shows the library number on hover; **↺** brings it back; **⧉ Save as new** saves the cutout as a new model; **Open ↗**
   opens the maker's page; **Print template** prints a template sheet when one is needed (nothing prints by itself): the
-  top has type · model, order, line, edge and the distance to the centre, a small QR on the right (the maker's page), the
-  rest of the sheet is the cutout with every dimension.
+  top has type · model, order, line, edge and the distance to the centre, the rest of the sheet is the cutout with every
+  dimension (no QR: long CRL links did not fit). A Corner notch with a Relief hole also shows Hole past lines. A number
+  typed in the Template keeps the focus: click the next field right away.
+- **A corner cutout** (Corner notch, PH20): right in the corner — no distance-to-centre dimension on the drawing, the
+  template top says “Top · left corner”; Distance moves it along the edge from the corner (then the dimension is shown).
+  In a corner that is not square (a rake) the cutout stays square to its own edge, and the drawing and the template top show
+  the real length along the side edge, e.g. **side 3 1/16**.
+- A cutout always goes **into the glass**: on the inner edge of a concave shape (an L glass, a recess), on the side of an
+  inner cutout (a clamp, holes, your own cutout from the window) and on an arc — along the tangent at the mark. On a 2D
+  sketch or DXF shape a model from the library is placed the same way as on a regular shape.
 - A new model (+ New, ⧉ Copy): name, Maker (your own list), Link, cutout type and numbers. A name this kind already
   has cannot be saved — the field turns red and Add is off.
 - **Your own cutout** — type **Own drawing (2D)** → **✎ Draw in 2D**: the same 2D sketch as for a shape. Draw the cutout
   outline: the left side of the drawing lies on the glass edge, the bottom is where “along the edge” starts; Save brings
-  you back to the model window with the picture. A hole — Hole Ø, Hole along (from the bottom of the outline), Hole in
-  (from the edge); an empty Hole Ø means no hole. The drawing is kept with the model: ✎ Draw in 2D opens it again. Phones
+  you back to the model window with the picture. The outline must lie on the edge with at least one side (“a negative of
+  the glass”). A hole — Hole Ø, Hole along (from the bottom of the outline), Hole in
+  (from the edge); an empty Hole Ø means no hole; the fields can be filled one by one. The drawing is kept with the model: ✎ Draw in 2D opens it again. Phones
   have no such button.
 - **Finished DXF**, when the glass has a hardware cutout, asks: **No cutouts** — as before, like the Cutting Shape
   (chosen at once); **With cutouts** — the glass outline already has the hinge, clamp and patch cutouts, their holes inside
   the glass are circles on the HOLES layer, the origin is the same (the files overlay), the name is
-  `…_finished_cutouts.dxf`. A mark on an inner cutout side is not cut into the outline. The Cutting Shape and the machine
-  file do not change.
+  `…_finished_cutouts.dxf`. An inner cutout together with the cutouts of marks on its sides is one loop on the CUTOUTS
+  layer. A hole that touches a notch, the window or the edge becomes part of the outline, not a circle. If the outline
+  cannot be built there is no file and ERP says why (“The cutouts could not be joined…”). The Cutting Shape and the
+  machine file do not change.
 
 ## Hinges and clamps on a cutout edge
 

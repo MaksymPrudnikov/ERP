@@ -10,7 +10,8 @@
         2D sketch (view/shape-sketch), печать листа (printSheet), QR (erp/production/qr)
    OUT: shapeHwLibOpen, shapeHwLibHTML (панель под кнопками), shapeHwTemplateHTML (блок карточки), shapeHwModalHTML
         (окно модели и окно DXF), shapeHwModalOpen (и для Master Data), shapeHwApplyModel (снимок выреза в метку),
-        shapeHwItemCutSvg (контур на чертеже), shapeHwTemplateSheetHTML (лист шаблона), shapeHwDxfCuts /
+        shapeHwItemCutSvg (контур на чертеже), shapeHwItemFrame (оси выреза метки — одни для чертежа и DXF),
+        shapeHwCornerSide (длина углового по боковой кромке), shapeHwTemplateSheetHTML (лист шаблона), shapeHwDxfCuts /
         shapeHwDxfOpen / shapeHwGlassCuts (DXF с вырезами)
    Решения владельца 09.12.2026: минимум текста, подсказок нет — подсветка на картинке; кнопки шапки одной высоты; в
    плитке упрощённо; числа — как на листе CRL; копия модели с новым именем, старое имя нельзя; Maker — свой список.
