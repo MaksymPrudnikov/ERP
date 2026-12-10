@@ -358,9 +358,8 @@ function shapeDxfCuttingPlan(def){
     groups.push(Object.assign({},e,{allowance:ar.value}));
   }
   var tangent=shapeDxfTangentAllowanceIssue(groups);if(tangent)return {valid:false,error:tangent.reason,errors:[tangent.reason]};
-  /* DXF — уже проверенный пользователем finished contour. Сохраняем его
-     вогнутые участки в cutting contour; convex hull здесь меняет исходный
-     файл. Отверстия и отдельные manufacturing items в файл резки не попадают. */
+  /* DXF и 2D sketch: линия реза — внешняя оболочка (shapePrepareCuttingContour, владелец 10.12.2026: внутренние углы на
+     стол не идут); чертёж и Finished DXF — файл как есть. Отверстия и отдельные manufacturing items в файл резки не попадают. */
   var srcIds=shapeDxfPointEdgeIds(def);
   var contour=shapePrepareCuttingContour(points,allowances,srcIds,true);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,errors:[off.error]};
@@ -368,6 +367,7 @@ function shapeDxfCuttingPlan(def){
   var types={};edges.forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);
   if(border.manualRequired)warnings.push('Safety Border has no automatic value for this thickness — set it manually before cutting.');
+  if(contour.reduced)warnings.push('Notches and cutouts are excluded from the cutting contour — they are fabricated after edgework.');
   return {valid:true,points:off.points,finishedPoints:points,edgeIds:(contour.ids||[]).slice(),allowances:(contour.dist||[]).slice(),notchesRemoved:contour.removed,holes:[],cutouts:[],hardware:[],safetyBorder:border,footprint:footprint,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,width:b.maxX-b.minX,height:b.maxY-b.minY,warnings:warnings,toleranceIn:1/256,edges:edges};
 }
 

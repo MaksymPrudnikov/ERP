@@ -1477,6 +1477,9 @@ function shapeManufacturingMarkersSvg(source,T){
       dimSvg=shapeDimChainSvg({id:item.id,axis:'e',vertical:false,a:origin,b:[x,y],pos:dimY,dir:edge==='top'?-1:1,side:edge==='top'?-1:1,text:shapeDrawingDim16(shown),selected:chosen,T:T});
       labelTextSvg=markLabel(item,label,labelSpot(markSpots(x,y,0,edge==='top'?1:-1,label),label,angles),x,y);
     }
+    /* Угловой вырез в самом углу — размера до центра нет: у патча снизу был «0», справа — второй раз высота стекла (владелец
+       10.12.2026). Сдвинут по Distance — размер есть. */
+    if(item.cut&&shapeHwCutAtCorner(item.cut)&&Math.min(+item.distance||0,e.len-(+item.distance||0))<1/32)dimSvg='';
     return `<g class='shape-mi-marker ${esc(item.type)}${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${dimSvg}${mark}${labelTextSvg}</g>`;
   }).join('');
 }

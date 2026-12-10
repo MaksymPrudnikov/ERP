@@ -1229,11 +1229,13 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         orientation:{ccwValid:rr.valid,cwBounds:[rb.minX,rb.minY,rb.maxX,rb.maxY],ccwBounds:[rrb.minX,rrb.minY,rrb.maxX,rrb.maxY],cwArea:Math.abs(fabSignedArea(r.cutting.points)),ccwArea:Math.abs(fabSignedArea(rr.cutting.points))},
         legacyRemoved:legacyResult.cutting&&legacyResult.cutting.notchesRemoved,legacyWarning:(legacyResult.cutting&&legacyResult.cutting.warnings||[]).some(x=>x.indexOf('Notches and cutouts are excluded')>=0)};
     });
-    eq('Custom Shape: вогнутый контур не превращается в выпуклую оболочку перед резкой', customCutting, {
+    /* С 10.12.2026 (владелец: «никаких внутренних в cutting table — может угробить стекло») стол режет внешнюю оболочку и у
+       Custom Shape: выемка 12 × 18 делается после кромки, фигура (finished) — как есть. */
+    eq('Custom Shape: на стол — внешняя оболочка, выемка после кромки (с предупреждением); фигура как есть', customCutting, {
       valid:true,
       finished:[[0,0],[0,40],[18,40],[18,22],[30,22],[30,40],[48,40],[48,0]],
-      plainSame:true,removed:0,pointCount:8,allowances:8,machineSame:true,warning:false,
-      orientation:{ccwValid:true,cwBounds:[-0.0625,-0.0625,48.0625,40.0625],ccwBounds:[-0.0625,-0.0625,48.0625,40.0625],cwArea:1717.265625,ccwArea:1717.265625},
+      plainSame:false,removed:4,pointCount:4,allowances:4,machineSame:true,warning:true,
+      orientation:{ccwValid:true,cwBounds:[-0.0625,-0.0625,48.0625,40.0625],ccwBounds:[-0.0625,-0.0625,48.0625,40.0625],cwArea:1931.015625,ccwArea:1931.015625},
       legacyRemoved:2,legacyWarning:true
     });
     /* Свободный контур сохраняет цвет сторон и размеры скосов. Буквы
