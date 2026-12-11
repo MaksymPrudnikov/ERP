@@ -347,6 +347,17 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   price and machine files do not depend on the picture.
 - Drag a hole's **Ø** label with the mouse — one thin leader goes straight from the hole edge to the label; while the
   label is in its own place, a short tail from the hole stays, as before.
+- **A hole** (11 Dec 2026) is drawn at its true size (a tiny one no smaller than a dot); the dimensions from the edges run
+  to its **center**, marked with “+”; for a pair or a triple the C-C runs center to center.
+- **The drawing look** (11 Dec 2026, ERP's own style): edges use a dark palette (A dark blue, B bronze, C aubergine, D
+  dark green, then E–L), neighbour edges stay distinct for colour-vision deficiencies too; edges are thicker. Fabrication
+  dimensions are graphite, the arrowhead the same size as before, no red. The same for every shape: rectangle, Smart,
+  Raked, triangle, Custom, 2D and DXF. In the dark theme the drawing stays a light sheet, like paper. Print is as before
+  (colours from Drawing).
+- **On the drawing: Name | Sizes** — in the template of a hinge, clamp or patch (11 Dec 2026). Name (the default) shows
+  the model name on the drawing; **Sizes** shows the cutout sizes: width along the edge, depth, the **R** of its arcs (for
+  an own 2D cutout — read from the outline itself), **Ø** for a hole; for a patch — width, depth and Ø, for a clamp slot —
+  the end Ø. The sizes drag and hide (Hide) like the others. An own cutout's template picture shows its arc R too.
 - **Muntin sizes** (clear sizes, gap, the ladder) move like the other drawing dimensions (owner, 9 Dec 2026): **by the
   line** — the whole size moves across itself, leaders go back to its old place; **by the number** — along its line or
   straight away from it, one axis at a time, with a leader; never diagonally. The line and the number stay on the sheet.

@@ -3,7 +3,8 @@
    карточку»; №6 «если могу двигать линии, почему не могу двигать для фабрикатион»; №7 «нажимаешь +, и следующий клик попадёт
    на −», «проскок, гэп откидывает»; подпись окна не под его размером. Вторая пачка 11.12.2026: поле — число при наборе, Enter /
    Tab / клик мимо закрывают, Esc возвращает; текст в поле ровный; линия Fabrication ловится полосой 12 px; радиус на углу не
-   двигает петли; свой вырез из 2D — размеры с его чертежа. */
+   двигает петли; свой вырез из 2D — размеры с его чертежа. Третья пачка: отверстие в масштабе и размеры до центра, своя
+   палитра и графит размеров без красного, Name | Sizes у метки. */
 module.exports=async function({page,eq}){
  console.log('fabrication drawing');const t=await page(undefined,{width:1600,height:950}),p=t.p;
  const press=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(250);};
@@ -100,4 +101,31 @@ module.exports=async function({page,eq}){
    const c=sDraft.manufacturingItems.find(i=>i.id==='mi-g').cut,kept=normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).manufacturingItems.find(i=>i.id==='mi-g').cut;
    return {f0,f1:fields(),deep:shapeHwOwnSpan(c).deep,reset:!!document.querySelector('[data-hw-template="mi-g"] .shape-hw-acts button[title="Back to library"]'),kept:!!kept.sketch};});
  })(),{f0:['Width ↔=8 1/2','Height ↕=6','Corner 2 · R=1/2','Corner 3 · R=1/2'],f1:['Width ↔=9*','Height ↕=6','Corner 2 · R=1*','Corner 3 · R=1/2'],deep:9,reset:true,kept:true});
+ eq('Пачка 3 №1: Ø 5 — в настоящем размере, размеры до центра (конец линии — в центре), в центре «+»',await (async()=>{
+  await open();
+  return p.evaluate(()=>{const it=sDraft.manufacturingItems.find(i=>i.id==='mi-h');it.diameter='5';it.x=24;it.y=18;render();
+   const T=shapeDrawnPreviewTransform(shapeDraftResult()),c=shapeAt(T,[24,18]),mk=[...document.querySelectorAll('#shapeLivePreview .shape-mi-marker.hole')][0],ci=mk.querySelector('circle.shape-feature');
+   const ends=['h','v'].map(ax=>{const l=document.querySelector('#shapeLivePreview [data-layout-key="mi-h:'+ax+'|line"] line[marker-start]');return [+l.getAttribute('x1'),+l.getAttribute('y1'),+l.getAttribute('x2'),+l.getAttribute('y2')];});
+   const near=(a,b)=>Math.abs(a-b)<.6;
+   return {r:Math.abs(+ci.getAttribute('r')-2.5*T.sc)<.6,fill:getComputedStyle(ci).fill,cross:!!mk.querySelector('.shape-hole-center'),toCenter:near(ends[0][2],c[0])||near(ends[0][0],c[0]),vToCenter:near(ends[1][3],c[1])||near(ends[1][1],c[1])};});
+ })(),{r:true,fill:'none',cross:true,toCenter:true,vToCenter:true});
+ eq('Пачка 3 №3–№4: палитра кромок своя (A–D), размеры Fabrication — графит без красного, наконечник графит в единицах листа; чертёж — светлый лист и в тёмной теме',await (async()=>{
+  await open();
+  return p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),m=svg.querySelector('marker#shapeMiDimArrow');
+   const dimLine=svg.querySelector('[data-layout-key="mi-h:h|line"] line[marker-start]'),dim=getComputedStyle(dimLine).stroke;
+   document.documentElement.dataset.theme='dark';render();const dark=document.querySelector('#shapeLivePreview').classList.contains('gf-light')&&getComputedStyle(document.querySelector('#shapeLivePreview')).getPropertyValue('--surface').trim();document.documentElement.dataset.theme='';render();
+   return {edges:['A','B','C','D'].map(k=>SHAPE_EDGE_HEX[k]),red:/#d92d20|#b42318/i.test(svg.outerHTML),arrow:[m.querySelector('path').getAttribute('fill'),m.getAttribute('markerUnits'),m.getAttribute('markerWidth')],dim,dark};});
+ })(),{edges:['#153470','#6e4a19','#4e274b','#034a2e'],red:false,arrow:['#2f3a45','userSpaceOnUse','9'],dim:'rgb(47, 58, 69)',dark:'#ffffff'});
+ eq('Пачка 3 №2: On the drawing — Name | Sizes; Sizes у своего выреза ARC: ширина 6, глубина 4 5/8, R 3 (из контура); сохраняется; на картинке шаблона — R 3',await (async()=>{
+  await open();
+  return p.evaluate(()=>{const it=sDraft.manufacturingItems.find(i=>i.id==='mi-g');it.edge='bottom';it.distance=20;
+   const pts=[[0,0],[0,1.625]].concat(shapeHwArcPts([3,1.625],3,Math.PI,0).slice(1,-1),[[6,1.625],[6,0]]);it.model='arc';it.cut=shapeHwOwnNormalize({type:'own',pts});it.libCut=JSON.parse(JSON.stringify(it.cut));
+   sManufacturingSelected='mi-g';render();const btn=t=>[...document.querySelectorAll('[data-hw-template="mi-g"] .shape-hw-show button')].find(b=>b.textContent===t);
+   const before=btn('Name').classList.contains('on');btn('Sizes').click();
+   const txt=k=>{const g=document.querySelector('#shapeLivePreview [data-layout-key="'+k+'"]');return g&&g.textContent.trim();};
+   const notes=[...document.querySelectorAll('#shapeLivePreview .shape-mi-size-note')].map(t=>t.textContent);
+   return {before,on:sDraft.manufacturingItems.find(i=>i.id==='mi-g').onDrawing,w:txt('mi-g:sw'),d:txt('mi-g:sd'),notes,
+    saved:normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).manufacturingItems.find(i=>i.id==='mi-g').onDrawing,
+    tpl:[...document.querySelectorAll('[data-hw-template="mi-g"] .shape-hw-pic text')].map(t=>t.textContent).filter(t=>/^R /.test(t))};});
+ })(),{before:true,on:'sizes',w:'6',d:'4 5/8',notes:['R 3'],saved:'sizes',tpl:['R 3']});
 };
