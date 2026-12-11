@@ -331,7 +331,7 @@ function setShapeSimple(edge,k,v){sDraft.smart[edge][k]=v||null;refreshShapeEdit
 function setShapeElbow(edge,k,v){sDraft.smart[edge].elbow[k]=v||null;refreshShapeEditor();}
 /* Чистка идёт ДО render(): панель ошибок рисуется раньше блока Smart-полей, и
    уборка только в нём оставляла бы красный «missing edge» висеть ещё один кадр. */
-function setShapeCorner(c,v){var S=shapeDraftLine();S.shape.smart.corners[c]=v;ssSyncExtra(S);sDraft.smart=S.shape.smart;shapePruneExtraEdgeOps(sDraft.smart);render();}
+function setShapeCorner(c,v){var S=shapeDraftLine();S.shape.smart.corners[c]=v;ssSyncExtra(S);sDraft.smart=S.shape.smart;shapePruneExtraEdgeOps(sDraft.smart);shapeForgetDeadRadii();render();}
 function setShapeCornerOffset(c,k,v){sDraft.smart.cornerOffsets[c][k]=v||(k.indexOf('Dir')>=0?null:'');refreshShapeEditor();}
 function setShapeExtra(id,v){if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};sDraft.smart.extraEdges[id].len=v;refreshShapeEditor();}
 /* Скос ребра нотча: out — величина ухода, dir — направление. */
@@ -2381,9 +2381,42 @@ function shapePrintDrawing(which){
    ним оставалась в edgeOps и навсегда роняла форму в «Edge processing references
    missing edge». Убрать её из интерфейса было нечем: строки такого ребра больше
    нет. Основные стороны A/B/C/D существуют всегда и не трогаются. */
+/* Кромка ушла вместе с радиусом, вершиной или угловым блоком — уходит и всё, что к ней привязано: обработка, припуск,
+   Safety border, Clean cut, лайты (обработка, отступ, припуск) и подписи её на листе (владелец 11.12.2026: удалил радиус
+   крестиком — фигура «Invalid Shape: Edge processing references missing edge R:BR»). Только по явному действию: пока число
+   радиуса стирают, чтобы ввести новое, кромки временно нет — её обработка не трогается. */
+function shapeForgetEdges(ids){
+  if(!sDraft||!ids||!ids.length)return;
+  var gone={};ids.forEach(function(id){if(id)gone[String(id)]=1;});
+  var drop=function(map){if(map&&typeof map==='object')Object.keys(map).forEach(function(id){if(gone[id])delete map[id];});};
+  drop(sDraft.edgeOps);drop(sDraft.edgeAllowances);drop(sDraft.safetyBorderEdges);
+  if(Array.isArray(sDraft.edgeClean))sDraft.edgeClean=sDraft.edgeClean.filter(function(id){return !gone[id];});
+  Object.keys(sDraft.lites||{}).forEach(function(k){var l=sDraft.lites[k]||{};drop(l.edgeOps);drop(l.inset);drop(l.edgeAllowances);});
+  var m=sDraft.drawingLayout;if(m)Object.keys(m).forEach(function(key){var id=key.replace(/\|line$/,'').replace(/^(edge|op|radius|mm:edge):/,'');if(id!==key.replace(/\|line$/,'')&&gone[id])delete m[key];});
+}
+/* Новый радиус после AR · All around — та же основная обработка на его дуге: у всех остальных кромок она одна (раньше
+   AR ставился только на кромки, которые уже были, и дуга оставалась без обработки — проверка 11.12.2026). Clean cut — так же. */
+function shapeRadiusInheritAR(vertexId){
+  if(!sDraft||!vertexId||typeof shapeGroups!=='function')return;
+  var rid='R:'+vertexId,others=shapeGroups().filter(function(g){return String(g.id).indexOf('R:')!==0;});if(!others.length)return;
+  var prim=function(id){var op=shapeEdgeOps(sDraft,id).find(function(o){return SHAPE_PRIMARY_FINISHES.indexOf(o.type)>=0;});return op?op.type:'';};
+  var t=prim(others[0].id);
+  if(t&&others.every(function(g){return prim(g.id)===t;})&&!prim(rid)){if(!sDraft.edgeOps)sDraft.edgeOps={};sDraft.edgeOps[rid]=shapeTogglePrimaryFinish(sDraft.edgeOps[rid]||[],t,true);}
+  if(typeof shapeEdgesAllClean==='function'&&shapeEdgesAllClean(others.map(function(g){return g.id;}))&&typeof shapeSetEdgeClean==='function')shapeSetEdgeClean([rid],true);
+}
+/* Радиус на вершине, которой больше нет (удалили вершину Custom, сменили угловой блок Smart), уходит со своей кромкой. */
+function shapeForgetDeadRadii(){
+  if(!sDraft||!Array.isArray(sDraft.features))return;
+  var geo=shapeDraftGeometry(),live={};(geo.vertices||[]).forEach(function(v){live[v.id]=1;});if(!(geo.vertices||[]).length)return;
+  var dead=sDraft.features.filter(function(f){return f.type==='radius'&&f.vertexId&&!live[f.vertexId];});if(!dead.length)return;
+  shapeForgetEdges(dead.map(function(f){return 'R:'+f.vertexId;}));
+  sDraft.features=sDraft.features.filter(function(f){return dead.indexOf(f)<0;});
+}
 function shapePruneExtraEdgeOps(model){
   if(!model||!model.extraEdges)return;
   var live={A:1,B:1,C:1,D:1};Object.keys(model.extraEdges).forEach(function(id){live[id]=1;});
+  /* Дуга живого радиуса — тоже кромка: CNC на ней снимался при каждой отрисовке (проверка 11.12.2026). */
+  (sDraft.features||[]).forEach(function(f){if(f&&f.type==='radius'&&f.vertexId)live['R:'+f.vertexId]=1;});
   var drop=function(ops){if(ops)Object.keys(ops).forEach(function(id){if(!live[id])delete ops[id];});};
   drop(sDraft.edgeOps);
   Object.keys(sDraft.lites||{}).forEach(function(key){drop((sDraft.lites[key]||{}).edgeOps);});
@@ -2545,7 +2578,7 @@ function addPolygonVertex(){
   var next=Math.max.apply(null,used.concat([sDraft.polygon.length]))+1;
   sDraft.polygon.push({id:'PV'+next,x:String(inch(last.x)+4),y:String(inch(last.y))});shapeCustomApplyResolved();render();
 }
-function removePolygonVertex(i){if(sDraft.polygon.length<=3)return;shapeAnglesForget(sDraft.polygon[i].id);sDraft.polygon.splice(i,1);shapeCustomApplyResolved();render();}
+function removePolygonVertex(i){if(sDraft.polygon.length<=3)return;var vid=sDraft.polygon[i].id;shapeAnglesForget(vid);sDraft.polygon.splice(i,1);shapeCustomApplyResolved();shapeForgetEdges(['E:'+vid]);shapeForgetDeadRadii();render();}
 function shapeGenericControls(){
   if(sDraft.type==='parallelogram')return shapeParaControls();
   if(sDraft.type==='raked')return shapeRakedControls();
@@ -2921,15 +2954,15 @@ function addShapeFeature(type){
     shapeDimEntry(f.id,'h').ref=centred&&g?(point[0]<=(g.b.minX+g.b.maxX)/2?'left':'right'):'right';
     shapeDimEntry(f.id,'v').ref=centred&&g?(point[1]<=(g.b.minY+g.b.maxY)/2?'bottom':'top'):'bottom';sFeatureExpandedId=f.id;
   }else sFeatureExpandedId=null;
-  sDraft.features.push(f);render();
+  sDraft.features.push(f);if(f.type==='radius')shapeRadiusInheritAR(f.vertexId);render();
 }
 function setShapeFeature(i,k,v){if(sDraft.features[i])sDraft.features[i][k]=v;refreshShapeEditor();}
-function setShapeFeatureAndRender(i,k,v){if(sDraft.features[i])sDraft.features[i][k]=v;render();}
+function setShapeFeatureAndRender(i,k,v){var f=sDraft.features[i];if(f&&f.type==='radius'&&k==='vertexId'&&f.vertexId&&f.vertexId!==v)shapeForgetEdges(['R:'+f.vertexId]);if(f)f[k]=v;if(f&&f.type==='radius'&&k==='vertexId')shapeRadiusInheritAR(v);render();}
 function setShapeStampType(i,v){
   var f=sDraft.features[i];if(!f||f.type!=='stamp'||SHAPE_STAMP_TYPES.indexOf(v)<0)return;
   f.stampType=v;f.text=v==='OWN Stamp'?'':v;render();
 }
-function removeShapeFeature(i){var f=sDraft.features[i];
+function removeShapeFeature(i){var f=sDraft.features[i];if(f&&f.type==='radius'&&f.vertexId)shapeForgetEdges(['R:'+f.vertexId]);
   /* Вырез удалили — его фурнитура остаётся на той же стороне, но уже края стекла:
      видно в карточке, ничего не пропадает молча. */
   if(f&&f.type==='cutout')shapeManufacturingItems().forEach(function(it){if(it.cutoutId===f.id)delete it.cutoutId;});if(f&&sDraft.dims)delete sDraft.dims[f.id];if(f&&sFeatureExpandedId===f.id)sFeatureExpandedId=null;sDraft.features.splice(i,1);render();}

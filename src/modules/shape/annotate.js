@@ -755,7 +755,9 @@ function shapeEdgeDisplayName(id,index){
 function shapeEdgeNames(geo){
   var map=Object.create(null),order=[];
   ((geo&&geo.edges)||[]).forEach(function(e){if(map[e.id]===undefined){map[e.id]=null;order.push(e.id);}});
-  order.forEach(function(id,i){map[id]=shapeEdgeDisplayName(id,i);});
+  /* Дуга радиуса — «R · BR» (угол), а не следующая буква: у прямоугольника с радиусом в Edge processing было две «D»
+     (владелец 11.12.2026). Буквы сторон идут по порядку без дуг. */
+  var n=0;order.forEach(function(id){map[id]=String(id).indexOf('R:')===0?'R · '+String(id).slice(2):shapeEdgeDisplayName(id,n++);});
   return map;
 }
 /* Контур рёбрами, а не одним путём: каждое ребро своим цветом. */
