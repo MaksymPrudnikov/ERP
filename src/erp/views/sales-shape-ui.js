@@ -1028,6 +1028,12 @@ function shapeFabDimEdit(id,axis,nudge){
 function shapeRegisterLabelEdits(){
   if(!sDraft)return;
   (sDraft.features||[]).forEach(function(f,i){if(f&&f.type==='radius'&&f.vertexId)SHAPE_LAYOUT_EDIT['radius:R:'+f.vertexId]={value:String(f.radius||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a radius greater than zero.');refreshShapeEditor();return;}setShapeFeature(i,'radius',v);}};});
+  /* CUTOUT 10 × 10: «ширина x высота» (одно число — квадрат); центр окна остаётся на месте. */
+  (sDraft.features||[]).forEach(function(f,i){if(!f||f.type!=='cutout')return;SHAPE_LAYOUT_EDIT['cut:'+f.id]={value:String(f.width||'')+' x '+String(f.height||''),apply:function(v){
+    var p=String(v||'').split(/\s*[x×X*]\s*/),w=fabParseDimStrict(p[0]),h=fabParseDimStrict(p.length>1?p[1]:p[0]);
+    if(!w.ok||!h.ok||!(w.v>0)||!(h.v>0)){alert('Enter width x height in inches.');refreshShapeEditor();return;}
+    var cx=inch(f.x)+inch(f.width)/2,cy=inch(f.y)+inch(f.height)/2,W=shapeSnapManufacturing16(w.v),H=shapeSnapManufacturing16(h.v);
+    f.width=frac64(W);f.height=frac64(H);f.x=frac64(shapeSnapManufacturing16(cx-W/2));f.y=frac64(shapeSnapManufacturing16(cy-H/2));render();}};});
   shapeManufacturingItems().forEach(function(it){if(it.type==='hole')SHAPE_LAYOUT_EDIT['feat:'+it.id+':dia']={value:String(it.diameter||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a diameter greater than zero.');refreshShapeEditor();return;}shapeSetManufacturingField(it.id,'diameter',v);render();}};});
 }
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
