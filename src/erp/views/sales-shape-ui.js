@@ -171,9 +171,11 @@ function shapeLayoutEditKey(key,ev,el){
   shapeLayoutEditCommit(key,el);
 }
 /* Клик мимо меню: поле теряет фокус — закрыть с новым числом. Нажатие на кнопку самого меню (− + A± …) поле не закрывает. */
+/* Нажали в меню: отметка живёт до отпускания мыши, а не по таймеру — на занятом ПК перерисовка дольше 400 мс, и поле закрывалось
+   от нажатия на кнопку самого меню. Потеря фокуса случается на нажатии — после отметки. */
 function shapeLayoutMenuPress(){
   var a=document.activeElement;sShapeLayoutMenuPress=true;sShapeLayoutKeepFocus=!!(a&&a.getAttribute&&a.getAttribute('data-layout-edit'));
-  setTimeout(function(){sShapeLayoutMenuPress=false;},400);
+  document.addEventListener('pointerup',function(){setTimeout(function(){sShapeLayoutMenuPress=false;},0);},{once:true,capture:true});
 }
 /* После кнопки меню (− + A± ↻) курсор — снова в поле: Enter, Tab и набор числа работают дальше. */
 var sShapeLayoutKeepFocus=false;
@@ -183,8 +185,9 @@ function shapeLayoutKeepFocus(){
   var n=document.querySelector('input[data-layout-edit]');if(n){n.focus();try{var L=n.value.length;n.setSelectionRange(L,L);}catch(e){}}
 }
 function shapeLayoutEditBlur(key,el){
+  var inMenu=sShapeLayoutMenuPress;
   setTimeout(function(){
-    if(sShapeLayoutMenuPress||!sLayoutEdit||sLayoutEdit.key!==key)return;
+    if(inMenu||sShapeLayoutMenuPress||!sLayoutEdit||sLayoutEdit.key!==key)return;
     var a=document.activeElement;if(a&&a.getAttribute&&a.getAttribute('data-layout-edit')===key)return;
     /* Мимо — это начало перетаскивания другой подписи: перерисовка сейчас оборвала бы его; меню закроет конец перетаскивания. */
     if(sLayoutDrag){sShapeLayoutTyped=null;sShapeLayoutStart=null;return;}
