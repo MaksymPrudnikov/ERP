@@ -145,7 +145,7 @@ function shapeHwItemWhereText(item){
   var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,ed.len,shapeMiRun(item,ed)),d=+item.distance||0;
   /* Угловой в самом углу — так и пишем: «Top · left corner» (аудит 10.12.2026: шапка писала 15″, а вырез стоял в углу). */
   if(item.cut&&shapeHwCutAtCorner(item.cut)&&Math.min(d,ed.len-d)<1/32){var atEnd=d>ed.len/2,v=edge==='left'||edge==='right',side=shapeHwCornerSide(item,g,shapeHwWindows());return shapeMiEdgeTitle(item)+' · '+(v?(atEnd?'top':'bottom'):(atEnd?'right':'left'))+' corner'+(side?' · side '+shapeDim16(side.len):'');}
-  return shapeMiEdgeTitle(item)+' · '+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd,!!shapeMiCutout(item));
+  return shapeMiEdgeTitle(item)+' · '+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd,!!shapeMiCutout(item),shapeMiRefIsMid(item.id));
 }
 function shapeHwTemplateSheetHTML(id){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole'||!item.cut)return '';
