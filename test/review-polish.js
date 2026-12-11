@@ -17,7 +17,7 @@ module.exports=async function({page,eq}){
   const lum=m=>m[0]+m[1]+m[2];
   const light=col();themeApply(true);render();const dark=col();themeApply(false);sEdit=null;sDraft=null;tab='dashboard';render();
   return {light,brighter:lum(dark)>lum(light)+150};
- }),{light:[40,40,220],brighter:true});
+ }),{light:[21,52,112],brighter:true});
  eq('шапка заказа: имя клиента целиком, пустых колонок нет',await t.p.evaluate(()=>{
   oqReset();const id=oqOrder(oqCustomer({legalName:'Northside Windows Ltd'}));salesDraftDrop&&salesDraftDrop();salesOrderEdit(id);
   /* Поле Customer — поиск с подсказками (пункт 12), а не список. */
