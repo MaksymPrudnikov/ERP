@@ -1,7 +1,9 @@
 /* Fabrication: чертёж мышью и клавиатурой (находки владельца 11.12.2026, PR B). Мышью, как человек: нажатие 90 мс.
    №2 «новый айтем — наверху и готов к взаимодействию»; №3 «нажав на размер, сразу вводить нужный размер, а не падать в
    карточку»; №6 «если могу двигать линии, почему не могу двигать для фабрикатион»; №7 «нажимаешь +, и следующий клик попадёт
-   на −», «проскок, гэп откидывает»; подпись окна не под его размером. */
+   на −», «проскок, гэп откидывает»; подпись окна не под его размером. Вторая пачка 11.12.2026: поле — число при наборе, Enter /
+   Tab / клик мимо закрывают, Esc возвращает; текст в поле ровный; линия Fabrication ловится полосой 12 px; радиус на углу не
+   двигает петли; свой вырез из 2D — размеры с его чертежа. */
 module.exports=async function({page,eq}){
  console.log('fabrication drawing');const t=await page(undefined,{width:1600,height:950}),p=t.p;
  const press=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(250);};
@@ -56,4 +58,46 @@ module.exports=async function({page,eq}){
   out.jump=Math.round(await p.evaluate(()=>document.querySelector('[data-layout-key="edge:D|line"]').getBoundingClientRect().top)-during);
   return out;
  })(),{label:'below',oneAxis:true,jump:0});
+ eq('Пачка 2 №1, №4: набрали 9 — отверстие уже на 9; «9 1/» — поле красное, не пишется; «9 1/2» — 9 1/2; Tab — закрыл с числом; Esc — вернул; клик мимо — закрыл с числом; после «+» курсор в поле, Enter закрывает; поле 20 px без отступов',await (async()=>{
+  await open();const out={},hx=()=>p.evaluate(()=>sDraft.manufacturingItems.find(i=>i.id==='mi-h').x),inp=()=>p.evaluate(()=>{const i=document.querySelector('input.shape-layout-edit');return i?[i.value,i.classList.contains('bad'),document.activeElement===i]:null;});
+  await press(...(await ctr('[data-layout-key="mi-h:h"]')));
+  out.style=await p.evaluate(()=>{const s=getComputedStyle(document.querySelector('input.shape-layout-edit'));return [s.height,s.paddingTop];});
+  await p.keyboard.type('9');out.n9=[await hx(),await inp()];
+  await p.keyboard.type(' 1/');out.part=[await hx(),await inp()];
+  await p.keyboard.type('2');out.full=[await hx(),await inp()];
+  await p.keyboard.press('Tab');await p.waitForTimeout(150);out.tab=[await hx(),await inp()];
+  await press(...(await ctr('[data-layout-key="mi-h:h"]')));await p.keyboard.type('12');await p.keyboard.press('Escape');await p.waitForTimeout(150);out.esc=[await hx(),await inp()];
+  await press(...(await ctr('[data-layout-key="mi-h:h"]')));await p.keyboard.type('11');await press(1100,900);out.out=[await hx(),await inp()];
+  await press(...(await ctr('[data-layout-key="mi-h:h"]')));await p.keyboard.type('6');await press(...(await btn('+')));out.plus=[await hx(),await inp()];
+  await p.keyboard.press('Enter');await p.waitForTimeout(150);out.enter=[await hx(),await inp()];
+  return out;
+ })(),{style:['20px','0px'],n9:[9,['9',false,true]],part:[9,['9 1/',true,true]],full:[9.5,['9 1/2',false,true]],tab:[9.5,null],esc:[9.5,null],out:[11,null],plus:[6,['6',false,true]],enter:[6,null]});
+ eq('Пачка 2 №6: линия размера петли ловится рядом с ней — в 4/5 полосы 12 (крестик) — и тянется',await (async()=>{
+  await open();
+  const ln=await p.evaluate(()=>{const l=document.querySelector('[data-layout-key="mi-g:e|line"] line[marker-start]');const r=l.getBoundingClientRect(),k=l.getScreenCTM().a;return [r.x+r.width/2,r.y+r.height/2,Math.floor(6*k*.8)];});
+  const off=ln[2],cur=await p.evaluate(([x,y,o])=>{const e=document.elementFromPoint(x-o,y);return e&&getComputedStyle(e).cursor;},ln);
+  await p.mouse.move(ln[0]-off,ln[1]);await p.mouse.down();await p.waitForTimeout(90);for(let i=1;i<=6;i++)await p.mouse.move(ln[0]-off-i*5,ln[1]);await p.mouse.up();await p.waitForTimeout(200);
+  return {cur,moved:await p.evaluate(()=>Object.keys((sDraft.drawingLayout||{})['mi-g:e|line']||{}).join(','))};
+ })(),{cur:'move',moved:'dx'});
+ eq('Пачка 2 №5: радиус R 5 у угла не двигает петли (отсчёт от угла без радиуса), продолжение кромки — пунктир; петля на самом радиусе — «On the corner radius»',await (async()=>{
+  await open();
+  return p.evaluate(()=>{const ys=()=>{const g=shapeManufacturingGeometry();return sDraft.manufacturingItems.filter(i=>i.type!=='hole').map(i=>{const q=shapeManufacturingEdgePoint(i,g);return q.x+','+q.y;}).join(' ');};
+   sDraft.features=sDraft.features.filter(f=>f.type!=='radius');sDraft.manufacturingItems.forEach(i=>{if(i.type!=='hole')i.edge='right';});render();const before=ys();
+   const br=shapeDraftGeometry().vertices.find(v=>Math.abs(v.x-48)<1e-9&&Math.abs(v.y)<1e-9);sDraft.features.push({id:'r5',type:'radius',vertexId:br.id,radius:'5'});sDraft=normalizeShapeDef(sDraft);render();
+   const after=ys(),ext=document.querySelectorAll('#shapeLivePreview line.shape-mi-corner-ext').length;
+   sDraft.manufacturingItems.find(i=>i.id==='mi-g').distance=2;sManufacturingSelected='mi-g';render();
+   const warn=[...document.querySelectorAll('.shape-mi-card.expanded .compact-warning')].map(e=>e.textContent.trim());
+   return {same:before===after,ext,warn};});
+ })(),{same:true,ext:2,warn:['On the corner radius']});
+ eq('Пачка 2 №3: свой вырез из 2D — в карточке размеры с его чертежа (без полей отверстия); R 1/2 → 1 и ширина 8 1/2 → 9 — вырез заново по чертежу, поле жёлтое, ↺; чертёж в метке после сохранения',await (async()=>{
+  await open();
+  return p.evaluate(()=>{const SK=ShapeSketch,s=SK.empty(),P=[[0,0],[8.5,0],[8.5,6],[0,6]].map(q=>SK.addPt(s,q[0],q[1]));for(let i=0;i<4;i++)SK.addSide(s,P[i].id,P[(i+1)%4].id);
+   SK.set(s,{k:'dx',p:P[0].id,q:P[1].id},8.5);SK.set(s,{k:'dy',p:P[1].id,q:P[2].id},6);s.V[P[1].id]={r:.5};s.V[P[2].id]={r:.5};
+   s.D.push({id:'d'+(s.n++),k:'dx',p:P[1].id,q:P[2].id,v:0,hid:1},{id:'d'+(s.n++),k:'dy',p:P[0].id,q:P[1].id,v:0,hid:1},{id:'d'+(s.n++),k:'dy',p:P[2].id,q:P[3].id,v:0,hid:1});
+   const it=sDraft.manufacturingItems.find(i=>i.id==='mi-g');it.cut=shapeHwCutOwnFromSketch(shapeSketchPreview(s).preview.points,s);it.libCut=JSON.parse(JSON.stringify(it.cut));sManufacturingSelected='mi-g';render();
+   const fields=()=>[...document.querySelectorAll('[data-hw-template="mi-g"] .shape-hw-fields label')].map(l=>l.firstChild.textContent.trim()+'='+l.querySelector('input').value+(l.classList.contains('chg')?'*':''));
+   const f0=fields(),dims=shapeHwOwnDims(it.cut);shapeHwOwnSet('mi-g',dims.find(d=>/R$/.test(d.label)).key,'1');shapeHwOwnSet('mi-g',dims.find(d=>/Width/.test(d.label)).key,'9');render();
+   const c=sDraft.manufacturingItems.find(i=>i.id==='mi-g').cut,kept=normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).manufacturingItems.find(i=>i.id==='mi-g').cut;
+   return {f0,f1:fields(),deep:shapeHwOwnSpan(c).deep,reset:!!document.querySelector('[data-hw-template="mi-g"] .shape-hw-acts button[title="Back to library"]'),kept:!!kept.sketch};});
+ })(),{f0:['Width ↔=8 1/2','Height ↕=6','Corner 2 · R=1/2','Corner 3 · R=1/2'],f1:['Width ↔=9*','Height ↕=6','Corner 2 · R=1*','Corner 3 · R=1/2'],deep:9,reset:true,kept:true});
 };

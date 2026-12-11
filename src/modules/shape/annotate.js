@@ -111,8 +111,8 @@ function shapeLayoutMenuSvg(key,cx,cy,vw,o){
   var sx=o.shift?+o.shift[0]||0:0,sy=o.shift?+o.shift[1]||0:0,inW=ed&&ed.apply?82:0,at=SHAPE_LAYOUT_MENU_AT[k];
   if(at){cx=at[0]-sx;cy=at[1]-sy;}else{SHAPE_LAYOUT_MENU_AT={};SHAPE_LAYOUT_MENU_SHEET={};SHAPE_LAYOUT_MENU_AT[k]=[cx+sx,cy+sy];}
   var total=btn.reduce(function(n,b){return n+b[2];},inW),h=20,x=Math.max(total/2+6,Math.min((vw||960)-total/2-6,cx+sx))-sx,x0=x-total/2,run=inW;
-  var field=inW?'<foreignObject x="'+(x0+2)+'" y="'+(cy-h/2)+'" width="'+(inW-6)+'" height="'+h+'"><input xmlns="http://www.w3.org/1999/xhtml" class="shape-layout-edit" data-layout-edit="'+shapeXml(k)+'" value="'+shapeXml(ed.value)+'" '+onAct('keydown',shapeLayoutEditKey,k,EVENT,EL)+'/></foreignObject>':'';
-  return '<g class="shape-dim-menu shape-layout-menu" data-menu-key="'+shapeXml(k)+'" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(total+8)+'" height="'+(h+8)+'" rx="7"/>'+field+btn.map(function(b){
+  var field=inW?'<foreignObject x="'+(x0+2)+'" y="'+(cy-h/2)+'" width="'+(inW-6)+'" height="'+h+'"><input xmlns="http://www.w3.org/1999/xhtml" class="shape-layout-edit" data-layout-edit="'+shapeXml(k)+'" value="'+shapeXml(ed.value)+'" autocomplete="off" spellcheck="false" '+onAct('keydown',shapeLayoutEditKey,k,EVENT,EL)+' '+onAct('input',shapeLayoutEditInput,k,EL)+' '+onAct('blur',shapeLayoutEditBlur,k,EL)+'/></foreignObject>':'';
+  return '<g class="shape-dim-menu shape-layout-menu" data-menu-key="'+shapeXml(k)+'" '+onAct('click',actStop,EVENT)+' '+onAct('pointerdown',shapeLayoutMenuPress)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(total+8)+'" height="'+(h+8)+'" rx="7"/>'+field+btn.map(function(b){
     var bx=x0+run;run+=b[2];
     return '<g class="shape-dim-btn'+(b[3]?' on':'')+'" '+onActStop.apply(null,['click'].concat(b[1]))+'><rect x="'+bx+'" y="'+(cy-h/2)+'" width="'+b[2]+'" height="'+h+'" rx="4"/><text x="'+(bx+b[2]/2)+'" y="'+(cy+4)+'" text-anchor="middle">'+b[0]+'</text></g>';
   }).join('')+'</g>';

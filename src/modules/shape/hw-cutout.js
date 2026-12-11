@@ -10,7 +10,8 @@
         shapeHwCutShapes (фигуры «убрать стекло», у дуг — их окружности arcs), shapeHwArcPts (дуга точками, прогиб
         хорды до 1/2048″), shapeHwCutSvgOnGlass (контур на
         чертеже по своей точке кромки), shapeHwCutPictureSvg (картинка с размерами),
-        shapeHwCutOwnFromSketch (свой вырез из контура 2D sketch), shapeHwCutShapesAt
+        shapeHwCutOwnFromSketch (свой вырез из контура 2D sketch), shapeHwOwnDims / shapeHwOwnSetDim (размеры с его
+        2D-чертежа и их правка тем же решателем), shapeHwCutShapesAt
         (фигуры в координатах формы), shapeHwIn (точка в многоугольнике), shapeHwGlassMinus (контур стекла без вырезов — для
         DXF; {ok, loops})
    Решения владельца: числа — как на листе CRL (глубина, длина, Ø отверстий, от кромки
@@ -64,6 +65,46 @@ function shapeHwOwnNormalize(raw,keepSketch){
 function shapeHwCutOwnFromSketch(points,sketch,old){
   var pts=(points||[]).map(function(p){return [p[1],p[0]];}),o=old||{};
   return shapeHwOwnNormalize({type:'own',pts:pts,hole:o.hole,holeAlong:o.holeAlong,holeIn:o.holeIn,sketch:sketch},true);
+}
+/* Размеры своего выреза — те, что поставили на его 2D-чертеже (владелец 11.12.2026: «если самих переменных на чертеже нет,
+   то их и не должно быть в настройке»): длины, ширины / высоты, R и фаски углов, углы, R дуг. Справочные и служебные (скрытые)
+   не в счёт. Ответ: [{key, label, v, deg}] по порядку сторон чертежа; без чертежа — []. */
+var SHAPE_HW_OWN_DIM_KINDS=['len','run','dist','dx','dy','pl','pm','ov','out','ang','inc','rad','rise'];
+function shapeHwOwnDims(c){
+  var s=c&&c.type==='own'&&c.sketch;if(!s||typeof ShapeSketch==='undefined')return [];
+  var L=[];try{L=ShapeSketch.loop(s)||[];}catch(e){L=[];}
+  var side=function(id){var i=L.findIndex(function(o){return o.e&&o.e.id===id;});return i>=0?'Side '+(i+1):'Side';};
+  var corner=function(pid){var i=L.findIndex(function(o){return o.from===pid;});return i>=0?'Corner '+(i+1):'Corner';};
+  var out=[],seen={};
+  (s.D||[]).forEach(function(d){
+    if(!d||d.hid||SHAPE_HW_OWN_DIM_KINDS.indexOf(d.k)<0||!isFinite(+d.v))return;
+    /* Ноль — не размер: прямая сторона (out 0 — level / plumb в 2D), концы на одной линии. */
+    if(d.k!=='ang'&&d.k!=='inc'&&Math.abs(+d.v)<1/64)return;
+    if(d.g){if(seen[d.g])return;seen[d.g]=1;}
+    var deg=d.k==='ang'||d.k==='inc',v=deg?(d.k==='ang'?Math.min(+d.v,360-d.v):+d.v):Math.abs(+d.v);
+    var label=d.k==='len'?side(d.e)+' · length':d.k==='run'?side(d.e)+(d.ax==='v'?' · height':' · width'):d.k==='dx'?'Width ↔':d.k==='dy'?'Height ↕':
+      d.k==='dist'?'Distance':d.k==='ang'?side(d.e)+' / '+side(d.f).toLowerCase()+' · angle':d.k==='inc'?side(d.e)+' · slope':d.k==='rad'?side(d.e)+' · radius':
+      d.k==='rise'?side(d.e)+' · rise':d.k==='ov'?side(d.f)+' · to its top':d.k==='out'?side(d.e)+' · out':side(d.e)+' · offset';
+    out.push({key:'d:'+d.id,label:label,v:v,deg:deg});
+  });
+  Object.keys(s.V||{}).forEach(function(pid){var f=s.V[pid]||{};
+    if(+f.r>0)out.push({key:'r:'+pid,label:corner(pid)+' · R',v:+f.r});
+    if(+f.c1>0)out.push({key:'c1:'+pid,label:corner(pid)+' · chamfer',v:+f.c1});
+    if(+f.c2>0&&Math.abs(f.c2-f.c1)>1e-9)out.push({key:'c2:'+pid,label:corner(pid)+' · chamfer 2',v:+f.c2});
+  });
+  return out;
+}
+/* Поменять размер своего выреза — тем же решателем, что 2D sketch: контур строится заново по чертежу. Отверстие остаётся.
+   Ответ: новый вырез или {error}. */
+function shapeHwOwnSetDim(c,key,v){
+  if(!c||c.type!=='own'||!c.sketch||typeof ShapeSketch==='undefined'||!(isFinite(v)&&v>0))return {error:'Enter a size greater than zero.'};
+  var SK=ShapeSketch,s=SK.clone(c.sketch),k=String(key),m=/^(d|r|c1|c2):(.+)$/.exec(k);if(!m)return {error:'Unknown size.'};
+  if(m[1]==='d'){var d=(s.D||[]).find(function(x){return x.id===m[2];});if(!d)return {error:'Unknown size.'};
+    var to=(d.k==='dx'||d.k==='dy'||d.k==='out'||d.k==='pl'||d.k==='ov')&&+d.v<0?-v:d.k==='ang'&&+d.v>180?360-v:v;
+    var res=SK.set(s,d,to);if(!res||!res.ok)return {error:'The drawing cannot take this size.'};}
+  else{var f=s.V&&s.V[m[2]];if(!f)return {error:'Unknown size.'};f[m[1]]=v;if(m[1]==='c1'&&!(f.c2>0&&Math.abs(f.c2-c.sketch.V[m[2]].c1)>1e-9))f.c2=v;}
+  var made=typeof shapeSketchPreview==='function'?shapeSketchPreview(s):null;if(!made||!made.ok)return {error:'The drawing cannot take this size.'};
+  var n=shapeHwCutOwnFromSketch(made.preview.points,s,c);return n||{error:'The outline is not usable.'};
 }
 /* Длина вдоль кромки, глубина и отрезок кромки, который вырез открывает (точки на v = 0). */
 function shapeHwOwnSpan(c){

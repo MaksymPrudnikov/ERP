@@ -375,7 +375,20 @@ svg:hover>.shape-angle-spot,svg:hover .shape-metric-layer>.shape-angle-spot{opac
 .shape-drawn-production-interactive.placing [data-layout-key]{pointer-events:none}
 .shape-dim-ghost text{fill:var(--text-2);font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace}
 .shape-dim-menu>rect{fill:var(--inverse)!important;stroke:none!important;opacity:1}
+/* Поле числа в меню размера — своё, под высоту меню 20 px (владелец 11.12.2026: «текст внутри поля падает вниз»): общий стиль
+   поля (отступы 8 px, высота 39 px) в меню не влезал. Красное — набранное число не записалось. */
+.shape-layout-menu input.shape-layout-edit{display:block;width:100%;height:100%;min-height:0;margin:0;padding:0 5px;border:1px solid var(--line-strong);border-radius:4px;font:600 12px/18px ui-monospace,SFMono-Regular,Menlo,monospace;box-sizing:border-box;box-shadow:none;background:var(--surface);color:var(--text)}
+.shape-layout-menu input.shape-layout-edit:focus{outline:none;border-color:var(--accent)}
+.shape-layout-menu input.shape-layout-edit.bad{border-color:var(--danger);background:var(--danger-soft)}
+/* Размер Fabrication ловится, как габарит (11.12.2026: «у ширины крестик и ловится легко, у фабрикатион пальчик — поймать пиксель
+   сложно»): цвет и толщина линий размера (.shape-mi-prod-dims line, метки фурнитуры) закрашивали невидимую полосу ловли —
+   оставалась сама линия 2 px. Полоса — 12 px, курсор — крестик. У раскладки (mb:) цепочки стоят тесно рядом с габаритом —
+   там широкая полоса перехватывала бы соседнюю линию; она остаётся как была. */
+svg .shape-mi-prod-dims:not([data-mb-dim^="mb:"]):not([data-mb-dim^="mm:mb:"]) line.shape-layout-hit,svg .shape-mi-prod-dims:not([data-mb-dim^="mb:"]):not([data-mb-dim^="mm:mb:"]) line.shape-dim-hit{stroke:transparent!important;stroke-width:12px!important}
+.shape-layout-item .shape-dim-hit,.shape-mi-prod-dims .shape-layout-item{cursor:move}
 .shape-dim-btn{cursor:pointer}
+/* Продолжение кромки до угла без радиуса — от него меряется фурнитура (shapeMiCornerExtSvg). */
+svg .shape-mi-marker line.shape-mi-corner-ext{stroke:var(--text-3)!important;stroke-width:1!important;stroke-dasharray:5 3;fill:none;pointer-events:none}
 .shape-dim-btn rect{fill:transparent!important;stroke:none!important}
 .shape-dim-btn:hover rect,.shape-dim-btn.on rect{fill:rgba(255,255,255,.18)!important}
 .shape-dim-btn text{fill:var(--on-solid)!important;font:700 12px system-ui,-apple-system,'Segoe UI',sans-serif!important;paint-order:normal!important;stroke:none!important}

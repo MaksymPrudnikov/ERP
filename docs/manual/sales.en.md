@@ -364,10 +364,13 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   **Hidden** strip above the drawing does not move it. A number follows one axis for the whole drag, without jumps; at the
   sheet edge a line or a number stops at once — release it and it stays right there.
 - **Fabrication sizes** (hole, hinge, clamp, patch, window, Stamp, Sandblast) work like the other drawing sizes: **by the
-  line** — the whole size moves across itself, **by the number** — along its line or straight away from it. **Click the
-  number** — a box with that number opens right on the drawing, the cursor already in it: type **8**, **Enter** — the item
-  moves to 8 (Esc closes; the card does not open). The same menu has **− +** (line closer / further) and **A− A+ ↻ Hide
-  Reset**. The same goes for a radius **R**, a hole **Ø** and **CUTOUT 10 × 10** — “width x height”, the window center
+  line** — the whole size moves across itself (it catches next to the line, the cursor is a cross), **by the number** —
+  along its line or straight away from it. **Click the
+  number** — a box with that number opens right on the drawing, the cursor already in it: type **8** — the item moves to
+  8 at once; **Enter**, **Tab** or a click outside the menu closes it and 8 stays; **Esc** puts back the number the box
+  opened with and closes (the card does not open). While the number is unfinished (“8 1/”) the box is red and the item
+  stays. The same menu has **− +** (line closer / further) and **A− A+ ↻ Hide Reset**; after them the cursor is back in
+  the box. The same goes for a radius **R**, a hole **Ø** and **CUTOUT 10 × 10** — “width x height”, the window center
   stays. The window label never sits under its own size: when the size from the window center goes up, the label is
   under the window.
 - **A new Fabrication item** comes first in the list (newest on top), its card open, the cursor in its main number
@@ -391,13 +394,21 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Straight works too:** click the dimension number on the drawing — next to − + Hide the menu has **edge** (along the
   edge), **↔** (horizontal) and **↕** (vertical). The card's **Measure** list does the same. Each clamp and hinge keeps
   its own choice, in print as well. **Distance to center** is typed the chosen way; the choice does not move hardware.
-- Where to measure from is **Reference** on the card: one end of the edge, the other, or **Center** — the middle of the
-  edge (the cutout side); with Center the number has a sign: minus is toward the start of the edge.
+- Where to measure from is **Reference** on the card: one end of the edge, the other, or **Center** — exactly in the
+  middle of the edge (the cutout side), the size measured from its start (from the bottom on the left and right edges).
+  The same for an own 2D model.
+- **A corner with a radius** (Radius corner): hinges and clamps are measured from the glass corner without the radius —
+  from the very bottom (top, side); the radius does not move them. On the drawing the neighbour edge is carried to that
+  corner and on to the size with a thin dashed line. A hinge placed on the radius itself (closer to the corner than the
+  radius ends) — the card says **On the corner radius**.
 - **The reference stays as typed** (11 Dec 2026): for a window (Internal cutout), a hole, a Stamp and a Sandblast the
   reference side is the one the number was typed from (“20 from the bottom” stays 20 from the bottom, not “16 from the
-  top”), and it is kept when the glass size changes. Besides Left / Right and Bottom / Top there is **Center** — the
-  middle of the glass bounding box: 0 is exactly centered, minus is to the left or down; for a hole pair or triple it is
-  the middle of the group. The drawing shows the ℄ mark (dash-dot) and the dimension from it; at 0 only the ℄.
+  top”), and it is kept when the glass size changes. Besides Left / Right and Bottom / Top there is **Center** — the item
+  exactly in the middle of the glass (for a hole pair or triple, the middle of the group; for hardware, the middle of the
+  edge or the cutout side). The size is the usual one: from the left edge, and by height from the bottom. When the glass,
+  the window or the edge changes, the item is centered again. Type another number and the reference becomes Left /
+  Bottom with that number. A Center from versions 5.388–5.389 (a number from the middle) on opening the shape: if it sat
+  exactly in the middle it stays Center, otherwise it becomes Left / Bottom in the same place.
 - **Holes in the Finished DXF** — in the **With cutouts** file: inside the glass as a circle on the HOLES layer, across
   an edge, a window or a cutout as part of the outline. The No / With cutouts choice also appears when the glass has
   holes only. A hole outside the glass or inside a window is not written; ERP shows a warning.
@@ -439,7 +450,13 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   outline: the left side of the drawing lies on the glass edge, the bottom is where “along the edge” starts; Save brings
   you back to the model window with the picture. The outline must lie on the edge with at least one side (“a negative of
   the glass”). A hole — Hole Ø, Hole along (from the bottom of the outline), Hole in
-  (from the edge); an empty Hole Ø means no hole; the fields can be filled one by one. The drawing is kept with the model: ✎ Draw in 2D opens it again. Phones
+  (from the edge); an empty Hole Ø means no hole; the fields can be filled one by one. On a placed mark's card (11 Dec
+  2026) there are **only the sizes from its 2D drawing**: the lengths, widths / heights, corner R and chamfers and the
+  angles set in 2D (“Width ↔”, “Side 2 · length”, “Corner 2 · R”). An edit rebuilds the cutout the same way 2D does:
+  width 8 1/2 → 9 — the far side moves out, the roundings stay. A yellow field is changed for this mark only (hover — the
+  model's number); ↺ puts it back, ⧉ Save as new makes a new model. Hole fields appear only when the model has a hole. A
+  side nothing holds in place (drawn by eye) may shift after an edit, as in 2D itself: the picture shows it at once, ↺
+  undoes it. The drawing is kept with the model: ✎ Draw in 2D opens it again. Phones
   have no such button.
 - **Finished DXF**, when the glass has a hardware cutout, asks: **No cutouts** — as before, like the Cutting Shape
   (chosen at once); **With cutouts** — the glass outline already has the hinge, clamp and patch cutouts, their holes inside

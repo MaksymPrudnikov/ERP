@@ -17,19 +17,26 @@ module.exports=async function({page,eq}){
   const sp=shapeStampPosition(s,shapeManufacturingGeometry());
   return {v20,h36,h40,stamp:sp.hRef+' '+sp.hDistance};
  }),{v20:'left 10 / bottom 20',h36:'left 36 / bottom 20',h40:'left 36 / bottom 20',stamp:'right 34'});
- eq('№5: Center — окно от середины габарита (0 и −3), при смене ширины 40 → 50 остаётся от середины; пара отверстий — середина пары, «center» сохраняется; клема — от середины кромки; минус без Center — нельзя; на чертеже ℄',await p.evaluate(()=>{
+ /* Center переделан 11.12.2026 (вторая пачка): «опция центр должна располагать по центру стекла, и размеры идут от края» —
+    посередине, живая привязка, размер обычный — от левой кромки / от низа; ввели число — Left / Bottom. */
+ eq('№5: Center — окно посередине (40 → 20, ширина 50 → 25), размер от левой кромки; ввели 12 — Left 12; пара — середина пары посередине, размер до первого центра; клема — середина кромки (36 → 18, 40 → 20), ввели 5 — от низа; знака ℄ нет; старый Center не посередине — Left на том же месте',await p.evaluate(()=>{
   const said=[];const al=window.alert;window.alert=m=>said.push(m);
   frOpen('rectangle',d=>{d.w='40';d.h='36';});addShapeFeature('cutout');
   const f=sDraft.features.find(x=>x.type==='cutout'),i=sDraft.features.indexOf(f),cx=()=>+f.x+inch(f.width)/2;
   shapeSetCutoutCenter(i,'h','-3');const minusLeft=said.length;
-  shapeSetDimRef(f.id,'h','center');shapeSetCutoutCenter(i,'h','0');const c0=cx();shapeSetCutoutCenter(i,'h','-3');const cm3=cx();shapeGeometryEdit(()=>{sDraft.w='50';});const w50=cx();
+  shapeSetDimRef(f.id,'h','center');const c20=cx(),shown=shapeCutoutCenterPosition(f,shapeManufacturingGeometry());
+  shapeGeometryEdit(()=>{sDraft.w='50';});render();const w50=cx();
+  shapeSetCutoutCenter(i,'h','12');const typed=[cx(),shapeDimRef(sDraft,f.id,'h','')];
   sDraft.manufacturingItems=[frHole({id:'mi-pair',x:3,y:3,count:2,spacing:6,axis:'horizontal'}),shapeNormalizeManufacturingItem({id:'mi-cl',type:'clamp',edge:'left',distance:10})];render();
-  shapeSetManufacturingHoleReference('mi-pair','h','center');shapeSetManufacturingHoleDistance('mi-pair','h','0');const pair=sDraft.manufacturingItems[0].x+3;
+  shapeSetManufacturingHoleReference('mi-pair','h','center');const pair=[sDraft.manufacturingItems[0].x,shapeManufacturingHolePosition(sDraft.manufacturingItems[0]).hDistance];
   const saved=normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).manufacturingItems[0].hRef;
-  shapeSetDimRef('mi-cl','e','mid');shapeSetManufacturingDistance('mi-cl','-5');const cl=sDraft.manufacturingItems[1].distance;shapeGeometryEdit(()=>{sDraft.h='40';});const cl40=sDraft.manufacturingItems[1].distance;
-  render();const marks=document.querySelectorAll('.shape-ref-center').length;window.alert=al;
-  return {minusLeft,c0,cm3,w50,pair,saved,cl,cl40,marks:marks>=3};
- }),{minusLeft:1,c0:20,cm3:17,w50:22,pair:25,saved:'center',cl:13,cl40:15,marks:true});
+  shapeSetDimRef('mi-cl','e','mid');const cl=sDraft.manufacturingItems[1].distance;shapeGeometryEdit(()=>{sDraft.h='40';});render();const cl40=sDraft.manufacturingItems[1].distance;
+  shapeSetManufacturingDistance('mi-cl','5');const cl5=[sDraft.manufacturingItems[1].distance,shapeMiRef('mi-cl')];
+  render();const marks=document.querySelectorAll('.shape-ref-center').length;
+  sDraft.manufacturingItems[0].hRef='center';sDraft.manufacturingItems[0].x=7;sShapeCenterMigrate=true;render();const old=[sDraft.manufacturingItems[0].hRef,sDraft.manufacturingItems[0].x];
+  window.alert=al;
+  return {minusLeft,c20,shown:shown.hRef+' '+shown.hDistance,w50,typed,pair,saved,cl,cl40,cl5,marks,old};
+ }),{minusLeft:1,c20:20,shown:'center 20',w50:25,typed:[12,'left'],pair:[22,22],saved:'center',cl:18,cl40:20,cl5:[5,'start'],marks:0,old:['left',7]});
  eq('№4: стекло только с отверстиями — окно No / With cutouts есть; Hole 3 × 3 и пара — CIRCLE, отверстие поперёк кромки — дуга контура; за стеклом — предупреждение, в файл не идёт',await p.evaluate(()=>{
   frOpen('rectangle',d=>{d.w='48';d.h='36';});sDraft.manufacturingItems=[frHole({x:3,y:3}),frHole({x:.1,y:20,diameter:'1'}),frHole({x:20,y:30,count:2,spacing:6,axis:'horizontal'}),frHole({x:60,y:3})];render();
   const r=shapeDraftResult(),hw=shapeHwGlassCuts(r.cutting.finishedPoints,[]),txt=ShapeModule.finishedDxf(r,hw);
