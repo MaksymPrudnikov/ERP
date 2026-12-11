@@ -66,7 +66,7 @@ function shapeAnnUiShift(opts,key){var rec=shapeLayoutRec(opts,key),n=rec.off!=n
 function shapeAnnUiMenu(opts,key,cx,cy,F){
   if(!opts||!opts.interactive||opts.selectedKey!==key)return '';
   var x=Math.max(34,Math.min((F&&F.vw||960)-34,cx)),w=24,h=20,x0=x-w;
-  return '<g class="shape-dim-menu shape-inch-primary-menu" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(w*2+8)+'" height="'+(h+8)+'" rx="7"/><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),-1)+'><rect x="'+x0+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">−</text></g><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),1)+'><rect x="'+(x0+w)+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">+</text></g></g>';
+  return '<g class="shape-dim-menu shape-inch-primary-menu" data-menu-key="ui:'+shapeXml(key)+'" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(w*2+8)+'" height="'+(h+8)+'" rx="7"/><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),-1)+'><rect x="'+x0+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">−</text></g><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),1)+'><rect x="'+(x0+w)+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">+</text></g></g>';
 }
 function shapeAnnUiWrap(opts,key,body,cx,cy,F){
   if(!opts||!opts.interactive)return body;

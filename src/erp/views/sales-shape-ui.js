@@ -1179,7 +1179,7 @@ function shapeDimMenuSvg(id,axis,cx,cy,by){
   /* Клик по самой панели дальше не идёт: она лежит ВНУТРИ группы метки, а у той
      свой обработчик — он сбрасывал выбор, и панель закрывалась от попадания по
      собственному фону. */
-  return `<g class='shape-dim-menu' ${onAct('click',actStop,EVENT)}><rect x='${x0-4}' y='${cy-h/2-4}' width='${total+8}' height='${h+8}' rx='7'/>${btns.map(function(b,i){
+  return `<g class='shape-dim-menu' data-menu-key='dim:${esc(String(id??''))}:${esc(String(axis??''))}' ${onAct('click',actStop,EVENT)}><rect x='${x0-4}' y='${cy-h/2-4}' width='${total+8}' height='${h+8}' rx='7'/>${btns.map(function(b,i){
     var bx=x0+run;run+=w[i];
     var call=b.by!=null?onActStop('click',shapeSetDimBy,String(id??''),b.by):b.v==null?onActStop('click',b.a,String(id??''),String(axis??'')):onActStop('click',b.a,String(id??''),String(axis??''),b.v);
     return `<g class='shape-dim-btn${b.by!=null&&b.by===by?' on':''}' ${call}><rect x='${bx}' y='${cy-h/2}' width='${w[i]}' height='${h}' rx='4'/><text x='${bx+w[i]/2}' y='${cy+4}' text-anchor='middle'>${b.t}</text></g>`;
@@ -2154,7 +2154,8 @@ function shapeDerivedHTML(r){
    преобразованием родителей — место на экране то же, обработчики на атрибутах остаются. */
 function shapeMenusOnTop(){
   if(typeof document==='undefined')return;
-  document.querySelectorAll('#shapeLivePreview svg .shape-dim-menu').forEach(function(m){
+  var menus=document.querySelectorAll('#shapeLivePreview svg .shape-dim-menu');if(!menus.length)SHAPE_LAYOUT_MENU_SHEET={};
+  menus.forEach(function(m){
     var svg=m.ownerSVGElement,par=m.parentNode;if(!svg||!par||par.hasAttribute&&par.hasAttribute('data-menu-top'))return;
     var a=par.getCTM&&par.getCTM(),s=svg.getCTM&&svg.getCTM();if(!a||!s)return;
     /* Меню всегда прямое (у цепочки на скосе — тоже) и для той же подписи стоит на листе там, где открылось: − / + / ↔ / ↕

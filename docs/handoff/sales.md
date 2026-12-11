@@ -66,9 +66,10 @@
   по центру внутри стекла; углы — по выбору (`drawingLayout['angle:<id>'].show`), касание дуги — 90.00. 6 и 9 — прямо
   (`shapeUpright`), ↻ — `turn`. Прямоугольник — W и H с четырёх сторон. Muntin — 90°, Prairie — `fromEdge`, размеры —
   `shapeMbDimItem` (`shapeAnnLineItem`); сторона — `shapeInchEdgeDimItem` (09.12).
-- **Отсчёт Fabrication** (11.12): сторона — как ввели (`shapePinRef`); Center — середина габарита (`shapeRefDist` /
-  `shapeRefCoord`, ℄ на листе), у фурнитуры `mid`; отверстия — в «With cutouts» (`shapeHwGlassCuts`); кромка радиуса уходит
-  с ним (`shapeForgetEdges`), дуга в Edge processing — «R · угол».
+- **Fabrication** (11.12): сторона — как ввели (`shapePinRef`); Center — середина габарита (`shapeRefDist`, ℄), у фурнитуры
+  `mid`; отверстия — в «With cutouts»; кромка радиуса уходит с ним (`shapeForgetEdges`). Размеры — подписи раскладки `id:ось`
+  (`shapeMbDimItem`; off/hide/turn из `dims` переезжают при правке); клик по числу — поле на чертеже (`SHAPE_LAYOUT_EDIT`:
+  и R, Ø, CUTOUT W x H); меню стоит на месте (`SHAPE_LAYOUT_MENU_AT`); новый айтем — первым, открыт; прокрутка панели держится.
 - **2D sketch** (`shape/sketch-*`, `views/shape-sketch*`, 03–04.12) — фигура своим чертежом: контур хранится как DXF
   (`source.preview`), чертёж — `source.sketch`, линия кромки — `source.keys`; при правке обработка и фурнитура остаются на
   своих линиях. Новый чертёж пустой; первая точка линии — сразу окно Length, Angle, Out, мышь даёт только направление.
