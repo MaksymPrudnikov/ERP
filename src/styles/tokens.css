@@ -64,6 +64,8 @@
  --cut-off:#f9fafb;--cut-off-line:#cbd5e1;--cut-stk:#d1fadf;--cut-stk-line:#12b76a;
  --cut-cut:#8a94a6;
  --cut-bad:#d92d20;--cut-bad-fill:#fee4e2;
+ /* Размеры Fabrication на чертеже формы — графит, без красного (владелец 11.12.2026: «красные наконечники страшат»). */
+ --draw-dim:#2f3a45;--draw-num:#14181c;
 }
 /* Островок внутри тёмной темы возвращает светлые значения себе и детям. */
 :root[data-theme="dark"] :is(.gf-light,.print-sheet,.doc-sheet,.doc-drawing,.doc-thumb-paper,.stk-paper,.st-drawthumb-paper){color-scheme:light;color:var(--text)}

@@ -754,7 +754,12 @@ function shapeAnnCallouts(r,S,DP,opts,F){
 /* ---------- цвет физического ребра ----------
    Та же палитра, что в матрице Edge: опознание ребра идёт по цвету, поэтому
    на чертеже не нужны подписи «A · 48″» — размеры несут цепочки. */
-var SHAPE_EDGE_HEX={A:'#2828dc',B:'#28b428',C:'#fe8d28',D:'#a00082',E:'#007d7d',F:'#7d0000',G:'#6b4cbc',H:'#916019',I:'#0074ad',J:'#a43e72',K:'#5c7a1f',L:'#a04040'};
+/* Цвета кромок — своя палитра ERP (владелец 11.12.2026: «свой стиль, а не как у Smart glass»; «глубже, серьёзные цвета, не
+   разукрашка» — выбрана палитра 1: тёмно-синий, бронза, баклажан, тёмно-зелёный…). Соседние кромки различимы и при протанопии /
+   дейтеранопии (расчёт ΔE по Machado 2009 в OKLab, test/drawing-palette.js); прежняя палитра это не проходила (зелёная и
+   оранжевая сливались). Размеры Fabrication — графит SHAPE_DIM_INK. */
+var SHAPE_EDGE_HEX={A:'#153470',B:'#6e4a19',C:'#4e274b',D:'#034a2e',E:'#156d8b',F:'#434e07',G:'#62345f',H:'#2c6992',I:'#6e351a',J:'#2e663c',K:'#4f3b71',L:'#6b3909'};
+var SHAPE_DIM_INK='#2f3a45';
 function shapeEdgeColor(id){return SHAPE_EDGE_HEX[id]||'#555';}
 /* Свободный контур и правильный многоугольник нумеруют рёбра машинными id:
    E:PV3, E:V7. Оператору нужна буква стороны, как у остальных фигур, и она
@@ -782,7 +787,7 @@ function shapeAnnContour(r,DP,active,mono){
      детали больше не нужны. Они сохраняются в редакторе обработок. */
   edges.forEach(function(e){
     var a=DP(e.p1),b=DP(e.p2),sel=active&&active===e.id;
-    var col=mono?'#101828':e.id.indexOf('R:')===0?'#101828':shapeEdgeColor(names[e.id]||e.id),w=mono?(sel?4.6:1.9):(sel?4.6:1.3);
+    var col=mono?'#101828':e.id.indexOf('R:')===0?'#101828':shapeEdgeColor(names[e.id]||e.id),w=mono?(sel?4.6:1.9):(sel?4.6:2.4);
     out+='<line class="shape-edge" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+w+'"'+(sel?' stroke-linecap="square"':'')+'/>';
   });
   return out;

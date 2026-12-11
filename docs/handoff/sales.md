@@ -66,10 +66,10 @@
   по центру внутри стекла; углы — по выбору (`drawingLayout['angle:<id>'].show`), касание дуги — 90.00. 6 и 9 — прямо
   (`shapeUpright`), ↻ — `turn`. Прямоугольник — W и H с четырёх сторон. Muntin — 90°, Prairie — `fromEdge`, размеры —
   `shapeMbDimItem` (`shapeAnnLineItem`); сторона — `shapeInchEdgeDimItem` (09.12).
-- **Fabrication** (11.12): сторона — как ввели (`shapePinRef`); Center (у фурнитуры `mid`) — посередине, держит
-  `shapeCenterSync`, размер от Left / Bottom, ввели число — Left / Bottom; фурнитура — от углов без радиусов (`g.V`);
-  отверстия — в «With cutouts»; кромка радиуса уходит с ним. Размеры — подписи `id:ось`; клик по числу — поле на чертеже
-  (`SHAPE_LAYOUT_EDIT`): число при наборе, Enter / Tab / мимо — закрыть, Esc — вернуть. Свой вырез 2D — поля его чертежа.
+- **Fabrication** (11.12): сторона — как ввели (`shapePinRef`); Center (`mid`) — посередине (`shapeCenterSync`), размер от
+  Left / Bottom; фурнитура — от углов без радиусов (`g.V`). Размеры — подписи `id:ось`, клик по числу — поле
+  (`SHAPE_LAYOUT_EDIT`, пишет при наборе, Esc — вернуть). Отверстие в масштабе, размеры до центра; Name | Sizes
+  (`onDrawing`, `shapeHwCutSizes`); свой вырез 2D — поля чертежа. Палитра `SHAPE_EDGE_HEX`, размеры `--draw-dim`.
 - **2D sketch** (`shape/sketch-*`, `views/shape-sketch*`, 03–04.12) — фигура своим чертежом: контур хранится как DXF
   (`source.preview`), чертёж — `source.sketch`, линия кромки — `source.keys`; при правке обработка и фурнитура остаются на
   своих линиях. Новый чертёж пустой; первая точка линии — сразу окно Length, Angle, Out, мышь даёт только направление.

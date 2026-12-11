@@ -8,7 +8,8 @@
    поставленные держат свою копию. Рез (Cutting Shape) вырез не меняет; Finished DXF спрашивает — без вырезов или с ними.
    IN : справочник фурнитуры (erp/masterdata/hardware), метки фигуры (sDraft.manufacturingItems), shape/hw-cutout,
         2D sketch (view/shape-sketch), печать листа (printSheet), QR (erp/production/qr)
-   OUT: shapeHwLibOpen, shapeHwLibHTML (панель под кнопками), shapeHwTemplateHTML (блок карточки), shapeHwModalHTML
+   OUT: shapeHwLibOpen, shapeHwLibHTML (панель под кнопками), shapeHwTemplateHTML (блок карточки; «On the drawing: Name |
+        Sizes» — shapeHwShowSet), shapeHwModalHTML
         (окно модели и окно DXF), shapeHwModalOpen (и для Master Data), shapeHwApplyModel (снимок выреза в метку),
         shapeHwItemCutSvg (контур на чертеже), shapeHwItemFrame (оси выреза метки — одни для чертежа и DXF),
         shapeHwCornerSide (длина углового по боковой кромке), shapeHwTemplateSheetHTML (лист шаблона), shapeHwDxfCuts /
@@ -113,6 +114,9 @@ function shapeHwOwnSet(id,key,v){
   var n=shapeHwOwnSetDim(item.cut,key,p.v);if(!n||n.error){alert(n&&n.error||'The drawing cannot take this size.');return shapeHwRenderKeep();}
   item.cut=n;sHwFocus={id:String(id),key:String(key)};shapeHwRenderKeep();
 }
+/* На чертеже у метки — имя модели или размеры выреза (владелец 11.12.2026: «кнопку в шаблоне — показать размеры, а не название
+   шаблона, как опцию; базово — как есть»). */
+function shapeHwShowSet(id,v){var item=shapeManufacturingItemById(id);if(!item)return;if(v==='sizes')item.onDrawing='sizes';else delete item.onDrawing;render();}
 /* Метка своей модели, поставленная до 11.12.2026, хранила только контур: чертёж берём у модели, если контур тот же. */
 function shapeHwOwnAdoptSketch(item){
   var c=item&&item.cut;if(!c||c.type!=='own'||c.sketch)return;
@@ -154,7 +158,9 @@ function shapeHwTemplateHTML(item){
     return `<label class='${diff?'chg':''}${hl===f[0]?' on':''}'${diff?` title='${esc('Library '+frac64(lib[f[0]]))}'`:''}>${f[1]}<input data-hw-field='${f[0]}' value='${esc(frac64(cut[f[0]]))}' ${onAct('change',shapeHwCutSet,id,f[0],EL_VALUE)} ${onAct('focus',shapeHwFocus,id,f[0])}></label>`;
   }).join('');
   if(lib&&lib.corners&&lib.corners!==cut.corners)changed=true;
+  var sizes=item.onDrawing==='sizes';
   return `<div class='shape-hw-tpl' data-hw-template='${esc(id)}'>
+    <div class='shape-hw-show'><span>On the drawing</span><span class='shape-hw-seg'><button type='button' class='sm${sizes?'':' on'}' ${onAct('click',shapeHwShowSet,id,'')}>Name</button><button type='button' class='sm${sizes?' on':''}' ${onAct('click',shapeHwShowSet,id,'sizes')}>Sizes</button></span></div>
     <div class='shape-hw-pic' id='shapeHwPic_${esc(id)}'>${shapeHwCutPictureSvg(cut,{w:400,h:330,hl:hl})}</div>
     ${shapeHwCornersHTML(cut,function(v){return onAct('click',shapeHwCutCorners,id,v);})}
     <div class='shape-hw-fields'>${fields}</div>
