@@ -190,8 +190,10 @@ function shapeLayoutPointerDown(ev,el){
   if(ev.target&&ev.target.closest&&ev.target.closest('.shape-dim-menu'))return;
   ev.stopPropagation();
   var svg=el.ownerSVGElement,m=svg&&svg.getScreenCTM&&svg.getScreenCTM();if(!m)return;
+  /* Подпись в повёрнутой цепочке (косая кромка): мышь считается в осях цепочки. */
+  var pm=el.parentNode&&el.parentNode.getScreenCTM&&el.parentNode.getScreenCTM(),turned=!!pm&&Math.abs(pm.b*m.a-pm.a*m.b)>1e-6*Math.abs(m.a*m.a||1);if(turned)m=pm;
   var inv=m.inverse(),at=function(e){var p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(inv);},start=at(ev),num=function(k){var v=+el.getAttribute('data-layout-'+k);return isFinite(v)?v:0;};
-  sLayoutDrag={key:el.getAttribute('data-layout-key'),el:el,at:at,start:start,dx0:num('dx'),dy0:num('dy'),dx:num('dx'),dy:num('dy'),s:num('s')||1,turn:num('turn'),ax:num('ax'),ay:num('ay'),axis:el.getAttribute('data-layout-axis')||'free',nx:num('nx'),ny:num('ny'),moved:false};
+  sLayoutDrag={turned:turned,key:el.getAttribute('data-layout-key'),el:el,at:at,start:start,dx0:num('dx'),dy0:num('dy'),dx:num('dx'),dy:num('dy'),s:num('s')||1,turn:num('turn'),ax:num('ax'),ay:num('ay'),axis:el.getAttribute('data-layout-axis')||'free',nx:num('nx'),ny:num('ny'),moved:false};
   try{el.setPointerCapture(ev.pointerId);}catch(e){}
   el.addEventListener('pointermove',shapeLayoutPointerMove);el.addEventListener('pointerup',shapeLayoutPointerUp);el.addEventListener('pointercancel',shapeLayoutPointerUp);
   ev.preventDefault();
@@ -202,7 +204,7 @@ function shapeLayoutPointerMove(ev){
   var q=shapeLayoutSnap(d,d.dx0+rx,d.dy0+ry,ev.shiftKey);d.dx=q[0];d.dy=q[1];
   /* Лист держит подпись и линию у края сразу, а не после отпускания: иначе отпустил — и линия отскакивала. */
   var vb=d.el.ownerSVGElement&&d.el.ownerSVGElement.viewBox&&d.el.ownerSVGElement.viewBox.baseVal;
-  if(vb&&vb.width>60&&vb.height>60){var mg=d.axis==='x'||d.axis==='y'?30:28;d.dx=Math.max(vb.x+mg-d.ax,Math.min(vb.x+vb.width-mg-d.ax,d.dx));d.dy=Math.max(vb.y+mg-d.ay,Math.min(vb.y+vb.height-mg-d.ay,d.dy));}
+  if(vb&&vb.width>60&&vb.height>60&&!d.turned){var mg=d.axis==='x'||d.axis==='y'?30:28;d.dx=Math.max(vb.x+mg-d.ax,Math.min(vb.x+vb.width-mg-d.ax,d.dx));d.dy=Math.max(vb.y+mg-d.ay,Math.min(vb.y+vb.height-mg-d.ay,d.dy));}
   d.el.setAttribute('transform',shapeLayoutTransform(d.dx,d.dy,d.s,d.ax,d.ay,d.turn));d.el.classList.add('dragging');
 }
 function shapeLayoutPointerUp(ev){
@@ -1217,11 +1219,13 @@ function shapeMbDimItem(o,key,c){
   var lg=shapeMbLegacy(key,o.axis,o.dir,o.fabDims,o.vertical!=null?!!o.vertical:undefined),m=(sDraft&&sDraft.drawingLayout)||{},lk=key+'|line',t=c.text||{svg:'',x:0,y:0},layout={},vw=o.T&&o.T.vw,vh=o.T&&o.T.vh;
   /* Линия и число не уходят за лист: иначе их не достать мышью, а Reset — в их меню. */
   /* m — запас от края: у линии 12 px, у числа 28 — чтобы на листе было всё число, а не его половина (аудит 10.12.2026). */
-  var lim=function(r,x,y,m){if(!r||!(vw>24&&vh>24))return r;m=m||12;var dx=+r.dx||0,dy=+r.dy||0,ex=Math.max(m-x,Math.min(vw-m-x,dx)),ey=Math.max(m-y,Math.min(vh-m-y,dy));return ex===dx&&ey===dy?r:Object.assign({},r,{dx:ex,dy:ey});};
+  var lim=function(r,x,y,m){if(!r||!(vw>24&&vh>24)||o.turn)return r;m=m||12;var dx=+r.dx||0,dy=+r.dy||0,ex=Math.max(m-x,Math.min(vw-m-x,dx)),ey=Math.max(m-y,Math.min(vh-m-y,dy));return ex===dx&&ey===dy?r:Object.assign({},r,{dx:ex,dy:ey});};
   var line=lim(m[lk]||lg.line,c.dir==='h'?(c.a+c.b)/2:c.pos,c.dir==='h'?c.pos:(c.a+c.b)/2),lx=line&&+line.dx||0,ly=line&&+line.dy||0;
   layout[lk]=line;layout[key]=lim(m[key]||lg.num,t.x+lx,t.y+ly,28);
   var opts={layout:layout,interactive:!!shapeDimUi,layoutSelected:shapeDimUi&&sLayoutEdit?sLayoutEdit.key:null,vw:o.T&&o.T.vw};
-  var wrap=function(svg,cls){return svg?`<g class='${cls||'shape-mi-prod-dims'+(o.cls?' '+o.cls:'')}' data-mb-dim='${esc(key)}'>${svg}</g>`:'';};
+  /* Цепочка вдоль косой кромки (o.turn): линия и число — в повёрнутых осях, тянутся вдоль и поперёк самой кромки; меню
+     встаёт прямо (shapeMenusOnTop). */
+  var wrap=function(svg,cls){if(svg&&o.turn)svg=`<g transform='translate(${o.turn.x} ${o.turn.y}) rotate(${o.turn.ang})'>${svg}</g>`;return svg?`<g class='${cls||'shape-mi-prod-dims'+(o.cls?' '+o.cls:'')}' data-mb-dim='${esc(key)}'>${svg}</g>`:'';};
   var label=`<g class='shape-mb-num'>${t.svg}</g>`,hid=shapeAnnDimHidden(opts,key);
   /* Скрытый — только кружок «+» в редакторе, на печати ничего; размером он не считается. */
   if(hid){if(o.fabDims&&!o.selected&&!(sLayoutEdit&&sLayoutEdit.key===hid))return '';return wrap(shapeAnnItem(opts,hid,label,t.x,t.y),'shape-mb-hidden');}
@@ -1251,7 +1255,9 @@ function shapeDimChainSvg(o){
      для фабрикатион»). Ключ — id:ось: у отверстия два размера. */
   var fab=!o.free&&String(o.id).indexOf(SHAPE_MUNTIN_DIM)!==0;
   var vertical=o.vertical!=null?!!o.vertical:o.axis!=='h',free=!!o.free||fab,fkey=free?(shapeMbMm(o.T)?'mm:':'')+o.id+(fab?':'+o.axis:''):'',hidden=!free&&shapeDimHidden(sDraft,o.id,o.axis);
-  if(fab){o=Object.assign({},o,{fabDims:o.id});SHAPE_LAYOUT_EDIT[fkey]=shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1});}
+  if(fab){o=Object.assign({},o,{fabDims:o.id});SHAPE_LAYOUT_EDIT[fkey]=shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1});
+    /* Фурнитура на скосе: «вдоль кромки / ↔ / ↕» (владелец 02.12.2026) — те же кнопки в меню числа. */
+    if(o.by!=null)SHAPE_LAYOUT_EDIT[fkey].extra=[['edge',''],['↔','h'],['↕','v']].map(function(b){return [b[0],[shapeSetDimBy,String(o.id),b[1]],b[0]==='edge'?40:26,b[1]===o.by];});}
   var pos=o.pos+(free?0:o.dir*shapeDimChainShift(o));
   var active=shapeDimUi&&shapeDimIsActive(o.id,o.axis);
   var pick=`${onActStop('click',shapeSelectDim,String(o.id??''),String(o.axis??''))}`;
@@ -1295,7 +1301,10 @@ function shapeDimChainSvg(o){
     body=`${hLines}${o.upright?spin(`<text x='${mid+6}' y='${pos-12}' text-anchor='start' transform='rotate(-90 ${mid+6} ${pos-12})${shapeUpright(text,tilt,mid+6+tw/2,pos-12-F18*.35)}'>${text}</text>`,mid+6-F18*.35,pos-12-tw/2):spin(`<text x='${mid}' y='${ty}' text-anchor='middle'${fs}>${text}</text>`,mid,ty-F18*.35)}`;
     /* Панель — за числом, не на нём: над числом над линией, под числом под линией (аудит 08.12.2026: размер отверстия). */
     menuX=mid;menuY=side>0?ty+22:ty-31;
-    if(free)return shapeMbDimItem(o,fkey,{lines:hLines,a:ax,b:bx,pos:pos,dir:'h',text:tc,from:[mid,pos]});
+    if(free){
+      var hwit=o.witness?[o.a,o.b].map(function(p){return `<line class='shape-dim-tick' x1='${p[0]}' y1='${p[1]+o.dir*6}' x2='${p[0]}' y2='${pos}'/>`;}).join(''):'';
+      return shapeMbDimItem(o,fkey,{lines:hwit+hLines,a:ax,b:bx,pos:pos,dir:'h',text:tc,from:[mid,pos]});
+    }
   }else{
     var midY=(o.mid!=null?o.mid:(o.a[1]+o.b[1])/2)+spot.d,tx=pos+(side>0?19:-19),sy=o.b[1]>=o.a[1]?1:-1,ay=o.a[1],by=o.b[1];
     if(Math.abs(by-ay)>trimA+trimB+6){ay+=sy*trimA;by-=sy*trimB;}
@@ -2148,8 +2157,12 @@ function shapeMenusOnTop(){
   document.querySelectorAll('#shapeLivePreview svg .shape-dim-menu').forEach(function(m){
     var svg=m.ownerSVGElement,par=m.parentNode;if(!svg||!par||par.hasAttribute&&par.hasAttribute('data-menu-top'))return;
     var a=par.getCTM&&par.getCTM(),s=svg.getCTM&&svg.getCTM();if(!a||!s)return;
-    var x=s.inverse().multiply(a),g=document.createElementNS('http://www.w3.org/2000/svg','g');
-    g.setAttribute('data-menu-top','');g.setAttribute('transform','matrix('+[x.a,x.b,x.c,x.d,x.e,x.f].join(' ')+')');svg.appendChild(g);g.appendChild(m);
+    /* Меню всегда прямое (у цепочки на скосе — тоже) и для той же подписи стоит на листе там, где открылось: − / + / ↔ / ↕
+       меняют линию, а кнопка остаётся под мышью (владелец 11.12.2026). */
+    var x=s.inverse().multiply(a),g=document.createElementNS('http://www.w3.org/2000/svg','g'),b=m.getBBox?m.getBBox():{x:0,y:0,width:0,height:0},
+        cx=b.x+b.width/2,cy=b.y+b.height/2,px=x.a*cx+x.c*cy+x.e,py=x.b*cx+x.d*cy+x.f,k=m.getAttribute('data-menu-key');
+    if(k!=null){var pin=SHAPE_LAYOUT_MENU_SHEET[k];if(pin){px=pin[0];py=pin[1];}else{SHAPE_LAYOUT_MENU_SHEET={};SHAPE_LAYOUT_MENU_SHEET[k]=[px,py];}}
+    g.setAttribute('data-menu-top','');g.setAttribute('transform','translate('+(px-cx)+' '+(py-cy)+')');svg.appendChild(g);g.appendChild(m);
   });
 }
 function refreshShapeEditor(){

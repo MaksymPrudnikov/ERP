@@ -5881,7 +5881,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const out={cards:[...document.querySelectorAll('.shape-mi-card-toggle b')].map(x=>x.textContent),
         labels:[...document.querySelectorAll('.shape-mi-marker>text')].map(x=>x.textContent)};
       sEdit=null;sDraft=null;render();return out;
-    }), {cards:['Hinge · Geneva 90','Hinge · Geneva 90','Patch · PH20','Clamp'],
+    /* Карточки — новые сверху (владелец 11.12.2026: «новосозданный айтем — наверху»), метки на чертеже — по-прежнему. */
+    }), {cards:['Clamp','Patch · PH20','Hinge · Geneva 90','Hinge · Geneva 90'],
       labels:['GEN90','GEN90','PH20','CLMP']});
 
     /* Зажим на нижней кромке рисовал ВЕРТИКАЛЬНУЮ цепочку с повёрнутым текстом:
@@ -5928,22 +5929,24 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'m1',type:'patch',edge:'left',distance:0})];
       sWorkspaceTab='cutout';render();
       const zero=document.querySelector('.shape-mi-prod-dims text').textContent;
-      shapeToggleDimHide('m1','e');
+      shapeFabDimToggle('m1','e');
       const hidden={chains:document.querySelectorAll('.shape-mi-prod-dims').length,ghost:document.querySelectorAll('.shape-dim-ghost').length};
       sManufacturingSelected='m1';render();
       const selected={ghost:document.querySelectorAll('.shape-dim-ghost').length};
-      shapeSelectDim('m1','e');
-      const menu=[...document.querySelectorAll('.shape-dim-btn text')].map(x=>x.textContent);
-      shapeToggleDimHide('m1','e');
+      /* С 11.12.2026 размер Fabrication — подпись раскладки (как габарит): меню с полем числа, Show на месте Hide. */
+      shapeLayoutSelect('m1:e');
+      const menu=[...document.querySelectorAll('.shape-layout-menu .shape-dim-btn')].map(x=>x.textContent);
+      shapeFabDimToggle('m1','e');
       const back={text:document.querySelector('.shape-mi-prod-dims text').textContent,dims:JSON.parse(JSON.stringify(sDraft.dims||{}))};
-      const lineX=()=>Math.round(+document.querySelector('.shape-mi-prod-dims line').getAttribute('x1'));
-      const at0=lineX();shapeNudgeDim('m1','e',2);const moved=lineX();shapeNudgeDim('m1','e',-2);
-      sEdit=null;sDraft=null;sManufacturingSelected=null;sDimEdit=null;render();
-      return {zero,hidden,selected,menu,back,shift:at0-moved};
+      const line=()=>JSON.stringify((sDraft.drawingLayout||{})['m1:e|line']||null);
+      shapeFabDimStep('m1','e',2);const moved=line();shapeFabDimStep('m1','e',-2);
+      const out={zero,hidden,selected,menu,back,moved,again:line()};
+      sEdit=null;sDraft=null;sManufacturingSelected=null;sDimEdit=null;sLayoutEdit=null;render();
+      return out;
     /* Кнопки подписаны знаками: словами «closer / further» они перестали
-       помещаться, когда цифры размеров выросли до 14 px. */
-    }), {zero:'0',hidden:{chains:0,ghost:0},selected:{ghost:1},menu:['−','+','show'],
-      back:{text:'0',dims:{}},shift:28});
+       помещаться, когда цифры размеров выросли до 14 px. «+» — от стекла: у левой кромки влево. */
+    }), {zero:'0',hidden:{chains:0,ghost:0},selected:{ghost:1},menu:['−','+','A−','A+','↻','Show','Reset'],
+      back:{text:'0',dims:{}},moved:'{"dx":-28}',again:'null'});
 
     eq('внутренний вырез получает размеры до центра, как отверстие', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';
@@ -5969,11 +5972,11 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       sWorkspaceTab='cutout';sDimEdit=null;render();
       const open=()=>document.querySelectorAll('.shape-dim-menu').length;
       const click=sel=>document.querySelector(sel).dispatchEvent(new MouseEvent('click',{bubbles:true}));
-      click('.shape-dim-hit');const onDim=open();
+      shapeLayoutSelect('a:e');const onDim=open();
       /* Панель лежит внутри группы метки, у которой свой обработчик клика —
          без остановки всплытия она закрывалась от попадания по своему же фону. */
       click('.shape-dim-menu rect');const inside=open();
-      const lineX=()=>Math.round(+document.querySelector('.shape-mi-prod-dims line').getAttribute('x1'));
+      const lineX=()=>JSON.stringify((sDraft.drawingLayout||{})['a:e|line']||null);
       const before=lineX();
       [...document.querySelectorAll('.shape-dim-btn')][1].dispatchEvent(new MouseEvent('click',{bubbles:true}));
       const nudged={menu:open(),moved:lineX()!==before};
@@ -5981,11 +5984,11 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const inPrint=(printSvg.match(/shape-dim-menu/g)||[]).length;
       click('.shape-workspace-toolbar');const outside=open();
       /* Скрытый размер: след виден на экране, но на лист не уходит. */
-      shapeToggleDimHide('a','e');sManufacturingSelected='a';render();
+      shapeFabDimToggle('a','e');sManufacturingSelected='a';render();
       const ghost={screen:document.querySelectorAll('.shape-dim-ghost').length,
         print:(shapeDrawnProductionSvg(shapeDraftResult(),false).match(/shape-dim-ghost/g)||[]).length};
-      shapeToggleDimHide('a','e');
-      sEdit=null;sDraft=null;sDimEdit=null;sManufacturingSelected=null;render();
+      shapeFabDimToggle('a','e');
+      sEdit=null;sDraft=null;sDimEdit=null;sLayoutEdit=null;sManufacturingSelected=null;render();
       return {onDim,inside,nudged,inPrint,outside,ghost};
     }), {onDim:1,inside:1,nudged:{menu:1,moved:true},inPrint:0,outside:0,ghost:{screen:1,print:0}});
 
@@ -6014,7 +6017,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     }), {derived:['GEN37','VIE180','VIE135/45','SCU4','ZENZONE'],
       auto:['GEN37','CLMP','MYOWNHINGE'],
       overridden:['GNV37','CLMP','MYOWNHINGE'],
-      cards:['Hinge · Geneva 37','Clamp','Hinge · My own hinge']});
+      cards:['Hinge · My own hinge','Clamp','Hinge · Geneva 37']});
 
     /* Чертёж печатают на бумаге. Подпись, которую нельзя прочитать, для цеха то
        же самое, что её отсутствие, поэтому у неё есть нижняя граница размера, а
@@ -6238,7 +6241,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     await t.c.close();
   }
 
-  await require('./storage-records.js')({page,eq,ok}); await require('./storage-cold.js')({page,eq,ok}); await require('./archive.js')({page,eq,ok}); await require('./audit-497.js')({page,eq,ok}); await require('./read-scope.js')({page,eq,ok}); await require('./sales-save-one.js')({page,eq,ok}); await require('./narrow-write.js')({page,eq,ok}); await require('./save-job.js')({page,eq,ok}); await require('./base-start.js')({page,eq,ok}); await require('./line-metrics.js')({page,eq,ok}); await require('./line-measure.js')({page,eq,ok}); await require('./measure-refresh.js')({page,eq,ok}); await require('./order-totals.js')({page,eq,ok}); await require('./order-cost.js')({page,eq,ok}); await require('./muntin-labels.js')({page,eq,ok}); await require('./hardware-cutouts.js')({page,eq,ok}); await require('./dxf-arcs.js')({page,eq,ok}); await require('./fabrication-refs.js')({page,eq,ok}); await require('./report-margin.js')({page,eq,ok}); await require('./sales-speed.js')({page,eq,ok}); await require('./shop-load.js')({page,eq,ok}); await require('./shape-cut-billing.js')({page,eq,ok}); await require('./documents.js')({page,eq,ok}); await require('./invoice.js')({page,eq,ok}); await require('./review-polish.js')({page,eq,ok}); await require('./customer-search.js')({page,eq,ok}); await require('./order-contact.js')({page,eq,ok}); await require('./order-emails.js')({page,eq,ok}); await require('./order-progress.js')({page,eq,ok}); await require('./mail-bridge.js')({page,eq,ok}); await require('./mail-templates.js')({page,eq,ok}); await require('./gmail-extension.js')({page,eq,ok}); await require('./order-draft.js')({page,eq,ok}); await require('./copy-order.js')({page,eq,ok}); await require('./station-polish.js')({page,eq,ok}); await require('./supply-points.js')({page,eq,ok}); await require('./customers.js')({page,eq,ok}); await require('./finance.js')({page,eq,ok}); await require('./finance-ledger.js')({page,eq,ok}); await require('./finance-allocate.js')({page,eq,ok}); await require('./fin-journal.js')({page,eq,ok}); await require('./sections-api.js')({page,eq,ok});
+  await require('./storage-records.js')({page,eq,ok}); await require('./storage-cold.js')({page,eq,ok}); await require('./archive.js')({page,eq,ok}); await require('./audit-497.js')({page,eq,ok}); await require('./read-scope.js')({page,eq,ok}); await require('./sales-save-one.js')({page,eq,ok}); await require('./narrow-write.js')({page,eq,ok}); await require('./save-job.js')({page,eq,ok}); await require('./base-start.js')({page,eq,ok}); await require('./line-metrics.js')({page,eq,ok}); await require('./line-measure.js')({page,eq,ok}); await require('./measure-refresh.js')({page,eq,ok}); await require('./order-totals.js')({page,eq,ok}); await require('./order-cost.js')({page,eq,ok}); await require('./muntin-labels.js')({page,eq,ok}); await require('./hardware-cutouts.js')({page,eq,ok}); await require('./dxf-arcs.js')({page,eq,ok}); await require('./fabrication-refs.js')({page,eq,ok}); await require('./fabrication-drawing.js')({page,eq,ok}); await require('./report-margin.js')({page,eq,ok}); await require('./sales-speed.js')({page,eq,ok}); await require('./shop-load.js')({page,eq,ok}); await require('./shape-cut-billing.js')({page,eq,ok}); await require('./documents.js')({page,eq,ok}); await require('./invoice.js')({page,eq,ok}); await require('./review-polish.js')({page,eq,ok}); await require('./customer-search.js')({page,eq,ok}); await require('./order-contact.js')({page,eq,ok}); await require('./order-emails.js')({page,eq,ok}); await require('./order-progress.js')({page,eq,ok}); await require('./mail-bridge.js')({page,eq,ok}); await require('./mail-templates.js')({page,eq,ok}); await require('./gmail-extension.js')({page,eq,ok}); await require('./order-draft.js')({page,eq,ok}); await require('./copy-order.js')({page,eq,ok}); await require('./station-polish.js')({page,eq,ok}); await require('./supply-points.js')({page,eq,ok}); await require('./customers.js')({page,eq,ok}); await require('./finance.js')({page,eq,ok}); await require('./finance-ledger.js')({page,eq,ok}); await require('./finance-allocate.js')({page,eq,ok}); await require('./fin-journal.js')({page,eq,ok}); await require('./sections-api.js')({page,eq,ok});
  await require('./finance-visual.js')({page,eq,ok}); await require('./tables-like-sales.js')({page,eq,ok}); await require('./commissions.js')({page,eq,ok}); await require('./purchasing.js')({page,eq,ok}); await require('./purchase-orders.js')({page,eq,ok}); await require('./purchasing-receiving.js')({page,eq,ok}); await require('./purchasing-invoices.js')({page,eq,ok}); await require('./purchasing-catalog.js')({page,eq,ok}); await require('./purchasing-audit.js')({page,eq,ok}); await require('./purchasing-held.js')({page,eq,ok}); await require('./lifecycle.js')({page,eq,ok}); await require('./quotes.js')({page,eq,ok}); await require('./sales-list.js')({page,eq,ok}); await require('./col-widths.js')({page,eq,ok}); await require('./makeup-range.js')({page,eq,ok}); await require('./big-order.js')({page,eq,ok}); await require('./motion.js')({page,eq,ok}); await require('./order-weight.js')({page,eq,ok}); await require('./optimization.js')({page,eq,ok}); await require('./shipping.js')({page,eq,ok}); await require('./forms.js')({page,eq,ok}); await require('./forms-editor.js')({page,eq,ok}); await require('./order-forms.js')({page,eq,ok}); await require('./shipping-loading.js')({page,eq,ok}); await require('./shipping-walk-fixes.js')({page,eq,ok}); await require('./shipping-lookup.js')({page,eq,ok}); await require('./shipping-delivery.js')({page,eq,ok}); await require('./shipping-skids.js')({page,eq,ok}); await require('./shipping-restack.js')({page,eq,ok}); await require('./unit-cancel.js')({page,eq,ok}); await require('./sales-compact.js')({page,eq,ok}); await require('./glass-batches.js')({page,eq,ok}); await require('./glass-no-cut.js')({page,eq,ok}); await require('./ncr-reasons.js')({page,eq,ok}); await require('./ncr-records.js')({page,eq,ok}); await require('./recut.js')({page,eq,ok}); await require('./money.js')({page,eq,ok}); await require('./skip.js')({page,eq,ok}); await require('./production-unbatch.js')({page,eq,ok}); await require('./order-delete.js')({page,eq,ok}); await require('./stickers.js')({page,eq,ok}); await require('./sticker-free-layout.js')({page,eq,ok}); await require('./cut-layout.js')({page,eq,ok}); await require('./sheet-usage.js')({page,eq,ok}); await require('./inventory.js')({page,eq,ok}); await require('./inventory-offcuts.js')({page,eq,ok}); await require('./consumables.js')({page,eq,ok}); await require('./stock-items.js')({page,eq,ok}); await require('./inventory-hints.js')({page,eq,ok}); await require('./cut-offset.js')({page,eq,ok}); await require('./opt-stock-sheets.js')({page,eq,ok}); await require('./inventory-audit.js')({page,eq,ok}); await require('./sim-inventory.js')({page,eq,ok}); await require('./sales-cut-estimate.js')({page,eq,ok}); await require('./docs.js')({eq,ok}); await require('./station.js')({page,eq,ok}); await require('./carriers.js')({page,eq,ok}); await require('./dollies-skids.js')({page,eq,ok}); await require('./floor.js')({page,eq,ok}); await require('./machines.js')({page,eq,ok}); await require('./floor-live.js')({page,eq,ok}); await require('./floor-3d.js')({page,eq,ok}); await require('./station-help.js')({page,eq,ok}); await require('./dollies-count.js')({page,eq,ok}); await require('./carrier-sheet.js')({page,eq,ok}); await require('./carrier-form.js')({page,eq,ok}); await require('./station-wrong-way.js')({page,eq,ok}); await require('./igu-ready.js')({page,eq,ok}); await require('./units.js')({page,eq,ok}); await require('./cut-batch.js')({page,eq,ok}); await require('./station-drawings.js')({page,eq,ok}); await require('./station-queue.js')({page,eq,ok}); await require('./reports.js')({page,eq,ok}); await require('./report-engine.js')({page,eq,ok}); await require('./late-rule.js')({page,eq,ok}); await require('./report-builder.js')({page,eq,ok}); await require('./md-stations.js')({page,eq,ok}); await require('./md-works.js')({page,eq,ok}); await require('./route-repeat.js')({page,eq,ok}); await require('./lami-edges.js')({page,eq,ok}); await require('./lami-ply-recut.js')({page,eq,ok}); await require('./lami-plies.js')({page,eq,ok}); await require('./clean-cut.js')({page,eq,ok}); await require('./cutout-hardware.js')({page,eq,ok}); await require('./audit-fixes.js')({page,eq,ok}); await require('./audit-2026-10-05.js')({page,eq,ok}); await require('./audit-2026-10-19.js')({page,eq,ok}); await require('./audit-2026-11-08.js')({page,eq,ok}); await require('./audit-2026-11-09.js')({page,eq,ok}); await require('./cloud-guards.js')({page,eq,ok}); await require('./csp.js')({page,eq,ok}); await require('./actions.js')({page,eq,ok}); await require('./order-log.js')({page,eq,ok}); await require('./md-foundation.js')({page,eq,ok}); await require('./price-lists.js')({page,eq,ok}); await require('./sale-units.js')({page,eq,ok}); await require('./md-card.js')({page,eq,ok}); await require('./md-catalog.js')({page,eq,ok}); await require('./glass-short-name.js')({page,eq,ok}); await require('./office-walk-fixes.js')({page,eq,ok}); await require('./users-commands.js')({page,eq,ok}); await require('./cloud.js')({page,eq,ok}); await require('./cloud-access.js')({page,eq,ok}); await require('./cloud-sync.js')({page,eq,ok}); await require('./shop-sync.js')({page,eq,ok}); await require('./office-fixes.js')({page,eq,ok}); await require('./server-fixes.js')({page,eq,ok}); await require('./small-fixes.js')({page,eq,ok}); await require('./drawing-layout.js')({page,eq,ok}); await require('./step-unit.js')({page,eq,ok}); await require('./drawing-print.js')({page,eq,ok}); await require('./drawing-form.js')({page,eq,ok}); await require('./extra-services.js')({page,eq,ok}); await require('./frit-setout.js')({page,eq,ok}); await require('./edgework-open-shape.js')({page,eq,ok}); await require('./dxf-import.js')({page,eq,ok}); await require('./dxf-drawing.js')({page,eq,ok}); await require('./drawing-slope.js')({page,eq,ok}); await require('./shape-sketch.js')({page,eq,ok}); await require('./design-tokens.js')({page,eq,ok}); await require('./shipping-audit.js')({page,eq,ok}); await require('./batched-line-qty.js')({page,eq,ok}); await require('./screen-fixes.js')({page,eq,ok}); await require('./table-freeze.js')({page,eq,ok}); await require('./sim-walk-fixes.js')({page,eq,ok}); await require('./owner-2026-11-08.js')({page,eq,ok}); await require('./owner-2026-11-17.js')({page,eq,ok}); await require('./owner-2026-11-17-sales.js')({page,eq,ok}); await require('./owner-2026-11-26.js')({page,eq,ok}); await require('./owner-2026-12-01.js')({page,eq,ok}); await require('./owner-2026-11-27.js')({page,eq,ok}); await require('./putson-miter.js')({page,eq,ok}); await require('./charge-codes.js')({page,eq,ok}); await require('./excel-production.js')({page,eq,ok}); await require('./mobile.js')({page,eq,ok}); await require('./scan-decode.js')({page,eq,ok}); await require('./pilot-orders.js')({eq});
   await b.close();
   eq('команды с областью записи ничего не меняют вне неё', outsideScope.slice(0, 8), []);

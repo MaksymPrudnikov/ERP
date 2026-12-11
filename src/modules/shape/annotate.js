@@ -88,7 +88,7 @@ var SHAPE_LAYOUT_TEXT={};
 var SHAPE_LAYOUT_EDIT={};
 /* Меню стоит там, где открылось, пока выбрана та же подпись: после A+, ↻, − / +, Hide под мышью та же кнопка (владелец:
    «нажимаешь +, и следующий клик попадёт на −»). */
-var SHAPE_LAYOUT_MENU_AT={};
+var SHAPE_LAYOUT_MENU_AT={},SHAPE_LAYOUT_MENU_SHEET={};
 function shapeLayoutRec(opts,key){var m=opts&&opts.layout;return (key&&m&&m[key])||{};}
 function shapeLayoutMoved(opts,key){var r=shapeLayoutRec(opts,key);return !!(r.dx||r.dy);}
 function shapeLayoutHidden(opts,key){return shapeLayoutRec(opts,key).hide===true;}
@@ -105,15 +105,16 @@ function shapeLayoutMenuSvg(key,cx,cy,vw,o){
   o=o||{};var k=String(key==null?'':key),ed=SHAPE_LAYOUT_EDIT[k],btn=(ed&&ed.nudge?[['−',[shapeFabDimNudge,k,-1],24],['+',[shapeFabDimNudge,k,1],24]]:[]).concat(o.noScale?[]:[['A−',[shapeLayoutScale,k,-1],28],['A+',[shapeLayoutScale,k,1],28],['↻',[shapeLayoutTurn,k],28]]).concat([o.hidden?['Show',[shapeLayoutShow,k],40]:['Hide',[shapeLayoutHide,k],40],['Reset',[shapeLayoutReset,k],44]]);
   /* Линия цепочки: −/+ по-прежнему двигают всю цепочку разом. */
   if(o.chainKey){var ck=String(o.chainKey);btn.push(['Chain −',[shapeNudgeMetricLabel,ck,-1],56],['Chain +',[shapeNudgeMetricLabel,ck,1],56]);}
+  if(ed&&ed.extra)btn=btn.concat(ed.extra);
   /* o.shift — сдвиг группы линии размера, внутри которой лежит число: место меню хранится на листе, а не в группе, иначе
      − / + (двигают линию) уводили меню из-под мыши. */
   var sx=o.shift?+o.shift[0]||0:0,sy=o.shift?+o.shift[1]||0:0,inW=ed&&ed.apply?82:0,at=SHAPE_LAYOUT_MENU_AT[k];
-  if(at){cx=at[0]-sx;cy=at[1]-sy;}else{SHAPE_LAYOUT_MENU_AT={};SHAPE_LAYOUT_MENU_AT[k]=[cx+sx,cy+sy];}
+  if(at){cx=at[0]-sx;cy=at[1]-sy;}else{SHAPE_LAYOUT_MENU_AT={};SHAPE_LAYOUT_MENU_SHEET={};SHAPE_LAYOUT_MENU_AT[k]=[cx+sx,cy+sy];}
   var total=btn.reduce(function(n,b){return n+b[2];},inW),h=20,x=Math.max(total/2+6,Math.min((vw||960)-total/2-6,cx+sx))-sx,x0=x-total/2,run=inW;
   var field=inW?'<foreignObject x="'+(x0+2)+'" y="'+(cy-h/2)+'" width="'+(inW-6)+'" height="'+h+'"><input xmlns="http://www.w3.org/1999/xhtml" class="shape-layout-edit" data-layout-edit="'+shapeXml(k)+'" value="'+shapeXml(ed.value)+'" '+onAct('keydown',shapeLayoutEditKey,k,EVENT,EL)+'/></foreignObject>':'';
-  return '<g class="shape-dim-menu shape-layout-menu" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(total+8)+'" height="'+(h+8)+'" rx="7"/>'+field+btn.map(function(b){
+  return '<g class="shape-dim-menu shape-layout-menu" data-menu-key="'+shapeXml(k)+'" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(total+8)+'" height="'+(h+8)+'" rx="7"/>'+field+btn.map(function(b){
     var bx=x0+run;run+=b[2];
-    return '<g class="shape-dim-btn" '+onActStop.apply(null,['click'].concat(b[1]))+'><rect x="'+bx+'" y="'+(cy-h/2)+'" width="'+b[2]+'" height="'+h+'" rx="4"/><text x="'+(bx+b[2]/2)+'" y="'+(cy+4)+'" text-anchor="middle">'+b[0]+'</text></g>';
+    return '<g class="shape-dim-btn'+(b[3]?' on':'')+'" '+onActStop.apply(null,['click'].concat(b[1]))+'><rect x="'+bx+'" y="'+(cy-h/2)+'" width="'+b[2]+'" height="'+h+'" rx="4"/><text x="'+(bx+b[2]/2)+'" y="'+(cy+4)+'" text-anchor="middle">'+b[0]+'</text></g>';
   }).join('')+'</g>';
 }
 /* label — SVG подписи; (ax, ay) — её центр; o.from — точка линии, к которой

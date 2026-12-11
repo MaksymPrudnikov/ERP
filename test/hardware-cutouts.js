@@ -8,7 +8,8 @@
 module.exports=async function({page,eq}){
  console.log('hardware cutouts');const t=await page(undefined,{width:1920,height:990}),p=t.p;
  const press=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(200);};
- const at=async sel=>{const b=await p.locator(sel).first().boundingBox();return [b.x+b.width/2,b.y+b.height/2];};
+ /* Левая панель держит прокрутку между перерисовками (11.12.2026) — до кнопки сначала докручиваем, как человек. */
+ const at=async sel=>{const l=p.locator(sel).first();await l.scrollIntoViewIfNeeded();const b=await l.boundingBox();return [b.x+b.width/2,b.y+b.height/2];};
  eq('заводские шаблоны CRL: 28 петель и PH20 с вырезами, числа как на листах; ссылка CRL; вид · вариант — отдельные модели',await p.evaluate(()=>{
   const m=id=>hardwareModelById(id)||{},c=id=>JSON.stringify(m(id).cutout);
   return {withCut:DB.hardwareModel.filter(x=>x.cutout).length,gen037:c('hw-hinge-gen037'),tight:m('hw-hinge-gen074-t').name,vieRect:c('hw-hinge-vie037-r'),fixed:c('hw-hinge-vie092-f'),

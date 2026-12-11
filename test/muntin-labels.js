@@ -24,12 +24,16 @@ module.exports=async function({page,eq}){
   return {cv:cv.length,over,onBar,top:cv.every(x=>x.r.bottom<=firstH+1)};
  }),{cv:4,over:[],onBar:[],top:true});
 
- eq('мышью: размер в свету — на 200 px вверх и запоминается (в drawingLayout, без предела −4…12); меню — A− A+ ↻ Hide Reset',await (async()=>{
+ /* 11.12.2026: лист держит число у своего края уже во время тяги — 200 px вверх упираются в край (150 px), и после отпускания
+    число стоит там же, где его отпустили (владелец: «проскок, гэп откидывает»). */
+ eq('мышью: размер в свету — вверх до края листа и запоминается (в drawingLayout, без предела −4…12), после отпускания не отскакивает; меню — A− A+ ↻ Hide Reset',await (async()=>{
   const [x,y]=await box(num);await p.mouse.move(x,y);await p.mouse.down();await p.waitForTimeout(90);
-  for(let i=1;i<=10;i++){await p.mouse.move(x,y-i*20);await p.waitForTimeout(16);}await p.mouse.up();await p.waitForTimeout(200);
-  return p.evaluate(()=>{const r=sDraft.drawingLayout['mb:cv1'],m=document.querySelector('#shapeLivePreview svg').getScreenCTM().a;
-   return {dy:Math.round(r.dy*m/10)*10,dims:!!(sDraft.dims&&sDraft.dims['mb:cv1']),menu:[...document.querySelectorAll('#shapeLivePreview .shape-layout-menu .shape-dim-btn')].map(x=>x.textContent)};});
- })(),{dy:-200,dims:false,menu:['A−','A+','↻','Hide','Reset']});
+  for(let i=1;i<=10;i++){await p.mouse.move(x,y-i*20);await p.waitForTimeout(16);}
+  const during=await p.evaluate(()=>Math.round(document.querySelector('#shapeLivePreview [data-layout-key="mb:cv1"]').getBoundingClientRect().top));
+  await p.mouse.up();await p.waitForTimeout(200);
+  return p.evaluate(during=>{const r=sDraft.drawingLayout['mb:cv1'],m=document.querySelector('#shapeLivePreview svg').getScreenCTM().a;
+   return {dy:Math.round(r.dy*m/10)*10,jump:Math.round(document.querySelector('#shapeLivePreview [data-layout-key="mb:cv1"]').getBoundingClientRect().top)-during,dims:!!(sDraft.dims&&sDraft.dims['mb:cv1']),menu:[...document.querySelectorAll('#shapeLivePreview .shape-layout-menu .shape-dim-btn')].map(x=>x.textContent)};},during);
+ })(),{dy:-150,jump:0,dims:false,menu:['A−','A+','↻','Hide','Reset']});
 
  eq('A+ дважды, ↻, Hide — кружок «+», клик по нему возвращает, Reset — место по умолчанию; отпечаток ревизии тот же',await (async()=>{
   const fp=await p.evaluate(()=>shapeDraftResult().fingerprint);
@@ -77,10 +81,11 @@ module.exports=async function({page,eq}){
   const hit=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top,R=e=>e.getBoundingClientRect();
   const on=sel=>{const m=document.querySelector('#shapeLivePreview .shape-dim-menu');return m?[...m.querySelectorAll('.shape-dim-btn')].every(g=>{const r=R(g),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e&&e.closest('.shape-dim-btn')===g;}):false;};
   shapeLayoutSelect('edge:E:PV1');const edge=document.querySelector('#shapeLivePreview [data-layout-key="edge:E:PV1"]'),edgeOk=!hit(R(edge),R(document.querySelector('#shapeLivePreview .shape-layout-menu'))),edgeTop=on();
-  sLayoutEdit=null;const hole=shapeManufacturingItems().find(x=>x.type==='hole');shapeSelectDim(hole.id,'h');
-  const ht=document.querySelector('#shapeLivePreview g.shape-mi-prod-dims.active text'),holeOk=!!ht&&!hit(R(ht),R(document.querySelector('#shapeLivePreview .shape-dim-menu'))),holeTop=on();
-  sDimEdit=null;render();
-  const mb=[...document.querySelectorAll('#shapeLivePreview [data-mb-dim] .shape-mb-num text')].map(R),hw=[...document.querySelectorAll('#shapeLivePreview g.shape-mi-prod-dims:not([data-mb-dim]) text')].map(R);
+  /* Размер отверстия с 11.12.2026 — подпись раскладки (ключ id:ось), как размер раскладки. */
+  sLayoutEdit=null;const hole=shapeManufacturingItems().find(x=>x.type==='hole');shapeLayoutSelect(hole.id+':h');
+  const ht=document.querySelector('#shapeLivePreview [data-layout-key="'+hole.id+':h"] text'),holeOk=!!ht&&!hit(R(ht),R(document.querySelector('#shapeLivePreview .shape-dim-menu'))),holeTop=on();
+  sLayoutEdit=null;render();
+  const mb=[...document.querySelectorAll('#shapeLivePreview [data-mb-dim^="mb:"] .shape-mb-num text')].map(R),hw=[...document.querySelectorAll('#shapeLivePreview g.shape-mi-prod-dims:not([data-mb-dim^="mb:"]) text')].map(R);
   return {edgeOk,edgeTop,holeOk,holeTop,mbOnHardware:mb.some(a=>hw.some(b=>hit(a,b)))};
  }),{edgeOk:true,edgeTop:true,holeOk:true,holeTop:true,mbOnHardware:false});
  /* Пачка 09.12.2026 (PR A): №1 — мышью по осям, как у остальных размеров; №2 — сетка 8 × 8 не выталкивает габариты; №3 —
