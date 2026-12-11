@@ -248,6 +248,8 @@ function shapeNormalizeManufacturingItem(raw){
        переименование не трогают поставленную метку и её чертёж (аудит 10.12.2026). */
     var hwLib=typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.libCut,true):null;if(hwLib)out.libCut=hwLib;
     var modelShort=shapeTextValue(raw.modelShort,'').trim().slice(0,40);if(modelShort)out.modelShort=modelShort;
+    /* На чертеже — имя модели (по умолчанию) или размеры выреза: ширина, глубина, R, Ø (11.12.2026). */
+    if(raw.onDrawing==='sizes')out.onDrawing='sizes';
   }
   return out;
 }

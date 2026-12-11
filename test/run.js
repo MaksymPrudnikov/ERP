@@ -905,7 +905,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         const doc=new DOMParser().parseFromString(ShapeModule.productionSvg(r,opts||{annotation:{interactive:true}}),'image/svg+xml');
         const chains=[...doc.querySelectorAll('[data-inch-primary-key^="inch:chain:"]')].map(g=>[g.getAttribute('data-inch-primary-key'),[...g.querySelectorAll('text')].map(t=>t.textContent)]);
         const F=shapeProductionDrawingFrame(r),L=shapeAnnotationLayer(r,F,null,{});
-        return {chains,skew:Math.abs(L.DP([0,0])[1]-L.DP([37.625,-.125])[1]),color:['#2828dc','#28b428','#fe8d28','#a00082'].every(c=>!!doc.querySelector('line[stroke="'+c+'"]')),radius:[...doc.querySelectorAll('.shape-radius-callout text')].map(t=>t.textContent),edgeLengths:doc.querySelectorAll('.shape-inch-edge-length').length};
+        return {chains,skew:Math.abs(L.DP([0,0])[1]-L.DP([37.625,-.125])[1]),color:['#153470','#6e4a19','#4e274b','#034a2e'].every(c=>!!doc.querySelector('line[stroke="'+c+'"]')),radius:[...doc.querySelectorAll('.shape-radius-callout text')].map(t=>t.textContent),edgeLengths:doc.querySelectorAll('.shape-inch-edge-length').length};
       }
       const before=drawing(base);d.features=[shapeNormalizeFeature({type:'radius',vertexId:'TR',radius:'12'})];const after=ShapeModule.compute(d),screen=drawing(after),print=drawing(after,{sheet:true,annotation:{interactive:true}}),metric=drawing(after,{metric:{}});
       return {valid:after.valid,chainsSame:JSON.stringify(before.chains)===JSON.stringify(screen.chains),skewSame:Math.abs(before.skew-screen.skew)<.01,skewVisible:screen.skew>15,colors:screen.color,
@@ -918,7 +918,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         const r=ShapeModule.compute(d),host=document.createElement('div');host.style.cssText='position:absolute;left:-10000px';host.innerHTML=ShapeModule.productionSvg(r,{annotation:{interactive:true}});document.body.appendChild(host);
         const svg=host.querySelector('svg'),chains=[...svg.querySelectorAll('[data-inch-primary-key^="inch:chain:"]')].map(g=>[g.getAttribute('data-inch-primary-key'),g.textContent]);
         const radius=svg.querySelector('.shape-radius-callout text'),skew=[...svg.querySelectorAll('text')].find(t=>t.textContent==='1/8'&&!t.hasAttribute('transform')&&+t.getAttribute('x')>100);
-        const rb=radius&&radius.getBBox(),sb=skew&&skew.getBBox(),gap=rb&&sb?sb.x-rb.x-rb.width:null,green=svg.querySelector('line[stroke="#28b428"]');
+        const rb=radius&&radius.getBBox(),sb=skew&&skew.getBBox(),gap=rb&&sb?sb.x-rb.x-rb.width:null,green=svg.querySelector('line[stroke="#6e4a19"]');
         /* Уход — в зазоре у угла, не помещается — за пунктиром; на кромке не стоит (03.12.2026). */
         const ys=green&&[+green.getAttribute('y1'),+green.getAttribute('y2')],clear=!!(sb&&green&&(sb.y>Math.max(...ys)||sb.y+sb.height<Math.min(...ys)));
         host.remove();return {valid:r.valid,chains,radius:radius&&radius.textContent,gap,clear};
@@ -1255,7 +1255,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         border:[...document.querySelectorAll('.shape-border-edge b')].map(b=>b.textContent)};
       sEdgeworkOpen=false;sEdit=null;sDraft=null;render();
       return {labels:[...screen.querySelectorAll('.shape-edge-label-outside,.shape-inch-edge-length')].map(t=>t.textContent.trim()),
-        colors:[...new Set([...screen.querySelectorAll('line[stroke-width="1.3"]')].map(l=>l.getAttribute('stroke')))],
+        colors:[...new Set([...screen.querySelectorAll('line[stroke-width="2.4"]')].map(l=>l.getAttribute('stroke')))],
         monoLetters:[...sheet.querySelectorAll('.shape-edge-letter')].map(t=>t.textContent.trim()),
         polygonLabels:[...polyDoc.querySelectorAll('.shape-edge-label-outside,.shape-inch-edge-length')].map(t=>t.textContent.trim()),
         machineId:[...screen.querySelectorAll('.shape-edge-label-outside,.shape-inch-edge-length')].some(t=>t.textContent.indexOf('PV')>=0),
@@ -1263,7 +1263,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     });
     eq('Custom Shape и Polygon: размеры без букв на чертеже, выбор сторон в редакторе', customDrawing, {
       labels:['30','36','18','20','20'],
-      colors:['#2828dc','#28b428','#fe8d28','#a00082','#007d7d'],
+      colors:['#153470','#6e4a19','#4e274b','#034a2e','#156d8b'],
       monoLetters:[],
       polygonLabels:['12','12','12','12','12'],
       machineId:false,

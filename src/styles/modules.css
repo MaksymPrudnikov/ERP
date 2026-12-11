@@ -181,7 +181,7 @@
 .shape-mi-axis-card label{display:flex;flex-direction:column;gap:3px}.shape-mi-axis-card select,.shape-mi-axis-card input{width:100%;min-width:0;padding:6px 7px;font-size:10px;box-sizing:border-box}.shape-mi-axis-card small{color:var(--mut);font-size:8px;line-height:1.2}
 .shape-hole-library-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}.shape-hole-library-fields label{min-width:0}.shape-hole-library-fields select,.shape-hole-library-fields input{width:100%;box-sizing:border-box}
 .shape-cut-group .shape-mi-card-body small,.shape-cut-group-head>small{display:none}.shape-mi-toolbar>span{display:none}
-.shape-mi-prod-dims line{stroke:var(--danger);stroke-width:1.15;fill:none}.shape-mi-prod-dims .shape-dim-tick{stroke:var(--danger);stroke-width:1.15}.shape-mi-prod-dims text{fill:var(--danger)!important;paint-order:stroke!important;stroke:var(--line)!important;stroke-width:4px!important;stroke-linejoin:round!important;font:700 18px ui-monospace,monospace!important}.shape-mi-marker.hole .shape-mi-hole-leader{stroke:var(--text-3);stroke-width:1.15;fill:none}.shape-mi-marker.hole>text{paint-order:stroke;stroke:var(--line);stroke-width:4px;stroke-linejoin:round;font:700 11px ui-monospace,monospace}.shape-mi-marker.hole>circle{fill:var(--surface);stroke:var(--accent);stroke-width:1.6}
+.shape-mi-prod-dims line{stroke:var(--draw-dim);stroke-width:1.15;fill:none}.shape-mi-prod-dims .shape-dim-tick{stroke:var(--draw-dim);stroke-width:1.15}.shape-mi-prod-dims text{fill:var(--draw-num)!important;paint-order:stroke!important;stroke:var(--line)!important;stroke-width:4px!important;stroke-linejoin:round!important;font:700 18px ui-monospace,monospace!important}.shape-mi-marker.hole .shape-mi-hole-leader{stroke:var(--text-3);stroke-width:1.15;fill:none}.shape-mi-marker.hole>text{paint-order:stroke;stroke:var(--line);stroke-width:4px;stroke-linejoin:round;font:700 11px ui-monospace,monospace}.shape-mi-marker.hole>circle{fill:var(--surface);stroke:var(--accent);stroke-width:1.6}
 @media(max-width:720px){.shape-mi-hole-position-grid,.shape-mi-axis-card,.shape-hole-library-fields{grid-template-columns:1fr}}
 /* PR3 · Sales service / processing pricing. Geometry basis is always read-only. */
 .sales-price-charge{display:flex;flex-direction:column;min-width:0}.sales-price-charge b{font-size:10px}.sales-price-charge small{font-size:8px;color:var(--mut)}.sales-price-basis{font-family:ui-monospace,monospace}.sales-price-basis{color:var(--text)}
@@ -387,12 +387,20 @@ svg:hover>.shape-angle-spot,svg:hover .shape-metric-layer>.shape-angle-spot{opac
 svg .shape-mi-prod-dims:not([data-mb-dim^="mb:"]):not([data-mb-dim^="mm:mb:"]) line.shape-layout-hit,svg .shape-mi-prod-dims:not([data-mb-dim^="mb:"]):not([data-mb-dim^="mm:mb:"]) line.shape-dim-hit{stroke:transparent!important;stroke-width:12px!important}
 .shape-layout-item .shape-dim-hit,.shape-mi-prod-dims .shape-layout-item{cursor:move}
 .shape-dim-btn{cursor:pointer}
+/* «On the drawing: Name | Sizes» в карточке метки и подписи R / Ø у выреза на чертеже. */
+.shape-hw-show{display:flex;align-items:center;gap:8px;margin:0 0 6px}.shape-hw-show>span:first-child{font-size:11px;color:var(--text-2)}
+svg .shape-mi-marker text.shape-mi-size-note{fill:var(--draw-num)!important;font:700 16px ui-monospace,SFMono-Regular,Menlo,monospace;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+/* Размер метки — графитом, а не цветом метки (петля, патч, отверстие красили и свои размеры); подпись метки — своим цветом. */
+.shape-mi-marker .shape-mi-prod-dims line:not(.shape-dim-hit):not(.shape-layout-hit),.shape-mi-marker .shape-mi-prod-dims .shape-dim-tick{stroke:var(--draw-dim);stroke-width:1.15}
+/* Отверстие без заливки — размеры до центра видны внутри; в центре «+». */
+.shape-mi-marker.hole>circle.shape-feature{fill:none}
+.shape-mi-marker.hole .shape-hole-center{fill:none;stroke:var(--accent);stroke-width:1.2}
 /* Продолжение кромки до угла без радиуса — от него меряется фурнитура (shapeMiCornerExtSvg). */
 svg .shape-mi-marker line.shape-mi-corner-ext{stroke:var(--text-3)!important;stroke-width:1!important;stroke-dasharray:5 3;fill:none;pointer-events:none}
 .shape-dim-btn rect{fill:transparent!important;stroke:none!important}
 .shape-dim-btn:hover rect,.shape-dim-btn.on rect{fill:rgba(255,255,255,.18)!important}
 .shape-dim-btn text{fill:var(--on-solid)!important;font:700 12px system-ui,-apple-system,'Segoe UI',sans-serif!important;paint-order:normal!important;stroke:none!important}
-.shape-cut-dims .shape-cut-center{fill:var(--danger);stroke:var(--line);stroke-width:1}
+.shape-cut-dims .shape-cut-center{fill:var(--draw-dim);stroke:var(--line);stroke-width:1}
 /* Кнопки того же размера в карточке: скрытый размер возвращают отсюда. */
 .shape-dim-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;padding-top:8px;margin-top:2px;border-top:1px dashed var(--line2)}
 .shape-dim-control{display:flex;align-items:center;gap:4px}
@@ -423,7 +431,7 @@ svg .shape-mi-marker line.shape-mi-corner-ext{stroke:var(--text-3)!important;str
    ложится поверх контура и размерных линий. */
 .shape-mi-marker text{font:700 18px ui-monospace,SFMono-Regular,Menlo,monospace;paint-order:stroke;stroke:var(--line);stroke-width:5px;stroke-linejoin:round}
 .shape-mi-marker.hole>text{font:700 14px ui-monospace,SFMono-Regular,Menlo,monospace;stroke-width:4px}
-.shape-mi-marker.hole .shape-mi-prod-dims text,.shape-mi-marker.hole .shape-hole-pair-dim text{font:700 18px ui-monospace,SFMono-Regular,Menlo,monospace!important;stroke-width:3px!important}.shape-hole-pair-dim line{fill:none;stroke:var(--danger)!important;stroke-width:1.05!important}.shape-hole-pair-dim text{fill:var(--danger)!important}
+.shape-mi-marker.hole .shape-mi-prod-dims text,.shape-mi-marker.hole .shape-hole-pair-dim text{font:700 18px ui-monospace,SFMono-Regular,Menlo,monospace!important;stroke-width:3px!important}.shape-hole-pair-dim line{fill:none;stroke:var(--draw-dim)!important;stroke-width:1.05!important}.shape-hole-pair-dim text{fill:var(--draw-num)!important}
 .shape-mi-marker rect{stroke-width:2.2}
 .shape-mi-marker path,.shape-mi-marker line{stroke-width:1.8}
 .shape-mi-marker.hole>circle{stroke-width:2.2}
