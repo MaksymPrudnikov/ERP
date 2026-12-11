@@ -66,7 +66,7 @@ function shapeAnnUiShift(opts,key){var rec=shapeLayoutRec(opts,key),n=rec.off!=n
 function shapeAnnUiMenu(opts,key,cx,cy,F){
   if(!opts||!opts.interactive||opts.selectedKey!==key)return '';
   var x=Math.max(34,Math.min((F&&F.vw||960)-34,cx)),w=24,h=20,x0=x-w;
-  return '<g class="shape-dim-menu shape-inch-primary-menu" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(w*2+8)+'" height="'+(h+8)+'" rx="7"/><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),-1)+'><rect x="'+x0+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">−</text></g><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),1)+'><rect x="'+(x0+w)+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">+</text></g></g>';
+  return '<g class="shape-dim-menu shape-inch-primary-menu" data-menu-key="ui:'+shapeXml(key)+'" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(w*2+8)+'" height="'+(h+8)+'" rx="7"/><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),-1)+'><rect x="'+x0+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">−</text></g><g class="shape-dim-btn" '+onActStop('click',shapeNudgeMetricLabel,String(key??''),1)+'><rect x="'+(x0+w)+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="4"/><text x="'+(x0+w+w/2)+'" y="'+(cy+4)+'" text-anchor="middle">+</text></g></g>';
 }
 function shapeAnnUiWrap(opts,key,body,cx,cy,F){
   if(!opts||!opts.interactive)return body;
@@ -82,6 +82,13 @@ function shapeAnnUiWrap(opts,key,body,cx,cy,F){
    размера остаётся на своём месте; отведённая далеко подпись получает тонкую
    выноску к своей линии. Скрытое число убирает и сам размер. */
 var SHAPE_LAYOUT_TEXT={};
+/* Ввод числа прямо на чертеже (владелец 11.12.2026: «нажав на размер, сразу вводить нужный размер, а не падать в
+   карточку»): ключ подписи → {value, apply(текст), nudge {vertical, dir}} — заполняет чертёж при отрисовке; меню числа
+   показывает поле, у размеров Fabrication ещё − / + (двигают линию размера). */
+var SHAPE_LAYOUT_EDIT={};
+/* Меню стоит там, где открылось, пока выбрана та же подпись: после A+, ↻, − / +, Hide под мышью та же кнопка (владелец:
+   «нажимаешь +, и следующий клик попадёт на −»). */
+var SHAPE_LAYOUT_MENU_AT={},SHAPE_LAYOUT_MENU_SHEET={};
 function shapeLayoutRec(opts,key){var m=opts&&opts.layout;return (key&&m&&m[key])||{};}
 function shapeLayoutMoved(opts,key){var r=shapeLayoutRec(opts,key);return !!(r.dx||r.dy);}
 function shapeLayoutHidden(opts,key){return shapeLayoutRec(opts,key).hide===true;}
@@ -95,13 +102,19 @@ function shapeLayoutPlain(svg){return String(svg).replace(/<title>[\s\S]*?<\/tit
 function shapeLayoutMenuSvg(key,cx,cy,vw,o){
   /* Кнопка меню: [подпись, [действие, аргументы…], ширина] — действие уходит в onActStop. Линия размера и уголок
      (noScale) не растут и не поворачиваются: линия меряет своё направление. */
-  o=o||{};var k=String(key==null?'':key),btn=(o.noScale?[]:[['A−',[shapeLayoutScale,k,-1],28],['A+',[shapeLayoutScale,k,1],28],['↻',[shapeLayoutTurn,k],28]]).concat([['Hide',[shapeLayoutHide,k],40],['Reset',[shapeLayoutReset,k],44]]);
+  o=o||{};var k=String(key==null?'':key),ed=SHAPE_LAYOUT_EDIT[k],btn=(ed&&ed.nudge?[['−',[shapeFabDimNudge,k,-1],24],['+',[shapeFabDimNudge,k,1],24]]:[]).concat(o.noScale?[]:[['A−',[shapeLayoutScale,k,-1],28],['A+',[shapeLayoutScale,k,1],28],['↻',[shapeLayoutTurn,k],28]]).concat([o.hidden?['Show',[shapeLayoutShow,k],40]:['Hide',[shapeLayoutHide,k],40],['Reset',[shapeLayoutReset,k],44]]);
   /* Линия цепочки: −/+ по-прежнему двигают всю цепочку разом. */
   if(o.chainKey){var ck=String(o.chainKey);btn.push(['Chain −',[shapeNudgeMetricLabel,ck,-1],56],['Chain +',[shapeNudgeMetricLabel,ck,1],56]);}
-  var total=btn.reduce(function(n,b){return n+b[2];},0),h=20,x=Math.max(total/2+6,Math.min((vw||960)-total/2-6,cx)),x0=x-total/2,run=0;
-  return '<g class="shape-dim-menu shape-layout-menu" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(total+8)+'" height="'+(h+8)+'" rx="7"/>'+btn.map(function(b){
+  if(ed&&ed.extra)btn=btn.concat(ed.extra);
+  /* o.shift — сдвиг группы линии размера, внутри которой лежит число: место меню хранится на листе, а не в группе, иначе
+     − / + (двигают линию) уводили меню из-под мыши. */
+  var sx=o.shift?+o.shift[0]||0:0,sy=o.shift?+o.shift[1]||0:0,inW=ed&&ed.apply?82:0,at=SHAPE_LAYOUT_MENU_AT[k];
+  if(at){cx=at[0]-sx;cy=at[1]-sy;}else{SHAPE_LAYOUT_MENU_AT={};SHAPE_LAYOUT_MENU_SHEET={};SHAPE_LAYOUT_MENU_AT[k]=[cx+sx,cy+sy];}
+  var total=btn.reduce(function(n,b){return n+b[2];},inW),h=20,x=Math.max(total/2+6,Math.min((vw||960)-total/2-6,cx+sx))-sx,x0=x-total/2,run=inW;
+  var field=inW?'<foreignObject x="'+(x0+2)+'" y="'+(cy-h/2)+'" width="'+(inW-6)+'" height="'+h+'"><input xmlns="http://www.w3.org/1999/xhtml" class="shape-layout-edit" data-layout-edit="'+shapeXml(k)+'" value="'+shapeXml(ed.value)+'" '+onAct('keydown',shapeLayoutEditKey,k,EVENT,EL)+'/></foreignObject>':'';
+  return '<g class="shape-dim-menu shape-layout-menu" data-menu-key="'+shapeXml(k)+'" '+onAct('click',actStop,EVENT)+'><rect x="'+(x0-4)+'" y="'+(cy-h/2-4)+'" width="'+(total+8)+'" height="'+(h+8)+'" rx="7"/>'+field+btn.map(function(b){
     var bx=x0+run;run+=b[2];
-    return '<g class="shape-dim-btn" '+onActStop.apply(null,['click'].concat(b[1]))+'><rect x="'+bx+'" y="'+(cy-h/2)+'" width="'+b[2]+'" height="'+h+'" rx="4"/><text x="'+(bx+b[2]/2)+'" y="'+(cy+4)+'" text-anchor="middle">'+b[0]+'</text></g>';
+    return '<g class="shape-dim-btn'+(b[3]?' on':'')+'" '+onActStop.apply(null,['click'].concat(b[1]))+'><rect x="'+bx+'" y="'+(cy-h/2)+'" width="'+b[2]+'" height="'+h+'" rx="4"/><text x="'+(bx+b[2]/2)+'" y="'+(cy+4)+'" text-anchor="middle">'+b[0]+'</text></g>';
   }).join('')+'</g>';
 }
 /* label — SVG подписи; (ax, ay) — её центр; o.from — точка линии, к которой
@@ -126,7 +139,9 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
     /* auto — число вдоль косой стороны 2D sketch: лист ставит её размером от края до края, кружка «вернуть» нет. Повтор,
        спрятанный из-за размера Size, кружок имеет, как любая скрытая подпись (журнал v5.367; аудит 04.12.2026). */
     if(!ui||rec.auto)return '';
-    return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>';
+    var gsel=opts.layoutSelected===key;
+    return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>'+
+      (gsel?shapeLayoutMenuSvg(key,ax,ay+30,o.vw||opts.vw,Object.assign({},o,{hidden:true})):'');
   }
   var sh=shapeAnnAxisShift(o,+rec.dx||0,+rec.dy||0),dx=sh[0],dy=sh[1],sc=o.noScale?1:(+rec.scale||1),turn=o.noScale?0:(+rec.turn||0),tf=shapeLayoutTransform(dx,dy,sc,ax,ay,turn),out='';
   if(o.from&&Math.hypot(dx,dy)>12){

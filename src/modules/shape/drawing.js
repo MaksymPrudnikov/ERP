@@ -798,10 +798,16 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
   });return out;
 }
 function shapeCutoutText(c,F){var inch=F.metric||F.inchMark?'″':'';return 'CUTOUT '+shapeDrawingDim(c.width)+inch+' × '+shapeDrawingDim(c.height)+inch;}
-function shapeProductionFeaturesSvg(result,F){
+function shapeProductionFeaturesSvg(result,F,ann){
   var fg=result.featureGeometry,out='',inch=F.metric||F.inchMark?'″':'';
   fg.holes.forEach(function(h,i){var at=shapeAt(F,h.center),x=at[0],y=at[1],r=Math.max(3,h.diameter/2*F.sc),right=h.center[0]<(F.b.minX+F.b.maxX)/2,lx=x+(right?55:-55),anchor=right?'start':'end';out+='<circle class="shape-feature" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff" stroke="#101828" stroke-width="1.5"/><line x1="'+(x+(right?r:-r))+'" y1="'+(y-r)+'" x2="'+lx+'" y2="'+(y-28-i*4)+'" stroke="#667085"/><text x="'+(lx+(right?4:-4))+'" y="'+(y-30-i*4)+'" class="shape-feature-text" text-anchor="'+anchor+'" font-size="13" fill="#101828">Ø '+shapeXml(shapeDrawingDim(h.diameter))+' · X '+shapeXml(shapeDrawingDim(h.center[0]))+' · Y '+shapeXml(shapeDrawingDim(h.center[1]))+'</text>';});
-  fg.cutouts.forEach(function(c,i){var R=shapeCutoutAt(F,c),spot=F.plan&&F.plan.cut[c.id],top=spot?[spot[0],spot[1]+8+i*3]:R([c.x+c.width/2,c.y+c.height]);out+='<path class="shape-feature" d="'+shapeSvgPathAt(c.points,R)+'" fill="#fff" stroke="#101828" stroke-width="1.5"/><text x="'+top[0]+'" y="'+(top[1]-8-i*3)+'" class="shape-feature-text" text-anchor="middle" font-size="13" fill="#101828">'+shapeXml(shapeCutoutText(c,F))+'</text>'+shapeCutoutRadiusSvg(c,F);});
+  /* Подпись окна не под его размером (владелец 11.12.2026: число 13 легло на «CUTOUT 10 × 10»): размер от центра окна идёт
+     вверх (отсчёт Top или Center выше середины) — подпись под окном. В окне формы подпись — подпись раскладки: клик — ширина ×
+     высота прямо на чертеже. */
+  fg.cutouts.forEach(function(c,i){var R=shapeCutoutAt(F,c),spot=F.plan&&F.plan.cut[c.id],cy=c.y+c.height/2,mid=F.b?(F.b.minY+F.b.maxY)/2:cy,
+    vr=typeof shapeDimRef==='function'?shapeDimRef(result.definition,c.id,'v',''):'',up=vr?(vr==='top'||vr==='center'&&cy<mid):!!(F.b&&(cy-F.b.minY)>(F.b.maxY-cy)),
+    below=!spot&&up,top=spot?[spot[0],spot[1]+8+i*3]:below?R([c.x+c.width/2,c.y]):R([c.x+c.width/2,c.y+c.height]);out+='<path class="shape-feature" d="'+shapeSvgPathAt(c.points,R)+'" fill="#fff" stroke="#101828" stroke-width="1.5"/>'+(function(){var ty=below?top[1]+18+i*3:top[1]-8-i*3,t='<text x="'+top[0]+'" y="'+ty+'" class="shape-feature-text" text-anchor="middle" font-size="13" fill="#101828">'+shapeXml(shapeCutoutText(c,F))+'</text>';
+      return ann&&typeof shapeAnnItem==='function'?shapeAnnItem(ann,'cut:'+c.id,t,top[0],ty-4,{axis:'free',vw:F.vw}):t;})()+shapeCutoutRadiusSvg(c,F);});
   fg.hardware.forEach(function(h,i){if(h.invalid)return;var R=shapeRigidAt(F,h.center),c=R(h.center);out+='<path class="shape-feature" d="'+shapeSvgPathAt(h.points,R)+'" fill="#fff" stroke="#7f56d9" stroke-width="1.7"/><circle cx="'+c[0]+'" cy="'+c[1]+'" r="'+Math.max(2,h.holeDia/2*F.sc)+'" fill="#fff" stroke="#7f56d9"/><text x="'+(c[0]+12)+'" y="'+(c[1]-12-i*3)+'" class="shape-feature-text" font-size="13" fill="#6941c6">'+shapeXml(h.name)+' · '+shapeXml(h.edgeId)+'</text>';});
   /* Штамп — только надпись: рамки вокруг нет (владелец, 25.11.2026: «штампу
      не нужна обводка»). Белая подложка без линии прячет контур под буквами. */
@@ -995,7 +1001,7 @@ function shapeProductionSvg(result,opts){
   /* Feature callouts go down first; edgework labels remain the top layer and
      can never be hidden by a centered Sandblast note. */
   /* Metric detail already owns its R-in-mm callout. */
-  o+=shapeProductionFeaturesSvg(result,F)+edgeSvg+(F.metric?'':shapeRadiusCalloutsSvg(result,L,ann));
+  o+=shapeProductionFeaturesSvg(result,F,F.metric?null:ann)+edgeSvg+(F.metric?'':shapeRadiusCalloutsSvg(result,L,ann));
   if(!sheet)o+='<text x="24" y="'+(F.vh-16)+'" font-size="10" fill="#667085">'+(F.metric?'Finished dimensions in mm and inches · feature callouts in inches':'Finished geometry · dimensions in inches · skew shown exaggerated for readability, printed dimensions are true')+'</text>';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+F.vw+' '+F.vh+'" aria-label="Production Drawing">'+o+'</svg>';
 }

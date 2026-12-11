@@ -359,6 +359,20 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   band, wider gap — wider band; no dashed line. Muntin numbers keep clear of the sizes of holes, cutouts and hardware.
 - **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
   (left and right edge processing) — under its lower end, for a size above its line — above the number.
+- **The menu stays put** (11 Dec 2026): while the same label is selected, after **−**, **+**, **A+**, **↻**, **Hide** the
+  same button is under the mouse — a second click lands where the first did; **Show** takes the place of **Hide**. The
+  **Hidden** strip above the drawing does not move it. A number follows one axis for the whole drag, without jumps; at the
+  sheet edge a line or a number stops at once — release it and it stays right there.
+- **Fabrication sizes** (hole, hinge, clamp, patch, window, Stamp, Sandblast) work like the other drawing sizes: **by the
+  line** — the whole size moves across itself, **by the number** — along its line or straight away from it. **Click the
+  number** — a box with that number opens right on the drawing, the cursor already in it: type **8**, **Enter** — the item
+  moves to 8 (Esc closes; the card does not open). The same menu has **− +** (line closer / further) and **A− A+ ↻ Hide
+  Reset**. The same goes for a radius **R**, a hole **Ø** and **CUTOUT 10 × 10** — “width x height”, the window center
+  stays. The window label never sits under its own size: when the size from the window center goes up, the label is
+  under the window.
+- **A new Fabrication item** comes first in the list (newest on top), its card open, the cursor in its main number
+  (Distance; for a hole the first coordinate); the position fields come before the template. The left panel keeps its
+  scroll after an edit.
 - **Muntin** bars are always plumb and level, 90°; a clear size stands in its own cell, turned when the cell is narrow.
   **Layout**: Grid — the usual grid (Vertical, Horizontal); **Prairie** — a frame along the edge with one number,
   **From edge**: from the glass edge to the middle of the bar on all four sides. When the glass size changes, the frame
@@ -374,7 +388,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   corner. On the drawing and in print the arrow follows the same edge: measure that number with a tape on the edge.
 - A slope that adds less than 1/32″ over the edge length (such as 1/8″ over 72″) keeps a straight arrow: the number
   is the same.
-- **Straight works too:** click the dimension on the drawing — next to − + hide the panel has **edge** (along the
+- **Straight works too:** click the dimension number on the drawing — next to − + Hide the menu has **edge** (along the
   edge), **↔** (horizontal) and **↕** (vertical). The card's **Measure** list does the same. Each clamp and hinge keeps
   its own choice, in print as well. **Distance to center** is typed the chosen way; the choice does not move hardware.
 - Where to measure from is **Reference** on the card: one end of the edge, the other, or **Center** — the middle of the

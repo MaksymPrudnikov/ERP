@@ -63,8 +63,11 @@ module.exports=async function({page,eq}){
   const dim=root=>{const g=root.querySelector('.shape-mi-marker.clamp .shape-mi-prod-dims'),l=g.querySelector('line.shape-dim-hit'),T=shapeDrawnPreviewTransform(shapeDraftResult()),d=['x','y'].map(a=>Math.round(Math.abs(l.getAttribute(a+'2')-l.getAttribute(a+'1'))/T.sc*16)/16);return g.textContent.trim()+' = '+d.join(' × ')+(g.querySelector('g[transform]')?' turned':'');};
   const live=()=>dim(document.querySelector('#shapeLivePreview')),d0=()=>sDraft.manufacturingItems[0].distance;
   const btn=t=>[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].find(b=>b.textContent.trim()===t);
-  shapeSelectDim('m0','e');const labels=[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' ');
+  /* С 11.12.2026 это меню числа (поле, − +, A− A+ ↻, Hide, Reset) — кнопки «вдоль / ↔ / ↕» в нём же. */
+  shapeLayoutSelect('m0:e');const labels=[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' ');
   btn('↔').dispatchEvent(new MouseEvent('click',{bubbles:true}));const h=live();btn('↕').dispatchEvent(new MouseEvent('click',{bubbles:true}));const v=live();
+  /* Клик по числу карточку не раскрывает (№3, 11.12.2026) — карточку открываем сами. */
+  sManufacturingSelected='m0';render();
   const sel=()=>[...document.querySelectorAll('.shape-mi-card.expanded select')].find(s=>/Horizontal ↔/.test(s.textContent)),picked=sel().value;
   const sheet=document.createElement('div');sheet.innerHTML=shapeSheetSvgBody(shapeDraftResult(),false);const print=dim(sheet);
   shapeSetManufacturingDistance('m0','27');const typed=d0();shapeSetDimRef('m0','e','end');const end=live();shapeSetDimRef('m0','e','start');
@@ -72,9 +75,9 @@ module.exports=async function({page,eq}){
   shapeGeometryEdit(()=>{sDraft.w='60';});render();const wide=live();
   const saved=shapeNormalizeDims(JSON.parse(JSON.stringify(sDraft.dims))).m0.e.by,bad=shapeNormalizeDims({m0:{e:{by:'x'}}}).m0;
   const card=picked+' → '+sel().value;shapeSetDimBy('m0','');const along=live().replace(/ = .*(?= turned)/,''),clean=sDraft.dims.m0;
-  shapeSelectDim('m1','e');const straight=[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' ');
-  return {labels,h,v,card,print,typed,end,back,wide,saved,bad,along,clean,straight};
- }),{labels:'− + ↻ hide edge ↔ ↕',h:'24 = 24 × 0',v:'18 = 0 × 18',card:'v → h',print:'18 = 0 × 18',typed:45,end:'9 = 0 × 9',back:30,wide:'24 = 24 × 0',saved:'h',bad:undefined,along:'28 turned',clean:{e:{ref:'start'}},straight:'− + ↻ hide'});
+  sLayoutEdit=null;shapeLayoutSelect('m1:e');const straight=[...document.querySelectorAll('.shape-dim-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' ');
+  sLayoutEdit=null;return {labels,h,v,card,print,typed,end,back,wide,saved,bad,along,clean,straight};
+ }),{labels:'− + A− A+ ↻ Hide Reset edge ↔ ↕',h:'24 = 24 × 0',v:'18 = 0 × 18',card:'v → h',print:'18 = 0 × 18',typed:45,end:'9 = 0 × 9',back:30,wide:'24 = 24 × 0',saved:'h',bad:undefined,along:'28 turned',clean:{e:{ref:'start'}},straight:'− + A− A+ ↻ Hide Reset'});
 
  eq('фурнитура в вырезе без ошибок страницы',t.errs,[]);await t.c.close();
 };
