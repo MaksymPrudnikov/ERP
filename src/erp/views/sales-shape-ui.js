@@ -114,7 +114,22 @@ function shapeLayoutAdoptLegacy(){
 }
 function shapeLayoutClamp(v){v=Math.round(+v||0);return Math.max(-SHAPE_LAYOUT_MAX,Math.min(SHAPE_LAYOUT_MAX,v));}
 function shapeLayoutSet(key,dx,dy){var rec=shapeLayoutEntry(key);dx=shapeLayoutClamp(dx);dy=shapeLayoutClamp(dy);if(dx)rec.dx=dx;else delete rec.dx;if(dy)rec.dy=dy;else delete rec.dy;shapeLayoutPrune(key);}
-function shapeLayoutSelect(key){if(!sDraft)return;sDimEdit=null;sMetricDimEdit=null;sLayoutEdit=key?{key:key}:null;refreshShapeEditor();}
+function shapeLayoutSelect(key){if(!sDraft)return;if(!sLayoutEdit||sLayoutEdit.key!==key)SHAPE_LAYOUT_MENU_AT={};sDimEdit=null;sMetricDimEdit=null;sLayoutEdit=key?{key:key}:null;
+  sShapeLayoutFocus=!!(key&&SHAPE_LAYOUT_EDIT[key]&&SHAPE_LAYOUT_EDIT[key].apply);refreshShapeEditor();if(sShapeLayoutFocus)shapeAfterRenderFocus();}
+/* Число в поле меню: Enter — записать (тем же путём, что карточка), Esc — закрыть. */
+var sShapeLayoutFocus=false;
+function shapeLayoutEditKey(key,ev,el){
+  if(ev.key==='Escape'){ev.preventDefault();sLayoutEdit=null;SHAPE_LAYOUT_MENU_AT={};refreshShapeEditor();return;}
+  if(ev.key!=='Enter')return;ev.preventDefault();
+  var ed=SHAPE_LAYOUT_EDIT[key];if(!ed||!ed.apply)return;sLayoutEdit={key:key};sShapeLayoutFocus=true;ed.apply(String(el&&el.value||'').trim());shapeAfterRenderFocus();
+}
+/* − / + у размера Fabrication — линия размера на шаг дальше от стекла / ближе (как прежние кнопки). */
+function shapeFabDimNudge(key,step){
+  var ed=SHAPE_LAYOUT_EDIT[key],n=ed&&ed.nudge;if(!sDraft||!n)return;
+  var lk=key+'|line',rec=shapeLayoutEntry(lk),d=n.dir*step*SHAPE_DIM_STEP;
+  if(n.vertical)shapeLayoutSet(lk,(+rec.dx||0)+d,+rec.dy||0);else shapeLayoutSet(lk,+rec.dx||0,(+rec.dy||0)+d);
+  sLayoutEdit={key:key};refreshShapeEditor();
+}
 function shapeLayoutScale(key,step){
   if(!sDraft)return;shapeLayoutAdoptLegacy();var rec=shapeLayoutEntry(key),sc=Math.round(((+rec.scale||1)+(step<0?-.1:.1))*10)/10;
   sc=Math.max(.6,Math.min(2,sc));if(sc===1)delete rec.scale;else rec.scale=sc;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();
@@ -122,7 +137,7 @@ function shapeLayoutScale(key,step){
 /* ↻ — подпись поворачивает чертёжник: 90° за нажатие, четвёртое возвращает (владелец, 07.12.2026: «для всех цифр»). */
 function shapeLayoutTurn(key){if(!sDraft)return;var rec=shapeLayoutEntry(key),t=((+rec.turn||0)+90)%360;if(t)rec.turn=t;else delete rec.turn;shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();}
 /* Угол дюймового чертежа не скрывается, а включается (shapeAngleByChoice). */
-function shapeLayoutHide(key){if(!sDraft)return;shapeLayoutAdoptLegacy();if(shapeAngleByChoice(key))delete shapeLayoutMap()[key];else shapeLayoutEntry(key).hide=true;sLayoutEdit=null;refreshShapeEditor();}
+function shapeLayoutHide(key){if(!sDraft)return;shapeLayoutAdoptLegacy();if(shapeAngleByChoice(key)){delete shapeLayoutMap()[key];sLayoutEdit=null;}else{shapeLayoutEntry(key).hide=true;sLayoutEdit={key:key};}refreshShapeEditor();}
 /* Вершины другие — включённые углы уходят: номер вершины достаётся новой. */
 function shapeAnglesForget(id){var m=sDraft.drawingLayout||{};Object.keys(m).forEach(function(k){if(shapeAngleByChoice(k)&&(id==null||k==='angle:'+id))delete m[k];});}
 /* Записи «скрыто» нет — число спрятал размер Size из 2D sketch (повтор, shapeLiteSheetSvg): «показать» запоминается,
@@ -159,7 +174,11 @@ function shapeLayoutSnap(d,dx,dy,shift){
   /* Косая линия размера — по нормали: магнит и сетка по самому сдвигу. */
   if(d.axis==='n'){var t=dx*d.nx+dy*d.ny;if(Math.abs(t)<SHAPE_LAYOUT_STICK)t=0;t=Math.round(t/SHAPE_LAYOUT_GRID)*SHAPE_LAYOUT_GRID;return [shapeLayoutClamp(t*d.nx),shapeLayoutClamp(t*d.ny)];}
   if(d.axis==='y')dx=d.dx0;else if(d.axis==='x')dy=d.dy0;
-  else if(d.axis==='dim'||shift){if(Math.abs(dx-d.dx0)>=Math.abs(dy-d.dy0))dy=d.dy0;else dx=d.dx0;}
+  else if(d.axis==='dim'||shift){
+    /* Ось выбирается один раз за тягу: раньше на каждом шаге — какая сильнее, и при косом движении число скакало с оси на ось
+       рывками 16–36 точек (владелец 11.12.2026: «проскок, гэп откидывает»). */
+    var mx=Math.abs(dx-d.dx0),my=Math.abs(dy-d.dy0);if(!d.lock&&Math.max(mx,my)>=8)d.lock=mx>=my?'x':'y';
+    if((d.lock||(mx>=my?'x':'y'))==='x')dy=d.dy0;else dx=d.dx0;}
   if(Math.abs(dx)<SHAPE_LAYOUT_STICK)dx=0;if(Math.abs(dy)<SHAPE_LAYOUT_STICK)dy=0;
   return [shapeLayoutClamp(Math.round(dx/SHAPE_LAYOUT_GRID)*SHAPE_LAYOUT_GRID),shapeLayoutClamp(Math.round(dy/SHAPE_LAYOUT_GRID)*SHAPE_LAYOUT_GRID)];
 }
@@ -181,6 +200,9 @@ function shapeLayoutPointerMove(ev){
   var d=sLayoutDrag;if(!d)return;var p=d.at(ev),rx=p.x-d.start.x,ry=p.y-d.start.y;
   if(!d.moved&&Math.hypot(rx,ry)<3)return;d.moved=true;
   var q=shapeLayoutSnap(d,d.dx0+rx,d.dy0+ry,ev.shiftKey);d.dx=q[0];d.dy=q[1];
+  /* Лист держит подпись и линию у края сразу, а не после отпускания: иначе отпустил — и линия отскакивала. */
+  var vb=d.el.ownerSVGElement&&d.el.ownerSVGElement.viewBox&&d.el.ownerSVGElement.viewBox.baseVal;
+  if(vb&&vb.width>60&&vb.height>60){var mg=d.axis==='x'||d.axis==='y'?30:28;d.dx=Math.max(vb.x+mg-d.ax,Math.min(vb.x+vb.width-mg-d.ax,d.dx));d.dy=Math.max(vb.y+mg-d.ay,Math.min(vb.y+vb.height-mg-d.ay,d.dy));}
   d.el.setAttribute('transform',shapeLayoutTransform(d.dx,d.dy,d.s,d.ax,d.ay,d.turn));d.el.classList.add('dragging');
 }
 function shapeLayoutPointerUp(ev){
@@ -188,7 +210,7 @@ function shapeLayoutPointerUp(ev){
   d.el.removeEventListener('pointermove',shapeLayoutPointerMove);d.el.removeEventListener('pointerup',shapeLayoutPointerUp);d.el.removeEventListener('pointercancel',shapeLayoutPointerUp);
   try{d.el.releasePointerCapture(ev.pointerId);}catch(e){}
   if(!d.moved||ev.type==='pointercancel'){if(ev.type!=='pointercancel')shapeLayoutSelect(d.key);else refreshShapeEditor();return;}
-  shapeLayoutAdoptLegacy();shapeLayoutSet(d.key,d.dx,d.dy);sDimEdit=null;sMetricDimEdit=null;sLayoutEdit={key:d.key};refreshShapeEditor();
+  shapeLayoutAdoptLegacy();shapeLayoutSet(d.key,d.dx,d.dy);sDimEdit=null;sMetricDimEdit=null;sLayoutEdit={key:d.key};SHAPE_LAYOUT_MENU_AT={};refreshShapeEditor();
 }
 /* Штамп двигается мышкой прямо на чертеже (владелец, 25.11.2026). Пока
    тянем — двигается только картинка; при отпускании новое место пишется в
@@ -476,6 +498,7 @@ var sMarkAnchorHold={},sMarkAnchorLast=null;
 /* Новая или перенесённая карточка: после отрисовки — в поле зрения и курсор в её главном числе (11.12.2026). */
 var sShapeFocusCard=null;
 function shapeAfterRenderFocus(){
+  if(typeof sShapeLayoutFocus!=='undefined'&&sShapeLayoutFocus){sShapeLayoutFocus=false;var le=document.querySelector('input[data-layout-edit]');if(le){le.focus();le.select();}}
   var id=sShapeFocusCard;if(!id)return;sShapeFocusCard=null;
   var card=document.querySelector("[data-mi-card='"+String(id).replace(/'/g,"\\'")+"']");if(!card)return;
   if(card.scrollIntoView)card.scrollIntoView({block:'nearest'});
@@ -848,7 +871,7 @@ function shapeDimPrune(id,axis){
 }
 function shapeSelectDim(id,axis){
   var same=sDimEdit&&sDimEdit.id===id&&sDimEdit.axis===axis;
-  sMetricDimEdit=null;sDimEdit=same?null:{id:id,axis:axis};
+  sMetricDimEdit=null;sLayoutEdit=null;sDimEdit=same?null:{id:id,axis:axis};
   /* Размер и его карточка — одно и то же: выбрали на чертеже, открылась карточка. */
   /* Размер раскладки не принадлежит ни элементу, ни фиче: раскрывать по нему
      карточку нечего, а на чужом id разворачивалась пустая. */
@@ -886,10 +909,13 @@ function shapeSetDimBy(id,by){
 }
 /* Те же кнопки, что и в панели на чертеже. Нужны обе: скрытый размер иначе
    было бы нечем вернуть, если элемент не выбран. */
+function shapeFabDimHidden(id,axis){var m=(sDraft&&sDraft.drawingLayout)||{},r=m[id+':'+axis];return r?r.hide===true:shapeDimHidden(sDraft,id,axis);}
+function shapeFabDimToggle(id,axis){if(!sDraft)return;var k=id+':'+axis,rec=shapeLayoutEntry(k);if(rec.hide===true)delete rec.hide;else rec.hide=true;shapeLayoutPrune(k);render();}
+function shapeFabDimStep(id,axis,step){var k=id+':'+axis,keep=sLayoutEdit;shapeFabDimNudge(k,step);sLayoutEdit=keep;render();}
 function shapeDimControlsHTML(id,axes){
   return `<div class='shape-dim-controls'>${axes.map(function(a){
-    var hidden=shapeDimHidden(sDraft,id,a.key),off=shapeDimOffset(sDraft,id,a.key);
-    return `<div class='shape-dim-control'><span>${a.label}</span><button type='button' class='sm${hidden?' off':''}' ${onAct('click',shapeToggleDimHide,String(id??''),String(a.key??''))}>${hidden?'Show':'Hide'}</button><button type='button' class='sm' ${onAct('click',shapeNudgeDim,String(id??''),String(a.key??''),-1)}>−</button><button type='button' class='sm' ${onAct('click',shapeNudgeDim,String(id??''),String(a.key??''),1)}>+</button>${off?`<i data-raw>${off>0?'+':''}${off}</i>`:''}</div>`;
+    var hidden=shapeFabDimHidden(id,a.key),off=0;
+    return `<div class='shape-dim-control'><span>${a.label}</span><button type='button' class='sm${hidden?' off':''}' ${onAct('click',shapeFabDimToggle,String(id??''),String(a.key??''))}>${hidden?'Show':'Hide'}</button><button type='button' class='sm' ${onAct('click',shapeFabDimStep,String(id??''),String(a.key??''),-1)}>−</button><button type='button' class='sm' ${onAct('click',shapeFabDimStep,String(id??''),String(a.key??''),1)}>+</button>${off?`<i data-raw>${off>0?'+':''}${off}</i>`:''}</div>`;
   }).join('')}</div>`;
 }
 function shapeManufacturingEdgeDefs(g){
@@ -979,6 +1005,31 @@ function shapeSetManufacturingField(id,k,v){
    а не размеры выреза: размеры знает шаблон в руках человека.
    `__custom` = модели нет в справочнике, имя вписывается руками. */
 const SHAPE_MI_CUSTOM_MODEL='__custom';
+function shapeFabDimManual(id,axis){var m=(sDraft&&sDraft.drawingLayout)||{},k=id+':'+axis,l=m[k+'|line'],n=m[k];return shapeDimOffset(sDraft,id,axis)!==0||shapeDimHidden(sDraft,id,axis)||!!(l&&(l.dx||l.dy))||!!(n&&(n.hide===true||n.dx||n.dy));}
+function shapeFabDimEdit(id,axis,nudge){
+  var out={nudge:nudge},g=sDraft&&shapeManufacturingGeometry();if(!g)return out;
+  var it=shapeManufacturingItemById(id),put=function(v,fn){out.value=shapeFrac16(v);out.apply=fn;};
+  if(it&&it.type==='hole'){var p=shapeManufacturingHolePosition(it,g);if(p&&(axis==='h'||axis==='v'))put(axis==='h'?p.hDistance:p.vDistance,function(v){shapeSetManufacturingHoleDistance(id,axis,v);});
+    else if(axis==='c')put(shapeHoleSpacing(it),function(v){shapeSetHoleSpacing(id,v);});
+    else if(axis==='cv'||axis==='ch')put(axis==='cv'?shapeHoleTripleVSpacing(it):shapeHoleTripleHSpacing(it),function(v){shapeSetHoleTripleSpacing(id,axis==='cv'?'v':'h',v);});
+    return out;}
+  if(it&&axis==='e'){
+    var len=0,run=1;
+    if(it.edgeId&&shapeIsDxfSource(sDraft)&&typeof shapeProdDxfEdgeById==='function'){var de=shapeProdDxfEdgeById(it.edgeId),me=de&&shapeProdDxfMiEdge(de);len=de?de.length:0;run=me?shapeMiRun(it,me):1;}
+    else{var ed=shapeMiEdgeDefs(it,g)[it.edge];if(ed){len=ed.len;run=shapeMiRun(it,ed);}}
+    if(len)put(shapeMiShownDistance(it,len,run),function(v){shapeSetManufacturingDistance(id,v);});
+    return out;}
+  var i=(sDraft.features||[]).findIndex(function(f){return f&&f.id===id;}),f=sDraft.features[i];
+  if(f&&f.type==='cutout'&&(axis==='h'||axis==='v')){var cp=shapeCutoutCenterPosition(f,g);if(cp)put(axis==='h'?cp.hDistance:cp.vDistance,function(v){shapeSetCutoutCenter(i,axis,v);});}
+  else if(f&&shapeIsPointMark(f)&&(axis==='h'||axis==='v')){var sp=shapeStampPosition(f,g);if(sp)put(axis==='h'?sp.hDistance:sp.vDistance,function(v){shapeSetPointAnnotationDistance(i,axis,v,f.type==='stamp'?'Stamp':'Sandblast');});}
+  return out;
+}
+/* R радиуса и Ø отверстия — тоже число в меню своей подписи. */
+function shapeRegisterLabelEdits(){
+  if(!sDraft)return;
+  (sDraft.features||[]).forEach(function(f,i){if(f&&f.type==='radius'&&f.vertexId)SHAPE_LAYOUT_EDIT['radius:R:'+f.vertexId]={value:String(f.radius||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a radius greater than zero.');refreshShapeEditor();return;}setShapeFeature(i,'radius',v);}};});
+  shapeManufacturingItems().forEach(function(it){if(it.type==='hole')SHAPE_LAYOUT_EDIT['feat:'+it.id+':dia']={value:String(it.diameter||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a diameter greater than zero.');refreshShapeEditor();return;}shapeSetManufacturingField(it.id,'diameter',v);render();}};});
+}
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
 function shapeSetManufacturingModel(id,value){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole')return;
@@ -1134,15 +1185,15 @@ function shapeDimMenuSvg(id,axis,cx,cy,by){
    читаются, пока размер не тронули: сдвиг — линии, Hide и ↻ — числу; первая правка переносит их сюда (shapeMbAdopt).
    Оформление листа, в отпечаток ревизии не входит. */
 var SHAPE_MB_SEEN={};
-function shapeMbLegacy(id,axis,dir){
-  var m=sDraft&&sDraft.drawingLayout,none={num:null,line:null};
+function shapeMbLegacy(id,axis,dir,dimsId,vertical){
+  var m=sDraft&&sDraft.drawingLayout,none={num:null,line:null},did=dimsId||id;
   if(m&&(m[id]||m[id+'|line'])){SHAPE_MB_SEEN[id]=null;return none;}
-  var old=String(id).indexOf('mm:')!==0&&sDraft&&sDraft.dims&&sDraft.dims[id]&&sDraft.dims[id][axis];
-  if(!old){SHAPE_MB_SEEN[id]=null;return none;}
-  var num={},line={},sh=Math.round(+old.off||0)*SHAPE_DIM_STEP*(dir||1);
-  if(sh){if(axis==='h')line.dy=sh;else line.dx=sh;}
+  var old=String(id).indexOf('mm:')!==0&&sDraft&&sDraft.dims&&sDraft.dims[did]&&sDraft.dims[did][axis];
+  if(!old||!(+old.off||old.hide===true||+old.turn)){SHAPE_MB_SEEN[id]=null;return none;}
+  var num={},line={},sh=Math.round(+old.off||0)*SHAPE_DIM_STEP*(dir||1),vert=vertical!=null?vertical:axis!=='h';
+  if(sh){if(!vert)line.dy=sh;else line.dx=sh;}
   if(old.hide===true)num.hide=true;if(+old.turn)num.turn=+old.turn;
-  SHAPE_MB_SEEN[id]={axis:axis,num:num,line:line};
+  SHAPE_MB_SEEN[id]={axis:axis,num:num,line:line,dims:did};
   return {num:Object.keys(num).length?num:null,line:Object.keys(line).length?line:null};
 }
 function shapeMbAdopt(key){
@@ -1150,13 +1201,14 @@ function shapeMbAdopt(key){
   var m=shapeLayoutMap();
   if(!m[id]&&Object.keys(seen.num).length)m[id]=Object.assign({},seen.num);
   if(!m[id+'|line']&&Object.keys(seen.line).length)m[id+'|line']=Object.assign({},seen.line);
-  var d=sDraft.dims&&sDraft.dims[id];if(d){delete d[seen.axis];if(!Object.keys(d).length)delete sDraft.dims[id];}
+  var did=seen.dims||id,d=sDraft.dims&&sDraft.dims[did];
+  if(d&&d[seen.axis]){var r=d[seen.axis];delete r.off;delete r.hide;delete r.turn;if(!Object.keys(r).length)delete d[seen.axis];if(!Object.keys(d).length)delete sDraft.dims[did];}
   SHAPE_MB_SEEN[id]=null;
 }
 /* c = {lines — линия размера с засечками, a, b — её концы вдоль, pos — место поперёк, dir 'h' / 'v', text {svg, x, y} — число и
    его середина, from — точка линии для выноски}. */
 function shapeMbDimItem(o,key,c){
-  var lg=shapeMbLegacy(key,o.axis,o.dir),m=(sDraft&&sDraft.drawingLayout)||{},lk=key+'|line',t=c.text||{svg:'',x:0,y:0},layout={},vw=o.T&&o.T.vw,vh=o.T&&o.T.vh;
+  var lg=shapeMbLegacy(key,o.axis,o.dir,o.fabDims,o.vertical!=null?!!o.vertical:undefined),m=(sDraft&&sDraft.drawingLayout)||{},lk=key+'|line',t=c.text||{svg:'',x:0,y:0},layout={},vw=o.T&&o.T.vw,vh=o.T&&o.T.vh;
   /* Линия и число не уходят за лист: иначе их не достать мышью, а Reset — в их меню. */
   /* m — запас от края: у линии 12 px, у числа 28 — чтобы на листе было всё число, а не его половина (аудит 10.12.2026). */
   var lim=function(r,x,y,m){if(!r||!(vw>24&&vh>24))return r;m=m||12;var dx=+r.dx||0,dy=+r.dy||0,ex=Math.max(m-x,Math.min(vw-m-x,dx)),ey=Math.max(m-y,Math.min(vh-m-y,dy));return ex===dx&&ey===dy?r:Object.assign({},r,{dx:ex,dy:ey});};
@@ -1166,8 +1218,8 @@ function shapeMbDimItem(o,key,c){
   var wrap=function(svg,cls){return svg?`<g class='${cls||'shape-mi-prod-dims'+(o.cls?' '+o.cls:'')}' data-mb-dim='${esc(key)}'>${svg}</g>`:'';};
   var label=`<g class='shape-mb-num'>${t.svg}</g>`,hid=shapeAnnDimHidden(opts,key);
   /* Скрытый — только кружок «+» в редакторе, на печати ничего; размером он не считается. */
-  if(hid)return wrap(shapeAnnItem(opts,hid,label,t.x,t.y),'shape-mb-hidden');
-  return wrap(shapeAnnLineItem(opts,key,c.lines+shapeAnnItem(opts,key,label,t.x,t.y,{from:c.from,axis:'dim',vw:opts.vw}),c.a,c.b,c.pos,c.dir));
+  if(hid){if(o.fabDims&&!o.selected&&!(sLayoutEdit&&sLayoutEdit.key===hid))return '';return wrap(shapeAnnItem(opts,hid,label,t.x,t.y),'shape-mb-hidden');}
+  return wrap(shapeAnnLineItem(opts,key,c.lines+shapeAnnItem(opts,key,label,t.x,t.y,{from:c.from,axis:'dim',vw:opts.vw,shift:c.dir==='h'?[0,ly]:[lx,0]}),c.a,c.b,c.pos,c.dir));
 }
 /* o = {id, axis, a:[x,y], b:[x,y], pos, dir, text, side, selected}
    axis 'h' — линия горизонтальна на y=pos, 'v' и 'e' — вертикальна на x=pos.
@@ -1188,7 +1240,12 @@ function shapeDimChainSvg(o){
      вертикальную линию с повёрнутым текстом и координатой Y, поставленной
      вместо X. */
   /* Лист в мм — свой набор мест подписей (ключ mm:…), как у остальных подписей мм-листа. */
-  var vertical=o.vertical!=null?!!o.vertical:o.axis!=='h',free=!!o.free,fkey=free?(shapeMbMm(o.T)?'mm:':'')+o.id:'',hidden=!free&&shapeDimHidden(sDraft,o.id,o.axis);
+  /* Размеры Fabrication (отверстие, фурнитура, окно, штамп) — тот же механизм, что у габарита и Muntin: линия и число тянутся
+     мышью, клик по числу — поле ввода прямо на чертеже (владелец 11.12.2026: «если могу двигать линии, почему не могу двигать
+     для фабрикатион»). Ключ — id:ось: у отверстия два размера. */
+  var fab=!o.free&&String(o.id).indexOf(SHAPE_MUNTIN_DIM)!==0;
+  var vertical=o.vertical!=null?!!o.vertical:o.axis!=='h',free=!!o.free||fab,fkey=free?(shapeMbMm(o.T)?'mm:':'')+o.id+(fab?':'+o.axis:''):'',hidden=!free&&shapeDimHidden(sDraft,o.id,o.axis);
+  if(fab){o=Object.assign({},o,{fabDims:o.id});SHAPE_LAYOUT_EDIT[fkey]=shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1});}
   var pos=o.pos+(free?0:o.dir*shapeDimChainShift(o));
   var active=shapeDimUi&&shapeDimIsActive(o.id,o.axis);
   var pick=`${onActStop('click',shapeSelectDim,String(o.id??''),String(o.axis??''))}`;
@@ -1289,7 +1346,7 @@ function shapePointDims(o){
 }
 function shapeHoleRows(T,g){
   var rows=shapeManufacturingItems().map(function(item){
-    var pos=item.type==='hole'&&shapeDimOffset(sDraft,item.id,'h')===0&&!shapeDimHidden(sDraft,item.id,'h')&&shapeManufacturingHolePosition(item,g);
+    var pos=item.type==='hole'&&!shapeFabDimManual(item.id,'h')&&shapeManufacturingHolePosition(item,g);
     return pos&&{id:item.id,y:shapeAt(T,[item.x,item.y])[1],ref:pos.hRef+pos.vRef+pos.hDatum,d:pos.hDistance};
   }).filter(Boolean).sort(function(a,b){return a.d-b.d;}),out={};
   rows.forEach(function(r,i){out[r.id]=rows.slice(0,i).filter(function(q){return q.ref===r.ref&&Math.abs(q.y-r.y)<20;}).length;});
@@ -1302,7 +1359,7 @@ function shapeHoleLaneShift(lane,room){return lane?lane*28+(room<30?20:0):0;}
    остаётся на своей линии; сдвинутый руками (− / +) размер не трогаем. */
 function shapeHoleLanes(T,g){
   var rows=shapeManufacturingItems().map(function(item){
-    var pos=item.type==='hole'&&shapeDimOffset(sDraft,item.id,'v')===0&&!shapeDimHidden(sDraft,item.id,'v')&&shapeManufacturingHolePosition(item,g);
+    var pos=item.type==='hole'&&!shapeFabDimManual(item.id,'v')&&shapeManufacturingHolePosition(item,g);
     return pos&&{id:item.id,x:shapeAt(T,[item.x,item.y])[0],ref:pos.vRef+pos.hRef,d:pos.vDistance};
   }).filter(Boolean).sort(function(a,b){return a.d-b.d;}),out={};
   rows.forEach(function(r,i){out[r.id]=rows.slice(0,i).filter(function(q){return q.ref===r.ref&&Math.abs(q.x-r.x)<24;}).length;});
@@ -1732,6 +1789,7 @@ function shapeDxfPreviewSvg(source,includeMarks,still){
   </svg>`;
 }
 function shapeDrawnProductionSvg(result,interactive,extra){
+  if(interactive)shapeRegisterLabelEdits();
   /* extra — режим печатного листа: он несёт свою шапку и свою подпись, поэтому
      чертёж рисуется без заголовка и в чёрно-белом варианте. */
   /* screen — чертёж в окне формы: шапка (вид, SO · Line) и Perimeter / Thickness уже есть в интерфейсе вокруг, на листе их нет
