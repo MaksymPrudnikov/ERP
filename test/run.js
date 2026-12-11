@@ -4744,7 +4744,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       sWorkspaceTab='cutout';sManufacturingSelected='m1';render();
       const root=document.getElementById('app');
       const kinds=[...root.querySelectorAll('.shape-cut-group.marks .shape-mi-toolbar button')].map(b=>b.textContent.trim());
-      const model=root.querySelector('.shape-mi-card.expanded select');
+      /* Поля места — выше модели (11.12.2026): модель — свой select в строке Model. */
+      const model=root.querySelector('.shape-mi-card.expanded .shape-hw-modelrow select');
       const marker=[...root.querySelectorAll('.shape-mi-marker text')].map(x=>x.textContent).join(' | ');
       const out={accordions:[...root.querySelectorAll('.shape-accordion-head b')].map(x=>x.textContent),
         cutout:root.querySelectorAll('.shape-cutout-workspace').length,
@@ -4853,8 +4854,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const id=f.id;removeShapeFeature(index);out.deletePrunesDims=!sDraft.dims[id];sEdit=null;sDraft=null;render();return out;
     }), {initial:{x:'24',y:'18',h:'left',v:'bottom'},coverage:['Full covered','Pattern'],sides:['Front','Back'],stored:{x:'43',y:'30',coverage:'pattern',side:'back'},point:[43,30],cardInMarks:true,cardInCuts:false,service:[['Sandblast · Pattern · Back',1]],drawing:true,requirement:['Sandblast · Pattern · Back'],machine:false,deletePrunesDims:true});
     eq('выбранная модель видна и после того, как её выключили или удалили из справочника', await t.p.evaluate(() => {
-      function field(){const c=document.querySelector('.shape-mi-card.expanded');const sel=c.querySelector('select');
-        return {selected:sel.options[sel.selectedIndex].textContent,note:c.querySelector('label small').textContent};}
+      function field(){const c=document.querySelector('.shape-mi-card.expanded');const sel=c.querySelector('.shape-hw-modelrow select'),lab=sel.closest('label');
+        return {selected:sel.options[sel.selectedIndex].textContent,note:lab.querySelector('small').textContent};}
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';
       sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'a',type:'hinge',edge:'left',distance:4,modelId:'hw-hinge-vienna-180',model:'Vienna 180'})];
       sWorkspaceTab='cutout';sManufacturingSelected='a';render();const listed=field();
