@@ -1601,8 +1601,12 @@ function shapeMiSizesSvg(item,g,T,AT,selected,lay){
       out+=shapeDimChainSvg({id:item.id,axis:'sd',vertical:true,a:[xb,0],b:[xb,Y(sz.d)],pos:xb+24,dir:1,side:1,text:dp,selected:selected,T:T,turn:turn,witness:true});
     }
   }
-  var note=function(key,at,dir,text){var A=P(at[0],at[1]),D=P(at[0]+dir[0],at[1]+dir[1]),dx=D[0]-A[0],dy=D[1]-A[1],L=Math.hypot(dx,dy)||1,tx=A[0]+dx/L*30,ty=A[1]+dy/L*30;
-    return shapeAnnItem(lay,key,`<text class='shape-mi-size-note' x='${tx}' y='${ty+5}' text-anchor='${dx<-.2*L?'end':dx>.2*L?'start':'middle'}'>${esc(text)}</text>`,tx,ty,{from:[Math.round(A[0]*10)/10,Math.round(A[1]*10)/10],inline:true});};
+  /* Подпись — наружу от дуги и вбок (на 18 px): прямо наружу она садилась на размер ширины за вырезом. */
+  var note=function(key,at,dir,text){var A=P(at[0],at[1]),D=P(at[0]+dir[0],at[1]+dir[1]),dx=D[0]-A[0],dy=D[1]-A[1],L=Math.hypot(dx,dy)||1,tx=A[0]+dx/L*24+(dx<0?-18:18),ty=A[1]+dy/L*24;
+    /* Выноска от дуги к подписи — пока подпись на своём месте; отвели мышью — выноску ведёт сама подпись (как у Ø отверстия). */
+    var rec=shapeLayoutRec(lay,key),moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12;
+    return (moved?'':`<line class='shape-mi-hole-leader' x1='${A[0]}' y1='${A[1]}' x2='${tx}' y2='${ty}'/>`)+
+      shapeAnnItem(lay,key,`<text class='shape-mi-size-note' x='${tx}' y='${ty+5}' text-anchor='${dx<-.2*L?'end':dx>.2*L?'start':'middle'}'>${esc(text)}</text>`,tx,ty,{from:[Math.round(A[0]*10)/10,Math.round(A[1]*10)/10],inline:true});};
   sz.radii.forEach(function(a,i){out+=note('hws:'+item.id+':r'+i,a.mid,a.dir,(a.n>1?a.n+' × ':'')+'R '+shapeDrawingDim16(a.r));});
   sz.holes.forEach(function(h,i){var dir=[.7,.7];out+=note('hws:'+item.id+':h'+i,[h.at[0]+h.r*dir[0],h.at[1]+h.r*dir[1]],dir,(h.n>1?h.n+' × ':'')+'Ø '+shapeDrawingDim16(2*h.r));});
   return out;

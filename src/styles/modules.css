@@ -389,6 +389,7 @@ svg .shape-mi-prod-dims:not([data-mb-dim^="mb:"]):not([data-mb-dim^="mm:mb:"]) l
 .shape-dim-btn{cursor:pointer}
 /* «On the drawing: Name | Sizes» в карточке метки и подписи R / Ø у выреза на чертеже. */
 .shape-hw-show{display:flex;align-items:center;gap:8px;margin:0 0 6px}.shape-hw-show>span:first-child{font-size:11px;color:var(--text-2)}
+svg .shape-mi-marker line.shape-mi-hole-leader{stroke:var(--text-3);stroke-width:1.15;fill:none}
 svg .shape-mi-marker text.shape-mi-size-note{fill:var(--draw-num)!important;font:700 16px ui-monospace,SFMono-Regular,Menlo,monospace;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
 /* Размер метки — графитом, а не цветом метки (петля, патч, отверстие красили и свои размеры); подпись метки — своим цветом. */
 .shape-mi-marker .shape-mi-prod-dims line:not(.shape-dim-hit):not(.shape-layout-hit),.shape-mi-marker .shape-mi-prod-dims .shape-dim-tick{stroke:var(--draw-dim);stroke-width:1.15}
