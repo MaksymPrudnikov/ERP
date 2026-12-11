@@ -227,6 +227,13 @@ function shapeValidateComputed(def,geo,fg){
     var a=fg.holes[i],b=fg.holes[j],min=(a.diameter+b.diameter)/2;if(Math.hypot(a.center[0]-b.center[0],a.center[1]-b.center[1])<min-eps)errors.push('Holes '+a.id+' and '+b.id+' overlap.');
   }
   (fg.holes||[]).forEach(function(h){(fg.cutouts||[]).forEach(function(c){if(fabPointInPoly(h.center,c.points)||fabPointPolyDistance(h.center,c.points)<h.diameter/2-eps)errors.push('Hole '+h.id+' overlaps cutout '+c.id+'.');});});
+  /* Одиночное отверстие за стеклом или в окне — не «кирпич» (его могли сдвинуть сменой размера), но в Finished DXF его не будет:
+     предупреждение (11.12.2026). */
+  (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)===1;}).forEach(function(item){
+    var c=[+item.x||0,+item.y||0],at='Hole at '+dimIn16(c[0])+', '+dimIn16(c[1]);
+    if(pts.length>=3&&!fabPointInPoly(c,pts))warns.push(at+': the center is outside the glass — not in the DXF.');
+    else if((fg.cutouts||[]).some(function(cu){return cu.points&&fabPointInPoly(c,cu.points);}))warns.push(at+': the center is inside a cutout — not in the DXF.');
+  });
   (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)>1;}).forEach(function(item){
     var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=count===3?'Hole Triple ':'Hole Double ';
     if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-eps)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
