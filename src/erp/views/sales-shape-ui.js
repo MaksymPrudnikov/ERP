@@ -217,7 +217,9 @@ function shapeStampPointerUp(ev){
   if(!d.moved||ev.type==='pointercancel'){d.el.removeAttribute('transform');d.el.classList.remove('dragging');if(!d.moved)toggleShapeFeatureCard(d.f.id);return;}
   var T=shapeIsDxfSource(sDraft)&&typeof shapeProdDxfTransform==='function'?shapeProdDxfTransform():shapeDrawnPreviewTransform(shapeDraftResult());
   var from=T&&shapeAt(T,[inch(d.f.x),inch(d.f.y)]),to=T&&shapeInv(T,[from[0]+d.dx,from[1]+d.dy]),x=T?shapeSnapManufacturing16(to[0]):NaN,y=T?shapeSnapManufacturing16(to[1]):NaN;
-  if(T&&T.sc>0&&isFinite(x)&&isFinite(y)&&fabPointInPoly([x,y],T.P)){d.f.x=shapeFrac16(x);d.f.y=shapeFrac16(y);}
+  if(T&&T.sc>0&&isFinite(x)&&isFinite(y)&&fabPointInPoly([x,y],T.P)){
+    var g0=shapeManufacturingGeometry(),p0=g0&&shapeStampPosition(d.f,g0);if(p0){shapePinRef(d.f.id,'h',p0.hRef);shapePinRef(d.f.id,'v',p0.vRef);}
+    d.f.x=shapeFrac16(x);d.f.y=shapeFrac16(y);}
   render();
 }
 if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('keydown',function(ev){
@@ -329,7 +331,7 @@ function setShapeSimple(edge,k,v){sDraft.smart[edge][k]=v||null;refreshShapeEdit
 function setShapeElbow(edge,k,v){sDraft.smart[edge].elbow[k]=v||null;refreshShapeEditor();}
 /* Чистка идёт ДО render(): панель ошибок рисуется раньше блока Smart-полей, и
    уборка только в нём оставляла бы красный «missing edge» висеть ещё один кадр. */
-function setShapeCorner(c,v){var S=shapeDraftLine();S.shape.smart.corners[c]=v;ssSyncExtra(S);sDraft.smart=S.shape.smart;shapePruneExtraEdgeOps(sDraft.smart);render();}
+function setShapeCorner(c,v){var S=shapeDraftLine();S.shape.smart.corners[c]=v;ssSyncExtra(S);sDraft.smart=S.shape.smart;shapePruneExtraEdgeOps(sDraft.smart);shapeForgetDeadRadii();render();}
 function setShapeCornerOffset(c,k,v){sDraft.smart.cornerOffsets[c][k]=v||(k.indexOf('Dir')>=0?null:'');refreshShapeEditor();}
 function setShapeExtra(id,v){if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};sDraft.smart.extraEdges[id].len=v;refreshShapeEditor();}
 /* Скос ребра нотча: out — величина ухода, dir — направление. */
@@ -441,6 +443,23 @@ function shapeRefDatums(g,x,y){
       bo=fabAxisEdgeCoord(P,p,'v','bottom'),t=fabAxisEdgeCoord(P,p,'v','top');
   return {left:l==null?b.minX:l,right:r==null?b.maxX:r,bottom:bo==null?b.minY:bo,top:t==null?b.maxY:t};
 }
+/* Отсчёт от стороны или от центра (владелец 11.12.2026: «везде есть лево, право, верх, низ, но нет по центру стекла»).
+   Center — середина габарита стекла; число от неё со знаком: минус — влево / вниз, 0 — ровно по центру. Остальные —
+   от кромки на линии точки (shapeRefDatums), как было. Одна дверь для окна, отверстия, штампа, Sandblast и привязок. */
+function shapeRefNorm(axis,ref){return ref==='center'?'center':axis==='h'?(ref==='right'?'right':'left'):(ref==='top'?'top':'bottom');}
+function shapeRefMid(g,axis){var b=(g&&g.b)||{minX:0,maxX:0,minY:0,maxY:0};return axis==='h'?(b.minX+b.maxX)/2:(b.minY+b.maxY)/2;}
+function shapeRefDatum(g,dat,axis,ref){return ref==='center'?shapeRefMid(g,axis):axis==='h'?(ref==='right'?dat.right:dat.left):(ref==='top'?dat.top:dat.bottom);}
+function shapeRefDist(g,dat,axis,ref,c){var o=shapeRefDatum(g,dat,axis,ref);return shapeSnapManufacturing16(ref==='right'||ref==='top'?o-c:c-o);}
+function shapeRefCoord(g,dat,axis,ref,d){var o=shapeRefDatum(g,dat,axis,ref);return ref==='right'||ref==='top'?o-d:o+d;}
+/* Выбор отсчёта в карточке и подсказка под числом. */
+function shapeRefOptionsHTML(axis,cur){
+  var list=axis==='h'?[['left','Left'],['center','Center'],['right','Right']]:[['bottom','Bottom'],['center','Center'],['top','Top']];
+  return list.map(function(o){return `<option value='${o[0]}' ${cur===o[0]?'selected':''}>${o[1]}</option>`;}).join('');
+}
+function shapeRefHint(axis,ref){return ref==='center'?'from the glass center · '+(axis==='h'?'− left':'− down')+' · 1/16″':'from the '+ref+' edge · 1/16″';}
+/* Число ввели — отсчёт, который человек видел, записывается: иначе после ввода ERP сам брал ближнюю сторону и «20 снизу»
+   становилось «16 сверху» (владелец 11.12.2026). Записанный не трогается. */
+function shapePinRef(id,axis,ref){var rec=shapeDimEntry(id,axis);if(!rec.ref)rec.ref=ref;}
 /* ---------- Метка держится за свой край ----------
    Владелец 2 сентября 2026: «если изменить высоту фигуры с учётом отверстия, то
    метка пусть следует расстоянию, указанному от края». В записи по-прежнему
@@ -498,8 +517,8 @@ function shapeSolveAnchorPoint(g,a,x0,y0){
   var x=x0,y=y0,i,d,nx,ny;
   for(i=0;i<5;i++){
     d=shapeRefDatums(g,x,y);
-    nx=shapeSnapManufacturing16(a.hRef==='right'?d.right-a.h:d.left+a.h);
-    ny=shapeSnapManufacturing16(a.vRef==='top'?d.top-a.v:d.bottom+a.v);
+    nx=shapeSnapManufacturing16(shapeRefCoord(g,d,'h',shapeRefNorm('h',a.hRef),a.h));
+    ny=shapeSnapManufacturing16(shapeRefCoord(g,d,'v',shapeRefNorm('v',a.vRef),a.v));
     if(!isFinite(nx)||!isFinite(ny))return null;
     if(Math.abs(nx-x)<1/64&&Math.abs(ny-y)<1/64){x=nx;y=ny;break;}
     x=nx;y=ny;
@@ -519,15 +538,17 @@ function shapeApplyMarkAnchors(snap){
   shapeManufacturingItems().forEach(function(item){
     var a=snap.holes[item.id];
     if(a&&item.type==='hole'){
-      place(item.id,a,item.x,item.y,function(p){
-        if(shapeHolePairProblem(Object.assign({},item,{x:p[0],y:p[1]}),g))return false;
-        item.x=p[0];item.y=p[1];return true;
+      var sh=shapeHoleGroupShift(item),ox=a.hRef==='center'?sh[0]:0,oy=a.vRef==='center'?sh[1]:0;
+      place(item.id,a,item.x+ox,item.y+oy,function(p){
+        var q=[shapeSnapManufacturing16(p[0]-ox),shapeSnapManufacturing16(p[1]-oy)];
+        if(shapeHolePairProblem(Object.assign({},item,{x:q[0],y:q[1]}),g))return false;
+        item.x=q[0];item.y=q[1];return true;
       });
       return;
     }
     var e=snap.edges[item.id],ed=e&&shapeMiEdgeDefs(item,g,defs)[e.edge];
     if(!ed)return;
-    var along=e.shown/shapeMiRun(item,ed),d=shapeMiRefIsEnd(item.id)?ed.len-along:along;
+    var along=e.shown/shapeMiRun(item,ed),d=shapeMiRefIsMid(item.id)?ed.len/2+along:shapeMiRefIsEnd(item.id)?ed.len-along:along;
     d=shapeSnapManufacturing16(Math.max(0,Math.min(ed.len,d)));
     if(isFinite(d)&&Math.abs(d-(+item.distance||0))>1e-9){item.distance=d;moved=true;}
   });
@@ -554,26 +575,32 @@ function shapeGeometryEdit(fn){
   if(shapeApplyMarkAnchors(snap))refreshShapeEditor();
   return out;
 }
+/* У пары и тройки отсчёт Center — до середины группы, от кромки — до первого центра (как было). */
+function shapeHoleGroupShift(item){
+  var C=shapeHoleCenters(item),xs=C.map(function(c){return c[0];}),ys=C.map(function(c){return c[1];});
+  return [(Math.min.apply(null,xs)+Math.max.apply(null,xs))/2-item.x,(Math.min.apply(null,ys)+Math.max.apply(null,ys))/2-item.y];
+}
 function shapeManufacturingHolePosition(item,g){
   g=g||shapeManufacturingGeometry();if(!g||!item||item.type!=='hole')return null;
-  var hRef=item.hRef==='right'?'right':'left',vRef=item.vRef==='top'?'top':'bottom',dat=shapeRefDatums(g,item.x,item.y);
+  var hRef=shapeRefNorm('h',item.hRef),vRef=shapeRefNorm('v',item.vRef),dat=shapeRefDatums(g,item.x,item.y),sh=shapeHoleGroupShift(item);
+  var hx=item.x+(hRef==='center'?sh[0]:0),vy=item.y+(vRef==='center'?sh[1]:0);
   var left=shapeSnapManufacturing16(item.x-dat.left),right=shapeSnapManufacturing16(dat.right-item.x),bottom=shapeSnapManufacturing16(item.y-dat.bottom),top=shapeSnapManufacturing16(dat.top-item.y);
-  return {hRef:hRef,vRef:vRef,hDistance:hRef==='right'?right:left,vDistance:vRef==='top'?top:bottom,left:left,right:right,bottom:bottom,top:top,
-    hDatum:hRef==='right'?dat.right:dat.left,vDatum:vRef==='top'?dat.top:dat.bottom};
+  return {hRef:hRef,vRef:vRef,hDistance:shapeRefDist(g,dat,'h',hRef,hx),vDistance:shapeRefDist(g,dat,'v',vRef,vy),left:left,right:right,bottom:bottom,top:top,
+    hDatum:shapeRefDatum(g,dat,'h',hRef),vDatum:shapeRefDatum(g,dat,'v',vRef)};
 }
 function shapeSetManufacturingHoleReference(id,axis,ref){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type!=='hole')return;
-  if(axis==='h'&&(ref==='left'||ref==='right'))item.hRef=ref;
-  if(axis==='v'&&(ref==='bottom'||ref==='top'))item.vRef=ref;
+  if(axis==='h'&&(ref==='left'||ref==='right'||ref==='center'))item.hRef=ref;
+  if(axis==='v'&&(ref==='bottom'||ref==='top'||ref==='center'))item.vRef=ref;
   render();
 }
 function shapeSetManufacturingHoleDistance(id,axis,v){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type!=='hole')return;
   var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry();if(!parsed.ok||!g){alert('Enter a valid hole position in inches.');render();return;}
-  var d=shapeSnapManufacturing16(parsed.v);if(!isFinite(d)||d<0){alert('Hole position must be zero or greater.');render();return;}
-  var x=item.x,y=item.y,dat=shapeRefDatums(g,item.x,item.y);
-  if(axis==='h')x=(item.hRef==='right'?dat.right-d:dat.left+d);
-  else if(axis==='v')y=(item.vRef==='top'?dat.top-d:dat.bottom+d);
+  var ref=shapeRefNorm(axis,axis==='h'?item.hRef:item.vRef),d=shapeSnapManufacturing16(parsed.v);if(!isFinite(d)||d<0&&ref!=='center'){alert('Hole position must be zero or greater.');render();return;}
+  var x=item.x,y=item.y,dat=shapeRefDatums(g,item.x,item.y),sh=shapeHoleGroupShift(item);
+  if(axis==='h')x=shapeRefCoord(g,dat,'h',ref,d)-(ref==='center'?sh[0]:0);
+  else if(axis==='v')y=shapeRefCoord(g,dat,'v',ref,d)-(ref==='center'?sh[1]:0);
   else return;
   x=shapeSnapManufacturing16(x);y=shapeSnapManufacturing16(y);
   var moved=Object.assign({},item,{x:x,y:y}),problem=shapeHolePairProblem(moved,g);
@@ -653,13 +680,16 @@ function shapeNotchCardsHTML(){
     return `<div class='shape-notch-row'><span class='shape-mi-kind notch'>NOTCH</span><b>${esc(n.label)}</b><span>${esc(String(n.mode))}${n.pieces>1?' · ×'+n.pieces:''}</span><select ${onAct('change',setShapeNotchMethod,String(n.k??''),EL_VALUE)}><option value='hand' ${n.method==='hand'?'selected':''}>Hand notch</option><option value='cnc' ${n.method==='cnc'?'selected':''}>CNC notch</option></select></div>`;
   }).join('')}</div>`;
 }
-function shapeManufacturingEdgeLabel(edge){return edge==='left'?'Left':edge==='right'?'Right':edge==='top'?'Top':'Bottom';}
+function shapeManufacturingEdgeLabel(edge){return edge==='center'?'Center':edge==='left'?'Left':edge==='right'?'Right':edge==='top'?'Top':'Bottom';}
 /* ---------- Привязка размера и его оформление ----------
    У отверстия привязку задают его собственные hRef/vRef. У фурнитуры и выреза
    она живёт в карте оформления фигуры: сама величина всегда каноническая
    (`distance` от начала кромки, `x`/`y` у выреза), а привязка отвечает только
    на вопрос «от какого края мерить». Так у одного факта остаётся один хозяин. */
 function shapeMiRefIsEnd(id){return shapeDimRef(sDraft,id,'e','start')==='end';}
+/* Center у фурнитуры (11.12.2026) — от середины кромки или стороны окна; число со знаком: минус — к началу кромки. */
+function shapeMiRefIsMid(id){return shapeDimRef(sDraft,id,'e','start')==='mid';}
+function shapeMiRef(id){return shapeMiRefIsMid(id)?'mid':shapeMiRefIsEnd(id)?'end':'start';}
 /* Наклон заметен, когда длина кромки больше её проекции на 1/32″: до этого
    размер вдоль кромки и по прямой — одно число в 1/16″. */
 function shapeMiEdgeSlanted(e){return !!e&&e.len-Math.max(Math.abs(e.end[0]-e.start[0]),Math.abs(e.end[1]-e.start[1]))>1/32;}
@@ -673,12 +703,14 @@ function shapeMiRun(item,e){
 }
 function shapeMiEdgeDistance(item,edgeLen){
   var d=shapeSnapManufacturing16(+item.distance||0),len=+edgeLen;
+  if(isFinite(len)&&len>0&&shapeMiRefIsMid(item.id))return shapeSnapManufacturing16(d-len/2);
   return isFinite(len)&&len>0&&shapeMiRefIsEnd(item.id)?Math.max(0,len-d):d;
 }
 function shapeMiShownDistance(item,edgeLen,run){
   return shapeSnapManufacturing16(shapeMiEdgeDistance(item,edgeLen)*(run||1));
 }
-function shapeMiOriginText(edge,fromEnd,cutout){
+function shapeMiOriginText(edge,fromEnd,cutout,mid){
+  if(mid)return (cutout?'from the middle of the cutout edge':'from the middle of the edge')+' to the center';
   if(cutout)return (edge==='left'||edge==='right'?(fromEnd?'from the cutout top corner':'from the cutout bottom corner'):(fromEnd?'from the cutout right corner':'from the cutout left corner'))+' to the center';
   if(edge==='left'||edge==='right')return fromEnd?'from the top corner to the center':'from the bottom corner to the center';
   return fromEnd?'from the right corner to the center':'from the left corner to the center';
@@ -691,14 +723,10 @@ function shapeCutoutCenterPosition(f,g){
   var cx=inch(f.x)+inch(f.width)/2,cy=inch(f.y)+inch(f.height)/2;
   if(!isFinite(cx)||!isFinite(cy))return null;
   var dat=shapeRefDatums(g,cx,cy);
-  var hRef=shapeDimRef(sDraft,f.id,'h','')||((cx-dat.left)<=(dat.right-cx)?'left':'right');
-  var vRef=shapeDimRef(sDraft,f.id,'v','')||((cy-dat.bottom)<=(dat.top-cy)?'bottom':'top');
-  if(hRef!=='right')hRef='left';
-  if(vRef!=='top')vRef='bottom';
-  var left=shapeSnapManufacturing16(cx-dat.left),right=shapeSnapManufacturing16(dat.right-cx),
-      bottom=shapeSnapManufacturing16(cy-dat.bottom),top=shapeSnapManufacturing16(dat.top-cy);
-  return {hRef:hRef,vRef:vRef,hDistance:hRef==='right'?right:left,vDistance:vRef==='top'?top:bottom,center:[cx,cy],
-    hDatum:hRef==='right'?dat.right:dat.left,vDatum:vRef==='top'?dat.top:dat.bottom};
+  var hRef=shapeRefNorm('h',shapeDimRef(sDraft,f.id,'h','')||((cx-dat.left)<=(dat.right-cx)?'left':'right'));
+  var vRef=shapeRefNorm('v',shapeDimRef(sDraft,f.id,'v','')||((cy-dat.bottom)<=(dat.top-cy)?'bottom':'top'));
+  return {hRef:hRef,vRef:vRef,hDistance:shapeRefDist(g,dat,'h',hRef,cx),vDistance:shapeRefDist(g,dat,'v',vRef,cy),center:[cx,cy],
+    hDatum:shapeRefDatum(g,dat,'h',hRef),vDatum:shapeRefDatum(g,dat,'v',vRef)};
 }
 /* Stamp position is stored as one canonical point. Left/Right and Bottom/Top
    only choose which finished bound the operator measures from, exactly like a
@@ -746,13 +774,10 @@ function shapeStampPosition(f,g){
   if(!f||!g||!g.b)return null;
   var x=inch(f.x),y=inch(f.y);if(!isFinite(x)||!isFinite(y))return null;
   var dat=shapeRefDatums(g,x,y);
-  var hRef=shapeDimRef(sDraft,f.id,'h','')||((x-dat.left)<=(dat.right-x)?'left':'right');
-  var vRef=shapeDimRef(sDraft,f.id,'v','')||((y-dat.bottom)<=(dat.top-y)?'bottom':'top');
-  if(hRef!=='right')hRef='left';if(vRef!=='top')vRef='bottom';
-  var left=shapeSnapManufacturing16(x-dat.left),right=shapeSnapManufacturing16(dat.right-x),
-      bottom=shapeSnapManufacturing16(y-dat.bottom),top=shapeSnapManufacturing16(dat.top-y);
-  return {hRef:hRef,vRef:vRef,hDistance:hRef==='right'?right:left,vDistance:vRef==='top'?top:bottom,point:[x,y],
-    hDatum:hRef==='right'?dat.right:dat.left,vDatum:vRef==='top'?dat.top:dat.bottom};
+  var hRef=shapeRefNorm('h',shapeDimRef(sDraft,f.id,'h','')||((x-dat.left)<=(dat.right-x)?'left':'right'));
+  var vRef=shapeRefNorm('v',shapeDimRef(sDraft,f.id,'v','')||((y-dat.bottom)<=(dat.top-y)?'bottom':'top'));
+  return {hRef:hRef,vRef:vRef,hDistance:shapeRefDist(g,dat,'h',hRef,x),vDistance:shapeRefDist(g,dat,'v',vRef,y),point:[x,y],
+    hDatum:shapeRefDatum(g,dat,'h',hRef),vDatum:shapeRefDatum(g,dat,'v',vRef)};
 }
 /* Штамп встаёт так, чтобы ВСЯ его надпись была на стекле, а не только
    центр: в остром углу треугольника центр внутри, а надпись висела за
@@ -790,12 +815,13 @@ function shapeSetPointAnnotationDistance(index,axis,value,noun){
   var f=sDraft&&sDraft.features&&sDraft.features[index],g=shapeManufacturingGeometry(),parsed=fabParseDimStrict(value);if(!f||!shapeIsPointMark(f))return;
   noun=noun||'Drawing mark';
   if(!g||!parsed.ok){alert('Enter a valid '+noun.toLowerCase()+' position in inches.');render();return;}
-  var d=shapeSnapManufacturing16(parsed.v);if(!isFinite(d)||d<0){alert(noun+' position must be zero or greater.');render();return;}
   var pos=shapeStampPosition(f,g),x=inch(f.x),y=inch(f.y);if(!pos)return;
+  var ref=axis==='h'?pos.hRef:pos.vRef,d=shapeSnapManufacturing16(parsed.v);if(!isFinite(d)||d<0&&ref!=='center'){alert(noun+' position must be zero or greater.');render();return;}
   var dat=shapeRefDatums(g,x,y);
-  if(axis==='h')x=pos.hRef==='right'?dat.right-d:dat.left+d;
-  else if(axis==='v')y=pos.vRef==='top'?dat.top-d:dat.bottom+d;
+  if(axis==='h')x=shapeRefCoord(g,dat,'h',ref,d);
+  else if(axis==='v')y=shapeRefCoord(g,dat,'v',ref,d);
   else return;
+  shapePinRef(f.id,axis,ref);
   x=shapeSnapManufacturing16(x);y=shapeSnapManufacturing16(y);
   if(!fabPointInPoly([x,y],g.P)){alert('The '+noun.toLowerCase()+' center must stay inside the finished glass contour.');render();return;}
   f.x=shapeFrac16(x);f.y=shapeFrac16(y);render();
@@ -896,10 +922,10 @@ function shapeSetManufacturingEdge(id,edge){
   item.edge=side;if(cutId)item.cutoutId=cutId;else delete item.cutoutId;if((+item.distance||0)>e.len)item.distance=shapeSnapManufacturing16(e.len);render();
 }
 function shapeSetManufacturingDistance(id,v){
-  var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry(),e=shapeMiEdgeDefs(item,g)[item.edge];if(!parsed.ok||!e){alert('Enter a valid distance in inches.');render();return;}var run=shapeMiRun(item,e),d=shapeSnapManufacturing16(parsed.v)/run;if(!isFinite(d)||d<0||d>e.len+(run<1?1/32/run:1e-9)){alert('The distance must stay on the selected glass edge.');render();return;}
+  var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry(),e=shapeMiEdgeDefs(item,g)[item.edge];if(!parsed.ok||!e){alert('Enter a valid distance in inches.');render();return;}var run=shapeMiRun(item,e),mid=shapeMiRefIsMid(id),d=shapeSnapManufacturing16(parsed.v)/run+(mid?e.len/2:0);if(!isFinite(d)||d<-1e-9||d>e.len+(run<1?1/32/run:1e-9)){alert('The distance must stay on the selected glass edge.');render();return;}
   /* Введено ОТ ПРИВЯЗКИ, хранится от начала кромки: у величины остаётся один
      смысл, как бы её ни показывали. */
-  item.distance=shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(e.len-d)):shapeSnapManufacturing16(Math.min(e.len,d));render();
+  item.distance=!mid&&shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(e.len-d)):shapeSnapManufacturing16(Math.max(0,Math.min(e.len,d)));render();
 }
 /* Центр выреза задаётся так же, как центр отверстия: расстоянием от выбранной
    стороны. Хранится по-прежнему нижний левый угол — от него считается контур. */
@@ -907,12 +933,13 @@ function shapeSetCutoutCenter(i,axis,v){
   var f=sDraft.features[i];if(!f||f.type!=='cutout')return;
   var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry();
   if(!parsed.ok||!g){alert('Enter a valid distance in inches.');render();return;}
-  var d=shapeSnapManufacturing16(parsed.v);
-  if(!isFinite(d)||d<0){alert('The distance must be zero or greater.');render();return;}
   var pos=shapeCutoutCenterPosition(f,g);if(!pos)return;
+  var ref=axis==='h'?pos.hRef:pos.vRef,d=shapeSnapManufacturing16(parsed.v);
+  if(!isFinite(d)||d<0&&ref!=='center'){alert('The distance must be zero or greater.');render();return;}
   var dat=shapeRefDatums(g,pos.center[0],pos.center[1]);
-  if(axis==='h'){var cx=pos.hRef==='right'?dat.right-d:dat.left+d;f.x=frac64(shapeSnapManufacturing16(cx-inch(f.width)/2));}
-  else{var cy=pos.vRef==='top'?dat.top-d:dat.bottom+d;f.y=frac64(shapeSnapManufacturing16(cy-inch(f.height)/2));}
+  if(axis==='h'){var cx=shapeRefCoord(g,dat,'h',ref,d);f.x=frac64(shapeSnapManufacturing16(cx-inch(f.width)/2));}
+  else{var cy=shapeRefCoord(g,dat,'v',ref,d);f.y=frac64(shapeSnapManufacturing16(cy-inch(f.height)/2));}
+  shapePinRef(f.id,axis,ref);
   render();
 }
 /* Заготовка отверстия при первом дропе — числа владельца. По горизонтали центр
@@ -1245,7 +1272,12 @@ function shapePointDims(o){
   if(lane){v.side=-toward;v.a=[x,o.v];}
   else if(span<vw+6){v.flat=true;if(room<vw+16)v.side=-toward;}
   else if(room<30)v.side=-toward;
-  return shapeDimChainSvg(h)+shapeDimChainSvg(v);
+  /* Отсчёт Center (11.12.2026): ℄ — штрихпунктир по середине габарита у точки и знак; размер — от него, при нуле — только ℄. */
+  var cl=function(px,py,vert){var c='#667085',dash=" stroke-dasharray='7 3 1.5 3'";
+    return vert?`<g class='shape-ref-center'><line x1='${px}' y1='${py-18}' x2='${px}' y2='${py+18}' stroke='${c}' stroke-width='1'${dash}/><text x='${px}' y='${py-21}' text-anchor='middle' font-size='13' fill='${c}'>℄</text></g>`
+      :`<g class='shape-ref-center'><line x1='${px-18}' y1='${py}' x2='${px+18}' y2='${py}' stroke='${c}' stroke-width='1'${dash}/><text x='${px+21}' y='${py+4}' text-anchor='start' font-size='13' fill='${c}'>℄</text></g>`;};
+  var hz=o.hc&&Math.abs(x-o.h)<.5,vz=o.vc&&Math.abs(y-o.v)<.5;
+  return (o.hc?cl(o.h,y,true):'')+(o.vc?cl(x,o.v,false):'')+(hz?'':shapeDimChainSvg(h))+(vz?'':shapeDimChainSvg(v));
 }
 function shapeHoleRows(T,g){
   var rows=shapeManufacturingItems().map(function(item){
@@ -1401,7 +1433,7 @@ function shapeManufacturingMarkersSvg(source,T){
       var d=fabParseDimStrict(item.diameter),dia=d.ok&&d.v>0?d.v:.75,r=Math.max(4,Math.min(14,dia*T.sc/2)),pos=shapeManufacturingHolePosition(item,g),centers=shapeHoleCenters(item),centerPx=centers.map(function(c){return shapeAt(T,c);});if(!pos)return '';
       /* Выноска начинается ОТ ТОЙ ЖЕ кромки, по которой посчитана цифра. */
       var hRefX=shapeAt(T,[pos.hDatum,pt.y])[0],vRefY=shapeAt(T,[pt.x,pos.vDatum])[1];
-      var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+      var sideRight=pos.hRef==='right'||pos.hRef==='center'&&pos.hDistance<0,sideTop=pos.vRef==='top'||pos.vRef==='center'&&pos.vDistance<0;
       var diamDirX=sideRight?-1:1,diamDirY=sideTop?-1:1;
       /* У пары и тройки внутренние C-C занимают промежуток МЕЖДУ центрами, и
          выноска диаметра ложилась прямо на размерную линию. Уводим её в сторону
@@ -1410,7 +1442,8 @@ function shapeManufacturingMarkersSvg(source,T){
       var diameterText=(centerPx.length>1?centerPx.length+' × Ø ':'Ø ')+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':''),quads=(T.at||free?[[1,1],[1,-1],[-1,1],[-1,-1],[1,1,2],[1,-1,2],[-1,1,2],[-1,-1,2],[1,.3,2],[1,-.3,2],[-1,.3,2],[-1,-.3,2]]:[[1,1]]).map(function(q){var qx=diamDirX*q[0],qy=diamDirY*q[1],dx=x+qx*(r+24*(q[2]||1)),dy=y+qy*22*(q[2]||1);return [dx+qx*4,dy+(qy<0?-5:13),qx<0?'end':'start',false,qx,qy,dx,dy];}),
           diamSpot=labelSpot(quads,diameterText,free,[x,y]),diamX=diamSpot[6],diamY=diamSpot[7],diamAnchor=diamSpot[2];
       diamDirX=diamSpot[4];diamDirY=diamSpot[5];
-      var dims=shapePointDims({id:item.id,at:[x,y],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(pos.hDistance),vText:shapeDrawingDim16(pos.vDistance),trim:[r,centerPx.length>1?0:r],lane:lanes[item.id],row:hrows[item.id],selected:chosen,T:T});
+      var gs=shapeHoleGroupShift(item),gat=shapeAt(T,[item.x+(pos.hRef==='center'?gs[0]:0),item.y+(pos.vRef==='center'?gs[1]:0)]);
+      var dims=shapePointDims({id:item.id,at:[gat[0],gat[1]],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),hc:pos.hRef==='center',vc:pos.vRef==='center',trim:[r,centerPx.length>1?0:r],lane:lanes[item.id],row:hrows[item.id],selected:chosen,T:T});
       var pairDim=shapeHoleInternalDimsSvg(item,centerPx,T,chosen,sideRight,sideTop,r);
       return `<g class='shape-mi-marker hole${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>
         ${dims}${pairDim}
@@ -1440,7 +1473,7 @@ function shapeManufacturingMarkersSvg(source,T){
     /* Откуда меряем — выбор оператора, как Left/Right у отверстия. Хранится в
        карте оформления: сама величина `distance` всегда считается от начала
        кромки и от привязки не зависит. */
-    var fromEnd=shapeMiRefIsEnd(item.id),origin=fromEnd?e2:e1,shown=shapeMiShownDistance(item,e.len,shapeMiRun(item,e));
+    var fromEnd=shapeMiRefIsEnd(item.id),hwMid=shapeMiRefIsMid(item.id),origin=hwMid?[(e1[0]+e2[0])/2,(e1[1]+e2[1])/2]:fromEnd?e2:e1,shown=Math.abs(shapeMiShownDistance(item,e.len,shapeMiRun(item,e)));
     var dimSvg='',labelTextSvg='';
     if(item.cutoutId&&e.cutout){
       /* На краю выреза: размер — внутри проёма вдоль края от угла выреза, подпись —
@@ -1483,6 +1516,10 @@ function shapeManufacturingMarkersSvg(source,T){
     /* Угловой вырез в самом углу — размера до центра нет: у патча снизу был «0», справа — второй раз высота стекла (владелец
        10.12.2026). Сдвинут по Distance — размер есть. */
     if(item.cut&&shapeHwCutAtCorner(item.cut)&&Math.min(+item.distance||0,e.len-(+item.distance||0))<1/32)dimSvg='';
+    /* Center: ℄ поперёк кромки в её середине; ровно по центру — только ℄. */
+    if(hwMid){var eL=Math.hypot(ex2-ex1,ey2-ey1)||1,nx=-(ey2-ey1)/eL*18,ny=(ex2-ex1)/eL*18;
+      if(shown<1/32)dimSvg='';
+      dimSvg=`<g class='shape-ref-center'><line x1='${origin[0]-nx}' y1='${origin[1]-ny}' x2='${origin[0]+nx}' y2='${origin[1]+ny}' stroke='#667085' stroke-width='1' stroke-dasharray='7 3 1.5 3'/><text x='${origin[0]+nx*1.25}' y='${origin[1]+ny*1.25+4}' text-anchor='middle' font-size='13' fill='#667085'>℄</text></g>`+dimSvg;}
     return `<g class='shape-mi-marker ${esc(item.type)}${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${dimSvg}${mark}${labelTextSvg}</g>`;
   }).join('');
 }
@@ -1498,10 +1535,10 @@ function shapeCutoutDimsSvg(T){
     if(!isFinite(cx)||!isFinite(cy))return '';
     var pos=shapeCutoutCenterPosition(f,{P:T.P,b:T.b});if(!pos)return '';
     var px=shapeAt(T,[cx,cy]),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id;
-    var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+    var sideRight=pos.hRef==='right'||pos.hRef==='center'&&pos.hDistance<0,sideTop=pos.vRef==='top'||pos.vRef==='center'&&pos.vDistance<0;
     var hRefX=shapeAt(T,[pos.hDatum,cy])[0],vRefY=shapeAt(T,[cx,pos.vDatum])[1];
     return `<g class='shape-cut-dims${chosen?' selected':''}'>`+
-      shapePointDims({id:f.id,at:[x,y],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(pos.hDistance),vText:shapeDrawingDim16(pos.vDistance),half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
+      shapePointDims({id:f.id,at:[x,y],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),hc:pos.hRef==='center',vc:pos.vRef==='center',half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
       `<circle class='shape-cut-center' cx='${x}' cy='${y}' r='3'/></g>`;
   }).join('');
 }
@@ -1523,11 +1560,11 @@ function shapePointAnnotationDimsSvg(rows,T){
   if(!rows.length)return '';
   return rows.map(function(row,i){
     var f=row.f,pos=shapeStampPosition(f,{P:T.P,b:T.b});if(!pos)return '';
-    var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+    var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=pos.hRef==='right'||pos.hRef==='center'&&pos.hDistance<0,sideTop=pos.vRef==='top'||pos.vRef==='center'&&pos.vDistance<0;
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
     var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
     return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+
-      shapePointDims({id:f.id,at:[x,y],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(pos.hDistance),vText:shapeDrawingDim16(pos.vDistance),trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
+      shapePointDims({id:f.id,at:[x,y],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),hc:pos.hRef==='center',vc:pos.vRef==='center',trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
       `</g>`;
   }).join('');
 }
@@ -1640,8 +1677,8 @@ function shapeMarksBodyHTML(){
       var count=shapeHoleCount(item),pair=count===2?' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):count===3?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
       summary=`<span data-raw>${esc('Ø '+(d&&d.ok?dimIn16(d.v):item.diameter)+pair+' · '+shapeManufacturingEdgeLabel(pos.hRef)+' '+shapeDim16(pos.hDistance)+' · '+shapeManufacturingEdgeLabel(pos.vRef)+' '+shapeDim16(pos.vDistance))}</span>`;
       fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'>
-        <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}><option value='left' ${pos.hRef==='left'?'selected':''}>Left</option><option value='right' ${pos.hRef==='right'?'selected':''}>Right</option></select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}><small>from the ${pos.hRef==='right'?'right':'left'} edge · 1/16″</small></label></div>
-        <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}><option value='bottom' ${pos.vRef==='bottom'?'selected':''}>Bottom</option><option value='top' ${pos.vRef==='top'?'selected':''}>Top</option></select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}><small>from the ${pos.vRef==='top'?'top':'bottom'} edge · 1/16″</small></label></div>
+        <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}><small>${shapeRefHint('h',pos.hRef)}</small></label></div>
+        <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}><small>${shapeRefHint('v',pos.vRef)}</small></label></div>
       </div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(count===2?[{key:'c',label:'C-C'}]:count===3?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
     }else{
       /* Навигация у фурнитуры теперь та же, что у отверстия: сначала край, затем
@@ -1650,14 +1687,14 @@ function shapeMarksBodyHTML(){
          противоположного конца. */
       var edge=item.edge||'left',cut=shapeMiCutout(item),ed=shapeMiEdgeDefs(item,g,defs)[edge],len=ed?ed.len:0,max=ed?shapeDim16(len*shapeMiRun(item,ed)):'—';
       var vertical=(edge==='left'||edge==='right'),fromEnd=shapeMiRefIsEnd(item.id),by=shapeMiBy(item,ed),run=shapeMiRun(item,ed),shown=shapeMiShownDistance(item,len,run);
-      var refOpts=vertical?[['start','Bottom'],['end','Top']]:[['start','Left'],['end','Right']];
+      var refOpts=vertical?[['start','Bottom'],['mid','Center'],['end','Top']]:[['start','Left'],['mid','Center'],['end','Right']],mid=shapeMiRefIsMid(item.id);
       var edgeVal=cut?'cut:'+cut.id+':'+edge:edge,edgeOpts=['left','right','bottom','top'].map(function(k){return [k,shapeManufacturingEdgeLabel(k)];})
         .concat(...shapeCutoutFeatures().map(function(f){return ['left','right','bottom','top'].map(function(k){return ['cut:'+f.id+':'+k,shapeCutoutTitle(f)+' · '+shapeManufacturingEdgeLabel(k)];});}));
-      summary=`<span data-raw>${esc(shapeMiEdgeTitle(item))}</span> · <span data-raw>${esc(shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':''))}</span> <span>${esc(shapeMiOriginText(edge,fromEnd,!!cut))}</span>`;
+      summary=`<span data-raw>${esc(shapeMiEdgeTitle(item))}</span> · <span data-raw>${esc(shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':''))}</span> <span>${esc(shapeMiOriginText(edge,fromEnd,!!cut,mid))}</span>`;
       var byHTML=!cut&&shapeMiEdgeSlanted(ed)?`<label>Measure<select ${onAct('change',shapeSetDimBy,String(item.id??''),EL_VALUE)}>${[['','Along the edge'],['h','Horizontal ↔'],['v','Vertical ↕']].map(function(o){return `<option value='${o[0]}' ${by===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>`:'';
       fields=shapeMarkModelFieldHTML(item)+`<div class='shape-mi-hole-position-grid'>
         <div class='shape-mi-axis-card'><label>Edge<select ${onAct('change',shapeSetManufacturingEdge,String(item.id??''),EL_VALUE)}>${edgeOpts.map(function(o){return `<option value='${esc(o[0])}' ${edgeVal===o[0]?'selected':''}>${esc(o[1])}</option>`;}).join('')}</select><small>glass edge or cutout edge</small></label></div>
-        <div class='shape-mi-axis-card'><label>Reference<select ${onAct('change',shapeSetDimRef,String(item.id??''),'e',EL_VALUE)}>${refOpts.map(function(o){return `<option value='${o[0]}' ${(fromEnd?'end':'start')===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>${byHTML}<label>Distance to center<input value='${esc(shapeFrac16(shown))}' ${onAct('change',shapeSetManufacturingDistance,String(item.id??''),EL_VALUE)}><small><span>${esc(shapeMiOriginText(edge,fromEnd,!!cut))}</span> · <span>${by==='h'?'Edge width':by==='v'?'Edge height':'Edge length'}</span> <span data-raw>${esc(max)}</span></small></label></div>
+        <div class='shape-mi-axis-card'><label>Reference<select ${onAct('change',shapeSetDimRef,String(item.id??''),'e',EL_VALUE)}>${refOpts.map(function(o){return `<option value='${o[0]}' ${shapeMiRef(item.id)===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>${byHTML}<label>Distance to center<input value='${esc(shapeFrac16(shown))}' ${onAct('change',shapeSetManufacturingDistance,String(item.id??''),EL_VALUE)}><small><span>${esc(shapeMiOriginText(edge,fromEnd,!!cut,mid))}</span> · <span>${by==='h'?'Edge width':by==='v'?'Edge height':'Edge length'}</span> <span data-raw>${esc(max)}</span></small></label></div>
       </div>`+shapeDimControlsHTML(item.id,[{key:'e',label:'Dimension on the drawing'}]);
     }
     return `<div class='shape-mi-card${expanded?' selected expanded':''}'><div class='shape-mi-card-head'><button type='button' class='shape-mi-card-toggle' ${onAct('click',shapeMiCardSet,expanded?null:String(item.id??''))}><span class='shape-mi-kind ${esc(item.type)}'>${esc(shapeManufacturingShort(item.type,item))}</span><span><b>${shapeMarkTitleHTML(item)}</b><small>${shapeCutFlagHTML(false)}${summary}</small></span><i>${expanded?'−':'+'}</i></button>${shapeCardDeleteHTML(shapeRemoveManufacturingItem,String(item.id??''))}</div>${expanded?`<div class='shape-mi-card-body'>${fields}<label>Note<input data-raw value='${esc(item.note||'')}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'note',EL_VALUE)}></label><div class='shape-mi-actions'><button class='sm' ${onAct('click',shapeMoveManufacturingItem,String(item.id??''))}>Pick on drawing</button></div></div>`:''}</div>`;
@@ -2344,9 +2381,42 @@ function shapePrintDrawing(which){
    ним оставалась в edgeOps и навсегда роняла форму в «Edge processing references
    missing edge». Убрать её из интерфейса было нечем: строки такого ребра больше
    нет. Основные стороны A/B/C/D существуют всегда и не трогаются. */
+/* Кромка ушла вместе с радиусом, вершиной или угловым блоком — уходит и всё, что к ней привязано: обработка, припуск,
+   Safety border, Clean cut, лайты (обработка, отступ, припуск) и подписи её на листе (владелец 11.12.2026: удалил радиус
+   крестиком — фигура «Invalid Shape: Edge processing references missing edge R:BR»). Только по явному действию: пока число
+   радиуса стирают, чтобы ввести новое, кромки временно нет — её обработка не трогается. */
+function shapeForgetEdges(ids){
+  if(!sDraft||!ids||!ids.length)return;
+  var gone={};ids.forEach(function(id){if(id)gone[String(id)]=1;});
+  var drop=function(map){if(map&&typeof map==='object')Object.keys(map).forEach(function(id){if(gone[id])delete map[id];});};
+  drop(sDraft.edgeOps);drop(sDraft.edgeAllowances);drop(sDraft.safetyBorderEdges);
+  if(Array.isArray(sDraft.edgeClean))sDraft.edgeClean=sDraft.edgeClean.filter(function(id){return !gone[id];});
+  Object.keys(sDraft.lites||{}).forEach(function(k){var l=sDraft.lites[k]||{};drop(l.edgeOps);drop(l.inset);drop(l.edgeAllowances);});
+  var m=sDraft.drawingLayout;if(m)Object.keys(m).forEach(function(key){var id=key.replace(/\|line$/,'').replace(/^(edge|op|radius|mm:edge):/,'');if(id!==key.replace(/\|line$/,'')&&gone[id])delete m[key];});
+}
+/* Новый радиус после AR · All around — та же основная обработка на его дуге: у всех остальных кромок она одна (раньше
+   AR ставился только на кромки, которые уже были, и дуга оставалась без обработки — проверка 11.12.2026). Clean cut — так же. */
+function shapeRadiusInheritAR(vertexId){
+  if(!sDraft||!vertexId||typeof shapeGroups!=='function')return;
+  var rid='R:'+vertexId,others=shapeGroups().filter(function(g){return String(g.id).indexOf('R:')!==0;});if(!others.length)return;
+  var prim=function(id){var op=shapeEdgeOps(sDraft,id).find(function(o){return SHAPE_PRIMARY_FINISHES.indexOf(o.type)>=0;});return op?op.type:'';};
+  var t=prim(others[0].id);
+  if(t&&others.every(function(g){return prim(g.id)===t;})&&!prim(rid)){if(!sDraft.edgeOps)sDraft.edgeOps={};sDraft.edgeOps[rid]=shapeTogglePrimaryFinish(sDraft.edgeOps[rid]||[],t,true);}
+  if(typeof shapeEdgesAllClean==='function'&&shapeEdgesAllClean(others.map(function(g){return g.id;}))&&typeof shapeSetEdgeClean==='function')shapeSetEdgeClean([rid],true);
+}
+/* Радиус на вершине, которой больше нет (удалили вершину Custom, сменили угловой блок Smart), уходит со своей кромкой. */
+function shapeForgetDeadRadii(){
+  if(!sDraft||!Array.isArray(sDraft.features))return;
+  var geo=shapeDraftGeometry(),live={};(geo.vertices||[]).forEach(function(v){live[v.id]=1;});if(!(geo.vertices||[]).length)return;
+  var dead=sDraft.features.filter(function(f){return f.type==='radius'&&f.vertexId&&!live[f.vertexId];});if(!dead.length)return;
+  shapeForgetEdges(dead.map(function(f){return 'R:'+f.vertexId;}));
+  sDraft.features=sDraft.features.filter(function(f){return dead.indexOf(f)<0;});
+}
 function shapePruneExtraEdgeOps(model){
   if(!model||!model.extraEdges)return;
   var live={A:1,B:1,C:1,D:1};Object.keys(model.extraEdges).forEach(function(id){live[id]=1;});
+  /* Дуга живого радиуса — тоже кромка: CNC на ней снимался при каждой отрисовке (проверка 11.12.2026). */
+  (sDraft.features||[]).forEach(function(f){if(f&&f.type==='radius'&&f.vertexId)live['R:'+f.vertexId]=1;});
   var drop=function(ops){if(ops)Object.keys(ops).forEach(function(id){if(!live[id])delete ops[id];});};
   drop(sDraft.edgeOps);
   Object.keys(sDraft.lites||{}).forEach(function(key){drop((sDraft.lites[key]||{}).edgeOps);});
@@ -2508,7 +2578,7 @@ function addPolygonVertex(){
   var next=Math.max.apply(null,used.concat([sDraft.polygon.length]))+1;
   sDraft.polygon.push({id:'PV'+next,x:String(inch(last.x)+4),y:String(inch(last.y))});shapeCustomApplyResolved();render();
 }
-function removePolygonVertex(i){if(sDraft.polygon.length<=3)return;shapeAnglesForget(sDraft.polygon[i].id);sDraft.polygon.splice(i,1);shapeCustomApplyResolved();render();}
+function removePolygonVertex(i){if(sDraft.polygon.length<=3)return;var vid=sDraft.polygon[i].id;shapeAnglesForget(vid);sDraft.polygon.splice(i,1);shapeCustomApplyResolved();shapeForgetEdges(['E:'+vid]);shapeForgetDeadRadii();render();}
 function shapeGenericControls(){
   if(sDraft.type==='parallelogram')return shapeParaControls();
   if(sDraft.type==='raked')return shapeRakedControls();
@@ -2884,15 +2954,15 @@ function addShapeFeature(type){
     shapeDimEntry(f.id,'h').ref=centred&&g?(point[0]<=(g.b.minX+g.b.maxX)/2?'left':'right'):'right';
     shapeDimEntry(f.id,'v').ref=centred&&g?(point[1]<=(g.b.minY+g.b.maxY)/2?'bottom':'top'):'bottom';sFeatureExpandedId=f.id;
   }else sFeatureExpandedId=null;
-  sDraft.features.push(f);render();
+  sDraft.features.push(f);if(f.type==='radius')shapeRadiusInheritAR(f.vertexId);render();
 }
 function setShapeFeature(i,k,v){if(sDraft.features[i])sDraft.features[i][k]=v;refreshShapeEditor();}
-function setShapeFeatureAndRender(i,k,v){if(sDraft.features[i])sDraft.features[i][k]=v;render();}
+function setShapeFeatureAndRender(i,k,v){var f=sDraft.features[i];if(f&&f.type==='radius'&&k==='vertexId'&&f.vertexId&&f.vertexId!==v)shapeForgetEdges(['R:'+f.vertexId]);if(f)f[k]=v;if(f&&f.type==='radius'&&k==='vertexId')shapeRadiusInheritAR(v);render();}
 function setShapeStampType(i,v){
   var f=sDraft.features[i];if(!f||f.type!=='stamp'||SHAPE_STAMP_TYPES.indexOf(v)<0)return;
   f.stampType=v;f.text=v==='OWN Stamp'?'':v;render();
 }
-function removeShapeFeature(i){var f=sDraft.features[i];
+function removeShapeFeature(i){var f=sDraft.features[i];if(f&&f.type==='radius'&&f.vertexId)shapeForgetEdges(['R:'+f.vertexId]);
   /* Вырез удалили — его фурнитура остаётся на той же стороне, но уже края стекла:
      видно в карточке, ничего не пропадает молча. */
   if(f&&f.type==='cutout')shapeManufacturingItems().forEach(function(it){if(it.cutoutId===f.id)delete it.cutoutId;});if(f&&sDraft.dims)delete sDraft.dims[f.id];if(f&&sFeatureExpandedId===f.id)sFeatureExpandedId=null;sDraft.features.splice(i,1);render();}
@@ -2905,8 +2975,8 @@ function shapeFeatureFields(f,i,geo){
        левый угол — от него строится контур реза. */
     var g=shapeManufacturingGeometry(),pos=g?shapeCutoutCenterPosition(f,g):null;
     var geoFields=pos?`<div class='shape-mi-hole-position-grid'>
-      <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'h',EL_VALUE)}><option value='left' ${pos.hRef==='left'?'selected':''}>Left</option><option value='right' ${pos.hRef==='right'?'selected':''}>Right</option></select></label><label>Distance to center<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetCutoutCenter,i,'h',EL_VALUE)}><small>from the ${pos.hRef==='right'?'right':'left'} edge · 1/16″</small></label></div>
-      <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}><option value='bottom' ${pos.vRef==='bottom'?'selected':''}>Bottom</option><option value='top' ${pos.vRef==='top'?'selected':''}>Top</option></select></label><label>Distance to center<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetCutoutCenter,i,'v',EL_VALUE)}><small>from the ${pos.vRef==='top'?'top':'bottom'} edge · 1/16″</small></label></div>
+      <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetCutoutCenter,i,'h',EL_VALUE)}><small>${shapeRefHint('h',pos.hRef)}</small></label></div>
+      <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetCutoutCenter,i,'v',EL_VALUE)}><small>${shapeRefHint('v',pos.vRef)}</small></label></div>
     </div>`:input('X from origin','x')+input('Y from origin','y');
     return geoFields+input('Width','width')+input('Height','height')+input('Corner radius','cornerRadius')+shapeDimControlsHTML(f.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}]);
   }
@@ -2914,8 +2984,8 @@ function shapeFeatureFields(f,i,geo){
     var sg=shapeManufacturingGeometry(),sp=sg?shapeStampPosition(f,sg):null,current=shapeStampType(f);
     var options=SHAPE_STAMP_TYPES.map(function(t){return `<option value='${esc(t)}' ${current===t?'selected':''}>${esc(t)}</option>`;}).join('');
     var placement=sp?`<div class='shape-mi-hole-position-grid'>
-      <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'h',EL_VALUE)}><option value='left' ${sp.hRef==='left'?'selected':''}>Left</option><option value='right' ${sp.hRef==='right'?'selected':''}>Right</option></select></label><label>Distance to center<input value='${esc(shapeFrac16(sp.hDistance))}' ${onAct('change',shapeSetStampDistance,i,'h',EL_VALUE)}><small>from the ${sp.hRef==='right'?'right':'left'} edge · 1/16″</small></label></div>
-      <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}><option value='bottom' ${sp.vRef==='bottom'?'selected':''}>Bottom</option><option value='top' ${sp.vRef==='top'?'selected':''}>Top</option></select></label><label>Distance to center<input value='${esc(shapeFrac16(sp.vDistance))}' ${onAct('change',shapeSetStampDistance,i,'v',EL_VALUE)}><small>from the ${sp.vRef==='top'?'top':'bottom'} edge · 1/16″</small></label></div>
+      <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',sp.hRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(sp.hDistance))}' ${onAct('change',shapeSetStampDistance,i,'h',EL_VALUE)}><small>${shapeRefHint('h',sp.hRef)}</small></label></div>
+      <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',sp.vRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(sp.vDistance))}' ${onAct('change',shapeSetStampDistance,i,'v',EL_VALUE)}><small>${shapeRefHint('v',sp.vRef)}</small></label></div>
     </div>`:input('X from origin','x')+input('Y from origin','y');
     var own=current==='OWN Stamp'?`<label>Custom stamp text<input maxlength='24' value='${esc(f.text)}' placeholder='Enter stamp text' ${onAct('input',setShapeFeature,i,'text',EL_VALUE)}><small>Up to 24 characters · shown on the production drawing</small></label>`:'';
     return `<label>Stamp type<select ${onAct('change',setShapeStampType,i,EL_VALUE)}>${options}</select><small class='shape-stamp-free-note'>FREE · production drawing only</small></label>`+own+placement+shapeMarkTextSizeHTML(f,i)+shapeDimControlsHTML(f.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}]);
@@ -2923,8 +2993,8 @@ function shapeFeatureFields(f,i,geo){
   if(shapeIsPointMark(f)&&f.type!=='stamp'){
     var bg=shapeManufacturingGeometry(),bp=bg?shapeStampPosition(f,bg):null;
     var bPlacement=bp?`<div class='shape-mi-hole-position-grid'>
-      <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'h',EL_VALUE)}><option value='left' ${bp.hRef==='left'?'selected':''}>Left</option><option value='right' ${bp.hRef==='right'?'selected':''}>Right</option></select></label><label>Distance to center<input value='${esc(shapeFrac16(bp.hDistance))}' ${onAct('change',shapeSetSandblastDistance,i,'h',EL_VALUE)}><small>from the ${bp.hRef==='right'?'right':'left'} edge · 1/16″</small></label></div>
-      <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}><option value='bottom' ${bp.vRef==='bottom'?'selected':''}>Bottom</option><option value='top' ${bp.vRef==='top'?'selected':''}>Top</option></select></label><label>Distance to center<input value='${esc(shapeFrac16(bp.vDistance))}' ${onAct('change',shapeSetSandblastDistance,i,'v',EL_VALUE)}><small>from the ${bp.vRef==='top'?'top':'bottom'} edge · 1/16″</small></label></div>
+      <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',bp.hRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(bp.hDistance))}' ${onAct('change',shapeSetSandblastDistance,i,'h',EL_VALUE)}><small>${shapeRefHint('h',bp.hRef)}</small></label></div>
+      <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',bp.vRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(bp.vDistance))}' ${onAct('change',shapeSetSandblastDistance,i,'v',EL_VALUE)}><small>${shapeRefHint('v',bp.vRef)}</small></label></div>
     </div>`:input('X from origin','x')+input('Y from origin','y');
     /* Пескоструй спрашивает покрытие и сторону, подложка зеркала — только
        сторону, герметик кромки — ничего: он идёт по периметру, стороны у него

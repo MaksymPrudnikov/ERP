@@ -145,7 +145,7 @@ function shapeHwItemWhereText(item){
   var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,ed.len,shapeMiRun(item,ed)),d=+item.distance||0;
   /* Угловой в самом углу — так и пишем: «Top · left corner» (аудит 10.12.2026: шапка писала 15″, а вырез стоял в углу). */
   if(item.cut&&shapeHwCutAtCorner(item.cut)&&Math.min(d,ed.len-d)<1/32){var atEnd=d>ed.len/2,v=edge==='left'||edge==='right',side=shapeHwCornerSide(item,g,shapeHwWindows());return shapeMiEdgeTitle(item)+' · '+(v?(atEnd?'top':'bottom'):(atEnd?'right':'left'))+' corner'+(side?' · side '+shapeDim16(side.len):'');}
-  return shapeMiEdgeTitle(item)+' · '+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd,!!shapeMiCutout(item));
+  return shapeMiEdgeTitle(item)+' · '+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd,!!shapeMiCutout(item),shapeMiRefIsMid(item.id));
 }
 function shapeHwTemplateSheetHTML(id){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole'||!item.cut)return '';
@@ -251,7 +251,8 @@ function shapeHwModalHTML(){
 /* ---------- Finished DXF: без вырезов или с ними (владелец 09.12.2026) ----------
    Окно — только если на стекле есть вырез фурнитуры; без вырезов файл такой же, как раньше. Метки на стороне внутреннего
    выреза (#504) входят: окно + его пазы — одна петля на CUTOUTS (владелец 10.12.2026). */
-function shapeHwDxfCuts(){return !!sDraft&&shapeManufacturingItems().some(function(it){return it.type!=='hole'&&it.cut;});}
+/* Окно «No / With cutouts» — и когда на стекле одни отверстия Fabrication (владелец 11.12.2026: «отверстие 3 × 3 я не получил»). */
+function shapeHwDxfCuts(){return !!sDraft&&shapeManufacturingItems().some(function(it){return it.type==='hole'||it.type!=='hole'&&it.cut;});}
 function shapeHwDxfOpen(src){sHwDxf={src:src==='prod'?'prod':'draft',cuts:false};render();}
 function shapeHwDxfClose(){sHwDxf=null;render();}
 function shapeHwDxfPick(v){if(sHwDxf){sHwDxf.cuts=v==='with';render();}}
@@ -264,7 +265,7 @@ function shapeHwDxfHTML(){
   var opt=function(v,b,t){var on=sHwDxf.cuts===(v==='with');return `<label class='shape-hw-dxf-opt${on?' on':''}'><input type='radio' name='shapeHwDxf' ${on?'checked':''} ${onAct('change',shapeHwDxfPick,v)}><span><b>${b}</b><small>${t}</small></span></label>`;};
   return `<div class='sales-service-modal-back sales-dialog-back' ${onActSelf('click',shapeHwDxfClose)}><div class='sales-service-modal sales-dialog shape-hw-dxf' role='dialog' aria-modal='true' aria-label='Download DXF'>
     <div class='sales-service-modal-head'><div><h3>Download DXF</h3></div><button type='button' aria-label='Close' ${onAct('click',shapeHwDxfClose)}>×</button></div>
-    <div class='sales-dialog-body shape-hw-dxf-body'>${opt('none','No cutouts','as the Cutting Shape')}${opt('with','With cutouts','hinge, clamp and patch cutouts')}</div>
+    <div class='sales-dialog-body shape-hw-dxf-body'>${opt('none','No cutouts','as the Cutting Shape')}${opt('with','With cutouts','hinge, clamp, patch cutouts and holes')}</div>
     <div class='shape-hw-modal-foot'><button type='button' class='sm' ${onAct('click',shapeHwDxfClose)}>Cancel</button><button type='button' class='pri sm' id='shapeHwDxfGo' ${onAct('click',shapeHwDxfGo)}>Download</button></div></div></div>`;
 }
 /* Стекло без вырезов фурнитуры для DXF «With cutouts»: P — контур в координатах формы, cutouts — окна формы точками (как в
@@ -276,7 +277,11 @@ function shapeHwGlassCuts(P,cutouts){
   var g=shapeManufacturingGeometry();if(!g||!P||!P.length)return null;
   var wins=shapeHwWindows(),polys=[],holes=[],arcs=[];
   shapeManufacturingItems().forEach(function(it){
-    if(it.type==='hole'||!it.cut)return;var o=shapeHwItemFrame(it,g,wins);if(!o)return;
+    /* Отверстия Fabrication (Hole Single / Double / Triple, и из файла DXF) — кругом внутри стекла, поперёк кромки, окна или
+       выреза — частью контура; за стеклом и в окне — нечего сверлить (предупреждение даёт проверка формы). */
+    if(it.type==='hole'){var hd=fabParseDimStrict(it.diameter),hr=hd.ok&&hd.v>0?hd.v/2:0;if(!hr)return;
+      shapeHoleCenters(it).forEach(function(c){var pts=shapeHwArcPts(c,hr,0,2*Math.PI);pts.pop();arcs.push({cx:c[0],cy:c[1],r:hr});holes.push({k:'circle',c:c,r:hr,hole:true,pts:pts});});return;}
+    if(!it.cut)return;var o=shapeHwItemFrame(it,g,wins);if(!o)return;
     shapeHwCutShapesAt(it.cut,o).forEach(function(s){
       if(s.k==='circle')arcs.push({cx:s.c[0],cy:s.c[1],r:s.r});else arcs.push.apply(arcs,s.arcs||[]);
       if(s.hole)holes.push(s);else polys.push(s.pts);});

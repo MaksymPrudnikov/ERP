@@ -222,7 +222,7 @@ function shapeNormalizeManufacturingItem(raw){
     var fromFile=raw.fromFile===true;
     out.x=fromFile?x:Math.round(x*16)/16;out.y=fromFile?y:Math.round(y*16)/16;out.diameter=shapeTextValue(raw.diameter,'1/2');
     if(fromFile)out.fromFile=true;
-    out.hRef=raw.hRef==='right'?'right':'left';out.vRef=raw.vRef==='top'?'top':'bottom';
+    out.hRef=raw.hRef==='right'||raw.hRef==='center'?raw.hRef:'left';out.vRef=raw.vRef==='top'||raw.vRef==='center'?raw.vRef:'bottom';
     var count=shapeHoleCount(raw);
     if(count===2){var spacing=shapeHoleSpacing(raw);out.count=2;out.spacing=isFinite(spacing)&&spacing>0?spacing:2;out.axis=shapeHoleAxis(raw);}
     else if(count===3){var vs=shapeHoleTripleVSpacing(raw),hs=shapeHoleTripleHSpacing(raw);out.count=3;out.verticalSpacing=isFinite(vs)&&vs>0?vs:2;out.horizontalSpacing=isFinite(hs)&&hs>0?hs:2;out.horizontalDirection=shapeHoleTripleDirection(raw);}

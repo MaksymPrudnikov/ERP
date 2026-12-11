@@ -182,8 +182,10 @@ function shapeValidateComputed(def,geo,fg){
   (geo.radiusErrors||[]).forEach(function(e){errors.push(e);});
   var vertexIds=Object.create(null),radiusTargets=Object.create(null);(geo.vertices||[]).forEach(function(v){vertexIds[v.id]=true;});
   (def.features||[]).filter(function(f){return f.type==='radius';}).forEach(function(f){
-    if(!(inch(f.radius)>0))errors.push('Radius '+f.id+': radius must be greater than zero.');
-    if(!f.vertexId||!vertexIds[f.vertexId])errors.push('Radius '+f.id+': referenced physical vertex does not exist.');
+    if(!(inch(f.radius)>0))errors.push('Radius at '+(f.vertexId||'—')+': radius must be greater than zero.');
+    /* Угла больше нет (сменили угловой блок, удалили вершину) — радиус не действует, о нём предупреждение, а не «кирпич»
+       (11.12.2026). В тексте — угол, а не внутренний id. */
+    if(!f.vertexId||!vertexIds[f.vertexId]){warns.push('Radius at '+(f.vertexId||'—')+' is ignored: that corner no longer exists.');return;}
     else if(radiusTargets[f.vertexId])errors.push('Only one radius definition is allowed at vertex '+f.vertexId+'.');
     radiusTargets[f.vertexId]=true;
   });
@@ -225,6 +227,13 @@ function shapeValidateComputed(def,geo,fg){
     var a=fg.holes[i],b=fg.holes[j],min=(a.diameter+b.diameter)/2;if(Math.hypot(a.center[0]-b.center[0],a.center[1]-b.center[1])<min-eps)errors.push('Holes '+a.id+' and '+b.id+' overlap.');
   }
   (fg.holes||[]).forEach(function(h){(fg.cutouts||[]).forEach(function(c){if(fabPointInPoly(h.center,c.points)||fabPointPolyDistance(h.center,c.points)<h.diameter/2-eps)errors.push('Hole '+h.id+' overlaps cutout '+c.id+'.');});});
+  /* Одиночное отверстие за стеклом или в окне — не «кирпич» (его могли сдвинуть сменой размера), но в Finished DXF его не будет:
+     предупреждение (11.12.2026). */
+  (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)===1;}).forEach(function(item){
+    var c=[+item.x||0,+item.y||0],at='Hole at '+dimIn16(c[0])+', '+dimIn16(c[1]);
+    if(pts.length>=3&&!fabPointInPoly(c,pts))warns.push(at+': the center is outside the glass — not in the DXF.');
+    else if((fg.cutouts||[]).some(function(cu){return cu.points&&fabPointInPoly(c,cu.points);}))warns.push(at+': the center is inside a cutout — not in the DXF.');
+  });
   (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)>1;}).forEach(function(item){
     var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=count===3?'Hole Triple ':'Hole Double ';
     if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-eps)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
@@ -233,7 +242,11 @@ function shapeValidateComputed(def,geo,fg){
   });
   var th=shapeThicknessMm(def),thicknessNeeded=false;
   Object.keys(def.edgeOps||{}).forEach(function(id){
-    if(!(geo.edges||[]).some(function(e){return e.id===id;}))errors.push('Edge processing references missing edge '+id+'.');
+    /* Дуга радиуса, которого уже нет (старая запись до 11.12.2026), — не «кирпич»: обработка ни на что не действует, о ней
+       только предупреждение. Пока радиус есть, а его число стирают для нового ввода, — молча (ошибку даёт само число). */
+    if(!(geo.edges||[]).some(function(e){return e.id===id;})){
+      if(String(id).indexOf('R:')===0){var vid=String(id).slice(2);if(!(def.features||[]).some(function(f){return f&&f.type==='radius'&&f.vertexId===vid;}))warns.push('Edge processing of a removed radius ('+vid+') is ignored.');return;}
+      errors.push('Edge processing references missing edge '+id+'.');}
     var ops=def.edgeOps[id]||[],seenOps=Object.create(null),finishes=0;
     ops.forEach(function(op){
       if(seenOps[op.type])errors.push('Edge '+id+': duplicate '+op.type+' operation.');seenOps[op.type]=true;

@@ -377,7 +377,20 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Straight works too:** click the dimension on the drawing — next to − + hide the panel has **edge** (along the
   edge), **↔** (horizontal) and **↕** (vertical). The card's **Measure** list does the same. Each clamp and hinge keeps
   its own choice, in print as well. **Distance to center** is typed the chosen way; the choice does not move hardware.
-- Where to measure from is **Reference** on the card: one end of the edge or the other.
+- Where to measure from is **Reference** on the card: one end of the edge, the other, or **Center** — the middle of the
+  edge (the cutout side); with Center the number has a sign: minus is toward the start of the edge.
+- **The reference stays as typed** (11 Dec 2026): for a window (Internal cutout), a hole, a Stamp and a Sandblast the
+  reference side is the one the number was typed from (“20 from the bottom” stays 20 from the bottom, not “16 from the
+  top”), and it is kept when the glass size changes. Besides Left / Right and Bottom / Top there is **Center** — the
+  middle of the glass bounding box: 0 is exactly centered, minus is to the left or down; for a hole pair or triple it is
+  the middle of the group. The drawing shows the ℄ mark (dash-dot) and the dimension from it; at 0 only the ℄.
+- **Holes in the Finished DXF** — in the **With cutouts** file: inside the glass as a circle on the HOLES layer, across
+  an edge, a window or a cutout as part of the outline. The No / With cutouts choice also appears when the glass has
+  holes only. A hole outside the glass or inside a window is not written; ERP shows a warning.
+- **A radius removed or moved** (Radius corner): its edge processing, allowance, Safety border and Clean cut go with it,
+  the shape stays valid. A radius on a corner that no longer exists (a Smart corner block, a Custom vertex removed) is
+  ignored with a warning, not an error. A new radius after **AR · All around** gets the same processing. In Edge
+  processing the arc is named **R · BR** (its corner), not a side letter.
 - A DXF shape: after **+ Clamp**, **+ Hinge**, **+ Patch** click on the line itself or next to it.
 
 ## Hardware cutout library (9 Dec 2026)
