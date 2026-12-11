@@ -91,7 +91,7 @@ module.exports=async function({page,eq}){
    return {dlg,names:[a[0].replace(/^.*_R\d+/,''),b[0].replace(/^.*_R\d+/,'')],same:a[1]===ShapeModule.finishedDxf(shapeDraftResult()),area:Math.round(area(pb)*100)/100,minX:Math.min(...pb.map(q=>q[0])),cut:JSON.stringify(shapeDraftResult().cutting.points)===cut0};
   },[dlg,cut0]);
  })(),{dlg:[true,'No cutouts'],names:['_finished.dxf','_finished_cutouts.dxf'],same:true,area:2995.44,minX:0,cut:true});
- eq('Свой вырез: Cutout — Own drawing (2D) → ✎ Draw in 2D — тот же 2D sketch (окно модели спрятано); Save — контур в модели с чертежом, метка без чертежа; в DXF с вырезами',await (async()=>{
+ eq('Свой вырез: Cutout — Own drawing (2D) → ✎ Draw in 2D — тот же 2D sketch (окно модели спрятано); Save — контур в модели с чертежом; метка держит копию чертежа (по нему её размеры в карточке, 11.12.2026); в DXF с вырезами',await (async()=>{
   await p.evaluate(()=>{shapeHwLibOpen('clamp');});await p.waitForTimeout(150);
   await press(...(await at('.shape-hw-head button:has-text("+ New")')));await p.waitForTimeout(300);
   await p.locator('#shapeHwModalName').fill('China clamp');await p.locator('.shape-hw-modal select').selectOption('own');await p.waitForTimeout(150);
@@ -110,7 +110,7 @@ module.exports=async function({page,eq}){
    const hw=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),inside={area:Math.round(area(hw.outer[0])*100)/100,holes:hw.holes.length};
    /* Hole in 1 1/2 — в стекле за вырезом: CIRCLE на HOLES. */
    it.cut.holeIn=1.5;const hw2=shapeHwGlassCuts(shapeDraftResult().cutting.finishedPoints),c=hw2.holes[0];
-   return {addOff,open,pic,model:[m.cutout.type,m.cutout.pts.length,!!m.cutout.sketch,m.cutout.hole],item:[it.cut.type,!it.cut.sketch],inside,inGlass:[hw2.holes.length,c&&Math.round(c.c[0]*100)/100,c&&c.r],sk:!shapeSketchWin};
+   return {addOff,open,pic,model:[m.cutout.type,m.cutout.pts.length,!!m.cutout.sketch,m.cutout.hole],item:[it.cut.type,!!it.cut.sketch],inside,inGlass:[hw2.holes.length,c&&Math.round(c.c[0]*100)/100,c&&c.r],sk:!shapeSketchWin};
   },[addOff,open,pic]);
  })(),{addOff:true,open:[true,true],pic:true,model:['own',4,true,.5],item:['own',true],inside:{area:2993.44,holes:0},inGlass:[1,48.5,.25],sk:true});
  eq('Выноска Ø отверстия: отвели подпись мышью — одна тонкая серая линия прямо от края отверстия (без отвода и ломаной)',await (async()=>{

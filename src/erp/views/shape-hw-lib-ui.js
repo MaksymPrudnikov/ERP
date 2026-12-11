@@ -65,7 +65,8 @@ function shapeHwLibPick(id){
 function shapeHwLibCopy(){if(sHwLib&&sHwLib.sel)shapeHwModalOpen('copy',sHwLib.sel);}
 function shapeHwLibEdit(){if(sHwLib&&sHwLib.sel)shapeHwModalOpen('edit',sHwLib.sel);}
 /* Вырез для метки на стекле: без чертежа своего выреза — он живёт только в модели справочника. */
-function shapeHwCutSnap(cut){return cut?shapeHwCutNormalize(cut):null;}
+/* Свой вырез держит и свой 2D-чертёж: по нему карточка показывает его размеры и пересчитывает контур (shapeHwOwnDims). */
+function shapeHwCutSnap(cut){return cut?shapeHwCutNormalize(cut,true):null;}
 /* Снимок модели в метке: имя и вырез — как у справочника сейчас; дальше заказ живёт своей копией. */
 function shapeHwApplyModel(item,row){
   if(!item||!row)return;
@@ -105,6 +106,20 @@ function shapeHwRenderKeep(){
     if(n){n.focus();try{n.setSelectionRange(s0,s1);}catch(e){}}
   },0);
 }
+/* Размер своего выреза из 2D (карточка): контур — заново по чертежу; не встал — сказать и оставить как было. */
+function shapeHwOwnSet(id,key,v){
+  var item=shapeManufacturingItemById(id);if(!item||!item.cut||item.cut.type!=='own')return;
+  var p=fabParseDimStrict(String(v==null?'':v).replace(/°\s*$/,''));if(!(p.ok&&p.v>0)){alert('Enter a size greater than zero.');return shapeHwRenderKeep();}
+  var n=shapeHwOwnSetDim(item.cut,key,p.v);if(!n||n.error){alert(n&&n.error||'The drawing cannot take this size.');return shapeHwRenderKeep();}
+  item.cut=n;sHwFocus={id:String(id),key:String(key)};shapeHwRenderKeep();
+}
+/* Метка своей модели, поставленная до 11.12.2026, хранила только контур: чертёж берём у модели, если контур тот же. */
+function shapeHwOwnAdoptSketch(item){
+  var c=item&&item.cut;if(!c||c.type!=='own'||c.sketch)return;
+  var row=hardwareModelById(item.modelId),rc=row&&row.cutout;if(!rc||rc.type!=='own'||!rc.sketch)return;
+  if(JSON.stringify(rc.pts)!==JSON.stringify(c.pts))return;
+  c.sketch=JSON.parse(JSON.stringify(rc.sketch));if(item.libCut&&item.libCut.type==='own'&&!item.libCut.sketch)item.libCut.sketch=JSON.parse(JSON.stringify(rc.sketch));
+}
 function shapeHwCutCorners(id,v){
   var item=shapeManufacturingItemById(id);if(!item||!item.cut)return;
   var next=Object.assign({},item.cut,{corners:v});
@@ -123,9 +138,18 @@ function shapeHwCornersHTML(cut,act){
 }
 function shapeHwTemplateHTML(item){
   if(!item||item.type==='hole'||!item.cut)return '';
+  shapeHwOwnAdoptSketch(item);
   var id=String(item.id),cut=item.cut,row=hardwareModelById(item.modelId),base=item.libCut||(row&&row.cutout),lib=base&&base.type===cut.type?base:null,changed=false;
   var hl=sHwFocus&&sHwFocus.id===id?sHwFocus.key:null;
-  var fields=shapeHwCutFields(cut).map(function(f){
+  /* Свой вырез из 2D: поля — размеры с его чертежа; отверстие — только если оно есть (владелец 11.12.2026). */
+  var ownDims=cut.type==='own'?shapeHwOwnDims(cut):[],ownLib={};
+  if(cut.type==='own'&&lib)shapeHwOwnDims(lib).forEach(function(d){ownLib[d.key]=d.v;});
+  var ownHTML=ownDims.map(function(d){
+    var was=ownLib[d.key],diff=was!=null&&Math.abs(was-d.v)>1e-6,txt=function(v){return d.deg?String(Math.round(v*100)/100)+'°':frac64(v);};if(diff)changed=true;
+    return `<label class='${diff?'chg':''}${hl===d.key?' on':''}'${diff?` title='${esc('Model '+txt(was))}'`:''}>${esc(d.label)}<input data-hw-field='${esc(d.key)}' value='${esc(txt(d.v))}' ${onAct('change',shapeHwOwnSet,id,d.key,EL_VALUE)}></label>`;
+  }).join('');
+  if(cut.type==='own'&&lib&&!changed&&JSON.stringify(lib.pts)!==JSON.stringify(cut.pts))changed=true;
+  var fields=ownHTML+shapeHwCutFields(cut).filter(function(f){return cut.type!=='own'||+cut.hole>0;}).map(function(f){
     var diff=lib&&lib[f[0]]!=null&&Math.abs(lib[f[0]]-cut[f[0]])>1e-6;if(diff)changed=true;
     return `<label class='${diff?'chg':''}${hl===f[0]?' on':''}'${diff?` title='${esc('Library '+frac64(lib[f[0]]))}'`:''}>${f[1]}<input data-hw-field='${f[0]}' value='${esc(frac64(cut[f[0]]))}' ${onAct('change',shapeHwCutSet,id,f[0],EL_VALUE)} ${onAct('focus',shapeHwFocus,id,f[0])}></label>`;
   }).join('');
@@ -145,7 +169,8 @@ function shapeHwItemWhereText(item){
   var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,ed.len,shapeMiRun(item,ed)),d=+item.distance||0;
   /* Угловой в самом углу — так и пишем: «Top · left corner» (аудит 10.12.2026: шапка писала 15″, а вырез стоял в углу). */
   if(item.cut&&shapeHwCutAtCorner(item.cut)&&Math.min(d,ed.len-d)<1/32){var atEnd=d>ed.len/2,v=edge==='left'||edge==='right',side=shapeHwCornerSide(item,g,shapeHwWindows());return shapeMiEdgeTitle(item)+' · '+(v?(atEnd?'top':'bottom'):(atEnd?'right':'left'))+' corner'+(side?' · side '+shapeDim16(side.len):'');}
-  return shapeMiEdgeTitle(item)+' · '+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd,!!shapeMiCutout(item),shapeMiRefIsMid(item.id));
+  var mid=shapeMiRefIsMid(item.id);
+  return shapeMiEdgeTitle(item)+' · '+(mid?'centered · ':'')+shapeDim16(shown)+' '+shapeMiOriginText(edge,fromEnd&&!mid,!!shapeMiCutout(item));
 }
 function shapeHwTemplateSheetHTML(id){
   var item=shapeManufacturingItemById(id);if(!item||item.type==='hole'||!item.cut)return '';
@@ -336,7 +361,7 @@ function shapeHwCornerSide(item,g,wins){
 /* Вырез на чертеже: оси из shapeHwItemFrame (дюймы) переводятся в точки экрана; обрезка — по стеклу и окнам. */
 function shapeHwItemCutSvg(item,T,pt,AT){
   if(!item||!item.cut||!pt||!pt.edge||!T||!T.P)return '';
-  var wins=shapeHwWindows(),o=shapeHwItemFrame(item,{P:T.P,b:T.b},wins);if(!o)return '';
+  var gm=shapeIsDxfSource(sDraft)?null:shapeManufacturingGeometry(),wins=shapeHwWindows(),o=shapeHwItemFrame(item,{P:T.P,b:T.b,V:gm&&gm.V},wins);if(!o)return '';
   var P0=AT([o.x,o.y]),Pt=AT([o.x+o.tx,o.y+o.ty]),Pn=AT([o.x+o.nx,o.y+o.ny]),sc=T.sc||1,f=function(n){return Math.round(n*10)/10;};
   var ring=function(P){return 'M'+P.map(function(q){var z=AT(q);return f(z[0])+' '+f(z[1]);}).join('L')+'Z';};
   return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')});

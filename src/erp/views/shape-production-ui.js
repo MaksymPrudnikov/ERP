@@ -451,8 +451,10 @@ const __shapeProdSetManufacturingDistance=shapeSetManufacturingDistance;
 shapeSetManufacturingDistance=function(id,value){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});
   if(item&&item.type!=='hole'&&item.edgeId&&sDraft&&shapeIsDxfSource(sDraft)){
-    var parsed=fabParseDimStrict(value),edge=shapeProdDxfEdgeById(item.edgeId),me=shapeProdDxfMiEdge(edge),run=me?shapeMiRun(item,me):1;if(!parsed.ok||!edge){alert('Enter a valid distance in inches.');render();return;}var d=shapeSnapManufacturing16(parsed.v)/run+(shapeMiRefIsMid(id)?edge.length/2:0);if(!isFinite(d)||d<-1e-9||d>edge.length+(run<1?1/32/run:1e-9)){alert('The distance must stay on the selected physical segment.');render();return;}
-    item.distance=!shapeMiRefIsMid(id)&&shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(edge.length-d)):shapeSnapManufacturing16(Math.max(0,Math.min(edge.length,d)));render();return;
+    var parsed=fabParseDimStrict(value),edge=shapeProdDxfEdgeById(item.edgeId),me=shapeProdDxfMiEdge(edge),run=me?shapeMiRun(item,me):1;if(!parsed.ok||!edge){alert('Enter a valid distance in inches.');render();return;}var d=shapeSnapManufacturing16(parsed.v)/run;if(!isFinite(d)||d<-1e-9||d>edge.length+(run<1?1/32/run:1e-9)){alert('The distance must stay on the selected physical segment.');render();return;}
+    /* Center и введённое число — отсчёт от начала отрезка (как в карточке у формы, shapeSetManufacturingDistance). */
+    if(shapeMiRefIsMid(id)){var rec=shapeDimEntry(id,'e');delete rec.ref;shapeDimPrune(id,'e');}
+    item.distance=shapeMiRefIsEnd(id)?Math.max(0,shapeSnapManufacturing16(edge.length-d)):shapeSnapManufacturing16(Math.max(0,Math.min(edge.length,d)));render();return;
   }
   return __shapeProdSetManufacturingDistance(id,value);
 };
@@ -515,7 +517,7 @@ shapeMarksBodyHTML=function(){
     }else{
       var edge=shapeProdDxfEdgeById(item.edgeId),len=edge?edge.length:0,me=shapeProdDxfMiEdge(edge),by=me?shapeMiBy(item,me):'',run=me?shapeMiRun(item,me):1,max=edge?shapeDim16(len*run):'—';
       var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,len,run);
-      summary=(item.edgeId||'Missing SEG')+' · '+shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':'')+' to center from segment '+(shapeMiRefIsMid(item.id)?'middle':fromEnd?'end':'start');
+      summary=(item.edgeId||'Missing SEG')+' · '+shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':'')+(shapeMiRefIsMid(item.id)?' centered · from segment start':' to center from segment '+(fromEnd?'end':'start'));
       var byHTML=me&&shapeMiEdgeSlanted(me)?`<label>Measure<select ${onAct('change',shapeSetDimBy,String(item.id??''),EL_VALUE)}>${[['','Along the edge'],['h','Horizontal ↔'],['v','Vertical ↕']].map(function(o){return `<option value='${o[0]}' ${by===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>`:'';
       fields=shapeMarkModelFieldHTML(item)+`<div class='shape-mi-hole-position-grid'>
         <div class='shape-mi-axis-card'><label>Physical segment<select ${onAct('change',shapeProdSetManufacturingSegment,String(item.id??''),EL_VALUE)}>${edges.map(function(x){return `<option value='${esc(x.id)}' ${item.edgeId===x.id?'selected':''}>${esc(x.id.toUpperCase())} · ${esc(dimIn16(x.length))}</option>`;}).join('')}</select><small>Exact finished DXF segment</small></label></div>
@@ -643,7 +645,7 @@ shapeArtifacts=function(r){
 
 /* ---------- Final approved editor order ---------- */
 shapeForm=function(){
-  shapeProdStripStaleSegments();setTimeout(function(){shapeMarkFields();shapeFitPreview();},0);
+  shapeProdStripStaleSegments();shapeCenterSync();setTimeout(function(){shapeMarkFields();shapeFitPreview();},0);
   var r=shapeDraftResult(),external=shapeIsDxfSource(sDraft),geo=external?{ok:false,points:[],edges:[],vertices:[]}:shapeDraftGeometry();
   var designer=external
     ? `<div class='shape-prod-external-note'>${shapeIsSketch(sDraft)?'2D sketch is the <b>FINISHED</b> contour.':'DXF is the <b>FINISHED</b> contour. Geometry is read-only; processing remains editable.'}</div>${shapeLiteSplitEditor()}${shapeProdDxfEdgeProcessing()}`
