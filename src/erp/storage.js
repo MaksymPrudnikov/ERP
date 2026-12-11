@@ -461,6 +461,7 @@ function storageAlertHTML(){
 }
 function afterRender(){
  if(typeof shapeMenusOnTop==='function')shapeMenusOnTop();
+ if(typeof shapeAfterRenderFocus==='function')shapeAfterRenderFocus();
  if(storageActionAt){const ms=performance.now()-storageActionAt;storageActionAt=0;storageLastAction=storageActionNow||ms<30000?Math.round(ms):null;}
  const host=document.getElementById('storageStatus');if(host)host.innerHTML=storageStatusHTML();
  const alertBar=document.getElementById('storageAlert');if(alertBar){const h=storageAlertHTML();alertBar.innerHTML=h;alertBar.hidden=!h;}

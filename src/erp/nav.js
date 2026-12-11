@@ -177,7 +177,11 @@ function renderScreen(){
  /* Окна модулей (window.APP_OVERLAYS) — поверх любого раздела: вопрос
     «сохранить заказ?» может прийти и из редактора формы строки. */
  const focus=renderFocusKey(),hadWindow=motionHasWindow(document.getElementById('app'));
+ /* Прокрутка панели с data-keep-scroll переживает перерисовку: левая панель Shape сбрасывалась наверх при каждом действии,
+    и открытую карточку приходилось искать глазами (владелец 11.12.2026). */
+ const keepScroll=[...document.querySelectorAll('#app [data-keep-scroll]')].map(e=>[e.getAttribute('data-keep-scroll'),e.scrollTop]);
  document.getElementById('app').innerHTML = (V ? V() : '<div class="empty">module planned</div>')+(window.APP_OVERLAYS||[]).map(f=>f()).join('');
+ keepScroll.forEach(([k,y])=>{const e=document.querySelector('#app [data-keep-scroll="'+k+'"]');if(e)e.scrollTop=y;});
  navHideRepeatedTitle(meta[0]);
  if(typeof salesListSplitNav==='function')salesListSplitNav();
  afterRender();
