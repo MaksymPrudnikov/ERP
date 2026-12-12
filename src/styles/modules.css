@@ -1014,4 +1014,10 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 
 /* Muntin bars (12.12.2026): цвет профиля кружком в строке, в карточке — имя и выбор цвета рядом. */
 .md-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line-strong);vertical-align:-2px;margin-right:3px}
-.md-colour{display:flex;gap:6px}.md-colour input[type=color]{width:44px;flex:none;padding:2px}
+.md-colour{display:flex;gap:6px;align-items:center}
+/* Образец цвета — как поле рядом (владелец 13.12.2026: «почему прямоугольник цвета не в стиле размеров»): квадрат
+   высоты поля, та же рамка и скругление; свой вид выбора цвета браузера снят. */
+.md-colour input[type=color]{width:39px;height:39px;flex:none;padding:4px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);cursor:pointer;-webkit-appearance:none;appearance:none}
+.md-colour input[type=color]::-webkit-color-swatch-wrapper{padding:0}.md-colour input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+.md-colour input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
+.md-colour input:not([type=color]){height:39px}

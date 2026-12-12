@@ -24,7 +24,7 @@ table.cw-fixed>tbody>tr>td>input:not([type=checkbox]),table.cw-fixed>tbody>tr>td
 /* Текстовое поле — не шире 480 px, даже в широкой колонке («Miscount» в поле 1500 px, 12.12.2026). */
 table.cw-fixed>tbody>tr>td>input:is([type=text],:not([type])){max-width:min(100%,480px)}
 /* Поле числа — справа и по числу, не на всю колонку (Cutting: «3/4» в поле 270 px). */
-table.cw-fixed>tbody>tr>td.n>input{max-width:min(100%,140px)}
+table.cw-fixed>tbody>tr>td.n>input,table.cw-fixed>tbody>tr>td>input[type=number]{max-width:min(100%,140px)}
 table.cw-fixed th.line-metric,table.cw-fixed td.line-metric,table.cw-fixed .line-services-cell{min-width:0}
 table.cw-fixed .line-services-btn{min-width:0!important;max-width:100%;overflow:hidden}
 table.cw-fixed .line-services-chips{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

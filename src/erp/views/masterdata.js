@@ -466,7 +466,7 @@ const MD_SALE_RULES=[['md_minArea','minAreaFt2','Min area, ft²','Bills at least
 /* keys — только эти правила: карточка с вкладками раскладывает их по своим
    вкладкам (минимум суммы — в Prices, размеры — в Measurements). */
 function mdSaleRulesFields(r,keys){
- return MD_SALE_RULES.filter(x=>!keys||keys.includes(x[1])).map(([id,k,label,hint])=>`<div><label>${label}</label><input id="${id}" type="number" min="0" step="0.01" value="${r[k]==null?'':esc(r[k])}" placeholder="—">${hint?`<div class="hint">${hint}</div>`:''}</div>`).join('');
+ return MD_SALE_RULES.filter(x=>!keys||keys.includes(x[1])).map(([id,k,label,hint])=>`<div><label>${label}</label><input id="${id}" type="number" min="0" step="0.01" value="${r[k]==null?'':esc(r[k])}" placeholder="${hint?esc(hint.replace(/\.$/,'')):'—'}"></div>`).join('');
 }
 function mdSaleRulesRead(){
  const v=id=>{const el=document.getElementById(id);return el?el.value:'';};
@@ -949,10 +949,10 @@ function mdHwKindForm(){
  const r=mdHwKindDraft,isNew=mdHwKindEdit==='new';
  return `<div class="form"><h3>${isNew?'New hardware kind':'Edit kind'}</h3>
   <div class="grid">
-   <div><label>Code *</label><input id="md_hwKindCode" value="${esc(r.code)}" placeholder="pivot" ${isNew?'':'readonly class="ro"'}><div class="hint">Latin, no spaces; fixed once set.</div></div>
+   <div><label>Code *</label><input id="md_hwKindCode" value="${esc(r.code)}" placeholder="pivot · Latin, no spaces; fixed once set" ${isNew?'':'readonly class="ro"'}></div>
    <div><label>Name *</label><input id="md_hwKindName" value="${esc(r.name)}" placeholder="Pivot"></div>
-   <div><label>Name (EN) *</label><input id="md_hwKindNameEn" value="${esc(r.nameEn)}" placeholder="Pivot"><div class="hint">Name in each language.</div></div>
-   <div><label>Drawing code</label><input id="md_hwKindShort" value="${esc(r.short)}" placeholder="PVT" maxlength="6"><div class="hint">Empty — from the code.</div></div>
+   <div><label>Name (EN) *</label><input id="md_hwKindNameEn" value="${esc(r.nameEn)}" placeholder="Pivot · Name in each language"></div>
+   <div><label>Drawing code</label><input id="md_hwKindShort" value="${esc(r.short)}" placeholder="PVT · Empty — from the code" maxlength="6"></div>
    <div><label>Status</label><select id="md_hwKindActive"><option value="1" ${r.active===false?'':'selected'}>active</option><option value="0" ${r.active===false?'selected':''}>inactive</option></select><div class="hint">Inactive — hidden in new drawings.</div></div>
   </div>
   <div style="margin-top:12px"><label>Note</label><input id="md_hwKindNote" value="${esc(r.note||'')}"></div>
@@ -989,10 +989,10 @@ function mdHwModelForm(){
  const r=mdHwModelDraft,isNew=mdHwModelEdit==='new',kinds=DB.hardwareKind||[];
  const fields=`<div class="grid">
    <div><label>Kind *</label><select id="md_hwModelKind">${kinds.map(k=>`<option value="${esc(k.code)}" ${k.code===r.kind?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select></div>
-   <div class="md-wide"><label>Name *</label><input id="md_hwModelName" value="${esc(r.name)}" placeholder="Vienna 180"><div class="hint">As on the shop template.</div></div>
-   <div><label>Series</label><input id="md_hwModelSeries" value="${esc(r.series||'')}" placeholder="Vienna"><div class="hint">List order only.</div></div>
-   <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')}" maxlength="10"><div class="hint">Empty — from the name.</div></div>
-   <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″"><div class="hint">Note, not calculated.</div></div>
+   <div class="md-wide"><label>Name *</label><input id="md_hwModelName" value="${esc(r.name)}" placeholder="Vienna 180 · As on the shop template"></div>
+   <div><label>Series</label><input id="md_hwModelSeries" value="${esc(r.series||'')}" placeholder="Vienna · List order only"></div>
+   <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')} · Empty — from the name" maxlength="10"></div>
+   <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″ · Note, not calculated"></div>
    <div><label>Supplier code</label><input id="md_hwModelCode" value="${esc(r.supplierCode||'')}"></div>
    <div><label>Maker</label><input id="md_hwModelMaker" list="mdHwMakers" value="${esc(r.maker||'')}"><datalist id="mdHwMakers">${hardwareMakers().map(k=>`<option value="${esc(k)}">`).join('')}</datalist></div>
    <div class="md-wide"><label>Link</label><input id="md_hwModelLink" value="${esc(r.link||'')}" placeholder="https://"></div>
@@ -1484,7 +1484,7 @@ function mdCatForm(){
    </div>`;
   const applies=`<div class="grid">
     ${r.rule?'':`<div><label>Applies by</label><select id="md_catAppliesBy" ${onAct('change',mdWorkDraftRedraw)}><option value="" ${r.appliesBy?'':'selected'}>always</option><option value="diameter" ${r.appliesBy==='diameter'?'selected':''}>hole diameter, inches</option></select></div>
-    ${r.appliesBy?`<div><label>Family</label><input id="md_catFamily" value="${esc(r.family||'')}"><div class="hint">Shared by all hole rows</div></div>
+    ${r.appliesBy?`<div><label>Family</label><input placeholder="Shared by all hole rows" id="md_catFamily" value="${esc(r.family||'')}"></div>
     <div><label>Diameter from</label><input id="md_catFrom" type="number" step="any" min="0" value="${v(r.appliesFrom)}" placeholder="no limit"></div>
     <div><label>Diameter to</label><input id="md_catTo" type="number" step="any" min="0" value="${v(r.appliesTo)}" placeholder="no limit"></div>`:''}`}
    </div>
@@ -1494,7 +1494,7 @@ function mdCatForm(){
     <div><label>Unit types</label><div>${SERVICE_RULE_UNIT_TYPES.map(t=>`<label class="chk"><input type="checkbox" id="md_ruleT_${t}" ${r.rule.unitTypes.includes(t)?'checked':''}> ${t}</label>`).join(' ')}</div><div class="hint">None: any unit</div></div>
     <div><label>Unit area over, ft²</label><input id="md_ruleOver" type="number" step="any" min="0" value="${v(r.rule.areaOver)}" placeholder="no limit"></div>
     <div><label>Unit area under, ft²</label><input id="md_ruleUnder" type="number" step="any" min="0" value="${v(r.rule.areaUnder)}" placeholder="no limit"></div>
-    ${r.rule.kind==='percent'?`<div><label>Order</label><input id="md_rulePriority" type="number" step="1" value="${v(r.rule.priority)}"><div class="hint">Smaller first</div></div>
+    ${r.rule.kind==='percent'?`<div><label>Order</label><input placeholder="Smaller first" id="md_rulePriority" type="number" step="1" value="${v(r.rule.priority)}"></div>
     <div><label class="md-chk-space" aria-hidden="true">&nbsp;</label><label class="chk"><input type="checkbox" id="md_ruleOnTop" ${r.rule.onTop?'checked':''}> On top of earlier surcharges</label></div>`:''}`:''}
    </div>`;
   const prices=`${r.rule?'<p class="mut">Value: Applies tab.</p>':`<label>Price by glass thickness</label>
@@ -1503,12 +1503,12 @@ function mdCatForm(){
    </tbody></table>`)}
    <div class="row"><button class="sm" data-md-tier-add ${onAct('click',mdWorkTierAdd)}>+ Row</button><span class="hint">From and to included. Empty: no limit.</span></div>
    <div class="grid">
-    <div><label>Round quantity up to</label><input id="md_catRoundTo" type="number" step="any" min="0" value="${v(r.roundTo)}" placeholder="no rounding"><div class="hint">In the work's unit</div></div>
-    <div><label>Min charge, CAD</label><input id="md_catMinCharge" type="number" step="0.01" min="0" value="${v(r.minCharge)}" placeholder="no minimum"><div class="hint">Per unit</div></div>
-    ${r.unit==='ft²'?`<div><label>Min area, ft²</label><input id="md_catMinArea" type="number" step="any" min="0" value="${v(r.minAreaFt2)}" placeholder="real area"><div class="hint">Order can change</div></div>`:''}
+    <div><label>Round quantity up to</label><input id="md_catRoundTo" type="number" step="any" min="0" value="${v(r.roundTo)}" placeholder="no rounding · In the work's unit"></div>
+    <div><label>Min charge, CAD</label><input id="md_catMinCharge" type="number" step="0.01" min="0" value="${v(r.minCharge)}" placeholder="no minimum · Per unit"></div>
+    ${r.unit==='ft²'?`<div><label>Min area, ft²</label><input id="md_catMinArea" type="number" step="any" min="0" value="${v(r.minAreaFt2)}" placeholder="real area · Order can change"></div>`:''}
     ${(()=>{const s=orderSetup(),cur=r.chargeCode!=null?r.chargeCode:isNew&&s.workCode!==s.chargeCodes[0].id?s.workCode:'';
      return `<div><label>Charge code</label><select id="md_catChargeCode"><option value="" ${cur?'':'selected'}>Default · ${esc(s.chargeCodes[0].name)}</option>${s.chargeCodes.slice(1).map(c=>`<option value="${esc(c.id)}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><div class="hint">${esc(orderChargeSetText((orderSetupCodeOn(cur)||s.chargeCodes[0].on),s.charges))}</div></div>`;})()}
-    ${r.id==='miter'?`<div><label>Angle from, °</label><input id="md_catAngleMin" type="number" step="0.1" min="0" value="${v(r.angleMin)}" placeholder="any"><div class="hint">Outside asks at Save</div></div><div><label>Angle to, °</label><input id="md_catAngleMax" type="number" step="0.1" min="0" value="${v(r.angleMax)}" placeholder="any"></div>`:''}
+    ${r.id==='miter'?`<div><label>Angle from, °</label><input id="md_catAngleMin" type="number" step="0.1" min="0" value="${v(r.angleMin)}" placeholder="any · Outside asks at Save"></div><div><label>Angle to, °</label><input id="md_catAngleMax" type="number" step="0.1" min="0" value="${v(r.angleMax)}" placeholder="any"></div>`:''}
    </div>`}
    ${r.id==='muntinSection'?(()=>{const own=(DB.muntinBar||[]).filter(b=>b&&b.salePrice!=null);return own.length?`<p class="mut" data-md-muntin-own>Own price: ${own.map(b=>esc(b.name)+' '+esc(Number(b.salePrice).toFixed(2))).join(' · ')} — Data → Muntin bars.</p>`:'';})():''}
    ${isNew||r.rule?'':mdPriceListsHTML('service:'+r.id)}`;
@@ -1531,7 +1531,7 @@ function mdCatForm(){
   return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
     ${mdField('Face width, in',dim('md_mbFace',r.faceWidthIn))}${mdField('Depth, in',dim('md_mbDepth',r.depthIn))}
     ${colour('Exterior','Outside colour')}${colour('Interior','Inside colour')}${f.status}</div>`},
-   {k:'prices',label:'Prices',html:`<div class="grid">${mdField('Price, CAD',`<input id="md_catPrice" type="number" step="0.01" min="0" value="${r.salePrice==null?'':r.salePrice}" placeholder="${wp==null?'—':esc(wp.toFixed(2))} · Works">`,'Empty — price from Works.')}</div>`}]);}
+   {k:'prices',label:'Prices',html:`<div class="grid">${mdField('Price, CAD',`<input id="md_catPrice" type="number" step="0.01" min="0" value="${r.salePrice==null?'':r.salePrice}" placeholder="${wp==null?'—':esc(wp.toFixed(2))} · Works">`)}</div>`}]);}
  if(colour)return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
    ${mdField('Family',`<input id="md_catFamily" list="md_catFamilyList" value="${esc(r.family||'')}"><datalist id="md_catFamilyList">${familyHints.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,'Empty — no family.')}
    ${mdField('Spandrel',`<select id="md_catProduct"><option value="" ${r.productId?'':'selected'}>— any spandrel —</option>${(DB.spandrelProduct||[]).map(p=>`<option value="${esc(p.id)}" ${p.id===r.productId?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'Empty — any spandrel.')}
@@ -1588,8 +1588,8 @@ function mdStockMeasureLiveRow(m){return mdStockMeasureRow(m).replace('>','><td 
 function mdFilmSupplyRow(x){x=x||{};const v=k=>x[k]==null?'':esc(x[k]);
  return `<tr data-md-film-supply><td><input data-k="supplier" value="${v('supplier')}"></td><td><input data-k="widthIn" type="number" min="0" step="any" value="${v('widthIn')}"></td><td><input data-k="thicknessMm" type="number" min="0" step="any" value="${v('thicknessMm')}"></td><td${accessCost()?'':' hidden'}><input data-k="price" type="number" min="0" step="any" value="${v('price')}"></td><td${accessCost()?'':' hidden'}><input data-k="per" value="${v('per')}" placeholder="roll"></td><td><button type="button" class="sm dl" ${onAct('click',mdRowRemove,EL)}>×</button></td></tr>`;}
 function mdFilmFields(r){
- return `<div><label>Ply, mm</label><input id="md_filmPly" type="number" min="0" step="any" value="${r.plyMm==null?'':r.plyMm}"><div class="hint">One layer; price is per layer</div></div>
-  <div><label>Thicknesses, mm</label><input id="md_filmThick" value="${esc((r.thicknessesMm||[]).join(', '))}"><div class="hint">Offered in the order</div></div>`;
+ return `<div><label>Ply, mm</label><input placeholder="One layer; price is per layer" id="md_filmPly" type="number" min="0" step="any" value="${r.plyMm==null?'':r.plyMm}"></div>
+  <div><label>Thicknesses, mm</label><input placeholder="Offered in the order" id="md_filmThick" value="${esc((r.thicknessesMm||[]).join(', '))}"></div>`;
 }
 function mdFilmSupplyHTML(r){
  return `<div data-md-film-supplies><label>Supply</label><div class="sales-table-wrap">${slFromTable('mdFilmSupply',`<table class="ncr-table"><thead><tr><th>Supplier</th><th>Roll width, in</th><th>Thickness, mm</th>${accessCost()?'<th>Price, CAD</th><th>Per</th>':''}<th></th></tr></thead><tbody>${(r.supply||[]).map(mdFilmSupplyRow).join('')}</tbody></table>`)}</div>

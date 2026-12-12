@@ -34,7 +34,11 @@ Customers, Agents, Users and Data.
   shares of their text, at most 2.5 times it; what is left goes to all columns in shares. Numbers and dates keep their
   size; a column of checkboxes only (Active) does not grow. Reset widths in the gear returns to this view.
 - **Row buttons** (×, Edit) are always shown whole, without “…”. A field in a table row is at most 480 px wide, a
-  number field 140 px, on the right under its header. Fields in one row of a Data or customer card are one height.
+  number field 140 px, on the right under its header. Fields in one row of a Data or customer card are one height; a
+  colour swatch (Muntin bars, the form builder) is a square as tall as the field with the same border, not the browser's
+  own box (13 Dec 2026). The hint of an input field is grey inside the field (“Manufacturer's code”, “no rounding · In
+  the work's unit”), not a line under it; hints of drop-down lists and figures the system works out (Nominal: 4.4 mm) stay
+  under the field.
 - **Alignment** — one rule in every table, set by the column type: text and dates (Customer, PO, Status, Due,
   Makeup…) on the left, numbers and money (Units, Area ft², Ready, Total, Balance, Qty, days…) on the right, as in
   Excel and in accounting: digits line up (cents under cents), and SUM at the bottom sits under its column. The

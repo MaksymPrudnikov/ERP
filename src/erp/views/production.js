@@ -154,10 +154,10 @@ function sfStationForm(){
  const r = stEdit==='new' ? {seq:last+1,code:'',name:'',nameEn:'',always:false,maxW:null,maxL:null,sizeMeasured:false,note:''} : stSeen&&stSeen.i===stEdit ? JSON.parse(stSeen.json) : (DB.station[stEdit]||{});
  return `<div class="form"><h3>${stEdit==='new'?'New station':'Edit'}</h3>
   <div class="grid">
-   <div><label>Step *</label><input id="sf_seq" type="number" min="1" step="1" value="${r.seq}"><div class="hint">Same number as another station — parallel.</div></div>
+   <div><label>Step *</label><input placeholder="Same number as another station — parallel" id="sf_seq" type="number" min="1" step="1" value="${r.seq}"></div>
    <div><label>Code *</label><input id="sf_code" value="${esc(r.code)}" placeholder="POLISH"></div>
    <div><label>Name *</label><input id="sf_nameEn" value="${esc(sfName(r))}" placeholder="Polishing"></div>
-   <div><label>Machines</label><input id="sf_machines" value="${esc((r.machines||[]).join(', '))}" placeholder="P1, P2, P3"><div class="hint">One per scan screen. Empty — the whole station.</div></div>
+   <div><label>Machines</label><input id="sf_machines" value="${esc((r.machines||[]).join(', '))}" placeholder="P1, P2, P3 · One per scan screen. Empty — the whole station"></div>
    <div><label>Working, min</label><input id="sf_working" type="number" min="1" max="600" step="1" value="${r.workingMin||''}" placeholder="15"><div class="hint">${(()=>{const g=stEdit!=='new'&&r.code&&typeof floorUsualGap==='function'?floorUsualGap(r.code):null;return g?'Usual gap: '+(g>=60?Math.floor(g/60)+' h '+(g%60)+' min':g+' min'):'Floor: no scan for longer — not working.';})()}</div></div>
    <div><label>Size W, inches</label><input id="sf_maxW" type="number" step="0.1" min="0" value="${r.maxW==null?'':r.maxW}"></div>
    <div><label>Size L, inches</label><input id="sf_maxL" type="number" step="0.1" min="0" value="${r.maxL==null?'':r.maxL}"></div>

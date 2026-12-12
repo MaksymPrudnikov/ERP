@@ -31,7 +31,7 @@ function mdRecipeCard(r){
  return `<div class="card" data-recipe="${esc(r.id)}" data-md-row="surroundRecipe:${esc(r.id)}" style="margin:12px 0">
   <div class="grid">
    <div><label>Recipe name</label><input value="${esc(r.name)}" ${onAct('change',mdRecipeSet,String(r.id??''),'name',EL_VALUE)}></div>
-   <div><label>PIB per side, mm</label><input type="number" min="0" step="any" value="${r.pibPerSideMm==null?'':r.pibPerSideMm}" placeholder="unknown" ${onAct('change',mdRecipeSet,String(r.id??''),'pibPerSideMm',EL_VALUE)}><div class="hint">Adds to unit thickness on both sides of the spacer.</div></div>
+   <div><label>PIB per side, mm</label><input type="number" min="0" step="any" value="${r.pibPerSideMm==null?'':r.pibPerSideMm}" placeholder="unknown · Adds to unit thickness on both sides of the spacer" ${onAct('change',mdRecipeSet,String(r.id??''),'pibPerSideMm',EL_VALUE)}></div>
    <div><label>Used by</label><div>${users.length} spacer${users.length===1?'':'s'}${missing?` <span class="pill warn">${missing} without norm</span>`:''}</div></div>
   </div>
   <div class="customer-table-wrap">${slFromTable('mdSurroundParts',`<table><thead><tr><th>Part</th><th>Norm, g</th><th>Per</th><th>Waste, %</th><th></th></tr></thead><tbody>
