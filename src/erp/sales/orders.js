@@ -591,9 +591,27 @@ function salesInterlayerFit(layer){
 function salesPaneAddLamInterlayer(i,gap){const rows=salesLamFilmRows(salesCurrentMakeup().panes[i],gap);if(!rows||rows.length>=SALES_MAX_INTERLAYERS)return;rows.push(normalizeSalesInterlayer({},INTERLAYER_DEFAULT_ID));render();}
 function salesPaneRemoveLamInterlayer(i,slot){const r=salesLamFilmSlot(slot),rows=salesLamFilmRows(salesCurrentMakeup().panes[i],r.gap);if(!rows||rows.length<=1)return;rows.splice(r.slot,1);render();}
 function salesCavitySet(i,k,v){const c=salesCurrentMakeup().cavities[i];if(c)c[k]=v;render();}
-/* Ставка за деление: заводская из прайса; занижают её обычным переопределением
-   строки или заказа, как у любой услуги. */
-function salesMuntinCatalogRate(order){return salesCatalogRate('muntinSection',salesPricingFor({ok:false,band:''},order));}
+/* Ставка Muntin: прайс клиента → своя цена профиля (Data → Muntin bars) → цена
+   работы в Works, одна на все профили (владелец 12.12.2026: «одна на все, как
+   сейчас, но возможность управления для каждого айтема отдельно»). Занижают её
+   обычным переопределением строки или заказа, как у любой услуги. */
+function salesMuntinCatalogRate(order,line){
+ const rate=salesCatalogRate('muntinSection',salesPricingFor({ok:false,band:''},order));
+ if(salesRateFrom&&salesRateFrom.list)return rate;
+ const m=line?salesLineMuntin(line):null,bar=m&&typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;
+ if(bar&&bar.salePrice!=null){salesRateFrom={svc:'muntinSection'};return bar.salePrice;}
+ return rate;
+}
+/* Как считать Muntin — «Count by» работы в Works: деления, футы бара, бары, юнит. */
+function salesMuntinCountBy(){const r=salesServiceRateRow('muntinSection');return r&&r.countBy&&SERVICE_MUNTIN_COUNT[r.countBy]?r.countBy:'sections';}
+function salesMuntinQtyOf(m,shape,by){
+ if(!m||!m.enabled)return 0;
+ const v=Math.max(0,+m.verticalBars||0),h=Math.max(0,+m.horizontalBars||0);if(!v&&!h)return 0;
+ if(by==='bars')return v+h;
+ if(by==='unit')return 1;
+ if(by==='length'){const g=shape&&typeof shapeMuntinGeoFor==='function'?shapeMuntinGeoFor(shape):null,r=g&&g.result;return r&&r.valid?Math.round(r.totalLengthIn/12*100)/100:0;}
+ return salesMuntinSectionsOf(m);
+}
 /* Раскладка строки — в её форме. Одиночное стекло баров не несёт: бар стоит
    между стёклами, поэтому у Single Lite раскладки не бывает. */
 function salesLineMuntin(line){
@@ -1636,7 +1654,7 @@ function salesChargeShortLabel(row){
     владельцем вида имени в этом коде нет и быть не может. */
  const kp=String(row.key||'').split(':');
  if(kp[0]==='MI'&&kp[1]&&kp[1]!=='hole'&&hardwareKindIsKnown(kp[1]))return hardwareKindShort(kp[1]);
-  const l=String(row.label||'');if(l==='Clamp')return 'CLMP';if(l==='Hinge')return 'HNG';if(l.indexOf('Hole ')===0)return 'HOLE';if(l==='Flat Polish')return 'POLI';if(l==='Rough Arris')return 'ARRIS';if(l==='CNC Shape Polish')return 'CNC POL';if(l==='Muntin sections')return 'MUNTIN';if(l==='Lami Polish')return 'LAMPOL';if(l==='CNC Lami Polish')return 'CNC LAMI';if(l.indexOf('Mitering')===0)return 'MITER';if(l==='Radius Corner')return 'RAD';if(l==='Cutout')return 'CUT';if(l==='Hand notch'||l==='CNC notch')return 'NOTCH';if(l==='Triple IGU')return 'TRIPLE';if(l==='Shape Unit')return 'SHAPE';return l.slice(0,8).toUpperCase();}
+  const l=String(row.label||'');if(l==='Clamp')return 'CLMP';if(l==='Hinge')return 'HNG';if(l.indexOf('Hole ')===0)return 'HOLE';if(l==='Flat Polish')return 'POLI';if(l==='Rough Arris')return 'ARRIS';if(l==='CNC Shape Polish')return 'CNC POL';if(l.indexOf('Muntin')===0)return 'MUNTIN';if(l==='Lami Polish')return 'LAMPOL';if(l==='CNC Lami Polish')return 'CNC LAMI';if(l.indexOf('Mitering')===0)return 'MITER';if(l==='Radius Corner')return 'RAD';if(l==='Cutout')return 'CUT';if(l==='Hand notch'||l==='CNC notch')return 'NOTCH';if(l==='Triple IGU')return 'TRIPLE';if(l==='Shape Unit')return 'SHAPE';return l.slice(0,8).toUpperCase();}
 function salesLineServicesSummary(line){
  const rows=salesLineChargeRows(line),adjustments=salesLineCommercialAdjustments(line,soDraft),q=salesPositiveInt(line.qty,1),currency=soDraft.currency||'CAD';
  if(!rows.length&&!adjustments.length)return `<button type='button' class='line-services-btn empty' ${onAct('click',salesOpenLineServices,String(line.id??''))}><span>—</span><small>Services</small></button>`;
@@ -1661,10 +1679,12 @@ function salesShapeByRef(ref){
    тем же makeup остаются без бара и без цены. */
 function salesMuntinSections(line){return salesMuntinSectionsOf(salesLineMuntin(line));}
 function salesMuntinChargeRows(line,order){
- const n=salesMuntinSections(line);
+ const by=salesMuntinCountBy(),n=salesMuntinQtyOf(salesLineMuntin(line),line&&salesShapeByRef(line.shapeRef),by);
  if(!n||!salesLineAllowsMuntin(line,order))return [];
- return [salesChargeRow('MUNTIN:section','Muntin sections',n,'pc',salesMuntinCatalogRate(order),'Shape')];
+ /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
+ return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];
 }
+const SALES_MUNTIN_LABEL={sections:'Muntin sections',length:'Muntin bar length',bars:'Muntin bars',unit:'Muntin'};
 /* Форма с баром на одиночном стекле: бару там физически негде стоять. */
 function salesLineMuntinMisapplied(line,order){return !!salesLineMuntin(line)&&!salesLineAllowsMuntin(line,order);}
 /* Edge-processing allowance belongs to the glass selected in the line's Makeup,

@@ -15,7 +15,7 @@
    ===================================================================== */
 const MD_CATALOG_TREE=[
  ['Items',[['glassProduct','Glass','materials','glass'],['glassSheet','Supply points','materials','glass']]],
- ['IGU parts',[['spacerVariant','Spacers','materials','igu'],['gasProduct','Gas','materials','igu'],['sealantProduct','Sealants','materials','igu'],['iguPart','IGU parts','materials','igu']]],
+ ['IGU parts',[['spacerVariant','Spacers','materials','igu'],['gasProduct','Gas','materials','igu'],['sealantProduct','Sealants','materials','igu'],['iguPart','IGU parts','materials','igu'],['muntinBar','Muntin bars','materials','igu']]],
  ['Lamination',[['interlayerProduct','Interlayers','materials','lamination']]],
  ['Surface',[['fritProduct','Frit','works'],['spandrelProduct','Spandrel','works'],['spandrelColour','Spandrel colours','works']]],
  ['Hardware',[['hardwareModel','Hinges, clamps, patches','hardware']]],

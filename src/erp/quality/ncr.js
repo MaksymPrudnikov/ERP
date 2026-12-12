@@ -71,7 +71,7 @@ function ncrCreate(d){
  const o=salesRecord(d&&d.orderId);
  if(!ncrCanCreate(o))return {error:'NCR not available'};
  if(d.stamp&&d.stamp!==ncrOrderStamp(o))return {error:'Order changed. Reopen NCR.'};
- if(!NCR_ACTIONS.includes(d.action))return {error:'Choose the action.'};
+ if(!ncrActionsActive().includes(d.action))return {error:'Choose the action.'};
  const reason=ncrReasonsFor(d.where,{activeOnly:true}).find(r=>r.id===d.reasonId);
  if(!reason)return {error:'Choose where and what happened.'};
  const glass=[];
@@ -105,7 +105,7 @@ function normalizeNcrRecords(){
  if(!Array.isArray(DB.ncr))DB.ncr=[];
  const ids=new Set(),numbers=new Set();
  DB.ncr=DB.ncr.filter(n=>n&&typeof n==='object').map(n=>({id:typeof n.id==='string'&&n.id?n.id:salesUid('NCR'),number:/^NCR\d+$/.test(n.number||'')?n.number:'',orderId:salesString(n.orderId),createdAt:salesString(n.createdAt),
-  source:NCR_SOURCES.includes(n.source)?n.source:NCR_SOURCES[0],where:salesString(n.where).toUpperCase(),reasonId:salesString(n.reasonId),reason:ncrName(n.reason),action:NCR_ACTIONS.includes(n.action)?n.action:'No action',note:salesString(n.note).slice(0,500),
+  source:NCR_SOURCES.includes(n.source)?n.source:NCR_SOURCES[0],where:salesString(n.where).toUpperCase(),reasonId:salesString(n.reasonId),reason:ncrName(n.reason),action:ncrName(n.action)||'No action',note:salesString(n.note).slice(0,500),
   glass:(Array.isArray(n.glass)?n.glass:[]).filter(g=>g&&typeof g==='object').map(g=>({lineId:salesString(g.lineId),line:Math.max(1,Math.floor(+g.line)||1),mark:salesString(g.mark),which:g.which==null?'unit':String(g.which),lite:salesString(g.lite),
    keys:(Array.isArray(g.keys)?g.keys:[]).filter(k=>typeof k==='string'&&k.split('|').length===4),qty:Math.max(1,Math.floor(+g.qty)||1)})).filter(g=>g.lineId&&g.keys.length),remakeOrderId:salesString(n.remakeOrderId)}))
   .filter(n=>{if(!n.orderId||ids.has(n.id))return false;ids.add(n.id);return true;});

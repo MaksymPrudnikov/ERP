@@ -71,7 +71,7 @@ function ncrFormHTML(){
    <div class="ncr-pick${recut?' ncr-pick-two':''}">
     <label><span class="ncr-label">WHERE</span><select data-ncr-where-select ${onAct('change',ncrFormSet,'where',EL_VALUE)}><option value="">Choose…</option>${places.map(w=>`<option value="${esc(w.code)}" ${f.where===w.code?'selected':''}>${esc(w.code===NCR_OFFICE?'Office':w.code+' · '+w.name)}</option>`).join('')}</select></label>
     <label><span class="ncr-label">WHAT HAPPENED</span><select data-ncr-reason-select ${f.where?'':'disabled'} ${onAct('change',ncrFormSet,'reasonId',EL_VALUE)}><option value="">${f.where?'Choose…':'Choose where first'}</option>${reasons.map(r=>`<option value="${esc(r.id)}" ${f.reasonId===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
-    ${recut?'':`<label><span class="ncr-label">ACTION</span><select data-ncr-action-select ${onAct('change',ncrFormSet,'action',EL_VALUE)}>${NCR_ACTIONS.map(a=>`<option value="${esc(a)}" ${f.action===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>`}
+    ${recut?'':`<label><span class="ncr-label">ACTION</span><select data-ncr-action-select ${onAct('change',ncrFormSet,'action',EL_VALUE)}>${ncrActionsActive().concat(ncrForm&&ncrForm.action&&!ncrActionsActive().includes(ncrForm.action)?[ncrForm.action]:[]).map(a=>`<option value="${esc(a)}" ${f.action===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>`}
    </div>
    <label><span class="ncr-label">NOTE</span><textarea rows="2" data-ncr-note maxlength="500" ${onAct('input',ncrFormNote,EL_VALUE)}>${esc(f.note)}</textarea></label>
    ${ncrEffectText(f,o)?`<div class="sales-quote-note ncr-effect" data-ncr-effect>${esc(ncrEffectText(f,o))}</div>`:''}

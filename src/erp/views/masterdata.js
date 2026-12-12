@@ -61,7 +61,8 @@ const MD_MATERIAL_VIEWS={
              {k:'surroundRecipe',   label:'Surround recipes', view:'recipe'},
              {k:'gasProduct',       label:'Gas'},
              {k:'sealantProduct',   label:'Sealants'},
-             {k:'iguPart',          label:'IGU parts'}],
+             {k:'iguPart',          label:'IGU parts'},
+             {k:'muntinBar',        label:'Muntin bars'}],
  lamination:[{k:'interlayerProduct',label:'Interlayers'}],
  stock:     [{k:'stockItem',        label:'Stock items'}]
 };
@@ -1339,6 +1340,7 @@ const MD_CATALOGUES=[
  {k:'gasProduct',        label:'Gas',              prefix:'GAS',  what:'cavity fill'},
  {k:'sealantProduct',    label:'Sealants',         prefix:'SEAL', what:'primary and secondary seal'},
  {k:'iguPart',           label:'IGU parts',        prefix:'IGU',  what:'desiccant, connectors and other surround parts'},
+ {k:'muntinBar',         label:'Muntin bars',      prefix:'MB',   what:'grille bars between the glass'},
  {k:'interlayerProduct', label:'Interlayers',      prefix:'ILR',  what:'lamination films, price per ply'},
  {k:'fritProduct',       label:'Frit',             prefix:'FRIT', what:'silkscreen, surcharge per ft²'},
  {k:'spandrelProduct',   label:'Spandrel',         prefix:'SPAN', what:'opaque panels, surcharge per ft²'},
@@ -1358,6 +1360,11 @@ function mdPriceUnitSync(v){const el=document.querySelector('[data-md-price-unit
 function mdCatDef(){return MD_CATALOGUES.find(c=>c.k===mdCatKind)||MD_CATALOGUES[0];}
 function mdCatRows(){return Array.isArray(DB[mdCatKind])?DB[mdCatKind]:[];}
 function mdCatIsColour(){return mdCatKind==='spandrelColour';}
+function mdCatIsMuntin(){return mdCatKind==='muntinBar';}
+/* Профиль Muntin строкой: «5/8″ × 1/4″», «Black / White»; цена — своя или из Works. */
+function mdMuntinSizeText(b){return frac16(b.faceWidthIn)+'″ × '+frac16(b.depthIn)+'″';}
+function mdMuntinColourText(b){return b.exteriorColor===b.interiorColor?b.exteriorColor:b.exteriorColor+' / '+b.interiorColor;}
+function mdMuntinWorksPrice(){const w=(DB.serviceRate||[]).find(x=>x&&x.id==='muntinSection'),t=w&&w.tiers&&w.tiers[0];return t&&t.price!=null?+t.price:null;}
 /* Прайс — не свободный список. Каждая строка отвечает работе, которую система
    умеет посчитать: у неё есть база (штука, дюйм, площадь) и место в счёте.
    Строка, заведённая руками, ни в один счёт не попадёт — начислять её некому.
@@ -1406,6 +1413,8 @@ function viewMdCatalogues(){
    columns:()=>[{k:'name',label:'Name',type:'text',td:0,v:x=>x.name}].concat(rate?[
      {k:'station',label:'Station',type:'list',td:1,v:x=>x.station||''},{k:'unit',label:'Unit',type:'list',td:2,v:x=>x.unit},{k:'price',label:'Price by thickness, mm',type:'text',td:3,v:x=>mdWorkTiersText(x)},
      {k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'no rate':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id},{k:'note',label:'Note',type:'text',def:false,v:x=>x.note||''}]
+    :mdCatIsMuntin()?[{k:'size',label:'Size',type:'list',td:1,v:x=>mdMuntinSizeText(x)},{k:'colours',label:'Colours',type:'list',td:2,v:x=>mdMuntinColourText(x)},
+     {k:'salePrice',label:'Price, CAD',type:'number',td:3,v:x=>x.salePrice==null?'':Number(x.salePrice)},{k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'inactive':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id}]
     :[{k:'code',label:'Code',type:'text',td:1,v:x=>x.code||''}].concat(colour?[{k:'family',label:'Family',type:'list',td:2,v:x=>x.family||''},{k:'spandrel',label:'Spandrel',type:'list',td:3,v:x=>x.productId?((DB.spandrelProduct||[]).find(p=>p.id===x.productId)||{}).name||x.productId:'any'}]
      :[{k:'supplier',label:'Supplier',type:'list',td:2,v:x=>x.supplier||''},{k:'salePrice',label:'Price, CAD',type:'number',td:3,v:x=>x.salePrice==null?'':Number(x.salePrice)}],
      [{k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'inactive':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id},{k:'sub',label:'Subcategory',type:'list',def:false,v:x=>x.subcategory||''}]))})}
@@ -1420,6 +1429,13 @@ function mdCatRowHTML(x){
   <td class="mono">${esc(mdWorkTiersText(x))}${warn.length?` <span class="pill warn" title="${esc(warn.join('; '))}">${warn.length} warning${warn.length===1?'':'s'}</span>`:''}</td>
   <td><span class="pill ${x.active===false?'warn':'ok'}">${x.active===false?'no rate':'active'}</span></td>
   <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdCatEditRow,String(x.id??''))}>Edit</button></td></tr>`;}
+ if(mdCatIsMuntin()){const wp=mdMuntinWorksPrice(),sw=h=>`<i class="md-swatch" style="background:${esc(h)}"></i>`;return `<tr data-md-row="muntinBar:${esc(x.id)}">
+  <td><b>${raw(x.name)}</b><div class="mut mono">${raw(x.id)}</div></td>
+  <td class="mono">${esc(mdMuntinSizeText(x))}</td>
+  <td>${sw(x.exteriorHex)}${x.interiorHex!==x.exteriorHex?sw(x.interiorHex):''} ${raw(mdMuntinColourText(x))}</td>
+  <td class="n">${x.salePrice==null?`<span class="mut" title="Price from Works">${wp==null?'—':esc(wp.toFixed(2))} · Works</span>`:esc(Number(x.salePrice).toFixed(2))}</td>
+  <td><span class="pill ${x.active===false?'warn':'ok'}">${x.active===false?'inactive':'active'}</span></td>
+  <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdCatEditRow,String(x.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdCatDelete,String(x.id??''))}>×</button></td></tr>`;}
  const scope=colour?(x.productId?((DB.spandrelProduct||[]).find(p=>p.id===x.productId)||{}).name||x.productId:'any'):'';
  return `<tr data-md-row="${esc(mdCatKind)}:${esc(x.id)}">
   <td><b>${raw(x.name)}</b><div class="mut mono">${raw(x.id)}${x.subcategory?' · '+esc(x.subcategory):''}${mdCatKind==='stockItem'&&stockMeasureText(x)?' · '+esc(stockMeasureText(x)):''}</div>${x.sellsAsOwnLine?'<span class="pill info">own order line</span>':''}${MD_CAT_WORK.includes(mdCatKind)?`<div class="mut">Work: ${x.workId?esc((salesServiceRateRow(x.workId)||{}).name||x.workId):'—'}</div>`:''}</td>
@@ -1434,6 +1450,8 @@ function mdCatNew(){
  mdCatEdit='new';
  mdCatDraft=mdCatIsColour()
   ?{id:'',name:'',code:'',family:'Gray',productId:'',active:true}
+  :mdCatIsMuntin()
+  ?normalizeMuntinBar({id:'',name:'',faceWidthIn:0.625,depthIn:0.25,exteriorColor:'Black',interiorColor:'Black'})
   :mdCatIsRate()
   ?{id:'',name:'',unit:'pc',station:'',tiers:[{id:'t1',from:null,to:null,price:null}],
     family:'',appliesBy:'',appliesFrom:null,appliesTo:null,note:'',active:true}
@@ -1456,7 +1474,8 @@ function mdCatForm(){
   /* Карточка работы в виде плана (md-card): общее, когда применяется, цены. */
   const general=`<div class="grid">
     <div><label>Name *</label><input id="md_catName" value="${esc(r.name)}"></div>
-    <div><label>Unit</label><select id="md_catUnit">${(r.rule?[r.unit]:['pc','in','ft²']).map(u=>`<option value="${esc(u)}" ${u===r.unit?'selected':''}>${esc(u)}</option>`).join('')}</select><div class="hint">Label of the price</div></div>
+    ${r.id==='muntinSection'?`<div><label>Count by</label><select id="md_catCountBy">${Object.keys(SERVICE_MUNTIN_COUNT).map(k=>`<option value="${k}" ${k===(r.countBy||'sections')?'selected':''}>${esc(SERVICE_MUNTIN_COUNT[k])}</option>`).join('')}</select><div class="hint">Quantity on the order line</div></div>`
+    :`<div><label>Unit</label><select id="md_catUnit">${(r.rule?[r.unit]:['pc','in','ft²']).map(u=>`<option value="${esc(u)}" ${u===r.unit?'selected':''}>${esc(u)}</option>`).join('')}</select><div class="hint">Label of the price</div></div>`}
     ${r.rule?'':`<div><label>Station</label><select id="md_catStation"><option value="">— no station —</option>${stations.map(st=>`<option value="${esc(st.code)}" ${st.code===(r.station||'')?'selected':''}>${esc(st.code)} · ${esc(st.nameEn||st.name)}</option>`).join('')}</select><div class="hint">Empty: price only</div></div>`}
    </div>
    <div class="grid">
@@ -1491,6 +1510,7 @@ function mdCatForm(){
      return `<div><label>Charge code</label><select id="md_catChargeCode"><option value="" ${cur?'':'selected'}>Default · ${esc(s.chargeCodes[0].name)}</option>${s.chargeCodes.slice(1).map(c=>`<option value="${esc(c.id)}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><div class="hint">${esc(orderChargeSetText((orderSetupCodeOn(cur)||s.chargeCodes[0].on),s.charges))}</div></div>`;})()}
     ${r.id==='miter'?`<div><label>Angle from, °</label><input id="md_catAngleMin" type="number" step="0.1" min="0" value="${v(r.angleMin)}" placeholder="any"><div class="hint">Outside asks at Save</div></div><div><label>Angle to, °</label><input id="md_catAngleMax" type="number" step="0.1" min="0" value="${v(r.angleMax)}" placeholder="any"></div>`:''}
    </div>`}
+   ${r.id==='muntinSection'?(()=>{const own=(DB.muntinBar||[]).filter(b=>b&&b.salePrice!=null);return own.length?`<p class="mut" data-md-muntin-own>Own price: ${own.map(b=>esc(b.name)+' '+esc(Number(b.salePrice).toFixed(2))).join(' · ')} — Data → Muntin bars.</p>`:'';})():''}
    ${isNew||r.rule?'':mdPriceListsHTML('service:'+r.id)}`;
   return mdCardHTML({form:'work',crumb:['Works',r.rule?'Surcharges':'Works'],title:isNew?'New work':raw(r.name||r.id),
    status:isNew?null:r.active===false?['no rate','warn']:['active','ok'],code:isNew?'':r.id,
@@ -1506,6 +1526,12 @@ function mdCatForm(){
  const foot=`<div class="err" id="e_mdCat"></div><div class="row"><button class="pri" ${onAct('click',mdCatSave)}>Save</button><button ${onAct('click',mdCatCancel)}>Cancel</button></div>`;
  const card=tabs=>mdCardHTML({form:'cat-'+mdCatKind,crumb:[MD_WORK_CATALOGUES.includes(mdCatKind)?'Works':'Materials',def.label],title:isNew?'New':raw(r.name||r.id),
   status:isNew?null:r.active===false?['inactive','warn']:['active','ok'],code:isNew?'':(r.code||r.id),tabs,foot});
+ if(mdCatIsMuntin()){const wp=mdMuntinWorksPrice(),dim=(id,v)=>`<input id="${id}" value="${esc(frac16(v))}" placeholder="5/8">`;
+  const colour=(k,label)=>mdField(label,`<span class="md-colour"><input id="md_mb${k}" value="${esc(r[k.toLowerCase()+'Color'])}"><input type="color" id="md_mb${k}Hex" value="${esc(r[k.toLowerCase()+'Hex'])}" aria-label="${label} swatch"></span>`);
+  return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
+    ${mdField('Face width, in',dim('md_mbFace',r.faceWidthIn))}${mdField('Depth, in',dim('md_mbDepth',r.depthIn))}
+    ${colour('Exterior','Outside colour')}${colour('Interior','Inside colour')}${f.status}</div>`},
+   {k:'prices',label:'Prices',html:`<div class="grid">${mdField('Price, CAD',`<input id="md_catPrice" type="number" step="0.01" min="0" value="${r.salePrice==null?'':r.salePrice}" placeholder="${wp==null?'—':esc(wp.toFixed(2))} · Works">`,'Empty — price from Works.')}</div>`}]);}
  if(colour)return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
    ${mdField('Family',`<input id="md_catFamily" list="md_catFamilyList" value="${esc(r.family||'')}"><datalist id="md_catFamilyList">${familyHints.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,'Empty — no family.')}
    ${mdField('Spandrel',`<select id="md_catProduct"><option value="" ${r.productId?'':'selected'}>— any spandrel —</option>${(DB.spandrelProduct||[]).map(p=>`<option value="${esc(p.id)}" ${p.id===r.productId?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'Empty — any spandrel.')}
@@ -1531,7 +1557,7 @@ function mdCatForm(){
  f.density=mdCatKind==='gasProduct'?mdField('Density, kg/m³',`<input id="md_catDensity" type="number" step="any" min="0" value="${r.densityKgM3==null?'':r.densityKgM3}" placeholder="unknown">`,'Gas weight = density × cavity volume.'):'';
  /* Части обвязки продаются за свою единицу — те же вкладки, что у рамки. */
  if(f.unit)return card([
-  {k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}${f.supplier}${mdStationViaHTML(mdCatKind)}${f.work}${f.status}${f.ownLine}</div>`},
+  {k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}${f.supplier}${mdStationViaHTML(mdCatKind)}${f.work}${mdCatKind==='fritProduct'?mdField('Colours',`<input id="md_catColors" value="${esc(fritColorList(r.colors).join(', '))}">`,'Comma between.'):''}${f.status}${f.ownLine}</div>`},
   {k:'units',label:'Units',html:`<div class="grid">${f.unit}</div>`},
   {k:'measure',label:'Measurements',html:`<div class="grid">${f.density}${mdSaleRulesFields(r,['minAreaFt2','minWidthIn','minHeightIn','maxWidthIn','maxHeightIn'])}</div>`,missing:mdCatKind==='gasProduct'&&r.densityKgM3==null},
   {k:'prices',label:'Prices',html:`<div class="grid">${f.price}${glaze?'':mdSaleRulesFields(r,['minCharge'])}</div>${isNew?'':mdPriceListsHTML('item:'+mdCatKind+':'+r.id)}`,missing:r.salePrice==null}]);
@@ -1656,6 +1682,8 @@ function mdWorkDraftRead(keep){
   appliesBy:appliesBy,family:appliesBy?(document.getElementById('md_catFamily')?mdVal('md_catFamily'):r.family||'hole'):'',
   appliesFrom:appliesBy?(from===undefined?r.appliesFrom:from):null,appliesTo:appliesBy?(to===undefined?r.appliesTo:to):null,
   note:mdVal('md_catNote'),active:mdVal('md_catActive')!=='0'});
+ /* Muntin: единица следует за «Count by» — фут у длины бара, штука у остального. */
+ const cb=document.getElementById('md_catCountBy');if(cb){next.countBy=cb.value;next.unit=cb.value==='length'?'ft':'pc';}
  /* Код сборов работы (27.11.2026): пусто — как у стекла заказа. */
  const cc=document.getElementById('md_catChargeCode');if(cc&&!rule){if(cc.value)next.chargeCode=cc.value;else delete next.chargeCode;}
  /* Пределы угла митры (27.11.2026): пустое поле — без предела. */
@@ -1704,6 +1732,13 @@ function mdCatSave(){
  let next,filmD=null;
  if(colour){
   next={id:id,name:name,code:code,family:mdVal('md_catFamily'),productId:mdVal('md_catProduct'),active:active};
+ }else if(mdCatIsMuntin()){
+  const len=v=>{const t=String(v||'').trim();if(!t)return null;const p=fabParseDimStrict(t);return p&&p.ok&&p.v>0?p.v:NaN;};
+  const face=len(mdVal('md_mbFace')),depth=len(mdVal('md_mbDepth')),typed=mdVal('md_catPrice'),price=typed===''?null:+typed;
+  if(!(face>0)||!(depth>0))return fail(e,'Face width and depth are inches, for example 5/8');
+  if(price!=null&&(!isFinite(price)||price<0))return fail(e,'Price must be a non-negative number or empty');
+  next=normalizeMuntinBar(Object.assign({},mdCatEdit==='new'?{}:mdCatDraft,{id,name,code,faceWidthIn:face,depthIn:depth,
+   exteriorColor:mdVal('md_mbExterior'),interiorColor:mdVal('md_mbInterior'),exteriorHex:mdVal('md_mbExteriorHex'),interiorHex:mdVal('md_mbInteriorHex'),salePrice:price,active}));
  }else{
   const typed=mdVal('md_catPrice'),price=typed===''?null:+typed;
   if(price!=null&&(!isFinite(price)||price<0))return fail(e,'Price must be a non-negative number or empty');
@@ -1721,7 +1756,8 @@ function mdCatSave(){
   if(mdCatKind==='gasProduct'&&density!==''&&(!isFinite(+density)||+density<0))return fail(e,'Density must be a non-negative number or empty');
   next=Object.assign({},prev,MD_CAT_SALE_UNIT.includes(mdCatKind)?Object.assign(mdSaleRulesRead(),{salesUnit:mdVal('md_salesunit')}):{},mdCatKind==='gasProduct'?{densityKgM3:density===''?null:+density}:{},film||{},stock||{},MD_CAT_WORK.includes(mdCatKind)?{workId:mdVal('md_catWork')}:{},{id:id,name:name,code:code,supplier:mdVal('md_catSupplier'),salePrice:price,
    sellsAsOwnLine:ownLineEl?ownLineEl.checked:!!prev.sellsAsOwnLine,
-   subcategory:subcatEl?subcatEl.value:(prev.subcategory||''),active:active});
+   subcategory:subcatEl?subcatEl.value:(prev.subcategory||''),active:active},
+   mdCatKind==='fritProduct'&&document.getElementById('md_catColors')?{colors:fritColorList(mdVal('md_catColors'))}:{});
  }
  if(!Array.isArray(DB[mdCatKind]))DB[mdCatKind]=[];
  if(mdCatEdit==='new')DB[mdCatKind].push(next);
@@ -1739,13 +1775,15 @@ function mdCatSave(){
    несимметрична: лишнее предупреждение человек прочитает и решит сам, а
    пропущенное молча испортит старый заказ. */
 function mdCatUsed(id){
- const needle='"'+id+'"';
- return (DB.salesOrder||[]).some(o=>{try{return JSON.stringify(o).indexOf(needle)>=0;}catch(err){return false;}});
+ const needle='"'+id+'"',hit=o=>{try{return JSON.stringify(o).indexOf(needle)>=0;}catch(err){return false;}};
+ /* Профиль Muntin живёт в форме строки, а не в заказе. */
+ return (DB.salesOrder||[]).some(hit)||mdCatKind==='muntinBar'&&(DB.shapeDef||[]).some(hit);
 }
 function mdCatDelete(id){
  const used=mdCatUsed(id);
  if(!confirm(used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
  if(!Array.isArray(DB[mdCatKind]))return;
  DB[mdCatKind]=DB[mdCatKind].filter(x=>x.id!==id);
+ if(mdCatKind==='muntinBar')muntinBarsSync();
  mdCatEdit=null;mdCatDraft=null;touch();render();
 }

@@ -218,7 +218,7 @@ function invStockQtyHTML(d){
  return '<input id="inv_stock_qty" type="number" min="'+(d.kind==='count'?0:1)+'" step="1" inputmode="numeric" aria-label="'+(d.kind==='count'?'Counted':d.kind==='add'?'Add':'Remove')+'" placeholder="'+(d.kind==='count'?'counted':d.kind==='add'?'+ pcs':'− pcs')+'" value="'+esc(d.qty)+'" '+onAct('input',invStockQty,EL)+' '+onAct('keydown',invStockKey,EVENT)+'><span class="inv-diff" data-inv-stock-diff></span>';
 }
 function invStockReasonHTML(d){
- const reasons=d.kind==='add'?INV_ADD:d.kind==='remove'?SINV_REMOVE:stockReasonsActive();
+ const reasons=stockReasonsActive(d.kind==='add'?'add':d.kind==='remove'?'remove':'count');
  return '<select aria-label="Reason" data-inv-stock-reason '+onAct('change',invStockSet,'reason',EL_VALUE)+'><option value="">Reason…</option>'+reasons.map(x=>'<option'+(x===d.reason?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
   '<input type="text" maxlength="200" aria-label="Note" placeholder="Note" value="'+esc(d.note)+'" '+onAct('input',invStockSet,'note',EL_VALUE)+'>';
 }
@@ -353,7 +353,7 @@ function invMovePickHTML(f){
 }
 function invMoveHTML(){
  const d=invMoveDraft;if(!d)return '';const r=d.key?invRowFind(d.key):null;if(d.key&&!r)return '';
- const [title,btn]=INV_MOVE[d.kind],reasons=d.kind==='add'?INV_ADD:d.kind==='writeoff'?INV_WRITE_OFF:stockReasonsActive();
+ const [title,btn]=INV_MOVE[d.kind],reasons=stockReasonsActive(d.kind==='add'?'add':d.kind==='writeoff'?'remove':'count');
  return '<section class="card inv-writeoff" data-inv-writeoff-form data-inv-move="'+esc(d.kind)+'"><h3>'+(r?esc(title)+' · '+esc(r.code)+' '+esc(invSizeText(r))+' <span class="mut">· on rack '+esc(r.onRack)+'</span>':'Glass on rack')+'</h3><div class="inv-wo-fields">'+
   (r?'':invMovePickHTML(d.pick)+'</div><div class="inv-wo-fields inv-mv-row">')+
   '<label>'+(d.kind==='count'?'On the rack':'Sheets')+'<input id="inv_wo_qty" type="number" min="'+(d.kind==='count'?0:1)+'" step="1" inputmode="numeric" value="'+esc(d.qty)+'" '+onAct('input',invMoveSet,'qty',EL_VALUE)+'></label>'+

@@ -38,14 +38,12 @@
    ошибке — значит, не резали).
    ===================================================================== */
 DEFAULT.inventoryEvent=[];DEFAULT.inventoryMin={};
-const INV_WRITE_OFF=['Broken on rack','Defect','Other'];
 /* Записи журнала склада: пересчёт и списание листов; кусок S- не найден
    при пересчёте и найден снова (erp/inventory/offcuts). */
 const INV_EVENT_KINDS=['count','writeoff','add','offcut-lost','offcut-found'],INV_SHEET_KINDS=['count','writeoff','add'];
 /* Приход листов мимо приёмки (владелец, 23.10.2026: «добавлять,
    пересчитывать, добавлять и уменьшать»): начальный остаток, нашли,
    вернули. Поставка идёт приёмкой Purchasing. */
-const INV_ADD=['Opening stock','Found','Returned','Other'];
 const INV_STATUSES=['OK','Below minimum','Negative','Not counted','Size missing'];
 const INV_KEY_RE=/^[^|]+\|(\d+(\.\d+)?x\d+(\.\d+)?|\?)$/;
 
@@ -313,7 +311,7 @@ function invWriteOff(key,qty,reason,note){
  return invPersist(()=>{
   const r=invRowFind(key);if(!r||r.sizeMissing)throw new Error('Glass or sheet size not found.');
   const n=invWhole(qty,'Sheets');if(!n)throw new Error('Sheets: enter 1 or more.');
-  if(!INV_WRITE_OFF.includes(reason))throw new Error('Choose a reason.');
+  if(!stockReasonName(reason))throw new Error('Choose a reason.');
   const actor=orderLogActor(),e={id:salesUid('IE'),kind:'writeoff',glass:r.code,w:r.w,h:r.h,qty:-n,before:null,after:null,reason,note:String(note||'').trim().slice(0,200),at:new Date().toISOString(),by:actor.by,byId:actor.byId};
   DB.inventoryEvent.push(e);return e;
  });
@@ -322,7 +320,7 @@ function invAdd(key,qty,reason,note){
  return invPersist(()=>{
   const r=invRowFind(key)||invCountNewRow(key);if(!r||r.sizeMissing)throw new Error('Glass or sheet size not found.');
   const n=invWhole(qty,'Sheets');if(!n)throw new Error('Sheets: enter 1 or more.');
-  if(!INV_ADD.includes(reason))throw new Error('Choose a reason.');
+  if(!stockReasonName(reason))throw new Error('Choose a reason.');
   const actor=orderLogActor(),e={id:salesUid('IE'),kind:'add',glass:r.code,w:r.w,h:r.h,qty:n,before:null,after:null,reason,note:String(note||'').trim().slice(0,200),at:new Date().toISOString(),by:actor.by,byId:actor.byId};
   DB.inventoryEvent.push(e);return e;
  });

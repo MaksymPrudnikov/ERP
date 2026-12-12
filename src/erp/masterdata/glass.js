@@ -221,6 +221,7 @@ const MATERIAL_TABLE_MAP={
  fritProduct:      {category:'surface'},
  spandrelProduct:  {category:'surface'},
  spandrelColour:   {category:'surface'},
+ muntinBar:        {category:'igu'},
  stockItem:        {category:'stock'}
 };
 /* Закупка и хранение — заготовка под инвентаризацию: раздел 3.1 прямо
@@ -509,7 +510,7 @@ function normalizeSimpleMaterial(p,type){p=p&&typeof p==='object'?p:{};
  return Object.assign(materialHeader(p,cat,sub),{id:mdString(p.id),type,name:mdString(p.name),code:mdString(p.code),thicknessMm:mdNum(p.thicknessMm),salePrice:mdNonNeg(p.salePrice),salesUnit:mdString(p.salesUnit),...mdSaleRulesOf(p),availability:mdAvailability(p.availability),supplier:mdString(p.supplier),leadTimeDays:mdNum(p.leadTimeDays),stockingUnit:mdString(p.stockingUnit),note:mdString(p.note),sellsAsOwnLine:p.sellsAsOwnLine!=null?p.sellsAsOwnLine===true:type==='stock',active:p.active!==false},type==='gas'?{densityKgM3:mdNonNeg(p.densityKgM3)}:{},
  /* Фрит и спандрел — работы (этап 4): карточка называет работу Works, а
     станцию и место в маршруте даёт она. Пусто — работа не назначена. */
- type==='frit'||type==='spandrel'?{workId:mdString(p.workId)}:{},
+ type==='frit'?{workId:mdString(p.workId),colors:fritColorList(p.colors)}:type==='spandrel'?{workId:mdString(p.workId)}:{},
  type==='interlayer'?interlayerCardFields(p):{},
  type==='stock'?{measures:stockMeasuresClean(p.measures)}:{});}
 /* Измерения Stock item (план доработок v1.16, пункт 4; владелец 30.10.2026:
@@ -714,6 +715,13 @@ function spandrelProductMigration(id){return SPANDREL_PRODUCT_ALIASES[mdString(i
 const FRIT_COLORS=['White','Acid Etched'];
 const FRIT_PATTERNS=['2 x 2 square','4 x 4 square','2 x 2 diamond','4 x 4 diamond','Custom — see silk screen sheet'];
 const FRIT_PATTERN_RENAMED={'2 x 4 diamond':'4 x 4 diamond'};
+/* Цвета фрита ведутся в карточке вида Frit (Data; 12.12.2026, «сам поищи схожие» —
+   как профили Muntin, они были зашиты в коде): FRIT_COLORS — заводской набор нового
+   вида. Узоры остаются здесь: у каждого — свой рисунок точек на чертеже
+   (sales/frit-drawing), новый узор без рисунка напечатать нечем. */
+function fritColorList(v){const a=(Array.isArray(v)?v:String(v==null?'':v).split(',')).map(x=>mdString(x)).filter(Boolean);return a.length?[...new Set(a)]:FRIT_COLORS.slice();}
+function fritColorsAll(){const s=new Set();(DB.fritProduct||[]).forEach(p=>(p&&Array.isArray(p.colors)?p.colors:[]).forEach(c=>s.add(c)));return s.size?[...s]:FRIT_COLORS.slice();}
+function fritColors(productId){const p=(DB.fritProduct||[]).find(x=>x&&x.id===productId);return p&&Array.isArray(p.colors)&&p.colors.length?p.colors:fritColorsAll();}
 function fritPatternOf(v){const s=String(v==null?'':v).trim();return FRIT_PATTERN_RENAMED[s]||s;}
 /* Узор кладётся ОТ конкретного угла детали, и этот угол маркируется в цеху:
    иначе трафарет ляжет зеркально. Это производственный параметр, а не
@@ -742,6 +750,28 @@ function normalizeSpandrelColour(c){
   id:mdString(c.id),name:mdString(c.name),code:mdString(c.code),
   family:mdString(c.family),productId:mdString(c.productId),
   note:mdString(c.note),active:c.active!==false});
+}
+/* Профили бара Muntin (владелец 12.12.2026: «искал в Master Data настройки мунтин
+   бара … так и не нашёл»). Были зашиты в модуле muntin/catalog; теперь — справочник
+   Data → IGU parts → Muntin bars: заводские четыре сеются, свои добавляются. Цена —
+   своя у профиля по желанию: пусто — цена работы Muntin в Works (одна на все). */
+function normalizeMuntinBar(b){
+ b=b&&typeof b==='object'?b:{};
+ const num=(v,d)=>{const n=+v;return v!==''&&v!=null&&isFinite(n)&&n>0?n:d;},hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(String(v||''))?String(v):d;
+ const ext=mdString(b.exteriorColor)||'Black',int=mdString(b.interiorColor)||ext,shade=c=>/^white$/i.test(c)?'#f4f2eb':'#202020';
+ const price=b.salePrice==null||b.salePrice===''||!isFinite(+b.salePrice)||+b.salePrice<0?null:+b.salePrice;
+ return Object.assign(materialHeader(b,'igu','muntinBar'),{id:mdString(b.id),name:mdString(b.name||b.label),code:mdString(b.code),
+  faceWidthIn:num(b.faceWidthIn,0.625),depthIn:num(b.depthIn,0.25),exteriorColor:ext,interiorColor:int,
+  exteriorHex:hex(b.exteriorHex,shade(ext)),interiorHex:hex(b.interiorHex,shade(int)),salePrice:price,note:mdString(b.note),active:b.active!==false});
+}
+DEFAULT.muntinBar=MUNTIN_DEFAULTS.map(p=>normalizeMuntinBar({id:p.id,name:p.label,faceWidthIn:p.faceWidthIn,depthIn:p.depthIn,
+ exteriorColor:p.exteriorColor,interiorColor:p.interiorColor,exteriorHex:p.exteriorHex,interiorHex:p.interiorHex}));
+function muntinBarRow(id){return (DB.muntinBar||[]).find(b=>b&&b.id===id)||null;}
+/* Чертёж и раскладка читают MUNTIN_BARS модуля — список кладётся из Data. */
+function muntinBarsSync(){
+ const rows=(DB.muntinBar||[]).map(b=>normalizeMuntinProduct({id:b.id,label:b.name,faceWidthIn:b.faceWidthIn,depthIn:b.depthIn,exteriorColor:b.exteriorColor,
+  interiorColor:b.interiorColor,exteriorHex:b.exteriorHex,interiorHex:b.interiorHex,enabled:b.active!==false}));
+ MUNTIN_BARS.length=0;(rows.length?rows:MUNTIN_DEFAULTS.map(normalizeMuntinProduct)).forEach(x=>MUNTIN_BARS.push(x));
 }
 DEFAULT.spandrelColour=[
  {id:'SPC-3-818', family:'Black',name:'Black',           code:'#3-818'},
@@ -793,6 +823,8 @@ const SPANDREL_COLOUR_FAMILIES=['Black','Gray','Blue','Brown','White'];
 
    `family` + `appliesBy` / `appliesFrom` / `appliesTo` — диапазон диаметра у
    отверстий (family 'hole'). Пустой диапазон — «применяется всегда». */
+/* Счёт работы Muntin: деления (как было), погонные футы бара, бары, юнит. */
+const SERVICE_MUNTIN_COUNT={sections:'Sections',length:'Bar length, ft',bars:'Bars',unit:'Unit'};
 function normalizeServiceRate(r){
  r=r&&typeof r==='object'?r:{};
  const num=v=>{if(v==null||v==='')return null;const n=+v;return isFinite(n)&&n>=0?n:null;};
@@ -826,6 +858,9 @@ function normalizeServiceRate(r){
      ES / HST / Card fee идут на неё; пусто — как у стекла заказа. */
   ...(mdString(r.chargeCode)?{chargeCode:mdString(r.chargeCode)}:{}),
   rule:normalizeServiceRule(r.rule),
+  /* Как считать Muntin (владелец 12.12.2026: «по делениям, но возможность всех
+     переменных»): своё — только у работы Muntin и только не «по делениям». */
+  ...(r.id==='muntinSection'&&SERVICE_MUNTIN_COUNT[r.countBy]&&r.countBy!=='sections'?{countBy:r.countBy}:{}),
   minutesPerUnit:num(r.minutesPerUnit),setupMinutes:num(r.setupMinutes),
   note:mdString(r.note),active:r.active!==false
  };
@@ -1199,6 +1234,9 @@ function normalizeMasterData(){
  /* Палитра спандрела: заводские цвета доливаются по id, пользовательские не
     трогаются. Пустая таблица — не «нет цветов», а «ещё не заводили». */
  mdRebuildTable('spandrelColour',{topUp:true,normalize:normalizeSpandrelColour,valid:c=>c.id&&c.name,dedupe:true});
+ /* Профили Muntin: сеются, когда таблицы нет; удалённый владельцем заводской не возвращается. */
+ mdRebuildTable('muntinBar',{normalize:normalizeMuntinBar,valid:b=>b.id&&b.name,dedupe:true});
+ muntinBarsSync();
  /* У спейсера долива нет намеренно: номиналы ведёт владелец, и заводской
     список не должен возвращаться к нему после того, как он его подчистил. */
  /* Рецепты, системы рамок и перенос норм в карточки — до нормализации

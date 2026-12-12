@@ -1016,6 +1016,7 @@ function normalizeDB(){
  if(typeof normalizeNcrRecords==='function')normalizeNcrRecords();
  if(typeof normalizeGlassBatches==='function')normalizeGlassBatches();
  if(typeof normalizeNcrReasons==='function')normalizeNcrReasons();
+ if(typeof normalizeNcrActions==='function')normalizeNcrActions();
  if(typeof normalizeStockReasons==='function')normalizeStockReasons();
  if(typeof normalizeStickerTemplates==='function')normalizeStickerTemplates();
  if(typeof normalizeFormTemplates==='function')normalizeFormTemplates();

@@ -4,7 +4,8 @@
    «Что» — что случилось. Общие причины действуют на каждой станции.
    IN : DB.station — станции цеха; новая станция сразу появляется в «Где»
    OUT: DB.ncrReason {id, where: '*' | 'OFFICE' | код станции, name, active}
-        NCR_SOURCES · NCR_ACTIONS
+        DB.ncrAction {id, name, active} — действия NCR (с 12.12.2026 в Data);
+        NCR_SOURCES · NCR_ACTIONS (заводской набор действий)
    Владелец, 15–17 сентября 2026: «по нашей системе — где и что»; «станция и
    что сломало: базовые — удар, сломалось; например, на закалке взорвалось
    в машине»; «добавь офис»; «скретч, а ещё с доли или со скида стекло падает».
@@ -79,3 +80,27 @@ function ncrReasonRename(id,name){
  return ncrReasonSave(()=>{r.name=ncrName(name);});
 }
 function ncrReasonSetActive(id,on){const r=(DB.ncrReason||[]).find(x=>x.id===id);if(!r)return 'Reason not found.';return ncrReasonSave(()=>{r.active=!!on;});}
+
+/* Действия NCR (владелец 12.12.2026: «сам поищи схожие» — список был зашит в коде,
+   как профили Muntin): Data → Production → NCR, добавить, переименовать, выключить.
+   Remake order — системное: оно заводит заказ на переделку, его не переименовывают и
+   не выключают. Источник NCR (Found in shop, Customer claim) не выбирают — его ставит
+   сам путь, которым NCR завели; он остаётся в коде. Сохранённый NCR держит своё действие. */
+DEFAULT.ncrAction=[];
+const NCR_ACTION_REMAKE_ID='NA-REMAKE';
+function normalizeNcrActions(){
+ if(!Array.isArray(DB.ncrAction)||!DB.ncrAction.length){DB.ncrAction=NCR_ACTIONS.map((name,i)=>({id:i?'NA-'+String(i+1).padStart(2,'0'):NCR_ACTION_REMAKE_ID,name,active:true}));return;}
+ const ids=new Set();
+ DB.ncrAction=DB.ncrAction.filter(a=>a&&typeof a==='object').map(a=>({id:typeof a.id==='string'&&a.id?a.id:salesUid('NA'),name:ncrName(a.name),active:a.active!==false}))
+  .filter(a=>{if(!a.name||ids.has(a.id))return false;ids.add(a.id);return true;});
+ const remake=DB.ncrAction.find(a=>a.id===NCR_ACTION_REMAKE_ID);
+ if(remake){remake.name=NCR_ACTIONS[0];remake.active=true;}else DB.ncrAction.unshift({id:NCR_ACTION_REMAKE_ID,name:NCR_ACTIONS[0],active:true});
+}
+function ncrActionsActive(){return (DB.ncrAction||[]).filter(a=>a.active).map(a=>a.name);}
+function ncrActionProblem(name,exceptId){name=ncrName(name);if(!name)return 'Enter an action.';return (DB.ncrAction||[]).some(a=>a.id!==exceptId&&a.name.toLowerCase()===name.toLowerCase())?'Already exists':'';}
+function ncrActionAdd(name){const p=ncrActionProblem(name);if(p)return p;return ncrReasonSave(()=>DB.ncrAction.push({id:salesUid('NA'),name:ncrName(name),active:true}));}
+function ncrActionRename(id,name){
+ const a=(DB.ncrAction||[]).find(x=>x.id===id);if(!a)return 'Action not found.';if(id===NCR_ACTION_REMAKE_ID)return 'Remake order is fixed: it makes the remake.';
+ const p=ncrActionProblem(name,id);if(p)return p;return ncrReasonSave(()=>{a.name=ncrName(name);});
+}
+function ncrActionSetActive(id,on){const a=(DB.ncrAction||[]).find(x=>x.id===id);if(!a)return 'Action not found.';if(id===NCR_ACTION_REMAKE_ID)return 'Remake order is fixed: it makes the remake.';return ncrReasonSave(()=>{a.active=!!on;});}

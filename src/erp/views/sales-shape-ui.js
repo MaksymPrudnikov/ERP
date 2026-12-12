@@ -3183,13 +3183,17 @@ function shapeMuntinEditor(){
   return `<div class='shape-subsection shape-accordion shape-muntin-editor${m?' on':''}'><div class='shape-muntin-heading'>${head}${toggle}</div>${m&&sMuntinOpen?`<div id='shapeMuntinBody' class='shape-accordion-body'>${body}</div>`:''}</div>`;
 }
 /* Деления и цена нужны и в шапке секции, и в самой строке — считаем один раз. */
+/* Цена раскладки на форме — по «Count by» работы Muntin и цене профиля (12.12.2026). */
 function shapeMuntinPriceText(m){
   var sections=(m.verticalBars+1)*(m.horizontalBars+1);
-  var rate=typeof salesMuntinCatalogRate==='function'?salesMuntinCatalogRate():null;
+  var by=typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
+  var qty=typeof salesMuntinQtyOf==='function'?salesMuntinQtyOf(Object.assign({enabled:true},m),sDraft,by):sections;
+  var rate=null;
+  if(typeof salesMuntinCatalogRate==='function'){rate=salesMuntinCatalogRate();var bar=typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;if(bar&&bar.salePrice!=null)rate=bar.salePrice;salesRateFrom=null;}
   var cur=(typeof soDraft!=='undefined'&&soDraft&&soDraft.currency)||'CAD';
   return {sections:sections,
-    price:rate==null?'—':(sections*rate).toFixed(2)+' '+cur,
-    hint:rate==null?'':sections+' × '+Number(rate).toFixed(2)+' '+cur};
+    price:rate==null?'—':(qty*rate).toFixed(2)+' '+cur,
+    hint:rate==null?'':qty+(by==='length'?' ft':'')+' × '+Number(rate).toFixed(2)+' '+cur};
 }
 var sMuntinOpen=false;
 function toggleShapeMuntinSection(){if(!shapeMuntinDef())return;sMuntinOpen=!sMuntinOpen;render();}
