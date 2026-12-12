@@ -266,11 +266,11 @@ module.exports=async function({page,eq,ok}){
   return {unchecked,on,wide,scrolls,card,off:heads().includes('glass'),kept:salesListLoadPrefs().cols.find(c=>c.k==='glass').on,narrow:wrap().classList.contains('sl-wide')};
  }),{unchecked:true,on:true,wide:true,scrolls:true,card:true,off:false,kept:true,narrow:false});
  await t.p.setViewportSize({width:1920,height:700});await t.p.waitForFunction(()=>innerWidth===1920);
- eq('итоги внизу: по умолчанию Sum у чисел, у текста ничего; Rows считает все строки',await t.p.evaluate(()=>{
+ eq('итоги внизу: по умолчанию Sum у чисел, у текста ничего; Count у Number считает все строки (12.12.2026 — не «Rows» общей клеткой)',await t.p.evaluate(()=>{
   slCleanup();const a=slCustomer('North Condo Build'),b=slCustomer('ABC Glazing Inc');slOrder(a,{days:1,qty:1});slOrder(a,{days:1,qty:2});slOrder(b,{days:1,qty:6});render();
   const cell=k=>(document.querySelector(`[data-sum="${k}"]`)||{}),label=k=>cell(k).previousElementSibling.textContent;
   return {rows:document.querySelector('[data-foot-count] b').textContent,word:document.querySelector('[data-foot-count] small').textContent,units:cell('units').textContent,label:label('units'),customer:cell('customer').textContent||'',tip:/Orders 3/.test(document.querySelector('[data-foot-count]').title)};
- }),{rows:'3',word:'Rows',units:'9',label:'Sum',customer:'',tip:true});
+ }),{rows:'3',word:'Count',units:'9',label:'Sum',customer:'',tip:true});
  eq('Show at bottom: меню числа и текста, выбор сразу внизу, помнится, считает только видимое',await t.p.evaluate(()=>{
   const open=k=>document.querySelector(`[data-filter-col="${k}"]`).click(),opts=()=>[...document.querySelectorAll('[data-calc]')].map(b=>b.textContent),pick=c=>document.querySelector(`[data-calc="${c}"]`).click();
   const cell=k=>{const e=document.querySelector(`[data-sum="${k}"]`);return e?e.previousElementSibling.textContent+' '+e.textContent:'';};
@@ -282,7 +282,7 @@ module.exports=async function({page,eq,ok}){
   salesListSetFilter('customer',{values:['ABC Glazing Inc']});const shown={unique:cell('customer'),units:cell('units')};salesListClearAll();
   salesListPrefs=null;render();const kept=salesListLoadPrefs().calc.customer;
   salesListSetCalc('customer','none');
-  return {number,title,text,seen,shown,kept,head:document.querySelector('[data-foot-count]').colSpan>1};
+  return {number,title,text,seen,shown,kept,head:document.querySelector('[data-foot-count]').colSpan===1};
  }),{number:['Sum','Average','Count','Min','Max','None'],title:['Sort','Show at bottom','Condition'],text:['Count','Unique','None'],
   seen:{avg:'Average 3.0',count:'Count 3',min:'Min 1',max:'Max 6',none:'',unique:'Unique 2',count2:'Count 3'},shown:{unique:'Unique 1',units:'Sum 6'},kept:'unique',head:true});
  eq('длинный список: итоги у нижней полосы экрана, в том числе когда таблица шире экрана и крутится сама',await t.p.evaluate(async()=>{

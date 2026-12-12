@@ -66,7 +66,7 @@ module.exports=async function({page,eq}){
   /* Весь каталог — явным All catalog (пункт 4 плана v1.16, P4-R2). */
   mdCatalogQuery='a';mdCatalogAll=true;mdCatalogLimit=0;render();const found=+document.querySelector('[data-md-search-count]').textContent.split(' ')[0],first=document.querySelectorAll('[data-md-search] tbody tr').length;
   const more=document.querySelector('[data-md-more]');if(more)more.click();const next=document.querySelectorAll('[data-md-search] tbody tr').length;mdCatalogQuery='';
-  mdCatalogGo('hardwareModel');const order=[...document.querySelectorAll('.section-title h3')].map(h=>h.textContent);
+  mdCatalogGo('hardwareModel');const order=[...document.querySelectorAll('.md-hw-head h3')].map(h=>h.textContent);
   return {glass,counts,gasNew,paged:found>MD_PAGE?[first,next]:[found,found],order};
  }),await t.p.evaluate(()=>{const found=mdCatalogSearch('a').length;return {glass:[1,4,true],counts:{glass:['No price','No short name'],gas:['No price','No density'],spacer:['No price','No weight','Not measured','No recipe'],works:['No station'],hw:[]},gasNew:true,
   paged:found>MD_PAGE?[MD_PAGE,Math.min(found,2*MD_PAGE)]:[found,found],order:['Models','Kinds']};}));
