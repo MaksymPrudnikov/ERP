@@ -124,7 +124,8 @@ function invHeader(c){return salesListHead(c);}
 const INV_WIDTH={glass:160,item:180,code:100,mm:64,size:100,onRack:100,onOrder:100,held:110,reserved:100,free:76,status:120,min:100,lastCount:110,kind:110,measures:130,unit:70,onHand:84,available:90,day:100,ref:120,rack:84,by:110,note:160,id:110,area:70,from:150,booked:100,age:84};
 function invTable(cols,rows,cell,extraHead,extraCells,empty,lead){
  const head=cols.map(invHeader).join(''),body=i=>cols.map(c=>cell(i,c)).join(''),xh=extraHead||'',xc=i=>extraCells?extraCells(i):'';
- const cw=salesListCwTable(cols.map(c=>c.k),lead&&xh?[44,120]:[44],!lead&&xh?120:0,INV_WIDTH);
+ /* Колонка Counted (Count) — число, разница и Write off в ряд, причина под ними (12.12.2026). */
+ const cw=salesListCwTable(cols.map(c=>c.k),lead&&xh?[44,120]:[44],!lead&&xh?230:0,INV_WIDTH);
  return '<div class="sales-table-wrap"><table class="sl-table inv-table'+cw.cls+'"'+cw.attrs+'>'+cw.col+'<thead><tr><th class="sl-check"><span class="sl-header-tools"><button type="button" class="sl-settings" data-columns-button aria-label="Columns" '+onAct('click',salesListOpenColumns,EVENT)+'>'+ico('settings')+'</button></span></th>'+(lead?xh+head:head+xh)+'</tr></thead><tbody>'+
   (invPageRows(rows).map(i=>'<tr data-inv-row="'+esc(i.o.id)+'"'+(invSel===i.o.id?' class="oq-selected"':'')+(invView==='sheets'||invView==='stock'?' '+onAct('contextmenu',invRowMenu,EVENT,String(i.o.id)):'')+'>'+(invView==='sheets'||invView==='stock'?'<td class="sl-check"><input type="checkbox" data-inv-check aria-label="Select '+esc(i.o.id)+'" '+(invSel===i.o.id?'checked':'')+' '+onAct('change',invSelect,String(i.o.id??''),EL_CHECKED)+'></td>':'<td></td>')+(lead?xc(i)+body(i):body(i)+xc(i))+'</tr>').join('')||'<tr><td colspan="'+(cols.length+1+(extraHead?1:0))+'" class="empty" data-inv-empty>'+empty+'</td></tr>')+'</tbody></table></div>'+invPager(rows);
 }
@@ -186,7 +187,9 @@ function invStockCell(i,c){
   return '<td class="n inv-stock-edit">'+invStockQtyHTML(d)+(shown.has('status')?'':invStockReasonHTML(d))+(shown.has('lastCount')?'':invStockSaveHTML(d))+'</td>';}
  if(d&&c.k==='status')return '<td class="inv-stock-edit inv-stock-why">'+invStockReasonHTML(d)+'</td>';
  if(d&&c.k==='lastCount')return '<td class="inv-stock-edit">'+invStockSaveHTML(d)+'</td>';
- if(c.k==='item')return '<td data-raw><button type="button" class="fin-link inv-glass" title="Journal" '+onAct('click',invOpenJournal,String(r.key))+'>'+esc(v)+'</button>'+(r.off?' <span class="pill warn">inactive</span>':'')+'</td>';
+/* Что правят в строке (Count, Add, Remove) — словом перед названием (владелец 12.12.2026:
+   своя колонка 120 px перед Item стояла пустой всё остальное время). */
+ if(c.k==='item')return '<td data-raw>'+(d?'<span class="inv-stock-label" data-inv-stock-edit="'+esc(d.kind)+'">'+(d.kind==='count'?'Count':d.kind==='add'?'Add':'Remove')+'</span> ':'')+'<button type="button" class="fin-link inv-glass" title="Journal" '+onAct('click',invOpenJournal,String(r.key))+'>'+esc(v)+'</button>'+(r.off?' <span class="pill warn">inactive</span>':'')+'</td>';
  if(c.k==='measures')return '<td class="nowrap">'+(v?'<b>'+esc(v)+'</b>':'<span class="mut">—</span>')+'</td>';
  if(c.k==='onHand')return '<td class="n'+(r.onHand<0?' inv-neg':'')+'">'+esc(v)+'</td>';
  if(c.k==='reserved')return '<td class="n">'+esc(v)+(r.orders.length?'<div class="inv-note">'+esc(r.orders.length>2?r.orders.length+' orders':r.orders.map(o=>o.n+(r.orders.length>1?': '+o.qty:'')).join(', '))+'</div>':'')+'</td>';
@@ -222,11 +225,6 @@ function invStockReasonHTML(d){
 function invStockSaveHTML(d){
  return '<button type="button" class="sm pri" data-inv-stock-save '+onAct('click',invStockSave)+'>Save</button><button type="button" class="sm" aria-label="Cancel" '+onAct('click',invStockCancel)+'>×</button>';
 }
-function invStockActs(i){
- const r=i.r,d=invStockEdit&&invStockEdit.id===r.id?invStockEdit:null;
- if(d)return '<td class="inv-acts inv-stock-edit" data-inv-stock-edit="'+esc(d.kind)+'"><span class="inv-stock-label">'+(d.kind==='count'?'Count':d.kind==='add'?'Add':'Remove')+'</span></td>';
- return '<td></td>';
-}
 /* Под таблицей (вариант D3): что посчитано и поправлено сегодня. */
 function invStockLog(rows){
  const today=salesListDay(new Date()),list=rows.flatMap(r=>r.moves.filter(m=>m.event&&salesListIsoDay(m.at)===today).map(m=>({r,m}))).sort((a,b)=>String(b.m.at).localeCompare(String(a.m.at)));
@@ -241,7 +239,7 @@ function invStockLog(rows){
 }
 function invStockView(infos){
  const rows=salesListRows(infos),cols=salesListColumns(),all=infos.map(i=>i.r);
- return invStockTiles(salesListRows(infos,['status']).map(i=>i.r))+invListFilters(infos)+invTable(cols,rows,invStockCell,'<th></th>',invStockActs,infos.length?'Nothing matches the filters.':'No stock items. Add them in Data → Stock items.',true)+invStockLog(all);
+ return invStockTiles(salesListRows(infos,['status']).map(i=>i.r))+invListFilters(infos)+invTable(cols,rows,invStockCell,'','',infos.length?'Nothing matches the filters.':'No stock items. Add them in Data → Stock items.')+invStockLog(all);
 }
 /* Из карточки Data: Inventory → Stock items, журнал этой позиции. */
 function invOpenStock(id){navGo('inventory');if(tab!=='inventory')return;invGo('journal');invOpenJournal(sinvKey(id));}
@@ -415,8 +413,7 @@ let invSizeNotice='';
 function invSizesView(){
  const data=accessCan('masterdata'),link=(c,k)=>data?'<button type="button" class="fin-link" data-inv-size-supply="'+esc(c)+'" title="Supply row in Data" '+onAct('click',invSizeSupplyOpen,String(c),String(k))+'>'+esc(c)+'</button>':esc(c);
  const sizes=cutSheetSizes(),whose=x=>[x.shop?'All glass':'',x.codes.slice(0,4).map(c=>link(c,x.key)).join(', ')+(x.codes.length>4?' +'+(x.codes.length-4):'')].filter(Boolean).join(' · ');
- return '<p class="mut">Supply sizes of a glass go first; shop sizes work for any glass. Trim and border — Data → Cutting.</p>'+
-  '<div data-inv-sizes>'+slTable('invSizes',{list:sizes,id:x=>x.key,cls:'ncr-table',empty:'No sheet sizes yet — glass shows Size missing.',noun:l=>l.length+' sheet size'+(l.length===1?'':'s'),fill:'glass',acts:50,
+ return '<div data-inv-sizes>'+slTable('invSizes',{list:sizes,id:x=>x.key,cls:'ncr-table',empty:'No sheet sizes yet — glass shows Size missing.',noun:l=>l.length+' sheet size'+(l.length===1?'':'s'),fill:'glass',acts:50,
    columns:()=>[{k:'sheet',label:'Sheet',type:'text',v:x=>frac16(x.w)+' × '+frac16(x.h)+'″',cell:x=>'<b>'+esc(frac16(x.w))+' × '+esc(frac16(x.h))+'″</b>'},
     {k:'glass',label:'Glass',type:'text',tokens:true,v:x=>[x.shop?'All glass':''].concat(x.codes).filter(Boolean).join(' · '),cell:x=>'<span class="mut">'+whose(x)+'</span>'},
     {k:'from',label:'From',type:'list',v:x=>x.codes.length?'Supply'+(x.shop?' · Shop':''):'Shop'},
@@ -440,15 +437,14 @@ function consCountDirty(){return Object.values(consCountDraft).some(v=>String(v)
 function consQty(v,unit){return (Math.round(v*100)/100).toLocaleString('en-US',{maximumFractionDigits:2})+' '+unit;}
 function invConsumablesView(){
  const rows=consRows(),tone={'OK':'ok','Short':'bad','Not counted':'','Pack size missing':'warn','Norm missing':'warn'};
- return '<p class="mut">Reserved on Save, used on IGU scan.</p>'+
-  (consNotice?'<div class="ncr-error" role="alert">'+esc(consNotice)+'</div>':'')+
+ return (consNotice?'<div class="ncr-error" role="alert">'+esc(consNotice)+'</div>':'')+
   '<div data-cons-table>'+slTable('invConsumables',{list:rows,id:r=>r.key,cls:'ncr-table',empty:'No spacers, sealants, gas or IGU parts in Master Data.',noun:l=>l.length+' item'+(l.length===1?'':'s'),fill:'item',
    columns:()=>[{k:'item',label:'Item',type:'text',v:r=>r.name,cell:r=>'<b data-raw>'+esc(r.name)+'</b>'+(r.off?' <span class="pill warn">inactive</span>':'')+'<div class="mut">'+esc(r.group)+(r.code?' · <span data-raw>'+esc(r.code)+'</span>':'')+'</div>'},
     {k:'group',label:'Group',type:'list',def:false,v:r=>r.group},{k:'code',label:'Code',type:'text',def:false,v:r=>r.code},{k:'unit',label:'Unit',type:'list',def:false,v:r=>r.unit},
     {k:'packs',label:'Bought in',type:'text',v:r=>String(consPacksHTML(r)).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),cell:r=>'<span class="cons-packs">'+consPacksHTML(r)+'</span>'}]
     .concat([['received','Received'],['used','Used'],['adjust','Count adj.'],['onHand','On hand'],['reserved','Reserved'],['free','Free']].map(([k,l])=>({k,label:l,type:'number',v:r=>r[k],cell:r=>'<span data-cons-'+k+'>'+esc(consQty(r[k],r.unit))+'</span>'})))
     .concat([{k:'status',label:'Status',type:'list',v:r=>r.status,cell:r=>'<span class="pill '+(tone[r.status]||'')+'">'+esc(r.status)+'</span>'},
-     {k:'counted',label:'Counted',type:'number',v:r=>consCountDraft[r.key]==null?'':consCountDraft[r.key],cell:r=>'<span class="inv-count-cell"><input type="number" min="0" step="any" class="inv-min" data-cons-count="'+esc(r.key)+'" value="'+(consCountDraft[r.key]==null?'':esc(consCountDraft[r.key]))+'" '+onAct('input',consCountInput,String(r.key),EL)+'>'+invWhyHTML(consCountWhy,'consCountWhy',r.key,String(consCountDraft[r.key]==null?'':consCountDraft[r.key]).trim()==='')+'</span>'}]),
+     {k:'counted',label:'Counted',type:'number',w:170,v:r=>consCountDraft[r.key]==null?'':consCountDraft[r.key],cell:r=>'<span class="inv-count-cell"><input type="number" min="0" step="any" class="inv-min" data-cons-count="'+esc(r.key)+'" value="'+(consCountDraft[r.key]==null?'':esc(consCountDraft[r.key]))+'" '+onAct('input',consCountInput,String(r.key),EL)+'>'+invWhyHTML(consCountWhy,'consCountWhy',r.key,String(consCountDraft[r.key]==null?'':consCountDraft[r.key]).trim()==='')+'</span>'}]),
    row:i=>({attrs:' data-cons-row="'+esc(i.x.key)+'"'})})+'</div>';
 }
 function consPackUi(key,v){const r=consSetPack(key,v);consNotice=r.ok?'':r.error;render();}

@@ -103,6 +103,10 @@ main#app{padding:28px 36px}
 .sl-table td:first-child,.sl-table th:first-child{padding-left:20px}
 .sl-table b.mono{font-family:var(--font);font-size:inherit;font-weight:600;font-variant-numeric:tabular-nums}
 .sl-table td.n,.sl-table .n{font-variant-numeric:tabular-nums}
+/* Числа — справа во всех таблицах, под заголовком (владелец 08.11 и 12.12.2026:
+   правило было только у Sales и Finance — в Data и Inventory поле стояло слева,
+   а заголовок справа). Поле с единицей (md-num) — тоже справа. */
+.sl-table td.n{text-align:right}.sl-table td.n .md-num{justify-content:flex-end}
 .sl-th svg,.sl-header-tools svg{opacity:.4}
 .sl-fbtn.on{background:var(--accent);border-color:var(--accent)}
 .sl-foot td{background:var(--surface-2);border-top:1px solid var(--line)}

@@ -28,6 +28,8 @@ function mdCardTab(btn){
  const k=btn.getAttribute('data-md-tab');mdCardOpen[card.getAttribute('data-md-card')]=k;
  card.querySelectorAll('[data-md-tab]').forEach(b=>b.classList.toggle('on',b===btn));
  card.querySelectorAll('[data-md-pane]').forEach(p=>p.classList.toggle('on',p.getAttribute('data-md-pane')===k));
+ /* Скрытая вкладка мерить ширины не могла: таблица вкладки встаёт по месту, когда её показали. */
+ if(typeof salesListTableFit==='function')card.querySelectorAll('[data-md-pane].on table.sl-table').forEach(salesListTableFit);
 }
 /* Поле карточки: подпись, ввод, короткая подсказка. */
 function mdField(label,input,hint){return `<div><label>${label}</label>${input}${hint?`<div class="hint">${hint}</div>`:''}</div>`;}

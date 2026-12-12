@@ -12,12 +12,19 @@ body.cw-moving,body.cw-moving *{cursor:grabbing!important;user-select:none!impor
 /* Свои ширины: колонка держит ширину, длинное — многоточием. */
 table.cw-fixed{table-layout:fixed;min-width:0!important}
 table.cw-fixed>thead>tr>th,table.cw-fixed>tbody>tr>td,table.cw-fixed>tfoot>tr>td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Кнопки строки (×, Edit) — всегда целиком: на Windows крестик на 1–2 px шире и
+   «…» вставало за ним (владелец 12.12.2026). */
+table.cw-fixed>tbody>tr>td.sl-row-acts{overflow:visible;text-overflow:clip;padding-left:6px;padding-right:6px}
 table.cw-fixed .sl-th{display:flex;min-width:0;max-width:100%}
 table.cw-fixed [data-cw-label]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 table.cw-fixed .sl-fbtn{flex:none}
 table.cw-fixed .sl-glass{display:block;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Order Lines: поля и кнопки ячейки — в её ширину, ввод остаётся доступным. */
 table.cw-fixed>tbody>tr>td>input:not([type=checkbox]),table.cw-fixed>tbody>tr>td>select{width:100%!important;min-width:0!important;max-width:100%;box-sizing:border-box}
+/* Текстовое поле — не шире 480 px, даже в широкой колонке («Miscount» в поле 1500 px, 12.12.2026). */
+table.cw-fixed>tbody>tr>td>input:is([type=text],:not([type])){max-width:min(100%,480px)}
+/* Поле числа — справа и по числу, не на всю колонку (Cutting: «3/4» в поле 270 px). */
+table.cw-fixed>tbody>tr>td.n>input{max-width:min(100%,140px)}
 table.cw-fixed th.line-metric,table.cw-fixed td.line-metric,table.cw-fixed .line-services-cell{min-width:0}
 table.cw-fixed .line-services-btn{min-width:0!important;max-width:100%;overflow:hidden}
 table.cw-fixed .line-services-chips{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

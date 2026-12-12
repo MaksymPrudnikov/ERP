@@ -100,7 +100,7 @@ module.exports=async function({page,eq}){
  eq('Data → Setup: карточка накладных только с Cost & margin; + Line, сумма в месяц, цель; ни дат, ни ft²',await t.p.evaluate(()=>{
   DB.costSetup=[];tab='masterdata';mdSetTab('setup');render();const shown=!!document.querySelector('[data-cost-setup]');
   costSetupLineAdd();const lid=DB.costSetup[0].lines[0].id;costSetupLineSet(lid,'amount','3000');costSetupLineSet(lid,'name','Rent');costSetupSet('targetPct','40');
-  const total=(document.querySelector('[data-cost-total]')||{}).textContent,inputs=document.querySelectorAll('[data-cost-setup] input[type=date],[data-cost-month-ft2]').length;
+  const total=(document.querySelector('[data-cost-setup] [data-sum="amount"]')||{}).textContent,inputs=document.querySelectorAll('[data-cost-setup] input[type=date],[data-cost-month-ft2]').length;
   const row=JSON.stringify(DB.costSetup[0]).replace(lid,'L');const hidden=ocDeny(()=>{render();return !document.querySelector('[data-cost-setup]');});
   costSetupLineRemove(lid);const left=DB.costSetup[0].lines.length;DB.costSetup=[];tab='dashboard';render();
   return {shown,row,total,inputs,hidden,left};

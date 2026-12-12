@@ -170,7 +170,7 @@ function viewMdSetup(){
    .concat(pct.map(k=>({k:'on_'+k.replace(/[^A-Za-z0-9_]/g,'_'),label:lbl(k),type:'list',w:k==='card'?105:90,v:c=>c.on.includes(k)?'Yes':'No',cell:(c,v,i)=>`<input type="checkbox" data-setup-code-on="${esc(c.id)}:${esc(k)}" ${c.on.includes(k)?'checked':''} ${onAct('change',orderSetupCodeToggle,i.i,String(k),EL_CHECKED)}>`})),
     [{k:'used',label:'What it means',type:'text',v:(c,i)=>'',cell:(c,v,i)=>`<span class="mut">${esc(usedBy(c,i.i))}</span>`}]),
   row:i=>({attrs:` data-setup-code-row="${esc(i.x.id)}"`,last:codes.length>1?`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupCodeRemove,i.i)}>×</button>`:''})});
- const cardTable=slTable('mdSetupCards',{list:s.cardNetworks,id:n=>n.id,cls:'ncr-table',fill:'rate',acts:50,empty:'No cards',noun:l=>l.length+' card'+(l.length===1?'':'s'),
+ const cardTable=slTable('mdSetupCards',{list:s.cardNetworks,id:n=>n.id,cls:'ncr-table',fill:'name',acts:50,empty:'No cards',noun:l=>l.length+' card'+(l.length===1?'':'s'),
   columns:()=>[{k:'name',label:'Name on order',type:'text',w:260,v:n=>n.name,cell:(n,v,i)=>`<input type="text" maxlength="60" value="${esc(n.name)}" ${onAct('change',orderSetupCardSet,i.i,'name',EL_VALUE)}>`},{k:'rate',label:'Rate',type:'number',w:170,v:n=>n.rate,cell:(n,v,i)=>`<span class="md-num"><input type="number" min="0" step="0.01" value="${n.rate}" ${onAct('change',orderSetupCardSet,i.i,'rate',EL_VALUE)}><span class="mut">%</span></span>`}],
   row:i=>({attrs:` data-setup-card="${esc(i.x.id)}"`,last:`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupCardRemove,i.i)}>×</button>`})});
  return `<div class="md-setup" data-md-setup>
@@ -777,6 +777,11 @@ function mdSpacerEditRow(id){
  const sp=(DB.spacerVariant||[]).find(x=>x.id===id);if(!sp)return;
  mdSpacerEdit=id;mdSpacerDraft=JSON.parse(JSON.stringify(sp));mdSeen.spacer=JSON.stringify(sp);render();
 }
+/* Сколько единиц склада в единице закупки — серым в поле: «ft per box» по
+   выбранным единицам (владелец 12.12.2026: пример «1 box = 1880 ft» под полем
+   был ни к чему — у другой рамки длина другая). */
+function mdSpacerPackText(stock,buy){const a=mdUnitName(stock),b=mdUnitName(buy);return a&&b?a+' per '+b:'—';}
+function mdSpacerPackHint(){const i=document.getElementById('md_spPack');if(i)i.placeholder=mdSpacerPackText(mdVal('md_spStockUnit'),mdVal('md_spBuyUnit'));}
 /* Карточка рамки в виде плана (md-card): вкладки как в Spiel плюс
    расход по рецепту обвязки и склад расходников. */
 function mdSpacerForm(){
@@ -784,7 +789,7 @@ function mdSpacerForm(){
  const nominal=spacerNominalMm(r.size),systems=DB.spacerSystem||[],sys=spacerSystemByName(r.system),rec=surroundRecipeById(r.recipeId);
  const sysOpts=systems.map(x=>`<option data-raw value="${esc(x.name)}" ${x.name===r.system?'selected':''}>${esc(x.name)}${x.family?' · '+esc(x.family):''}</option>`).join('')+(r.system&&!sys?`<option data-raw value="${esc(r.system)}" selected>${esc(r.system)} · not in the list</option>`:'');
  const num=(id,v,attrs)=>`<input id="${id}" type="number" ${attrs||'step="any" min="0"'} value="${v==null?'':esc(v)}" placeholder="—">`;
- const unit=(id,v)=>`<select id="${id}"><option value="">—</option>${mdUnitOptions(v)}</select>`;
+ const unit=(id,v)=>`<select id="${id}" ${onAct('change',mdSpacerPackHint)}><option value="">—</option>${mdUnitOptions(v)}</select>`;
  const cost=r.purchasePrice!=null&&r.packQty?r.purchasePrice/r.packQty:null;
  const general=`<div class="grid">
    ${mdField('System *',`<select id="md_spSystem">${sysOpts}</select>`,'Systems: below the list.')}
@@ -795,7 +800,7 @@ function mdSpacerForm(){
  const units=`<div class="grid">
    ${mdField('Stocking unit',unit('md_spStockUnit',r.stockingUnit))}
    ${mdField('Purchase unit',unit('md_spBuyUnit',r.purchaseUnit))}
-   ${mdField('Per purchase unit',num('md_spPack',r.packQty),'1 box = 1880 ft')}
+   ${mdField('Per purchase unit',num('md_spPack',r.packQty).replace('placeholder="—"',`placeholder="${esc(mdSpacerPackText(r.stockingUnit,r.purchaseUnit))}"`))}
    ${mdField('Sales unit',`<select id="md_salesunit"><option value="">sq ft</option>${mdUnitOptions(r.salesUnit)}</select>`)}
   </div>`;
  const measure=`<div class="grid">
@@ -895,16 +900,10 @@ function mdHwKindUsage(code){
 function mdHwModelUsage(id){
  return (DB.shapeDef||[]).reduce((n,s)=>n+((s.manufacturingItems||[]).filter(i=>i.modelId===id).length),0);
 }
-/* Hardware деревом (этап 5 плана Master Data): вид → серия → модели;
-   модель открывается по клику. Только вид: правят в карточках ниже. */
-function mdHwTreeHTML(){
- const kinds=DB.hardwareKind||[],models=DB.hardwareModel||[];
- const node=k=>{const list=models.filter(m=>m.kind===k.code),series=[...new Set(list.map(m=>m.series||''))].sort();
-  return `<li class="md-st-node" data-md-hw-kind="${esc(k.code)}"><div><b data-raw>${esc(hardwareKindName(k.code))}</b> <span class="mono" data-raw>${esc(k.code)}</span> <span class="mut">${list.length} models</span>${k.active===false?' <span class="pill warn">inactive</span>':''}</div>
-   ${series.map(sr=>`<div class="md-st-kids"><span class="mut">${sr?esc(sr):'No series'} ·</span> ${list.filter(m=>(m.series||'')===sr).sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(m=>`<button type="button" class="pill${m.active===false?' warn':''}" data-raw ${onAct('click',mdHwModelEditRow,String(m.id??''))}>${esc(m.name)}</button>`).join(' ')}</div>`).join('')}</li>`;};
- return `<div class="md-st-tree" data-md-hw-tree><ol><li class="md-st-step"><ul>${kinds.map(node).join('')||'<li class="mut">No kinds</li>'}</ul></li></ol></div>`;
-}
-/* Дерево, потом модели — их правят чаще; виды ниже (аудит D-4). */
+/* Модели, потом виды (аудит D-4). Дерева «вид → серия → модели» над таблицей
+   нет (владелец 12.12.2026): всё то же есть в таблице — Kind, Series, фильтр
+   видов, Models в Kinds. Заголовок, фильтр и + New — одной строкой; картинка
+   выреза — только в карточке модели, в таблице — название выреза. */
 function viewMdHardware(){
  if(mdHwKindEdit!==null)return mdHwKindForm();
  if(mdHwModelEdit!==null)return mdHwModelForm();
@@ -912,15 +911,12 @@ function viewMdHardware(){
  const shown=mdHwFilter?models.filter(m=>m.kind===mdHwFilter):models;
  const sorted=shown.slice().sort((a,b)=>String(a.kind).localeCompare(String(b.kind))||String(a.series||'').localeCompare(String(b.series||''))||String(a.name).localeCompare(String(b.name)));
  const orphans=models.filter(m=>!hardwareKindRow(m.kind)).length;
- return `<div class="sub">Kind → series → models.</div>
-  ${mdHwTreeHTML()}
-  ${orphans?`<div class="note">Models without a kind: <b>${orphans}</b>. Give them a kind.</div>`:''}
-  <div class="section-title"><h3>Models</h3><span class="pill info">as on the shop template</span></div>
-  <div class="md-toolbar" data-md-hw-models><select aria-label="Kind" ${onAct('change',mdHwFilterSet,EL_VALUE)}><option value="">All kinds</option>${kinds.map(k=>`<option value="${esc(k.code)}" ${mdHwFilter===k.code?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select><span class="sp"></span><button class="pri" ${onAct('click',mdHwModelNew)}>+ New model</button></div>
+ return `${orphans?`<div class="note">Models without a kind: <b>${orphans}</b>. Give them a kind.</div>`:''}
+  <div class="md-hw-head" data-md-hw-models><h3>Models</h3><select aria-label="Kind" ${onAct('change',mdHwFilterSet,EL_VALUE)}><option value="">All kinds</option>${kinds.map(k=>`<option value="${esc(k.code)}" ${mdHwFilter===k.code?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select><span class="sp"></span><button class="pri" ${onAct('click',mdHwModelNew)}>+ New model</button></div>
 ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
    const used=mdHwModelUsage(m.id),kind=hardwareKindRow(m.kind);
    return `<tr data-md-row="hardwareModel:${esc(m.id)}"><td><b>${raw(m.name)}</b>${m.note?`<div class="mut">${raw(m.note)}</div>`:''}</td>
-    <td class="md-hw-cut">${m.cutout?`<span class="md-hw-pic">${shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true})}</span><span class="mut">${esc(SHAPE_HW_CUT_NAMES[m.cutout.type])}</span>`:'<span class="mut">name only</span>'}</td>
+    <td data-md-hw-cut>${m.cutout?esc(SHAPE_HW_CUT_NAMES[m.cutout.type]):'<span class="mut">name only</span>'}</td>
     <td>${m.maker?raw(m.maker):'<span class="mut">—</span>'}${m.link?` · <a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer">link</a>`:''}</td>
     <td>${kind?raw(hardwareKindName(m.kind)):'<span class="pill warn">no kind</span>'}</td>
     <td>${m.series?raw(m.series):'<span class="mut">—</span>'}</td>
@@ -932,7 +928,7 @@ ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwModelEditRow,String(m.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwModelDelete,String(m.id??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no models',noun:l=>l.length+' models',fill:'name',
    columns:()=>[{k:'name',label:'Model',type:'text',td:0,v:m=>m.name},{k:'cutout',label:'Cutout',type:'list',td:1,v:m=>m.cutout?SHAPE_HW_CUT_NAMES[m.cutout.type]:'name only'},{k:'maker',label:'Maker · Link',type:'list',td:2,v:m=>m.maker||''},{k:'kind',label:'Kind',type:'list',td:3,v:m=>hardwareKindRow(m.kind)?hardwareKindName(m.kind):'no kind'},{k:'series',label:'Series',type:'list',td:4,v:m=>m.series||''},{k:'short',label:'On the drawing',type:'text',td:5,v:m=>hardwareModelShort(m)},{k:'mm',label:'Glass thickness',type:'text',td:6,v:m=>m.thickness||''},{k:'supplierCode',label:'Supplier code',type:'text',td:7,v:m=>m.supplierCode||''},{k:'used',label:'On drawings',type:'number',td:8,v:m=>mdHwModelUsage(m.id)},{k:'status',label:'Status',type:'list',td:9,v:m=>m.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:m=>m.note||''}]})}
-  <div class="section-title"><h3>Kinds</h3><span class="pill info">code goes on the drawing</span></div>
+  <div class="md-hw-head"><h3>Kinds</h3><span class="sp"></span><button ${onAct('click',mdHwKindNew)}>+ New kind</button></div>
 ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
    const used=mdHwKindUsage(k.code);
    return `<tr><td><b>${raw(hardwareKindName(k.code))}</b><div class="mut"><span data-raw>${esc(k.name)} · ${esc(k.nameEn)}</span></div></td>
@@ -944,7 +940,7 @@ ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwKindEditRow,String(k.code??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwKindDelete,String(k.code??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no kinds',noun:l=>l.length+' kinds',fill:'name',
    columns:()=>[{k:'name',label:'Kind',type:'text',td:0,v:k=>hardwareKindName(k.code)},{k:'code',label:'Code',type:'text',td:1,v:k=>k.code},{k:'short',label:'On the drawing',type:'text',td:2,v:k=>k.short},{k:'models',label:'Models',type:'number',sum:true,td:3,v:k=>hardwareModelsFor(k.code,true).length},{k:'used',label:'On drawings',type:'number',td:4,v:k=>mdHwKindUsage(k.code)},{k:'status',label:'Status',type:'list',td:5,v:k=>k.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:k=>k.note||''}]})}
-  <div class="row"><button ${onAct('click',mdHwKindNew)}>+ New kind</button></div>`;
+`;
 }
 function mdHwKindNew(){mdHwKindEdit='new';mdHwKindDraft={code:'',name:'',nameEn:'',short:'',active:true,note:''};render();}
 function mdHwKindEditRow(code){const k=hardwareKindRow(code);if(!k)return;mdHwKindEdit=code;mdHwKindDraft=JSON.parse(JSON.stringify(k));mdSeen.hwKind=JSON.stringify(k);render();}

@@ -168,9 +168,9 @@ module.exports=async function({page,eq}){
   const raked=put('raked','48','72'),rect=put('rectangle','50','60');
   return {raked:[/left corner · side 3 1\/16/.test(raked.where),raked.side.trim()],rect:[/left corner$/.test(rect.where),rect.side,rect.dims]};
  }),{raked:[true,'3 1/16'],rect:[true,'',0]});
- eq('Master Data: у моделей — картинка выреза и Maker · Link; модель без чисел — name only',await p.evaluate(()=>{
+ eq('Master Data: у моделей — название выреза без картинки (картинка — в карточке) и Maker · Link; модель без чисел — name only',await p.evaluate(()=>{
   cancelShapeEdit();tab='masterdata';mdTab='hardware';render();
   const row=id=>document.querySelector('tr[data-md-row="hardwareModel:'+id+'"]');
-  return {pic:!!row('hw-hinge-gen037').querySelector('.md-hw-cut svg'),maker:/CRL/.test(row('hw-hinge-gen037').textContent),nameOnly:/name only/.test(row('hw-hinge-vienna-180').textContent)};
+  return {pic:!row('hw-hinge-gen037').querySelector('svg')&&/Edge notch/.test(row('hw-hinge-gen037').querySelector('[data-md-hw-cut]').textContent),maker:/CRL/.test(row('hw-hinge-gen037').textContent),nameOnly:/name only/.test(row('hw-hinge-vienna-180').textContent)};
  }),{pic:true,maker:true,nameOnly:true});
 };
