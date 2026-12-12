@@ -28,8 +28,13 @@ Customers, Agents, Users and Data.
   those to its right shift as a whole; no column shrinks by itself. A table wider than the screen: the columns nobody
   widened by hand shrink (not below their header) when the whole table then fits (27 Nov 2026); if not, it scrolls
   sideways; a column that must not be cut (a field with its tag, two lines of a size — Step and Size in Stations) does not
-  shrink below its own width; a narrower one leaves empty space at the end. Until widths are touched, the long column (Customer, Glass, Name…)
-  takes the rest of the screen.
+  shrink below its own width; a narrower one leaves empty space at the end. Until widths are touched, the table is full
+  width and columns take their room (12.12.2026): a column is not narrower than its header and its text (over
+  360 px — “…”, the full text on hover); the rest of the screen goes to the text columns (Customer, Status, Glass…) in
+  shares of their text, at most 2.5 times it; what is left goes to all columns in shares. Numbers and dates keep their
+  size; a column of checkboxes only (Active) does not grow. Reset widths in the gear returns to this view.
+- **Row buttons** (×, Edit) are always shown whole, without “…”. A field in a table row is at most 480 px wide, a
+  number field 140 px, on the right under its header. Fields in one row of a Data or customer card are one height.
 - **Alignment** — one rule in every table, set by the column type: text and dates (Customer, PO, Status, Due,
   Makeup…) on the left, numbers and money (Units, Area ft², Ready, Total, Balance, Qty, days…) on the right, as in
   Excel and in accounting: digits line up (cents under cents), and SUM at the bottom sits under its column. The
@@ -46,6 +51,10 @@ Customers, Agents, Users and Data.
   scrolls sideways; its header shows the pin, the edge of the frozen columns has a shadow (text goes under them).
   Click again to unfreeze; Standard view unfreezes all.
 - **The header** of the table stays on top when the list scrolls down.
+- **The totals row** at the bottom: each column has its own cell under its header (Show at bottom in ▾: Sum,
+  Average, Count, Min, Max, None). The row count is the choice of the Number column (Packing slip in Shipments):
+  Count by default, None leaves the cell empty. Hover the number for the breakdown: orders, quotes, NCR, statuses.
+  This is so in Sales, the Optimize and Shipping queues and Shipments.
 - **An empty cell** shows a grey dash «–».
 - **Rows** have the same height and text size everywhere, as in Sales; a second line of a cell (customer code, legal
   name) is grey on the same line.

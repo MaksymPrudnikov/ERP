@@ -19,7 +19,11 @@
   Data → Production → Stock reasons и заметка, не обязательна (26.10). Во время резки инвентаризацию не делают —
   пересчёт против движения не сверяется (09.11). Минимум — вручную, прогноза нет.
 - **Кладовщику в строке**: + (Opening stock, Found, Returned, Other), − (Write off), Count (23.10). Размер листа —
-  из строки поставки или Inventory → Sheet sizes, иначе «Size missing».
+  из строки поставки или Inventory → Sheet sizes, иначе «Size missing». Причины +, − и Remove у Stock items с 12.12 —
+  тоже Data → Stock reasons (галочки Count · Add · Write off / Remove, `stockReasonsActive(use)`), не список в коде.
+- Вид (12.12): Stock items — слово Count / Add / Remove перед названием в Item, своей колонки нет; Counted (Count и
+  Consumables) — поле на число, разница и Write off в ряд, причина столбиком под ними; подсказок над Sheet sizes и
+  Consumables нет (правило — в руководстве).
 - **Кусок S-** — на стеллаже после реза листа-источника; Not found / Found встречными (14.10).
 - **Расходники**: резерв на Save, расход на скане сборки IGU; Short — без запрета; единицы закупки настраивает
   владелец; материал разбитого собранного пакета — в мусор (23–26.10).

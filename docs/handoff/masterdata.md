@@ -41,6 +41,13 @@ masterdata.*` и `forms.*`.
   Spandrel продаются за sq ft, inch (периметр) или each (`SALES_GLAZE_UNITS`). Станция газа, герметиков, IGU parts —
   от работы IGU Assembly, в карточке ссылка «Set in Works → …»; своего поля Work у них нет (лишняя станция в
   маршруте застопорила бы стекло).
+- **Справочники, а не код** (12.12, «сам поищи схожие» после Muntin): профили Muntin — `DB.muntinBar` (Data → IGU
+  parts → Muntin bars; `normalizeMuntinBar`, модулю чертежа — `muntinBarsSync` в `MUNTIN_BARS`, выключенный профиль
+  старая форма видит), цена профиля — шаг цепочки «прайс клиента → профиль → Works» (`salesMuntinCatalogRate`); работа
+  Muntin — **Count by** (`countBy`: sections · length · bars · unit, `SERVICE_MUNTIN_COUNT`; ключ строки прежний
+  `MUNTIN:section`). Действия NCR — `DB.ncrAction` (Remake order `NA-REMAKE` закреплено), причины склада — `uses`
+  (count · add · remove) у `DB.stockReason`, цвета фрита — `colors` вида Frit (узоры — в коде: рисунок). Шапка
+  фурнитуры одной строкой, дерева и картинок в таблице нет; Per purchase unit — серым единицы, не пример.
 - **Cutting allowance** — свой пункт дерева Services (17.11), строки по группам работ (вариант C): строка ввода по Add, порядок строк держится до выхода
   с экрана, Check (работа, стекло, толщина), сверху — работы и толщины каталога без правила.
 - **Бланки — все на конструкторе форм** (06.11): один набор полей компании во всех бланках; свои поля (до 30);

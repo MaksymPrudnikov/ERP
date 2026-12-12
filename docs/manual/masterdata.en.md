@@ -67,10 +67,24 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
   has its own and does not depend on the glass or other items: glass 4, Spandrel 3 — spandrel is billed from 3.
   Empty — by the real area. An order can change it for itself (Sales → Surcharges). There is no overall minimum any
   more (owner, 17 Nov 2026); on the switch glass, films, IGU parts, frit and spandrel got 4, spacers 1.
+- **Spacers → Units** — **Per purchase unit**: how many stock units are in one purchase unit; the field shows the chosen
+  units in grey (“ft per box”) until a number is typed. No example under the field any more (12 Dec 2026).
 - **Spandrel colours** — the palette with manufacturer codes. Used rows are switched off, not deleted.
-- **Hardware** — Kind → series → models (hinges, clamps, patches). Models: Model, Kind, Series, On the drawing, Glass
-  thickness, Supplier code, On drawings, Status. We do not sell hardware — only the cutouts for it; cutout prices are in
-  Works (owner, 26 Oct 2026). Since 9 Dec 2026 a model also has **Cutout** (the cutout picture and type) and **Maker ·
+- **Frit → General → Colours** — the colours of this frit kind, comma between (White, Acid Etched out of the box);
+  the Makeup window offers them. An order colour no longer in the list stays in the order. Patterns stay in the code:
+  each has its own dot drawing (12 Dec 2026).
+- **Muntin bars** (IGU parts) — the grille bar profiles: name, Face width and Depth (inches, 5/8), outside and inside
+  colour (name and swatch), Status. Four out of the box: White, Black, Black / White 5/8″ × 1/4″ and Black 1″ × 1/4″;
+  your own — **+ New**. The shape drawing offers them (Profile / colour). A switched-off profile leaves the choice, bars
+  already drawn with it stay as they were. **Prices → Price** — the profile's own price; empty (grey “4.50 · Works”) —
+  the price of the Muntin work in Works, one for all profiles. Price order: customer price list → own profile price →
+  Works (owner, 12 Dec 2026).
+- **Hardware** — the list of models (hinges, clamps, patches): above the table, one row with **Models**, the kind filter
+  and **+ New model**; below, the same for **Kinds** and **+ New kind**. Models: Model, Cutout (the cutout type in
+  words), Maker · Link, Kind, Series, On the drawing, Glass thickness, Supplier code, On drawings, Status. The cutout
+  picture is only in the model card; there is no “Kind → series → models” tree above the table — the table has it all
+  (12 Dec 2026). We do not sell hardware — only the cutouts for it; cutout prices are in
+  Works (owner, 26 Oct 2026). Since 9 Dec 2026 a model also has **Cutout** (the cutout type) and **Maker ·
   Link**: the cutout template with numbers as on the maker's sheet, the maker and a link to its page. The model card
   has **✎ Cutout**: the type (Edge notch, Corner notch, Slot from edge, Holes from edge, Patch notch, or Name only), the
   numbers, the picture. The factory CRL models (Geneva, Pinnacle, Vienna, the PH20 patch) follow the CRL sheets. A
@@ -98,6 +112,11 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
   There is also **Charge code** — which ES / HST / Card fee go on the work; empty — Default, as glass (27 Nov 2026).
   **Mitering** has **Angle from, ° / Angle to, °** there: the miter angles the shop makes (10°–45° out of the box). An
   order with an angle outside them still saves, Save asks; empty — no limit (27 Nov 2026). Mitering is one work for any angle.
+  **Muntin section** has **Count by** instead of Unit (12 Dec 2026): **Sections** — the panes the bars cut the glass into
+  (default: 2 vertical and 1 horizontal — 6), **Bar length, ft** — bar feet from the drawing, **Bars** — the number of
+  bars (3), **Unit** — a unit with bars (1). The order line takes its quantity by the choice; a saved order keeps its
+  own. The price is here, one for all profiles; a profile's own price — Data → Muntin bars (the “Own price” list on the
+  Prices tab).
 - **Heat treatment** — tempering types.
 - **Cutting allowance** — how much bigger the glass is cut per side so the edge finishes to size. A row: work ·
   Monolithic (by the glass thickness) or Laminated · ply (by the ply thickness) · thickness from–to, mm · allowance.
@@ -144,8 +163,13 @@ right; the top line reads “group · customers · prices”.
   system gives the number; table Code, Type, On it now, Note, Active, **Label**; **Print labels** — 4 × 6 labels of the
   ticked ones. Pills Loaded / At customers / Empty / All; a click on a code opens the carrier window.
 - **NCR** — defect reasons by place: All stations, Office and each station. The station Recut window and NCR in an order
-  use them.
-- **Stock reasons** — reasons for a stock count difference (“Shown when a count differs.”): + Add, rename, switch off.
+  use them. Below — **Actions**: NCR actions (Remake order, Repair, Replace from stock, Credit, No action and your own):
+  + Add, rename in the row, switch off. **Remake order** is fixed: it makes the remake order, it is not renamed or
+  switched off. A saved NCR keeps its action (12 Dec 2026).
+- **Stock reasons** — stock reasons (“Count, add and write off”): + Add, rename, switch off; the **Count**, **Add** and
+  **Write off / Remove** boxes say where a reason shows: a count difference, a receipt outside purchasing (+ Add, + Glass
+  on rack), a sheet write-off (Write off) and Remove on Stock items. The add and write-off reasons used to be in the code
+  (12 Dec 2026).
 
 ## Shipping
 
@@ -175,7 +199,7 @@ right; the top line reads “group · customers · prices”.
 ## Setup
 
 - **Overheads & target margin** (only with the **Cost & margin** box): lines **per month** (Rent, Utilities, Salaries,
-  Other — **+ Line**, × removes) and **Target margin %**. Nothing else to enter: overheads are not split over orders —
+  Other — **+ Line**, × removes; the month total is the SUM at the bottom under Amount) and **Target margin %**. Nothing else to enter: overheads are not split over orders —
   each order keeps its margin from purchase to sale, and the target is compared with it (below — the pill turns amber).
   In Sales, for the **Created** dates, hover the totals of **Margin $** and **Margin %** — the tip shows them **after
   overheads**: overheads per month × the days of the filter (up to today) / 30.4375 (the average month 365.25 / 12). The server opens this card only to

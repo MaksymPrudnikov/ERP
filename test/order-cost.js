@@ -97,14 +97,14 @@ module.exports=async function({page,eq}){
    gross:t.querySelector('[data-sum="margin"]').textContent,profit:txt('profit'),margin:txt('margin'),none};
  }),{same:true,warn:true,pop:true,nov:true,capped:1,gross:'45.5%',profit:'After overheads: $2,000.00',margin:'After overheads: 18.2%',none:null});
 
- eq('Data → Setup: карточка накладных только с Cost & margin; + Line, сумма в месяц, цель; ни дат, ни ft²',await t.p.evaluate(()=>{
+ eq('Data → Setup: карточка накладных только с Cost & margin; + Line, сумма в месяц — SUM под Amount, цель; ни дат, ни ft²',await t.p.evaluate(()=>{
   DB.costSetup=[];tab='masterdata';mdSetTab('setup');render();const shown=!!document.querySelector('[data-cost-setup]');
   costSetupLineAdd();const lid=DB.costSetup[0].lines[0].id;costSetupLineSet(lid,'amount','3000');costSetupLineSet(lid,'name','Rent');costSetupSet('targetPct','40');
   const total=(document.querySelector('[data-cost-setup] [data-sum="amount"]')||{}).textContent,inputs=document.querySelectorAll('[data-cost-setup] input[type=date],[data-cost-month-ft2]').length;
   const row=JSON.stringify(DB.costSetup[0]).replace(lid,'L');const hidden=ocDeny(()=>{render();return !document.querySelector('[data-cost-setup]');});
   costSetupLineRemove(lid);const left=DB.costSetup[0].lines.length;DB.costSetup=[];tab='dashboard';render();
   return {shown,row,total,inputs,hidden,left};
- }),{shown:true,row:'{"id":"main","lines":[{"id":"L","name":"Rent","amount":3000}],"targetPct":40}',total:'3,000.00',inputs:0,hidden:true,left:0});
+ }),{shown:true,row:'{"id":"main","lines":[{"id":"L","name":"Rent","amount":3000}],"targetPct":40}',total:'$3,000.00',inputs:0,hidden:true,left:0});
 
  eq('архив с сервером: ПК без Cost & margin день не берёт (маржу он посчитал бы без цен); без сервера — берёт',await t.p.evaluate(()=>{
   const on=cloudSync.on;cloudSync.on=true;const cloudDeny=ocDeny(()=>archiveCostOk()),cloudAllow=archiveCostOk();

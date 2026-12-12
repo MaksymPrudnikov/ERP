@@ -31,7 +31,9 @@ function normalizeStockReasons(){
   .map(r=>{const name=stockReasonName(r.name),seed=old&&STOCK_REASON_SEED.find(s=>s[0].toLowerCase()===name.toLowerCase());
    return {id:typeof r.id==='string'&&r.id?r.id:salesUid('SR'),name,active:r.active!==false,uses:seed?seed[1].slice():stockReasonUses(r.uses)};})
   .filter(r=>{if(!r.name||ids.has(r.id))return false;ids.add(r.id);return true;});
- if(old)STOCK_REASON_SEED.forEach(([name,uses])=>{if(uses.includes('count')||DB.stockReason.some(r=>r.name.toLowerCase()===name.toLowerCase()))return;DB.stockReason.push({id:salesUid('SR'),name,active:true,uses:uses.slice()});});
+ /* Недостающая — только туда, где она была в коде (приход, списание); в пересчёт — нет:
+    там список уже вёл владелец. */
+ if(old)STOCK_REASON_SEED.forEach(([name,uses])=>{const u=uses.filter(x=>x!=='count');if(!u.length||DB.stockReason.some(r=>r.name.toLowerCase()===name.toLowerCase()))return;DB.stockReason.push({id:salesUid('SR'),name,active:true,uses:u});});
 }
 function stockReasonName(v){return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);}
 /* Включённые причины для пересчёта (count), прихода (add) или списания (remove). */
