@@ -712,15 +712,17 @@ function spandrelProductMigration(id){return SPANDREL_PRODUCT_ALIASES[mdString(i
    26.11.2026 владелец: «2 x 4 diamond» — это ромб 4″ × 4″, имя «4 x 4 diamond»;
    добавлен «2 x 2 diamond» — тот же ромб вдвое меньше. Старое имя в
    сохранённых заказах читается как новое (FRIT_PATTERN_RENAMED). */
-const FRIT_COLORS=['White','Acid Etched'];
+/* Заводской набор — функцией: виды фрита нормализуются при загрузке раньше этой строки. */
+function fritColorSeed(){return ['White','Acid Etched'];}
+const FRIT_COLORS=fritColorSeed();
 const FRIT_PATTERNS=['2 x 2 square','4 x 4 square','2 x 2 diamond','4 x 4 diamond','Custom — see silk screen sheet'];
 const FRIT_PATTERN_RENAMED={'2 x 4 diamond':'4 x 4 diamond'};
 /* Цвета фрита ведутся в карточке вида Frit (Data; 12.12.2026, «сам поищи схожие» —
    как профили Muntin, они были зашиты в коде): FRIT_COLORS — заводской набор нового
    вида. Узоры остаются здесь: у каждого — свой рисунок точек на чертеже
    (sales/frit-drawing), новый узор без рисунка напечатать нечем. */
-function fritColorList(v){const a=(Array.isArray(v)?v:String(v==null?'':v).split(',')).map(x=>mdString(x)).filter(Boolean);return a.length?[...new Set(a)]:FRIT_COLORS.slice();}
-function fritColorsAll(){const s=new Set();(DB.fritProduct||[]).forEach(p=>(p&&Array.isArray(p.colors)?p.colors:[]).forEach(c=>s.add(c)));return s.size?[...s]:FRIT_COLORS.slice();}
+function fritColorList(v){const a=(Array.isArray(v)?v:String(v==null?'':v).split(',')).map(x=>mdString(x)).filter(Boolean);return a.length?[...new Set(a)]:fritColorSeed();}
+function fritColorsAll(){const s=new Set();(DB.fritProduct||[]).forEach(p=>(p&&Array.isArray(p.colors)?p.colors:[]).forEach(c=>s.add(c)));return s.size?[...s]:fritColorSeed();}
 function fritColors(productId){const p=(DB.fritProduct||[]).find(x=>x&&x.id===productId);return p&&Array.isArray(p.colors)&&p.colors.length?p.colors:fritColorsAll();}
 function fritPatternOf(v){const s=String(v==null?'':v).trim();return FRIT_PATTERN_RENAMED[s]||s;}
 /* Узор кладётся ОТ конкретного угла детали, и этот угол маркируется в цеху:
