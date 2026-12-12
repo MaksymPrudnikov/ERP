@@ -2709,7 +2709,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const allCount=materialEntries().length===materialTables().reduce((n,t)=>n+(DB[t]||[]).length,0);
       const surfaceTables=Array.from(new Set(materialEntries('surface').map(e=>e.table))).sort();
       return {iguTables,glassCount,allCount,surfaceTables};
-    }), {iguTables:['gasProduct','iguPart','sealantProduct','spacerVariant'],glassCount:true,allCount:true,
+    }), {iguTables:['gasProduct','iguPart','muntinBar','sealantProduct','spacerVariant'],glassCount:true,allCount:true,
       surfaceTables:['fritProduct','spandrelColour','spandrelProduct']});
 
     eq('владелец заводит сток и продаёт его отдельной строкой заказа', await dxfSales.p.evaluate(() => {

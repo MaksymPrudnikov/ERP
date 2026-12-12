@@ -138,7 +138,7 @@ module.exports=async function({page,eq,ok}){
   shippingStatusPick('Shipped');out.shipped=[rows(),!document.querySelector('.sl-foot')];shippingStatusPick('Shipped');
   shippingSetDay(finToday());shippingOpenId=b.id;render();out.reveal=[rows()===b.number,date()==='Date: '+salesListShortDay(old)];
   return out;
- }),{first:[true,true,true],day:[true,true],attention:[true,true],today:true,all:[2,'2 packing slips',true],shipped:['',true],reveal:[true,true]});
+ }),{first:[true,true,true],day:[true,true],attention:[true,true],today:true,all:[2,'2',true],shipped:['',true],reveal:[true,true]});
  eq('Signed PS accepts a bare number: 1, ps 1 and PS-0001 are the same slip; text and an unknown number are refused',await t.p.evaluate(()=>{
   const [id]=shSeed(),s=shCreate([id],null,'pickup').value,bad=shippingScanSigned('abc','',finToday()),miss=shippingScanSigned('9999','',finToday()),out=shippingScanSigned(' ps 1 ','Ann',finToday());
   return {number:s.number,bad:bad.ok,miss:miss.ok,out:out.ok&&out.value.number,status:shippingFind(s.id).status};
