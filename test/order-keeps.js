@@ -41,14 +41,14 @@ module.exports=async function({page,eq}){
   DB.fritProduct.find(x=>x.id==='FRIT-CERAMIC').colors=['White'];touch();await storageFlush();return id;
  });
  await p.reload();await p.waitForFunction(()=>typeof DB!=='undefined'&&DB.salesOrder&&DB.salesOrder.length>0);await fixture();
- eq('после F5 и Update свой профиль Muntin и убранный из карточки цвет фрита — те же, в заказе, ламинате и на чертеже; удалённый профиль назван удалённым; старое «Full coverage» — по умолчанию',await p.evaluate(id=>{
+ eq('после F5 и Update свой профиль Muntin и убранный из карточки цвет фрита — те же, в заказе, ламинате и на чертеже; цвет бара на чертеже словом, даже если в имени его нет; удалённый профиль назван удалённым; старое «Full coverage» — по умолчанию',await p.evaluate(id=>{
   window.confirm=()=>true;const bar=()=>salesSheetMuntinInfo(salesShapeByRef(salesRecord(id).lines[0].shapeRef)).text;
   const look=()=>{const o=salesRecord(id);return [salesShapeByRef(o.lines[0].shapeRef).muntin.productId,o.makeups[0].panes[0].frit.color];};
   const f5=look();salesOrderEdit(id);soDraft.notes='QA';if(!salesOrderSave())return salesOrderErrorBox().textContent;salesDraftDrop();
   const out={f5,saved:look(),drawn:/Copper 3\/4/.test(bar()),lam:normalizeSalesLaminatedFrit({enabled:true,color:'Black'}).color,old:normalizeFritSpec({color:'Black',pattern:'Full coverage',coverage:'100'},{color:'White',pattern:FRIT_PATTERNS[0]},[1,2]).color};
-  const keep=DB.muntinBar;DB.muntinBar=keep.filter(b=>b.id!=='MB-QA');muntinBarsSync();out.removed=/Removed profile/.test(bar());DB.muntinBar=keep;muntinBarsSync();
+  const keep=DB.muntinBar,own=keep.find(b=>b.id==='MB-QA');own.name='Slim 3/4';muntinBarsSync();out.colour=bar();own.name='Copper 3/4″';DB.muntinBar=keep.filter(b=>b.id!=='MB-QA');muntinBarsSync();out.removed=bar();DB.muntinBar=keep;muntinBarsSync();
   return out;
- },id),{f5:['MB-QA','Black'],saved:['MB-QA','Black'],drawn:true,lam:'Black',old:'White',removed:true});
+ },id),{f5:['MB-QA','Black'],saved:['MB-QA','Black'],drawn:true,lam:'Black',old:'White',colour:'Muntin bar: Slim 3/4 · 3/4″ × 1/4″ · Copper',removed:'Muntin bar: Removed profile — check colour and size'});
 
  eq('Count by сменили в Works: заметка и Save сумму не меняют, новая строка — по новому, Update prices — всё по новому; запись без способа держит тот, что виден по количеству',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),by=v=>{w.countBy=v;Object.assign(w,normalizeServiceRate(w));if(v==='sections')delete w.countBy;touch();};

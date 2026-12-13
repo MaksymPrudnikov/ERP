@@ -78,8 +78,9 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
 - **Muntin bars** (IGU parts) — the grille bar profiles: name, Face width and Depth (inches, 5/8), outside and inside
   colour (name and swatch), Status. Four out of the box: White, Black, Black / White 5/8″ × 1/4″ and Black 1″ × 1/4″;
   your own — **+ New**. The shape drawing offers them (Profile / colour). A switched-off profile leaves the choice, bars
-  already drawn with it stay as they were. Better not to delete a profile used in orders: the drawing will call it
-  “Removed profile”. **Prices → Price** — the profile's own price; empty (grey “4.50 · Works”) —
+  already drawn with it stay as they were. The drawing always names the bar colour (14 Dec 2026). Better not
+  to delete a profile used in orders: the drawing will not know its colour and will say “Removed profile — check colour
+  and size”. **Prices → Price** — the profile's own price; empty (grey “4.50 · Works”) —
   the price of the Muntin work in Works, one for all profiles. Price order: customer price list → own profile price →
   Works (owner, 12 Dec 2026).
 - **Hardware** — the list of models (hinges, clamps, patches): above the table, one row with **Models**, the kind filter

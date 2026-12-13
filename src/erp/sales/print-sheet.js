@@ -150,7 +150,11 @@ function salesSheetMuntinInfo(shape){
   var size=dimIn(p.faceWidthIn)+' × '+dimIn(p.depthIn);
   /* Каталожная подпись может быть именем профиля без размеров. */
   if(p.label.indexOf(dimIn(p.faceWidthIn))<0||p.label.indexOf(dimIn(p.depthIn))<0)text+=' · '+size;
+  /* Цвет на чертеже — всегда словом (владелец, 14.12.2026: «на чертеже цвет обязательно»), и когда в имени профиля его нет. */
   if(outside!==inside)text+=' · '+outside+' ext / '+inside+' int';
+  else if(p.label.toLowerCase().indexOf(outside.toLowerCase())<0)text+=' · '+outside;
+  /* Профиль удалён из Data: его размер и цвет неизвестны — чужие не печатаем. */
+  if(p.removed)text='Muntin bar: '+p.label;
   var width=Math.max(12,Math.min(60,8*p.faceWidthIn/Math.max(p.depthIn,0.01)));
   var svg='<svg class="mk-muntin" style="width:'+width+'px;height:8px" width="'+width+'" height="8" viewBox="0 0 '+width+' 8" aria-hidden="true">'+
     '<rect width="'+width+'" height="8" fill="'+ext+'"/>'+

@@ -29,7 +29,7 @@ var MUNTIN_BARS=MUNTIN_DEFAULTS.map(normalizeMuntinProduct);
    удалённым: чертёж не выдаёт чужой профиль за выбранный. */
 function muntinProduct(id){
   for(var i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].id===id)return MUNTIN_BARS[i];
-  if(id)return normalizeMuntinProduct({id:id,label:'Removed profile'});
+  if(id)return Object.assign(normalizeMuntinProduct({id:id,label:'Removed profile — check colour and size'}),{removed:true});
   for(i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
   return normalizeMuntinProduct(MUNTIN_DEFAULTS[1]);
 }
