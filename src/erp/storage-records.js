@@ -271,6 +271,8 @@ function storageApplyRecords(list){
   });
  });
  storageBaseApply(list.filter(c=>c.tbl==='_meta'));
+ /* Чертёж читает копию профилей (аудит 13.12.2026: до F5 он показывал прежние). */
+ if(byTbl.has('muntinBar')&&typeof muntinBarsSync==='function')muntinBarsSync();
 }
 /* Вернуть в DB то, что лежит в базе, — только таблицы и ключи, которые
    изменились. overlay — несохранённое, что было в памяти до команды: оно

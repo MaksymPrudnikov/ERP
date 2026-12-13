@@ -3186,7 +3186,9 @@ function shapeMuntinEditor(){
 /* Цена раскладки на форме — по «Count by» работы Muntin и цене профиля (12.12.2026). */
 function shapeMuntinPriceText(m){
   var sections=(m.verticalBars+1)*(m.horizontalBars+1);
-  var by=typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
+  /* В заказе — способ этой строки: сохранённая держит свой (salesMuntinLineBy). */
+  var line=typeof salesSheetLineOf==='function'?salesSheetLineOf(sDraft):null;
+  var by=line?salesMuntinLineBy(line):typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
   var qty=typeof salesMuntinQtyOf==='function'?salesMuntinQtyOf(Object.assign({enabled:true},m),sDraft,by):sections;
   var rate=null;
   if(typeof salesMuntinCatalogRate==='function'){rate=salesMuntinCatalogRate();var bar=typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;if(bar&&bar.salePrice!=null)rate=bar.salePrice;salesRateFrom=null;}

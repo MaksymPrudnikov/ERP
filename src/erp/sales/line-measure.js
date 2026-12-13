@@ -56,6 +56,8 @@ function salesMeasureSig(line,order){
  if(order.minArea)parts.push('min:'+salesMeasurePart(order.minArea,keep));
  /* Фигура по режущему прямоугольнику — только у новых заказов: отпечатки старых прежние. */
  if(order.shapeCut)parts.push('shape-cut');
+ /* Способ счёта Muntin, записанный в строке (chargePricing.by), — только когда он есть. */
+ const by=((line.chargePricing||{})['MUNTIN:section']||{}).by;if(by)parts.push('muntin:'+by);
  /* Метка правил количеств: сменили правило — сменить метку, и записанные раньше строки считаются заново
     (тест «сторож метки» в test/line-measure.js). inches-2 — дюймы кромки как в Spiel (02.11.2026);
     inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026). */

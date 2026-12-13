@@ -176,8 +176,8 @@ function salesFirstGlassPick(family,manufacturer,thickness){
 function salesDefaultLaminatedFrit(){const fd=orderSetupFrit();return {enabled:false,position:'outside',productId:'FRIT-CERAMIC',color:fritColors('FRIT-CERAMIC')[0],pattern:FRIT_PATTERNS[0],dotMm:fd.dotMm,marginFrom:fd.marginFrom,marginW16:fd.margin16,marginH16:fd.margin16,marking:''};}
 function normalizeSalesLaminatedFrit(raw,d){
  raw=raw&&typeof raw==='object'?raw:{};d=d||salesDefaultLaminatedFrit();
- const position=SALES_LAMINATED_FRIT_POSITIONS.includes(raw.position)?raw.position:d.position,color=salesString(raw.color),pattern=fritPatternOf(raw.pattern),corner=salesString(raw.marginFrom);
- return {enabled:raw.enabled===true||raw.active===true||raw.fritEnabled===true,position,productId:salesString(raw.productId)||d.productId,color:fritColorsAll().includes(color)?color:d.color,pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,dotMm:salesFritDotMm(raw.dotMm,d.dotMm),marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,marginW16:salesStoredMargin16(raw.marginW16,d.marginW16),marginH16:salesStoredMargin16(raw.marginH16,d.marginH16),marking:salesString(raw.marking)};
+ const position=SALES_LAMINATED_FRIT_POSITIONS.includes(raw.position)?raw.position:d.position,pattern=fritPatternOf(raw.pattern),corner=salesString(raw.marginFrom);
+ return {enabled:raw.enabled===true||raw.active===true||raw.fritEnabled===true,position,productId:salesString(raw.productId)||d.productId,color:salesFritStoredColor(raw,d),pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,dotMm:salesFritDotMm(raw.dotMm,d.dotMm),marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,marginW16:salesStoredMargin16(raw.marginW16,d.marginW16),marginH16:salesStoredMargin16(raw.marginH16,d.marginH16),marking:salesString(raw.marking)};
 }
 function salesRecommendedHeat(g){return glassNeedsFurnace(g)?'HT-FT':glassBannedFromFurnace(g)?'HT-AN':null;}
 /* Каталог меняет закалку только при конфликте со стеклом: HS и FT + Heat Soak,
@@ -468,12 +468,15 @@ function normalizeSurface(v,allowed){const n=+v;return Number.isInteger(n)&&allo
    заказы несут 'Black' + 'Full coverage' + coverage:'100' — изделие, которого
    не существует; такие значения падают в дефолт, а поля coverage больше нет:
    в спецификации силкскрина его нет вообще. */
+/* Записанный цвет остаётся, даже если его убрали или переименовали в карточке
+   Frit: заказ и чертёж молча показывали White (аудит 13.12.2026). */
+function salesFritStoredColor(f,d){const c=salesString(f.color);return c&&(!('coverage' in f)||fritColorsAll().includes(c))?c:d.color;}
 function normalizeFritSpec(f,d,allowed){
  f=f&&typeof f==='object'?f:{};
- const color=salesString(f.color),pattern=fritPatternOf(f.pattern),corner=salesString(f.marginFrom);
+ const pattern=fritPatternOf(f.pattern),corner=salesString(f.marginFrom);
  return {
   productId:salesString(f.productId)||d.productId,
-  color:fritColorsAll().includes(color)?color:d.color,
+  color:salesFritStoredColor(f,d),
   pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,
   dotMm:salesFritDotMm(f.dotMm,d.dotMm),
   marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,
@@ -549,7 +552,7 @@ function normalizeSalesChargePricing(raw){
  Object.keys(raw).forEach(function(key){
   if(!/^[A-Za-z0-9:._|+\-]{1,180}$/.test(key))return;const r=raw[key]&&typeof raw[key]==='object'?raw[key]:{};
   const catalog=r.catalogRate==null||r.catalogRate===''?NaN:Number(r.catalogRate),order=r.orderRate==null||r.orderRate===''?NaN:Number(r.orderRate);
-  out[key]={catalogRate:Number.isFinite(catalog)&&catalog>=0?catalog:null,orderRate:Number.isFinite(order)&&order>=0?order:null,...(typeof r.from==='string'&&r.from?{from:r.from}:{})};
+  out[key]={catalogRate:Number.isFinite(catalog)&&catalog>=0?catalog:null,orderRate:Number.isFinite(order)&&order>=0?order:null,...(typeof r.from==='string'&&r.from?{from:r.from}:{}),...(SERVICE_MUNTIN_COUNT[r.by]?{by:r.by}:{})};
  });
  return out;
 }

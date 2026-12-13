@@ -25,9 +25,11 @@ function normalizeMuntinProduct(P){
 var MUNTIN_BARS=MUNTIN_DEFAULTS.map(normalizeMuntinProduct);
 /* Профили ведёт ERP (Data → IGU parts → Muntin bars, 12.12.2026): MUNTIN_BARS —
    их копия. Выключенный профиль старая форма видит как был: выключение прячет
-   его из выбора, а не перекрашивает уже нарисованные бары. */
+   его из выбора, а не перекрашивает уже нарисованные бары. Удалённый — назван
+   удалённым: чертёж не выдаёт чужой профиль за выбранный. */
 function muntinProduct(id){
   for(var i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].id===id)return MUNTIN_BARS[i];
+  if(id)return normalizeMuntinProduct({id:id,label:'Removed profile'});
   for(i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
   return normalizeMuntinProduct(MUNTIN_DEFAULTS[1]);
 }

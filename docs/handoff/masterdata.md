@@ -43,10 +43,13 @@ masterdata.*` и `forms.*`.
   маршруте застопорила бы стекло).
 - **Справочники, а не код** (12.12, «сам поищи схожие» после Muntin): профили Muntin — `DB.muntinBar` (Data → IGU
   parts → Muntin bars; `normalizeMuntinBar`, модулю чертежа — `muntinBarsSync` в `MUNTIN_BARS`, выключенный профиль
-  старая форма видит), цена профиля — шаг цепочки «прайс клиента → профиль → Works» (`salesMuntinCatalogRate`); работа
+  старая форма видит; id в фигуре не проверяется — неизвестный остаётся, удалённый на чертеже «Removed profile»;
+  записи другого ПК — `storageApplyRecords` сам зовёт `muntinBarsSync`, 14.12), цена профиля — шаг цепочки «прайс клиента → профиль → Works» (`salesMuntinCatalogRate`); работа
   Muntin — **Count by** (`countBy`: sections · length · bars · unit, `SERVICE_MUNTIN_COUNT`; ключ строки прежний
-  `MUNTIN:section`). Действия NCR — `DB.ncrAction` (Remake order `NA-REMAKE` закреплено), причины склада — `uses`
-  (count · add · remove) у `DB.stockReason`, цвета фрита — `colors` вида Frit (узоры — в коде: рисунок). Шапка
+  `MUNTIN:section`); сохранённая строка держит способ рядом со ставкой — `chargePricing['MUNTIN:section'].by`
+  (`salesMuntinLineBy`, в отпечатке количеств), Update prices берёт нынешний (14.12). Действия NCR — `DB.ncrAction` (Remake order `NA-REMAKE` закреплено), причины склада — `uses`
+  (count · add · remove) у `DB.stockReason`, цвета фрита — `colors` вида Frit (узоры — в коде: рисунок); записанный в
+  заказе цвет остаётся, даже если в списке его нет (`salesFritStoredColor`, 14.12). Шапка
   фурнитуры одной строкой, дерева и картинок в таблице нет; Per purchase unit — серым единицы, не пример.
 - **Cutting allowance** — свой пункт дерева Services (17.11), строки по группам работ (вариант C): строка ввода по Add, порядок строк держится до выхода
   с экрана, Check (работа, стекло, толщина), сверху — работы и толщины каталога без правила.

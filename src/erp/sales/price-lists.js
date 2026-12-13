@@ -150,6 +150,7 @@ function salesUpdatePrices(){
  soDraft.priceBook=keep;delete soDraft.priceFrom;
  (soDraft.lines||[]).forEach(line=>{
   const map=line.chargePricing||{};
+  if(map['MUNTIN:section'])map['MUNTIN:section'].by=salesMuntinCountBy();
   salesLineChargeRows(line).forEach(row=>{const rec=map[row.key];if(!rec)return;rec.catalogRate=row.catalogRate==null?null:row.catalogRate;if(row.from)rec.from=row.from;else delete rec.from;});
  });
 }
