@@ -33,3 +33,10 @@ function muntinProduct(id){
   for(i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
   return normalizeMuntinProduct(MUNTIN_DEFAULTS[1]);
 }
+/* Снимок профиля в раскладке (bar): пишется при Save фигуры, чертёж заказа читает его. Профиль в Data переименовали,
+   перекрасили или удалили — заказ в работе держит свои цвет и размер (владелец, 14.12.2026). Без снимка — из списка. */
+function muntinProductOf(m){var b=m&&m.bar;return b&&b.id===m.productId?normalizeMuntinProduct(b):muntinProduct(m&&m.productId);}
+function muntinSnap(m){
+  if(!m||!m.enabled||m.bar)return;
+  var p=muntinProduct(m.productId);if(!p.removed)m.bar=normalizeMuntinProduct(Object.assign({},p,{enabled:true}));
+}

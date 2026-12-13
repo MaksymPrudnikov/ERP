@@ -1764,6 +1764,7 @@ function mdCatSave(){
  else{
   const at=DB[mdCatKind].findIndex(x=>x.id===mdCatDraft.id);
   if(at<0)return fail(e,'Row not found');
+  if(mdCatKind==='muntinBar')muntinBarsFreeze(mdCatDraft.id);
   DB[mdCatKind][at]=next;
  }
  if(filmD!=null){const key='film:'+id,row=(DB.materialWeightRates||[]).find(x=>x.key===key),rate=filmD===''?null:+filmD;
@@ -1781,8 +1782,9 @@ function mdCatUsed(id){
 }
 function mdCatDelete(id){
  const used=mdCatUsed(id);
- if(!confirm(used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
+ if(!confirm(used&&mdCatKind==='muntinBar'?'This profile is used in saved orders. They keep its colour and size. Delete it?':used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
  if(!Array.isArray(DB[mdCatKind]))return;
+ if(mdCatKind==='muntinBar')muntinBarsFreeze(id);
  DB[mdCatKind]=DB[mdCatKind].filter(x=>x.id!==id);
  if(mdCatKind==='muntinBar')muntinBarsSync();
  mdCatEdit=null;mdCatDraft=null;touch();render();

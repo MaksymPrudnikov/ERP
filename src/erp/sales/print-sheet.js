@@ -135,7 +135,7 @@ function salesSheetCavityText(makeup,i){
 function salesSheetMuntinInfo(shape){
   var m=shape&&shape.muntin;
   if(!m||!m.enabled||!(m.verticalBars||m.horizontalBars))return null;
-  var p=muntinProduct(m.productId),flip=!!m.flipped;
+  var p=muntinProductOf(m),flip=!!m.flipped;
   var outside=flip?p.interiorColor:p.exteriorColor,inside=flip?p.exteriorColor:p.interiorColor;
   /* Чёрный и белый на производственном листе печатаются чистыми цветами.
      Для других цветов принимаем только hex, а не произвольный CSS из JSON. */

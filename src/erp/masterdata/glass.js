@@ -775,6 +775,8 @@ function muntinBarsSync(){
   interiorColor:b.interiorColor,exteriorHex:b.exteriorHex,interiorHex:b.interiorHex,enabled:b.active!==false}));
  MUNTIN_BARS.length=0;(rows.length?rows:MUNTIN_DEFAULTS.map(normalizeMuntinProduct)).forEach(x=>MUNTIN_BARS.push(x));
 }
+/* Перед правкой или удалением профиля — снимок фигурам, записанным без него (до 14.12.2026). */
+function muntinBarsFreeze(id){(DB.shapeDef||[]).forEach(s=>{if(s&&s.muntin&&s.muntin.productId===id)muntinSnap(s.muntin);});}
 DEFAULT.spandrelColour=[
  {id:'SPC-3-818', family:'Black',name:'Black',           code:'#3-818'},
  {id:'SPC-3-3234',family:'Gray', name:'Whale Grey',      code:'#3-3234'},

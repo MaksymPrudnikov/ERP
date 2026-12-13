@@ -2,7 +2,8 @@
    - Рез: у 2D sketch с внутренним углом и у стекла с отступом батч и файлы Maver / Disai шли по самой фигуре, внутрь
      стекла, а Cutting Shape показывал прямую. Теперь везде внешняя оболочка. Стекло с отступом у скруглённой фигуры
      строится (раньше «inset is larger than the glass» или чужой контур).
-   - Свой профиль Muntin после F5 становился Black 5/8″, убранный из карточки цвет фрита — White.
+   - Свой профиль Muntin после F5 становился Black 5/8″, убранный из карточки цвет фрита — White. Теперь в фигуре —
+     снимок профиля: правка и удаление в Data чертёж заказа не меняют.
    - Заметка в заказе после смены Count by меняла сумму. Способ счёта записан в строке рядом со ставкой.
    - Профиль, изменённый на другом компьютере, виден чертежу без F5. */
 module.exports=async function({page,eq}){
@@ -46,9 +47,24 @@ module.exports=async function({page,eq}){
   const look=()=>{const o=salesRecord(id);return [salesShapeByRef(o.lines[0].shapeRef).muntin.productId,o.makeups[0].panes[0].frit.color];};
   const f5=look();salesOrderEdit(id);soDraft.notes='QA';if(!salesOrderSave())return salesOrderErrorBox().textContent;salesDraftDrop();
   const out={f5,saved:look(),drawn:/Copper 3\/4/.test(bar()),lam:normalizeSalesLaminatedFrit({enabled:true,color:'Black'}).color,old:normalizeFritSpec({color:'Black',pattern:'Full coverage',coverage:'100'},{color:'White',pattern:FRIT_PATTERNS[0]},[1,2]).color};
-  const keep=DB.muntinBar,own=keep.find(b=>b.id==='MB-QA');own.name='Slim 3/4';muntinBarsSync();out.colour=bar();own.name='Copper 3/4″';DB.muntinBar=keep.filter(b=>b.id!=='MB-QA');muntinBarsSync();out.removed=bar();DB.muntinBar=keep;muntinBarsSync();
+  /* Профиль без имени цвета, фигура без снимка (записана до 14.12.2026) и профиля больше нет. */
+  const keep=DB.muntinBar,m=salesShapeByRef(salesRecord(id).lines[0].shapeRef).muntin;delete m.bar;
+  DB.muntinBar=keep.map(b=>b.id==='MB-QA'?Object.assign({},b,{name:'Slim 3/4'}):b);muntinBarsSync();out.colour=bar();
+  DB.muntinBar=keep.filter(b=>b.id!=='MB-QA');muntinBarsSync();out.removed=bar();DB.muntinBar=keep;muntinBarsSync();
   return out;
  },id),{f5:['MB-QA','Black'],saved:['MB-QA','Black'],drawn:true,lam:'Black',old:'White',colour:'Muntin bar: Slim 3/4 · 3/4″ × 1/4″ · Copper',removed:'Muntin bar: Removed profile — check colour and size'});
+
+ eq('заказ в работе держит снимок профиля Muntin: в Data профиль переименовали, перекрасили, расширили и удалили — чертёж прежний; у фигуры без снимка он дописывается перед правкой; отпечатки фигуры и количеств те же',await p.evaluate(()=>{
+  window.confirm=()=>true;oqReset();DB.shapeDef=[];['MB-S1','MB-S2'].forEach(k=>DB.muntinBar.push(normalizeMuntinBar({id:k,name:'Bronze 3/4',faceWidthIn:0.75,depthIn:0.25,exteriorColor:'Bronze',exteriorHex:'#8c5a2b',interiorHex:'#8c5a2b'})));normalizeMasterData();touch();
+  const make=(pid,old)=>{const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);salesOrderConfigureShape(0);setShapeMuntinEnabled(true);setShapeMuntinSetup('productId',pid);saveShape();
+   if(old)delete salesShapeByRef(soDraft.lines[0].shapeRef).muntin.bar;if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();return id;};
+  const ids=[make('MB-S1'),make('MB-S2',true)],look=id=>{const o=salesRecord(id),s=salesShapeByRef(o.lines[0].shapeRef);return [salesSheetMuntinInfo(s).text,shapeMuntinGeoFor(s).geo.face,shapeFingerprint(s),salesMeasureSig(o.lines[0],o)];};
+  const snap=ids.map(id=>!!salesShapeByRef(salesRecord(id).lines[0].shapeRef).muntin.bar),before=JSON.stringify(ids.map(look)),text=look(ids[0])[0];
+  tab='masterdata';mdTab='works';mdCatKind='muntinBar';const edit=id=>{mdCatEditRow(id);[['md_catName','Gold 1'],['md_mbFace','1'],['md_mbExterior','Gold'],['md_mbInterior','Gold']].forEach(([k,v])=>{document.getElementById(k).value=v;});mdCatSave();};
+  edit('MB-S1');edit('MB-S2');const edited=JSON.stringify(ids.map(look))===before,now=muntinProduct('MB-S2').label;
+  mdCatDelete('MB-S1');mdCatDelete('MB-S2');const deleted=JSON.stringify(ids.map(look))===before;
+  return {snap,text,edited,now,gone:!DB.muntinBar.some(b=>/^MB-S/.test(b.id)),deleted};
+ }),{snap:[true,false],text:'Muntin bar: Bronze 3/4 · 3/4″ × 1/4″',edited:true,now:'Gold 1',gone:true,deleted:true});
 
  eq('Count by сменили в Works: заметка и Save сумму не меняют, новая строка — по новому, Update prices — всё по новому; запись без способа держит тот, что виден по количеству',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),by=v=>{w.countBy=v;Object.assign(w,normalizeServiceRate(w));if(v==='sections')delete w.countBy;touch();};

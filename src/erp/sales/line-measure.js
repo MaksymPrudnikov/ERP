@@ -45,7 +45,9 @@ function salesMeasurePart(x,keep){
 }
 function salesMeasureSig(line,order){
  const own={},keep=readDbOrder(order);Object.keys(line).forEach(k=>{if(!SALES_MEASURE_SKIP.has(k))own[k]=line[k];});
- const shape=ref=>salesMeasurePart(ref&&ref.id?salesShapeByRef(ref):null,keep),lites={};
+ /* Снимок профиля Muntin количеств не меняет: дописали его старой фигуре — записанное прежнее. */
+ const bare=s=>s&&s.muntin&&s.muntin.bar?Object.assign({},s,{muntin:Object.assign({},s.muntin,{bar:undefined})}):s;
+ const shape=ref=>salesMeasurePart(ref&&ref.id?bare(salesShapeByRef(ref)):null,keep),lites={};
  Object.keys(line.liteShapes||{}).sort().forEach(k=>{lites[k]=shape(line.liteShapes[k]);});
  const m=(order.makeups||[]).find(x=>x&&x.id===line.makeupId)||null;
  /* Числа надбавок заказа (минимальная площадь) — только когда они есть:

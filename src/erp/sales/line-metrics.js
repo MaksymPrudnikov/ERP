@@ -544,7 +544,7 @@ function salesLineWeightLive(line,order,productionPlan){
  });
  const muntin=shape&&shape.muntin;
  if(muntin&&muntin.enabled&&(m.cavities||[]).length){
-  const got=shapeMuntinGeoFor(shape),prod=muntinProduct(muntin.productId);
+  const got=shapeMuntinGeoFor(shape),prod=muntinProductOf(muntin);
   norm('muntin:'+muntin.productId,'Muntin · '+prod.label,got?got.result.totalLengthIn*.0254:null,'kg/m','Calculated bar cut length',salesWeightGap('weight:muntin:'+muntin.productId,'Muntin weight norm',SALES_WEIGHT_WHERE.norm,'muntins',{line:true}));
   norm('muntin-connectors:'+muntin.productId,'Muntin connectors',1,'kg/unit','Total connectors per unit',salesWeightGap('weight:muntin-connectors:'+muntin.productId,'Muntin connectors norm',SALES_WEIGHT_WHERE.norm,'muntins',{line:true}));
  }

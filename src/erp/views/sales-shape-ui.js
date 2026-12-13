@@ -2061,7 +2061,7 @@ function shapeMuntinGeoFor(shape){
   if(!cav||!(cav.verticalBars||cav.horizontalBars))return null;
   var def=newMuntinDef(shape.id||'draft');
   def.muntin=normalizeMuntinModel(def.muntin);
-  def.muntin.productId=cav.productId;
+  def.muntin.productId=cav.productId;def.muntin.bar=cav.bar;
   def.muntin.layout.verticalBars=cav.verticalBars;
   def.muntin.layout.horizontalBars=cav.horizontalBars;
   def.flipped=!!cav.flipped;
@@ -2117,7 +2117,7 @@ function shapeMuntinAt(T){
 }
 function shapeMuntinBarsSvg(T){
   var got=shapeMuntinGeoForDraft();if(!got||!T)return '';
-  var g=got.geo,bar=muntinProduct(got.M.productId),face=+g.face||0;
+  var g=got.geo,bar=muntinProductOf(got.M),face=+g.face||0;
   if(!(face>0))return '';
   /* Чертёж — вид снаружи, поэтому берётся наружная сторона бара; у
      развёрнутого двухцветного профиля это вторая. */
@@ -3115,7 +3115,7 @@ function shapeMuntinEditor(){
   if(!m){
     state=esc('none');
   }else{
-    var bar=muntinProduct(m.productId),got=shapeMuntinGeoForDraft(),g=got&&got.geo;
+    var bar=muntinProductOf(m),got=shapeMuntinGeoForDraft(),g=got&&got.geo;
     var two=bar.exteriorColor!==bar.interiorColor;
     var chooseCavity=shapeEditorLites().length>2;
     var cavityLabel=m.cavityIndex===0?'Cavity 1 — exterior':m.cavityIndex===1?'Cavity 2 — interior':'Select cavity';
@@ -3237,7 +3237,7 @@ function setShapeMuntinPosition(kind,i,value){
 }
 function resetShapeMuntinPositions(){
   var m=sDraft.muntin;if(!m||!m.enabled)return;
-  sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:m.productId,verticalBars:m.verticalBars,horizontalBars:m.horizontalBars,flipped:m.flipped,cavityIndex:m.cavityIndex,fromEdge:m.fromEdge});
+  sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:m.productId,bar:m.bar,verticalBars:m.verticalBars,horizontalBars:m.horizontalBars,flipped:m.flipped,cavityIndex:m.cavityIndex,fromEdge:m.fromEdge});
   render();
 }
 /* Какие операции показывать колонками. Индекс чекбокса берётся из ГЛОБАЛЬНОГО
@@ -3400,7 +3400,7 @@ function saveShape(){
   var e=document.getElementById('e_shape');e.style.display='none';sDraft.name=String(sDraft.name||'').trim();if(!sDraft.name)return fail(e,'Enter a name');
   var r=ShapeModule.compute(sDraft),external=r.externalFile&&r.sourceValid;if(!r.valid&&!external)return fail(e,(r.errors&&r.errors.length?r.errors:[r.reason]).map(function(x){return String(x||'');}).join(' · '));
   var prior=sEdit==='new'?null:DB.shapeDef[sEdit];
-  var saved=r.definition||normalizeShapeDef(sDraft);saved.name=sDraft.name;saved.revision=prior?(prior.revision||0)+1:1;saved.status='draft';
+  var saved=r.definition||normalizeShapeDef(sDraft);saved.name=sDraft.name;saved.revision=prior?(prior.revision||0)+1:1;saved.status='draft';muntinSnap(saved.muntin);
   /* Чертёж Recut пишется одной записью вместе с Recut и батчем (erp/quality/recut). */
   if(typeof salesBridgeSaveRecut==='function'&&salesBridgeSaveRecut(saved,e))return;
   if(sEdit==='new')DB.shapeDef.push(saved);else DB.shapeDef[sEdit]=saved;var savedId=saved.id;touch();

@@ -43,7 +43,8 @@ masterdata.*` и `forms.*`.
   маршруте застопорила бы стекло).
 - **Справочники, а не код** (12.12, «сам поищи схожие» после Muntin): профили Muntin — `DB.muntinBar` (Data → IGU
   parts → Muntin bars; `normalizeMuntinBar`, модулю чертежа — `muntinBarsSync` в `MUNTIN_BARS`, выключенный профиль
-  старая форма видит; id в фигуре не проверяется — неизвестный остаётся, удалённый на чертеже «Removed profile»;
+  старая форма видит; в фигуре — id и снимок `muntin.bar` (Save фигуры, `muntinSnap`), его и читает чертёж
+  (`muntinProductOf`): правка и удаление профиля заказ не меняют, старым фигурам снимок дописывает `muntinBarsFreeze`;
   записи другого ПК — `storageApplyRecords` сам зовёт `muntinBarsSync`, 14.12), цена профиля — шаг цепочки «прайс клиента → профиль → Works» (`salesMuntinCatalogRate`); работа
   Muntin — **Count by** (`countBy`: sections · length · bars · unit, `SERVICE_MUNTIN_COUNT`; ключ строки прежний
   `MUNTIN:section`); сохранённая строка держит способ рядом со ставкой — `chargePricing['MUNTIN:section'].by`
