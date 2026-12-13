@@ -61,8 +61,12 @@ module.exports=async function({page,eq}){
   salesUpdatePrices();const upd=q(soDraft.lines[0],soDraft);save();const after=q(salesRecord(id).lines[0],salesRecord(id));salesDraftDrop();
   by('length');const old=make(),t1=total(old),rec=salesRecord(old).lines[0];delete rec.chargePricing['MUNTIN:section'].by;rec.measure.sig=salesMeasureSig(rec,salesRecord(old));by('sections');
   salesOrderEdit(old);soDraft.notes='Note';save();salesDraftDrop();const legacy=[q(salesRecord(old).lines[0],salesRecord(old))[0],total(old)===t1];
-  return {note,kept,fresh,upd,after,legacy};
- }),{note:true,kept:['Muntin sections',6],fresh:['Muntin',1],upd:['Muntin',1],after:['Muntin',1],legacy:['Muntin bar length',true]});
+  /* Количества посчитаны прежним правилом (здесь — подменены): Save без правки строки их держит, правка строки и Update prices — считают заново. */
+  const guard=window.GF_SCOPE_CHECK;window.GF_SCOPE_CHECK=false;const was=salesRecord(id).lines[0].measure.areas,old2=JSON.stringify(Object.assign({},was,{rounded:99,billable:99}));salesRecord(id).lines[0].measure.areas=JSON.parse(old2);const area=()=>salesRecord(id).lines[0].measure.areas.billable;
+  const edit=fn=>{salesOrderEdit(id);fn();save();salesDraftDrop();return area();};
+  const rule=[edit(()=>{soDraft.notes='Again';}),edit(()=>{soDraft.lines[0].qty=3;}),edit(()=>salesUpdatePrices())===was.billable];window.GF_SCOPE_CHECK=guard;
+  return {note,kept,fresh,upd,after,legacy,rule};
+ }),{note:true,kept:['Muntin sections',6],fresh:['Muntin',1],upd:['Muntin',1],after:['Muntin',1],legacy:['Muntin bar length',true],rule:[99,99,true]});
 
  eq('профиль Muntin, записанный другим компьютером, виден чертежу и выбору без F5',await p.evaluate(()=>{
   const row=Object.assign({},DB.muntinBar.find(b=>b.id==='mb100_black'),{name:'Black 7/8″',faceWidthIn:0.875,active:false}),s=storageBase.get('muntinBar').get('mb100_black').s;

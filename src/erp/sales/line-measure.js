@@ -22,8 +22,8 @@
    Не сошёлся — строку считают по фигуре, как раньше, а запишет её
    следующий Save. Справочники Master Data (стекло, ставки, прайсы клиента)
    в отпечаток не входят: сохранённый заказ от них не меняется (владелец,
-   20.10.2026). При Save (пишется прайс заказа, salesBookRec) — всегда расчёт
-   по фигуре: прайс заказа — ровно те цены, по которым он посчитан.
+   20.10.2026). Прайс заказа (salesBookRec) — всегда расчёт по фигуре: ровно те
+   цены, по которым он посчитан.
    ===================================================================== */
 const SALES_MEASURE_SKIP=new Set(['measure','qty','chargePricing','priceManual','batchedAt','cutStartedAt','batchNo','batchManaged',
  'onHold','holdReason','holdAt','heldUnits','cancelledUnits','shipQueue','mark','notes','weightExtras']);
@@ -71,10 +71,13 @@ function salesMeasureLive(line,order){
  finally{salesMeasureOff--;}
 }
 /* pre — посчитанное заранее Save в фоне (erp/sales/save-job): строка с тем же
-   отпечатком берёт готовое. */
+   отпечатком берёт готовое. Строку, в которой ничего не правили, Save оставляет
+   с записанными количествами: сумма до и после Save одна, что бы ни сменилось в
+   Master Data или в расчёте (аудит 13.12.2026). Заново — по Update prices. */
 function salesMeasureWrite(order,pre){
  (order&&order.lines||[]).forEach(l=>{
   const sig=salesMeasureSig(l,order),p=pre&&pre.get(l.id);
+  if(l.measure&&l.measure.sig===sig&&l.measure.lites)return;
   if(p&&p.sig===sig){l.measure={sig,rows:p.rows,areas:p.areas,lites:p.lites};if(typeof window!=='undefined'&&window.GF_SCOPE_CHECK)salesMeasureCheck(l,order,l.measure);return;}
   const m=salesMeasureLive(l,order);l.measure={sig,rows:m.rows,areas:m.areas,lites:m.lites};
  });
