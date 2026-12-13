@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1JKknaFzCEj1vsFbVVcYntuwjsgYPKHiCZDq0o4pRg0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-myMyP6T2kGsdwSJ/iSWYI3433h4TAOF21zspgpCzTGg=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -157,6 +157,9 @@ label{display:block;font-size:12px;color:var(--text-2);margin-bottom:4px}
 input,select,textarea{width:100%;font:inherit;padding:8px 9px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--text)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-line);border-color:var(--accent)}
 input[type=checkbox]{width:auto}
+/* Поля формы в ряд — одной высоты: текст 39, список 37, дата 41 px (владелец 12.12.2026,
+   карточки Data и клиента). */
+.grid>div>input:not([type=checkbox]):not([type=radio]),.grid>div>select,.grid>label>input:not([type=checkbox]):not([type=radio]),.grid>label>select{height:39px}
 .form{background:var(--surface-2);border:1px solid var(--accent-line);border-radius:10px;padding:15px;margin-bottom:15px}
 .form h3{margin:0 0 10px;font-size:14px;font-weight:650}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -1358,12 +1361,23 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 /* Библиотека вырезов фурнитуры (shape-hw-lib-ui): шапка одной высоты, плитки, Template, окно модели */
 .shape-hw-lib{margin:8px 0 10px;padding:8px 10px;border:1px solid var(--accent-line);border-radius:12px;background:var(--surface)}.shape-hw-head{display:flex;gap:6px;align-items:center;margin-bottom:6px}.shape-hw-head input{flex:1}.shape-hw-head select{width:130px}.shape-hw-head input,.shape-hw-head select,.shape-hw-head button{height:34px;min-height:34px;margin:0;box-sizing:border-box;font-size:12px;padding-top:0;padding-bottom:0}.shape-hw-head button{min-width:34px;padding:0 10px}.shape-hw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:620px;overflow:auto}.shape-hw-group{grid-column:1/-1;font:700 10px Arial,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}.shape-hw-tile{position:relative;border:1px solid var(--line);border-radius:8px;padding:3px 5px;background:var(--surface);cursor:pointer;text-align:left}.shape-hw-tile:hover{border-color:var(--accent);background:var(--accent-soft)}.shape-hw-tile.sel{border:2px solid var(--accent);background:var(--accent-soft)}.shape-hw-tile-name{display:flex;gap:4px;align-items:baseline;font-size:11px}.shape-hw-tile-name small{font-size:10px;color:var(--mut)}.shape-hw-head button:disabled{opacity:.45;cursor:default}.shape-hw-none{display:flex;align-items:center;justify-content:center;height:84px;color:var(--line);font-size:22px}.shape-hw-empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:16px}
 .shape-hw-modelrow{display:flex;gap:6px;align-items:center}.shape-hw-modelrow select{flex:1}.shape-hw-tpl{grid-column:1/-1;border:1px solid var(--accent-line);border-radius:12px;background:var(--surface-2);padding:8px 10px;margin:4px 0;display:grid;gap:8px}.shape-hw-pic{display:flex;justify-content:center}.shape-hw-pic svg{max-width:100%;height:auto;background:var(--surface);border:1px solid var(--line2);border-radius:8px}.shape-hw-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}.shape-hw-fields label.chg input{background:var(--warning-soft);border-color:var(--warning)}.shape-hw-fields label.on input,.shape-hw-two label.on input{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.shape-hw-acts{display:flex;gap:6px;align-items:center}.shape-hw-acts span{flex:1}.shape-hw-seg{display:flex}.shape-hw-seg button{border-radius:0;margin:0}.shape-hw-seg button:first-child{border-radius:6px 0 0 6px}.shape-hw-seg button:last-child{border-radius:0 6px 6px 0}.shape-hw-seg button.on{background:var(--accent);color:var(--surface);border-color:var(--accent)}
-.shape-hw-modal{max-width:900px;width:900px}.shape-hw-modal-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 16px}.shape-hw-modal-form{display:grid;gap:8px;align-content:start}.shape-hw-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.shape-hw-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 14px}.md-hw-cut{display:flex;align-items:center;gap:8px}.md-hw-pic svg{width:120px;height:auto;display:block}.md-hw-cutout{margin-top:12px}.md-hw-cutout-row{display:flex;gap:12px;align-items:flex-start}
+.shape-hw-modal{max-width:900px;width:900px}.shape-hw-modal-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 16px}.shape-hw-modal-form{display:grid;gap:8px;align-content:start}.shape-hw-two{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.shape-hw-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 14px}/* Шапка списка фурнитуры: заголовок, фильтр и + New — одной строкой (12.12.2026). */
+.md-hw-head{display:flex;align-items:center;gap:14px;margin:6px 0 10px}.md-hw-head h3{margin:0}.md-hw-head .sp{flex:1}.md-hw-head select{width:auto;min-width:160px}.md-hw-head button{white-space:nowrap}.md-hw-pic svg{width:120px;height:auto;display:block}.md-hw-cutout{margin-top:12px}.md-hw-cutout-row{display:flex;gap:12px;align-items:flex-start}
 .shape-hw-draw{justify-self:start}.shape-hw-dxf{max-width:440px;width:440px}.shape-hw-dxf-body{display:grid;gap:8px;padding:12px 16px}.shape-hw-dxf-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.shape-hw-dxf-opt.on{border-color:var(--accent);background:var(--accent-soft)}.shape-hw-dxf-opt input{width:auto;margin:3px 0 0}.shape-hw-dxf-opt span{display:grid;gap:2px}.shape-hw-dxf-opt small{color:var(--mut);font-size:11px}
 /* Лист шаблона фурнитуры: шапка (что и где, QR маленький справа), вырез во весь лист, низ. */
 .print-hw-sheet{display:flex;flex-direction:column;gap:6px;font-family:Arial,sans-serif;color:var(--text)}.print-hw-head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:6px}.print-hw-head b{display:block;font-size:20px}.print-hw-head span{font-size:12px;color:var(--text-2)}.print-hw-qrbox{display:flex;gap:8px;align-items:center;text-align:right}.print-hw-qrbox span{font-size:10px;color:var(--mut)}.print-hw-sheet svg.print-hw-qr{width:.8in;height:.8in;max-width:none}.print-hw-pic{display:flex;justify-content:center}.print-hw-pic svg{width:100%;height:auto}.print-hw-foot{display:flex;justify-content:space-between;font-size:10px;color:var(--mut)}
 @media print{.print-sheet .print-hw-sheet svg.print-hw-qr{width:.8in;height:.8in;max-height:none}.print-sheet .print-hw-pic svg{max-height:84vh}}
 @media(max-width:720px){.shape-hw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shape-hw-modal-body{grid-template-columns:1fr}.shape-hw-fields{grid-template-columns:1fr 1fr}}
+
+/* Muntin bars (12.12.2026): цвет профиля кружком в строке, в карточке — имя и выбор цвета рядом. */
+.md-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line-strong);vertical-align:-2px;margin-right:3px}
+.md-colour{display:flex;gap:6px;align-items:center}
+/* Образец цвета — как поле рядом (владелец 13.12.2026: «почему прямоугольник цвета не в стиле размеров»): квадрат
+   высоты поля, та же рамка и скругление; свой вид выбора цвета браузера снят. */
+.md-colour input[type=color]{width:39px;height:39px;flex:none;padding:4px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);cursor:pointer;-webkit-appearance:none;appearance:none}
+.md-colour input[type=color]::-webkit-color-swatch-wrapper{padding:0}.md-colour input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+.md-colour input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
+.md-colour input:not([type=color]){height:39px}
 
 /* ---- src/styles/service-sets.css ---- */
 /* =====================================================================
@@ -2177,12 +2191,19 @@ body.cw-moving,body.cw-moving *{cursor:grabbing!important;user-select:none!impor
 /* Свои ширины: колонка держит ширину, длинное — многоточием. */
 table.cw-fixed{table-layout:fixed;min-width:0!important}
 table.cw-fixed>thead>tr>th,table.cw-fixed>tbody>tr>td,table.cw-fixed>tfoot>tr>td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Кнопки строки (×, Edit) — всегда целиком: на Windows крестик на 1–2 px шире и
+   «…» вставало за ним (владелец 12.12.2026). */
+table.cw-fixed>tbody>tr>td.sl-row-acts{overflow:visible;text-overflow:clip;padding-left:6px;padding-right:6px}
 table.cw-fixed .sl-th{display:flex;min-width:0;max-width:100%}
 table.cw-fixed [data-cw-label]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 table.cw-fixed .sl-fbtn{flex:none}
 table.cw-fixed .sl-glass{display:block;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Order Lines: поля и кнопки ячейки — в её ширину, ввод остаётся доступным. */
 table.cw-fixed>tbody>tr>td>input:not([type=checkbox]),table.cw-fixed>tbody>tr>td>select{width:100%!important;min-width:0!important;max-width:100%;box-sizing:border-box}
+/* Текстовое поле — не шире 480 px, даже в широкой колонке («Miscount» в поле 1500 px, 12.12.2026). */
+table.cw-fixed>tbody>tr>td>input:is([type=text],:not([type])){max-width:min(100%,480px)}
+/* Поле числа — справа и по числу, не на всю колонку (Cutting: «3/4» в поле 270 px). */
+table.cw-fixed>tbody>tr>td.n>input,table.cw-fixed>tbody>tr>td>input[type=number]{max-width:min(100%,140px)}
 table.cw-fixed th.line-metric,table.cw-fixed td.line-metric,table.cw-fixed .line-services-cell{min-width:0}
 table.cw-fixed .line-services-btn{min-width:0!important;max-width:100%;overflow:hidden}
 table.cw-fixed .line-services-chips{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2266,7 +2287,7 @@ table.cw-fixed .metric-cell-btn{overflow:hidden;text-overflow:ellipsis}
 .gb-settings svg{width:15px;height:15px;display:block}
 .gb-state{font-size:11px;color:var(--text-2)}
 .gb-state.held{color:var(--warning)}.gb-state.released{color:var(--text-3)}.gb-state.done{color:var(--success);font-weight:700}
-.gb-footer{font-size:12px;font-weight:600;padding:10px 9px;background:var(--surface-2);border-top:1px solid var(--line)}
+.gb-footer{font-size:12px;font-weight:600;padding:10px 20px;background:var(--surface-2);border-top:1px solid var(--line)}
 .gb-pages{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:10px 4px;font-size:12px}
 .gb-pages button{padding:5px 10px}
 .gb-detail-tabs{display:flex;gap:6px;margin:0 0 14px;border-bottom:1px solid var(--line)}
@@ -2565,7 +2586,11 @@ button.recut-btn{border-color:var(--warning);color:var(--warning)}
 .fm-right label.wide{margin-top:4px}
 .fm-in{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;font-size:13px;background:var(--surface);color:var(--text);width:100%;box-sizing:border-box}
 textarea.fm-in{resize:vertical}
-.fm-color{padding:2px 4px;height:32px}
+.fm-color{padding:3px;height:32px}
+/* Образец цвета — в стиле полей, а не браузерный (владелец 13.12.2026 о карточке Muntin bars: «почему прямоугольник
+   цвета не в стиле размеров»): рамка и скругление полей, цвет внутри без серой рамки. */
+.fm-color{-webkit-appearance:none;appearance:none;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);cursor:pointer}
+.fm-color::-webkit-color-swatch-wrapper{padding:0}.fm-color::-webkit-color-swatch{border:0;border-radius:4px}.fm-color::-moz-color-swatch{border:0;border-radius:4px}
 .fm-field-btn{text-align:left;cursor:pointer}
 .fm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fm-seg{display:flex;gap:4px;margin-top:6px}
@@ -2646,7 +2671,7 @@ textarea.fm-in{resize:vertical}
 .fm-dex{font-size:12px;color:var(--text-2);background:var(--surface-2);border-radius:8px;padding:6px 9px}
 .fm-dex b{font-size:15px;color:var(--text);margin-left:4px}.fm-dex span{color:var(--text-3);font-size:12px;margin-left:4px}
 .fm-drow{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:6px;align-items:center;font-size:12.5px}
-.fm-drow .fm-color{width:44px;height:26px;padding:1px 3px;box-sizing:border-box;cursor:pointer}
+.fm-drow .fm-color{width:26px;height:26px;padding:2px;box-sizing:border-box;cursor:pointer}
 .fm-dreset{border:0;background:none;padding:0;color:var(--text-3);cursor:pointer;font-size:14px}
 .fm-step{display:inline-grid;grid-template-columns:26px 48px 26px 18px;align-items:center}
 .fm-step button{height:26px;padding:0;border:1px solid var(--line-strong);background:var(--surface);font-size:15px;line-height:1;cursor:pointer}
@@ -3701,6 +3726,10 @@ main#app{padding:28px 36px}
 .sl-table td:first-child,.sl-table th:first-child{padding-left:20px}
 .sl-table b.mono{font-family:var(--font);font-size:inherit;font-weight:600;font-variant-numeric:tabular-nums}
 .sl-table td.n,.sl-table .n{font-variant-numeric:tabular-nums}
+/* Числа — справа во всех таблицах, под заголовком (владелец 08.11 и 12.12.2026:
+   правило было только у Sales и Finance — в Data и Inventory поле стояло слева,
+   а заголовок справа). Поле с единицей (md-num) — тоже справа. */
+.sl-table td.n{text-align:right}.sl-table td.n .md-num{justify-content:flex-end}
 .sl-th svg,.sl-header-tools svg{opacity:.4}
 .sl-fbtn.on{background:var(--accent);border-color:var(--accent)}
 .sl-foot td{background:var(--surface-2);border-top:1px solid var(--line)}
@@ -4629,6 +4658,14 @@ button.inv-tile{cursor:pointer}button.inv-tile:hover{border-color:var(--line-str
 tr:has(.inv-stock-edit) td{background:var(--accent-soft)}
 .inv-stock-log{margin:14px 20px 18px;display:flex;flex-direction:column;gap:8px}
 .inv-stock-log-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* Counted (Count и Consumables): поле на одно число, разница и Write off — в ряд,
+   причина и заметка — под ними столбиком; ячейка не режется «…» (владелец 12.12.2026). */
+table.cw-fixed>tbody>tr>td.inv-count-cell,table.cw-fixed>tbody>tr>td:has(>.inv-count-cell){overflow:visible;text-overflow:clip}
+table.cw-fixed td.inv-count-cell>input[type=number],table.cw-fixed .inv-count-cell>input[type=number]{width:72px!important}
+.inv-count-cell .inv-why{flex-direction:column;align-items:flex-start;width:150px}.inv-count-cell .inv-why select,.inv-count-cell .inv-why input{width:150px;max-width:150px}
+td:has(>.inv-count-cell) .inv-why{margin-left:auto}
+/* Добавить размер листа — с отступом карточки, не на краю таблицы. */
+.cut-size-add[data-inv-size-add]{margin:14px 20px 18px}
 
 /* ---- src/styles/busy.css ---- */
 /* Save в фоне (erp/sales/save-job). Владелец, 28.10.2026: прозрачное стекло,
@@ -5151,7 +5188,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='3589891bd9b4';
+var ERP_BUILD='e0fbc11968af';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -22918,8 +22955,11 @@ function normalizeMuntinProduct(P){
   enabled:P.enabled!==false};
 }
 var MUNTIN_BARS=MUNTIN_DEFAULTS.map(normalizeMuntinProduct);
+/* Профили ведёт ERP (Data → IGU parts → Muntin bars, 12.12.2026): MUNTIN_BARS —
+   их копия. Выключенный профиль старая форма видит как был: выключение прячет
+   его из выбора, а не перекрашивает уже нарисованные бары. */
 function muntinProduct(id){
-  for(var i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].id===id&&MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
+  for(var i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].id===id)return MUNTIN_BARS[i];
   for(i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
   return normalizeMuntinProduct(MUNTIN_DEFAULTS[1]);
 }
@@ -25379,6 +25419,7 @@ const MATERIAL_TABLE_MAP={
  fritProduct:      {category:'surface'},
  spandrelProduct:  {category:'surface'},
  spandrelColour:   {category:'surface'},
+ muntinBar:        {category:'igu'},
  stockItem:        {category:'stock'}
 };
 /* Закупка и хранение — заготовка под инвентаризацию: раздел 3.1 прямо
@@ -25667,7 +25708,7 @@ function normalizeSimpleMaterial(p,type){p=p&&typeof p==='object'?p:{};
  return Object.assign(materialHeader(p,cat,sub),{id:mdString(p.id),type,name:mdString(p.name),code:mdString(p.code),thicknessMm:mdNum(p.thicknessMm),salePrice:mdNonNeg(p.salePrice),salesUnit:mdString(p.salesUnit),...mdSaleRulesOf(p),availability:mdAvailability(p.availability),supplier:mdString(p.supplier),leadTimeDays:mdNum(p.leadTimeDays),stockingUnit:mdString(p.stockingUnit),note:mdString(p.note),sellsAsOwnLine:p.sellsAsOwnLine!=null?p.sellsAsOwnLine===true:type==='stock',active:p.active!==false},type==='gas'?{densityKgM3:mdNonNeg(p.densityKgM3)}:{},
  /* Фрит и спандрел — работы (этап 4): карточка называет работу Works, а
     станцию и место в маршруте даёт она. Пусто — работа не назначена. */
- type==='frit'||type==='spandrel'?{workId:mdString(p.workId)}:{},
+ type==='frit'?{workId:mdString(p.workId),colors:fritColorList(p.colors)}:type==='spandrel'?{workId:mdString(p.workId)}:{},
  type==='interlayer'?interlayerCardFields(p):{},
  type==='stock'?{measures:stockMeasuresClean(p.measures)}:{});}
 /* Измерения Stock item (план доработок v1.16, пункт 4; владелец 30.10.2026:
@@ -25869,9 +25910,18 @@ function spandrelProductMigration(id){return SPANDREL_PRODUCT_ALIASES[mdString(i
    26.11.2026 владелец: «2 x 4 diamond» — это ромб 4″ × 4″, имя «4 x 4 diamond»;
    добавлен «2 x 2 diamond» — тот же ромб вдвое меньше. Старое имя в
    сохранённых заказах читается как новое (FRIT_PATTERN_RENAMED). */
-const FRIT_COLORS=['White','Acid Etched'];
+/* Заводской набор — функцией: виды фрита нормализуются при загрузке раньше этой строки. */
+function fritColorSeed(){return ['White','Acid Etched'];}
+const FRIT_COLORS=fritColorSeed();
 const FRIT_PATTERNS=['2 x 2 square','4 x 4 square','2 x 2 diamond','4 x 4 diamond','Custom — see silk screen sheet'];
 const FRIT_PATTERN_RENAMED={'2 x 4 diamond':'4 x 4 diamond'};
+/* Цвета фрита ведутся в карточке вида Frit (Data; 12.12.2026, «сам поищи схожие» —
+   как профили Muntin, они были зашиты в коде): FRIT_COLORS — заводской набор нового
+   вида. Узоры остаются здесь: у каждого — свой рисунок точек на чертеже
+   (sales/frit-drawing), новый узор без рисунка напечатать нечем. */
+function fritColorList(v){const a=(Array.isArray(v)?v:String(v==null?'':v).split(',')).map(x=>mdString(x)).filter(Boolean);return a.length?[...new Set(a)]:fritColorSeed();}
+function fritColorsAll(){const s=new Set();(DB.fritProduct||[]).forEach(p=>(p&&Array.isArray(p.colors)?p.colors:[]).forEach(c=>s.add(c)));return s.size?[...s]:fritColorSeed();}
+function fritColors(productId){const p=(DB.fritProduct||[]).find(x=>x&&x.id===productId);return p&&Array.isArray(p.colors)&&p.colors.length?p.colors:fritColorsAll();}
 function fritPatternOf(v){const s=String(v==null?'':v).trim();return FRIT_PATTERN_RENAMED[s]||s;}
 /* Узор кладётся ОТ конкретного угла детали, и этот угол маркируется в цеху:
    иначе трафарет ляжет зеркально. Это производственный параметр, а не
@@ -25900,6 +25950,28 @@ function normalizeSpandrelColour(c){
   id:mdString(c.id),name:mdString(c.name),code:mdString(c.code),
   family:mdString(c.family),productId:mdString(c.productId),
   note:mdString(c.note),active:c.active!==false});
+}
+/* Профили бара Muntin (владелец 12.12.2026: «искал в Master Data настройки мунтин
+   бара … так и не нашёл»). Были зашиты в модуле muntin/catalog; теперь — справочник
+   Data → IGU parts → Muntin bars: заводские четыре сеются, свои добавляются. Цена —
+   своя у профиля по желанию: пусто — цена работы Muntin в Works (одна на все). */
+function normalizeMuntinBar(b){
+ b=b&&typeof b==='object'?b:{};
+ const num=(v,d)=>{const n=+v;return v!==''&&v!=null&&isFinite(n)&&n>0?n:d;},hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(String(v||''))?String(v):d;
+ const ext=mdString(b.exteriorColor)||'Black',int=mdString(b.interiorColor)||ext,shade=c=>/^white$/i.test(c)?'#f4f2eb':'#202020';
+ const price=b.salePrice==null||b.salePrice===''||!isFinite(+b.salePrice)||+b.salePrice<0?null:+b.salePrice;
+ return Object.assign(materialHeader(b,'igu','muntinBar'),{id:mdString(b.id),name:mdString(b.name||b.label),code:mdString(b.code),
+  faceWidthIn:num(b.faceWidthIn,0.625),depthIn:num(b.depthIn,0.25),exteriorColor:ext,interiorColor:int,
+  exteriorHex:hex(b.exteriorHex,shade(ext)),interiorHex:hex(b.interiorHex,shade(int)),salePrice:price,note:mdString(b.note),active:b.active!==false});
+}
+DEFAULT.muntinBar=MUNTIN_DEFAULTS.map(p=>normalizeMuntinBar({id:p.id,name:p.label,faceWidthIn:p.faceWidthIn,depthIn:p.depthIn,
+ exteriorColor:p.exteriorColor,interiorColor:p.interiorColor,exteriorHex:p.exteriorHex,interiorHex:p.interiorHex}));
+function muntinBarRow(id){return (DB.muntinBar||[]).find(b=>b&&b.id===id)||null;}
+/* Чертёж и раскладка читают MUNTIN_BARS модуля — список кладётся из Data. */
+function muntinBarsSync(){
+ const rows=(DB.muntinBar||[]).map(b=>normalizeMuntinProduct({id:b.id,label:b.name,faceWidthIn:b.faceWidthIn,depthIn:b.depthIn,exteriorColor:b.exteriorColor,
+  interiorColor:b.interiorColor,exteriorHex:b.exteriorHex,interiorHex:b.interiorHex,enabled:b.active!==false}));
+ MUNTIN_BARS.length=0;(rows.length?rows:MUNTIN_DEFAULTS.map(normalizeMuntinProduct)).forEach(x=>MUNTIN_BARS.push(x));
 }
 DEFAULT.spandrelColour=[
  {id:'SPC-3-818', family:'Black',name:'Black',           code:'#3-818'},
@@ -25951,6 +26023,8 @@ const SPANDREL_COLOUR_FAMILIES=['Black','Gray','Blue','Brown','White'];
 
    `family` + `appliesBy` / `appliesFrom` / `appliesTo` — диапазон диаметра у
    отверстий (family 'hole'). Пустой диапазон — «применяется всегда». */
+/* Счёт работы Muntin: деления (как было), погонные футы бара, бары, юнит. */
+const SERVICE_MUNTIN_COUNT={sections:'Sections',length:'Bar length, ft',bars:'Bars',unit:'Unit'};
 function normalizeServiceRate(r){
  r=r&&typeof r==='object'?r:{};
  const num=v=>{if(v==null||v==='')return null;const n=+v;return isFinite(n)&&n>=0?n:null;};
@@ -25984,6 +26058,9 @@ function normalizeServiceRate(r){
      ES / HST / Card fee идут на неё; пусто — как у стекла заказа. */
   ...(mdString(r.chargeCode)?{chargeCode:mdString(r.chargeCode)}:{}),
   rule:normalizeServiceRule(r.rule),
+  /* Как считать Muntin (владелец 12.12.2026: «по делениям, но возможность всех
+     переменных»): своё — только у работы Muntin и только не «по делениям». */
+  ...(r.id==='muntinSection'&&SERVICE_MUNTIN_COUNT[r.countBy]&&r.countBy!=='sections'?{countBy:r.countBy}:{}),
   minutesPerUnit:num(r.minutesPerUnit),setupMinutes:num(r.setupMinutes),
   note:mdString(r.note),active:r.active!==false
  };
@@ -26357,6 +26434,9 @@ function normalizeMasterData(){
  /* Палитра спандрела: заводские цвета доливаются по id, пользовательские не
     трогаются. Пустая таблица — не «нет цветов», а «ещё не заводили». */
  mdRebuildTable('spandrelColour',{topUp:true,normalize:normalizeSpandrelColour,valid:c=>c.id&&c.name,dedupe:true});
+ /* Профили Muntin: сеются, когда таблицы нет; удалённый владельцем заводской не возвращается. */
+ mdRebuildTable('muntinBar',{normalize:normalizeMuntinBar,valid:b=>b.id&&b.name,dedupe:true});
+ muntinBarsSync();
  /* У спейсера долива нет намеренно: номиналы ведёт владелец, и заводской
     список не должен возвращаться к нему после того, как он его подчистил. */
  /* Рецепты, системы рамок и перенос норм в карточки — до нормализации
@@ -27591,11 +27671,11 @@ function salesFirstGlassPick(family,manufacturer,thickness){
  const preferBaseClear=family==='lowe'||family==='reflective';
  return (preferBaseClear?salesFirstCoatedGlass(rows):salesMinGlass(rows,false))||salesMinGlass(activeGlassProducts(),false)||null;
 }
-function salesDefaultLaminatedFrit(){const fd=orderSetupFrit();return {enabled:false,position:'outside',productId:'FRIT-CERAMIC',color:FRIT_COLORS[0],pattern:FRIT_PATTERNS[0],dotMm:fd.dotMm,marginFrom:fd.marginFrom,marginW16:fd.margin16,marginH16:fd.margin16,marking:''};}
+function salesDefaultLaminatedFrit(){const fd=orderSetupFrit();return {enabled:false,position:'outside',productId:'FRIT-CERAMIC',color:fritColors('FRIT-CERAMIC')[0],pattern:FRIT_PATTERNS[0],dotMm:fd.dotMm,marginFrom:fd.marginFrom,marginW16:fd.margin16,marginH16:fd.margin16,marking:''};}
 function normalizeSalesLaminatedFrit(raw,d){
  raw=raw&&typeof raw==='object'?raw:{};d=d||salesDefaultLaminatedFrit();
  const position=SALES_LAMINATED_FRIT_POSITIONS.includes(raw.position)?raw.position:d.position,color=salesString(raw.color),pattern=fritPatternOf(raw.pattern),corner=salesString(raw.marginFrom);
- return {enabled:raw.enabled===true||raw.active===true||raw.fritEnabled===true,position,productId:salesString(raw.productId)||d.productId,color:FRIT_COLORS.includes(color)?color:d.color,pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,dotMm:salesFritDotMm(raw.dotMm,d.dotMm),marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,marginW16:salesStoredMargin16(raw.marginW16,d.marginW16),marginH16:salesStoredMargin16(raw.marginH16,d.marginH16),marking:salesString(raw.marking)};
+ return {enabled:raw.enabled===true||raw.active===true||raw.fritEnabled===true,position,productId:salesString(raw.productId)||d.productId,color:fritColorsAll().includes(color)?color:d.color,pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,dotMm:salesFritDotMm(raw.dotMm,d.dotMm),marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,marginW16:salesStoredMargin16(raw.marginW16,d.marginW16),marginH16:salesStoredMargin16(raw.marginH16,d.marginH16),marking:salesString(raw.marking)};
 }
 function salesRecommendedHeat(g){return glassNeedsFurnace(g)?'HT-FT':glassBannedFromFurnace(g)?'HT-AN':null;}
 /* Каталог меняет закалку только при конфликте со стеклом: HS и FT + Heat Soak,
@@ -27665,7 +27745,7 @@ function salesDefaultPane(i){
  return {
   id:salesUid('LITE'),category:'vision',manufacturer:g?g.manufacturer:'',thicknessMm:g?g.thicknessMm:6,visionType:'uncoated',glassProductId:g?g.id:'',heatTreatmentId:salesRecommendedHeat(g)||'HT-AN',heatSoak:false,
   coatingSurface:null,
-  frit:{productId:'FRIT-CERAMIC',color:FRIT_COLORS[0],pattern:FRIT_PATTERNS[0],dotMm:fd.dotMm,marginFrom:fd.marginFrom,marginW16:fd.margin16,marginH16:fd.margin16,marking:'',surface:null},
+  frit:{productId:'FRIT-CERAMIC',color:fritColors('FRIT-CERAMIC')[0],pattern:FRIT_PATTERNS[0],dotMm:fd.dotMm,marginFrom:fd.marginFrom,marginW16:fd.margin16,marginH16:fd.margin16,marking:'',surface:null},
   /* Цвет по умолчанию — строка палитры, а не слово: иначе новый лайт сразу
      получал бы значение, которого в справочнике нет. Чёрный сохранён как
      прежнее поведение. Тип по умолчанию — силикон ICD, потому что Black
@@ -27891,7 +27971,7 @@ function normalizeFritSpec(f,d,allowed){
  const color=salesString(f.color),pattern=fritPatternOf(f.pattern),corner=salesString(f.marginFrom);
  return {
   productId:salesString(f.productId)||d.productId,
-  color:FRIT_COLORS.includes(color)?color:d.color,
+  color:fritColorsAll().includes(color)?color:d.color,
   pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,
   dotMm:salesFritDotMm(f.dotMm,d.dotMm),
   marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,
@@ -29439,9 +29519,9 @@ if(!Array.isArray(DB.masterDataEvent))DB.masterDataEvent=[];
 const MD_LOG_TABLES={
  glassProduct:'Glass',glassSheet:'Supply points',stockItem:'Stock items',heatTreatment:'Heat treatment',
  spacerVariant:'Spacers',gasProduct:'Gas',sealantProduct:'Sealants',interlayerProduct:'Interlayers',
- fritProduct:'Frit',spandrelProduct:'Spandrel',spandrelColour:'Spandrel colours',serviceRate:'Works',
+ fritProduct:'Frit',spandrelProduct:'Spandrel',spandrelColour:'Spandrel colours',muntinBar:'Muntin bars',serviceRate:'Works',
  hardwareKind:'Hardware kinds',hardwareModel:'Hardware models',materialWeightRates:'Weight norms',
- edgeAllowance:'Cutting allowance',station:'Stations',ncrReason:'NCR reasons',carrier:'Dollies & Skids',truck:'Trucks',
+ edgeAllowance:'Cutting allowance',station:'Stations',ncrReason:'NCR reasons',ncrAction:'NCR actions',carrier:'Dollies & Skids',truck:'Trucks',
  priceList:'Price lists',itemGroup:'Item groups',
  spacerSystem:'Spacer systems',surroundRecipe:'Surround recipes',iguPart:'IGU parts',stockReason:'Stock reasons'
 };
@@ -34522,9 +34602,27 @@ function salesInterlayerFit(layer){
 function salesPaneAddLamInterlayer(i,gap){const rows=salesLamFilmRows(salesCurrentMakeup().panes[i],gap);if(!rows||rows.length>=SALES_MAX_INTERLAYERS)return;rows.push(normalizeSalesInterlayer({},INTERLAYER_DEFAULT_ID));render();}
 function salesPaneRemoveLamInterlayer(i,slot){const r=salesLamFilmSlot(slot),rows=salesLamFilmRows(salesCurrentMakeup().panes[i],r.gap);if(!rows||rows.length<=1)return;rows.splice(r.slot,1);render();}
 function salesCavitySet(i,k,v){const c=salesCurrentMakeup().cavities[i];if(c)c[k]=v;render();}
-/* Ставка за деление: заводская из прайса; занижают её обычным переопределением
-   строки или заказа, как у любой услуги. */
-function salesMuntinCatalogRate(order){return salesCatalogRate('muntinSection',salesPricingFor({ok:false,band:''},order));}
+/* Ставка Muntin: прайс клиента → своя цена профиля (Data → Muntin bars) → цена
+   работы в Works, одна на все профили (владелец 12.12.2026: «одна на все, как
+   сейчас, но возможность управления для каждого айтема отдельно»). Занижают её
+   обычным переопределением строки или заказа, как у любой услуги. */
+function salesMuntinCatalogRate(order,line){
+ const rate=salesCatalogRate('muntinSection',salesPricingFor({ok:false,band:''},order));
+ if(salesRateFrom&&salesRateFrom.list)return rate;
+ const m=line?salesLineMuntin(line):null,bar=m&&typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;
+ if(bar&&bar.salePrice!=null){salesRateFrom={svc:'muntinSection'};return bar.salePrice;}
+ return rate;
+}
+/* Как считать Muntin — «Count by» работы в Works: деления, футы бара, бары, юнит. */
+function salesMuntinCountBy(){const r=salesServiceRateRow('muntinSection');return r&&r.countBy&&SERVICE_MUNTIN_COUNT[r.countBy]?r.countBy:'sections';}
+function salesMuntinQtyOf(m,shape,by){
+ if(!m||!m.enabled)return 0;
+ const v=Math.max(0,+m.verticalBars||0),h=Math.max(0,+m.horizontalBars||0);if(!v&&!h)return 0;
+ if(by==='bars')return v+h;
+ if(by==='unit')return 1;
+ if(by==='length'){const g=shape&&typeof shapeMuntinGeoFor==='function'?shapeMuntinGeoFor(shape):null,r=g&&g.result;return r&&r.valid?Math.round(r.totalLengthIn/12*100)/100:0;}
+ return salesMuntinSectionsOf(m);
+}
 /* Раскладка строки — в её форме. Одиночное стекло баров не несёт: бар стоит
    между стёклами, поэтому у Single Lite раскладки не бывает. */
 function salesLineMuntin(line){
@@ -35567,7 +35665,7 @@ function salesChargeShortLabel(row){
     владельцем вида имени в этом коде нет и быть не может. */
  const kp=String(row.key||'').split(':');
  if(kp[0]==='MI'&&kp[1]&&kp[1]!=='hole'&&hardwareKindIsKnown(kp[1]))return hardwareKindShort(kp[1]);
-  const l=String(row.label||'');if(l==='Clamp')return 'CLMP';if(l==='Hinge')return 'HNG';if(l.indexOf('Hole ')===0)return 'HOLE';if(l==='Flat Polish')return 'POLI';if(l==='Rough Arris')return 'ARRIS';if(l==='CNC Shape Polish')return 'CNC POL';if(l==='Muntin sections')return 'MUNTIN';if(l==='Lami Polish')return 'LAMPOL';if(l==='CNC Lami Polish')return 'CNC LAMI';if(l.indexOf('Mitering')===0)return 'MITER';if(l==='Radius Corner')return 'RAD';if(l==='Cutout')return 'CUT';if(l==='Hand notch'||l==='CNC notch')return 'NOTCH';if(l==='Triple IGU')return 'TRIPLE';if(l==='Shape Unit')return 'SHAPE';return l.slice(0,8).toUpperCase();}
+  const l=String(row.label||'');if(l==='Clamp')return 'CLMP';if(l==='Hinge')return 'HNG';if(l.indexOf('Hole ')===0)return 'HOLE';if(l==='Flat Polish')return 'POLI';if(l==='Rough Arris')return 'ARRIS';if(l==='CNC Shape Polish')return 'CNC POL';if(l.indexOf('Muntin')===0)return 'MUNTIN';if(l==='Lami Polish')return 'LAMPOL';if(l==='CNC Lami Polish')return 'CNC LAMI';if(l.indexOf('Mitering')===0)return 'MITER';if(l==='Radius Corner')return 'RAD';if(l==='Cutout')return 'CUT';if(l==='Hand notch'||l==='CNC notch')return 'NOTCH';if(l==='Triple IGU')return 'TRIPLE';if(l==='Shape Unit')return 'SHAPE';return l.slice(0,8).toUpperCase();}
 function salesLineServicesSummary(line){
  const rows=salesLineChargeRows(line),adjustments=salesLineCommercialAdjustments(line,soDraft),q=salesPositiveInt(line.qty,1),currency=soDraft.currency||'CAD';
  if(!rows.length&&!adjustments.length)return `<button type='button' class='line-services-btn empty' ${onAct('click',salesOpenLineServices,String(line.id??''))}><span>—</span><small>Services</small></button>`;
@@ -35592,10 +35690,12 @@ function salesShapeByRef(ref){
    тем же makeup остаются без бара и без цены. */
 function salesMuntinSections(line){return salesMuntinSectionsOf(salesLineMuntin(line));}
 function salesMuntinChargeRows(line,order){
- const n=salesMuntinSections(line);
+ const by=salesMuntinCountBy(),n=salesMuntinQtyOf(salesLineMuntin(line),line&&salesShapeByRef(line.shapeRef),by);
  if(!n||!salesLineAllowsMuntin(line,order))return [];
- return [salesChargeRow('MUNTIN:section','Muntin sections',n,'pc',salesMuntinCatalogRate(order),'Shape')];
+ /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
+ return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];
 }
+const SALES_MUNTIN_LABEL={sections:'Muntin sections',length:'Muntin bar length',bars:'Muntin bars',unit:'Muntin'};
 /* Форма с баром на одиночном стекле: бару там физически негде стоять. */
 function salesLineMuntinMisapplied(line,order){return !!salesLineMuntin(line)&&!salesLineAllowsMuntin(line,order);}
 /* Edge-processing allowance belongs to the glass selected in the line's Makeup,
@@ -39193,6 +39293,9 @@ function salesFritDecorateSvg(svg,shape,result,T){
         salesPaneProductSummary — разметка окна Makeup
    ===================================================================== */
 
+/* Цвета фрита — из карточки вида (Data → Frit); цвет заказа, которого в списке
+   больше нет, остаётся видимым, а не подменяется. */
+function salesFritColorOptions(productId,cur){const list=fritColors(productId);return list.concat(cur&&!list.includes(cur)?[cur]:[]).map(x=>salesOption(x,x,cur,true)).join('');}
 function salesOption(value,label,selected,rawText){return `<option ${rawText?'data-raw':''} value="${esc(value)}" ${selected===value?'selected':''}>${esc(label)}</option>`;}
 /* Палитра принадлежит типу: силикон ICD показывает свои шестнадцать цветов,
    керамика — свои четыре. Без productId (так зовут из проверок) показываются
@@ -39359,7 +39462,7 @@ function salesFritSurfaceSelector(p,index){const nums=salesPaneSurfaces(index);r
    спецификации (хендофф, раздел 9л), а не придуманы. Coverage % убрано — в
    реальной спецификации такого поля нет. */
 function salesFritFields(p,index){
- return `<div class="mu-subgrid"><div><label>Frit Product</label><select ${onAct('change',salesPaneSetFrit,index,'productId',EL_VALUE)}>${salesSimpleOptions('fritProduct',p.frit.productId)}</select></div><div><label>Colour</label><select ${onAct('change',salesPaneSetFrit,index,'color',EL_VALUE)}>${FRIT_COLORS.map(x=>salesOption(x,x,p.frit.color,true)).join('')}</select></div><div><label>Pattern</label><select ${onAct('change',salesPaneSetFrit,index,'pattern',EL_VALUE)}>${FRIT_PATTERNS.map(x=>salesOption(x,x,p.frit.pattern,true)).join('')}</select></div><div><label>Dot diameter, mm</label><input value="${esc(p.frit.dotMm)}" ${onAct('change',salesFritDotChange,index,EL)}></div><div><label>Margin measured from</label><select ${onAct('change',salesPaneSetFrit,index,'marginFrom',EL_VALUE)}>${FRIT_MARGIN_CORNERS.map(x=>salesOption(x,x,p.frit.marginFrom,true)).join('')}</select></div><div><label>Margin — width</label><input value="${esc(salesMarginFrom16(p.frit.marginW16))}" placeholder="1" ${onAct('change',salesFritMarginChange,index,'marginW16',EL)}></div><div><label>Margin — height</label><input value="${esc(salesMarginFrom16(p.frit.marginH16))}" placeholder="1" ${onAct('change',salesFritMarginChange,index,'marginH16',EL)}></div><div><label>Production marking</label><input value="${esc(p.frit.marking)}" ${onAct('input',salesPaneFritMarking,index,EL_VALUE)}></div>${salesFritSurfaceSelector(p,index)}</div>`;
+ return `<div class="mu-subgrid"><div><label>Frit Product</label><select ${onAct('change',salesPaneSetFrit,index,'productId',EL_VALUE)}>${salesSimpleOptions('fritProduct',p.frit.productId)}</select></div><div><label>Colour</label><select ${onAct('change',salesPaneSetFrit,index,'color',EL_VALUE)}>${salesFritColorOptions(p.frit.productId,p.frit.color)}</select></div><div><label>Pattern</label><select ${onAct('change',salesPaneSetFrit,index,'pattern',EL_VALUE)}>${FRIT_PATTERNS.map(x=>salesOption(x,x,p.frit.pattern,true)).join('')}</select></div><div><label>Dot diameter, mm</label><input value="${esc(p.frit.dotMm)}" ${onAct('change',salesFritDotChange,index,EL)}></div><div><label>Margin measured from</label><select ${onAct('change',salesPaneSetFrit,index,'marginFrom',EL_VALUE)}>${FRIT_MARGIN_CORNERS.map(x=>salesOption(x,x,p.frit.marginFrom,true)).join('')}</select></div><div><label>Margin — width</label><input value="${esc(salesMarginFrom16(p.frit.marginW16))}" placeholder="1" ${onAct('change',salesFritMarginChange,index,'marginW16',EL)}></div><div><label>Margin — height</label><input value="${esc(salesMarginFrom16(p.frit.marginH16))}" placeholder="1" ${onAct('change',salesFritMarginChange,index,'marginH16',EL)}></div><div><label>Production marking</label><input value="${esc(p.frit.marking)}" ${onAct('input',salesPaneFritMarking,index,EL_VALUE)}></div>${salesFritSurfaceSelector(p,index)}</div>`;
 }
 /* Кнопка вне `allowed_surfaces` каталога помечается, но остаётся нажимаемой:
    каталог отвечает, где покрытие живёт штатно, а не запрещает работу. */
@@ -39486,7 +39589,7 @@ function salesLamCoatingSurfaceSelector(ply,index,side){
 function salesLaminatedFritFields(p,index,side){
  const f=p.laminated[side].frit;if(!f||!f.enabled)return '';
  const outsideSurface=salesLaminatedFritOutsideSurface(index,side);
- return `<div class="mu-subgrid mu-lam-frit-grid"><div><label>Frit Position</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'position',EL_VALUE)}>${[['outside','#'+outsideSurface+' · Outside film (default)'],['in_film','Into film']].map(x=>salesOption(x[0],x[1],f.position,true)).join('')}</select></div><div><label>Frit Product</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'productId',EL_VALUE)}>${salesSimpleOptions('fritProduct',f.productId)}</select></div><div><label>Colour</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'color',EL_VALUE)}>${FRIT_COLORS.map(x=>salesOption(x,x,f.color,true)).join('')}</select></div><div><label>Pattern</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'pattern',EL_VALUE)}>${FRIT_PATTERNS.map(x=>salesOption(x,x,f.pattern,true)).join('')}</select></div><div><label>Dot diameter, mm</label><input value="${esc(f.dotMm)}" ${onAct('change',salesLamFritDotChange,index,String(side),EL)}></div><div><label>Margin measured from</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'marginFrom',EL_VALUE)}>${FRIT_MARGIN_CORNERS.map(x=>salesOption(x,x,f.marginFrom,true)).join('')}</select></div><div><label>Margin — width</label><input value="${esc(salesMarginFrom16(f.marginW16))}" placeholder="1" ${onAct('change',salesLamFritMarginChange,index,String(side),'marginW16',EL)}></div><div><label>Margin — height</label><input value="${esc(salesMarginFrom16(f.marginH16))}" placeholder="1" ${onAct('change',salesLamFritMarginChange,index,String(side),'marginH16',EL)}></div><div><label>Production marking</label><input value="${esc(f.marking)}" ${onAct('input',salesPaneSetLamFritText,index,String(side),'marking',EL_VALUE)}></div></div>`;
+ return `<div class="mu-subgrid mu-lam-frit-grid"><div><label>Frit Position</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'position',EL_VALUE)}>${[['outside','#'+outsideSurface+' · Outside film (default)'],['in_film','Into film']].map(x=>salesOption(x[0],x[1],f.position,true)).join('')}</select></div><div><label>Frit Product</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'productId',EL_VALUE)}>${salesSimpleOptions('fritProduct',f.productId)}</select></div><div><label>Colour</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'color',EL_VALUE)}>${salesFritColorOptions(f.productId,f.color)}</select></div><div><label>Pattern</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'pattern',EL_VALUE)}>${FRIT_PATTERNS.map(x=>salesOption(x,x,f.pattern,true)).join('')}</select></div><div><label>Dot diameter, mm</label><input value="${esc(f.dotMm)}" ${onAct('change',salesLamFritDotChange,index,String(side),EL)}></div><div><label>Margin measured from</label><select ${onAct('change',salesPaneSetLamFrit,index,String(side),'marginFrom',EL_VALUE)}>${FRIT_MARGIN_CORNERS.map(x=>salesOption(x,x,f.marginFrom,true)).join('')}</select></div><div><label>Margin — width</label><input value="${esc(salesMarginFrom16(f.marginW16))}" placeholder="1" ${onAct('change',salesLamFritMarginChange,index,String(side),'marginW16',EL)}></div><div><label>Margin — height</label><input value="${esc(salesMarginFrom16(f.marginH16))}" placeholder="1" ${onAct('change',salesLamFritMarginChange,index,String(side),'marginH16',EL)}></div><div><label>Production marking</label><input value="${esc(f.marking)}" ${onAct('input',salesPaneSetLamFritText,index,String(side),'marking',EL_VALUE)}></div></div>`;
 }
 function salesInterlayerFamilyOptions(current){
  return INTERLAYER_FAMILIES.map(f=>salesOption(f.id,f.label,current,true)).join('');
@@ -42114,9 +42217,10 @@ function finBalancesDoc(list,selection){
      текст — многоточие, полный — подсказкой при наведении.
    - Конец перетаскивания — отпускание где угодно (захват указателя);
      Escape — отмена. Ширина не трогает заказ, ввод и выделение строк.
-   - Адаптер с fill (список Sales, владелец 2.11.2026): таблица всегда на
-     ширинах, короткие колонки стоят на своих, остаток берёт колонка fill.
-     Её ширина не запоминается, пока её не потянули руками.
+   - Адаптер с fill (списки, владелец 2.11.2026): таблица всегда на ширинах и
+     на всё окно. С 12.12.2026 остаток делит не одна колонка fill, а заголовки
+     и ячейки, что режутся «…», потом текстовые колонки по долям (cwSpread).
+     Ширины, которые не тянули руками, не запоминаются.
    ===================================================================== */
 
 /* CW_MAX — защита от мусора в настройках; «резина» на широком экране бывает шире 1200 px (08.11.2026). */
@@ -42141,6 +42245,8 @@ function cwFixed(id){return Object.keys(cwWidths(id)).length>0;}
 function cwSum(a,keys,w){return a.lead.reduce((s,x)=>s+x,0)+keys.reduce((s,k)=>s+(w[k]||a.def(k)),0)+a.trail;}
 function cwColgroupFor(id,keys,w){
  const a=CW_TABLES[id];if(!a||(!a.fill&&!Object.keys(w).length))return '';
+ /* Типы колонок — на время отрисовки (у списка свой scope): их читает cwSpread. */
+ if(a.type)a.types=Object.fromEntries(keys.map(k=>[k,a.type(k)]));
  const free=!!a.fill&&keys.includes(a.fill)&&!w[a.fill];
  return `<colgroup>${a.lead.map(x=>`<col style="width:${x}px">`).join('')}${keys.map(k=>`<col data-cw-col="${k}"${free&&k===a.fill?'':` style="width:${w[k]||a.def(k)}px"`}>`).join('')}<col${free?` style="width:${a.trail}px"`:''}></colgroup>`;
 }
@@ -42152,6 +42258,64 @@ function cwTableAttrs(id,keys){
 function cwTableClass(id){return CW_TABLES[id]&&(cwFixed(id)||CW_TABLES[id].fill)?' cw-fixed':'';}
 function cwColgroup(id,keys){return cwColgroupFor(id,keys,cwWidths(id));}
 function cwGrip(){return '<span class="cw-grip" data-cw-grip aria-hidden="true"></span>';}
+/* Колонки по месту (владелец 12.12.2026, вариант Б). Таблица уже окна — лишнее
+   место отдаётся по порядку: заголовку колонки, пока он режется «…»; ячейкам,
+   которые режутся (до CW_GROW_MAX — длиннее остаётся «…» и подсказка); остаток —
+   текстовым колонкам (text, list) по долям их ширин. Числа и даты остаются
+   по своему размеру. Раньше весь остаток брала одна колонка fill: Customer
+   в Optimize 654 px под имя в 150 px. Потянутые руками колонки держат свою
+   ширину (правило Excel, 08.11.2026); все потянуты — место остаётся справа.
+   Только адаптеры с fill (списки); тип колонки — adapter.type(k) на время
+   отрисовки, без него число — колонка с классом n. */
+const CW_GROW_MAX=360;
+function cwLabelNeed(th){
+ /* Сколько не хватает заголовку: текст режется «…» — ширина колонки плюс срезанное. */
+ const l=th&&th.querySelector('[data-cw-label]');if(!l||l.scrollWidth<=l.clientWidth+1)return 0;
+ return Math.ceil(th.getBoundingClientRect().width+l.scrollWidth-l.clientWidth)+2;
+}
+/* Длина содержимого ячейки по строкам текста: блок (div) на всю ширину ячейки
+   не в счёт, поле ввода — до 140 px (у него ширина — сколько дадут). */
+function cwTextWidth(td){
+ const lines={},add=(top,w)=>{if(w>0){const k=Math.round(top);lines[k]=(lines[k]||0)+w;}},g=document.createRange(),walk=document.createTreeWalker(td,NodeFilter.SHOW_TEXT);let n;
+ while((n=walk.nextNode())){if(!n.nodeValue.trim())continue;g.selectNodeContents(n);const r=g.getBoundingClientRect();add(r.top,r.width);}
+ td.querySelectorAll('input:not([type=hidden]),select,svg,img').forEach(e=>{const r=e.getBoundingClientRect();add(r.top,e.matches('input,select')?Math.min(r.width,140):r.width);});
+ return Object.values(lines).reduce((m,x)=>Math.max(m,x),0);
+}
+function cwSpread(table,a,box){
+ if(!a.fill)return;
+ const saved=cwWidths(table.dataset.cwTable),head=table.tHead&&table.tHead.rows[table.tHead.rows.length-1];if(!head)return;
+ const rows=[...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);
+ let fixed=a.lead.reduce((s,x)=>s+x,0)+a.trail;const cols=[];
+ /* Колонка — по ключу заголовка (data-cw-key), ячейка — по месту заголовка в строке:
+    у таблиц без кнопок справа последней <col> заголовка нет. */
+ [...head.cells].forEach((th,i)=>{const k=th.dataset.cwKey,c=k&&table.querySelector(':scope>colgroup>col[data-cw-col="'+k+'"]');if(!c)return;
+  if(saved[k]){fixed+=saved[k];return;}
+  const w=parseFloat(c.style.width)||a.def(k);let cut=0;
+  rows.forEach(r=>{const td=r.cells[i];if(td.scrollWidth>td.clientWidth+1)cut=Math.max(cut,td.scrollWidth+2);});
+  const type=(a.types||{})[k]||(th.classList.contains('n')?'number':'text');
+  /* Колонка из одних галочек (Active) не растёт: галочка в 800 px — пустота. */
+  const tick=rows.length&&rows.every(r=>!!r.cells[i].querySelector('input[type=checkbox],input[type=radio]')&&!r.cells[i].textContent.trim());
+  /* Длина самого текста колонки (Range не режется overflow) — доля в остатке и предел роста. */
+  let text=0;rows.forEach(r=>{text=Math.max(text,cwTextWidth(r.cells[i]));});
+  cols.push({c,w,head:Math.max(0,cwLabelNeed(th)-w),cut:Math.min(cut,CW_GROW_MAX),text:Math.max(40,Math.ceil(text)+24),grow:(type==='text'||type==='list')&&!tick});});
+ let spare=box.clientWidth-fixed-cols.reduce((s,x)=>s+x.w,0);if(!cols.length||spare<=0)return;
+ const give=need=>{const tot=cols.reduce((s,x)=>s+need(x),0);if(tot<=0||spare<=0)return;const f=Math.min(1,spare/tot);cols.forEach(x=>{const d=Math.floor(need(x)*f);x.w+=d;spare-=d;});};
+ /* Колонка «резины» (fill) мерилась широкой — у неё «режется» не видно: ей — по тексту. */
+ give(x=>x.head);give(x=>Math.max(0,Math.min(CW_GROW_MAX,Math.max(x.cut,x.text))-x.w));
+ /* Текстовые — по долям своего текста, но не шире чем в 2,5 раза его (Part в 1046 px
+    под «Spacer» — владелец 12.12.2026, №3); что осталось — всем колонкам по долям. */
+ const share=(list,weight,cap)=>{let left=spare;list=list.slice();
+  while(left>0&&list.length){const tot=list.reduce((s,x)=>s+weight(x),0),lim=[];let used=0;
+   list.forEach(x=>{const d=Math.min(Math.floor(left*weight(x)/tot),cap?Math.max(0,cap(x)-x.w):Infinity);x.w+=d;used+=d;if(cap&&x.w>=cap(x))lim.push(x);});
+   left-=used;if(!lim.length||!used){break;}list=list.filter(x=>!lim.includes(x));}
+  spare=left;};
+ share(cols.filter(x=>x.grow),x=>x.text,x=>Math.max(x.text*2.5,x.text+120));
+ if(spare>0)share(cols,x=>x.w);
+ if(spare>0&&cols.length){cols[cols.length-1].w+=spare;spare=0;}
+ cols.forEach(x=>{x.c.style.width=Math.round(x.w)+'px';});
+ const all=table.querySelectorAll(':scope>colgroup>col'),last=all[all.length-1];if(last&&!last.dataset.cwCol&&!spare)last.style.width=a.trail+'px';
+ table.style.width='max(100%,'+Math.round(box.clientWidth-spare)+'px)';
+}
 /* Таблица шире своего окна (Data: каталог стекла, станции, спейсеры;
    владелец 27.11.2026: «таблица ездит») — колонки, которые руками не
    тянули, ужимаются поровну от лишнего, но не уже своего заголовка; длинный
@@ -42161,9 +42325,13 @@ function cwGrip(){return '<span class="cw-grip" data-cw-grip aria-hidden="true">
    minW колонки slTable) — для ячеек, которые нельзя резать «…»: поле с
    пометкой, две строки размера станции (владелец 27.11.2026, Stations). */
 function cwFit(table){
- const id=table.dataset.cwTable,a=id&&CW_TABLES[id];if(!a||!a.fit)return;
+ const id=table.dataset.cwTable,a=id&&CW_TABLES[id];if(!a)return;
+ /* Место — ширина того, в чём таблица стоит (у очередей Optimization обёртка не
+    прокручивается: окно прокрутки — вся страница). */
+ if(table.parentElement)cwSpread(table,a,table.parentElement);if(!a.fit)return;
  let wrap=table.parentElement;while(wrap&&wrap!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(wrap).overflowX))wrap=wrap.parentElement;
- if(!wrap||wrap===document.body)return;const over=table.offsetWidth-wrap.clientWidth;if(over<=1)return;
+ if(!wrap||wrap===document.body)return;
+ const over=table.offsetWidth-wrap.clientWidth;if(over<=1)return;
  const saved=cwWidths(id),cols=[...table.querySelectorAll('colgroup>col[data-cw-col]')].filter(c=>!saved[c.dataset.cwCol]&&c.style.width);
  /* Ширина текста заголовка — по самому тексту (Range), а не по ячейке. */
  const min=c=>{const th=table.querySelector('thead th[data-cw-key="'+c.dataset.cwCol+'"]'),l=th&&th.querySelector('[data-cw-label]');let t=0;if(l){const r=document.createRange();r.selectNodeContents(l);t=r.getBoundingClientRect().width;}return Math.max(CW_MIN+20,Math.ceil(t)+44);};
@@ -46371,13 +46539,17 @@ function shapeMuntinEditor(){
   return `<div class='shape-subsection shape-accordion shape-muntin-editor${m?' on':''}'><div class='shape-muntin-heading'>${head}${toggle}</div>${m&&sMuntinOpen?`<div id='shapeMuntinBody' class='shape-accordion-body'>${body}</div>`:''}</div>`;
 }
 /* Деления и цена нужны и в шапке секции, и в самой строке — считаем один раз. */
+/* Цена раскладки на форме — по «Count by» работы Muntin и цене профиля (12.12.2026). */
 function shapeMuntinPriceText(m){
   var sections=(m.verticalBars+1)*(m.horizontalBars+1);
-  var rate=typeof salesMuntinCatalogRate==='function'?salesMuntinCatalogRate():null;
+  var by=typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
+  var qty=typeof salesMuntinQtyOf==='function'?salesMuntinQtyOf(Object.assign({enabled:true},m),sDraft,by):sections;
+  var rate=null;
+  if(typeof salesMuntinCatalogRate==='function'){rate=salesMuntinCatalogRate();var bar=typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;if(bar&&bar.salePrice!=null)rate=bar.salePrice;salesRateFrom=null;}
   var cur=(typeof soDraft!=='undefined'&&soDraft&&soDraft.currency)||'CAD';
   return {sections:sections,
-    price:rate==null?'—':(sections*rate).toFixed(2)+' '+cur,
-    hint:rate==null?'':sections+' × '+Number(rate).toFixed(2)+' '+cur};
+    price:rate==null?'—':(qty*rate).toFixed(2)+' '+cur,
+    hint:rate==null?'':qty+(by==='length'?' ft':'')+' × '+Number(rate).toFixed(2)+' '+cur};
 }
 var sMuntinOpen=false;
 function toggleShapeMuntinSection(){if(!shapeMuntinDef())return;sMuntinOpen=!sMuntinOpen;render();}
@@ -49707,8 +49879,13 @@ function shippingTopHTML(lookupField){
 }
 function shippingListFooter(rows,cols){
  const n={};rows.forEach(r=>{n[r.memo.status]=(n[r.memo.status]||0)+1;});
- const detail=SHIPPING_LIST_STATUSES.filter(k=>n[k]).map(k=>k+' '+n[k]).join(' · '),first=cols.findIndex(c=>salesListCalc(c)!=='none'),lead=first<0?cols.length:first;
- return `<tfoot><tr class="sl-foot"><td colspan="${lead+1}" class="sl-foot-head" data-foot-count><b>${rows.length.toLocaleString('en-US')} packing slip${rows.length===1?'':'s'}</b>${detail?`<small>${esc(detail)}</small>`:''}</td>${cols.slice(lead).map(c=>salesListCalcCell(c,rows)).join('')}<td></td></tr></tfoot>`;
+ const detail=SHIPPING_LIST_STATUSES.filter(k=>n[k]).map(k=>k+' '+n[k]).join(' · ');
+ /* Как Sales (владелец 12.12.2026): счёт — у колонки Packing slip (Count по умолчанию,
+    None — пусто), разбивка по статусам — подсказкой; каждой колонке своя клетка. */
+ const tip=rows.length+' packing slip'+(rows.length===1?'':'s')+(detail?' · '+detail:'');
+ const cells=cols.map(c=>c.k==='number'&&salesListCalc(c)==='count'?`<td class="sl-calc" data-foot-count title="${esc(tip)}"><small>Count</small><b>${rows.length.toLocaleString('en-US')}</b></td>`:salesListCalcCell(c,rows));
+ if(cells.every(x=>x==='<td></td>'))return '';
+ return `<tfoot><tr class="sl-foot"><td class="sl-check"></td>${cells.join('')}<td></td></tr></tfoot>`;
 }
 function shippingListHTML(lookupField){
  const infos=shippingListInfos(),p=salesListLoadPrefs();
@@ -49942,10 +50119,10 @@ function sfStationForm(){
  const r = stEdit==='new' ? {seq:last+1,code:'',name:'',nameEn:'',always:false,maxW:null,maxL:null,sizeMeasured:false,note:''} : stSeen&&stSeen.i===stEdit ? JSON.parse(stSeen.json) : (DB.station[stEdit]||{});
  return `<div class="form"><h3>${stEdit==='new'?'New station':'Edit'}</h3>
   <div class="grid">
-   <div><label>Step *</label><input id="sf_seq" type="number" min="1" step="1" value="${r.seq}"><div class="hint">Same number as another station — parallel.</div></div>
+   <div><label>Step *</label><input placeholder="Same number as another station — parallel" id="sf_seq" type="number" min="1" step="1" value="${r.seq}"></div>
    <div><label>Code *</label><input id="sf_code" value="${esc(r.code)}" placeholder="POLISH"></div>
    <div><label>Name *</label><input id="sf_nameEn" value="${esc(sfName(r))}" placeholder="Polishing"></div>
-   <div><label>Machines</label><input id="sf_machines" value="${esc((r.machines||[]).join(', '))}" placeholder="P1, P2, P3"><div class="hint">One per scan screen. Empty — the whole station.</div></div>
+   <div><label>Machines</label><input id="sf_machines" value="${esc((r.machines||[]).join(', '))}" placeholder="P1, P2, P3 · One per scan screen. Empty — the whole station"></div>
    <div><label>Working, min</label><input id="sf_working" type="number" min="1" max="600" step="1" value="${r.workingMin||''}" placeholder="15"><div class="hint">${(()=>{const g=stEdit!=='new'&&r.code&&typeof floorUsualGap==='function'?floorUsualGap(r.code):null;return g?'Usual gap: '+(g>=60?Math.floor(g/60)+' h '+(g%60)+' min':g+' min'):'Floor: no scan for longer — not working.';})()}</div></div>
    <div><label>Size W, inches</label><input id="sf_maxW" type="number" step="0.1" min="0" value="${r.maxW==null?'':r.maxW}"></div>
    <div><label>Size L, inches</label><input id="sf_maxL" type="number" step="0.1" min="0" value="${r.maxL==null?'':r.maxL}"></div>
@@ -50138,9 +50315,19 @@ function mdCardTab(btn){
  const k=btn.getAttribute('data-md-tab');mdCardOpen[card.getAttribute('data-md-card')]=k;
  card.querySelectorAll('[data-md-tab]').forEach(b=>b.classList.toggle('on',b===btn));
  card.querySelectorAll('[data-md-pane]').forEach(p=>p.classList.toggle('on',p.getAttribute('data-md-pane')===k));
+ /* Скрытая вкладка мерить ширины не могла: таблица вкладки встаёт по месту, когда её показали. */
+ if(typeof salesListTableFit==='function')card.querySelectorAll('[data-md-pane].on table.sl-table').forEach(salesListTableFit);
 }
 /* Поле карточки: подпись, ввод, короткая подсказка. */
-function mdField(label,input,hint){return `<div><label>${label}</label>${input}${hint?`<div class="hint">${hint}</div>`:''}</div>`;}
+/* Подсказка поля ввода — серым внутри поля, не строкой под ним (владелец 12–13.12.2026: «подсказку оставил под
+   ячейкой, а не внутри»); был свой пример — через «·». Под полем остаются подсказки выпадающих списков (у них
+   серого текста внутри нет) и строки, которые сами — сведения (Nominal: 4.4 mm). */
+function mdHintIn(input,hint){
+ if(!hint||!/^\s*<input\b/.test(input)||/type="(checkbox|radio|color|date|hidden)"/.test(input)||/^Nominal:/.test(hint))return null;
+ const text=String(hint).replace(/\.$/,''),cur=(input.match(/placeholder="([^"]*)"/)||[])[1];
+ return cur!=null?input.replace(/placeholder="[^"]*"/,`placeholder="${cur&&cur!=='—'?cur+' · '+text:text}"`):input.replace(/<input\b/,`<input placeholder="${text}"`);
+}
+function mdField(label,input,hint){const inside=mdHintIn(input,hint);return `<div><label>${label}</label>${inside||input}${hint&&!inside?`<div class="hint">${hint}</div>`:''}</div>`;}
 /* Где айтем есть в прайсах клиентов: своя строка или строка его группы. */
 function mdPriceListsHTML(target){
  const groups=(DB.itemGroup||[]).filter(g=>g.members.includes(target)),gIds=new Set(groups.map(g=>'group:'+g.id));
@@ -50169,7 +50356,7 @@ function mdPriceListsHTML(target){
    ===================================================================== */
 const MD_CATALOG_TREE=[
  ['Items',[['glassProduct','Glass','materials','glass'],['glassSheet','Supply points','materials','glass']]],
- ['IGU parts',[['spacerVariant','Spacers','materials','igu'],['gasProduct','Gas','materials','igu'],['sealantProduct','Sealants','materials','igu'],['iguPart','IGU parts','materials','igu']]],
+ ['IGU parts',[['spacerVariant','Spacers','materials','igu'],['gasProduct','Gas','materials','igu'],['sealantProduct','Sealants','materials','igu'],['iguPart','IGU parts','materials','igu'],['muntinBar','Muntin bars','materials','igu']]],
  ['Lamination',[['interlayerProduct','Interlayers','materials','lamination']]],
  ['Surface',[['fritProduct','Frit','works'],['spandrelProduct','Spandrel','works'],['spandrelColour','Spandrel colours','works']]],
  ['Hardware',[['hardwareModel','Hinges, clamps, patches','hardware']]],
@@ -50482,7 +50669,8 @@ const MD_MATERIAL_VIEWS={
              {k:'surroundRecipe',   label:'Surround recipes', view:'recipe'},
              {k:'gasProduct',       label:'Gas'},
              {k:'sealantProduct',   label:'Sealants'},
-             {k:'iguPart',          label:'IGU parts'}],
+             {k:'iguPart',          label:'IGU parts'},
+             {k:'muntinBar',        label:'Muntin bars'}],
  lamination:[{k:'interlayerProduct',label:'Interlayers'}],
  stock:     [{k:'stockItem',        label:'Stock items'}]
 };
@@ -50591,7 +50779,7 @@ function viewMdSetup(){
    .concat(pct.map(k=>({k:'on_'+k.replace(/[^A-Za-z0-9_]/g,'_'),label:lbl(k),type:'list',w:k==='card'?105:90,v:c=>c.on.includes(k)?'Yes':'No',cell:(c,v,i)=>`<input type="checkbox" data-setup-code-on="${esc(c.id)}:${esc(k)}" ${c.on.includes(k)?'checked':''} ${onAct('change',orderSetupCodeToggle,i.i,String(k),EL_CHECKED)}>`})),
     [{k:'used',label:'What it means',type:'text',v:(c,i)=>'',cell:(c,v,i)=>`<span class="mut">${esc(usedBy(c,i.i))}</span>`}]),
   row:i=>({attrs:` data-setup-code-row="${esc(i.x.id)}"`,last:codes.length>1?`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupCodeRemove,i.i)}>×</button>`:''})});
- const cardTable=slTable('mdSetupCards',{list:s.cardNetworks,id:n=>n.id,cls:'ncr-table',fill:'rate',acts:50,empty:'No cards',noun:l=>l.length+' card'+(l.length===1?'':'s'),
+ const cardTable=slTable('mdSetupCards',{list:s.cardNetworks,id:n=>n.id,cls:'ncr-table',fill:'name',acts:50,empty:'No cards',noun:l=>l.length+' card'+(l.length===1?'':'s'),
   columns:()=>[{k:'name',label:'Name on order',type:'text',w:260,v:n=>n.name,cell:(n,v,i)=>`<input type="text" maxlength="60" value="${esc(n.name)}" ${onAct('change',orderSetupCardSet,i.i,'name',EL_VALUE)}>`},{k:'rate',label:'Rate',type:'number',w:170,v:n=>n.rate,cell:(n,v,i)=>`<span class="md-num"><input type="number" min="0" step="0.01" value="${n.rate}" ${onAct('change',orderSetupCardSet,i.i,'rate',EL_VALUE)}><span class="mut">%</span></span>`}],
   row:i=>({attrs:` data-setup-card="${esc(i.x.id)}"`,last:`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupCardRemove,i.i)}>×</button>`})});
  return `<div class="md-setup" data-md-setup>
@@ -50886,7 +51074,7 @@ const MD_SALE_RULES=[['md_minArea','minAreaFt2','Min area, ft²','Bills at least
 /* keys — только эти правила: карточка с вкладками раскладывает их по своим
    вкладкам (минимум суммы — в Prices, размеры — в Measurements). */
 function mdSaleRulesFields(r,keys){
- return MD_SALE_RULES.filter(x=>!keys||keys.includes(x[1])).map(([id,k,label,hint])=>`<div><label>${label}</label><input id="${id}" type="number" min="0" step="0.01" value="${r[k]==null?'':esc(r[k])}" placeholder="—">${hint?`<div class="hint">${hint}</div>`:''}</div>`).join('');
+ return MD_SALE_RULES.filter(x=>!keys||keys.includes(x[1])).map(([id,k,label,hint])=>`<div><label>${label}</label><input id="${id}" type="number" min="0" step="0.01" value="${r[k]==null?'':esc(r[k])}" placeholder="${hint?esc(hint.replace(/\.$/,'')):'—'}"></div>`).join('');
 }
 function mdSaleRulesRead(){
  const v=id=>{const el=document.getElementById(id);return el?el.value:'';};
@@ -51198,6 +51386,11 @@ function mdSpacerEditRow(id){
  const sp=(DB.spacerVariant||[]).find(x=>x.id===id);if(!sp)return;
  mdSpacerEdit=id;mdSpacerDraft=JSON.parse(JSON.stringify(sp));mdSeen.spacer=JSON.stringify(sp);render();
 }
+/* Сколько единиц склада в единице закупки — серым в поле: «ft per box» по
+   выбранным единицам (владелец 12.12.2026: пример «1 box = 1880 ft» под полем
+   был ни к чему — у другой рамки длина другая). */
+function mdSpacerPackText(stock,buy){const a=mdUnitName(stock),b=mdUnitName(buy);return a&&b?a+' per '+b:'—';}
+function mdSpacerPackHint(){const i=document.getElementById('md_spPack');if(i)i.placeholder=mdSpacerPackText(mdVal('md_spStockUnit'),mdVal('md_spBuyUnit'));}
 /* Карточка рамки в виде плана (md-card): вкладки как в Spiel плюс
    расход по рецепту обвязки и склад расходников. */
 function mdSpacerForm(){
@@ -51205,7 +51398,7 @@ function mdSpacerForm(){
  const nominal=spacerNominalMm(r.size),systems=DB.spacerSystem||[],sys=spacerSystemByName(r.system),rec=surroundRecipeById(r.recipeId);
  const sysOpts=systems.map(x=>`<option data-raw value="${esc(x.name)}" ${x.name===r.system?'selected':''}>${esc(x.name)}${x.family?' · '+esc(x.family):''}</option>`).join('')+(r.system&&!sys?`<option data-raw value="${esc(r.system)}" selected>${esc(r.system)} · not in the list</option>`:'');
  const num=(id,v,attrs)=>`<input id="${id}" type="number" ${attrs||'step="any" min="0"'} value="${v==null?'':esc(v)}" placeholder="—">`;
- const unit=(id,v)=>`<select id="${id}"><option value="">—</option>${mdUnitOptions(v)}</select>`;
+ const unit=(id,v)=>`<select id="${id}" ${onAct('change',mdSpacerPackHint)}><option value="">—</option>${mdUnitOptions(v)}</select>`;
  const cost=r.purchasePrice!=null&&r.packQty?r.purchasePrice/r.packQty:null;
  const general=`<div class="grid">
    ${mdField('System *',`<select id="md_spSystem">${sysOpts}</select>`,'Systems: below the list.')}
@@ -51216,7 +51409,7 @@ function mdSpacerForm(){
  const units=`<div class="grid">
    ${mdField('Stocking unit',unit('md_spStockUnit',r.stockingUnit))}
    ${mdField('Purchase unit',unit('md_spBuyUnit',r.purchaseUnit))}
-   ${mdField('Per purchase unit',num('md_spPack',r.packQty),'1 box = 1880 ft')}
+   ${mdField('Per purchase unit',num('md_spPack',r.packQty).replace('placeholder="—"',`placeholder="${esc(mdSpacerPackText(r.stockingUnit,r.purchaseUnit))}"`))}
    ${mdField('Sales unit',`<select id="md_salesunit"><option value="">sq ft</option>${mdUnitOptions(r.salesUnit)}</select>`)}
   </div>`;
  const measure=`<div class="grid">
@@ -51316,16 +51509,10 @@ function mdHwKindUsage(code){
 function mdHwModelUsage(id){
  return (DB.shapeDef||[]).reduce((n,s)=>n+((s.manufacturingItems||[]).filter(i=>i.modelId===id).length),0);
 }
-/* Hardware деревом (этап 5 плана Master Data): вид → серия → модели;
-   модель открывается по клику. Только вид: правят в карточках ниже. */
-function mdHwTreeHTML(){
- const kinds=DB.hardwareKind||[],models=DB.hardwareModel||[];
- const node=k=>{const list=models.filter(m=>m.kind===k.code),series=[...new Set(list.map(m=>m.series||''))].sort();
-  return `<li class="md-st-node" data-md-hw-kind="${esc(k.code)}"><div><b data-raw>${esc(hardwareKindName(k.code))}</b> <span class="mono" data-raw>${esc(k.code)}</span> <span class="mut">${list.length} models</span>${k.active===false?' <span class="pill warn">inactive</span>':''}</div>
-   ${series.map(sr=>`<div class="md-st-kids"><span class="mut">${sr?esc(sr):'No series'} ·</span> ${list.filter(m=>(m.series||'')===sr).sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(m=>`<button type="button" class="pill${m.active===false?' warn':''}" data-raw ${onAct('click',mdHwModelEditRow,String(m.id??''))}>${esc(m.name)}</button>`).join(' ')}</div>`).join('')}</li>`;};
- return `<div class="md-st-tree" data-md-hw-tree><ol><li class="md-st-step"><ul>${kinds.map(node).join('')||'<li class="mut">No kinds</li>'}</ul></li></ol></div>`;
-}
-/* Дерево, потом модели — их правят чаще; виды ниже (аудит D-4). */
+/* Модели, потом виды (аудит D-4). Дерева «вид → серия → модели» над таблицей
+   нет (владелец 12.12.2026): всё то же есть в таблице — Kind, Series, фильтр
+   видов, Models в Kinds. Заголовок, фильтр и + New — одной строкой; картинка
+   выреза — только в карточке модели, в таблице — название выреза. */
 function viewMdHardware(){
  if(mdHwKindEdit!==null)return mdHwKindForm();
  if(mdHwModelEdit!==null)return mdHwModelForm();
@@ -51333,15 +51520,12 @@ function viewMdHardware(){
  const shown=mdHwFilter?models.filter(m=>m.kind===mdHwFilter):models;
  const sorted=shown.slice().sort((a,b)=>String(a.kind).localeCompare(String(b.kind))||String(a.series||'').localeCompare(String(b.series||''))||String(a.name).localeCompare(String(b.name)));
  const orphans=models.filter(m=>!hardwareKindRow(m.kind)).length;
- return `<div class="sub">Kind → series → models.</div>
-  ${mdHwTreeHTML()}
-  ${orphans?`<div class="note">Models without a kind: <b>${orphans}</b>. Give them a kind.</div>`:''}
-  <div class="section-title"><h3>Models</h3><span class="pill info">as on the shop template</span></div>
-  <div class="md-toolbar" data-md-hw-models><select aria-label="Kind" ${onAct('change',mdHwFilterSet,EL_VALUE)}><option value="">All kinds</option>${kinds.map(k=>`<option value="${esc(k.code)}" ${mdHwFilter===k.code?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select><span class="sp"></span><button class="pri" ${onAct('click',mdHwModelNew)}>+ New model</button></div>
+ return `${orphans?`<div class="note">Models without a kind: <b>${orphans}</b>. Give them a kind.</div>`:''}
+  <div class="md-hw-head" data-md-hw-models><h3>Models</h3><select aria-label="Kind" ${onAct('change',mdHwFilterSet,EL_VALUE)}><option value="">All kinds</option>${kinds.map(k=>`<option value="${esc(k.code)}" ${mdHwFilter===k.code?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select><span class="sp"></span><button class="pri" ${onAct('click',mdHwModelNew)}>+ New model</button></div>
 ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
    const used=mdHwModelUsage(m.id),kind=hardwareKindRow(m.kind);
    return `<tr data-md-row="hardwareModel:${esc(m.id)}"><td><b>${raw(m.name)}</b>${m.note?`<div class="mut">${raw(m.note)}</div>`:''}</td>
-    <td class="md-hw-cut">${m.cutout?`<span class="md-hw-pic">${shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true})}</span><span class="mut">${esc(SHAPE_HW_CUT_NAMES[m.cutout.type])}</span>`:'<span class="mut">name only</span>'}</td>
+    <td data-md-hw-cut>${m.cutout?esc(SHAPE_HW_CUT_NAMES[m.cutout.type]):'<span class="mut">name only</span>'}</td>
     <td>${m.maker?raw(m.maker):'<span class="mut">—</span>'}${m.link?` · <a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer">link</a>`:''}</td>
     <td>${kind?raw(hardwareKindName(m.kind)):'<span class="pill warn">no kind</span>'}</td>
     <td>${m.series?raw(m.series):'<span class="mut">—</span>'}</td>
@@ -51353,7 +51537,7 @@ ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwModelEditRow,String(m.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwModelDelete,String(m.id??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no models',noun:l=>l.length+' models',fill:'name',
    columns:()=>[{k:'name',label:'Model',type:'text',td:0,v:m=>m.name},{k:'cutout',label:'Cutout',type:'list',td:1,v:m=>m.cutout?SHAPE_HW_CUT_NAMES[m.cutout.type]:'name only'},{k:'maker',label:'Maker · Link',type:'list',td:2,v:m=>m.maker||''},{k:'kind',label:'Kind',type:'list',td:3,v:m=>hardwareKindRow(m.kind)?hardwareKindName(m.kind):'no kind'},{k:'series',label:'Series',type:'list',td:4,v:m=>m.series||''},{k:'short',label:'On the drawing',type:'text',td:5,v:m=>hardwareModelShort(m)},{k:'mm',label:'Glass thickness',type:'text',td:6,v:m=>m.thickness||''},{k:'supplierCode',label:'Supplier code',type:'text',td:7,v:m=>m.supplierCode||''},{k:'used',label:'On drawings',type:'number',td:8,v:m=>mdHwModelUsage(m.id)},{k:'status',label:'Status',type:'list',td:9,v:m=>m.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:m=>m.note||''}]})}
-  <div class="section-title"><h3>Kinds</h3><span class="pill info">code goes on the drawing</span></div>
+  <div class="md-hw-head"><h3>Kinds</h3><span class="sp"></span><button ${onAct('click',mdHwKindNew)}>+ New kind</button></div>
 ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
    const used=mdHwKindUsage(k.code);
    return `<tr><td><b>${raw(hardwareKindName(k.code))}</b><div class="mut"><span data-raw>${esc(k.name)} · ${esc(k.nameEn)}</span></div></td>
@@ -51365,7 +51549,7 @@ ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwKindEditRow,String(k.code??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwKindDelete,String(k.code??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no kinds',noun:l=>l.length+' kinds',fill:'name',
    columns:()=>[{k:'name',label:'Kind',type:'text',td:0,v:k=>hardwareKindName(k.code)},{k:'code',label:'Code',type:'text',td:1,v:k=>k.code},{k:'short',label:'On the drawing',type:'text',td:2,v:k=>k.short},{k:'models',label:'Models',type:'number',sum:true,td:3,v:k=>hardwareModelsFor(k.code,true).length},{k:'used',label:'On drawings',type:'number',td:4,v:k=>mdHwKindUsage(k.code)},{k:'status',label:'Status',type:'list',td:5,v:k=>k.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:k=>k.note||''}]})}
-  <div class="row"><button ${onAct('click',mdHwKindNew)}>+ New kind</button></div>`;
+`;
 }
 function mdHwKindNew(){mdHwKindEdit='new';mdHwKindDraft={code:'',name:'',nameEn:'',short:'',active:true,note:''};render();}
 function mdHwKindEditRow(code){const k=hardwareKindRow(code);if(!k)return;mdHwKindEdit=code;mdHwKindDraft=JSON.parse(JSON.stringify(k));mdSeen.hwKind=JSON.stringify(k);render();}
@@ -51373,10 +51557,10 @@ function mdHwKindForm(){
  const r=mdHwKindDraft,isNew=mdHwKindEdit==='new';
  return `<div class="form"><h3>${isNew?'New hardware kind':'Edit kind'}</h3>
   <div class="grid">
-   <div><label>Code *</label><input id="md_hwKindCode" value="${esc(r.code)}" placeholder="pivot" ${isNew?'':'readonly class="ro"'}><div class="hint">Latin, no spaces; fixed once set.</div></div>
+   <div><label>Code *</label><input id="md_hwKindCode" value="${esc(r.code)}" placeholder="pivot · Latin, no spaces; fixed once set" ${isNew?'':'readonly class="ro"'}></div>
    <div><label>Name *</label><input id="md_hwKindName" value="${esc(r.name)}" placeholder="Pivot"></div>
-   <div><label>Name (EN) *</label><input id="md_hwKindNameEn" value="${esc(r.nameEn)}" placeholder="Pivot"><div class="hint">Name in each language.</div></div>
-   <div><label>Drawing code</label><input id="md_hwKindShort" value="${esc(r.short)}" placeholder="PVT" maxlength="6"><div class="hint">Empty — from the code.</div></div>
+   <div><label>Name (EN) *</label><input id="md_hwKindNameEn" value="${esc(r.nameEn)}" placeholder="Pivot · Name in each language"></div>
+   <div><label>Drawing code</label><input id="md_hwKindShort" value="${esc(r.short)}" placeholder="PVT · Empty — from the code" maxlength="6"></div>
    <div><label>Status</label><select id="md_hwKindActive"><option value="1" ${r.active===false?'':'selected'}>active</option><option value="0" ${r.active===false?'selected':''}>inactive</option></select><div class="hint">Inactive — hidden in new drawings.</div></div>
   </div>
   <div style="margin-top:12px"><label>Note</label><input id="md_hwKindNote" value="${esc(r.note||'')}"></div>
@@ -51413,10 +51597,10 @@ function mdHwModelForm(){
  const r=mdHwModelDraft,isNew=mdHwModelEdit==='new',kinds=DB.hardwareKind||[];
  const fields=`<div class="grid">
    <div><label>Kind *</label><select id="md_hwModelKind">${kinds.map(k=>`<option value="${esc(k.code)}" ${k.code===r.kind?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select></div>
-   <div class="md-wide"><label>Name *</label><input id="md_hwModelName" value="${esc(r.name)}" placeholder="Vienna 180"><div class="hint">As on the shop template.</div></div>
-   <div><label>Series</label><input id="md_hwModelSeries" value="${esc(r.series||'')}" placeholder="Vienna"><div class="hint">List order only.</div></div>
-   <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')}" maxlength="10"><div class="hint">Empty — from the name.</div></div>
-   <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″"><div class="hint">Note, not calculated.</div></div>
+   <div class="md-wide"><label>Name *</label><input id="md_hwModelName" value="${esc(r.name)}" placeholder="Vienna 180 · As on the shop template"></div>
+   <div><label>Series</label><input id="md_hwModelSeries" value="${esc(r.series||'')}" placeholder="Vienna · List order only"></div>
+   <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')} · Empty — from the name" maxlength="10"></div>
+   <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″ · Note, not calculated"></div>
    <div><label>Supplier code</label><input id="md_hwModelCode" value="${esc(r.supplierCode||'')}"></div>
    <div><label>Maker</label><input id="md_hwModelMaker" list="mdHwMakers" value="${esc(r.maker||'')}"><datalist id="mdHwMakers">${hardwareMakers().map(k=>`<option value="${esc(k)}">`).join('')}</datalist></div>
    <div class="md-wide"><label>Link</label><input id="md_hwModelLink" value="${esc(r.link||'')}" placeholder="https://"></div>
@@ -51764,6 +51948,7 @@ const MD_CATALOGUES=[
  {k:'gasProduct',        label:'Gas',              prefix:'GAS',  what:'cavity fill'},
  {k:'sealantProduct',    label:'Sealants',         prefix:'SEAL', what:'primary and secondary seal'},
  {k:'iguPart',           label:'IGU parts',        prefix:'IGU',  what:'desiccant, connectors and other surround parts'},
+ {k:'muntinBar',         label:'Muntin bars',      prefix:'MB',   what:'grille bars between the glass'},
  {k:'interlayerProduct', label:'Interlayers',      prefix:'ILR',  what:'lamination films, price per ply'},
  {k:'fritProduct',       label:'Frit',             prefix:'FRIT', what:'silkscreen, surcharge per ft²'},
  {k:'spandrelProduct',   label:'Spandrel',         prefix:'SPAN', what:'opaque panels, surcharge per ft²'},
@@ -51783,6 +51968,11 @@ function mdPriceUnitSync(v){const el=document.querySelector('[data-md-price-unit
 function mdCatDef(){return MD_CATALOGUES.find(c=>c.k===mdCatKind)||MD_CATALOGUES[0];}
 function mdCatRows(){return Array.isArray(DB[mdCatKind])?DB[mdCatKind]:[];}
 function mdCatIsColour(){return mdCatKind==='spandrelColour';}
+function mdCatIsMuntin(){return mdCatKind==='muntinBar';}
+/* Профиль Muntin строкой: «5/8″ × 1/4″», «Black / White»; цена — своя или из Works. */
+function mdMuntinSizeText(b){return frac16(b.faceWidthIn)+'″ × '+frac16(b.depthIn)+'″';}
+function mdMuntinColourText(b){return b.exteriorColor===b.interiorColor?b.exteriorColor:b.exteriorColor+' / '+b.interiorColor;}
+function mdMuntinWorksPrice(){const w=(DB.serviceRate||[]).find(x=>x&&x.id==='muntinSection'),t=w&&w.tiers&&w.tiers[0];return t&&t.price!=null?+t.price:null;}
 /* Прайс — не свободный список. Каждая строка отвечает работе, которую система
    умеет посчитать: у неё есть база (штука, дюйм, площадь) и место в счёте.
    Строка, заведённая руками, ни в один счёт не попадёт — начислять её некому.
@@ -51831,6 +52021,8 @@ function viewMdCatalogues(){
    columns:()=>[{k:'name',label:'Name',type:'text',td:0,v:x=>x.name}].concat(rate?[
      {k:'station',label:'Station',type:'list',td:1,v:x=>x.station||''},{k:'unit',label:'Unit',type:'list',td:2,v:x=>x.unit},{k:'price',label:'Price by thickness, mm',type:'text',td:3,v:x=>mdWorkTiersText(x)},
      {k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'no rate':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id},{k:'note',label:'Note',type:'text',def:false,v:x=>x.note||''}]
+    :mdCatIsMuntin()?[{k:'size',label:'Size',type:'list',td:1,v:x=>mdMuntinSizeText(x)},{k:'colours',label:'Colours',type:'list',td:2,v:x=>mdMuntinColourText(x)},
+     {k:'salePrice',label:'Price, CAD',type:'number',td:3,v:x=>x.salePrice==null?'':Number(x.salePrice)},{k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'inactive':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id}]
     :[{k:'code',label:'Code',type:'text',td:1,v:x=>x.code||''}].concat(colour?[{k:'family',label:'Family',type:'list',td:2,v:x=>x.family||''},{k:'spandrel',label:'Spandrel',type:'list',td:3,v:x=>x.productId?((DB.spandrelProduct||[]).find(p=>p.id===x.productId)||{}).name||x.productId:'any'}]
      :[{k:'supplier',label:'Supplier',type:'list',td:2,v:x=>x.supplier||''},{k:'salePrice',label:'Price, CAD',type:'number',td:3,v:x=>x.salePrice==null?'':Number(x.salePrice)}],
      [{k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'inactive':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id},{k:'sub',label:'Subcategory',type:'list',def:false,v:x=>x.subcategory||''}]))})}
@@ -51845,6 +52037,13 @@ function mdCatRowHTML(x){
   <td class="mono">${esc(mdWorkTiersText(x))}${warn.length?` <span class="pill warn" title="${esc(warn.join('; '))}">${warn.length} warning${warn.length===1?'':'s'}</span>`:''}</td>
   <td><span class="pill ${x.active===false?'warn':'ok'}">${x.active===false?'no rate':'active'}</span></td>
   <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdCatEditRow,String(x.id??''))}>Edit</button></td></tr>`;}
+ if(mdCatIsMuntin()){const wp=mdMuntinWorksPrice(),sw=h=>`<i class="md-swatch" style="background:${esc(h)}"></i>`;return `<tr data-md-row="muntinBar:${esc(x.id)}">
+  <td><b>${raw(x.name)}</b><div class="mut mono">${raw(x.id)}</div></td>
+  <td class="mono">${esc(mdMuntinSizeText(x))}</td>
+  <td>${sw(x.exteriorHex)}${x.interiorHex!==x.exteriorHex?sw(x.interiorHex):''} ${raw(mdMuntinColourText(x))}</td>
+  <td class="n">${x.salePrice==null?`<span class="mut" title="Price from Works">${wp==null?'—':esc(wp.toFixed(2))} · Works</span>`:esc(Number(x.salePrice).toFixed(2))}</td>
+  <td><span class="pill ${x.active===false?'warn':'ok'}">${x.active===false?'inactive':'active'}</span></td>
+  <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdCatEditRow,String(x.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdCatDelete,String(x.id??''))}>×</button></td></tr>`;}
  const scope=colour?(x.productId?((DB.spandrelProduct||[]).find(p=>p.id===x.productId)||{}).name||x.productId:'any'):'';
  return `<tr data-md-row="${esc(mdCatKind)}:${esc(x.id)}">
   <td><b>${raw(x.name)}</b><div class="mut mono">${raw(x.id)}${x.subcategory?' · '+esc(x.subcategory):''}${mdCatKind==='stockItem'&&stockMeasureText(x)?' · '+esc(stockMeasureText(x)):''}</div>${x.sellsAsOwnLine?'<span class="pill info">own order line</span>':''}${MD_CAT_WORK.includes(mdCatKind)?`<div class="mut">Work: ${x.workId?esc((salesServiceRateRow(x.workId)||{}).name||x.workId):'—'}</div>`:''}</td>
@@ -51859,6 +52058,8 @@ function mdCatNew(){
  mdCatEdit='new';
  mdCatDraft=mdCatIsColour()
   ?{id:'',name:'',code:'',family:'Gray',productId:'',active:true}
+  :mdCatIsMuntin()
+  ?normalizeMuntinBar({id:'',name:'',faceWidthIn:0.625,depthIn:0.25,exteriorColor:'Black',interiorColor:'Black'})
   :mdCatIsRate()
   ?{id:'',name:'',unit:'pc',station:'',tiers:[{id:'t1',from:null,to:null,price:null}],
     family:'',appliesBy:'',appliesFrom:null,appliesTo:null,note:'',active:true}
@@ -51881,7 +52082,8 @@ function mdCatForm(){
   /* Карточка работы в виде плана (md-card): общее, когда применяется, цены. */
   const general=`<div class="grid">
     <div><label>Name *</label><input id="md_catName" value="${esc(r.name)}"></div>
-    <div><label>Unit</label><select id="md_catUnit">${(r.rule?[r.unit]:['pc','in','ft²']).map(u=>`<option value="${esc(u)}" ${u===r.unit?'selected':''}>${esc(u)}</option>`).join('')}</select><div class="hint">Label of the price</div></div>
+    ${r.id==='muntinSection'?`<div><label>Count by</label><select id="md_catCountBy">${Object.keys(SERVICE_MUNTIN_COUNT).map(k=>`<option value="${k}" ${k===(r.countBy||'sections')?'selected':''}>${esc(SERVICE_MUNTIN_COUNT[k])}</option>`).join('')}</select><div class="hint">Quantity on the order line</div></div>`
+    :`<div><label>Unit</label><select id="md_catUnit">${(r.rule?[r.unit]:['pc','in','ft²']).map(u=>`<option value="${esc(u)}" ${u===r.unit?'selected':''}>${esc(u)}</option>`).join('')}</select><div class="hint">Label of the price</div></div>`}
     ${r.rule?'':`<div><label>Station</label><select id="md_catStation"><option value="">— no station —</option>${stations.map(st=>`<option value="${esc(st.code)}" ${st.code===(r.station||'')?'selected':''}>${esc(st.code)} · ${esc(st.nameEn||st.name)}</option>`).join('')}</select><div class="hint">Empty: price only</div></div>`}
    </div>
    <div class="grid">
@@ -51890,7 +52092,7 @@ function mdCatForm(){
    </div>`;
   const applies=`<div class="grid">
     ${r.rule?'':`<div><label>Applies by</label><select id="md_catAppliesBy" ${onAct('change',mdWorkDraftRedraw)}><option value="" ${r.appliesBy?'':'selected'}>always</option><option value="diameter" ${r.appliesBy==='diameter'?'selected':''}>hole diameter, inches</option></select></div>
-    ${r.appliesBy?`<div><label>Family</label><input id="md_catFamily" value="${esc(r.family||'')}"><div class="hint">Shared by all hole rows</div></div>
+    ${r.appliesBy?`<div><label>Family</label><input placeholder="Shared by all hole rows" id="md_catFamily" value="${esc(r.family||'')}"></div>
     <div><label>Diameter from</label><input id="md_catFrom" type="number" step="any" min="0" value="${v(r.appliesFrom)}" placeholder="no limit"></div>
     <div><label>Diameter to</label><input id="md_catTo" type="number" step="any" min="0" value="${v(r.appliesTo)}" placeholder="no limit"></div>`:''}`}
    </div>
@@ -51900,7 +52102,7 @@ function mdCatForm(){
     <div><label>Unit types</label><div>${SERVICE_RULE_UNIT_TYPES.map(t=>`<label class="chk"><input type="checkbox" id="md_ruleT_${t}" ${r.rule.unitTypes.includes(t)?'checked':''}> ${t}</label>`).join(' ')}</div><div class="hint">None: any unit</div></div>
     <div><label>Unit area over, ft²</label><input id="md_ruleOver" type="number" step="any" min="0" value="${v(r.rule.areaOver)}" placeholder="no limit"></div>
     <div><label>Unit area under, ft²</label><input id="md_ruleUnder" type="number" step="any" min="0" value="${v(r.rule.areaUnder)}" placeholder="no limit"></div>
-    ${r.rule.kind==='percent'?`<div><label>Order</label><input id="md_rulePriority" type="number" step="1" value="${v(r.rule.priority)}"><div class="hint">Smaller first</div></div>
+    ${r.rule.kind==='percent'?`<div><label>Order</label><input placeholder="Smaller first" id="md_rulePriority" type="number" step="1" value="${v(r.rule.priority)}"></div>
     <div><label class="md-chk-space" aria-hidden="true">&nbsp;</label><label class="chk"><input type="checkbox" id="md_ruleOnTop" ${r.rule.onTop?'checked':''}> On top of earlier surcharges</label></div>`:''}`:''}
    </div>`;
   const prices=`${r.rule?'<p class="mut">Value: Applies tab.</p>':`<label>Price by glass thickness</label>
@@ -51909,13 +52111,14 @@ function mdCatForm(){
    </tbody></table>`)}
    <div class="row"><button class="sm" data-md-tier-add ${onAct('click',mdWorkTierAdd)}>+ Row</button><span class="hint">From and to included. Empty: no limit.</span></div>
    <div class="grid">
-    <div><label>Round quantity up to</label><input id="md_catRoundTo" type="number" step="any" min="0" value="${v(r.roundTo)}" placeholder="no rounding"><div class="hint">In the work's unit</div></div>
-    <div><label>Min charge, CAD</label><input id="md_catMinCharge" type="number" step="0.01" min="0" value="${v(r.minCharge)}" placeholder="no minimum"><div class="hint">Per unit</div></div>
-    ${r.unit==='ft²'?`<div><label>Min area, ft²</label><input id="md_catMinArea" type="number" step="any" min="0" value="${v(r.minAreaFt2)}" placeholder="real area"><div class="hint">Order can change</div></div>`:''}
+    <div><label>Round quantity up to</label><input id="md_catRoundTo" type="number" step="any" min="0" value="${v(r.roundTo)}" placeholder="no rounding · In the work's unit"></div>
+    <div><label>Min charge, CAD</label><input id="md_catMinCharge" type="number" step="0.01" min="0" value="${v(r.minCharge)}" placeholder="no minimum · Per unit"></div>
+    ${r.unit==='ft²'?`<div><label>Min area, ft²</label><input id="md_catMinArea" type="number" step="any" min="0" value="${v(r.minAreaFt2)}" placeholder="real area · Order can change"></div>`:''}
     ${(()=>{const s=orderSetup(),cur=r.chargeCode!=null?r.chargeCode:isNew&&s.workCode!==s.chargeCodes[0].id?s.workCode:'';
      return `<div><label>Charge code</label><select id="md_catChargeCode"><option value="" ${cur?'':'selected'}>Default · ${esc(s.chargeCodes[0].name)}</option>${s.chargeCodes.slice(1).map(c=>`<option value="${esc(c.id)}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><div class="hint">${esc(orderChargeSetText((orderSetupCodeOn(cur)||s.chargeCodes[0].on),s.charges))}</div></div>`;})()}
-    ${r.id==='miter'?`<div><label>Angle from, °</label><input id="md_catAngleMin" type="number" step="0.1" min="0" value="${v(r.angleMin)}" placeholder="any"><div class="hint">Outside asks at Save</div></div><div><label>Angle to, °</label><input id="md_catAngleMax" type="number" step="0.1" min="0" value="${v(r.angleMax)}" placeholder="any"></div>`:''}
+    ${r.id==='miter'?`<div><label>Angle from, °</label><input id="md_catAngleMin" type="number" step="0.1" min="0" value="${v(r.angleMin)}" placeholder="any · Outside asks at Save"></div><div><label>Angle to, °</label><input id="md_catAngleMax" type="number" step="0.1" min="0" value="${v(r.angleMax)}" placeholder="any"></div>`:''}
    </div>`}
+   ${r.id==='muntinSection'?(()=>{const own=(DB.muntinBar||[]).filter(b=>b&&b.salePrice!=null);return own.length?`<p class="mut" data-md-muntin-own>Own price: ${own.map(b=>esc(b.name)+' '+esc(Number(b.salePrice).toFixed(2))).join(' · ')} — Data → Muntin bars.</p>`:'';})():''}
    ${isNew||r.rule?'':mdPriceListsHTML('service:'+r.id)}`;
   return mdCardHTML({form:'work',crumb:['Works',r.rule?'Surcharges':'Works'],title:isNew?'New work':raw(r.name||r.id),
    status:isNew?null:r.active===false?['no rate','warn']:['active','ok'],code:isNew?'':r.id,
@@ -51931,6 +52134,12 @@ function mdCatForm(){
  const foot=`<div class="err" id="e_mdCat"></div><div class="row"><button class="pri" ${onAct('click',mdCatSave)}>Save</button><button ${onAct('click',mdCatCancel)}>Cancel</button></div>`;
  const card=tabs=>mdCardHTML({form:'cat-'+mdCatKind,crumb:[MD_WORK_CATALOGUES.includes(mdCatKind)?'Works':'Materials',def.label],title:isNew?'New':raw(r.name||r.id),
   status:isNew?null:r.active===false?['inactive','warn']:['active','ok'],code:isNew?'':(r.code||r.id),tabs,foot});
+ if(mdCatIsMuntin()){const wp=mdMuntinWorksPrice(),dim=(id,v)=>`<input id="${id}" value="${esc(frac16(v))}" placeholder="5/8">`;
+  const colour=(k,label)=>mdField(label,`<span class="md-colour"><input id="md_mb${k}" value="${esc(r[k.toLowerCase()+'Color'])}"><input type="color" id="md_mb${k}Hex" value="${esc(r[k.toLowerCase()+'Hex'])}" aria-label="${label} swatch"></span>`);
+  return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
+    ${mdField('Face width, in',dim('md_mbFace',r.faceWidthIn))}${mdField('Depth, in',dim('md_mbDepth',r.depthIn))}
+    ${colour('Exterior','Outside colour')}${colour('Interior','Inside colour')}${f.status}</div>`},
+   {k:'prices',label:'Prices',html:`<div class="grid">${mdField('Price, CAD',`<input id="md_catPrice" type="number" step="0.01" min="0" value="${r.salePrice==null?'':r.salePrice}" placeholder="${wp==null?'—':esc(wp.toFixed(2))} · Works">`)}</div>`}]);}
  if(colour)return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
    ${mdField('Family',`<input id="md_catFamily" list="md_catFamilyList" value="${esc(r.family||'')}"><datalist id="md_catFamilyList">${familyHints.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,'Empty — no family.')}
    ${mdField('Spandrel',`<select id="md_catProduct"><option value="" ${r.productId?'':'selected'}>— any spandrel —</option>${(DB.spandrelProduct||[]).map(p=>`<option value="${esc(p.id)}" ${p.id===r.productId?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'Empty — any spandrel.')}
@@ -51956,7 +52165,7 @@ function mdCatForm(){
  f.density=mdCatKind==='gasProduct'?mdField('Density, kg/m³',`<input id="md_catDensity" type="number" step="any" min="0" value="${r.densityKgM3==null?'':r.densityKgM3}" placeholder="unknown">`,'Gas weight = density × cavity volume.'):'';
  /* Части обвязки продаются за свою единицу — те же вкладки, что у рамки. */
  if(f.unit)return card([
-  {k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}${f.supplier}${mdStationViaHTML(mdCatKind)}${f.work}${f.status}${f.ownLine}</div>`},
+  {k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}${f.supplier}${mdStationViaHTML(mdCatKind)}${f.work}${mdCatKind==='fritProduct'?mdField('Colours',`<input id="md_catColors" value="${esc(fritColorList(r.colors).join(', '))}">`,'Comma between.'):''}${f.status}${f.ownLine}</div>`},
   {k:'units',label:'Units',html:`<div class="grid">${f.unit}</div>`},
   {k:'measure',label:'Measurements',html:`<div class="grid">${f.density}${mdSaleRulesFields(r,['minAreaFt2','minWidthIn','minHeightIn','maxWidthIn','maxHeightIn'])}</div>`,missing:mdCatKind==='gasProduct'&&r.densityKgM3==null},
   {k:'prices',label:'Prices',html:`<div class="grid">${f.price}${glaze?'':mdSaleRulesFields(r,['minCharge'])}</div>${isNew?'':mdPriceListsHTML('item:'+mdCatKind+':'+r.id)}`,missing:r.salePrice==null}]);
@@ -51987,8 +52196,8 @@ function mdStockMeasureLiveRow(m){return mdStockMeasureRow(m).replace('>','><td 
 function mdFilmSupplyRow(x){x=x||{};const v=k=>x[k]==null?'':esc(x[k]);
  return `<tr data-md-film-supply><td><input data-k="supplier" value="${v('supplier')}"></td><td><input data-k="widthIn" type="number" min="0" step="any" value="${v('widthIn')}"></td><td><input data-k="thicknessMm" type="number" min="0" step="any" value="${v('thicknessMm')}"></td><td${accessCost()?'':' hidden'}><input data-k="price" type="number" min="0" step="any" value="${v('price')}"></td><td${accessCost()?'':' hidden'}><input data-k="per" value="${v('per')}" placeholder="roll"></td><td><button type="button" class="sm dl" ${onAct('click',mdRowRemove,EL)}>×</button></td></tr>`;}
 function mdFilmFields(r){
- return `<div><label>Ply, mm</label><input id="md_filmPly" type="number" min="0" step="any" value="${r.plyMm==null?'':r.plyMm}"><div class="hint">One layer; price is per layer</div></div>
-  <div><label>Thicknesses, mm</label><input id="md_filmThick" value="${esc((r.thicknessesMm||[]).join(', '))}"><div class="hint">Offered in the order</div></div>`;
+ return `<div><label>Ply, mm</label><input placeholder="One layer; price is per layer" id="md_filmPly" type="number" min="0" step="any" value="${r.plyMm==null?'':r.plyMm}"></div>
+  <div><label>Thicknesses, mm</label><input placeholder="Offered in the order" id="md_filmThick" value="${esc((r.thicknessesMm||[]).join(', '))}"></div>`;
 }
 function mdFilmSupplyHTML(r){
  return `<div data-md-film-supplies><label>Supply</label><div class="sales-table-wrap">${slFromTable('mdFilmSupply',`<table class="ncr-table"><thead><tr><th>Supplier</th><th>Roll width, in</th><th>Thickness, mm</th>${accessCost()?'<th>Price, CAD</th><th>Per</th>':''}<th></th></tr></thead><tbody>${(r.supply||[]).map(mdFilmSupplyRow).join('')}</tbody></table>`)}</div>
@@ -52081,6 +52290,8 @@ function mdWorkDraftRead(keep){
   appliesBy:appliesBy,family:appliesBy?(document.getElementById('md_catFamily')?mdVal('md_catFamily'):r.family||'hole'):'',
   appliesFrom:appliesBy?(from===undefined?r.appliesFrom:from):null,appliesTo:appliesBy?(to===undefined?r.appliesTo:to):null,
   note:mdVal('md_catNote'),active:mdVal('md_catActive')!=='0'});
+ /* Muntin: единица следует за «Count by» — фут у длины бара, штука у остального. */
+ const cb=document.getElementById('md_catCountBy');if(cb){next.countBy=cb.value;next.unit=cb.value==='length'?'ft':'pc';}
  /* Код сборов работы (27.11.2026): пусто — как у стекла заказа. */
  const cc=document.getElementById('md_catChargeCode');if(cc&&!rule){if(cc.value)next.chargeCode=cc.value;else delete next.chargeCode;}
  /* Пределы угла митры (27.11.2026): пустое поле — без предела. */
@@ -52129,6 +52340,13 @@ function mdCatSave(){
  let next,filmD=null;
  if(colour){
   next={id:id,name:name,code:code,family:mdVal('md_catFamily'),productId:mdVal('md_catProduct'),active:active};
+ }else if(mdCatIsMuntin()){
+  const len=v=>{const t=String(v||'').trim();if(!t)return null;const p=fabParseDimStrict(t);return p&&p.ok&&p.v>0?p.v:NaN;};
+  const face=len(mdVal('md_mbFace')),depth=len(mdVal('md_mbDepth')),typed=mdVal('md_catPrice'),price=typed===''?null:+typed;
+  if(!(face>0)||!(depth>0))return fail(e,'Face width and depth are inches, for example 5/8');
+  if(price!=null&&(!isFinite(price)||price<0))return fail(e,'Price must be a non-negative number or empty');
+  next=normalizeMuntinBar(Object.assign({},mdCatEdit==='new'?{}:mdCatDraft,{id,name,code,faceWidthIn:face,depthIn:depth,
+   exteriorColor:mdVal('md_mbExterior'),interiorColor:mdVal('md_mbInterior'),exteriorHex:mdVal('md_mbExteriorHex'),interiorHex:mdVal('md_mbInteriorHex'),salePrice:price,active}));
  }else{
   const typed=mdVal('md_catPrice'),price=typed===''?null:+typed;
   if(price!=null&&(!isFinite(price)||price<0))return fail(e,'Price must be a non-negative number or empty');
@@ -52146,7 +52364,8 @@ function mdCatSave(){
   if(mdCatKind==='gasProduct'&&density!==''&&(!isFinite(+density)||+density<0))return fail(e,'Density must be a non-negative number or empty');
   next=Object.assign({},prev,MD_CAT_SALE_UNIT.includes(mdCatKind)?Object.assign(mdSaleRulesRead(),{salesUnit:mdVal('md_salesunit')}):{},mdCatKind==='gasProduct'?{densityKgM3:density===''?null:+density}:{},film||{},stock||{},MD_CAT_WORK.includes(mdCatKind)?{workId:mdVal('md_catWork')}:{},{id:id,name:name,code:code,supplier:mdVal('md_catSupplier'),salePrice:price,
    sellsAsOwnLine:ownLineEl?ownLineEl.checked:!!prev.sellsAsOwnLine,
-   subcategory:subcatEl?subcatEl.value:(prev.subcategory||''),active:active});
+   subcategory:subcatEl?subcatEl.value:(prev.subcategory||''),active:active},
+   mdCatKind==='fritProduct'&&document.getElementById('md_catColors')?{colors:fritColorList(mdVal('md_catColors'))}:{});
  }
  if(!Array.isArray(DB[mdCatKind]))DB[mdCatKind]=[];
  if(mdCatEdit==='new')DB[mdCatKind].push(next);
@@ -52164,14 +52383,16 @@ function mdCatSave(){
    несимметрична: лишнее предупреждение человек прочитает и решит сам, а
    пропущенное молча испортит старый заказ. */
 function mdCatUsed(id){
- const needle='"'+id+'"';
- return (DB.salesOrder||[]).some(o=>{try{return JSON.stringify(o).indexOf(needle)>=0;}catch(err){return false;}});
+ const needle='"'+id+'"',hit=o=>{try{return JSON.stringify(o).indexOf(needle)>=0;}catch(err){return false;}};
+ /* Профиль Muntin живёт в форме строки, а не в заказе. */
+ return (DB.salesOrder||[]).some(hit)||mdCatKind==='muntinBar'&&(DB.shapeDef||[]).some(hit);
 }
 function mdCatDelete(id){
  const used=mdCatUsed(id);
  if(!confirm(used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
  if(!Array.isArray(DB[mdCatKind]))return;
  DB[mdCatKind]=DB[mdCatKind].filter(x=>x.id!==id);
+ if(mdCatKind==='muntinBar')muntinBarsSync();
  mdCatEdit=null;mdCatDraft=null;touch();render();
 }
 
@@ -52209,7 +52430,7 @@ function mdRecipeCard(r){
  return `<div class="card" data-recipe="${esc(r.id)}" data-md-row="surroundRecipe:${esc(r.id)}" style="margin:12px 0">
   <div class="grid">
    <div><label>Recipe name</label><input value="${esc(r.name)}" ${onAct('change',mdRecipeSet,String(r.id??''),'name',EL_VALUE)}></div>
-   <div><label>PIB per side, mm</label><input type="number" min="0" step="any" value="${r.pibPerSideMm==null?'':r.pibPerSideMm}" placeholder="unknown" ${onAct('change',mdRecipeSet,String(r.id??''),'pibPerSideMm',EL_VALUE)}><div class="hint">Adds to unit thickness on both sides of the spacer.</div></div>
+   <div><label>PIB per side, mm</label><input type="number" min="0" step="any" value="${r.pibPerSideMm==null?'':r.pibPerSideMm}" placeholder="unknown · Adds to unit thickness on both sides of the spacer" ${onAct('change',mdRecipeSet,String(r.id??''),'pibPerSideMm',EL_VALUE)}></div>
    <div><label>Used by</label><div>${users.length} spacer${users.length===1?'':'s'}${missing?` <span class="pill warn">${missing} without norm</span>`:''}</div></div>
   </div>
   <div class="customer-table-wrap">${slFromTable('mdSurroundParts',`<table><thead><tr><th>Part</th><th>Norm, g</th><th>Per</th><th>Waste, %</th><th></th></tr></thead><tbody>
@@ -55463,21 +55684,22 @@ function salesListFooter(rows,cols){
  const orders=rows.filter(r=>!r.q&&!r.n),quotes=rows.filter(r=>r.q),ncrs=rows.filter(r=>r.n);
  const tally=(list,fn)=>{const m={};list.forEach(r=>{const s=fn(r);m[s]=(m[s]||0)+1;});return Object.keys(m).map(k=>k+' '+m[k]).join(' · ');};
  const detail=[tally(orders,r=>r.a?salesListValue(r,'status'):salesStatusLabel(r.o)),quotes.length?'Quotes: '+tally(quotes,r=>salesStatusLabel(r.o,salesListStatus(r.o))):'',ncrs.length?'NCR: '+tally(ncrs,r=>r.memo.status):''].filter(Boolean).join(' · ');
- /* В очередях (Optimization, Shipping) квот не бывает — квоты считают и
-    мешают в Sales (владелец, 7.10.2026): только «N orders». */
+ /* В очередях (Optimization, Shipping) квот не бывает — «N orders» (владелец, 7.10.2026). */
  const queue=salesListScope()!=='sales';
- const head=`<b>${queue?orders.length+' order'+(orders.length===1?'':'s'):rows.length+' row'+(rows.length===1?'':'s')+' · Orders '+orders.length+' · Quotes '+quotes.length+(salesShow.ncr?' · NCR '+ncrs.length:'')}</b>${detail?`<small>${esc(detail)}</small>`:''}`;
- const first=cols.findIndex(c=>salesListCalc(c)!=='none'),lead=first<0?cols.length:first;
- const sums=cols.slice(lead).map(c=>salesListCalcCell(c,rows)).join('');
- /* Sales: «Rows» над числом; разбивка по видам и статусам — в подсказке. */
- if(!queue)return `<tfoot><tr class="sl-foot"><td class="sl-check"></td>${lead?`<td colspan="${lead}" class="sl-calc sl-foot-head" data-foot-count title="${esc(rows.length+' row'+(rows.length===1?'':'s')+' · Orders '+orders.length+' · Quotes '+quotes.length+(salesShow.ncr?' · NCR '+ncrs.length:'')+(detail?' · '+detail:''))}"><small>Rows</small><b>${rows.length.toLocaleString('en-US')}</b></td>`:''}${sums}<td></td></tr></tfoot>`;
- return `<tfoot><tr class="sl-foot"><td colspan="${lead+1}" class="sl-foot-head" data-foot-count>${head}</td>${sums}<td></td></tr></tfoot>`;
+ const tip=(queue?orders.length+' order'+(orders.length===1?'':'s'):rows.length+' row'+(rows.length===1?'':'s')+' · Orders '+orders.length+' · Quotes '+quotes.length+(salesShow.ncr?' · NCR '+ncrs.length:''))+(detail?' · '+detail:'');
+ /* Итог — каждой колонке своя клетка, под своим заголовком (владелец 12.12.2026:
+    «1 order» не должен растягиваться на полтаблицы по центру). Счёт строк — у
+    колонки Number, разбивка по видам и статусам — подсказкой. */
+ const cells=cols.map(c=>c.k==='number'&&salesListCalc(c)==='count'?`<td class="sl-calc" data-foot-count title="${esc(tip)}"><small>Count</small><b>${rows.length.toLocaleString('en-US')}</b></td>`:salesListCalcCell(c,rows));
+ if(cells.every(x=>x==='<td></td>'))return '';
+ return `<tfoot><tr class="sl-foot"><td class="sl-check"></td>${cells.join('')}<td></td></tr></tfoot>`;
 }
-/* Что считать под колонкой: выбранное в меню, иначе Sum у числовых с итогом. */
 function salesListCalcOptions(col){return col.type==='number'?SALES_LIST_CALC_NUMBER:SALES_LIST_CALC_TEXT;}
-function salesListCalc(col){const v=salesListLoadPrefs().calc[col.k];return salesListCalcOptions(col).some(x=>x[0]===v)?v:col.sum?'sum':'none';}
+/* Number по умолчанию — Count (владелец 12.12.2026: счёт строк — выбор колонки Number,
+   None — пусто; раньше «Rows» стоял всегда, общей клеткой до первого итога). */
+function salesListCalc(col){const v=salesListLoadPrefs().calc[col.k];return salesListCalcOptions(col).some(x=>x[0]===v)?v:col.sum?'sum':col.k==='number'&&salesListCalcHere()?'count':'none';}
 function salesListSetCalc(k,v){const p=salesListLoadPrefs();p.calc[k]=v;salesListSavePrefs();render();}
-function salesListCalcHere(){return ['sales','optimization','shipping','shippingPS'].includes(salesListScope());}
+function salesListCalcHere(){return ['sales','optimization','shipping','shippingPS','shippingAwaiting','shippingDone'].includes(salesListScope());}
 function salesListCalcCell(c,rows){
  const kind=salesListCalc(c);if(kind==='none')return '<td></td>';
  const vals=rows.map(r=>salesListValue(r,c.k)).filter(v=>v!=null&&v!==''),nums=vals.map(Number),total=nums.reduce((s,v)=>s+v,0);
@@ -55695,7 +55917,7 @@ cwRegister('sales',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>{const c=salesListColumn(k);return SALES_LIST_WIDTH[k]||(c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[68],trail:20,fill:'customer'
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[68],trail:20,fill:'customer',type:k=>(salesListColumn(k)||{}).type
 });
 /* Список PS (Shipping → Shipments): те же жесты, свои ширины; справа кнопка Print. */
 const SHIPPING_LIST_WIDTH={number:116,customer:110,date:84,method:94,skids:110,units:76,area:80,kg:90,glass:150,balance:100,status:180};
@@ -55703,7 +55925,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>SHIPPING_LIST_WIDTH[k]||100,
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer'
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer',type:k=>(salesListColumn(k)||{}).type
 });
 
 /* Остальные списки с шапкой Sales: очередь заказов, батчи, стекло, листы, Production
@@ -55714,7 +55936,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>{const c=salesListColumn(k);return SALES_LIST_WIDTH[k]||(c&&c.station?64:c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill,type:k=>(salesListColumn(k)||{}).type
 }));
 
 /* Заголовок колонки любого списка: фильтр и сортировка, ширина и перенос. */
@@ -55727,7 +55949,7 @@ function salesListCwTable(keys,lead,trail,defs){
  if(!CW_TABLES[id])cwRegister(id,{widths:()=>salesListLoadPrefs().widths||{},
   save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
   def:k=>{const c=salesListColumn(k);return (defs&&defs[k])||SALES_LIST_WIDTH[k]||(c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
-  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,
+  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,type:k=>(salesListColumn(k)||{}).type,
   /* Остаток ширины — Customer, Glass, Item, Name, Supplier или первая текстовая колонка: у каждой таблицы своя «резина». */
   fill:['customer','glass','item','name','supplierName','description'].find(k=>keys.includes(k))||keys.find(k=>{const c=salesListColumn(k);return c&&c.type==='text';})||''});
  return {cls:cwTableClass(id),attrs:cwTableAttrs(id,keys),col:cwColgroup(id,keys)};
@@ -62163,14 +62385,12 @@ function sheetUsageRowsBuild(){
    ошибке — значит, не резали).
    ===================================================================== */
 DEFAULT.inventoryEvent=[];DEFAULT.inventoryMin={};
-const INV_WRITE_OFF=['Broken on rack','Defect','Other'];
 /* Записи журнала склада: пересчёт и списание листов; кусок S- не найден
    при пересчёте и найден снова (erp/inventory/offcuts). */
 const INV_EVENT_KINDS=['count','writeoff','add','offcut-lost','offcut-found'],INV_SHEET_KINDS=['count','writeoff','add'];
 /* Приход листов мимо приёмки (владелец, 23.10.2026: «добавлять,
    пересчитывать, добавлять и уменьшать»): начальный остаток, нашли,
    вернули. Поставка идёт приёмкой Purchasing. */
-const INV_ADD=['Opening stock','Found','Returned','Other'];
 const INV_STATUSES=['OK','Below minimum','Negative','Not counted','Size missing'];
 const INV_KEY_RE=/^[^|]+\|(\d+(\.\d+)?x\d+(\.\d+)?|\?)$/;
 
@@ -62438,7 +62658,7 @@ function invWriteOff(key,qty,reason,note){
  return invPersist(()=>{
   const r=invRowFind(key);if(!r||r.sizeMissing)throw new Error('Glass or sheet size not found.');
   const n=invWhole(qty,'Sheets');if(!n)throw new Error('Sheets: enter 1 or more.');
-  if(!INV_WRITE_OFF.includes(reason))throw new Error('Choose a reason.');
+  if(!stockReasonName(reason))throw new Error('Choose a reason.');
   const actor=orderLogActor(),e={id:salesUid('IE'),kind:'writeoff',glass:r.code,w:r.w,h:r.h,qty:-n,before:null,after:null,reason,note:String(note||'').trim().slice(0,200),at:new Date().toISOString(),by:actor.by,byId:actor.byId};
   DB.inventoryEvent.push(e);return e;
  });
@@ -62447,7 +62667,7 @@ function invAdd(key,qty,reason,note){
  return invPersist(()=>{
   const r=invRowFind(key)||invCountNewRow(key);if(!r||r.sizeMissing)throw new Error('Glass or sheet size not found.');
   const n=invWhole(qty,'Sheets');if(!n)throw new Error('Sheets: enter 1 or more.');
-  if(!INV_ADD.includes(reason))throw new Error('Choose a reason.');
+  if(!stockReasonName(reason))throw new Error('Choose a reason.');
   const actor=orderLogActor(),e={id:salesUid('IE'),kind:'add',glass:r.code,w:r.w,h:r.h,qty:n,before:null,after:null,reason,note:String(note||'').trim().slice(0,200),at:new Date().toISOString(),by:actor.by,byId:actor.byId};
   DB.inventoryEvent.push(e);return e;
  });
@@ -62815,7 +63035,6 @@ function normalizeConsumables(){
    ===================================================================== */
 DEFAULT.stockItemEvent=[];
 const SINV_KINDS=['count','add','remove'];
-const SINV_REMOVE=['Damaged','Lost','Other'];
 const SINV_MAX=100000;
 function sinvKey(id){return 'stock:'+id;}
 /* Отправлено по строке заказа: «заказ|строка склада» → штуки. */
@@ -62917,27 +63136,48 @@ function validateStockItemPayload(src){
    Stock reasons, как причины NCR: причину не удаляют — выключают. Причина
    и заметка необязательны: пересчёт ими не блокируется.
    IN : —
-   OUT: DB.stockReason {id, name, active}; stockReasonsActive(),
-        stockReasonAdd / stockReasonRename / stockReasonSetActive
+   С 12.12.2026 (владелец: «сам поищи схожие ошибки», как профили Muntin в коде)
+   здесь же причины Add (приход мимо приёмки) и Remove (Write off листов, Remove
+   у stock items): раньше это были три списка в коде. У причины — где она
+   показывается: uses ⊆ count · add · remove.
+   OUT: DB.stockReason {id, name, active, uses}; stockReasonsActive(use),
+        stockReasonAdd / stockReasonRename / stockReasonSetActive / stockReasonSetUse
    ===================================================================== */
 DEFAULT.stockReason=[];
-/* Стартовый набор — только если список пуст (новая база, старый файл). */
-const STOCK_REASON_SEED=['Miscount','Broken on rack','Defect','Used without scan','Found','Returned','Other'];
+const STOCK_REASON_USES=['count','add','remove'];
+/* Стартовый набор: имя и где оно показывается. Прежние списки кода: Add —
+   Opening stock, Found, Returned, Other; Write off — Broken on rack, Defect,
+   Other; Remove stock items — Damaged, Lost, Other. */
+const STOCK_REASON_SEED=[['Miscount',['count']],['Broken on rack',['count','remove']],['Defect',['count','remove']],['Used without scan',['count']],
+ ['Found',['count','add']],['Returned',['count','add']],['Opening stock',['add']],['Damaged',['remove']],['Lost',['remove']],['Other',['count','add','remove']]];
+function stockReasonUses(v){return Array.isArray(v)?STOCK_REASON_USES.filter(u=>v.includes(u)):['count'];}
 function normalizeStockReasons(){
- if(!Array.isArray(DB.stockReason)||!DB.stockReason.length){DB.stockReason=STOCK_REASON_SEED.map((name,i)=>({id:'SR-'+String(i+1).padStart(2,'0'),name,active:true}));return;}
+ if(!Array.isArray(DB.stockReason)||!DB.stockReason.length){DB.stockReason=STOCK_REASON_SEED.map(([name,uses],i)=>({id:'SR-'+String(i+1).padStart(2,'0'),name,active:true,uses:uses.slice()}));return;}
+ /* Список до 12.12.2026 — только причины пересчёта: им — где они были в коде, и
+    недостающие причины Add и Remove доливаются один раз. */
+ const old=!DB.stockReason.some(r=>r&&Array.isArray(r.uses));
  const ids=new Set();
  DB.stockReason=DB.stockReason.filter(r=>r&&typeof r==='object')
-  .map(r=>({id:typeof r.id==='string'&&r.id?r.id:salesUid('SR'),name:stockReasonName(r.name),active:r.active!==false}))
+  .map(r=>{const name=stockReasonName(r.name),seed=old&&STOCK_REASON_SEED.find(s=>s[0].toLowerCase()===name.toLowerCase());
+   return {id:typeof r.id==='string'&&r.id?r.id:salesUid('SR'),name,active:r.active!==false,uses:seed?seed[1].slice():stockReasonUses(r.uses)};})
   .filter(r=>{if(!r.name||ids.has(r.id))return false;ids.add(r.id);return true;});
+ /* Недостающая — только туда, где она была в коде (приход, списание); в пересчёт — нет:
+    там список уже вёл владелец. */
+ if(old)STOCK_REASON_SEED.forEach(([name,uses])=>{const u=uses.filter(x=>x!=='count');if(!u.length||DB.stockReason.some(r=>r.name.toLowerCase()===name.toLowerCase()))return;DB.stockReason.push({id:salesUid('SR'),name,active:true,uses:u});});
 }
 function stockReasonName(v){return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);}
-function stockReasonsActive(){return (DB.stockReason||[]).filter(r=>r.active).map(r=>r.name);}
+/* Включённые причины для пересчёта (count), прихода (add) или списания (remove). */
+function stockReasonsActive(use){const u=use||'count';return (DB.stockReason||[]).filter(r=>r.active&&stockReasonUses(r.uses).includes(u)).map(r=>r.name);}
 function stockReasonProblem(name,id){
  const n=stockReasonName(name);if(!n)return 'Enter a reason.';
  return (DB.stockReason||[]).some(r=>r.id!==id&&r.name.toLowerCase()===n.toLowerCase())?'This reason is already there.':'';
 }
 function stockReasonSave(fn){const out=sectionPersist('stock',()=>{fn();return true;});return out.ok?'':out.error;}
-function stockReasonAdd(name){const p=stockReasonProblem(name);if(p)return p;return stockReasonSave(()=>DB.stockReason.push({id:salesUid('SR'),name:stockReasonName(name),active:true}));}
+function stockReasonAdd(name){const p=stockReasonProblem(name);if(p)return p;return stockReasonSave(()=>DB.stockReason.push({id:salesUid('SR'),name:stockReasonName(name),active:true,uses:STOCK_REASON_USES.slice()}));}
+function stockReasonSetUse(id,use,on){
+ const r=(DB.stockReason||[]).find(x=>x.id===id);if(!r)return 'Reason not found.';if(!STOCK_REASON_USES.includes(use))return 'Unknown list.';
+ return stockReasonSave(()=>{const u=new Set(stockReasonUses(r.uses));if(on)u.add(use);else u.delete(use);r.uses=STOCK_REASON_USES.filter(x=>u.has(x));});
+}
 function stockReasonRename(id,name){
  const r=(DB.stockReason||[]).find(x=>x.id===id);if(!r)return 'Reason not found.';
  const p=stockReasonProblem(name,id);if(p)return p;return stockReasonSave(()=>{r.name=stockReasonName(name);});
@@ -62968,6 +63208,8 @@ const STOCK_API=new Set([
  'stockReasonAdd', // Новая причина списания (общий экран причин).
  'stockReasonRename', // Переименовать причину.
  'stockReasonSetActive', // Включить или выключить причину.
+ 'stockReasonSetUse', // Где причина показывается: пересчёт, приход, списание.
+ 'stockReasonUses', // Где причина показывается — для экрана Data → Stock reasons.
  /* Чтения: листы. */
  'invSize', // Размер листа: ширина и высота по порядку.
  'invSizeText', // Размер листа для экрана.
@@ -63198,7 +63440,8 @@ function viewGlassBatches(){
    «Что» — что случилось. Общие причины действуют на каждой станции.
    IN : DB.station — станции цеха; новая станция сразу появляется в «Где»
    OUT: DB.ncrReason {id, where: '*' | 'OFFICE' | код станции, name, active}
-        NCR_SOURCES · NCR_ACTIONS
+        DB.ncrAction {id, name, active} — действия NCR (с 12.12.2026 в Data);
+        NCR_SOURCES · NCR_ACTIONS (заводской набор действий)
    Владелец, 15–17 сентября 2026: «по нашей системе — где и что»; «станция и
    что сломало: базовые — удар, сломалось; например, на закалке взорвалось
    в машине»; «добавь офис»; «скретч, а ещё с доли или со скида стекло падает».
@@ -63274,6 +63517,30 @@ function ncrReasonRename(id,name){
 }
 function ncrReasonSetActive(id,on){const r=(DB.ncrReason||[]).find(x=>x.id===id);if(!r)return 'Reason not found.';return ncrReasonSave(()=>{r.active=!!on;});}
 
+/* Действия NCR (владелец 12.12.2026: «сам поищи схожие» — список был зашит в коде,
+   как профили Muntin): Data → Production → NCR, добавить, переименовать, выключить.
+   Remake order — системное: оно заводит заказ на переделку, его не переименовывают и
+   не выключают. Источник NCR (Found in shop, Customer claim) не выбирают — его ставит
+   сам путь, которым NCR завели; он остаётся в коде. Сохранённый NCR держит своё действие. */
+DEFAULT.ncrAction=[];
+const NCR_ACTION_REMAKE_ID='NA-REMAKE';
+function normalizeNcrActions(){
+ if(!Array.isArray(DB.ncrAction)||!DB.ncrAction.length){DB.ncrAction=NCR_ACTIONS.map((name,i)=>({id:i?'NA-'+String(i+1).padStart(2,'0'):NCR_ACTION_REMAKE_ID,name,active:true}));return;}
+ const ids=new Set();
+ DB.ncrAction=DB.ncrAction.filter(a=>a&&typeof a==='object').map(a=>({id:typeof a.id==='string'&&a.id?a.id:salesUid('NA'),name:ncrName(a.name),active:a.active!==false}))
+  .filter(a=>{if(!a.name||ids.has(a.id))return false;ids.add(a.id);return true;});
+ const remake=DB.ncrAction.find(a=>a.id===NCR_ACTION_REMAKE_ID);
+ if(remake){remake.name=NCR_ACTIONS[0];remake.active=true;}else DB.ncrAction.unshift({id:NCR_ACTION_REMAKE_ID,name:NCR_ACTIONS[0],active:true});
+}
+function ncrActionsActive(){return (DB.ncrAction||[]).filter(a=>a.active).map(a=>a.name);}
+function ncrActionProblem(name,exceptId){name=ncrName(name);if(!name)return 'Enter an action.';return (DB.ncrAction||[]).some(a=>a.id!==exceptId&&a.name.toLowerCase()===name.toLowerCase())?'Already exists':'';}
+function ncrActionAdd(name){const p=ncrActionProblem(name);if(p)return p;return ncrReasonSave(()=>DB.ncrAction.push({id:salesUid('NA'),name:ncrName(name),active:true}));}
+function ncrActionRename(id,name){
+ const a=(DB.ncrAction||[]).find(x=>x.id===id);if(!a)return 'Action not found.';if(id===NCR_ACTION_REMAKE_ID)return 'Remake order is fixed: it makes the remake.';
+ const p=ncrActionProblem(name,id);if(p)return p;return ncrReasonSave(()=>{a.name=ncrName(name);});
+}
+function ncrActionSetActive(id,on){const a=(DB.ncrAction||[]).find(x=>x.id===id);if(!a)return 'Action not found.';if(id===NCR_ACTION_REMAKE_ID)return 'Remake order is fixed: it makes the remake.';return ncrReasonSave(()=>{a.active=!!on;});}
+
 /* ==== src/erp/views/ncr-reasons-ui.js ==== */
 /* =====================================================================
    view/ncr-reasons · ncr-reasons-ui-1.0
@@ -63314,7 +63581,6 @@ function viewMdNcr(){
    {k:'where',label:'Applies to',type:'list',v:scopeText,cell:r=>`<span class="pill ${r.where===NCR_ALL?'ncr-scope-all':'ncr-scope-own'}">${esc(scopeText(r))}</span>`},
    {k:'active',label:'Active',type:'list',v:r=>r.active?'On':'Off',cell:r=>`<span class="ncr-active">${base(r)?`<span class="mut" title="Change in All stations">${r.active?'On':'Off'}</span>`:`<label class="ncr-switch"><input type="checkbox" data-ncr-active ${r.active?'checked':''} aria-label="Active: ${esc(r.name)}" ${onAct('change',ncrToggle,String(r.id??''),EL_CHECKED)}><span></span></label>`}</span>`}],
   row:i=>({attrs:` data-ncr-reason="${esc(i.x.id)}" class="${i.x.active?'':'ncr-off'}"`})});
- const pills=list=>`<div class="ncr-pills">${list.map(x=>`<span class="pill">${esc(x)}</span>`).join('')}</div>`;
  return ` <div class="ncr-layout">
   <div class="card ncr-side"><div class="ncr-label">WHERE</div>${side}</div>
   <div>
@@ -63324,10 +63590,32 @@ function viewMdNcr(){
     ${ncrError?`<div class="ncr-error" role="alert">${esc(ncrError)}</div>`:''}
     ${table}
    </div>
-   <div class="card ncr-actions-card"><div class="ncr-label">NCR ACTION</div>${pills(NCR_ACTIONS)}</div>
+   ${ncrActionsHTML()}
   </div>
  </div>`;
 }
+
+/* Действия NCR (12.12.2026): были плашками только для чтения — теперь список,
+   как причины: добавить, переименовать в строке, выключить. Remake order — системное. */
+let ncrActionNew='',ncrActionError='';
+function ncrActionsHTML(){
+ const fixed=a=>a.id===NCR_ACTION_REMAKE_ID;
+ const table=slTable('mdNcrActions',{list:DB.ncrAction||[],id:a=>a.id,cls:'ncr-table',empty:'No actions yet.',noun:l=>l.length+' action'+(l.length===1?'':'s'),
+  columns:()=>[
+   {k:'name',label:'Action',type:'text',v:a=>a.name,cell:a=>fixed(a)?`<span class="ncr-name" title="Makes the remake order">${esc(a.name)}</span>`:`<input class="ncr-name-input" data-ncr-action-name value="${esc(a.name)}" maxlength="80" aria-label="Action" ${onAct('change',ncrActionRenameUi,String(a.id??''),EL_VALUE)}>`},
+   {k:'active',label:'Active',type:'list',v:a=>a.active?'On':'Off',cell:a=>`<span class="ncr-active">${fixed(a)?'<span class="mut">On</span>':`<label class="ncr-switch"><input type="checkbox" data-ncr-action-active ${a.active?'checked':''} aria-label="Active: ${esc(a.name)}" ${onAct('change',ncrActionActiveUi,String(a.id??''),EL_CHECKED)}><span></span></label>`}</span>`}],
+  row:i=>({attrs:` data-ncr-action="${esc(i.x.id)}" class="${i.x.active?'':'ncr-off'}"`})});
+ return `<div class="card ncr-main ncr-actions-card" data-ncr-actions>
+  <div class="ncr-head"><div><div class="ncr-label">NCR ACTION</div><h3>Actions</h3></div>
+   <div class="ncr-add"><input data-ncr-action-new maxlength="80" placeholder="New action" aria-label="New action" value="${esc(ncrActionNew)}" ${onAct('input',ncrActionNewSet,EL_VALUE)} ${onAct('keydown',ncrActionAddKey,EVENT)}><button type="button" class="pri" data-ncr-action-add ${onAct('click',ncrActionAddUi)}>+ Add</button></div></div>
+  ${ncrActionError?`<div class="ncr-error" role="alert">${esc(ncrActionError)}</div>`:''}
+  ${table}</div>`;
+}
+function ncrActionNewSet(v){ncrActionNew=v;}
+function ncrActionAddKey(ev){if(ev.key==='Enter')ncrActionAddUi();}
+function ncrActionAddUi(){ncrActionError=ncrActionAdd(ncrActionNew);if(!ncrActionError)ncrActionNew='';render();}
+function ncrActionRenameUi(id,v){ncrActionError=ncrActionRename(id,v);render();}
+function ncrActionActiveUi(id,on){ncrActionError=ncrActionSetActive(id,on);render();}
 
 /* Data → Production → Stock reasons (erp/inventory/stock-reasons): причины
    разницы при пересчёте склада. Как причины NCR: добавить, переименовать,
@@ -63337,10 +63625,13 @@ function viewMdStockReasons(){
  const table=slTable('mdStockReasons',{list:DB.stockReason||[],id:r=>r.id,cls:'ncr-table',empty:'No reasons yet.',noun:l=>l.length+' reason'+(l.length===1?'':'s'),
   columns:()=>[
    {k:'name',label:'Reason',type:'text',v:r=>r.name,cell:r=>`<input class="ncr-name-input" data-stock-reason-name value="${esc(r.name)}" maxlength="80" aria-label="Reason" ${onAct('change',stockReasonRenameUi,String(r.id??''),EL_VALUE)}>`},
+   /* Где причина показывается: пересчёт, приход, списание (12.12.2026). */
+   ...[['count','Count'],['add','Add'],['remove','Write off / Remove']].map(([u,l])=>({k:'use_'+u,label:l,type:'list',v:r=>stockReasonUses(r.uses).includes(u)?'Yes':'No',
+    cell:r=>`<input type="checkbox" data-stock-reason-use="${u}" ${stockReasonUses(r.uses).includes(u)?'checked':''} aria-label="${esc(l)}: ${esc(r.name)}" ${onAct('change',stockReasonUseUi,String(r.id??''),u,EL_CHECKED)}>`})),
    {k:'active',label:'Active',type:'list',v:r=>r.active?'On':'Off',cell:r=>`<span class="ncr-active"><label class="ncr-switch"><input type="checkbox" data-stock-reason-active ${r.active?'checked':''} aria-label="Active: ${esc(r.name)}" ${onAct('change',stockReasonActiveUi,String(r.id??''),EL_CHECKED)}><span></span></label></span>`}],
   row:i=>({attrs:` data-stock-reason="${esc(i.x.id)}" class="${i.x.active?'':'ncr-off'}"`})});
  return `<div class="card ncr-main" data-stock-reasons>
-  <div class="ncr-head"><div><div class="ncr-label">STOCK COUNT</div><h3>Reasons</h3><p>Shown when a count differs.</p></div>
+  <div class="ncr-head"><div><div class="ncr-label">STOCK</div><h3>Reasons</h3><p>Count, add and write off.</p></div>
    <div class="ncr-add"><input data-stock-reason-new maxlength="80" placeholder="New reason" aria-label="New reason" value="${esc(stockReasonNew)}" ${onAct('input',stockReasonNewSet,EL_VALUE)} ${onAct('keydown',stockReasonAddKey,EVENT)}><button type="button" class="pri" data-stock-reason-add ${onAct('click',stockReasonAddUi)}>+ Add</button></div></div>
   ${stockReasonError?`<div class="ncr-error" role="alert">${esc(stockReasonError)}</div>`:''}
   ${table}</div>`;
@@ -63349,6 +63640,7 @@ function stockReasonNewSet(v){stockReasonNew=v;}
 function stockReasonAddKey(ev){if(ev.key==='Enter')stockReasonAddUi();}
 function stockReasonRenameUi(id,v){stockReasonError=stockReasonRename(id,v);render();}
 function stockReasonActiveUi(id,on){stockReasonError=stockReasonSetActive(id,on);render();}
+function stockReasonUseUi(id,use,on){stockReasonError=stockReasonSetUse(id,use,on);render();}
 function stockReasonAddUi(){stockReasonError=stockReasonAdd(stockReasonNew);if(!stockReasonError)stockReasonNew='';render();}
 
 /* ==== src/erp/quality/ncr.js ==== */
@@ -63425,7 +63717,7 @@ function ncrCreate(d){
  const o=salesRecord(d&&d.orderId);
  if(!ncrCanCreate(o))return {error:'NCR not available'};
  if(d.stamp&&d.stamp!==ncrOrderStamp(o))return {error:'Order changed. Reopen NCR.'};
- if(!NCR_ACTIONS.includes(d.action))return {error:'Choose the action.'};
+ if(!ncrActionsActive().includes(d.action))return {error:'Choose the action.'};
  const reason=ncrReasonsFor(d.where,{activeOnly:true}).find(r=>r.id===d.reasonId);
  if(!reason)return {error:'Choose where and what happened.'};
  const glass=[];
@@ -63459,7 +63751,7 @@ function normalizeNcrRecords(){
  if(!Array.isArray(DB.ncr))DB.ncr=[];
  const ids=new Set(),numbers=new Set();
  DB.ncr=DB.ncr.filter(n=>n&&typeof n==='object').map(n=>({id:typeof n.id==='string'&&n.id?n.id:salesUid('NCR'),number:/^NCR\d+$/.test(n.number||'')?n.number:'',orderId:salesString(n.orderId),createdAt:salesString(n.createdAt),
-  source:NCR_SOURCES.includes(n.source)?n.source:NCR_SOURCES[0],where:salesString(n.where).toUpperCase(),reasonId:salesString(n.reasonId),reason:ncrName(n.reason),action:NCR_ACTIONS.includes(n.action)?n.action:'No action',note:salesString(n.note).slice(0,500),
+  source:NCR_SOURCES.includes(n.source)?n.source:NCR_SOURCES[0],where:salesString(n.where).toUpperCase(),reasonId:salesString(n.reasonId),reason:ncrName(n.reason),action:ncrName(n.action)||'No action',note:salesString(n.note).slice(0,500),
   glass:(Array.isArray(n.glass)?n.glass:[]).filter(g=>g&&typeof g==='object').map(g=>({lineId:salesString(g.lineId),line:Math.max(1,Math.floor(+g.line)||1),mark:salesString(g.mark),which:g.which==null?'unit':String(g.which),lite:salesString(g.lite),
    keys:(Array.isArray(g.keys)?g.keys:[]).filter(k=>typeof k==='string'&&k.split('|').length===4),qty:Math.max(1,Math.floor(+g.qty)||1)})).filter(g=>g.lineId&&g.keys.length),remakeOrderId:salesString(n.remakeOrderId)}))
   .filter(n=>{if(!n.orderId||ids.has(n.id))return false;ids.add(n.id);return true;});
@@ -65083,7 +65375,7 @@ function ncrFormHTML(){
    <div class="ncr-pick${recut?' ncr-pick-two':''}">
     <label><span class="ncr-label">WHERE</span><select data-ncr-where-select ${onAct('change',ncrFormSet,'where',EL_VALUE)}><option value="">Choose…</option>${places.map(w=>`<option value="${esc(w.code)}" ${f.where===w.code?'selected':''}>${esc(w.code===NCR_OFFICE?'Office':w.code+' · '+w.name)}</option>`).join('')}</select></label>
     <label><span class="ncr-label">WHAT HAPPENED</span><select data-ncr-reason-select ${f.where?'':'disabled'} ${onAct('change',ncrFormSet,'reasonId',EL_VALUE)}><option value="">${f.where?'Choose…':'Choose where first'}</option>${reasons.map(r=>`<option value="${esc(r.id)}" ${f.reasonId===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
-    ${recut?'':`<label><span class="ncr-label">ACTION</span><select data-ncr-action-select ${onAct('change',ncrFormSet,'action',EL_VALUE)}>${NCR_ACTIONS.map(a=>`<option value="${esc(a)}" ${f.action===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>`}
+    ${recut?'':`<label><span class="ncr-label">ACTION</span><select data-ncr-action-select ${onAct('change',ncrFormSet,'action',EL_VALUE)}>${ncrActionsActive().concat(ncrForm&&ncrForm.action&&!ncrActionsActive().includes(ncrForm.action)?[ncrForm.action]:[]).map(a=>`<option value="${esc(a)}" ${f.action===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>`}
    </div>
    <label><span class="ncr-label">NOTE</span><textarea rows="2" data-ncr-note maxlength="500" ${onAct('input',ncrFormNote,EL_VALUE)}>${esc(f.note)}</textarea></label>
    ${ncrEffectText(f,o)?`<div class="sales-quote-note ncr-effect" data-ncr-effect>${esc(ncrEffectText(f,o))}</div>`:''}
@@ -68117,7 +68409,8 @@ function invHeader(c){return salesListHead(c);}
 const INV_WIDTH={glass:160,item:180,code:100,mm:64,size:100,onRack:100,onOrder:100,held:110,reserved:100,free:76,status:120,min:100,lastCount:110,kind:110,measures:130,unit:70,onHand:84,available:90,day:100,ref:120,rack:84,by:110,note:160,id:110,area:70,from:150,booked:100,age:84};
 function invTable(cols,rows,cell,extraHead,extraCells,empty,lead){
  const head=cols.map(invHeader).join(''),body=i=>cols.map(c=>cell(i,c)).join(''),xh=extraHead||'',xc=i=>extraCells?extraCells(i):'';
- const cw=salesListCwTable(cols.map(c=>c.k),lead&&xh?[44,120]:[44],!lead&&xh?120:0,INV_WIDTH);
+ /* Колонка Counted (Count) — число, разница и Write off в ряд, причина под ними (12.12.2026). */
+ const cw=salesListCwTable(cols.map(c=>c.k),lead&&xh?[44,120]:[44],!lead&&xh?230:0,INV_WIDTH);
  return '<div class="sales-table-wrap"><table class="sl-table inv-table'+cw.cls+'"'+cw.attrs+'>'+cw.col+'<thead><tr><th class="sl-check"><span class="sl-header-tools"><button type="button" class="sl-settings" data-columns-button aria-label="Columns" '+onAct('click',salesListOpenColumns,EVENT)+'>'+ico('settings')+'</button></span></th>'+(lead?xh+head:head+xh)+'</tr></thead><tbody>'+
   (invPageRows(rows).map(i=>'<tr data-inv-row="'+esc(i.o.id)+'"'+(invSel===i.o.id?' class="oq-selected"':'')+(invView==='sheets'||invView==='stock'?' '+onAct('contextmenu',invRowMenu,EVENT,String(i.o.id)):'')+'>'+(invView==='sheets'||invView==='stock'?'<td class="sl-check"><input type="checkbox" data-inv-check aria-label="Select '+esc(i.o.id)+'" '+(invSel===i.o.id?'checked':'')+' '+onAct('change',invSelect,String(i.o.id??''),EL_CHECKED)+'></td>':'<td></td>')+(lead?xc(i)+body(i):body(i)+xc(i))+'</tr>').join('')||'<tr><td colspan="'+(cols.length+1+(extraHead?1:0))+'" class="empty" data-inv-empty>'+empty+'</td></tr>')+'</tbody></table></div>'+invPager(rows);
 }
@@ -68179,7 +68472,9 @@ function invStockCell(i,c){
   return '<td class="n inv-stock-edit">'+invStockQtyHTML(d)+(shown.has('status')?'':invStockReasonHTML(d))+(shown.has('lastCount')?'':invStockSaveHTML(d))+'</td>';}
  if(d&&c.k==='status')return '<td class="inv-stock-edit inv-stock-why">'+invStockReasonHTML(d)+'</td>';
  if(d&&c.k==='lastCount')return '<td class="inv-stock-edit">'+invStockSaveHTML(d)+'</td>';
- if(c.k==='item')return '<td data-raw><button type="button" class="fin-link inv-glass" title="Journal" '+onAct('click',invOpenJournal,String(r.key))+'>'+esc(v)+'</button>'+(r.off?' <span class="pill warn">inactive</span>':'')+'</td>';
+/* Что правят в строке (Count, Add, Remove) — словом перед названием (владелец 12.12.2026:
+   своя колонка 120 px перед Item стояла пустой всё остальное время). */
+ if(c.k==='item')return '<td data-raw>'+(d?'<span class="inv-stock-label" data-inv-stock-edit="'+esc(d.kind)+'">'+(d.kind==='count'?'Count':d.kind==='add'?'Add':'Remove')+'</span> ':'')+'<button type="button" class="fin-link inv-glass" title="Journal" '+onAct('click',invOpenJournal,String(r.key))+'>'+esc(v)+'</button>'+(r.off?' <span class="pill warn">inactive</span>':'')+'</td>';
  if(c.k==='measures')return '<td class="nowrap">'+(v?'<b>'+esc(v)+'</b>':'<span class="mut">—</span>')+'</td>';
  if(c.k==='onHand')return '<td class="n'+(r.onHand<0?' inv-neg':'')+'">'+esc(v)+'</td>';
  if(c.k==='reserved')return '<td class="n">'+esc(v)+(r.orders.length?'<div class="inv-note">'+esc(r.orders.length>2?r.orders.length+' orders':r.orders.map(o=>o.n+(r.orders.length>1?': '+o.qty:'')).join(', '))+'</div>':'')+'</td>';
@@ -68208,17 +68503,12 @@ function invStockQtyHTML(d){
  return '<input id="inv_stock_qty" type="number" min="'+(d.kind==='count'?0:1)+'" step="1" inputmode="numeric" aria-label="'+(d.kind==='count'?'Counted':d.kind==='add'?'Add':'Remove')+'" placeholder="'+(d.kind==='count'?'counted':d.kind==='add'?'+ pcs':'− pcs')+'" value="'+esc(d.qty)+'" '+onAct('input',invStockQty,EL)+' '+onAct('keydown',invStockKey,EVENT)+'><span class="inv-diff" data-inv-stock-diff></span>';
 }
 function invStockReasonHTML(d){
- const reasons=d.kind==='add'?INV_ADD:d.kind==='remove'?SINV_REMOVE:stockReasonsActive();
+ const reasons=stockReasonsActive(d.kind==='add'?'add':d.kind==='remove'?'remove':'count');
  return '<select aria-label="Reason" data-inv-stock-reason '+onAct('change',invStockSet,'reason',EL_VALUE)+'><option value="">Reason…</option>'+reasons.map(x=>'<option'+(x===d.reason?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
   '<input type="text" maxlength="200" aria-label="Note" placeholder="Note" value="'+esc(d.note)+'" '+onAct('input',invStockSet,'note',EL_VALUE)+'>';
 }
 function invStockSaveHTML(d){
  return '<button type="button" class="sm pri" data-inv-stock-save '+onAct('click',invStockSave)+'>Save</button><button type="button" class="sm" aria-label="Cancel" '+onAct('click',invStockCancel)+'>×</button>';
-}
-function invStockActs(i){
- const r=i.r,d=invStockEdit&&invStockEdit.id===r.id?invStockEdit:null;
- if(d)return '<td class="inv-acts inv-stock-edit" data-inv-stock-edit="'+esc(d.kind)+'"><span class="inv-stock-label">'+(d.kind==='count'?'Count':d.kind==='add'?'Add':'Remove')+'</span></td>';
- return '<td></td>';
 }
 /* Под таблицей (вариант D3): что посчитано и поправлено сегодня. */
 function invStockLog(rows){
@@ -68234,7 +68524,7 @@ function invStockLog(rows){
 }
 function invStockView(infos){
  const rows=salesListRows(infos),cols=salesListColumns(),all=infos.map(i=>i.r);
- return invStockTiles(salesListRows(infos,['status']).map(i=>i.r))+invListFilters(infos)+invTable(cols,rows,invStockCell,'<th></th>',invStockActs,infos.length?'Nothing matches the filters.':'No stock items. Add them in Data → Stock items.',true)+invStockLog(all);
+ return invStockTiles(salesListRows(infos,['status']).map(i=>i.r))+invListFilters(infos)+invTable(cols,rows,invStockCell,'','',infos.length?'Nothing matches the filters.':'No stock items. Add them in Data → Stock items.')+invStockLog(all);
 }
 /* Из карточки Data: Inventory → Stock items, журнал этой позиции. */
 function invOpenStock(id){navGo('inventory');if(tab!=='inventory')return;invGo('journal');invOpenJournal(sinvKey(id));}
@@ -68348,7 +68638,7 @@ function invMovePickHTML(f){
 }
 function invMoveHTML(){
  const d=invMoveDraft;if(!d)return '';const r=d.key?invRowFind(d.key):null;if(d.key&&!r)return '';
- const [title,btn]=INV_MOVE[d.kind],reasons=d.kind==='add'?INV_ADD:d.kind==='writeoff'?INV_WRITE_OFF:stockReasonsActive();
+ const [title,btn]=INV_MOVE[d.kind],reasons=stockReasonsActive(d.kind==='add'?'add':d.kind==='writeoff'?'remove':'count');
  return '<section class="card inv-writeoff" data-inv-writeoff-form data-inv-move="'+esc(d.kind)+'"><h3>'+(r?esc(title)+' · '+esc(r.code)+' '+esc(invSizeText(r))+' <span class="mut">· on rack '+esc(r.onRack)+'</span>':'Glass on rack')+'</h3><div class="inv-wo-fields">'+
   (r?'':invMovePickHTML(d.pick)+'</div><div class="inv-wo-fields inv-mv-row">')+
   '<label>'+(d.kind==='count'?'On the rack':'Sheets')+'<input id="inv_wo_qty" type="number" min="'+(d.kind==='count'?0:1)+'" step="1" inputmode="numeric" value="'+esc(d.qty)+'" '+onAct('input',invMoveSet,'qty',EL_VALUE)+'></label>'+
@@ -68408,8 +68698,7 @@ let invSizeNotice='';
 function invSizesView(){
  const data=accessCan('masterdata'),link=(c,k)=>data?'<button type="button" class="fin-link" data-inv-size-supply="'+esc(c)+'" title="Supply row in Data" '+onAct('click',invSizeSupplyOpen,String(c),String(k))+'>'+esc(c)+'</button>':esc(c);
  const sizes=cutSheetSizes(),whose=x=>[x.shop?'All glass':'',x.codes.slice(0,4).map(c=>link(c,x.key)).join(', ')+(x.codes.length>4?' +'+(x.codes.length-4):'')].filter(Boolean).join(' · ');
- return '<p class="mut">Supply sizes of a glass go first; shop sizes work for any glass. Trim and border — Data → Cutting.</p>'+
-  '<div data-inv-sizes>'+slTable('invSizes',{list:sizes,id:x=>x.key,cls:'ncr-table',empty:'No sheet sizes yet — glass shows Size missing.',noun:l=>l.length+' sheet size'+(l.length===1?'':'s'),fill:'glass',acts:50,
+ return '<div data-inv-sizes>'+slTable('invSizes',{list:sizes,id:x=>x.key,cls:'ncr-table',empty:'No sheet sizes yet — glass shows Size missing.',noun:l=>l.length+' sheet size'+(l.length===1?'':'s'),fill:'glass',acts:50,
    columns:()=>[{k:'sheet',label:'Sheet',type:'text',v:x=>frac16(x.w)+' × '+frac16(x.h)+'″',cell:x=>'<b>'+esc(frac16(x.w))+' × '+esc(frac16(x.h))+'″</b>'},
     {k:'glass',label:'Glass',type:'text',tokens:true,v:x=>[x.shop?'All glass':''].concat(x.codes).filter(Boolean).join(' · '),cell:x=>'<span class="mut">'+whose(x)+'</span>'},
     {k:'from',label:'From',type:'list',v:x=>x.codes.length?'Supply'+(x.shop?' · Shop':''):'Shop'},
@@ -68433,15 +68722,14 @@ function consCountDirty(){return Object.values(consCountDraft).some(v=>String(v)
 function consQty(v,unit){return (Math.round(v*100)/100).toLocaleString('en-US',{maximumFractionDigits:2})+' '+unit;}
 function invConsumablesView(){
  const rows=consRows(),tone={'OK':'ok','Short':'bad','Not counted':'','Pack size missing':'warn','Norm missing':'warn'};
- return '<p class="mut">Reserved on Save, used on IGU scan.</p>'+
-  (consNotice?'<div class="ncr-error" role="alert">'+esc(consNotice)+'</div>':'')+
+ return (consNotice?'<div class="ncr-error" role="alert">'+esc(consNotice)+'</div>':'')+
   '<div data-cons-table>'+slTable('invConsumables',{list:rows,id:r=>r.key,cls:'ncr-table',empty:'No spacers, sealants, gas or IGU parts in Master Data.',noun:l=>l.length+' item'+(l.length===1?'':'s'),fill:'item',
    columns:()=>[{k:'item',label:'Item',type:'text',v:r=>r.name,cell:r=>'<b data-raw>'+esc(r.name)+'</b>'+(r.off?' <span class="pill warn">inactive</span>':'')+'<div class="mut">'+esc(r.group)+(r.code?' · <span data-raw>'+esc(r.code)+'</span>':'')+'</div>'},
     {k:'group',label:'Group',type:'list',def:false,v:r=>r.group},{k:'code',label:'Code',type:'text',def:false,v:r=>r.code},{k:'unit',label:'Unit',type:'list',def:false,v:r=>r.unit},
     {k:'packs',label:'Bought in',type:'text',v:r=>String(consPacksHTML(r)).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),cell:r=>'<span class="cons-packs">'+consPacksHTML(r)+'</span>'}]
     .concat([['received','Received'],['used','Used'],['adjust','Count adj.'],['onHand','On hand'],['reserved','Reserved'],['free','Free']].map(([k,l])=>({k,label:l,type:'number',v:r=>r[k],cell:r=>'<span data-cons-'+k+'>'+esc(consQty(r[k],r.unit))+'</span>'})))
     .concat([{k:'status',label:'Status',type:'list',v:r=>r.status,cell:r=>'<span class="pill '+(tone[r.status]||'')+'">'+esc(r.status)+'</span>'},
-     {k:'counted',label:'Counted',type:'number',v:r=>consCountDraft[r.key]==null?'':consCountDraft[r.key],cell:r=>'<span class="inv-count-cell"><input type="number" min="0" step="any" class="inv-min" data-cons-count="'+esc(r.key)+'" value="'+(consCountDraft[r.key]==null?'':esc(consCountDraft[r.key]))+'" '+onAct('input',consCountInput,String(r.key),EL)+'>'+invWhyHTML(consCountWhy,'consCountWhy',r.key,String(consCountDraft[r.key]==null?'':consCountDraft[r.key]).trim()==='')+'</span>'}]),
+     {k:'counted',label:'Counted',type:'number',w:170,v:r=>consCountDraft[r.key]==null?'':consCountDraft[r.key],cell:r=>'<span class="inv-count-cell"><input type="number" min="0" step="any" class="inv-min" data-cons-count="'+esc(r.key)+'" value="'+(consCountDraft[r.key]==null?'':esc(consCountDraft[r.key]))+'" '+onAct('input',consCountInput,String(r.key),EL)+'>'+invWhyHTML(consCountWhy,'consCountWhy',r.key,String(consCountDraft[r.key]==null?'':consCountDraft[r.key]).trim()==='')+'</span>'}]),
    row:i=>({attrs:' data-cons-row="'+esc(i.x.key)+'"'})})+'</div>';
 }
 function consPackUi(key,v){const r=consSetPack(key,v);consNotice=r.ok?'':r.error;render();}
@@ -69053,14 +69341,14 @@ function costSetupLineRemove(id){costSetupEdit(r=>{r.lines=r.lines.filter(x=>x.i
 function costSetupSet(k,v){costSetupEdit(r=>{const n=v===''?null:Number(v);if(k==='targetPct')r.targetPct=n!=null&&Number.isFinite(n)&&n>0&&n<100?n:null;});}
 function costSetupHTML(){
  if(!costCan())return '';
- const r=costSetupRow()||{lines:[]},lines=Array.isArray(r.lines)?r.lines:[],total=costOverheadTotal(r);
+ const r=costSetupRow()||{lines:[]},lines=Array.isArray(r.lines)?r.lines:[];
  const table=slTable('mdSetupOverheads',{list:lines,id:l=>l.id,cls:'ncr-table',fill:'name',acts:50,empty:'No overheads',noun:l=>l.length+' line'+(l.length===1?'':'s'),
   columns:()=>[{k:'name',label:'Per month',type:'text',v:l=>l.name,cell:l=>`<input type="text" maxlength="60" placeholder="Rent" data-cost-line-name="${esc(l.id)}" value="${esc(l.name)}" ${onAct('change',costSetupLineSet,String(l.id),'name',EL_VALUE)}>`},
-   {k:'amount',label:'Amount',type:'number',w:170,money:true,v:l=>l.amount,cell:l=>`<span class="md-num"><input type="number" min="0" step="0.01" data-cost-line-amount="${esc(l.id)}" value="${l.amount==null?'':l.amount}" ${onAct('change',costSetupLineSet,String(l.id),'amount',EL_VALUE)}><span class="mut">CAD</span></span>`}],
+   {k:'amount',label:'Amount',type:'number',w:170,money:true,sum:true,v:l=>l.amount,cell:l=>`<span class="md-num"><input type="number" min="0" step="0.01" data-cost-line-amount="${esc(l.id)}" value="${l.amount==null?'':l.amount}" ${onAct('change',costSetupLineSet,String(l.id),'amount',EL_VALUE)}><span class="mut">CAD</span></span>`}],
   row:i=>({attrs:` data-cost-line="${esc(i.x.id)}"`,last:`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',costSetupLineRemove,String(i.x.id))}>×</button>`})});
  return `<h3>Overheads &amp; target margin <span class="pill">Cost &amp; margin</span></h3><p class="mut">Per month. Taken off Sales totals for the chosen dates.</p>
   <div class="cost-setup" data-cost-setup>
-   <div>${table}<div class="row md-setup-row"><button type="button" data-cost-line-add ${onAct('click',costSetupLineAdd)}>+ Line</button><span class="mut">Total per month</span><b data-cost-total>${esc(costMoneyText(total))}</b></div></div>
+   <div>${table}<div class="row md-setup-row"><button type="button" data-cost-line-add ${onAct('click',costSetupLineAdd)}>+ Line</button></div></div>
    <div class="cost-setup-side">
     <label class="cost-setup-target"><span>Target margin</span><span class="md-num"><input type="number" min="1" max="99" step="0.1" data-cost-target-pct value="${r.targetPct==null?'':r.targetPct}" ${onAct('change',costSetupSet,'targetPct',EL_VALUE)}><span class="mut">%</span></span></label>
     <p class="mut">Below the target — the Margin pill turns amber.</p>
@@ -81626,6 +81914,7 @@ function normalizeDB(){
  if(typeof normalizeNcrRecords==='function')normalizeNcrRecords();
  if(typeof normalizeGlassBatches==='function')normalizeGlassBatches();
  if(typeof normalizeNcrReasons==='function')normalizeNcrReasons();
+ if(typeof normalizeNcrActions==='function')normalizeNcrActions();
  if(typeof normalizeStockReasons==='function')normalizeStockReasons();
  if(typeof normalizeStickerTemplates==='function')normalizeStickerTemplates();
  if(typeof normalizeFormTemplates==='function')normalizeFormTemplates();
