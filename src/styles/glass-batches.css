@@ -18,7 +18,7 @@
 .gb-settings svg{width:15px;height:15px;display:block}
 .gb-state{font-size:11px;color:var(--text-2)}
 .gb-state.held{color:var(--warning)}.gb-state.released{color:var(--text-3)}.gb-state.done{color:var(--success);font-weight:700}
-.gb-footer{font-size:12px;font-weight:600;padding:10px 9px;background:var(--surface-2);border-top:1px solid var(--line)}
+.gb-footer{font-size:12px;font-weight:600;padding:10px 20px;background:var(--surface-2);border-top:1px solid var(--line)}
 .gb-pages{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:10px 4px;font-size:12px}
 .gb-pages button{padding:5px 10px}
 .gb-detail-tabs{display:flex;gap:6px;margin:0 0 14px;border-bottom:1px solid var(--line)}

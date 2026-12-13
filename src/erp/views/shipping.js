@@ -301,8 +301,13 @@ function shippingTopHTML(lookupField){
 }
 function shippingListFooter(rows,cols){
  const n={};rows.forEach(r=>{n[r.memo.status]=(n[r.memo.status]||0)+1;});
- const detail=SHIPPING_LIST_STATUSES.filter(k=>n[k]).map(k=>k+' '+n[k]).join(' · '),first=cols.findIndex(c=>salesListCalc(c)!=='none'),lead=first<0?cols.length:first;
- return `<tfoot><tr class="sl-foot"><td colspan="${lead+1}" class="sl-foot-head" data-foot-count><b>${rows.length.toLocaleString('en-US')} packing slip${rows.length===1?'':'s'}</b>${detail?`<small>${esc(detail)}</small>`:''}</td>${cols.slice(lead).map(c=>salesListCalcCell(c,rows)).join('')}<td></td></tr></tfoot>`;
+ const detail=SHIPPING_LIST_STATUSES.filter(k=>n[k]).map(k=>k+' '+n[k]).join(' · ');
+ /* Как Sales (владелец 12.12.2026): счёт — у колонки Packing slip (Count по умолчанию,
+    None — пусто), разбивка по статусам — подсказкой; каждой колонке своя клетка. */
+ const tip=rows.length+' packing slip'+(rows.length===1?'':'s')+(detail?' · '+detail:'');
+ const cells=cols.map(c=>c.k==='number'&&salesListCalc(c)==='count'?`<td class="sl-calc" data-foot-count title="${esc(tip)}"><small>Count</small><b>${rows.length.toLocaleString('en-US')}</b></td>`:salesListCalcCell(c,rows));
+ if(cells.every(x=>x==='<td></td>'))return '';
+ return `<tfoot><tr class="sl-foot"><td class="sl-check"></td>${cells.join('')}<td></td></tr></tfoot>`;
 }
 function shippingListHTML(lookupField){
  const infos=shippingListInfos(),p=salesListLoadPrefs();

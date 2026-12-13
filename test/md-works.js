@@ -136,11 +136,12 @@ module.exports=async function({page,eq}){
    return [+(b/a).toFixed(3),c,typeof GLASS_DENSITY_KG_M3];
   }finally{DB.materialWeightRates=JSON.parse(keep);}
  }),[1.04,null,'undefined']);
- eq('Hardware деревом: вид → серия → модели, модель открывается',await t.p.evaluate(()=>{
-  tab='masterdata';mdSetTab('hardware');render();
-  const k=DB.hardwareKind[0],node=document.querySelector(`[data-md-hw-kind="${k.code}"]`),n=hardwareModelsFor(k.code,true).length;
-  const btn=node&&node.querySelector('button');if(btn)btn.click();const open=mdHwModelEdit!==null;mdHwModelEdit=null;tab='dashboard';render();
-  return [!!node,node.textContent.includes(n+' models'),open];
- }),[true,true,true]);
+ eq('Hardware: дерева над таблицей нет (владелец 12.12.2026) — модели в таблице, фильтр вида, модель открывается Edit строки',await t.p.evaluate(()=>{
+  tab='masterdata';mdSetTab('hardware');render();const tree=!!document.querySelector('[data-md-hw-tree]');
+  const k=DB.hardwareKind[0],n=DB.hardwareModel.filter(m=>m.kind===k.code).length;mdHwFilterSet(k.code);
+  const rows=document.querySelectorAll('tr[data-md-row^="hardwareModel:"]').length,edit=document.querySelector('tr[data-md-row^="hardwareModel:"] button');
+  if(edit)edit.click();const open=mdHwModelEdit!==null;mdHwModelEdit=null;mdHwFilterSet('');tab='dashboard';render();
+  return [tree,rows===n,open];
+ }),[false,true,true]);
  await t.c.close();
 };

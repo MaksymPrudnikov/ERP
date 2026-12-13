@@ -26,7 +26,6 @@
    ===================================================================== */
 DEFAULT.stockItemEvent=[];
 const SINV_KINDS=['count','add','remove'];
-const SINV_REMOVE=['Damaged','Lost','Other'];
 const SINV_MAX=100000;
 function sinvKey(id){return 'stock:'+id;}
 /* Отправлено по строке заказа: «заказ|строка склада» → штуки. */

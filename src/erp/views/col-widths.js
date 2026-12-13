@@ -17,9 +17,10 @@
      текст — многоточие, полный — подсказкой при наведении.
    - Конец перетаскивания — отпускание где угодно (захват указателя);
      Escape — отмена. Ширина не трогает заказ, ввод и выделение строк.
-   - Адаптер с fill (список Sales, владелец 2.11.2026): таблица всегда на
-     ширинах, короткие колонки стоят на своих, остаток берёт колонка fill.
-     Её ширина не запоминается, пока её не потянули руками.
+   - Адаптер с fill (списки, владелец 2.11.2026): таблица всегда на ширинах и
+     на всё окно. С 12.12.2026 остаток делит не одна колонка fill, а заголовки
+     и ячейки, что режутся «…», потом текстовые колонки по долям (cwSpread).
+     Ширины, которые не тянули руками, не запоминаются.
    ===================================================================== */
 
 /* CW_MAX — защита от мусора в настройках; «резина» на широком экране бывает шире 1200 px (08.11.2026). */
@@ -44,6 +45,8 @@ function cwFixed(id){return Object.keys(cwWidths(id)).length>0;}
 function cwSum(a,keys,w){return a.lead.reduce((s,x)=>s+x,0)+keys.reduce((s,k)=>s+(w[k]||a.def(k)),0)+a.trail;}
 function cwColgroupFor(id,keys,w){
  const a=CW_TABLES[id];if(!a||(!a.fill&&!Object.keys(w).length))return '';
+ /* Типы колонок — на время отрисовки (у списка свой scope): их читает cwSpread. */
+ if(a.type)a.types=Object.fromEntries(keys.map(k=>[k,a.type(k)]));
  const free=!!a.fill&&keys.includes(a.fill)&&!w[a.fill];
  return `<colgroup>${a.lead.map(x=>`<col style="width:${x}px">`).join('')}${keys.map(k=>`<col data-cw-col="${k}"${free&&k===a.fill?'':` style="width:${w[k]||a.def(k)}px"`}>`).join('')}<col${free?` style="width:${a.trail}px"`:''}></colgroup>`;
 }
@@ -55,6 +58,64 @@ function cwTableAttrs(id,keys){
 function cwTableClass(id){return CW_TABLES[id]&&(cwFixed(id)||CW_TABLES[id].fill)?' cw-fixed':'';}
 function cwColgroup(id,keys){return cwColgroupFor(id,keys,cwWidths(id));}
 function cwGrip(){return '<span class="cw-grip" data-cw-grip aria-hidden="true"></span>';}
+/* Колонки по месту (владелец 12.12.2026, вариант Б). Таблица уже окна — лишнее
+   место отдаётся по порядку: заголовку колонки, пока он режется «…»; ячейкам,
+   которые режутся (до CW_GROW_MAX — длиннее остаётся «…» и подсказка); остаток —
+   текстовым колонкам (text, list) по долям их ширин. Числа и даты остаются
+   по своему размеру. Раньше весь остаток брала одна колонка fill: Customer
+   в Optimize 654 px под имя в 150 px. Потянутые руками колонки держат свою
+   ширину (правило Excel, 08.11.2026); все потянуты — место остаётся справа.
+   Только адаптеры с fill (списки); тип колонки — adapter.type(k) на время
+   отрисовки, без него число — колонка с классом n. */
+const CW_GROW_MAX=360;
+function cwLabelNeed(th){
+ /* Сколько не хватает заголовку: текст режется «…» — ширина колонки плюс срезанное. */
+ const l=th&&th.querySelector('[data-cw-label]');if(!l||l.scrollWidth<=l.clientWidth+1)return 0;
+ return Math.ceil(th.getBoundingClientRect().width+l.scrollWidth-l.clientWidth)+2;
+}
+/* Длина содержимого ячейки по строкам текста: блок (div) на всю ширину ячейки
+   не в счёт, поле ввода — до 140 px (у него ширина — сколько дадут). */
+function cwTextWidth(td){
+ const lines={},add=(top,w)=>{if(w>0){const k=Math.round(top);lines[k]=(lines[k]||0)+w;}},g=document.createRange(),walk=document.createTreeWalker(td,NodeFilter.SHOW_TEXT);let n;
+ while((n=walk.nextNode())){if(!n.nodeValue.trim())continue;g.selectNodeContents(n);const r=g.getBoundingClientRect();add(r.top,r.width);}
+ td.querySelectorAll('input:not([type=hidden]),select,svg,img').forEach(e=>{const r=e.getBoundingClientRect();add(r.top,e.matches('input,select')?Math.min(r.width,140):r.width);});
+ return Object.values(lines).reduce((m,x)=>Math.max(m,x),0);
+}
+function cwSpread(table,a,box){
+ if(!a.fill)return;
+ const saved=cwWidths(table.dataset.cwTable),head=table.tHead&&table.tHead.rows[table.tHead.rows.length-1];if(!head)return;
+ const rows=[...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);
+ let fixed=a.lead.reduce((s,x)=>s+x,0)+a.trail;const cols=[];
+ /* Колонка — по ключу заголовка (data-cw-key), ячейка — по месту заголовка в строке:
+    у таблиц без кнопок справа последней <col> заголовка нет. */
+ [...head.cells].forEach((th,i)=>{const k=th.dataset.cwKey,c=k&&table.querySelector(':scope>colgroup>col[data-cw-col="'+k+'"]');if(!c)return;
+  if(saved[k]){fixed+=saved[k];return;}
+  const w=parseFloat(c.style.width)||a.def(k);let cut=0;
+  rows.forEach(r=>{const td=r.cells[i];if(td.scrollWidth>td.clientWidth+1)cut=Math.max(cut,td.scrollWidth+2);});
+  const type=(a.types||{})[k]||(th.classList.contains('n')?'number':'text');
+  /* Колонка из одних галочек (Active) не растёт: галочка в 800 px — пустота. */
+  const tick=rows.length&&rows.every(r=>!!r.cells[i].querySelector('input[type=checkbox],input[type=radio]')&&!r.cells[i].textContent.trim());
+  /* Длина самого текста колонки (Range не режется overflow) — доля в остатке и предел роста. */
+  let text=0;rows.forEach(r=>{text=Math.max(text,cwTextWidth(r.cells[i]));});
+  cols.push({c,w,head:Math.max(0,cwLabelNeed(th)-w),cut:Math.min(cut,CW_GROW_MAX),text:Math.max(40,Math.ceil(text)+24),grow:(type==='text'||type==='list')&&!tick});});
+ let spare=box.clientWidth-fixed-cols.reduce((s,x)=>s+x.w,0);if(!cols.length||spare<=0)return;
+ const give=need=>{const tot=cols.reduce((s,x)=>s+need(x),0);if(tot<=0||spare<=0)return;const f=Math.min(1,spare/tot);cols.forEach(x=>{const d=Math.floor(need(x)*f);x.w+=d;spare-=d;});};
+ /* Колонка «резины» (fill) мерилась широкой — у неё «режется» не видно: ей — по тексту. */
+ give(x=>x.head);give(x=>Math.max(0,Math.min(CW_GROW_MAX,Math.max(x.cut,x.text))-x.w));
+ /* Текстовые — по долям своего текста, но не шире чем в 2,5 раза его (Part в 1046 px
+    под «Spacer» — владелец 12.12.2026, №3); что осталось — всем колонкам по долям. */
+ const share=(list,weight,cap)=>{let left=spare;list=list.slice();
+  while(left>0&&list.length){const tot=list.reduce((s,x)=>s+weight(x),0),lim=[];let used=0;
+   list.forEach(x=>{const d=Math.min(Math.floor(left*weight(x)/tot),cap?Math.max(0,cap(x)-x.w):Infinity);x.w+=d;used+=d;if(cap&&x.w>=cap(x))lim.push(x);});
+   left-=used;if(!lim.length||!used){break;}list=list.filter(x=>!lim.includes(x));}
+  spare=left;};
+ share(cols.filter(x=>x.grow),x=>x.text,x=>Math.max(x.text*2.5,x.text+120));
+ if(spare>0)share(cols,x=>x.w);
+ if(spare>0&&cols.length){cols[cols.length-1].w+=spare;spare=0;}
+ cols.forEach(x=>{x.c.style.width=Math.round(x.w)+'px';});
+ const all=table.querySelectorAll(':scope>colgroup>col'),last=all[all.length-1];if(last&&!last.dataset.cwCol&&!spare)last.style.width=a.trail+'px';
+ table.style.width='max(100%,'+Math.round(box.clientWidth-spare)+'px)';
+}
 /* Таблица шире своего окна (Data: каталог стекла, станции, спейсеры;
    владелец 27.11.2026: «таблица ездит») — колонки, которые руками не
    тянули, ужимаются поровну от лишнего, но не уже своего заголовка; длинный
@@ -64,9 +125,13 @@ function cwGrip(){return '<span class="cw-grip" data-cw-grip aria-hidden="true">
    minW колонки slTable) — для ячеек, которые нельзя резать «…»: поле с
    пометкой, две строки размера станции (владелец 27.11.2026, Stations). */
 function cwFit(table){
- const id=table.dataset.cwTable,a=id&&CW_TABLES[id];if(!a||!a.fit)return;
+ const id=table.dataset.cwTable,a=id&&CW_TABLES[id];if(!a)return;
+ /* Место — ширина того, в чём таблица стоит (у очередей Optimization обёртка не
+    прокручивается: окно прокрутки — вся страница). */
+ if(table.parentElement)cwSpread(table,a,table.parentElement);if(!a.fit)return;
  let wrap=table.parentElement;while(wrap&&wrap!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(wrap).overflowX))wrap=wrap.parentElement;
- if(!wrap||wrap===document.body)return;const over=table.offsetWidth-wrap.clientWidth;if(over<=1)return;
+ if(!wrap||wrap===document.body)return;
+ const over=table.offsetWidth-wrap.clientWidth;if(over<=1)return;
  const saved=cwWidths(id),cols=[...table.querySelectorAll('colgroup>col[data-cw-col]')].filter(c=>!saved[c.dataset.cwCol]&&c.style.width);
  /* Ширина текста заголовка — по самому тексту (Range), а не по ячейке. */
  const min=c=>{const th=table.querySelector('thead th[data-cw-key="'+c.dataset.cwCol+'"]'),l=th&&th.querySelector('[data-cw-label]');let t=0;if(l){const r=document.createRange();r.selectNodeContents(l);t=r.getBoundingClientRect().width;}return Math.max(CW_MIN+20,Math.ceil(t)+44);};

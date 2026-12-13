@@ -22,9 +22,9 @@ if(!Array.isArray(DB.masterDataEvent))DB.masterDataEvent=[];
 const MD_LOG_TABLES={
  glassProduct:'Glass',glassSheet:'Supply points',stockItem:'Stock items',heatTreatment:'Heat treatment',
  spacerVariant:'Spacers',gasProduct:'Gas',sealantProduct:'Sealants',interlayerProduct:'Interlayers',
- fritProduct:'Frit',spandrelProduct:'Spandrel',spandrelColour:'Spandrel colours',serviceRate:'Works',
+ fritProduct:'Frit',spandrelProduct:'Spandrel',spandrelColour:'Spandrel colours',muntinBar:'Muntin bars',serviceRate:'Works',
  hardwareKind:'Hardware kinds',hardwareModel:'Hardware models',materialWeightRates:'Weight norms',
- edgeAllowance:'Cutting allowance',station:'Stations',ncrReason:'NCR reasons',carrier:'Dollies & Skids',truck:'Trucks',
+ edgeAllowance:'Cutting allowance',station:'Stations',ncrReason:'NCR reasons',ncrAction:'NCR actions',carrier:'Dollies & Skids',truck:'Trucks',
  priceList:'Price lists',itemGroup:'Item groups',
  spacerSystem:'Spacer systems',surroundRecipe:'Surround recipes',iguPart:'IGU parts',stockReason:'Stock reasons'
 };

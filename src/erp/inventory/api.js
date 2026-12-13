@@ -19,6 +19,8 @@ const STOCK_API=new Set([
  'stockReasonAdd', // Новая причина списания (общий экран причин).
  'stockReasonRename', // Переименовать причину.
  'stockReasonSetActive', // Включить или выключить причину.
+ 'stockReasonSetUse', // Где причина показывается: пересчёт, приход, списание.
+ 'stockReasonUses', // Где причина показывается — для экрана Data → Stock reasons.
  /* Чтения: листы. */
  'invSize', // Размер листа: ширина и высота по порядку.
  'invSizeText', // Размер листа для экрана.

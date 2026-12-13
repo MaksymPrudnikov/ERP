@@ -43,3 +43,11 @@ button.inv-tile{cursor:pointer}button.inv-tile:hover{border-color:var(--line-str
 tr:has(.inv-stock-edit) td{background:var(--accent-soft)}
 .inv-stock-log{margin:14px 20px 18px;display:flex;flex-direction:column;gap:8px}
 .inv-stock-log-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* Counted (Count и Consumables): поле на одно число, разница и Write off — в ряд,
+   причина и заметка — под ними столбиком; ячейка не режется «…» (владелец 12.12.2026). */
+table.cw-fixed>tbody>tr>td.inv-count-cell,table.cw-fixed>tbody>tr>td:has(>.inv-count-cell){overflow:visible;text-overflow:clip}
+table.cw-fixed td.inv-count-cell>input[type=number],table.cw-fixed .inv-count-cell>input[type=number]{width:72px!important}
+.inv-count-cell .inv-why{flex-direction:column;align-items:flex-start;width:150px}.inv-count-cell .inv-why select,.inv-count-cell .inv-why input{width:150px;max-width:150px}
+td:has(>.inv-count-cell) .inv-why{margin-left:auto}
+/* Добавить размер листа — с отступом карточки, не на краю таблицы. */
+.cut-size-add[data-inv-size-add]{margin:14px 20px 18px}

@@ -600,21 +600,22 @@ function salesListFooter(rows,cols){
  const orders=rows.filter(r=>!r.q&&!r.n),quotes=rows.filter(r=>r.q),ncrs=rows.filter(r=>r.n);
  const tally=(list,fn)=>{const m={};list.forEach(r=>{const s=fn(r);m[s]=(m[s]||0)+1;});return Object.keys(m).map(k=>k+' '+m[k]).join(' · ');};
  const detail=[tally(orders,r=>r.a?salesListValue(r,'status'):salesStatusLabel(r.o)),quotes.length?'Quotes: '+tally(quotes,r=>salesStatusLabel(r.o,salesListStatus(r.o))):'',ncrs.length?'NCR: '+tally(ncrs,r=>r.memo.status):''].filter(Boolean).join(' · ');
- /* В очередях (Optimization, Shipping) квот не бывает — квоты считают и
-    мешают в Sales (владелец, 7.10.2026): только «N orders». */
+ /* В очередях (Optimization, Shipping) квот не бывает — «N orders» (владелец, 7.10.2026). */
  const queue=salesListScope()!=='sales';
- const head=`<b>${queue?orders.length+' order'+(orders.length===1?'':'s'):rows.length+' row'+(rows.length===1?'':'s')+' · Orders '+orders.length+' · Quotes '+quotes.length+(salesShow.ncr?' · NCR '+ncrs.length:'')}</b>${detail?`<small>${esc(detail)}</small>`:''}`;
- const first=cols.findIndex(c=>salesListCalc(c)!=='none'),lead=first<0?cols.length:first;
- const sums=cols.slice(lead).map(c=>salesListCalcCell(c,rows)).join('');
- /* Sales: «Rows» над числом; разбивка по видам и статусам — в подсказке. */
- if(!queue)return `<tfoot><tr class="sl-foot"><td class="sl-check"></td>${lead?`<td colspan="${lead}" class="sl-calc sl-foot-head" data-foot-count title="${esc(rows.length+' row'+(rows.length===1?'':'s')+' · Orders '+orders.length+' · Quotes '+quotes.length+(salesShow.ncr?' · NCR '+ncrs.length:'')+(detail?' · '+detail:''))}"><small>Rows</small><b>${rows.length.toLocaleString('en-US')}</b></td>`:''}${sums}<td></td></tr></tfoot>`;
- return `<tfoot><tr class="sl-foot"><td colspan="${lead+1}" class="sl-foot-head" data-foot-count>${head}</td>${sums}<td></td></tr></tfoot>`;
+ const tip=(queue?orders.length+' order'+(orders.length===1?'':'s'):rows.length+' row'+(rows.length===1?'':'s')+' · Orders '+orders.length+' · Quotes '+quotes.length+(salesShow.ncr?' · NCR '+ncrs.length:''))+(detail?' · '+detail:'');
+ /* Итог — каждой колонке своя клетка, под своим заголовком (владелец 12.12.2026:
+    «1 order» не должен растягиваться на полтаблицы по центру). Счёт строк — у
+    колонки Number, разбивка по видам и статусам — подсказкой. */
+ const cells=cols.map(c=>c.k==='number'&&salesListCalc(c)==='count'?`<td class="sl-calc" data-foot-count title="${esc(tip)}"><small>Count</small><b>${rows.length.toLocaleString('en-US')}</b></td>`:salesListCalcCell(c,rows));
+ if(cells.every(x=>x==='<td></td>'))return '';
+ return `<tfoot><tr class="sl-foot"><td class="sl-check"></td>${cells.join('')}<td></td></tr></tfoot>`;
 }
-/* Что считать под колонкой: выбранное в меню, иначе Sum у числовых с итогом. */
 function salesListCalcOptions(col){return col.type==='number'?SALES_LIST_CALC_NUMBER:SALES_LIST_CALC_TEXT;}
-function salesListCalc(col){const v=salesListLoadPrefs().calc[col.k];return salesListCalcOptions(col).some(x=>x[0]===v)?v:col.sum?'sum':'none';}
+/* Number по умолчанию — Count (владелец 12.12.2026: счёт строк — выбор колонки Number,
+   None — пусто; раньше «Rows» стоял всегда, общей клеткой до первого итога). */
+function salesListCalc(col){const v=salesListLoadPrefs().calc[col.k];return salesListCalcOptions(col).some(x=>x[0]===v)?v:col.sum?'sum':col.k==='number'&&salesListCalcHere()?'count':'none';}
 function salesListSetCalc(k,v){const p=salesListLoadPrefs();p.calc[k]=v;salesListSavePrefs();render();}
-function salesListCalcHere(){return ['sales','optimization','shipping','shippingPS'].includes(salesListScope());}
+function salesListCalcHere(){return ['sales','optimization','shipping','shippingPS','shippingAwaiting','shippingDone'].includes(salesListScope());}
 function salesListCalcCell(c,rows){
  const kind=salesListCalc(c);if(kind==='none')return '<td></td>';
  const vals=rows.map(r=>salesListValue(r,c.k)).filter(v=>v!=null&&v!==''),nums=vals.map(Number),total=nums.reduce((s,v)=>s+v,0);
@@ -832,7 +833,7 @@ cwRegister('sales',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>{const c=salesListColumn(k);return SALES_LIST_WIDTH[k]||(c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[68],trail:20,fill:'customer'
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[68],trail:20,fill:'customer',type:k=>(salesListColumn(k)||{}).type
 });
 /* Список PS (Shipping → Shipments): те же жесты, свои ширины; справа кнопка Print. */
 const SHIPPING_LIST_WIDTH={number:116,customer:110,date:84,method:94,skids:110,units:76,area:80,kg:90,glass:150,balance:100,status:180};
@@ -840,7 +841,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>SHIPPING_LIST_WIDTH[k]||100,
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer'
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer',type:k=>(salesListColumn(k)||{}).type
 });
 
 /* Остальные списки с шапкой Sales: очередь заказов, батчи, стекло, листы, Production
@@ -851,7 +852,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>{const c=salesListColumn(k);return SALES_LIST_WIDTH[k]||(c&&c.station?64:c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill,type:k=>(salesListColumn(k)||{}).type
 }));
 
 /* Заголовок колонки любого списка: фильтр и сортировка, ширина и перенос. */
@@ -864,7 +865,7 @@ function salesListCwTable(keys,lead,trail,defs){
  if(!CW_TABLES[id])cwRegister(id,{widths:()=>salesListLoadPrefs().widths||{},
   save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
   def:k=>{const c=salesListColumn(k);return (defs&&defs[k])||SALES_LIST_WIDTH[k]||(c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
-  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,
+  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,type:k=>(salesListColumn(k)||{}).type,
   /* Остаток ширины — Customer, Glass, Item, Name, Supplier или первая текстовая колонка: у каждой таблицы своя «резина». */
   fill:['customer','glass','item','name','supplierName','description'].find(k=>keys.includes(k))||keys.find(k=>{const c=salesListColumn(k);return c&&c.type==='text';})||''});
  return {cls:cwTableClass(id),attrs:cwTableAttrs(id,keys),col:cwColgroup(id,keys)};

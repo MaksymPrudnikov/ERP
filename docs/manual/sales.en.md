@@ -390,8 +390,11 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Muntin** bars are always plumb and level, 90°; a clear size stands in its own cell, turned when the cell is narrow.
   **Layout**: Grid — the usual grid (Vertical, Horizontal); **Prairie** — a frame along the edge with one number,
   **From edge**: from the glass edge to the middle of the bar on all four sides. When the glass size changes, the frame
-  keeps that distance. The price is for 9 sections. A number too big for the glass — a red line
-  "From edge does not fit this glass", and no bars on the drawing.
+  keeps that distance. A Prairie priced by sections is 9 sections. A number too big for the glass — a red line
+  "From edge does not fit this glass", and no bars on the drawing. **Profile / colour** — the profiles of Data → IGU parts →
+  Muntin bars. **Price** (12 Dec 2026): the quantity follows **Count by** of the Muntin work in Works (sections, bar feet,
+  bars or a unit; the order line reads “Muntin sections”, “Muntin bar length”, “Muntin bars” or “Muntin”); the rate is the
+  customer price list, else the profile's own price, else the Works price.
 - **Angles** are your choice: move the mouse over the drawing and **∠** appears at the corners (hint: degrees); click —
   the angle stays on the drawing and in print (a square mark for a right angle). To remove it click the angle →
   **hide**. In mm — the same (from 8 Dec 2026; before, mm angles were always on).

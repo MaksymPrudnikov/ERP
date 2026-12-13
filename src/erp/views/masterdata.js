@@ -61,7 +61,8 @@ const MD_MATERIAL_VIEWS={
              {k:'surroundRecipe',   label:'Surround recipes', view:'recipe'},
              {k:'gasProduct',       label:'Gas'},
              {k:'sealantProduct',   label:'Sealants'},
-             {k:'iguPart',          label:'IGU parts'}],
+             {k:'iguPart',          label:'IGU parts'},
+             {k:'muntinBar',        label:'Muntin bars'}],
  lamination:[{k:'interlayerProduct',label:'Interlayers'}],
  stock:     [{k:'stockItem',        label:'Stock items'}]
 };
@@ -170,7 +171,7 @@ function viewMdSetup(){
    .concat(pct.map(k=>({k:'on_'+k.replace(/[^A-Za-z0-9_]/g,'_'),label:lbl(k),type:'list',w:k==='card'?105:90,v:c=>c.on.includes(k)?'Yes':'No',cell:(c,v,i)=>`<input type="checkbox" data-setup-code-on="${esc(c.id)}:${esc(k)}" ${c.on.includes(k)?'checked':''} ${onAct('change',orderSetupCodeToggle,i.i,String(k),EL_CHECKED)}>`})),
     [{k:'used',label:'What it means',type:'text',v:(c,i)=>'',cell:(c,v,i)=>`<span class="mut">${esc(usedBy(c,i.i))}</span>`}]),
   row:i=>({attrs:` data-setup-code-row="${esc(i.x.id)}"`,last:codes.length>1?`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupCodeRemove,i.i)}>×</button>`:''})});
- const cardTable=slTable('mdSetupCards',{list:s.cardNetworks,id:n=>n.id,cls:'ncr-table',fill:'rate',acts:50,empty:'No cards',noun:l=>l.length+' card'+(l.length===1?'':'s'),
+ const cardTable=slTable('mdSetupCards',{list:s.cardNetworks,id:n=>n.id,cls:'ncr-table',fill:'name',acts:50,empty:'No cards',noun:l=>l.length+' card'+(l.length===1?'':'s'),
   columns:()=>[{k:'name',label:'Name on order',type:'text',w:260,v:n=>n.name,cell:(n,v,i)=>`<input type="text" maxlength="60" value="${esc(n.name)}" ${onAct('change',orderSetupCardSet,i.i,'name',EL_VALUE)}>`},{k:'rate',label:'Rate',type:'number',w:170,v:n=>n.rate,cell:(n,v,i)=>`<span class="md-num"><input type="number" min="0" step="0.01" value="${n.rate}" ${onAct('change',orderSetupCardSet,i.i,'rate',EL_VALUE)}><span class="mut">%</span></span>`}],
   row:i=>({attrs:` data-setup-card="${esc(i.x.id)}"`,last:`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupCardRemove,i.i)}>×</button>`})});
  return `<div class="md-setup" data-md-setup>
@@ -465,7 +466,7 @@ const MD_SALE_RULES=[['md_minArea','minAreaFt2','Min area, ft²','Bills at least
 /* keys — только эти правила: карточка с вкладками раскладывает их по своим
    вкладкам (минимум суммы — в Prices, размеры — в Measurements). */
 function mdSaleRulesFields(r,keys){
- return MD_SALE_RULES.filter(x=>!keys||keys.includes(x[1])).map(([id,k,label,hint])=>`<div><label>${label}</label><input id="${id}" type="number" min="0" step="0.01" value="${r[k]==null?'':esc(r[k])}" placeholder="—">${hint?`<div class="hint">${hint}</div>`:''}</div>`).join('');
+ return MD_SALE_RULES.filter(x=>!keys||keys.includes(x[1])).map(([id,k,label,hint])=>`<div><label>${label}</label><input id="${id}" type="number" min="0" step="0.01" value="${r[k]==null?'':esc(r[k])}" placeholder="${hint?esc(hint.replace(/\.$/,'')):'—'}"></div>`).join('');
 }
 function mdSaleRulesRead(){
  const v=id=>{const el=document.getElementById(id);return el?el.value:'';};
@@ -777,6 +778,11 @@ function mdSpacerEditRow(id){
  const sp=(DB.spacerVariant||[]).find(x=>x.id===id);if(!sp)return;
  mdSpacerEdit=id;mdSpacerDraft=JSON.parse(JSON.stringify(sp));mdSeen.spacer=JSON.stringify(sp);render();
 }
+/* Сколько единиц склада в единице закупки — серым в поле: «ft per box» по
+   выбранным единицам (владелец 12.12.2026: пример «1 box = 1880 ft» под полем
+   был ни к чему — у другой рамки длина другая). */
+function mdSpacerPackText(stock,buy){const a=mdUnitName(stock),b=mdUnitName(buy);return a&&b?a+' per '+b:'—';}
+function mdSpacerPackHint(){const i=document.getElementById('md_spPack');if(i)i.placeholder=mdSpacerPackText(mdVal('md_spStockUnit'),mdVal('md_spBuyUnit'));}
 /* Карточка рамки в виде плана (md-card): вкладки как в Spiel плюс
    расход по рецепту обвязки и склад расходников. */
 function mdSpacerForm(){
@@ -784,7 +790,7 @@ function mdSpacerForm(){
  const nominal=spacerNominalMm(r.size),systems=DB.spacerSystem||[],sys=spacerSystemByName(r.system),rec=surroundRecipeById(r.recipeId);
  const sysOpts=systems.map(x=>`<option data-raw value="${esc(x.name)}" ${x.name===r.system?'selected':''}>${esc(x.name)}${x.family?' · '+esc(x.family):''}</option>`).join('')+(r.system&&!sys?`<option data-raw value="${esc(r.system)}" selected>${esc(r.system)} · not in the list</option>`:'');
  const num=(id,v,attrs)=>`<input id="${id}" type="number" ${attrs||'step="any" min="0"'} value="${v==null?'':esc(v)}" placeholder="—">`;
- const unit=(id,v)=>`<select id="${id}"><option value="">—</option>${mdUnitOptions(v)}</select>`;
+ const unit=(id,v)=>`<select id="${id}" ${onAct('change',mdSpacerPackHint)}><option value="">—</option>${mdUnitOptions(v)}</select>`;
  const cost=r.purchasePrice!=null&&r.packQty?r.purchasePrice/r.packQty:null;
  const general=`<div class="grid">
    ${mdField('System *',`<select id="md_spSystem">${sysOpts}</select>`,'Systems: below the list.')}
@@ -795,7 +801,7 @@ function mdSpacerForm(){
  const units=`<div class="grid">
    ${mdField('Stocking unit',unit('md_spStockUnit',r.stockingUnit))}
    ${mdField('Purchase unit',unit('md_spBuyUnit',r.purchaseUnit))}
-   ${mdField('Per purchase unit',num('md_spPack',r.packQty),'1 box = 1880 ft')}
+   ${mdField('Per purchase unit',num('md_spPack',r.packQty).replace('placeholder="—"',`placeholder="${esc(mdSpacerPackText(r.stockingUnit,r.purchaseUnit))}"`))}
    ${mdField('Sales unit',`<select id="md_salesunit"><option value="">sq ft</option>${mdUnitOptions(r.salesUnit)}</select>`)}
   </div>`;
  const measure=`<div class="grid">
@@ -895,16 +901,10 @@ function mdHwKindUsage(code){
 function mdHwModelUsage(id){
  return (DB.shapeDef||[]).reduce((n,s)=>n+((s.manufacturingItems||[]).filter(i=>i.modelId===id).length),0);
 }
-/* Hardware деревом (этап 5 плана Master Data): вид → серия → модели;
-   модель открывается по клику. Только вид: правят в карточках ниже. */
-function mdHwTreeHTML(){
- const kinds=DB.hardwareKind||[],models=DB.hardwareModel||[];
- const node=k=>{const list=models.filter(m=>m.kind===k.code),series=[...new Set(list.map(m=>m.series||''))].sort();
-  return `<li class="md-st-node" data-md-hw-kind="${esc(k.code)}"><div><b data-raw>${esc(hardwareKindName(k.code))}</b> <span class="mono" data-raw>${esc(k.code)}</span> <span class="mut">${list.length} models</span>${k.active===false?' <span class="pill warn">inactive</span>':''}</div>
-   ${series.map(sr=>`<div class="md-st-kids"><span class="mut">${sr?esc(sr):'No series'} ·</span> ${list.filter(m=>(m.series||'')===sr).sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(m=>`<button type="button" class="pill${m.active===false?' warn':''}" data-raw ${onAct('click',mdHwModelEditRow,String(m.id??''))}>${esc(m.name)}</button>`).join(' ')}</div>`).join('')}</li>`;};
- return `<div class="md-st-tree" data-md-hw-tree><ol><li class="md-st-step"><ul>${kinds.map(node).join('')||'<li class="mut">No kinds</li>'}</ul></li></ol></div>`;
-}
-/* Дерево, потом модели — их правят чаще; виды ниже (аудит D-4). */
+/* Модели, потом виды (аудит D-4). Дерева «вид → серия → модели» над таблицей
+   нет (владелец 12.12.2026): всё то же есть в таблице — Kind, Series, фильтр
+   видов, Models в Kinds. Заголовок, фильтр и + New — одной строкой; картинка
+   выреза — только в карточке модели, в таблице — название выреза. */
 function viewMdHardware(){
  if(mdHwKindEdit!==null)return mdHwKindForm();
  if(mdHwModelEdit!==null)return mdHwModelForm();
@@ -912,15 +912,12 @@ function viewMdHardware(){
  const shown=mdHwFilter?models.filter(m=>m.kind===mdHwFilter):models;
  const sorted=shown.slice().sort((a,b)=>String(a.kind).localeCompare(String(b.kind))||String(a.series||'').localeCompare(String(b.series||''))||String(a.name).localeCompare(String(b.name)));
  const orphans=models.filter(m=>!hardwareKindRow(m.kind)).length;
- return `<div class="sub">Kind → series → models.</div>
-  ${mdHwTreeHTML()}
-  ${orphans?`<div class="note">Models without a kind: <b>${orphans}</b>. Give them a kind.</div>`:''}
-  <div class="section-title"><h3>Models</h3><span class="pill info">as on the shop template</span></div>
-  <div class="md-toolbar" data-md-hw-models><select aria-label="Kind" ${onAct('change',mdHwFilterSet,EL_VALUE)}><option value="">All kinds</option>${kinds.map(k=>`<option value="${esc(k.code)}" ${mdHwFilter===k.code?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select><span class="sp"></span><button class="pri" ${onAct('click',mdHwModelNew)}>+ New model</button></div>
+ return `${orphans?`<div class="note">Models without a kind: <b>${orphans}</b>. Give them a kind.</div>`:''}
+  <div class="md-hw-head" data-md-hw-models><h3>Models</h3><select aria-label="Kind" ${onAct('change',mdHwFilterSet,EL_VALUE)}><option value="">All kinds</option>${kinds.map(k=>`<option value="${esc(k.code)}" ${mdHwFilter===k.code?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select><span class="sp"></span><button class="pri" ${onAct('click',mdHwModelNew)}>+ New model</button></div>
 ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
    const used=mdHwModelUsage(m.id),kind=hardwareKindRow(m.kind);
    return `<tr data-md-row="hardwareModel:${esc(m.id)}"><td><b>${raw(m.name)}</b>${m.note?`<div class="mut">${raw(m.note)}</div>`:''}</td>
-    <td class="md-hw-cut">${m.cutout?`<span class="md-hw-pic">${shapeHwCutPictureSvg(m.cutout,{w:170,h:120,simple:true})}</span><span class="mut">${esc(SHAPE_HW_CUT_NAMES[m.cutout.type])}</span>`:'<span class="mut">name only</span>'}</td>
+    <td data-md-hw-cut>${m.cutout?esc(SHAPE_HW_CUT_NAMES[m.cutout.type]):'<span class="mut">name only</span>'}</td>
     <td>${m.maker?raw(m.maker):'<span class="mut">—</span>'}${m.link?` · <a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer">link</a>`:''}</td>
     <td>${kind?raw(hardwareKindName(m.kind)):'<span class="pill warn">no kind</span>'}</td>
     <td>${m.series?raw(m.series):'<span class="mut">—</span>'}</td>
@@ -932,7 +929,7 @@ ${slTable('mdHwModels',{list:sorted,id:m=>m.id,rowHTML:m=>{
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwModelEditRow,String(m.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwModelDelete,String(m.id??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no models',noun:l=>l.length+' models',fill:'name',
    columns:()=>[{k:'name',label:'Model',type:'text',td:0,v:m=>m.name},{k:'cutout',label:'Cutout',type:'list',td:1,v:m=>m.cutout?SHAPE_HW_CUT_NAMES[m.cutout.type]:'name only'},{k:'maker',label:'Maker · Link',type:'list',td:2,v:m=>m.maker||''},{k:'kind',label:'Kind',type:'list',td:3,v:m=>hardwareKindRow(m.kind)?hardwareKindName(m.kind):'no kind'},{k:'series',label:'Series',type:'list',td:4,v:m=>m.series||''},{k:'short',label:'On the drawing',type:'text',td:5,v:m=>hardwareModelShort(m)},{k:'mm',label:'Glass thickness',type:'text',td:6,v:m=>m.thickness||''},{k:'supplierCode',label:'Supplier code',type:'text',td:7,v:m=>m.supplierCode||''},{k:'used',label:'On drawings',type:'number',td:8,v:m=>mdHwModelUsage(m.id)},{k:'status',label:'Status',type:'list',td:9,v:m=>m.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:m=>m.note||''}]})}
-  <div class="section-title"><h3>Kinds</h3><span class="pill info">code goes on the drawing</span></div>
+  <div class="md-hw-head"><h3>Kinds</h3><span class="sp"></span><button ${onAct('click',mdHwKindNew)}>+ New kind</button></div>
 ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
    const used=mdHwKindUsage(k.code);
    return `<tr><td><b>${raw(hardwareKindName(k.code))}</b><div class="mut"><span data-raw>${esc(k.name)} · ${esc(k.nameEn)}</span></div></td>
@@ -944,7 +941,7 @@ ${slTable('mdHwKinds',{list:kinds,id:k=>k.code,rowHTML:k=>{
     <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdHwKindEditRow,String(k.code??''))}>Edit</button><button class="sm dl" ${onAct('click',mdHwKindDelete,String(k.code??''))}>×</button></td></tr>`;
   },lastTd:-1,acts:110,empty:'no kinds',noun:l=>l.length+' kinds',fill:'name',
    columns:()=>[{k:'name',label:'Kind',type:'text',td:0,v:k=>hardwareKindName(k.code)},{k:'code',label:'Code',type:'text',td:1,v:k=>k.code},{k:'short',label:'On the drawing',type:'text',td:2,v:k=>k.short},{k:'models',label:'Models',type:'number',sum:true,td:3,v:k=>hardwareModelsFor(k.code,true).length},{k:'used',label:'On drawings',type:'number',td:4,v:k=>mdHwKindUsage(k.code)},{k:'status',label:'Status',type:'list',td:5,v:k=>k.active===false?'inactive':'active'},{k:'note',label:'Note',type:'text',def:false,v:k=>k.note||''}]})}
-  <div class="row"><button ${onAct('click',mdHwKindNew)}>+ New kind</button></div>`;
+`;
 }
 function mdHwKindNew(){mdHwKindEdit='new';mdHwKindDraft={code:'',name:'',nameEn:'',short:'',active:true,note:''};render();}
 function mdHwKindEditRow(code){const k=hardwareKindRow(code);if(!k)return;mdHwKindEdit=code;mdHwKindDraft=JSON.parse(JSON.stringify(k));mdSeen.hwKind=JSON.stringify(k);render();}
@@ -952,10 +949,10 @@ function mdHwKindForm(){
  const r=mdHwKindDraft,isNew=mdHwKindEdit==='new';
  return `<div class="form"><h3>${isNew?'New hardware kind':'Edit kind'}</h3>
   <div class="grid">
-   <div><label>Code *</label><input id="md_hwKindCode" value="${esc(r.code)}" placeholder="pivot" ${isNew?'':'readonly class="ro"'}><div class="hint">Latin, no spaces; fixed once set.</div></div>
+   <div><label>Code *</label><input id="md_hwKindCode" value="${esc(r.code)}" placeholder="pivot · Latin, no spaces; fixed once set" ${isNew?'':'readonly class="ro"'}></div>
    <div><label>Name *</label><input id="md_hwKindName" value="${esc(r.name)}" placeholder="Pivot"></div>
-   <div><label>Name (EN) *</label><input id="md_hwKindNameEn" value="${esc(r.nameEn)}" placeholder="Pivot"><div class="hint">Name in each language.</div></div>
-   <div><label>Drawing code</label><input id="md_hwKindShort" value="${esc(r.short)}" placeholder="PVT" maxlength="6"><div class="hint">Empty — from the code.</div></div>
+   <div><label>Name (EN) *</label><input id="md_hwKindNameEn" value="${esc(r.nameEn)}" placeholder="Pivot · Name in each language"></div>
+   <div><label>Drawing code</label><input id="md_hwKindShort" value="${esc(r.short)}" placeholder="PVT · Empty — from the code" maxlength="6"></div>
    <div><label>Status</label><select id="md_hwKindActive"><option value="1" ${r.active===false?'':'selected'}>active</option><option value="0" ${r.active===false?'selected':''}>inactive</option></select><div class="hint">Inactive — hidden in new drawings.</div></div>
   </div>
   <div style="margin-top:12px"><label>Note</label><input id="md_hwKindNote" value="${esc(r.note||'')}"></div>
@@ -992,10 +989,10 @@ function mdHwModelForm(){
  const r=mdHwModelDraft,isNew=mdHwModelEdit==='new',kinds=DB.hardwareKind||[];
  const fields=`<div class="grid">
    <div><label>Kind *</label><select id="md_hwModelKind">${kinds.map(k=>`<option value="${esc(k.code)}" ${k.code===r.kind?'selected':''} data-raw>${esc(hardwareKindName(k.code))}</option>`).join('')}</select></div>
-   <div class="md-wide"><label>Name *</label><input id="md_hwModelName" value="${esc(r.name)}" placeholder="Vienna 180"><div class="hint">As on the shop template.</div></div>
-   <div><label>Series</label><input id="md_hwModelSeries" value="${esc(r.series||'')}" placeholder="Vienna"><div class="hint">List order only.</div></div>
-   <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')}" maxlength="10"><div class="hint">Empty — from the name.</div></div>
-   <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″"><div class="hint">Note, not calculated.</div></div>
+   <div class="md-wide"><label>Name *</label><input id="md_hwModelName" value="${esc(r.name)}" placeholder="Vienna 180 · As on the shop template"></div>
+   <div><label>Series</label><input id="md_hwModelSeries" value="${esc(r.series||'')}" placeholder="Vienna · List order only"></div>
+   <div><label>On the drawing</label><input id="md_hwModelShort" value="${esc(r.short||'')}" placeholder="${esc(hwDeriveModelShort(r.name,r.series)||'GEN37')} · Empty — from the name" maxlength="10"></div>
+   <div><label>Glass thickness</label><input id="md_hwModelThickness" value="${esc(r.thickness||'')}" placeholder="3/8″ · 1/2″ · Note, not calculated"></div>
    <div><label>Supplier code</label><input id="md_hwModelCode" value="${esc(r.supplierCode||'')}"></div>
    <div><label>Maker</label><input id="md_hwModelMaker" list="mdHwMakers" value="${esc(r.maker||'')}"><datalist id="mdHwMakers">${hardwareMakers().map(k=>`<option value="${esc(k)}">`).join('')}</datalist></div>
    <div class="md-wide"><label>Link</label><input id="md_hwModelLink" value="${esc(r.link||'')}" placeholder="https://"></div>
@@ -1343,6 +1340,7 @@ const MD_CATALOGUES=[
  {k:'gasProduct',        label:'Gas',              prefix:'GAS',  what:'cavity fill'},
  {k:'sealantProduct',    label:'Sealants',         prefix:'SEAL', what:'primary and secondary seal'},
  {k:'iguPart',           label:'IGU parts',        prefix:'IGU',  what:'desiccant, connectors and other surround parts'},
+ {k:'muntinBar',         label:'Muntin bars',      prefix:'MB',   what:'grille bars between the glass'},
  {k:'interlayerProduct', label:'Interlayers',      prefix:'ILR',  what:'lamination films, price per ply'},
  {k:'fritProduct',       label:'Frit',             prefix:'FRIT', what:'silkscreen, surcharge per ft²'},
  {k:'spandrelProduct',   label:'Spandrel',         prefix:'SPAN', what:'opaque panels, surcharge per ft²'},
@@ -1362,6 +1360,11 @@ function mdPriceUnitSync(v){const el=document.querySelector('[data-md-price-unit
 function mdCatDef(){return MD_CATALOGUES.find(c=>c.k===mdCatKind)||MD_CATALOGUES[0];}
 function mdCatRows(){return Array.isArray(DB[mdCatKind])?DB[mdCatKind]:[];}
 function mdCatIsColour(){return mdCatKind==='spandrelColour';}
+function mdCatIsMuntin(){return mdCatKind==='muntinBar';}
+/* Профиль Muntin строкой: «5/8″ × 1/4″», «Black / White»; цена — своя или из Works. */
+function mdMuntinSizeText(b){return frac16(b.faceWidthIn)+'″ × '+frac16(b.depthIn)+'″';}
+function mdMuntinColourText(b){return b.exteriorColor===b.interiorColor?b.exteriorColor:b.exteriorColor+' / '+b.interiorColor;}
+function mdMuntinWorksPrice(){const w=(DB.serviceRate||[]).find(x=>x&&x.id==='muntinSection'),t=w&&w.tiers&&w.tiers[0];return t&&t.price!=null?+t.price:null;}
 /* Прайс — не свободный список. Каждая строка отвечает работе, которую система
    умеет посчитать: у неё есть база (штука, дюйм, площадь) и место в счёте.
    Строка, заведённая руками, ни в один счёт не попадёт — начислять её некому.
@@ -1410,6 +1413,8 @@ function viewMdCatalogues(){
    columns:()=>[{k:'name',label:'Name',type:'text',td:0,v:x=>x.name}].concat(rate?[
      {k:'station',label:'Station',type:'list',td:1,v:x=>x.station||''},{k:'unit',label:'Unit',type:'list',td:2,v:x=>x.unit},{k:'price',label:'Price by thickness, mm',type:'text',td:3,v:x=>mdWorkTiersText(x)},
      {k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'no rate':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id},{k:'note',label:'Note',type:'text',def:false,v:x=>x.note||''}]
+    :mdCatIsMuntin()?[{k:'size',label:'Size',type:'list',td:1,v:x=>mdMuntinSizeText(x)},{k:'colours',label:'Colours',type:'list',td:2,v:x=>mdMuntinColourText(x)},
+     {k:'salePrice',label:'Price, CAD',type:'number',td:3,v:x=>x.salePrice==null?'':Number(x.salePrice)},{k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'inactive':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id}]
     :[{k:'code',label:'Code',type:'text',td:1,v:x=>x.code||''}].concat(colour?[{k:'family',label:'Family',type:'list',td:2,v:x=>x.family||''},{k:'spandrel',label:'Spandrel',type:'list',td:3,v:x=>x.productId?((DB.spandrelProduct||[]).find(p=>p.id===x.productId)||{}).name||x.productId:'any'}]
      :[{k:'supplier',label:'Supplier',type:'list',td:2,v:x=>x.supplier||''},{k:'salePrice',label:'Price, CAD',type:'number',td:3,v:x=>x.salePrice==null?'':Number(x.salePrice)}],
      [{k:'status',label:'Status',type:'list',td:4,v:x=>x.active===false?'inactive':'active'},{k:'id',label:'ID',type:'text',def:false,v:x=>x.id},{k:'sub',label:'Subcategory',type:'list',def:false,v:x=>x.subcategory||''}]))})}
@@ -1424,6 +1429,13 @@ function mdCatRowHTML(x){
   <td class="mono">${esc(mdWorkTiersText(x))}${warn.length?` <span class="pill warn" title="${esc(warn.join('; '))}">${warn.length} warning${warn.length===1?'':'s'}</span>`:''}</td>
   <td><span class="pill ${x.active===false?'warn':'ok'}">${x.active===false?'no rate':'active'}</span></td>
   <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdCatEditRow,String(x.id??''))}>Edit</button></td></tr>`;}
+ if(mdCatIsMuntin()){const wp=mdMuntinWorksPrice(),sw=h=>`<i class="md-swatch" style="background:${esc(h)}"></i>`;return `<tr data-md-row="muntinBar:${esc(x.id)}">
+  <td><b>${raw(x.name)}</b><div class="mut mono">${raw(x.id)}</div></td>
+  <td class="mono">${esc(mdMuntinSizeText(x))}</td>
+  <td>${sw(x.exteriorHex)}${x.interiorHex!==x.exteriorHex?sw(x.interiorHex):''} ${raw(mdMuntinColourText(x))}</td>
+  <td class="n">${x.salePrice==null?`<span class="mut" title="Price from Works">${wp==null?'—':esc(wp.toFixed(2))} · Works</span>`:esc(Number(x.salePrice).toFixed(2))}</td>
+  <td><span class="pill ${x.active===false?'warn':'ok'}">${x.active===false?'inactive':'active'}</span></td>
+  <td style="white-space:nowrap"><button class="sm" ${onAct('click',mdCatEditRow,String(x.id??''))}>Edit</button><button class="sm dl" ${onAct('click',mdCatDelete,String(x.id??''))}>×</button></td></tr>`;}
  const scope=colour?(x.productId?((DB.spandrelProduct||[]).find(p=>p.id===x.productId)||{}).name||x.productId:'any'):'';
  return `<tr data-md-row="${esc(mdCatKind)}:${esc(x.id)}">
   <td><b>${raw(x.name)}</b><div class="mut mono">${raw(x.id)}${x.subcategory?' · '+esc(x.subcategory):''}${mdCatKind==='stockItem'&&stockMeasureText(x)?' · '+esc(stockMeasureText(x)):''}</div>${x.sellsAsOwnLine?'<span class="pill info">own order line</span>':''}${MD_CAT_WORK.includes(mdCatKind)?`<div class="mut">Work: ${x.workId?esc((salesServiceRateRow(x.workId)||{}).name||x.workId):'—'}</div>`:''}</td>
@@ -1438,6 +1450,8 @@ function mdCatNew(){
  mdCatEdit='new';
  mdCatDraft=mdCatIsColour()
   ?{id:'',name:'',code:'',family:'Gray',productId:'',active:true}
+  :mdCatIsMuntin()
+  ?normalizeMuntinBar({id:'',name:'',faceWidthIn:0.625,depthIn:0.25,exteriorColor:'Black',interiorColor:'Black'})
   :mdCatIsRate()
   ?{id:'',name:'',unit:'pc',station:'',tiers:[{id:'t1',from:null,to:null,price:null}],
     family:'',appliesBy:'',appliesFrom:null,appliesTo:null,note:'',active:true}
@@ -1460,7 +1474,8 @@ function mdCatForm(){
   /* Карточка работы в виде плана (md-card): общее, когда применяется, цены. */
   const general=`<div class="grid">
     <div><label>Name *</label><input id="md_catName" value="${esc(r.name)}"></div>
-    <div><label>Unit</label><select id="md_catUnit">${(r.rule?[r.unit]:['pc','in','ft²']).map(u=>`<option value="${esc(u)}" ${u===r.unit?'selected':''}>${esc(u)}</option>`).join('')}</select><div class="hint">Label of the price</div></div>
+    ${r.id==='muntinSection'?`<div><label>Count by</label><select id="md_catCountBy">${Object.keys(SERVICE_MUNTIN_COUNT).map(k=>`<option value="${k}" ${k===(r.countBy||'sections')?'selected':''}>${esc(SERVICE_MUNTIN_COUNT[k])}</option>`).join('')}</select><div class="hint">Quantity on the order line</div></div>`
+    :`<div><label>Unit</label><select id="md_catUnit">${(r.rule?[r.unit]:['pc','in','ft²']).map(u=>`<option value="${esc(u)}" ${u===r.unit?'selected':''}>${esc(u)}</option>`).join('')}</select><div class="hint">Label of the price</div></div>`}
     ${r.rule?'':`<div><label>Station</label><select id="md_catStation"><option value="">— no station —</option>${stations.map(st=>`<option value="${esc(st.code)}" ${st.code===(r.station||'')?'selected':''}>${esc(st.code)} · ${esc(st.nameEn||st.name)}</option>`).join('')}</select><div class="hint">Empty: price only</div></div>`}
    </div>
    <div class="grid">
@@ -1469,7 +1484,7 @@ function mdCatForm(){
    </div>`;
   const applies=`<div class="grid">
     ${r.rule?'':`<div><label>Applies by</label><select id="md_catAppliesBy" ${onAct('change',mdWorkDraftRedraw)}><option value="" ${r.appliesBy?'':'selected'}>always</option><option value="diameter" ${r.appliesBy==='diameter'?'selected':''}>hole diameter, inches</option></select></div>
-    ${r.appliesBy?`<div><label>Family</label><input id="md_catFamily" value="${esc(r.family||'')}"><div class="hint">Shared by all hole rows</div></div>
+    ${r.appliesBy?`<div><label>Family</label><input placeholder="Shared by all hole rows" id="md_catFamily" value="${esc(r.family||'')}"></div>
     <div><label>Diameter from</label><input id="md_catFrom" type="number" step="any" min="0" value="${v(r.appliesFrom)}" placeholder="no limit"></div>
     <div><label>Diameter to</label><input id="md_catTo" type="number" step="any" min="0" value="${v(r.appliesTo)}" placeholder="no limit"></div>`:''}`}
    </div>
@@ -1479,7 +1494,7 @@ function mdCatForm(){
     <div><label>Unit types</label><div>${SERVICE_RULE_UNIT_TYPES.map(t=>`<label class="chk"><input type="checkbox" id="md_ruleT_${t}" ${r.rule.unitTypes.includes(t)?'checked':''}> ${t}</label>`).join(' ')}</div><div class="hint">None: any unit</div></div>
     <div><label>Unit area over, ft²</label><input id="md_ruleOver" type="number" step="any" min="0" value="${v(r.rule.areaOver)}" placeholder="no limit"></div>
     <div><label>Unit area under, ft²</label><input id="md_ruleUnder" type="number" step="any" min="0" value="${v(r.rule.areaUnder)}" placeholder="no limit"></div>
-    ${r.rule.kind==='percent'?`<div><label>Order</label><input id="md_rulePriority" type="number" step="1" value="${v(r.rule.priority)}"><div class="hint">Smaller first</div></div>
+    ${r.rule.kind==='percent'?`<div><label>Order</label><input placeholder="Smaller first" id="md_rulePriority" type="number" step="1" value="${v(r.rule.priority)}"></div>
     <div><label class="md-chk-space" aria-hidden="true">&nbsp;</label><label class="chk"><input type="checkbox" id="md_ruleOnTop" ${r.rule.onTop?'checked':''}> On top of earlier surcharges</label></div>`:''}`:''}
    </div>`;
   const prices=`${r.rule?'<p class="mut">Value: Applies tab.</p>':`<label>Price by glass thickness</label>
@@ -1488,13 +1503,14 @@ function mdCatForm(){
    </tbody></table>`)}
    <div class="row"><button class="sm" data-md-tier-add ${onAct('click',mdWorkTierAdd)}>+ Row</button><span class="hint">From and to included. Empty: no limit.</span></div>
    <div class="grid">
-    <div><label>Round quantity up to</label><input id="md_catRoundTo" type="number" step="any" min="0" value="${v(r.roundTo)}" placeholder="no rounding"><div class="hint">In the work's unit</div></div>
-    <div><label>Min charge, CAD</label><input id="md_catMinCharge" type="number" step="0.01" min="0" value="${v(r.minCharge)}" placeholder="no minimum"><div class="hint">Per unit</div></div>
-    ${r.unit==='ft²'?`<div><label>Min area, ft²</label><input id="md_catMinArea" type="number" step="any" min="0" value="${v(r.minAreaFt2)}" placeholder="real area"><div class="hint">Order can change</div></div>`:''}
+    <div><label>Round quantity up to</label><input id="md_catRoundTo" type="number" step="any" min="0" value="${v(r.roundTo)}" placeholder="no rounding · In the work's unit"></div>
+    <div><label>Min charge, CAD</label><input id="md_catMinCharge" type="number" step="0.01" min="0" value="${v(r.minCharge)}" placeholder="no minimum · Per unit"></div>
+    ${r.unit==='ft²'?`<div><label>Min area, ft²</label><input id="md_catMinArea" type="number" step="any" min="0" value="${v(r.minAreaFt2)}" placeholder="real area · Order can change"></div>`:''}
     ${(()=>{const s=orderSetup(),cur=r.chargeCode!=null?r.chargeCode:isNew&&s.workCode!==s.chargeCodes[0].id?s.workCode:'';
      return `<div><label>Charge code</label><select id="md_catChargeCode"><option value="" ${cur?'':'selected'}>Default · ${esc(s.chargeCodes[0].name)}</option>${s.chargeCodes.slice(1).map(c=>`<option value="${esc(c.id)}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><div class="hint">${esc(orderChargeSetText((orderSetupCodeOn(cur)||s.chargeCodes[0].on),s.charges))}</div></div>`;})()}
-    ${r.id==='miter'?`<div><label>Angle from, °</label><input id="md_catAngleMin" type="number" step="0.1" min="0" value="${v(r.angleMin)}" placeholder="any"><div class="hint">Outside asks at Save</div></div><div><label>Angle to, °</label><input id="md_catAngleMax" type="number" step="0.1" min="0" value="${v(r.angleMax)}" placeholder="any"></div>`:''}
+    ${r.id==='miter'?`<div><label>Angle from, °</label><input id="md_catAngleMin" type="number" step="0.1" min="0" value="${v(r.angleMin)}" placeholder="any · Outside asks at Save"></div><div><label>Angle to, °</label><input id="md_catAngleMax" type="number" step="0.1" min="0" value="${v(r.angleMax)}" placeholder="any"></div>`:''}
    </div>`}
+   ${r.id==='muntinSection'?(()=>{const own=(DB.muntinBar||[]).filter(b=>b&&b.salePrice!=null);return own.length?`<p class="mut" data-md-muntin-own>Own price: ${own.map(b=>esc(b.name)+' '+esc(Number(b.salePrice).toFixed(2))).join(' · ')} — Data → Muntin bars.</p>`:'';})():''}
    ${isNew||r.rule?'':mdPriceListsHTML('service:'+r.id)}`;
   return mdCardHTML({form:'work',crumb:['Works',r.rule?'Surcharges':'Works'],title:isNew?'New work':raw(r.name||r.id),
    status:isNew?null:r.active===false?['no rate','warn']:['active','ok'],code:isNew?'':r.id,
@@ -1510,6 +1526,12 @@ function mdCatForm(){
  const foot=`<div class="err" id="e_mdCat"></div><div class="row"><button class="pri" ${onAct('click',mdCatSave)}>Save</button><button ${onAct('click',mdCatCancel)}>Cancel</button></div>`;
  const card=tabs=>mdCardHTML({form:'cat-'+mdCatKind,crumb:[MD_WORK_CATALOGUES.includes(mdCatKind)?'Works':'Materials',def.label],title:isNew?'New':raw(r.name||r.id),
   status:isNew?null:r.active===false?['inactive','warn']:['active','ok'],code:isNew?'':(r.code||r.id),tabs,foot});
+ if(mdCatIsMuntin()){const wp=mdMuntinWorksPrice(),dim=(id,v)=>`<input id="${id}" value="${esc(frac16(v))}" placeholder="5/8">`;
+  const colour=(k,label)=>mdField(label,`<span class="md-colour"><input id="md_mb${k}" value="${esc(r[k.toLowerCase()+'Color'])}"><input type="color" id="md_mb${k}Hex" value="${esc(r[k.toLowerCase()+'Hex'])}" aria-label="${label} swatch"></span>`);
+  return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
+    ${mdField('Face width, in',dim('md_mbFace',r.faceWidthIn))}${mdField('Depth, in',dim('md_mbDepth',r.depthIn))}
+    ${colour('Exterior','Outside colour')}${colour('Interior','Inside colour')}${f.status}</div>`},
+   {k:'prices',label:'Prices',html:`<div class="grid">${mdField('Price, CAD',`<input id="md_catPrice" type="number" step="0.01" min="0" value="${r.salePrice==null?'':r.salePrice}" placeholder="${wp==null?'—':esc(wp.toFixed(2))} · Works">`)}</div>`}]);}
  if(colour)return card([{k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}
    ${mdField('Family',`<input id="md_catFamily" list="md_catFamilyList" value="${esc(r.family||'')}"><datalist id="md_catFamilyList">${familyHints.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,'Empty — no family.')}
    ${mdField('Spandrel',`<select id="md_catProduct"><option value="" ${r.productId?'':'selected'}>— any spandrel —</option>${(DB.spandrelProduct||[]).map(p=>`<option value="${esc(p.id)}" ${p.id===r.productId?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'Empty — any spandrel.')}
@@ -1535,7 +1557,7 @@ function mdCatForm(){
  f.density=mdCatKind==='gasProduct'?mdField('Density, kg/m³',`<input id="md_catDensity" type="number" step="any" min="0" value="${r.densityKgM3==null?'':r.densityKgM3}" placeholder="unknown">`,'Gas weight = density × cavity volume.'):'';
  /* Части обвязки продаются за свою единицу — те же вкладки, что у рамки. */
  if(f.unit)return card([
-  {k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}${f.supplier}${mdStationViaHTML(mdCatKind)}${f.work}${f.status}${f.ownLine}</div>`},
+  {k:'general',label:'General',html:`<div class="grid">${f.name}${f.code}${f.supplier}${mdStationViaHTML(mdCatKind)}${f.work}${mdCatKind==='fritProduct'?mdField('Colours',`<input id="md_catColors" value="${esc(fritColorList(r.colors).join(', '))}">`,'Comma between.'):''}${f.status}${f.ownLine}</div>`},
   {k:'units',label:'Units',html:`<div class="grid">${f.unit}</div>`},
   {k:'measure',label:'Measurements',html:`<div class="grid">${f.density}${mdSaleRulesFields(r,['minAreaFt2','minWidthIn','minHeightIn','maxWidthIn','maxHeightIn'])}</div>`,missing:mdCatKind==='gasProduct'&&r.densityKgM3==null},
   {k:'prices',label:'Prices',html:`<div class="grid">${f.price}${glaze?'':mdSaleRulesFields(r,['minCharge'])}</div>${isNew?'':mdPriceListsHTML('item:'+mdCatKind+':'+r.id)}`,missing:r.salePrice==null}]);
@@ -1566,8 +1588,8 @@ function mdStockMeasureLiveRow(m){return mdStockMeasureRow(m).replace('>','><td 
 function mdFilmSupplyRow(x){x=x||{};const v=k=>x[k]==null?'':esc(x[k]);
  return `<tr data-md-film-supply><td><input data-k="supplier" value="${v('supplier')}"></td><td><input data-k="widthIn" type="number" min="0" step="any" value="${v('widthIn')}"></td><td><input data-k="thicknessMm" type="number" min="0" step="any" value="${v('thicknessMm')}"></td><td${accessCost()?'':' hidden'}><input data-k="price" type="number" min="0" step="any" value="${v('price')}"></td><td${accessCost()?'':' hidden'}><input data-k="per" value="${v('per')}" placeholder="roll"></td><td><button type="button" class="sm dl" ${onAct('click',mdRowRemove,EL)}>×</button></td></tr>`;}
 function mdFilmFields(r){
- return `<div><label>Ply, mm</label><input id="md_filmPly" type="number" min="0" step="any" value="${r.plyMm==null?'':r.plyMm}"><div class="hint">One layer; price is per layer</div></div>
-  <div><label>Thicknesses, mm</label><input id="md_filmThick" value="${esc((r.thicknessesMm||[]).join(', '))}"><div class="hint">Offered in the order</div></div>`;
+ return `<div><label>Ply, mm</label><input placeholder="One layer; price is per layer" id="md_filmPly" type="number" min="0" step="any" value="${r.plyMm==null?'':r.plyMm}"></div>
+  <div><label>Thicknesses, mm</label><input placeholder="Offered in the order" id="md_filmThick" value="${esc((r.thicknessesMm||[]).join(', '))}"></div>`;
 }
 function mdFilmSupplyHTML(r){
  return `<div data-md-film-supplies><label>Supply</label><div class="sales-table-wrap">${slFromTable('mdFilmSupply',`<table class="ncr-table"><thead><tr><th>Supplier</th><th>Roll width, in</th><th>Thickness, mm</th>${accessCost()?'<th>Price, CAD</th><th>Per</th>':''}<th></th></tr></thead><tbody>${(r.supply||[]).map(mdFilmSupplyRow).join('')}</tbody></table>`)}</div>
@@ -1660,6 +1682,8 @@ function mdWorkDraftRead(keep){
   appliesBy:appliesBy,family:appliesBy?(document.getElementById('md_catFamily')?mdVal('md_catFamily'):r.family||'hole'):'',
   appliesFrom:appliesBy?(from===undefined?r.appliesFrom:from):null,appliesTo:appliesBy?(to===undefined?r.appliesTo:to):null,
   note:mdVal('md_catNote'),active:mdVal('md_catActive')!=='0'});
+ /* Muntin: единица следует за «Count by» — фут у длины бара, штука у остального. */
+ const cb=document.getElementById('md_catCountBy');if(cb){next.countBy=cb.value;next.unit=cb.value==='length'?'ft':'pc';}
  /* Код сборов работы (27.11.2026): пусто — как у стекла заказа. */
  const cc=document.getElementById('md_catChargeCode');if(cc&&!rule){if(cc.value)next.chargeCode=cc.value;else delete next.chargeCode;}
  /* Пределы угла митры (27.11.2026): пустое поле — без предела. */
@@ -1708,6 +1732,13 @@ function mdCatSave(){
  let next,filmD=null;
  if(colour){
   next={id:id,name:name,code:code,family:mdVal('md_catFamily'),productId:mdVal('md_catProduct'),active:active};
+ }else if(mdCatIsMuntin()){
+  const len=v=>{const t=String(v||'').trim();if(!t)return null;const p=fabParseDimStrict(t);return p&&p.ok&&p.v>0?p.v:NaN;};
+  const face=len(mdVal('md_mbFace')),depth=len(mdVal('md_mbDepth')),typed=mdVal('md_catPrice'),price=typed===''?null:+typed;
+  if(!(face>0)||!(depth>0))return fail(e,'Face width and depth are inches, for example 5/8');
+  if(price!=null&&(!isFinite(price)||price<0))return fail(e,'Price must be a non-negative number or empty');
+  next=normalizeMuntinBar(Object.assign({},mdCatEdit==='new'?{}:mdCatDraft,{id,name,code,faceWidthIn:face,depthIn:depth,
+   exteriorColor:mdVal('md_mbExterior'),interiorColor:mdVal('md_mbInterior'),exteriorHex:mdVal('md_mbExteriorHex'),interiorHex:mdVal('md_mbInteriorHex'),salePrice:price,active}));
  }else{
   const typed=mdVal('md_catPrice'),price=typed===''?null:+typed;
   if(price!=null&&(!isFinite(price)||price<0))return fail(e,'Price must be a non-negative number or empty');
@@ -1725,7 +1756,8 @@ function mdCatSave(){
   if(mdCatKind==='gasProduct'&&density!==''&&(!isFinite(+density)||+density<0))return fail(e,'Density must be a non-negative number or empty');
   next=Object.assign({},prev,MD_CAT_SALE_UNIT.includes(mdCatKind)?Object.assign(mdSaleRulesRead(),{salesUnit:mdVal('md_salesunit')}):{},mdCatKind==='gasProduct'?{densityKgM3:density===''?null:+density}:{},film||{},stock||{},MD_CAT_WORK.includes(mdCatKind)?{workId:mdVal('md_catWork')}:{},{id:id,name:name,code:code,supplier:mdVal('md_catSupplier'),salePrice:price,
    sellsAsOwnLine:ownLineEl?ownLineEl.checked:!!prev.sellsAsOwnLine,
-   subcategory:subcatEl?subcatEl.value:(prev.subcategory||''),active:active});
+   subcategory:subcatEl?subcatEl.value:(prev.subcategory||''),active:active},
+   mdCatKind==='fritProduct'&&document.getElementById('md_catColors')?{colors:fritColorList(mdVal('md_catColors'))}:{});
  }
  if(!Array.isArray(DB[mdCatKind]))DB[mdCatKind]=[];
  if(mdCatEdit==='new')DB[mdCatKind].push(next);
@@ -1743,13 +1775,15 @@ function mdCatSave(){
    несимметрична: лишнее предупреждение человек прочитает и решит сам, а
    пропущенное молча испортит старый заказ. */
 function mdCatUsed(id){
- const needle='"'+id+'"';
- return (DB.salesOrder||[]).some(o=>{try{return JSON.stringify(o).indexOf(needle)>=0;}catch(err){return false;}});
+ const needle='"'+id+'"',hit=o=>{try{return JSON.stringify(o).indexOf(needle)>=0;}catch(err){return false;}};
+ /* Профиль Muntin живёт в форме строки, а не в заказе. */
+ return (DB.salesOrder||[]).some(hit)||mdCatKind==='muntinBar'&&(DB.shapeDef||[]).some(hit);
 }
 function mdCatDelete(id){
  const used=mdCatUsed(id);
  if(!confirm(used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
  if(!Array.isArray(DB[mdCatKind]))return;
  DB[mdCatKind]=DB[mdCatKind].filter(x=>x.id!==id);
+ if(mdCatKind==='muntinBar')muntinBarsSync();
  mdCatEdit=null;mdCatDraft=null;touch();render();
 }
