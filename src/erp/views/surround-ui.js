@@ -12,7 +12,7 @@ function mdRecipePartOptions(value){
  const opt=(v,l)=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`;
  let html=Object.keys(SURROUND_SLOTS).map(k=>opt(k,SURROUND_SLOTS[k]+' of the cavity')).join('');
  SURROUND_PART_TABLES.forEach(t=>(DB[t]||[]).forEach(x=>{if(x&&x.id)html+=opt(t+':'+x.id,x.name||x.id);}));
- if(value&&!surroundPartValid(value)||value&&value.indexOf(':')>0&&!mdById(value.slice(0,value.indexOf(':')),value.slice(value.indexOf(':')+1)))html+=opt(value,'Removed · '+value);
+ if(value&&!surroundPartValid(value)||value&&value.indexOf(':')>0&&!(DB[value.slice(0,value.indexOf(':'))]||[]).some(x=>x&&x.id===value.slice(value.indexOf(':')+1)))html+=opt(value,'Removed · '+value);
  return html;
 }
 function viewMdRecipes(){

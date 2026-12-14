@@ -348,8 +348,9 @@ function docDateWeek(v){
 }
 
 /* ------------------------------ Бланк ------------------------------- */
-function docBuildModel(kind,order,opts){
- order=salesOrderArg(order);opts=Object.assign(docBaseOptions(kind),opts||{},{glassNames:kind==='workOrder'?'short':'name'});
+function docBuildModel(kind,order,opts){order=salesOrderArg(order);return mdWithPins(order,()=>docBuildModelOf(kind,order,opts));}
+function docBuildModelOf(kind,order,opts){
+ opts=Object.assign(docBaseOptions(kind),opts||{},{glassNames:kind==='workOrder'?'short':'name'});
  const sale=kind!=='workOrder',mode=sale?opts.priceMode:'none',C=salesFindCustomer(order.customerId),company=DB.company||{};
  const number=order.businessNumber||'Draft',docName=docKindLabel(kind),terms=finTermsFor(order);
  const model={kind,sale,mode,opts,title:DOC_TITLES[kind],docName,number,customerName:C?(C.legalName||C.displayName):'',po:order.customerPo||'',

@@ -2669,7 +2669,8 @@ function shapePrintButtonHTML(){
   if(!lites.length)return `<button class='shape-print-btn' ${onAct('click',shapePrintDrawing)} title='Print drawing or save as PDF'>Print / PDF</button>`;
   return `<span class='doc-print-pick'><button class='shape-print-btn' data-shape-print-menu-btn ${onAct('click',shapePrintMenuToggle)} title='Print drawing or save as PDF'>Print / PDF ▾</button>${sPrintMenu?`<span class='doc-print-menu' data-shape-print-menu><button type='button' ${onAct('click',shapePrintDrawing,'unit')}>Unit</button>${lites.map(function(i){return `<button type='button' ${onAct('click',shapePrintDrawing,i)}>Lite ${i+1}</button>`;}).join('')}<button type='button' ${onAct('click',shapePrintDrawing,'all')}>All · ${lites.length+1}</button></span>`:''}</span>`;
 }
-function shapePrintDrawing(which){
+function shapePrintDrawing(which){return mdWithPins(salesSheetOrder(),function(){return shapePrintDrawingOf(which);});}
+function shapePrintDrawingOf(which){
   var r=shapeDraftResult(),e=document.getElementById('e_shape');
   if(sPrintMenu){sPrintMenu=false;render();}
   if(e)e.style.display='none';

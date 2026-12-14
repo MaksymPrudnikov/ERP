@@ -89,7 +89,7 @@ function ncrCreate(d){
  const out=storageCommand(()=>{
   DB.ncr.push(n);
   if(n.action===NCR_REMAKE){
-   const src=JSON.parse(JSON.stringify(o)),byLine=new Map(glass.map(g=>[g.lineId,g.qty]));
+   const src=Object.assign(JSON.parse(JSON.stringify(o)),{pinned:undefined}),byLine=new Map(glass.map(g=>[g.lineId,g.qty]));
    src.lines=src.lines.filter(l=>byLine.has(l.id)).map(l=>Object.assign(l,{qty:byLine.get(l.id),batchedAt:'',batchNo:'',cutStartedAt:'',batchManaged:false,onHold:false,holdReason:'',holdAt:''}));
    const used=new Set(src.lines.map(l=>l.makeupId));src.makeups=src.makeups.filter(m=>used.has(m.id));src.extraItems=[];
    const copy=salesCopySalesRecord(src,{kind:'order',status:'new',statusDates:{new:now},businessNumber:nextSalesOrderNumber(),fromQuoteId:'',wonOrderId:'',quoteGroupId:'',quoteRev:0,sentAt:'',validUntil:'',

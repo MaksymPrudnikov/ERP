@@ -771,7 +771,7 @@ DEFAULT.muntinBar=MUNTIN_DEFAULTS.map(p=>normalizeMuntinBar({id:p.id,name:p.labe
 function muntinBarRow(id){return (DB.muntinBar||[]).find(b=>b&&b.id===id)||null;}
 /* Чертёж и раскладка читают MUNTIN_BARS модуля — список кладётся из Data. */
 function muntinBarsSync(){
- const rows=(DB.muntinBar||[]).map(b=>normalizeMuntinProduct({id:b.id,label:b.name,faceWidthIn:b.faceWidthIn,depthIn:b.depthIn,exteriorColor:b.exteriorColor,
+ const rows=(DB.muntinBar||[]).concat(mdRemovedRows('muntinBar')).map(b=>normalizeMuntinProduct({id:b.id,label:b.name,faceWidthIn:b.faceWidthIn,depthIn:b.depthIn,exteriorColor:b.exteriorColor,
   interiorColor:b.interiorColor,exteriorHex:b.exteriorHex,interiorHex:b.interiorHex,enabled:b.active!==false}));
  MUNTIN_BARS.length=0;(rows.length?rows:MUNTIN_DEFAULTS.map(normalizeMuntinProduct)).forEach(x=>MUNTIN_BARS.push(x));
 }
@@ -1125,7 +1125,7 @@ function serviceRateStage4Migrate(){
 function spandrelColoursFor(productId){
  return (DB.spandrelColour||[]).filter(c=>c.active!==false&&(!c.productId||c.productId===productId));
 }
-function spandrelColourById(id){return (DB.spandrelColour||[]).find(c=>c.id===id)||null;}
+function spandrelColourById(id){return mdById('spandrelColour',id);}
 function spandrelColourLabel(c){return c?(c.name+(c.code?' '+c.code:'')):'';}
 /* Цвет спандрела хранится идентификатором строки справочника. У заказов,
    сохранённых до появления палитры, там лежит слово — 'Black', 'Bronze',
@@ -1190,6 +1190,7 @@ const MD_SIMPLE_MATERIALS=[['heatTreatment','heatTreatment'],['gasProduct','gas'
  ['interlayerProduct','interlayer'],['fritProduct','frit'],['spandrelProduct','spandrel'],['stockItem','stock']];
 
 function normalizeMasterData(){
+ DB.removedMaterial=(Array.isArray(DB.removedMaterial)?DB.removedMaterial:[]).filter(x=>x&&typeof x.id==='string'&&x.row&&typeof x.row==='object');
  mdRebuildTable('glassProduct',{
   normalize:normalizeGlassProduct,
   repair:p=>{if(!p.id&&p.code)p.id=glassProductId(p.code);return p;},
@@ -1271,8 +1272,38 @@ function materialEntries(category){
 }
 /* Запись каталога по id — в отрисовке по указателю (erp/read-scope, П4 «Базы»). */
 function mdById(key,id){
- if(readOn())return readMemo('mdById:'+key,[DB[key]],()=>{const m=new Map();(DB[key]||[]).forEach(x=>{if(x&&!m.has(x.id))m.set(x.id,x);});return m;}).get(id)||null;
- return (DB[key]||[]).find(x=>x.id===id)||null;
+ const row=(readOn()?readMemo('mdById:'+key,[DB[key]],()=>{const m=new Map();(DB[key]||[]).forEach(x=>{if(x&&!m.has(x.id))m.set(x.id,x);});return m;}).get(id):(DB[key]||[]).find(x=>x.id===id))||mdRemovedRow(key,id);
+ const pin=mdPins&&mdPins[key+':'+id];return pin?Object.assign({},row||{id},pin):row;
+}
+/* Строка, удалённая из Data, остаётся заказам (владелец, 14.12.2026: «заархивированный заказ должен быть заскринен,
+   залочен, что не меняет цену в системе»): удалили распорку или газ — заказ с ними показывал Total 0. В списках и выборе
+   её нет, по id из заказа она находится. Цены у неё нет: сохранённый заказ считает по своей записанной (priceBook),
+   новому её не подставят молча. */
+DEFAULT.removedMaterial=[];
+function mdRemoveRow(table,id){
+ const row=(DB[table]||[]).find(x=>x&&x.id===id);if(!row)return;
+ const key=table+':'+id;DB.removedMaterial=(DB.removedMaterial||[]).filter(x=>x.id!==key).concat([{id:key,at:new Date().toISOString(),row:Object.assign({},row,{active:false},'salePrice' in row?{salePrice:null}:{})}]);
+ DB[table]=DB[table].filter(x=>x!==row);
+}
+function mdRemovedRow(table,id){const r=id&&(DB.removedMaterial||[]).find(x=>x&&x.id===table+':'+id);return r?r.row:null;}
+function mdRemovedRows(table){return (DB.removedMaterial||[]).filter(x=>x&&x.id.startsWith(table+':')).map(x=>x.row);}
+/* Названия материалов на день ухода заказа в архив (o.pinned, erp/archive): переименовали стекло в Data — счёт, Work order
+   и чертёж прежнего заказа печатаются как были. fn — сборка листа этого заказа. */
+var mdPins=null;
+const MD_PIN_FIELDS=['name','code','shortName','thicknessMm','size','system'];
+function mdWithPins(order,fn){const was=mdPins;mdPins=order&&order.pinned||null;try{return fn();}finally{mdPins=was;}}
+function mdPinsOf(order){
+ const out={},add=(table,id)=>{const x=id&&mdById(table,id);if(!x)return;const p={};MD_PIN_FIELDS.forEach(k=>{if(x[k]!=null&&x[k]!=='')p[k]=x[k];});if(table==='glassProduct')p.shortName=x.shortName||'';out[table+':'+id]=p;};
+ (order.makeups||[]).forEach(m=>{
+  (m.panes||[]).forEach(p=>{
+   (p.category==='laminated'?salesLamSides(p).map(k=>p.laminated[k]).filter(Boolean):[p]).forEach(y=>{add('glassProduct',y.glassProductId);add('heatTreatment',y.heatTreatmentId);if(y.frit)add('fritProduct',y.frit.productId);});
+   if(p.spandrel)add('spandrelProduct',p.spandrel.productId);
+   if(p.category==='laminated')salesLamFilms(p).forEach(f=>add('interlayerProduct',f.productId));
+  });
+  (m.cavities||[]).forEach(c=>{add('spacerVariant',c.spacerVariantId);add('gasProduct',c.gasProductId);add('sealantProduct',c.primarySealantId);add('sealantProduct',c.secondarySealantId);});
+ });
+ (order.extraItems||[]).forEach(x=>add(x.table,x.itemId));
+ return out;
 }
 function glassProductById(id){return mdById('glassProduct',id);}
 function glassProductByCode(code){
@@ -1306,6 +1337,8 @@ function glassNameOwner(name,exceptId){
    с того, что заказать можно и то, чего у него нет. */
 function activeGlassProducts(){return (DB.glassProduct||[]).filter(x=>x.active!==false);}
 function activeSimple(key){return (DB[key]||[]).filter(x=>x.active!==false&&x.availability!=='inactive');}
+/* Действующие и выбранный: выключенный или удалённый материал старого заказа стоит в списке собой, а не первым попавшимся. */
+function activeWith(key,id){const rows=activeSimple(key),cur=id&&!rows.some(x=>x.id===id)?mdById(key,id):null;return cur?rows.concat([cur]):rows;}
 function glassIsPreorder(g){return !!g&&g.stocked!==true&&g.cut!==false;}
 /* Два жёстких гейта. Названы функциями, а не сравнением по месту, потому что
    на них будет опираться проверка маршрута (этап 7·2), а не только показ. */

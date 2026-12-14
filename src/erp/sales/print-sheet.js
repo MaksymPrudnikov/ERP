@@ -404,8 +404,8 @@ function salesSheetFoot(html,text){
    лист», владелец 20.10.2026): лайт со своей формой — её чертёж, лайт с
    отступом — его контур (shapeLiteSheetSvg), лайт размером с форму — чертёж
    формы без пунктира меньшего лайта. Обычный юнит получает лист строки. */
-function salesLineDrawing(line,recut,liteIndex,order){
-  order=salesOrderArg(order);
+function salesLineDrawing(line,recut,liteIndex,order){order=salesOrderArg(order);return mdWithPins(order,function(){return salesLineDrawingOf(line,recut,liteIndex,order);});}
+function salesLineDrawingOf(line,recut,liteIndex,order){
   var geo=recut&&typeof recutLine==='function'?recutLine(recut,line):line;
   var shape=geo&&salesShapeByRef(geo.shapeRef);if(!shape)return null;
   var keep={draft:sDraft,bridge:salesBridge,view:sView,lite:typeof sEdgeLite==='undefined'?null:sEdgeLite,place:sManufacturingPlace};

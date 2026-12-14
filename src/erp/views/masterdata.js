@@ -864,8 +864,8 @@ function mdSpacerSave(){
    прямо: снять с наличия обычно правильнее, чем стереть. */
 function mdSpacerDelete(id){
  const used=(DB.salesOrder||[]).some(o=>(o.makeups||[]).some(m=>(m.cavities||[]).some(c=>c.spacerVariantId===id)));
- if(!confirm(used?'This spacer is used in saved orders. Delete anyway? It will become unknown there.':'Delete this spacer?'))return;
- DB.spacerVariant=DB.spacerVariant.filter(x=>x.id!==id);touch();render();
+ if(!confirm(used?'This spacer is used in saved orders. They keep its name and price. Delete it?':'Delete this spacer?'))return;
+ mdRemoveRow('spacerVariant',id);touch();render();
 }
 
 /* Weight coefficients remain editable master data. Area-based shop norms are
@@ -1727,7 +1727,7 @@ function mdCatSave(){
   return;
  }
  const code=mdVal('md_catCode');
- const id=mdCatEdit==='new'?mdCatIdFrom(def.prefix,code,name,rows):mdCatDraft.id;
+ const id=mdCatEdit==='new'?mdCatIdFrom(def.prefix,code,name,rows.concat(mdRemovedRows(mdCatKind))):mdCatDraft.id;
  const active=mdVal('md_catActive')!=='0';
  let next,filmD=null;
  if(colour){
@@ -1782,10 +1782,10 @@ function mdCatUsed(id){
 }
 function mdCatDelete(id){
  const used=mdCatUsed(id);
- if(!confirm(used&&mdCatKind==='muntinBar'?'This profile is used in saved orders. They keep its colour and size. Delete it?':used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
+ if(!confirm(used&&mdCatKind==='muntinBar'?'This profile is used in saved orders. They keep its colour and size. Delete it?':used?'This row is used in saved orders. They keep its name and price. Delete it?':'Delete this row?'))return;
  if(!Array.isArray(DB[mdCatKind]))return;
  if(mdCatKind==='muntinBar')muntinBarsFreeze(id);
- DB[mdCatKind]=DB[mdCatKind].filter(x=>x.id!==id);
+ mdRemoveRow(mdCatKind,id);
  if(mdCatKind==='muntinBar')muntinBarsSync();
  mdCatEdit=null;mdCatDraft=null;touch();render();
 }

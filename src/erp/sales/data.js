@@ -647,7 +647,7 @@ function salesExtraItemCandidates(){
  });
  return out;
 }
-function salesExtraItemRow(table,id){const rows=DB[table];return Array.isArray(rows)?rows.find(x=>x&&x.id===id)||null:null;}
+function salesExtraItemRow(table,id){return Array.isArray(DB[table])?mdById(table,id):null;}
 function normalizeSalesExtraItem(x){
  x=x&&typeof x==='object'?x:{};
  return {id:salesEntityId(x.id,'EXT'),table:salesString(x.table),itemId:salesString(x.itemId),
@@ -675,7 +675,9 @@ function normalizeSalesOrder(o){
   ...(c=>c.length?{cancellations:c}:{})(normalizeCancellations(o.cancellations,lines)),
   ...(a=>a.length?{adjustments:a}:{})(normalizeSalesAdjustments(o.adjustments)),
   /* Письма Gmail, привязанные к заказу (erp/sales/order-emails). */
-  ...(m=>m.length?{emails:m}:{})(orderEmailsClean(o.emails))};
+  ...(m=>m.length?{emails:m}:{})(orderEmailsClean(o.emails)),
+  /* Названия материалов на день ухода в архив (mdPinsOf). */
+  ...(o.pinned&&typeof o.pinned==='object'&&!Array.isArray(o.pinned)?{pinned:o.pinned}:{})};
 }
 /* Поправка на заказ руками: свой текст и сумма, минус — меньше платить
    (владелец, 7.10.2026: «то, что касается денег, должно быть максимально

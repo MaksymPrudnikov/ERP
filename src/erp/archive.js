@@ -383,6 +383,8 @@ function archiveRun(day,opts){
   /* Последняя пачка дня — день отмечен: следующий уход завтра. */
   if(opts.mark&&due.length<(opts.limit||Infinity))DB.archiveRunDay=day;
   const ids=new Set(due);if(!ids.size)return {orders:0,records:0};
+  /* Названия материалов — на день первого ухода: вернули в работу и ушёл снова — прежние. */
+  (DB.salesOrder||[]).forEach(o=>{if(ids.has(o.id))o.pinned=Object.assign(mdPinsOf(o),o.pinned);});
   const set=archiveCollect(ids),ctx=archiveContext();
   const rows=readScope(()=>(DB.salesOrder||[]).filter(o=>ids.has(o.id)).map(o=>[o.id,archiveRowOf(o,archiveDayOf(o,ctx),now)]));
   /* Вид чертежа на день ухода — заказ в архиве печатается им (erp/documents/drawing-form). */
