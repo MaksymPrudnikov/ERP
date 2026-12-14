@@ -96,7 +96,10 @@ module.exports=async function({page,eq}){
  eq('окно 1280: таблица шире места — заголовки целые за счёт колонок шире своего текста, ширина таблицы та же; Size в Shipping целиком',await p.evaluate(async()=>{
   oqReset();['Bayview Architectural Glass Limited','Clearview Doors & Windows'].forEach(n=>{const id=oqOrder(oqCustomer({legalName:n}));salesDraftDrop();oqThrough(id,'ready');});
   const look=()=>{const tb=document.querySelector('#app table[data-cw-table]'),ths=[...tb.tHead.rows[tb.tHead.rows.length-1].cells];return {tb,heads:ths.filter(th=>{const l=th.querySelector('[data-cw-label]');return l&&l.scrollWidth>l.clientWidth+1;}).map(th=>th.dataset.cwKey),i:ths.findIndex(th=>th.dataset.cwKey==='size')};};
-  tab='shipping';optimizationSetTab('ready');render();await new Promise(r=>setTimeout(r,60));const a=look(),size=[...a.tb.tBodies[0].rows].some(r=>r.cells[a.i]&&r.cells[a.i].scrollWidth>r.cells[a.i].clientWidth+1);
+  tab='shipping';optimizationSetTab('ready');render();
+  /* Ширины подгоняются после отрисовки: ровно 60 мс занятому ПК не хватало (15.12.2026, 1 сбой из 14) — ждём до 3 с, пока Size встанет. */
+  const cut=a=>[...a.tb.tBodies[0].rows].some(r=>r.cells[a.i]&&r.cells[a.i].scrollWidth>r.cells[a.i].clientWidth+1);
+  let a,size=true;for(let i=0;i<50&&size;i++){await new Promise(r=>setTimeout(r,60));a=look();size=cut(a);}
   return {heads:a.heads,size};
  }),{heads:[],size:false});
  await t.c.close();
