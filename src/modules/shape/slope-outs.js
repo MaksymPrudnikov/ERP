@@ -561,7 +561,8 @@ function shapeSlopeOuts(points,ids,F,fmt,geo,straight,mm){
         /* Размер этой стороны встанет за подписью: коридор до него пуст. */
         Q.forEach(function(z,j){if(j!==i&&room&&shapeSlopeSegHit(z,Q[(j+1)%n],{x:sign>0?ref+4:ref-room-30,y:Math.min(a[1],b[1])+6,w:room+26,h:Math.max(1,Math.abs(a[1]-b[1])-12)}))cost+=30;});
         F.blocks.forEach(function(x){if(x.own===i&&v)return;if(shapeSlopeBoxHit(box,x,2))cost+=40;if(from&&shapeSlopeSegHit(from,m,x))cost+=15;});
-        F.lines.forEach(function(l){if(!l.glass&&!(l.dim&&l.own===i&&v)&&shapeSlopeSegHit(l.p,l.q,{x:box.x-2,y:box.y,w:tw+4,h:size}))cost+=45;});
+        /* Сторона короче числа: выносные её же размера не мешают — иначе число уходило к соседнему скосу (14.12.2026). */
+        F.lines.forEach(function(l){if(!l.glass&&!(l.dim&&l.own===i&&v)&&!(l.foot&&run<A+16&&(l.own===i||Math.abs(l.p[k]-far[k])<.5||Math.abs(l.p[k]-near[k])<.5))&&shapeSlopeSegHit(l.p,l.q,{x:box.x-2,y:box.y,w:tw+4,h:size}))cost+=45;});
         out.forEach(function(x){if(shapeSlopeBoxHit(box,x.box,6))cost+=200;if(shapeSlopeSegHit(x.a,x.corner,{x:box.x-2,y:box.y-1,w:tw+4,h:size+2}))cost+=60;});
         if(box.x<4||box.x+tw>F.vw-4||box.y<4||box.y+size>F.vh-4)cost+=500;
         if(!best||cost<best.cost)best={cost:cost,id:String(ids[i]),p:p,axis:row.o.axis,off:row.o.off,a:put(near[k],ref),corner:corner,at:from||put(far[k],(ref+far[c])/2),lead:from?put(s.along,s.cross-(s.cross>from[c]?1:-1)*(C/2+2)):null,text:text,size:size,cx:m[0],cy:m[1],tw:tw,room:room,box:box};

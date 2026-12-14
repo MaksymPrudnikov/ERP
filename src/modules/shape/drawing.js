@@ -645,8 +645,8 @@ function shapeApexSides(F,pts,ids,notes){
     if(at.length!==1)return;
     var i0=at[0],p=pts[i0],prev=(i0-1+n)%n,next=(i0+1)%n,sides=[[i0,next],[prev,prev]],same=function(x,y){return Math.abs(x-y)<eps;};
     if(same(p[k],lo)||same(p[k],hi)||ids.length===n&&String(ids[i0])===String(ids[prev]))return;
-    /* Почти ровная кромка от самого края: её размер — то же число. */
-    if(sides.some(function(e){return straight&&straight[e[0]]&&shapeNearAxis(pts[e[0]],pts[(e[0]+1)%n])===(c?'h':'v')&&same(pts[e[1]][k],lo);}))return;
+    /* Вершина — стык двух косых сторон. Рядом почти ровная или отвесная — это угол: его место дают размеры сторон. */
+    if(straight&&[prev,i0].some(function(e){return straight[e]&&shapeNearAxis(pts[e],pts[(e+1)%n]);}))return;
     /* То же число уже стоит: уход этого угла или размер, поставленный в 2D sketch. */
     if(sides.some(function(e){var x=pts[e[1]][k];return (same(x,lo)||same(x,hi))&&(F.outs||[]).some(function(o){return o.axis===(c?'v':'h')&&o.id===String(ids[e[0]]);});}))return;
     if((notes||[]).some(function(d){return d.k===(c?'dx':'dy')&&[[d.p,d.q],[d.q,d.p]].some(function(v){return same(v[0][0],p[0])&&same(v[0][1],p[1])&&(same(v[1][k],lo)||same(v[1][k],hi));});}))return;
@@ -947,9 +947,9 @@ function shapeProductionDrawingFrame(result,opts){
   /* Лист в мм: габарит ширины (мм и дюймы под ним) — над лесенкой раскладки, не на ней и не под шапкой листа. */
   var munDef=result&&result.definition&&result.definition.muntin;if((metric||opts.units==='mm')&&munDef&&munDef.enabled&&(+munDef.verticalBars||0)>1)pT+=60;
   /* Скос (shape/slope): рамка вмещает и увеличенный контур, а габариты F.b,
-     F.W, F.H остаются настоящими. У Smart-Shape усиление своё (shapeAnnDisplay). */
+     F.W, F.H остаются настоящими. Одно для всех фигур, Smart тоже (14.12.2026). */
   var smart=shapeIsSmartResult(result),points=result.points||[],geo=result.geometry||{},ids=geo.pointEdgeIds||(geo.edges||[]).map(function(e){return e.id;}),
-      disp=smart?null:shapeSlopeDisplay(points,ids,!!(metric||opts.units==='mm')),trueB=fabEdgeBounds(framePoints);
+      disp=shapeSlopeDisplay(points,ids,!!(metric||opts.units==='mm')),trueB=fabEdgeBounds(framePoints);
   if(disp)framePoints=framePoints.concat(disp);
   var pb=fabEdgeBounds(framePoints),pw=Math.max(.001,pb.maxX-pb.minX),ph=Math.max(.001,pb.maxY-pb.minY),ar=pw/ph;
   /* Экран и печать используют один кадр. Печатный лист масштабирует готовый
@@ -961,9 +961,6 @@ function shapeProductionDrawingFrame(result,opts){
     F.b=trueB;F.W=Math.max(.001,trueB.maxX-trueB.minX);F.H=Math.max(.001,trueB.maxY-trueB.minY);
     F.x0=F.X(trueB.minX);F.y0=F.Y(trueB.maxY);F.dw=F.W*F.sc;F.dh=F.H*F.sc;
     shapeSlopeFrame(F,points,disp.map(function(p){return [F.X(p[0]),F.Y(p[1])];}));
-  }else if(smart&&points.length>=3){
-    var px=points.map(shapeAnnDisplay(result,result.line,F));
-    if(px.some(function(q,i){return Math.abs(q[0]-F.X(points[i][0]))>.05||Math.abs(q[1]-F.Y(points[i][1]))>.05;}))shapeSlopeFrame(F,points,px);
   }
   F.metric=metric;F.marks=opts.busy&&opts.busy.marks||[];
   /* Уходы — у всех, у кого нет своей подписи разницы. */

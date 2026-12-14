@@ -321,139 +321,6 @@ function shapeAnnGroupPoints(g){
   var P=[g.segments[0].p1];g.segments.forEach(function(e){P.push(e.p2);});return P;
 }
 
-/* ---------- нейтральный контур: та же топология, нулевой уклон ----------
-   Это производственная база отвеса/уровня, от которой считается отклонение.
-   Длины рёбер и угловые блоки сохраняются, обнуляются только перпендикулярные
-   выносы, поэтому число и порядок сегментов совпадают с реальным контуром. */
-function shapeAnnNeutralGeometry(S){
-  if(!S||!S.shape||S.shape.type!=='smart')return null;
-  try{
-    var m=JSON.parse(JSON.stringify(ssNormalize(S.shape.smart)));
-    /* D обнуляется наравне с остальными: её излом — такое же отклонение от
-       уровня. Длина излома НЕ трогается, иначе у нейтрального контура пропало бы
-       звено и сегменты перестали бы сходиться с реальным один в один. */
-    ['A','B','C','D'].forEach(function(e){
-      m[e].out='0';m[e].dir=null;
-      m[e].elbow.to='0';m[e].elbow.past='0';
-    });
-    /* База обязана быть ОРТОГОНАЛЬНОЙ, иначе усиление считается от кривой
-       отсчёта. C нельзя просто приравнять к A: вертикальные рёбра угловых
-       лесенок тоже входят в полную высоту стороны. Например, A=36, нижний
-       правый notch=1 и C=35 дают настоящий ровный верх 36; база с C=36
-       поднимала правую вершину до 37 и сама рисовала ложный скос.
-
-       Поэтому после обнуления скосов длина C выводится из баланса вертикальных
-       рёбер: A + TL + BL = C + TR + BR. Координаты углов и скосы рёбер нотча
-       обнуляются, но их длины и состав сохраняются — топология не меняется. */
-    ['tl','tr','br','bl'].forEach(function(k){
-      var c=m.cornerOffsets[k];if(!c)return;
-      c.plumb='0';c.plumbDir=null;c.level='0';c.levelDir=null;
-    });
-    Object.keys(m.extraEdges).forEach(function(k){
-      m.extraEdges[k].out='0';m.extraEdges[k].dir=null;
-    });
-    var N={w:S.w,h:S.h,shape:{type:'smart',smart:m}},cv={};
-    ['tl','tr','br','bl'].forEach(function(k){cv[k]=ssCornerTotals(N,k).v;});
-    var levelC=ssEdgeLen(N,'A')+cv.tl+cv.bl-cv.tr-cv.br;
-    /* Если ортогональная C выродилась бы в ноль, оставляем исходную C: такая
-       экстремальная форма уже имеет крупный видимый уклон и усиление ей не
-       требуется. Главное — не терять сегмент и соответствие вершин. */
-    if(levelC>1e-9)m.C.len=String(Math.round(levelC*1e9)/1e9);
-    var q=ssContour(N);
-    if(!q||q.pts.length<3)return null;
-    return {points:q.pts,edges:q.segs.map(function(e,i){
-      return {id:e.id,segmentId:e.id+':'+i,p1:e.p1.slice(),p2:e.p2.slice(),length:Math.hypot(e.p2[0]-e.p1[0],e.p2[1]-e.p1[1])};
-    })};
-  }catch(e){return null;}
-}
-
-/* ---------- усиление отклонения ----------
-   Малый уклон растягивается до различимой величины, настоящий — остаётся собой.
-   Рёбра угловых блоков поднимаются слабее (0.55), иначе короткая ступенька
-   визуально забивает основной уклон стороны.
-
-   Величина приходит в ПИКСЕЛЯХ, уже умноженная на масштаб чертежа. Прежняя
-   формула не усиливала, а подменяла: результат не зависел от входа и упирался
-   в потолок 46 px. При ширине чертежа ~660 px перепад верха в 40″ — это 660 px,
-   и он рисовался как 46. Клин 50 → 10 выходил почти прямоугольником, а размерные
-   линии ставились по искажённой форме и налезали друг на друга.
-
-   Правило простое: показанное отклонение НИКОГДА не меньше настоящего. */
-function shapeAnnMag(v,damp){
-  var a=Math.abs(v);if(a<.12)return 0;
-  var sg=v<0?-1:1,d=(damp==null?1:damp);
-  var minVisible=Math.min(46,20+0.2*a)*d;
-  return sg*Math.max(a,minVisible);
-}
-/* Возвращает функцию DP: точка инженерная → точка экранная (с усилением). */
-function shapeAnnDisplay(r,S,F){
-  var ident=function(p){return shapeAt(F,p);};
-  var N=shapeAnnNeutralGeometry(S);
-  if(!N)return ident;
-  var AE=r.geometry.edges||[],NE=N.edges||[],map={},k;
-
-  /* Отображение ПО ВЕРШИНАМ: каждая точка сдвигается от своего места на
-     нейтральном контуре на усиленное отклонение. Многоугольник замыкается сам
-     собой, невязки не возникает.
-
-     Прежний путь складывал усиленные ВЕКТОРА рёбер, они не сходились, и всю
-     накопленную невязку сваливали в верхнюю сторону. Уклон низа в 13/16
-     раздувался до двух десятков пикселей, эта разница падала в верх, чей
-     собственный перепад был всего 1-3/16 — и знак переворачивался: на чертеже
-     верх задирался вправо, хотя в изделии и в DXF он опускался. */
-  if(N.points.length===r.points.length&&r.points.length){
-    for(var z=0;z<r.points.length;z++){
-      var pa=r.points[z],pn=N.points[z],nx=F.X(pn[0]),ny=F.Y(pn[1]);
-      map[pa[0].toFixed(8)+','+pa[1].toFixed(8)]=[nx+shapeAnnMag(F.X(pa[0])-nx),ny+shapeAnnMag(F.Y(pa[1])-ny)];
-    }
-  }else if(r.geometry.vertices&&r.geometry.vertices.length===N.points.length&&Object.keys(r.geometry.radiusMeta||{}).length){
-    /* Fillets add sampled arc points, so neither the point count nor the edge
-       count matches the neutral Smart contour.  Amplify the original corner
-       positions, then carry each arc with its own corner.  Dimensions use the
-       same mapped construction vertices; the cut geometry stays exact. */
-    var V=r.geometry.vertices,ids=r.geometry.pointEdgeIds||[],shift={};
-    V.forEach(function(v,i){
-      var p=[v.x,v.y],q=N.points[i],nx=F.X(q[0]),ny=F.Y(q[1]),tx=F.X(p[0]),ty=F.Y(p[1]),amp=[nx+shapeAnnMag(tx-nx),ny+shapeAnnMag(ty-ny)];
-      shift[v.id]=[amp[0]-tx,amp[1]-ty];map[p[0].toFixed(8)+','+p[1].toFixed(8)]=amp;
-    });
-    r.points.forEach(function(p,i){
-      var out=ids[i]||'',incoming=ids[(i-1+ids.length)%ids.length]||'',arc=out.indexOf('R:')===0?out:incoming.indexOf('R:')===0?incoming:'',delta=shift[arc.slice(2)];
-      if(delta)map[p[0].toFixed(8)+','+p[1].toFixed(8)]=[F.X(p[0])+delta[0],F.Y(p[1])+delta[1]];
-    });
-  }else if(NE.length===AE.length&&AE.length){
-    var vecs=[],i,a,n,nv,av;
-    for(i=0;i<AE.length;i++){
-      a=AE[i];n=NE[i];
-      nv=[(n.p2[0]-n.p1[0])*F.sc,-(n.p2[1]-n.p1[1])*F.sc];
-      av=[(a.p2[0]-a.p1[0])*F.sc,-(a.p2[1]-a.p1[1])*F.sc];
-      var damp=shapeAnnExtraInfo(S,a.id)?0.55:1;
-      vecs.push([nv[0]+shapeAnnMag(av[0]-nv[0],damp),nv[1]+shapeAnnMag(av[1]-nv[1],damp)]);
-    }
-    /* D — замыкающее ребро Smart-Shape. Остаточную невязку усиления гасим в нём,
-       иначе отображаемый многоугольник перестанет быть замкнутым. */
-    var sxv=0,syv=0,lastD=-1;
-    vecs.forEach(function(v,j){sxv+=v[0];syv+=v[1];if(AE[j].id==='D')lastD=j;});
-    if(lastD>=0){vecs[lastD][0]-=sxv;vecs[lastD][1]-=syv;}
-    var cur=[0,0],raw=[[0,0]];
-    for(i=0;i<AE.length;i++){
-      a=AE[i];
-      map[a.p1[0].toFixed(8)+','+a.p1[1].toFixed(8)]=cur.slice();
-      cur=[cur[0]+vecs[i][0],cur[1]+vecs[i][1]];
-      map[a.p2[0].toFixed(8)+','+a.p2[1].toFixed(8)]=cur.slice();
-      raw.push(cur.slice());
-    }
-    var xs=raw.map(function(p){return p[0];}),ys=raw.map(function(p){return p[1];});
-    var cx=(Math.min.apply(null,xs)+Math.max.apply(null,xs))/2,cy=(Math.min.apply(null,ys)+Math.max.apply(null,ys))/2;
-    var tx=F.x0+F.dw/2-cx,ty=F.y0+F.dh/2-cy;
-    for(k in map)if(Object.prototype.hasOwnProperty.call(map,k))map[k]=[map[k][0]+tx,map[k][1]+ty];
-  }else return ident;
-
-  return function(p){
-    var v=map[p[0].toFixed(8)+','+p[1].toFixed(8)];
-    return v?v:shapeAt(F,p);
-  };
-}
-
 /* Малый уход участка уже подписан стрелкой (shape/slope-outs). */
 function shapeAnnOutOf(outs,id,sg){return (outs||[]).some(function(o){return o.id===String(id)&&(shapeAnnEqP(o.p,sg.p1)||shapeAnnEqP(o.p,sg.p2));});}
 /* ---------- пунктирная база отвеса / уровня ----------
@@ -631,6 +498,11 @@ function shapeAnnChainOff(def,box,outs,near){
       past=function(dir){return Math.max.apply(null,[78*near].concat((outs||[]).map(function(o){return o.axis==='v'&&dir*(o.cx-(dir<0?box.left:box.right))>0?dir*((dir<0?o.box.x:o.box.x+o.box.w)-(dir<0?box.left:box.right))+(dir<0?10:34):0;})));};
   return {L:Math.max(past(-1),rows('L',74)),R:Math.max(past(1),rows('R',94)),T:Math.max(66*near,rows('T',62)),B:Math.max(66*near,rows('B',78))};
 }
+/* Граница участков цепочки — у настоящего угла рисунка: доля длины на растянутом скосе уводила её от излома (14.12.2026). eng —
+   место границы в дюймах по оси k (0 — по ширине, 1 — по высоте); угла там нет — null. */
+function shapeAnnChainAt(segs,DP,k,eng){
+  var hit=null;segs.forEach(function(e){[e.p1,e.p2].forEach(function(p){if(Math.abs(p[k]-eng)<1/64)hit=DP(p)[k];});});return hit;
+}
 function shapeAnnChains(r,S,DP,box,opts,F){
   var out='';
   /* Своё место у каждого числа цепочки: ключ по id участка, а не по номеру —
@@ -646,8 +518,9 @@ function shapeAnnChains(r,S,DP,box,opts,F){
     var lp=Math.max(0,Math.min.apply(null,sideXs)-engMin),rp=Math.max(0,engMax-Math.max.apply(null,sideXs));
     var minSmall=22,cursor=ex.min,width=Math.max(1,ex.max-ex.min),keys=itemKeys(side,items);
     if(lp>1/64&&lp<=2+1e-8){var g1=Math.max(ex.min-box.left,minSmall);chain+=shapeAnnDimH(ex.min-g1,ex.min,y,shapeAnnDim(lp),opts,'chain:'+side+':lead',key);}
+    var segs=shapeAnnChainSegments(r,S,side),eng=Math.min.apply(null,sideXs);
     items.forEach(function(q,i){
-      var w=(i===items.length-1)?(ex.max-cursor):width*q.v/total,nx=cursor+w;
+      eng+=q.v;var last=i===items.length-1,own=last?null:shapeAnnChainAt(segs,DP,0,eng),nx=last?ex.max:own!=null&&own>cursor?own:cursor+width*q.v/total;
       chain+=shapeAnnDimH(cursor,nx,y,shapeAnnDim(q.v),opts,keys[i],key);cursor=nx;
     });
     if(rp>1/64&&rp<=2+1e-8){var g2=Math.max(box.right-ex.max,minSmall);chain+=shapeAnnDimH(ex.max,ex.max+g2,y,shapeAnnDim(rp),opts,'chain:'+side+':tail',key);}
@@ -664,8 +537,9 @@ function shapeAnnChains(r,S,DP,box,opts,F){
     /* экранный Y перевёрнут: цепочка идёт снизу вверх */
     var minSmall=22,cursor=ex.max,height=Math.max(1,ex.max-ex.min),keys=itemKeys(side,items);
     if(bp>1/64&&bp<=2+1e-8){var g1=Math.max(box.bottom-ex.max,minSmall);chain+=shapeAnnDimV(x,ex.max,ex.max+g1,shapeAnnDim(bp),opts,'chain:'+side+':lead',key);}
+    var segs=shapeAnnChainSegments(r,S,side),eng=Math.min.apply(null,sideYs);
     items.forEach(function(q,i){
-      var h=(i===items.length-1)?(cursor-ex.min):height*q.v/total,ny=cursor-h;
+      eng+=q.v;var last=i===items.length-1,own=last?null:shapeAnnChainAt(segs,DP,1,eng),ny=last?ex.min:own!=null&&own<cursor?own:cursor-height*q.v/total;
       chain+=shapeAnnDimV(x,ny,cursor,shapeAnnDim(q.v),opts,keys[i],key);cursor=ny;
     });
     if(tp>1/64&&tp<=2+1e-8){var g2=Math.max(ex.min-box.top,minSmall);chain+=shapeAnnDimV(x,ex.min-g2,ex.min,shapeAnnDim(tp),opts,'chain:'+side+':tail',key);}
@@ -801,7 +675,7 @@ function shapeAnnotationDefs(){return '<defs>'+shapeArrowMarker('shpArr','#10182
 /* Возвращает {contour, annotations, box} — контур считается по отображаемым
    точкам, чтобы усиленный уклон и его размеры совпадали друг с другом. */
 function shapeAnnotationLayer(result,F,active,opts){
-  var S=result.line,DP=shapeAnnDisplay(result,S,F),disp=result.points.map(DP);
+  var S=result.line,DP=function(p){return shapeAt(F,p);},disp=result.points.map(DP);
   var xs=disp.map(function(p){return p[0];}),ys=disp.map(function(p){return p[1];});
   var box={left:Math.min.apply(null,xs),right:Math.max.apply(null,xs),top:Math.min.apply(null,ys),bottom:Math.max.apply(null,ys)};
   var smart=S&&S.shape&&S.shape.type==='smart';

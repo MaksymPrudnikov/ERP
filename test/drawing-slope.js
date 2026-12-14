@@ -27,7 +27,7 @@ module.exports=async function({page,eq}){
    outs:[...d.querySelectorAll('.shape-slope-out text')].map(x=>x.textContent),lines:d.querySelectorAll('.shape-slope-ref').length,
    angles:d.querySelectorAll('.shape-right-angle,.shape-angle-arc,.shape-metric-angle,.shape-angle-spot').length,scale:/to scale/i.test(d.textContent),
    size:[r.width,r.height],frame:[T.W,T.H],cut:[r.cutting.width,Math.round(r.cutting.height*1000)/1000,Math.round(r.area*1000)/1000,r.fingerprint]};
- }),{tilt:[3.86,7.16,4.36,0],nums:['1/16','1/4','1/8','27 1/8','32 7/16','41 7/16','43 3/4','5 1/16','85','85 3/16'].sort(),outs:['1/16','1/4','1/8'],lines:3,
+ }),{/* у каждого скоса свой зазор под число (14.12.2026) */tilt:[4.83,7.27,4.97,0],nums:['1/16','1/4','1/8','27 1/8','32 7/16','41 7/16','43 3/4','5 1/16','85','85 3/16'].sort(),outs:['1/16','1/4','1/8'],lines:3,
   angles:0,scale:false,size:[32.4375,85.1875],frame:[32.4375,85.1875],/* Вырез в углу режется прямоугольником: верх с уклоном идёт до угла, рез выше стекла на 0.012″ (14.12.2026). */
   cut:[32.4375,85.2,2533.441,'shp-a2b23b43']});
 
@@ -38,6 +38,16 @@ module.exports=async function({page,eq}){
     return [o.text,fabPointInPoly(c,[o.a,o.corner,far]),Math.round(Math.hypot(far[0]-o.corner[0],far[1]-o.corner[1]))>=20];});};
   return {door:gap('custom',slCustom(slDoor)),tall:gap('custom',slCustom([[0,0],[36,0],['36 1/16',80],[0,80]]))};
  }),{door:[['1/16',true,true],['1/4',true,true],['1/8',true,true]],tall:[['1/16',true,true]]});
+
+ /* Владелец, 14.12.2026: «почему все скосы вне скоса, а за ним» — у Smart была своя формула, соседние скосы росли одним коэффициентом. */
+ eq('число ухода между стеклом и пунктиром у всех фигур одинаково: Smart (и с выносом, и с коленом), два скоса подряд, стена у короткой полки; дюймы и мм; цепочка Smart — у углов рисунка',await run(()=>{
+  const see=(type,set,mm)=>{const r=slOpen(type,set);sMetricDetail=!!mm;const T=shapeDrawnPreviewTransform(r),P=r.points,Q=P.map(p=>shapeAt(T,p));sMetricDetail=false;
+   return (T.outs||[]).map(o=>{const i=P.findIndex(q=>Math.hypot(q[0]-o.p[0],q[1]-o.p[1])<1e-6),k=o.axis==='v'?0:1,a=Q[i],b=Q[(i+1)%Q.length],far=Math.abs(a[k]-o.corner[k])>Math.abs(b[k]-o.corner[k])?a:b,c=[o.box.x+o.box.w/2,o.box.y+o.box.h/2];return (fabPointInPoly(c,[o.a,o.corner,far])?'':'за: ')+o.text.replace('-',' ');}).sort().join(', ');};
+  const smart=o=>s=>{s.w='34';s.h='78';s.smart=ssNormalize(Object.assign({elbowsOn:false},o));},all=smart({A:{out:'3/8',dir:'left'},B:{out:'1/16',dir:'up'},C:{len:'78 5/16',out:'1/8',dir:'right'}}),elbow=smart({elbowsOn:true,C:{len:'78 1/4',elbow:{to:'0',elbowLen:'35',past:'1/2',mode:'m1'}}});
+  const two=slCustom([['0','0'],['0','85'],['27','85 1/8'],['60','85 3/8'],['60','0']]),shelf=slCustom([['0','0'],['0','85'],['32 7/16','85'],['32 7/16','43 1/2'],['27 3/8','43 1/2'],['27 1/8','0']]);
+  const r=slOpen('smart',elbow),d=new DOMParser().parseFromString(shapeSheetSvg(r,false),'image/svg+xml'),T=shapeDrawnPreviewTransform(r),V=r.points.map(p=>shapeAt(T,p)),knee=V.find((q,i)=>Math.abs(r.points[i][1]-35)<.01),ticks=[...d.querySelectorAll('line[marker-start]')].filter(l=>Math.abs(l.getAttribute('x1')-l.getAttribute('x2'))<.01).flatMap(l=>[+l.getAttribute('y1'),+l.getAttribute('y2')]);
+  return {smart:see('smart',all),elbow:see('smart',elbow),two:see('custom',two),shelf:see('custom',shelf),mm:[see('smart',all,true),see('custom',two,true)],knee:ticks.some(y=>Math.abs(y-knee[1])<1)};
+ }),{smart:'1/16, 1/8, 3/8, 3/8',elbow:'1/2, 1/4',two:'1/4, 1/8',shelf:'1/4',mm:['1.59, 3.18, 9.52, 9.52','3.18, 6.35'],knee:true});
 
  eq('прямая фигура не меняется: рамка без отображения, уходов нет; большой наклон (Raked 72 / 36) и вырез — в масштабе; овал и круг — как были',await run(()=>{
   const at=(type,set)=>{slOpen(type,set);const T=shapeDrawnPreviewTransform(shapeDraftResult());return [!!T.at,(T.outs||[]).length];};

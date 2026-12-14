@@ -489,13 +489,13 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       tab = 'configurators'; subtab = 'shape'; openShapeNew('smart');
       sDraft.w = '48'; sDraft.h = '36';
       sDraft.smart.C.len = '36 1/8'; sDraft.smart.B.out = '1/8'; sDraft.smart.B.dir = 'down';
-      const S = shapeDraftLine(), N = shapeAnnNeutralGeometry(S), real = ssContour(S);
+      const S = shapeDraftLine(), real = ssContour(S);
       /* Контур чертежа идёт первым и в порядке обхода A → D → C → B. */
       const doc = new DOMParser().parseFromString(shapeDrawnProductionSvg(shapeDraftResult(), false), 'image/svg+xml');
       const L = [...doc.querySelectorAll('line')].slice(0, 4)
         .map(l => ({ y1:+l.getAttribute('y1'), y2:+l.getAttribute('y2') }));
       const top = L.reduce((a, b) => (a.y1 + a.y2) < (b.y1 + b.y2) ? a : b);
-      const out = { neutral: N.points.map(q => [rr(q[0]), rr(q[1])]), Dout: real.base.Dout, topSkew: rr(Math.abs(top.y1 - top.y2)) };
+      const out = { Dout: real.base.Dout, topSkew: rr(Math.abs(top.y1 - top.y2)) };
       sEdit = null; sDraft = null; tab = prevTab; subtab = prevSub; render();
       return out;
     });
@@ -528,8 +528,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         const r = ShapeModule.compute(s);
         let shown = Infinity;
         if(r.valid){
-          const F = shapeDrawingFrame(r.points,{vw:960,vh:700,pL:150,pR:180,pT:95,pB:125});
-          const DP = shapeAnnDisplay(r,r.line,F);
+          const F = shapeProductionDrawingFrame(r,{}), DP = p => shapeAt(F,p);
           shown = Math.max(0,...r.geometry.edges.filter(e => e.id === 'D').map(e => {
             const a=DP(e.p1), b=DP(e.p2); return Math.abs(a[1]-b[1]);
           }));
@@ -580,7 +579,6 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     eq('каретка остаётся в том поле, где печатают', cHint.focus, 'emAlen');
     eq('C остаётся вводимым, автоматической остаётся только D', { c: cHint.after.cRo, d: cHint.after.dRo }, { c: false, d: true });
 
-    eq('база чертежа — прямоугольник, а не форма с уклоном', levelTop.neutral, [[0,0],[0,36],[48,36],[48,0]]);
     eq('ровный верх остаётся ровным в геометрии', levelTop.Dout, 0);
     eq('ровный верх рисуется ровным', levelTop.topSkew, 0);
     eq('notch не создаёт ложный скос ровного верха', levelNotches.bad, []);

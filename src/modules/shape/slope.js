@@ -60,87 +60,108 @@ function shapeSlopeCurve(points){
     return s&&len[i]<2*len[(i-1+n)%n]||e&&len[i]<2*len[k];
   });
 }
-/* Прямые рёбра: у дуги под одним id идут много отрезков подряд. Короткий
+/* Прямые рёбра: у дуги под одним id идут много отрезков подряд (два — колено Smart, обе его части прямые). Короткий
    отрезок с уходом (меньше 3% фигуры) — кусочек кривой, а не стена. */
 function shapeSlopeStraight(points,ids){
   var n=points.length,count={},b=fabEdgeBounds(points),size=Math.max(b.maxX-b.minX,b.maxY-b.minY),curve=shapeSlopeCurve(points);
   ids.forEach(function(id){count[id]=(count[id]||0)+1;});
   return points.map(function(p,i){
     var q=points[(i+1)%n],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]);
-    return count[ids[i]]===1&&!curve[i]&&Math.max(dx,dy)>1e-9&&(Math.min(dx,dy)<1e-6||Math.hypot(dx,dy)>=size*.03);
+    return count[ids[i]]<3&&!curve[i]&&Math.max(dx,dy)>1e-9&&(Math.min(dx,dy)<1e-6||Math.hypot(dx,dy)>=size*.03);
   });
 }
 function shapeSlopeCross(a,b,c,d){
   function side(p,q,r){return (q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);}
   return side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0;
 }
-/* Где увеличенный контур испортил фигуру (номера рёбер; пусто — годится): ребро
-   повёрнуто больше чем на 12° или вдоль себя сжалось либо вытянулось больше чем
-   в 1,4 раза (короткая полка остаётся полкой), контур пересёк сам себя. turn — косинус
-   предельного поворота: 12°, в мм — 16° (число ухода «15.88» шире «5/8» и иначе не входит в
-   зазор; аудит 04.12.2026, фигура владельца). */
-function shapeSlopeBad(points,disp,straight,turn){
-  var n=points.length,i,j,a,b,da,db,len,dl,dot,bad=[];
+/* Где увеличенный контур испортил фигуру (номера рёбер; пусто — годится): ребро повёрнуто больше чем на 16° или вдоль себя
+   сжалось либо вытянулось больше чем в 1,6 раза (короткая полка остаётся полкой), контур пересёк сам себя. 16° — в дюймах и мм
+   одинаково (14.12.2026): при 12° число «3/16» у стороны в 120 точек не входило между стеклом и пунктиром. */
+function shapeSlopeBad(points,disp,straight){
+  var turn=Math.cos(16*Math.PI/180),n=points.length,i,j,a,b,da,db,len,dl,dot,bad=[];
   for(i=0;i<n;i++){
     a=points[i];b=points[(i+1)%n];da=disp[i];db=disp[(i+1)%n];
     len=Math.hypot(b[0]-a[0],b[1]-a[1]);dl=Math.hypot(db[0]-da[0],db[1]-da[1]);dot=(b[0]-a[0])*(db[0]-da[0])+(b[1]-a[1])*(db[1]-da[1]);
-    if(len>1e-6&&(dot<len*len/1.4||dot>len*len*1.4||dot<len*dl*turn))bad.push(i);
+    if(len>1e-6&&(dot<len*len/1.6||dot>len*len*1.6||dot<len*dl*turn))bad.push(i);
   }
   for(i=0;i<n;i++)if(straight[i])for(j=0;j<n;j++)if(j!==i&&(j+1)%n!==i&&(i+1)%n!==j&&shapeSlopeCross(disp[i],disp[(i+1)%n],disp[j],disp[(j+1)%n]))bad.push(i,j);
   return bad;
 }
-/* Место точек на чертеже, дюймы; null — показывать крупнее нечего.
-   Вершины одной почти отвесной стены сравниваются с её нижней точкой, почти
-   ровной — с её левой. Уход растёт так, чтобы его число встало между стеклом и
-   пунктиром: у отвесной стены зазор шире строки «1/16», у ровной — выше неё, и
-   не уже, чем у Smart-Shape (владелец, 04.12.2026: «скосы как будто уменьшил…
-   размеры скосов должны быть между солид и доттед линией»; ×20 давало 1/16″ на
-   80″ всего 10 точек). Больший уход и показан шире — доли и направление
-   сохраняются; потолок — 10% фигуры. Уход, который портит короткую соседнюю
-   кромку, растёт меньше — только он. */
-/* Чертёж листа — 660 точек по длинной стороне (shapeProductionDrawingFrame). Зазор у угла скоса, точки: у отвесной
-   стены вмещает «1/16» шириной, у ровной — высотой строки. */
-var SHAPE_SLOPE_LONG=660,SHAPE_SLOPE_GAP={v:40,h:26};
+/* Место точек на чертеже, дюймы; null — показывать крупнее нечего. Одно для всех фигур: Custom, 2D sketch, DXF, Raked и Smart
+   (владелец, 04.12.2026: «размеры скосов должны быть между солид и доттед линией»; 14.12.2026: «почему все скосы вне скоса, а за
+   ним» — у Smart была своя формула, и соседние скосы росли одним коэффициентом: на 1/16 рядом с 1/8 места не хватало).
+   Каждый скос растёт сам: зазор у его угла — под его число (shapeSlopeNeed), больший уход показан шире, потолок — 10% фигуры.
+   Скосы подряд складываются. Стоит на месте конец стены, у которого сосед короче: иначе стена съедала короткую полку и
+   переставала расти. Скос, который портит фигуру (shapeSlopeBad), растёт меньше — только он. */
+/* Чертёж листа — 660 точек по длинной стороне (shapeProductionDrawingFrame). */
+var SHAPE_SLOPE_LONG=660;
+/* Зазор у угла скоса, точки: число ухода off входит между стеклом и пунктиром и там, где зазор у его дальнего края уже. v — у
+   отвесной стены (число поперёк зазора), иначе по высоте строки; L — длина стороны на листе. Сторона короче числа его не
+   вместит — обычный зазор. */
+function shapeSlopeNeed(off,v,L,mm){
+  var size=mm?14.5:SHAPE_NOTE_FONT,w=shapeSlopeTextWidth(mm?shapeMmText(off):shapeDrawingDim(off),size),part=1-(5+(v?size:w))/L;
+  return part>.4?((v?w:size)+9)/part:v?40:26;
+}
 function shapeSlopeDisplay(points,ids,mm){
   var n=(points||[]).length;if(n<3||n>4096||!ids||ids.length!==n)return null;
-  var straight=shapeSlopeStraight(points,ids),gx=points.map(function(p,i){return i;}),gy=gx.slice(),used=gx.map(function(){return false;}),held=[used.slice(),used.slice()];
-  function root(g,i){while(g[i]!==i)i=g[i];return i;}
+  var straight=shapeSlopeStraight(points,ids),b=fabEdgeBounds(points),size=Math.max(b.maxX-b.minX,b.maxY-b.minY),px=SHAPE_SLOPE_LONG/size*.94,
+      used=points.map(function(){return false;}),held=[used.slice(),used.slice()],link=[{},{}],seen=false;
   points.forEach(function(p,i){
     if(!straight[i])return;
     /* Стена — та же, у которой лист подписывает уход (shapeSlopeOut): 5/8 на стене 15 3/8 (2.3°) раньше рисовалась в масштабе и
        выходила меньше увеличенного 1/8 (владелец, 04.12.2026: «скос 5/8 выглядит меньше 1/8»). */
-    var k=(i+1)%n,q=points[k],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]),na=shapeNearAxis(p,q),axis=dx<dy*.04||na==='v'?0:dy<dx*.04||na==='h'?1:-1,g=axis?gy:gx;
-    used[i]=used[k]=true;if(axis>=0){g[root(g,i)]=root(g,k);held[axis][i]=held[axis][k]=true;}
+    var k=(i+1)%n,q=points[k],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]),na=shapeNearAxis(p,q),axis=dx<dy*.04||na==='v'?0:dy<dx*.04||na==='h'?1:-1;
+    used[i]=used[k]=true;if(axis<0)return;
+    var d=q[axis]-p[axis],v=Math.abs(d),to=v;held[axis][i]=held[axis][k]=true;
+    if(shapeSlopeSeen(v)){seen=true;to=Math.max(v,Math.min(shapeSlopeNeed(v,!axis,Math.hypot(dx,dy)*px,mm)/px+8*v,size*.1));}
+    link[axis][i]={to:k,d:d,more:(d<0?-1:1)*(to-v),gain:1};
   });
-  if(!used.some(Boolean))return null;
-  var bx={},by={};
-  points.forEach(function(p,i){
-    var x=root(gx,i),y=root(gy,i);
-    if(!bx[x]||p[1]<bx[x][1])bx[x]=p;
-    if(!by[y]||p[0]<by[y][0])by[y]=p;
+  if(!seen)return null;
+  /* Стены подряд — одна цепочка: вершины по обходу и связи между ними. */
+  var chains=[];[0,1].forEach(function(axis){
+    var into={};Object.keys(link[axis]).forEach(function(i){into[link[axis][i].to]=true;});
+    Object.keys(link[axis]).map(Number).filter(function(i){return !into[i];}).forEach(function(i){
+      var at=[i],links=[];while(link[axis][i]&&links.length<n){links.push(link[axis][i]);i=link[axis][i].to;at.push(i);}
+      if(links.some(function(l){return l.more;}))chains.push({axis:axis,at:at,links:links});
+    });
   });
-  var b=fabEdgeBounds(points),most={},gain={},max=0,keys=points.map(function(p,i){return ['0:'+root(gx,i),'1:'+root(gy,i)];});
-  function dev(i,axis){return points[i][axis]-(axis?by[root(gy,i)][1]:bx[root(gx,i)][0]);}
-  points.forEach(function(p,i){[0,1].forEach(function(axis){
-    var v=Math.abs(dev(i,axis));most[keys[i][axis]]=Math.max(most[keys[i][axis]]||0,v);max=Math.max(max,v);
-  });});
-  if(!shapeSlopeSeen(max))return null;
-  var size=Math.max(b.maxX-b.minX,b.maxY-b.minY),px=SHAPE_SLOPE_LONG/size,top=Math.min(20,size*.07/max),live=0;
-  Object.keys(most).forEach(function(key){
-    var v=most[key],room=key.charAt(0)==='0'?SHAPE_SLOPE_GAP.v:SHAPE_SLOPE_GAP.h;
-    gain[key]=shapeSlopeSeen(v)?Math.max(1,top,Math.min(room/(v*px)+8,size*.1/v)):1;if(gain[key]>1)live++;
+  function place(c,fixed){
+    var run=[0],at=0;c.links.forEach(function(l){at+=l.more*l.gain;run.push(at);});
+    return run.map(function(v){return v-run[fixed];});
+  }
+  /* Стена у выреза, которая клонится над его полкой, не закрывает её: нависает не больше чем на треть — у полки остаются свой
+     размер и число. */
+  var turn=fabSignedArea(points)>0?1:-1;
+  chains.forEach(function(c){
+    var m=c.at.length-1,run=place(c,0),lean=points[c.at[m]][c.axis]-points[c.at[0]][c.axis]+run[m];
+    [0,m].forEach(function(k){
+      var i=c.at[k],a=points[(i-1+n)%n],b=points[(i+1)%n],p=points[i],shelf=k?b:a,L=shelf[c.axis]-p[c.axis],over=(k?-1:1)*lean;
+      if(((p[0]-a[0])*(b[1]-p[1])-(p[1]-a[1])*(b[0]-p[0]))*turn>=0||!(over*L>0)||Math.abs(over)<=Math.abs(L)/3)return;
+      c.links.forEach(function(l){l.gain=Math.min(l.gain,Math.abs(L)/3/Math.abs(over));});
+    });
   });
-  for(var tries=0;live&&tries<60;tries++){
-    var shift=points.map(function(p,i){return [0,1].map(function(axis){return dev(i,axis)*(gain[keys[i][axis]]-1);});});
+  for(var tries=0;tries<80;tries++){
+    var shift=points.map(function(){return [0,0];});
+    chains.forEach(function(c){
+      /* Обычно стоит нижний конец отвесной стены и левый — ровной. */
+      var m=c.at.length-1,first=points[c.at[0]],last=points[c.at[m]],o=1-c.axis,base=first[o]<=last[o]?0:m,move=m-base,
+          next=function(k){var i=c.at[k],j=k?(i+1)%n:(i-1+n)%n;return Math.abs(points[j][c.axis]-points[i][c.axis])||1e-6;},total=Math.abs(place(c,base)[move]);
+      if(total/next(move)>.2&&next(base)>next(move)*1.5)base=move;
+      place(c,base).forEach(function(v,k){shift[c.at[k]][c.axis]=v;});
+    });
     if(used.some(function(u){return !u;}))shapeSlopeArcs(points,used,held,shift);
-    var disp=points.map(function(p,i){return [p[0]+shift[i][0],p[1]+shift[i][1]];}),bad=shapeSlopeBad(points,disp,straight,mm?Math.cos(16*Math.PI/180):.978);
+    var disp=points.map(function(p,i){return [p[0]+shift[i][0],p[1]+shift[i][1]];}),bad=shapeSlopeBad(points,disp,straight);
     if(!bad.length)return disp.some(function(q,i){return Math.hypot(q[0]-points[i][0],q[1]-points[i][1])>1/64;})?disp:null;
-    var cut={};
-    bad.forEach(function(i){[i,(i+1)%n].forEach(function(p){keys[p].forEach(function(key){if(gain[key]>1)cut[key]=true;});});});
+    var cut=[],take=function(l){if(l&&l.more&&l.gain>0&&cut.indexOf(l)<0)cut.push(l);};
+    bad.forEach(function(i){
+      /* Сама повёрнута слишком — растёт меньше она; сжата соседями — цепочки у её концов. */
+      var own=[link[0][i],link[1][i]].filter(function(l){return l&&l.more&&l.gain>0;});
+      if(own.length)own.forEach(take);else chains.forEach(function(c){if(c.at.indexOf(i)>=0||c.at.indexOf((i+1)%n)>=0)c.links.forEach(take);});
+    });
     /* Испорчен кусок дуги — своей стены у него нет, уменьшаются все. */
-    if(!Object.keys(cut).length)cut=Object.assign({},gain);
-    Object.keys(cut).forEach(function(key){if(gain[key]>1)gain[key]=gain[key]>1.02?1+(gain[key]-1)*.8:1;});
-    live=Object.keys(gain).filter(function(key){return gain[key]>1;}).length;
+    if(!cut.length)chains.forEach(function(c){c.links.forEach(take);});
+    if(!cut.length)return null;
+    cut.forEach(function(l){l.gain=l.gain>.03?l.gain*.8:0;});
   }
   return null;
 }
