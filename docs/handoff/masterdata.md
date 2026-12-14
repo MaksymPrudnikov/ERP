@@ -50,7 +50,7 @@ masterdata.*` и `forms.*`.
   записи другого ПК — `storageApplyRecords` сам зовёт `muntinBarsSync`, 14.12), цена профиля — шаг цепочки «прайс клиента → профиль → Works» (`salesMuntinCatalogRate`); работа
   Muntin — **Count by** (`countBy`: sections · length · bars · unit, `SERVICE_MUNTIN_COUNT`; ключ строки прежний
   `MUNTIN:section`); сохранённая строка держит способ рядом со ставкой — `chargePricing['MUNTIN:section'].by`
-  (`salesMuntinLineBy`, в отпечатке количеств), Update prices берёт нынешний (14.12). Действия NCR — `DB.ncrAction` (Remake order `NA-REMAKE` закреплено), причины склада — `uses`
+  (`salesMuntinLineBy`, в отпечатке количеств; только код, подпись на счёт не влияет), Update prices берёт нынешний (14.12). Действия NCR — `DB.ncrAction` (Remake order `NA-REMAKE` закреплено), причины склада — `uses`
   (count · add · remove) у `DB.stockReason`, цвета фрита — `colors` вида Frit (узоры — в коде: рисунок); записанный в
   заказе цвет остаётся, даже если в списке его нет (`salesFritStoredColor`, 14.12). Шапка
   фурнитуры одной строкой, дерева и картинок в таблице нет; Per purchase unit — серым единицы, не пример.
