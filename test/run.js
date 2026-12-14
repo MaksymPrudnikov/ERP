@@ -917,8 +917,9 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         const svg=host.querySelector('svg'),chains=[...svg.querySelectorAll('[data-inch-primary-key^="inch:chain:"]')].map(g=>[g.getAttribute('data-inch-primary-key'),g.textContent]);
         const radius=svg.querySelector('.shape-radius-callout text'),skew=[...svg.querySelectorAll('text')].find(t=>t.textContent==='1/8'&&!t.hasAttribute('transform')&&+t.getAttribute('x')>100);
         const rb=radius&&radius.getBBox(),sb=skew&&skew.getBBox(),gap=rb&&sb?sb.x-rb.x-rb.width:null,green=svg.querySelector('line[stroke="#6e4a19"]');
-        /* Уход — в зазоре у угла, не помещается — за пунктиром; на кромке не стоит (03.12.2026). */
-        const ys=green&&[+green.getAttribute('y1'),+green.getAttribute('y2')],clear=!!(sb&&green&&(sb.y>Math.max(...ys)||sb.y+sb.height<Math.min(...ys)));
+        /* Уход — в зазоре у угла: цифры (±5 от середины) ниже кромки и выше пунктира, который идёт через нижний её конец
+           (14.12.2026: и у Smart между стеклом и пунктиром; раньше число стояло за ним). */
+        const G=green&&['x1','y1','x2','y2'].map(k=>+green.getAttribute(k)),yAt=x=>G[1]+(G[3]-G[1])*(x-G[0])/(G[2]-G[0]),mid=sb&&sb.y+sb.height/2,clear=!!(sb&&G&&Math.max(yAt(sb.x+2),yAt(sb.x+sb.width-2))<mid-5&&mid+5<Math.max(G[1],G[3]));
         host.remove();return {valid:r.valid,chains,radius:radius&&radius.textContent,gap,clear};
       }
       const base=drawing(null),corners=['TL','TR','BR','BL'].map(drawing);
