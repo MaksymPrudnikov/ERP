@@ -161,7 +161,7 @@ function shapeHwTemplateHTML(item){
   var sizes=item.onDrawing==='sizes';
   return `<div class='shape-hw-tpl' data-hw-template='${esc(id)}'>
     <div class='shape-hw-show'><span>On the drawing</span><span class='shape-hw-seg'><button type='button' class='sm${sizes?'':' on'}' ${onAct('click',shapeHwShowSet,id,'')}>Name</button><button type='button' class='sm${sizes?' on':''}' ${onAct('click',shapeHwShowSet,id,'sizes')}>Sizes</button></span></div>
-    <div class='shape-hw-pic' id='shapeHwPic_${esc(id)}'>${shapeHwCutPictureSvg(cut,{w:400,h:330,hl:hl})}</div>
+    <div class='shape-hw-pic gf-light' id='shapeHwPic_${esc(id)}'>${shapeHwCutPictureSvg(cut,{w:400,h:330,hl:hl})}</div>
     ${shapeHwCornersHTML(cut,function(v){return onAct('click',shapeHwCutCorners,id,v);})}
     <div class='shape-hw-fields'>${fields}</div>
     <div class='shape-hw-acts'>${changed?`<button type='button' class='sm' title='Back to library' ${onAct('click',shapeHwCutReset,id)}>↺</button>`:''}<button type='button' class='sm' ${onAct('click',shapeHwModalOpen,'save',id)}>⧉ Save as new</button><span></span>${row&&row.link?`<button type='button' class='sm' title='${esc(row.link)}' ${onAct('click',shapeHwOpenLink,row.link)}>Open ↗</button>`:''}<button type='button' class='sm' ${onAct('click',shapeHwPrintTemplate,id)}>Print template</button></div></div>`;
@@ -276,7 +276,7 @@ function shapeHwModalHTML(){
       ${c&&c.type==='own'&&shapeSketchHere()?`<button type='button' class='sm shape-hw-draw' ${onAct('click',shapeHwModalSketch)}>✎ Draw in 2D</button>`:''}
       ${c&&(c.type==='notch'||c.type==='corner')?shapeHwCornersHTML(c,function(v){return onAct('click',shapeHwModalCorners,v);}):c&&c.type==='holes'?`<label>Holes<select ${onAct('change',shapeHwModalCount,EL_VALUE)}><option value='1' ${c.count!==2?'selected':''}>1</option><option value='2' ${c.count===2?'selected':''}>2</option></select></label>`:''}
       <div class='shape-hw-two'>${c?shapeHwCutFields(shapeHwCutNormalize(c)||c).map(num).join(''):''}</div></div>
-      <div class='shape-hw-pic' id='shapeHwModalPic'>${shapeHwCutPictureSvg(c&&shapeHwCutNormalize(c),{w:400,h:360,hl:m.focus})}</div></div>
+      <div class='shape-hw-pic gf-light' id='shapeHwModalPic'>${shapeHwCutPictureSvg(c&&shapeHwCutNormalize(c),{w:400,h:360,hl:m.focus})}</div></div>
     <div class='shape-hw-modal-foot'><button type='button' class='sm' ${onAct('click',shapeHwModalClose)}>Cancel</button><button type='button' class='pri sm' id='shapeHwModalAdd' ${ok?'':'disabled'} ${onAct('click',shapeHwModalSave)}>${m.mode==='md'?'Apply':m.mode==='edit'?'Save':'Add'}</button></div></div></div>`;
 }
 /* ---------- Finished DXF: без вырезов или с ними (владелец 09.12.2026) ----------
@@ -319,7 +319,13 @@ function shapeHwGlassCuts(P,cutouts){
   });
   var winPolys=(cutouts&&cutouts.length?cutouts:wins).filter(function(W){return W&&W.length>2;});
   var cutsAll=polys.concat(winPolys),inGlass=function(x){return shapeHwIn(x,P)&&!cutsAll.some(function(C){return shapeHwIn(x,C);});},circles=[];
-  holes.forEach(function(h){if(inGlass(h.c)&&h.pts.every(inGlass))circles.push({c:h.c,r:h.r});else polys.push(h.pts);});
+  /* Одно и то же отверстие дважды — один круг; отверстия внахлёст и окно внутри отверстия — одним контуром: полные круги
+     поверх друг друга станок пройдёт по уже вырезанному (аудит 13.12.2026). */
+  var far=function(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);};
+  holes=holes.filter(function(h,i){return !holes.slice(0,i).some(function(q){return far(q.c,h.c)<1e-4&&Math.abs(q.r-h.r)<1e-4;});});
+  holes.forEach(function(h){
+    var alone=!holes.some(function(q){return q!==h&&far(q.c,h.c)<q.r+h.r-1e-6;})&&!cutsAll.some(function(C){return C.some(function(x){return far(x,h.c)<h.r-1e-6;});});
+    if(alone&&inGlass(h.c)&&h.pts.every(inGlass))circles.push({c:h.c,r:h.r});else polys.push(h.pts);});
   var res=shapeHwGlassMinus(P,polys.concat(winPolys));
   if(!res.ok)return {error:'The cutouts could not be joined into one outline — check marks that overlap.'};
   var sa=function(L){var a=0;for(var i=0;i<L.length;i++){var p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
