@@ -1237,7 +1237,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       finished:[[0,0],[0,40],[18,40],[18,22],[30,22],[30,40],[48,40],[48,0]],
       plainSame:false,removed:4,pointCount:4,allowances:4,machineSame:true,warning:true,
       orientation:{ccwValid:true,cwBounds:[-0.0625,-0.0625,48.0625,40.0625],ccwBounds:[-0.0625,-0.0625,48.0625,40.0625],cwArea:1931.015625,ccwArea:1931.015625},
-      legacyRemoved:2,legacyWarning:true
+      /* снятых точек выреза — все четыре: правило реза одно для всех фигур (14.12.2026) */legacyRemoved:4,legacyWarning:true
     });
     /* Свободный контур сохраняет цвет сторон и размеры скосов. Буквы
        остаются только в редакторе, где выбирают обработку кромки. */
@@ -5729,7 +5729,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
        обходе, а не из проверки. Справа они наезжали на угловые подписи и на
        габаритную стрелку. Заодно ребро по оси получает настоящую размерную
        линию, а дюймы набраны крупнее. */
-    eq('размеры рёбер стоят снаружи контура, у осевого ребра есть размерная линия', await t.p.evaluate(() => {
+    /* С 14.12.2026 линия со стрелками — и у наклонной стороны (D): стрелок 4, было 3. */
+    eq('размеры рёбер стоят снаружи контура, у осевого и у наклонного ребра есть размерная линия', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('raked');
       sDraft.w='48';sDraft.h='36';sDraft.params.leftDrop='0';sDraft.params.rightDrop='16';
       sView='production';render();
@@ -5755,7 +5756,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
          inchSize:host.querySelector('.shape-inch-edge-reference')?.getAttribute('font-size')||null};
       host.remove();sEdit=null;sDraft=null;render();
       return out;
-    }), {edges:['C','D'],anyInside:false,arrows:3,inchArrows:0,inchSize:'13.5'});
+    }), {edges:['C','D'],anyInside:false,arrows:4,inchArrows:0,inchSize:'13.5'});
 
     eq('дюймовые осевые рёбра получают стрелки, а операция остаётся отдельной меткой', await t.p.evaluate(() => {
       const oldMetric=sMetricDetail;sMetricDetail=false;
