@@ -88,7 +88,7 @@ module.exports=async function({page,eq}){
  eq('приход: Opening stock подставляется, пока она включена; выключили в Data — причину выбирают, чужую и выключенную склад не пишет',await p.evaluate(()=>{
   const keep=JSON.parse(JSON.stringify(DB.stockReason)),r=DB.stockReason.find(x=>x.name==='Opening stock');DB.glassSheet=[normalizeGlassSheet({productCode:'6CLEAR',supplier:'Vitro',sheetWIn:130,sheetHIn:96,availability:'stock'})];touch();tab='inventory';
   invMoveOpen('','add');const on=invMoveDraft.reason;r.active=false;invMoveOpen('','add');const off=invMoveDraft.reason;invMoveDraft=null;
-  const key='6CLEAR|130x96',found=invAdd(key,3,'Found','').ok,n=DB.inventoryEvent.length,bad=[invAdd(key,1,'Opening stock','').error,invAdd(key,1,'Miscount','').error,invWriteOff(key,1,'qwerty','').error,DB.inventoryEvent.length-n];
+  const key='6CLEAR|130x96',found=invAdd(key,3,'Found','').ok,n=DB.inventoryEvent.length,bad=[invAdd(key,1,'Opening stock','').error,invAdd(key,1,'Damaged','').error,invWriteOff(key,1,'qwerty','').error,DB.inventoryEvent.length-n];
   DB.stockReason=keep;touch();return {on,off,found,bad};
  }),{on:'Opening stock',off:'',found:true,bad:['Choose a reason.','Choose a reason.','Choose a reason.',0]});
 
