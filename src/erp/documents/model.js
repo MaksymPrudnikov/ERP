@@ -121,8 +121,10 @@ function docLineRoute(line,order){
  catch(e){return null;}
 }
 function docChipText(station,opts){
- const items=(station.items||[]).filter(Boolean);
- if(items.length===1&&items[0]===station.name)return '';
+ /* Имя станции рядом с её же работой лишнее: «IGU · Muntin 5/8″ Black», а не «IGU assembly, Muntin…» (владелец, 14.12.2026:
+    «как-то кратко»). */
+ const items=(station.items||[]).filter(x=>x&&x!==station.name);
+ if(!items.length)return '';
  if(station.code==='CUT')return opts.cutSize?items.join(', '):'';
  return items.map(docTitleCase).join(', ');
 }

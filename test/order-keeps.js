@@ -125,7 +125,7 @@ module.exports=async function({page,eq}){
   const o=salesRecord(id),chips=()=>docBuildModel('workOrder',salesRecord(id)).items[0].lites.map(x=>x.chips.map(y=>y.text).filter(y=>/Muntin/.test(y)).join()).join('|');out.wo=chips();
   salesShapeByRef(o.lines[0].shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black_white',verticalBars:1,horizontalBars:0});touch();out.two=/Muntin · 5\/8″ Black \/ White/.test(chips());
   bar.active=true;bar.salePrice=null;delete w.countBy;w.unit='pc';muntinBarsSync();touch();window.GF_SCOPE_CHECK=guard;return out;
- }),{row:[8.95,'8.95 ft','3.00 CAD/ft','8.95 ft'],form:'8.95 ft × 3.00 CAD',saved:'8.95 ft × 3.00 CAD',pick:'mb058_black',wo:'IGU assembly, Muntin · 5/8″ Black|IGU assembly, Muntin · 5/8″ Black',two:true});
+ }),{row:[8.95,'8.95 ft','3.00 CAD/ft','8.95 ft'],form:'8.95 ft × 3.00 CAD',saved:'8.95 ft × 3.00 CAD',pick:'mb058_black',wo:'Muntin · 5/8″ Black|Muntin · 5/8″ Black',two:true});
 
  eq('Prairie не влезает после смены размера: Save спрашивает; при счёте по футам строка без ставки и Total неполный, а не молча без Muntin; по делениям — сумма та же',await p.evaluate(()=>{
   oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),asked=[],keep=window.confirm;window.confirm=t=>{asked.push(t);return true;};

@@ -5068,7 +5068,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const collapsed={cards:document.querySelectorAll('.shape-mi-card').length,
         expanded:document.querySelectorAll('.shape-mi-card.expanded').length,
         dels:document.querySelectorAll('.shape-mi-card-head .shape-card-del').length};
-      document.querySelector('.shape-mi-card .shape-card-del').click();
+      /* Штамп добавлен последним и стоит первым (14.12.2026): удаляем петлю — по её карточке. */
+      document.querySelector('.shape-mi-card[data-mi-card="a"] .shape-card-del').click();
       const out={collapsed:collapsed,items:shapeManufacturingItems().length,stamps:shapeStampFeatures().length};
       sEdit=null;sDraft=null;render();return out;
     }), {collapsed:{cards:2,expanded:0,dels:2},items:0,stamps:1});
