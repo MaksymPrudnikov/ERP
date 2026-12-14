@@ -610,13 +610,11 @@ function salesMuntinCatalogRate(order,line,muntin){
 function salesMuntinCountBy(){const r=salesServiceRateRow('muntinSection');return r&&r.countBy&&SERVICE_MUNTIN_COUNT[r.countBy]?r.countBy:'sections';}
 /* Сохранённая строка держит способ, которым посчитана, рядом со своей ставкой
    (chargePricing.by), до Update prices: в заказе дописали только заметку, а Save
-   пересчитал Muntin по новому Count by (аудит 13.12.2026). У строк, записанных
-   без него, способ виден по записанному количеству (line.measure). */
+   пересчитал Muntin по новому Count by (аудит 13.12.2026). Способ — только код:
+   подпись строки читают люди, и переименовать её можно. */
 function salesMuntinLineBy(line){
  const rec=line&&line.chargePricing&&line.chargePricing['MUNTIN:section'];
- if(!rec)return salesMuntinCountBy();
- const row=rec.by?null:(line.measure&&line.measure.rows||[]).find(r=>r.key==='MUNTIN:section');
- return rec.by||row&&Object.keys(SALES_MUNTIN_LABEL).find(k=>SALES_MUNTIN_LABEL[k]===row.label)||'sections';
+ return rec?rec.by||'sections':salesMuntinCountBy();
 }
 function salesMuntinByOf(line,key){return key==='MUNTIN:section'?{by:salesMuntinLineBy(line)}:{};}
 function salesMuntinQtyOf(m,shape,by){

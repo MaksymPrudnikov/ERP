@@ -213,66 +213,98 @@ function shapeConcaveVertex(P,i,orient){
    2. выемка на одной стороне — сторона идёт прямо через неё;
    3. остальное вогнутое — прямой от выступа к выступу.
    Припуск стенок выреза в наружный контур не поднимается: их шлифуют от готового края, внутри выреза. Чертёж и Finished
-   DXF — фигура как есть. До 14.12 Smart и пресеты заливались своим способом (shapeFillNotches). */
-function shapePrepareCuttingContour(points,dist,ids){
+   DXF — фигура как есть. До 14.12 Smart и пресеты заливались своим способом (shapeFillNotches).
+   types — номер кромки → 'line', 'arc' и другие; без него дуга — три и больше отрезков с одним номером. */
+function shapePrepareCuttingContour(points,dist,ids,types){
   var P=(points||[]).map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice(),c={points:P,dist:D,ids:I,reduced:false,removed:0},n=P.length;if(n<4)return c;
   var orient=fabSignedArea(P)>=0?1:-1,concave=false,i;
   for(i=0;i<n;i++)if(shapeConcaveVertex(P,i,orient)){concave=true;break;}
   if(!concave)return c;
-  /* Внешняя оболочка в порядке обхода фигуры. */
+  /* Внешняя оболочка в порядке обхода фигуры. Точка уходит, если она внутри или лежит на отрезке между соседними: мерить
+     только до прямой нельзя — шум координат на вертикальной стороне с тремя точками срезал угол стекла (14.12.2026). */
   var idx=P.map(function(_,k){return k;}).sort(function(a,b){return P[a][0]-P[b][0]||P[a][1]-P[b][1];});
-  var cross=function(o,a,b){return (P[a][0]-P[o][0])*(P[b][1]-P[o][1])-(P[a][1]-P[o][1])*(P[b][0]-P[o][0]);},lo=[],up=[];
-  idx.forEach(function(k){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],k)<=1e-9)lo.pop();lo.push(k);});
-  idx.slice().reverse().forEach(function(k){while(up.length>=2&&cross(up[up.length-2],up[up.length-1],k)<=1e-9)up.pop();up.push(k);});
+  var spare=function(o,a,b){
+    var dx=P[b][0]-P[o][0],dy=P[b][1]-P[o][1],ax=P[a][0]-P[o][0],ay=P[a][1]-P[o][1],cross=ax*dy-ay*dx,along=ax*dx+ay*dy,L2=dx*dx+dy*dy;
+    return cross<=0||cross<=1e-6*Math.sqrt(L2)&&along>=0&&along<=L2;
+  };
+  var chain=function(list){
+    var out=[];
+    list.forEach(function(k){while(out.length>=2&&spare(out[out.length-2],out[out.length-1],k))out.pop();out.push(k);});
+    return out;
+  };
+  var lo=chain(idx),up=chain(idx.slice().reverse());
   var on={};lo.slice(0,-1).concat(up.slice(0,-1)).forEach(function(k){on[k]=1;});
   var keep=[];for(i=0;i<n;i++)if(on[i])keep.push(i);
   if(keep.length<3)return c;
-  var out={points:[],dist:[],ids:[],reduced:true,removed:n-keep.length},notch=shapeCornerNotches(P,I,keep,orient);
+  var out={points:[],dist:[],ids:[],reduced:true,removed:n-keep.length};
+  /* Номер и припуск — у кромок, которые лежат на этой линии. Линия от выступа к выступу своей кромки не имеет: номер первой
+     снятой и наибольший припуск снятых — выемку доводят от края с запасом. */
+  var side=function(a,b){
+    var dx=P[b][0]-P[a][0],dy=P[b][1]-P[a][1],id=I[a],on=null,all=0,j=a,e;
+    do{
+      e=(j+1)%n;all=Math.max(all,+D[j]||0);
+      var along=(P[e][0]-P[j][0])*dx+(P[e][1]-P[j][1])*dy>0;
+      if(along&&shapeOnLine(P[a],P[b],P[j])&&shapeOnLine(P[a],P[b],P[e])){if(on==null)id=I[j];on=Math.max(on||0,+D[j]||0);}
+      j=e;
+    }while(j!==b);
+    return {id:id,dist:on==null?all:on};
+  };
+  /* Вырез в углу: вместо точек от конца одной стороны до начала другой — их общий угол, дальше — сторона за ним. */
+  var corner=shapeCornerNotches(P,I,keep,orient,types);
   keep.forEach(function(a,k){
-    /* Вырез в углу: вместо точек от конца одной стороны до начала другой — их общий угол, дальше — сторона за ним. */
-    var h=notch[k];if(h==='skip')return;
-    if(h){out.points.push(h.at);out.dist.push(+D[h.next]||0);out.ids.push(I[h.next]);return;}
-    /* Номер и припуск — у кромок, которые лежат на этой линии. Линия от выступа к выступу своей кромки не имеет: номер первой
-       снятой и наибольший припуск снятых — выемку доводят от края с запасом. */
-    var b=keep[(k+1)%keep.length],dx=P[b][0]-P[a][0],dy=P[b][1]-P[a][1],L=Math.hypot(dx,dy)||1,m=null,id=I[a],all=0,j=a,far=function(q){return Math.abs((q[0]-P[a][0])*dy-(q[1]-P[a][1])*dx)/L;};
-    do{var e=(j+1)%n;all=Math.max(all,+D[j]||0);if(far(P[j])<1e-6&&far(P[e])<1e-6&&(P[e][0]-P[j][0])*dx+(P[e][1]-P[j][1])*dy>0){if(m==null)id=I[j];m=Math.max(m||0,+D[j]||0);}j=e;}while(j!==b);
-    out.points.push(P[a].slice());out.dist.push(m==null?all:m);out.ids.push(id);
+    if(corner[k]==='skip')return;
+    var s=side(a,keep[(k+1)%keep.length]);
+    out.points.push(corner[k]||P[a].slice());out.dist.push(s.dist);out.ids.push(s.id);
   });
   return out;
 }
+/* Точка на прямой a–b — с допуском контура. */
+function shapeOnLine(a,b,q){
+  var dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+  return Math.abs((q[0]-a[0])*dy-(q[1]-a[1])*dx)/L<=1/256;
+}
 /* Вырезы в углах: две соседние прямые стороны оболочки, между которыми вынуто стекло, продолжаются до встречи. Скат, который
    поднимается к вырезу, выводит угол выше стекла — так и режут скошенное стекло до выреза; угол острее 60° за стеклом не
-   продолжаем: линия от выступа к выступу. Ответ по номеру точки оболочки: {at — общий угол, next — сторона за ним} или 'skip' —
-   точка внутри выреза. Дуга — три и больше отрезков с одним номером кромки (колено Smart — два); продолжают прямую сторону, а
-   не дугу. */
-function shapeCornerNotches(P,I,keep,orient){
-  var n=P.length,m=keep.length,out={},count=Object.create(null),box=fabEdgeBounds(P),dir=function(i){var a=P[i],b=P[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/L,(b[1]-a[1])/L];},dot=function(a,b){return a[0]*b[0]+a[1]*b[1];};
+   продолжаем: линия от выступа к выступу. Стороне достаточно подойти к вырезу прямой: лишние точки на ней и выемка дальше
+   по ней угол не отменяют (14.12.2026). Дугу не продолжаем. Ответ по номеру точки оболочки: общий угол или 'skip' — точка
+   внутри выреза. */
+function shapeCornerNotches(P,I,keep,orient,types){
+  var n=P.length,m=keep.length,out={},count=Object.create(null),box=fabEdgeBounds(P);
+  var start=function(k){return keep[k%m];},end=function(k){return keep[(k+1)%m];};
+  var dot=function(a,b){return a[0]*b[0]+a[1]*b[1];};
+  var dir=function(k){var a=P[start(k)],b=P[end(k)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/L,(b[1]-a[1])/L];};
   I.forEach(function(id){if(id!=null)count[id]=(count[id]||0)+1;});
-  var real=[];keep.forEach(function(a,k){if(keep[(k+1)%m]===(a+1)%n&&!(count[I[a]]>2))real.push(k);});
-  if(real.length<2)return out;
-  real.forEach(function(k1,r){
-    var k2=real[(r+1)%real.length],e1=keep[k1],e2=keep[k2],a=(e1+1)%n,d1=dir(e1),d2=dir(e2),dent=false,j;
-    for(j=a;j!==e2;j=(j+1)%n)if(shapeConcaveVertex(P,j,orient)){dent=true;break;}
+  var arc=function(id){return types?!!types[id]&&types[id]!=='line':count[id]>2;};
+  /* Отрезок контура j лежит на стороне k оболочки. */
+  var on=function(k,j){var a=P[start(k)],b=P[end(k)];return !arc(I[j])&&shapeOnLine(a,b,P[j])&&shapeOnLine(a,b,P[(j+1)%n]);};
+  var leaves=function(k){return on(k,start(k));},arrives=function(k){return on(k,(end(k)-1+n)%n);};
+  keep.forEach(function(_,k1){
+    if(!arrives(k1))return;
+    var k2=k1+1,a=end(k1),dent=false,j;
+    while(k2<k1+m&&!leaves(k2)&&!arrives(k2))k2++;
+    if(k2===k1+m||!leaves(k2))return;
+    var b=start(k2),d1=dir(k1),d2=dir(k2);
+    for(j=a;j!==b;j=(j+1)%n)if(shapeConcaveVertex(P,j,orient)){dent=true;break;}
     if(!dent||(d1[0]*d2[1]-d1[1]*d2[0])*orient<1e-6)return;
-    var at=fabLineIntersection(P[e1],P[a],P[e2],P[(e2+1)%n]);
-    if(!at||dot([at[0]-P[a][0],at[1]-P[a][1]],d1)<-1e-9||dot([P[e2][0]-at[0],P[e2][1]-at[1]],d2)<-1e-9)return;
+    var at=fabLineIntersection(P[start(k1)],P[a],P[b],P[end(k2)]);
+    if(!at||dot([at[0]-P[a][0],at[1]-P[a][1]],d1)<-1e-9||dot([P[b][0]-at[0],P[b][1]-at[1]],d2)<-1e-9)return;
     var beyond=Math.max(box.minX-at[0],at[0]-box.maxX,box.minY-at[1],at[1]-box.maxY)>1/256;
     if(beyond&&Math.abs(dot(d1,d2))>.5+1e-9)return;
-    for(j=(k1+1)%m;j!==k2;j=(j+1)%m)out[j]='skip';
-    out[k2]={at:at,next:e2};
+    for(j=k1+1;j<k2;j++)out[j%m]='skip';
+    out[k2%m]=at;
   });
   return out;
 }
 function shapeCuttingGeometry(def,geo,fg){
   var points=(geo.points||[]).map(function(p){return p.slice();}),ids=geo.pointEdgeIds||[],dist=points.map(function(_,i){var e=(geo.edges||[])[i]||{id:ids[i]};return shapeEdgeAllowance(def,e);});
-  var contour=shapePrepareCuttingContour(points,dist,ids);
+  var types={};(geo.edges||[]).forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
+  var contour=shapePrepareCuttingContour(points,dist,ids,types);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,finishedPoints:points,points:[],holes:[],cutouts:[],hardware:[],warnings:[]};
   var b=fabEdgeBounds(off.points),curves=(geo.edges||[]).some(function(e){return e.type!=='line';}),warnings=[];
   if(curves)warnings.push('Curved cutting contour is tessellated to the Shape sampling tolerance; verify the target machine postprocessor.');
   /* Порядок цеха: рез → кромка → отверстия, вырезы и подготовка под фурнитуру. Manufacturing features в cutting-файл не
      попадают; готовый чертёж показывает их из featureGeometry. */
   var holes=[],cutouts=[],hardware=[];
-  var types={};(geo.edges||[]).forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);
   if(border.manualRequired)warnings.push('Safety Border has no automatic value for this thickness — set it manually before cutting.');
   if(contour.reduced)warnings.push('Notches and cutouts are excluded from the cutting contour — they are fabricated after edgework.');
