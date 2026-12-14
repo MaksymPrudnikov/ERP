@@ -139,6 +139,7 @@
   "src/erp/views/sales-shape-ui.js",
   "src/erp/views/shape-edge-matrix-ui.js",
   "src/erp/views/shape-lites-ui.js",
+  "src/erp/views/shape-muntin-ui.js",
   "src/erp/views/shape-production-ui.js",
   "src/erp/views/shape-hw-lib-ui.js",
   "src/erp/views/shape-sketch-ui.js",

@@ -2,7 +2,8 @@
    view/sales/shape-ui · schema-v2
    Полный редактор finished geometry, features, edgework и cutting output.
    Геометрия и экспорт принадлежат modules/shape/*; экран только редактирует.
-   Таблица сторон A B C D и углы Smart Shape — erp/views/shape-edge-matrix-ui; «Lites of the unit» — shape-lites-ui.
+   Таблица сторон A B C D и углы Smart Shape — erp/views/shape-edge-matrix-ui; «Lites of the unit» — shape-lites-ui;
+   секция «Muntin bar» — shape-muntin-ui.
    IN : фигура строки (DB.shapeDef), модули modules/shape/*
    OUT: окно Shape (viewShapeSkill, sEdit); сохранённая фигура — DB.shapeDef
    ===================================================================== */
@@ -2940,146 +2941,6 @@ function shapeEdgeLiteTabs(){
      return `<button type='button' class='${sEdgeLite===l.index?'on':''}' ${onAct('click',setShapeEdgeLite,l.index)}>${esc(l.label)}${l.mm?' · '+esc(l.mm)+' mm':''}${marks?' <i>'+marks+'</i>':''}</button>`;
     }).join('')
    +`</div><div class='shape-lite-note'>${sEdgeLite==null?'Shape-wide edgework: applies to every lite unless the lite has its own.':'Edgework of this glass. Empty = the Shape-wide one, or the base edgework of the glass. Lite geometry lives in the “Lites of the unit” section.'}${shapeEditorLamiAllowed()&&shapeEditorLites().some(function(l){return l.laminated;})?' Laminate: ordinary polish runs on each ply BEFORE lamination, Lami Polish on the laminated edge AFTER.':''}</div>`;
-}
-/* Раскладка изделия: включение, профиль, стороны, бары, посадка на стекле и
-   раскрой. Живёт в форме, потому что makeup стоит в десятке строк, а бар — на
-   одном стекле; цена при этом обычная услуга строки. */
-function shapeMuntinDef(){
-  var m=sDraft&&sDraft.muntin;
-  return m&&m.enabled?m:null;
-}
-function shapeMuntinEditor(){
-  if(!sDraft)return '';
-  var m=shapeMuntinDef();
-  var state,body='';
-  if(!m){
-    state=esc('none');
-  }else{
-    var bar=muntinProductOf(m),got=shapeMuntinGeoForDraft(),g=got&&got.geo;
-    var two=bar.exteriorColor!==bar.interiorColor;
-    var chooseCavity=shapeEditorLites().length>2;
-    var cavityLabel=m.cavityIndex===0?'Cavity 1 — exterior':m.cavityIndex===1?'Cavity 2 — interior':'Select cavity';
-    var cavity=chooseCavity?`<label class='shape-muntin-field pick'><span>${esc('Muntin cavity')}</span><select class='shape-muntin-cavity' ${onAct('change',setShapeMuntinSetup,'cavityIndex',EL_VALUE)}><option value='' ${m.cavityIndex==null?'selected':''}>${esc('Select cavity')}</option><option value='0' ${m.cavityIndex===0?'selected':''}>${esc('Cavity 1 — exterior')}</option><option value='1' ${m.cavityIndex===1?'selected':''}>${esc('Cavity 2 — interior')}</option></select></label>`:'';
-    var bars=function(n){return Array.from({length:13},function(_,i){return i;}).map(function(i){return `<option value='${i}' ${i===n?'selected':''}>${i}</option>`;}).join('');};
-    var P=got?normalizeMuntinModel(got.def.muntin).production:null;
-    var field=function(key,label,auto){
-      var v=m[key]==null?'':String(m[key]);
-      return `<label class='shape-muntin-field num'><span>${esc(label)}</span><input value='${esc(v)}' placeholder='${esc(auto==null?'—':dimIn(auto))}' ${onAct('change',setShapeMuntinSetup,String(key),EL_VALUE)}></label>`;
-    };
-    /* Стороны выбирают списком, как профиль: галочка «развернуть» не говорит,
-       что окажется снаружи, а список называет обе стороны прямо. */
-    var sides=two?`<label class='shape-muntin-field pick'><span>${esc('Sides')}</span><select ${onAct('change',setShapeMuntinSetup,'flipped',EL_VALUE)}><option value='0' ${m.flipped?'':'selected'}>${esc(bar.exteriorColor)} ext · ${esc(bar.interiorColor)} int</option><option value='1' ${m.flipped?'selected':''}>${esc(bar.interiorColor)} ext · ${esc(bar.exteriorColor)} int</option></select></label>`:'';
-    var cut='';
-    if(got&&got.result&&got.result.valid){
-      var segs=(g.verticalSegments||[]).map(function(s){return {id:muntinSegId('V',s),len:s.cut};})
-        .concat((g.horizontalSegments||[]).map(function(s){return {id:muntinSegId('H',s),len:s.cut};}));
-      cut=`<div class='shape-muntin-cut'><b>${esc('Bar cut list')}</b>${segs.map(function(s){
-        return `<span><i>${esc(s.id)}</i>${esc(dimIn(s.len))}</span>`;}).join('')||`<span>${esc('no segments')}</span>`}
-        <small>${esc('Total')} ${esc(dimIn(got.result.totalLengthIn))} · ${got.result.count} ${esc('pcs')}</small></div>`;
-    }
-    var axes=function(kind,count,current,auto){
-      if(!count)return '';
-      var rows='';
-      for(var i=0;i<count;i++){
-        var v=(current||[])[i]==null?'':String((current||[])[i]);
-        var ph=auto&&auto[i]!=null?dimIn(auto[i]):'—';
-        rows+=`<label><span>${kind==='vertical'?'V':'H'}${i+1}</span><input value='${esc(v)}' placeholder='${esc(ph)}' ${onAct('change',setShapeMuntinPosition,String(kind),i,EL_VALUE)}></label>`;
-      }
-      return `<div class='shape-muntin-axis'><b>${esc(kind==='vertical'?'Vertical axes':'Horizontal axes')}</b>${rows}</div>`;
-    };
-    var manual=(m.vertical||[]).concat(m.horizontal||[]).some(function(x){return String(x||'').trim();})||m.edgeInsetX||m.edgeInsetY||m.endClearance||m.edgeMode;
-    /* Цена считается из делений. Здесь она прайсовая: скидку дают в строке
-       заказа, а форма общая на много заказов и своей цены не имеет. */
-    var money=shapeMuntinPriceText(m);
-    state=`<span data-raw>${esc(m.fromEdge?'Prairie '+dimIn(fabParseDimStrict(m.fromEdge).v):m.verticalBars+'×'+m.horizontalBars)}</span> · <span data-raw>${esc(money.sections)}</span> ${esc('sections')} · <span data-raw>${esc(money.price)}</span>`;
-    if(chooseCavity)state+=' · '+esc(cavityLabel);
-    body=`<div class='shape-muntin-row'>
-      <label class='shape-muntin-field pick'><span>${esc('Profile / colour')}</span><select ${onAct('change',setShapeMuntinSetup,'productId',EL_VALUE)}>${muntinChoices(m).map(function(x){return `<option value='${esc(x.id)}' ${x.id===m.productId?'selected':''}>${esc(x.label)}</option>`;}).join('')}</select></label>
-      ${sides}${cavity}
-      <label class='shape-muntin-field num'><span>${esc('Layout')}</span><select ${onAct('change',setShapeMuntinSetup,'layout',EL_VALUE)}><option value='grid' ${m.fromEdge?'':'selected'}>Grid</option><option value='prairie' ${m.fromEdge?'selected':''}>Prairie</option></select></label>
-      ${m.fromEdge?field('fromEdge','From edge',null):`<label class='shape-muntin-field num'><span>${esc('Vertical')}</span><select ${onAct('change',setShapeMuntinSetup,'verticalBars',EL_VALUE)}>${bars(m.verticalBars)}</select></label>
-      <label class='shape-muntin-field num'><span>${esc('Horizontal')}</span><select ${onAct('change',setShapeMuntinSetup,'horizontalBars',EL_VALUE)}>${bars(m.horizontalBars)}</select></label>`}
-      <div class='shape-muntin-field out'><span>${esc('Sections')}</span><b>${money.sections}</b></div>
-      <div class='shape-muntin-field out price'><span>${esc('Price')}</span><b>${esc(money.price)}</b></div>
-    </div>
-    ${m.fromEdge&&!got?`<small class='shape-muntin-note' style='color:var(--danger)'>${esc('From edge does not fit this glass')}</small>`:''}
-    <small class='shape-muntin-note'>${esc('drawing dimensions are clear sizes, measured from the gap')}${money.hint?' · '+esc(money.hint):''}</small>
-    <div class='shape-muntin-tune'>
-      <div class='shape-muntin-axis gaps'><b>${esc('Gaps')}</b>
-        ${field('edgeInsetX','Gap X',P?P.edgeInsetX:null)}
-        ${field('edgeInsetY','Gap Y',P?P.edgeInsetY:null)}
-        ${field('endClearance','End clr',P?P.endClearance:null)}</div>
-      ${m.fromEdge?'':axes('vertical',m.verticalBars,m.vertical,g?(g.v||[]):[])+axes('horizontal',m.horizontalBars,m.horizontal,g?(g.h||[]):[])}
-      ${manual?`<button type='button' class='sm shape-muntin-reset' ${onAct('click',resetShapeMuntinPositions)}>${esc('Back to defaults')}</button>`:''}
-    </div>
-    ${cut}`;
-  }
-  /* Секция сворачивается, как «Lites of the unit» и «Edge processing»: в левой
-     колонке 406 px, и развёрнутая настройка занимала бы её целиком. */
-  var title=`<span><b>${esc('Muntin bar')}</b><small>${esc('bar inside the sealed unit')}</small></span>`;
-  var head=m?`<button type='button' class='shape-accordion-head' aria-expanded='${sMuntinOpen}' aria-controls='shapeMuntinBody' ${onAct('click',toggleShapeMuntinSection)}>${title}<span class='shape-accordion-state'>${state}</span><span class='shape-muntin-chevron' aria-hidden='true'>${sMuntinOpen?'⌃':'⌄'}</span></button>`:`<div class='shape-accordion-head'>${title}</div>`;
-  var action=m?'Remove muntin bar':'Add muntin bar';
-  var toggle=`<button type='button' class='shape-muntin-action${m?' remove':''}' title='${esc(action)}' aria-label='${esc(action)}' ${onAct('click',setShapeMuntinEnabled,!m)}>${m?'−':'+'}</button>`;
-  return `<div class='shape-subsection shape-accordion shape-muntin-editor${m?' on':''}'><div class='shape-muntin-heading'>${head}${toggle}</div>${m&&sMuntinOpen?`<div id='shapeMuntinBody' class='shape-accordion-body'>${body}</div>`:''}</div>`;
-}
-/* Деления и цена нужны и в шапке секции, и в самой строке — считаем один раз. */
-/* Цена раскладки на форме — по «Count by» работы Muntin и цене профиля (12.12.2026). */
-function shapeMuntinPriceText(m){
-  var sections=(m.verticalBars+1)*(m.horizontalBars+1);
-  /* В заказе — способ этой строки: сохранённая держит свой (salesMuntinLineBy). */
-  var line=typeof salesSheetLineOf==='function'?salesSheetLineOf(sDraft):null;
-  var by=line?salesMuntinLineBy(line):typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
-  var qty=typeof salesMuntinQtyOf==='function'?salesMuntinQtyOf(Object.assign({enabled:true},m),sDraft,by):sections;
-  /* Ставка — та же, что у строки заказа: прайс клиента → профиль → Works, у сохранённой — записанная. */
-  var order=salesSheetOrder(),rate=salesMuntinCatalogRate(order,line,m),from=salesRateFrom&&salesRateFrom.list||'';salesRateFrom=null;
-  if(line)rate=salesChargePricingState(line,{key:'MUNTIN:section',catalogRate:rate,from:from},order).effectiveRate;
-  var cur=(typeof soDraft!=='undefined'&&soDraft&&soDraft.currency)||'CAD';
-  return {sections:sections,
-    price:rate==null?'—':(qty*rate).toFixed(2)+' '+cur,
-    hint:rate==null?'':qty+(by==='length'?' ft':'')+' × '+Number(rate).toFixed(2)+' '+cur};
-}
-var sMuntinOpen=false;
-function toggleShapeMuntinSection(){if(!shapeMuntinDef())return;sMuntinOpen=!sMuntinOpen;render();}
-function setShapeMuntinEnabled(on){
-  sDraft.muntin=shapeNormalizeMuntin(on?Object.assign({},sDraft.muntin||{},{enabled:true}):{});
-  sMuntinOpen=!!on;
-  shapeMuntinPruneDims();
-  render();
-}
-function setShapeMuntinSetup(key,value){
-  var m=Object.assign({},sDraft.muntin||{});
-  if(!m.enabled)return render();
-  var t=String(value==null?'':value).trim();
-  if(key==='cavityIndex'){if(t==='0'||t==='1')m.cavityIndex=+t;else delete m.cavityIndex;}
-  else if(key==='flipped')m.flipped=t==='1'||t==='true';
-  else if(key==='productId'||key==='verticalBars'||key==='horizontalBars')m[key]=t;
-  else if(key==='layout'){if(t==='prairie')m.fromEdge=m.fromEdge||'8';else delete m.fromEdge;}
-  else if(key==='edgeMode'){if(t==='axis')m.edgeMode='axis';else delete m.edgeMode;}
-  else{
-    /* Мусор не принимаем: пустое поле возвращает заводское значение. */
-    if(t&&!fabParseDimStrict(t).ok)return render();
-    if(t)m[key]=t;else if(key==='fromEdge')return render();else delete m[key];
-  }
-  sDraft.muntin=shapeNormalizeMuntin(m);
-  shapeMuntinPruneDims();
-  render();
-}
-function setShapeMuntinPosition(kind,i,value){
-  var m=Object.assign({},sDraft.muntin||{});
-  if(!m.enabled)return render();
-  var key=kind==='vertical'?'vertical':'horizontal';
-  var list=(m[key]||[]).slice(),t=String(value==null?'':value).trim();
-  if(t&&!fabParseDimStrict(t).ok)return render();
-  list[i]=t;
-  while(list.length&&!String(list[list.length-1]||'').trim())list.pop();
-  m[key]=list;
-  sDraft.muntin=shapeNormalizeMuntin(m);
-  render();
-}
-function resetShapeMuntinPositions(){
-  var m=sDraft.muntin;if(!m||!m.enabled)return;
-  sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:m.productId,bar:m.bar,verticalBars:m.verticalBars,horizontalBars:m.horizontalBars,flipped:m.flipped,cavityIndex:m.cavityIndex,fromEdge:m.fromEdge});
-  render();
 }
 /* Какие операции показывать колонками. Индекс чекбокса берётся из ГЛОБАЛЬНОГО
    SHAPE_EDGE_OPS, поэтому сокращение этого списка не сдвигает toggle. */
