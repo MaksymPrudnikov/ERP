@@ -3,7 +3,7 @@
    Полный редактор finished geometry, features, edgework и cutting output.
    Геометрия и экспорт принадлежат modules/shape/*; экран только редактирует.
    Таблица сторон A B C D и углы Smart Shape — erp/views/shape-edge-matrix-ui; «Lites of the unit» — shape-lites-ui;
-   секция «Muntin bar» — shape-muntin-ui, раскладка на чертеже — shape-muntin-drawing-ui.
+   секция «Muntin bar» — shape-muntin-ui, раскладка на чертеже — shape-muntin-drawing-ui; «Edge processing» — shape-edgework-ui.
    IN : фигура строки (DB.shapeDef), модули modules/shape/*
    OUT: окно Shape (viewShapeSkill, sEdit); сохранённая фигура — DB.shapeDef
    ===================================================================== */
@@ -2563,58 +2563,13 @@ function shapeGenericControls(){
 function shapeGroups(){var g=shapeDraftGeometry();return g.ok?shapeEdgeGroups(g):[];}
 function shapeGroupAt(i){return shapeGroups()[i]||null;}
 function shapeOperationAt(groupIndex,type){var g=shapeGroupAt(groupIndex);if(!g)return null;return ((sDraft.edgeOps||{})[g.id]||[]).find(function(x){return x.type===type;})||null;}
-/* Rough Arris, Flat Polish и CNC Shape Polish — взаимоисключающие базовые
-   обработки: на кромке может быть ровно одна. Выбор новой ПОДМЕНЯЕТ прежнюю,
-   а не добавляется к ней. Раньше кнопка просто дописывала операцию, и выбор
-   CNC поверх уже стоявшей полировки давал ошибку «mutually exclusive
-   finishes» и блокировал рез — вместо того, чтобы сделать очевидное. */
-/* Переключатель обработки кромки ОДИН на проект: раньше рядом жило второе
-   определение в shape-production-ui.js, и правки в этом расходились с тем, что
-   реально работало. Логика значений по умолчанию и взаимного исключения
-   базовых обработок — в shapeProdToggleOps. */
-function toggleShapeEdgeOp(groupIndex,opIndex,on){
-  var g=shapeGroupAt(groupIndex),type=SHAPE_EDGE_OPS[opIndex];if(!g||!type)return;
-  /* Выбран конкретный лайт — пишем в его обработку, она перекрывает общую. */
-  var store=sEdgeLite==null?(sDraft.edgeOps||(sDraft.edgeOps={})):shapeLiteOpsDraft(sEdgeLite,g.id).edgeOps;
-  var list=shapeProdToggleOps(store[g.id]||[],type,on);
-  if(list.length)store[g.id]=list;else delete store[g.id];
-  if(on&&sEdgeLite==null)shapeSetEdgeClean([g.id],false);
-  /* «Все лайты» означает ВСЕ: правка на этой вкладке снимает собственную
-     обработку лайтов по этой кромке, иначе выбор молча не срабатывал бы —
-     у лайта своя обработка сильнее общей. Отступ лайта не трогаем: это
-     геометрия, а не кромка. */
-  if(sEdgeLite==null&&sDraft.lites)Object.keys(sDraft.lites).forEach(function(key){
-    var spec=sDraft.lites[key];
-    if(spec&&spec.edgeOps&&spec.edgeOps[g.id])delete spec.edgeOps[g.id];
-  });
-  render();
-}
-function setShapeOpParam(groupIndex,type,k,v){var op=shapeOperationAt(groupIndex,type);if(op&&type==='Mitering'&&k==='angle'){v=salesMiterAngleIn(v);if(v==null){refreshShapeEditor();return;}}if(op)op[k]=v;refreshShapeEditor();}
-/* Раскладка формы по лайтам. Ступенчатый пакет: у первого стекла контур формы,
-   а второе меньше на отступ — поэтому у лайта есть свой inset по кромкам и своя
-   обработка. Пока выбран «Все лайты», правится общая обработка формы. */
-/* объявлено var, а не let: sales/orders.js загружается раньше и сбрасывает
-   вкладку при открытии формы из строки заказа. */
-var sEdgeLite=null;
+/* Стёкла строки заказа под редактором: номер, подпись, толщина, ламинат ли. */
 function shapeEditorLites(){
   var order=salesSheetOrder();
   if(!salesBridge||salesBridge.kind!=='shape'||!order)return [];
   var line=(order.lines||[]).find(function(l){return l.id===salesBridge.lineId;});
   return line?salesLineLites(line,order).map(function(l){return {index:l.index,label:l.label,mm:l.thicknessMm,laminated:l.laminated};}):[];
 }
-/* Есть ли под этой вкладкой склейка. Полировка склеенной кромки предлагается
-   только там, где склеивать есть что: на вкладке конкретного лайта — по нему,
-   на «All lites» — только когда ламинированы ВСЕ (иначе операция уехала бы на
-   обычное стекло вместе с общей обработкой формы). Библиотечная форма про
-   makeup ничего не знает — там гейтить не по чему, показываем всё. */
-function shapeEditorLamiAllowed(){
-  var lites=shapeEditorLites();
-  if(!lites.length)return true;
-  if(sEdgeLite==null)return lites.every(function(l){return l.laminated;});
-  var one=lites.find(function(l){return l.index===sEdgeLite;});
-  return !!(one&&one.laminated);
-}
-function setShapeEdgeLite(v){sEdgeLite=v===''||v==null?null:+v;render();}
 function shapeLiteOpsDraft(liteIndex,edgeId){
   if(!sDraft.lites)sDraft.lites={};
   var key=String(liteIndex);
@@ -2623,23 +2578,6 @@ function shapeLiteOpsDraft(liteIndex,edgeId){
   if(!sDraft.lites[key].inset)sDraft.lites[key].inset={};
   return sDraft.lites[key];
 }
-/* Кромка без базовой обработки уйдёт в производство с той, что задана на
-   стекле строки (арис до 8 mm, полировка от 10 mm). Всё, что задано ЗДЕСЬ, —
-   база номер один и её перекрывает; подсказка показывает, что применится,
-   если тут не трогать ничего. */
-function shapeBaseEdgeworkHint(has,edgeId){
-  var order=salesSheetOrder();
-  if(!salesBridge||salesBridge.kind!=='shape'||!order)return '';
-  if(SHAPE_PRIMARY_FINISHES.some(function(t){return has(t);}))return '';
-  if(edgeId!=null&&(sDraft.edgeClean||[]).indexOf(edgeId)>=0)return `<small class='shape-edge-base' title='No edgework'><span>clean cut</span></small>`;
-  var line=(order.lines||[]).find(function(l){return l.id===salesBridge.lineId;});
-  var kind=line?salesLineBaseEdgeworkKind(line,order):'';
-  return kind?`<small class='shape-edge-base' title='${esc(glassBaseEdgeworkLabel(kind))}'><span>from glass</span> <span data-raw>${esc(kind==='polish'?'Flat':'Rough')}</span></small>`:'';
-}
-/* Вкладки лайтов: «Все лайты» правит общую обработку формы, вкладка лайта —
-   его отступ и его кромку. Показываем только когда лайтов больше одного. */
-/* Открыта СВОЯ форма лайта — говорим об этом в шапке редактора, а не внутри
-   свёрнутой секции кромок, иначе подсказку не видно. */
 /* Строка заказа под редактором; у чертежа Recut — вид строки с его формами
    (erp/quality/recut). */
 function shapeBridgeLine(){
@@ -2657,36 +2595,13 @@ function shapeRecutBanner(){
   var was=line?dimIn16(line.width16/16)+' × '+dimIn16(line.height16/16):'';
   return `<div class='shape-recut-band' data-shape-recut-band>${esc(['RECUT '+rc.no,'Line '+rc.line,ncrWhereLabel(rc),rc.reason,was?'Was '+was:''].filter(Boolean).join(' · '))}</div>`;
 }
+/* Открыта СВОЯ форма лайта — говорим об этом в шапке редактора, а не внутри
+   свёрнутой секции кромок, иначе подсказку не видно. */
 function shapeLiteBanner(){
   if(!salesBridge||salesBridge.kind!=='shape')return '';
   var recut=shapeRecutBanner();
   if(salesBridge.liteIndex==null)return recut;
   return recut+`<div class='shape-lite-note own'>This is the own Shape of <b>Lite ${salesBridge.liteIndex+1}</b> of this ${salesBridge.recutId?'recut':'order line'}. The other lites live on the shared Shape.</div>`;
-}
-function shapeEdgeLiteTabs(){
-  if(salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null)return '';
-  var lites=shapeEditorLites();
-  if(lites.length<2)return '';
-  return `<div class='shape-lite-tabs'><button type='button' class='${sEdgeLite==null?'on':''}' ${onAct('click',setShapeEdgeLite,'')}>All lites</button>`
-   +lites.map(function(l){
-     var spec=(sDraft.lites||{})[String(l.index)]||{},marks=Object.keys(spec.inset||{}).length+Object.keys(spec.edgeOps||{}).length;
-     return `<button type='button' class='${sEdgeLite===l.index?'on':''}' ${onAct('click',setShapeEdgeLite,l.index)}>${esc(l.label)}${l.mm?' · '+esc(l.mm)+' mm':''}${marks?' <i>'+marks+'</i>':''}</button>`;
-    }).join('')
-   +`</div><div class='shape-lite-note'>${sEdgeLite==null?'Shape-wide edgework: applies to every lite unless the lite has its own.':'Edgework of this glass. Empty = the Shape-wide one, or the base edgework of the glass. Lite geometry lives in the “Lites of the unit” section.'}${shapeEditorLamiAllowed()&&shapeEditorLites().some(function(l){return l.laminated;})?' Laminate: ordinary polish runs on each ply BEFORE lamination, Lami Polish on the laminated edge AFTER.':''}</div>`;
-}
-/* Какие операции показывать колонками. Индекс чекбокса берётся из ГЛОБАЛЬНОГО
-   SHAPE_EDGE_OPS, поэтому сокращение этого списка не сдвигает toggle. */
-function shapeEditorEdgeOps(){
-  return shapeEditorLamiAllowed()?SHAPE_EDGE_OPS:SHAPE_EDGE_OPS.filter(function(t){return !shapeIsLamiOnlyOp(t);});
-}
-function shapeEdgeworkEditor(){
-  var groups=shapeGroups(),edgeNames=shapeEdgeNames(shapeDraftGeometry());
-  if(!groups.length)return `<div class='shape-subsection shape-accordion shape-edgework-disabled' id='shapeEdgeworkEditor'><button type='button' class='shape-accordion-head' ${onAct('click',toggleShapeSection,'edgework')}><span><b>Edge processing</b><small>Waiting for a valid physical contour</small></span><span class='shape-accordion-state'>finish shape dimensions<i>${sEdgeworkOpen?'−':'+'}</i></span></button>${sEdgeworkOpen?`<div class='shape-accordion-body'><div class='validation-box badbox'>Finish the main contour first — Edge processing will appear automatically when all physical edges are defined.</div></div>`:''}</div>`;
-  var operationCount=Object.keys(sDraft.edgeOps||{}).reduce(function(n,id){return n+(sDraft.edgeOps[id]||[]).length;},0);
-  return `<div class='shape-subsection shape-accordion' id='shapeEdgeworkEditor'><button type='button' class='shape-accordion-head' ${onAct('click',toggleShapeSection,'edgework')}><span><b>Edge processing</b><small>${groups.length} physical edges · allowance and routing</small></span><span class='shape-accordion-state'>${operationCount?operationCount+' operations':'no processing'}<i>${sEdgeworkOpen?'−':'+'}</i></span></button>${sEdgeworkOpen?`<div class='shape-edgework-scroll'><div class='shape-edgework-matrix${shapeEditorEdgeOps().length>5?' compact':''}' style='--edge-ops:${shapeEditorEdgeOps().length}'>${shapeEdgeLiteTabs()}<div class='shape-edgework-row shape-edgework-labels'><span>Edge work</span>${shapeEditorEdgeOps().map(function(t){return '<span>'+esc(shapeEdgeOpShort(t))+'</span>';}).join('')}</div>${groups.map(function(g,gi){
-    var ops=(sEdgeLite==null?(sDraft.edgeOps||{}):((sDraft.lites&&sDraft.lites[String(sEdgeLite)]&&sDraft.lites[String(sEdgeLite)].edgeOps)||{}))[g.id]||[],has=function(t){return ops.some(function(o){return o.type===t;});},miter=ops.find(function(o){return o.type==='Mitering';}),bevel=ops.find(function(o){return o.type==='Beveling';});
-    return `<div class='shape-edgework-row'><span class='shape-edge-code'><b>${esc(edgeNames[g.id]||g.id)}</b><small>${dimIn16(g.length)}</small>${sEdgeLite==null?shapeBaseEdgeworkHint(has,g.id):''}</span>${shapeEditorEdgeOps().map(function(t){return `<label class='shape-op-compact ${has(t)?'on':''}' title='${esc(t)}'><input type='checkbox' ${has(t)?'checked':''} ${onAct('change',toggleShapeEdgeOp,gi,SHAPE_EDGE_OPS.indexOf(t),EL_CHECKED)}><span>${esc(shapeEdgeOpShort(t))}</span></label>`;}).join('')}${miter||bevel?`<div class='shape-edge-params'>${miter?`<label>Miter${salesMiterAngleField(miter.angle,`${onAct('change',setShapeOpParam,gi,'Mitering','angle',EL_VALUE)}`)}</label><label>Side<select ${onAct('change',setShapeOpParam,gi,'Mitering','side',EL_VALUE)}><option value='back' ${(miter.side||'back')==='back'?'selected':''}>Back mitre</option><option value='front' ${miter.side==='front'?'selected':''}>Front mitre</option></select></label>`:''}${bevel?`<label>Bevel width<input value='${esc(bevel.width)}' ${onAct('input',setShapeOpParam,gi,'Beveling','width',EL_VALUE)}></label><label>Side<select ${onAct('change',setShapeOpParam,gi,'Beveling','side',EL_VALUE)}><option value='front' ${(bevel.side||'front')==='front'?'selected':''}>Front bevel</option><option value='back' ${bevel.side==='back'?'selected':''}>Back bevel</option></select></label>`:''}</div>`:''}</div>`;
-  }).join('')}</div></div>`:''}</div>`;
 }
 
 function addShapeFeature(type){
