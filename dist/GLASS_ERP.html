@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-myMyP6T2kGsdwSJ/iSWYI3433h4TAOF21zspgpCzTGg=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Z/lRCvPzsg0cZan1Fo4ZxW7YcjKV7XWimgKF94d/OH8=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5188,7 +5188,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='e0fbc11968af';
+var ERP_BUILD='278a2e0f6317';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -17032,13 +17032,14 @@ function shapeNormalizeMuntin(raw){
   raw=raw&&typeof raw==='object'?raw:{};
   if(!raw.enabled)return {};
   var bar=function(n){var v=Math.round(+n);return Number.isFinite(v)&&v>=0?Math.min(12,v):0;};
-  var id=String(raw.productId||'').trim();
-  var known=typeof MUNTIN_BARS!=='undefined'&&MUNTIN_BARS.some(function(x){return x.id===id;});
+  /* Записанный профиль остаётся, даже если в списке его нет: при загрузке фигуры читаются раньше Data → Muntin bars, и
+     свой профиль после F5 становился чёрным 5/8″ (аудит 13.12.2026). */
   var out={enabled:true,
-    productId:known?id:SHAPE_MUNTIN_DEFAULT_PRODUCT,
+    productId:String(raw.productId||'').trim()||SHAPE_MUNTIN_DEFAULT_PRODUCT,
     verticalBars:raw.verticalBars==null?1:bar(raw.verticalBars),
     horizontalBars:raw.horizontalBars==null?1:bar(raw.horizontalBars),
     flipped:raw.flipped===true};
+  if(raw.bar&&raw.bar.id===out.productId&&typeof normalizeMuntinProduct==='function')out.bar=normalizeMuntinProduct(raw.bar);
   /* Камеру выбирают только у Triple. Пустое значение не превращаем в первую
      камеру: старые записи не содержат подтверждённого положения бара. */
   if(raw.cavityIndex===0||raw.cavityIndex===1||raw.cavityIndex==='0'||raw.cavityIndex==='1')out.cavityIndex=+raw.cavityIndex;
@@ -21292,7 +21293,8 @@ function shapeFingerprint(def){
      переклеймило бы каждую сохранённую форму и разом пометило все строки
      заказов устаревшими. То же правило, что у manufacturingItems выше. */
   if(def.edgeAllowances&&Object.keys(def.edgeAllowances).length)payload.edgeAllowances=def.edgeAllowances;
-  if(def.muntin&&def.muntin.enabled)payload.muntin=def.muntin;
+  /* Снимок профиля (bar) — подпись, а не новая форма: отпечатки сохранённых форм прежние. */
+  if(def.muntin&&def.muntin.enabled){payload.muntin=Object.assign({},def.muntin);delete payload.muntin.bar;}
   if(def.edgeClean&&def.edgeClean.length)payload.edgeClean=def.edgeClean;
   var src=JSON.stringify(payload),h=2166136261;
   for(var i=0;i<src.length;i++){h^=src.charCodeAt(i);h=Math.imul(h,16777619);}return 'shp-'+(h>>>0).toString(16).padStart(8,'0');
@@ -22957,11 +22959,22 @@ function normalizeMuntinProduct(P){
 var MUNTIN_BARS=MUNTIN_DEFAULTS.map(normalizeMuntinProduct);
 /* Профили ведёт ERP (Data → IGU parts → Muntin bars, 12.12.2026): MUNTIN_BARS —
    их копия. Выключенный профиль старая форма видит как был: выключение прячет
-   его из выбора, а не перекрашивает уже нарисованные бары. */
+   его из выбора, а не перекрашивает уже нарисованные бары. Удалённый заводской
+   остаётся заводским: им нарисованы заказы в архиве, снимка (bar) у них нет.
+   Удалённый свой — назван удалённым: чужой профиль за выбранный не выдаём. */
 function muntinProduct(id){
   for(var i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].id===id)return MUNTIN_BARS[i];
+  for(i=0;i<MUNTIN_DEFAULTS.length;i++)if(MUNTIN_DEFAULTS[i].id===id)return normalizeMuntinProduct(MUNTIN_DEFAULTS[i]);
+  if(id)return Object.assign(normalizeMuntinProduct({id:id,label:'Removed profile — check colour and size'}),{removed:true});
   for(i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
   return normalizeMuntinProduct(MUNTIN_DEFAULTS[1]);
+}
+/* Снимок профиля в раскладке (bar): пишется при Save фигуры, чертёж заказа читает его. Профиль в Data переименовали,
+   перекрасили или удалили — заказ в работе держит свои цвет и размер (владелец, 14.12.2026). Без снимка — из списка. */
+function muntinProductOf(m){var b=m&&m.bar;return b&&b.id===m.productId?normalizeMuntinProduct(b):muntinProduct(m&&m.productId);}
+function muntinSnap(m){
+  if(!m||!m.enabled||m.bar)return;
+  var p=muntinProduct(m.productId);if(!p.removed)m.bar=normalizeMuntinProduct(Object.assign({},p,{enabled:true}));
 }
 
 /* ==== src/modules/muntin/model.js ==== */
@@ -23036,7 +23049,7 @@ function equalClearPositions(count,span,inset,face){
   return {positions:a,clear:clears.length?clears[0]:0,clears:clears};
 }
 function productionGeometry(M,W,H){
-  M=normalizeMuntinModel(M);var P=M.production,MP=muntinProduct(M.productId),face=Math.max(0,+MP.faceWidthIn||0),ix=Math.max(0,+P.edgeInsetX||0),iy=Math.max(0,+P.edgeInsetY||0),ec=Math.max(0,+P.endClearance||0);
+  M=normalizeMuntinModel(M);var P=M.production,MP=muntinProductOf(M),face=Math.max(0,+MP.faceWidthIn||0),ix=Math.max(0,+P.edgeInsetX||0),iy=Math.max(0,+P.edgeInsetY||0),ec=Math.max(0,+P.endClearance||0);
   var eqV=equalClearPositions(M.layout.verticalBars,W,ix,face),eqH=equalClearPositions(M.layout.horizontalBars,H,iy,face);
   var v=P.mode==='custom'?P.verticalPositions.slice(0,M.layout.verticalBars):eqV.positions.slice();
   var h=P.mode==='custom'?P.horizontalPositions.slice(0,M.layout.horizontalBars):eqH.positions.slice();
@@ -25973,6 +25986,8 @@ function muntinBarsSync(){
   interiorColor:b.interiorColor,exteriorHex:b.exteriorHex,interiorHex:b.interiorHex,enabled:b.active!==false}));
  MUNTIN_BARS.length=0;(rows.length?rows:MUNTIN_DEFAULTS.map(normalizeMuntinProduct)).forEach(x=>MUNTIN_BARS.push(x));
 }
+/* Перед правкой или удалением профиля — снимок фигурам, записанным без него (до 14.12.2026). */
+function muntinBarsFreeze(id){(DB.shapeDef||[]).forEach(s=>{if(s&&s.muntin&&s.muntin.productId===id)muntinSnap(s.muntin);});}
 DEFAULT.spandrelColour=[
  {id:'SPC-3-818', family:'Black',name:'Black',           code:'#3-818'},
  {id:'SPC-3-3234',family:'Gray', name:'Whale Grey',      code:'#3-3234'},
@@ -27674,8 +27689,8 @@ function salesFirstGlassPick(family,manufacturer,thickness){
 function salesDefaultLaminatedFrit(){const fd=orderSetupFrit();return {enabled:false,position:'outside',productId:'FRIT-CERAMIC',color:fritColors('FRIT-CERAMIC')[0],pattern:FRIT_PATTERNS[0],dotMm:fd.dotMm,marginFrom:fd.marginFrom,marginW16:fd.margin16,marginH16:fd.margin16,marking:''};}
 function normalizeSalesLaminatedFrit(raw,d){
  raw=raw&&typeof raw==='object'?raw:{};d=d||salesDefaultLaminatedFrit();
- const position=SALES_LAMINATED_FRIT_POSITIONS.includes(raw.position)?raw.position:d.position,color=salesString(raw.color),pattern=fritPatternOf(raw.pattern),corner=salesString(raw.marginFrom);
- return {enabled:raw.enabled===true||raw.active===true||raw.fritEnabled===true,position,productId:salesString(raw.productId)||d.productId,color:fritColorsAll().includes(color)?color:d.color,pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,dotMm:salesFritDotMm(raw.dotMm,d.dotMm),marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,marginW16:salesStoredMargin16(raw.marginW16,d.marginW16),marginH16:salesStoredMargin16(raw.marginH16,d.marginH16),marking:salesString(raw.marking)};
+ const position=SALES_LAMINATED_FRIT_POSITIONS.includes(raw.position)?raw.position:d.position,pattern=fritPatternOf(raw.pattern),corner=salesString(raw.marginFrom);
+ return {enabled:raw.enabled===true||raw.active===true||raw.fritEnabled===true,position,productId:salesString(raw.productId)||d.productId,color:salesFritStoredColor(raw,d),pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,dotMm:salesFritDotMm(raw.dotMm,d.dotMm),marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,marginW16:salesStoredMargin16(raw.marginW16,d.marginW16),marginH16:salesStoredMargin16(raw.marginH16,d.marginH16),marking:salesString(raw.marking)};
 }
 function salesRecommendedHeat(g){return glassNeedsFurnace(g)?'HT-FT':glassBannedFromFurnace(g)?'HT-AN':null;}
 /* Каталог меняет закалку только при конфликте со стеклом: HS и FT + Heat Soak,
@@ -27966,12 +27981,15 @@ function normalizeSurface(v,allowed){const n=+v;return Number.isInteger(n)&&allo
    заказы несут 'Black' + 'Full coverage' + coverage:'100' — изделие, которого
    не существует; такие значения падают в дефолт, а поля coverage больше нет:
    в спецификации силкскрина его нет вообще. */
+/* Записанный цвет остаётся, даже если его убрали или переименовали в карточке
+   Frit: заказ и чертёж молча показывали White (аудит 13.12.2026). */
+function salesFritStoredColor(f,d){const c=salesString(f.color);return c&&(!('coverage' in f)||fritColorsAll().includes(c))?c:d.color;}
 function normalizeFritSpec(f,d,allowed){
  f=f&&typeof f==='object'?f:{};
- const color=salesString(f.color),pattern=fritPatternOf(f.pattern),corner=salesString(f.marginFrom);
+ const pattern=fritPatternOf(f.pattern),corner=salesString(f.marginFrom);
  return {
   productId:salesString(f.productId)||d.productId,
-  color:fritColorsAll().includes(color)?color:d.color,
+  color:salesFritStoredColor(f,d),
   pattern:FRIT_PATTERNS.includes(pattern)?pattern:d.pattern,
   dotMm:salesFritDotMm(f.dotMm,d.dotMm),
   marginFrom:FRIT_MARGIN_CORNERS.includes(corner)?corner:d.marginFrom,
@@ -28047,7 +28065,7 @@ function normalizeSalesChargePricing(raw){
  Object.keys(raw).forEach(function(key){
   if(!/^[A-Za-z0-9:._|+\-]{1,180}$/.test(key))return;const r=raw[key]&&typeof raw[key]==='object'?raw[key]:{};
   const catalog=r.catalogRate==null||r.catalogRate===''?NaN:Number(r.catalogRate),order=r.orderRate==null||r.orderRate===''?NaN:Number(r.orderRate);
-  out[key]={catalogRate:Number.isFinite(catalog)&&catalog>=0?catalog:null,orderRate:Number.isFinite(order)&&order>=0?order:null,...(typeof r.from==='string'&&r.from?{from:r.from}:{})};
+  out[key]={catalogRate:Number.isFinite(catalog)&&catalog>=0?catalog:null,orderRate:Number.isFinite(order)&&order>=0?order:null,...(typeof r.from==='string'&&r.from?{from:r.from}:{}),...(SERVICE_MUNTIN_COUNT[r.by]?{by:r.by}:{})};
  });
  return out;
 }
@@ -28471,6 +28489,9 @@ function salesUpdatePrices(){
  soDraft.priceBook=keep;delete soDraft.priceFrom;
  (soDraft.lines||[]).forEach(line=>{
   const map=line.chargePricing||{};
+  /* Количества — тоже заново: Save держит записанные (salesMeasureWrite). */
+  delete line.measure;
+  if(map['MUNTIN:section'])map['MUNTIN:section'].by=salesMuntinCountBy();
   salesLineChargeRows(line).forEach(row=>{const rec=map[row.key];if(!rec)return;rec.catalogRate=row.catalogRate==null?null:row.catalogRate;if(row.from)rec.from=row.from;else delete rec.from;});
  });
 }
@@ -34615,6 +34636,17 @@ function salesMuntinCatalogRate(order,line){
 }
 /* Как считать Muntin — «Count by» работы в Works: деления, футы бара, бары, юнит. */
 function salesMuntinCountBy(){const r=salesServiceRateRow('muntinSection');return r&&r.countBy&&SERVICE_MUNTIN_COUNT[r.countBy]?r.countBy:'sections';}
+/* Сохранённая строка держит способ, которым посчитана, рядом со своей ставкой
+   (chargePricing.by), до Update prices: в заказе дописали только заметку, а Save
+   пересчитал Muntin по новому Count by (аудит 13.12.2026). У строк, записанных
+   без него, способ виден по записанному количеству (line.measure). */
+function salesMuntinLineBy(line){
+ const rec=line&&line.chargePricing&&line.chargePricing['MUNTIN:section'];
+ if(!rec)return salesMuntinCountBy();
+ const row=rec.by?null:(line.measure&&line.measure.rows||[]).find(r=>r.key==='MUNTIN:section');
+ return rec.by||row&&Object.keys(SALES_MUNTIN_LABEL).find(k=>SALES_MUNTIN_LABEL[k]===row.label)||'sections';
+}
+function salesMuntinByOf(line,key){return key==='MUNTIN:section'?{by:salesMuntinLineBy(line)}:{};}
 function salesMuntinQtyOf(m,shape,by){
  if(!m||!m.enabled)return 0;
  const v=Math.max(0,+m.verticalBars||0),h=Math.max(0,+m.horizontalBars||0);if(!v&&!h)return 0;
@@ -35635,11 +35667,11 @@ function salesChargePricingState(line,row,order){
  const effective=lineRate!=null?lineRate:(orderRate!=null?orderRate:catalog),origin=lineRate!=null?'line':(orderRate!=null?'order':(catalog!=null?(from?'list':'catalog'):'missing'));
  return {catalogRate:catalog,orderRate:orderRate,lineRate:lineRate,effectiveRate:effective,manual:lineRate!=null,origin:origin,from:from,missing:effective==null};
 }
-function salesEnsureChargePricing(line,row){if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};if(!line.chargePricing[row.key])line.chargePricing[row.key]=Object.assign({catalogRate:row.catalogRate==null?null:row.catalogRate,orderRate:null},row.from?{from:row.from}:{});return line.chargePricing[row.key];}
+function salesEnsureChargePricing(line,row){if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};if(!line.chargePricing[row.key])line.chargePricing[row.key]=Object.assign({catalogRate:row.catalogRate==null?null:row.catalogRate,orderRate:null},row.from?{from:row.from}:{},salesMuntinByOf(line,row.key));return line.chargePricing[row.key];}
 function salesEnsureOrderServicePricing(){if(!soDraft.servicePricing||typeof soDraft.servicePricing!=='object')soDraft.servicePricing={};return soDraft.servicePricing;}
 function salesSnapshotAllChargePricing(){if(!soDraft)return;(soDraft.lines||[]).forEach(function(line){salesLineChargeRows(line).forEach(function(row){salesEnsureChargePricing(line,row);});});}
 function salesSetChargeOrderRate(lineId,key,v){const line=(soDraft.lines||[]).find(x=>x.id===lineId);if(!line)return;const row=salesLineChargeRows(line).find(x=>x.key===key);if(!row)return;const rec=salesEnsureChargePricing(line,row),txt=String(v==null?'':v).trim();if(txt===''){rec.orderRate=null;render();return;}const n=Number(txt);if(!Number.isFinite(n)||n<0){alert('Enter a valid non-negative line rate.');render();return;}rec.orderRate=Math.round(n*10000)/10000;render();}
-function salesResetChargeRate(lineId,key){const line=(soDraft.lines||[]).find(x=>x.id===lineId);if(!line)return;const row=salesLineChargeRows(line).find(x=>x.key===key);if(!row)return;if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};const saved=Object.prototype.hasOwnProperty.call(line.chargePricing,key)?line.chargePricing[key]:null;line.chargePricing[key]={catalogRate:saved?saved.catalogRate:(row.catalogRate==null?null:row.catalogRate),orderRate:null};render();}
+function salesResetChargeRate(lineId,key){const line=(soDraft.lines||[]).find(x=>x.id===lineId);if(!line)return;const row=salesLineChargeRows(line).find(x=>x.key===key);if(!row)return;if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};const saved=Object.prototype.hasOwnProperty.call(line.chargePricing,key)?line.chargePricing[key]:null;line.chargePricing[key]=Object.assign({catalogRate:saved?saved.catalogRate:(row.catalogRate==null?null:row.catalogRate),orderRate:null},salesMuntinByOf(line,key));render();}
 function salesSetOrderGroupRate(groupKey,v){
  const txt=String(v==null?'':v).trim(),map=salesEnsureOrderServicePricing();if(txt===''){delete map[groupKey];render();return;}const n=Number(txt);if(!Number.isFinite(n)||n<0){alert('Enter a valid non-negative order-wide rate.');render();return;}map[groupKey]={catalogRate:null,orderRate:Math.round(n*10000)/10000};
  /* A bulk order-rate edit means "all of this service". Clear old line exceptions
@@ -35690,7 +35722,7 @@ function salesShapeByRef(ref){
    тем же makeup остаются без бара и без цены. */
 function salesMuntinSections(line){return salesMuntinSectionsOf(salesLineMuntin(line));}
 function salesMuntinChargeRows(line,order){
- const by=salesMuntinCountBy(),n=salesMuntinQtyOf(salesLineMuntin(line),line&&salesShapeByRef(line.shapeRef),by);
+ const by=salesMuntinLineBy(line),n=salesMuntinQtyOf(salesLineMuntin(line),line&&salesShapeByRef(line.shapeRef),by);
  if(!n||!salesLineAllowsMuntin(line,order))return [];
  /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
  return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];
@@ -36425,11 +36457,14 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
     groups.forEach(function(g){allowById[g.id]=g.allowance||0;});
     if(points.length<3||pointIds.length!==points.length||!groups.length)return {valid:false,reason:'DXF physical contour is unavailable.'};
     var tangent=shapeDxfTangentAllowanceIssue(ShapeModule.dxfEdges(shape).map(function(e){return Object.assign({},e,{allowance:allowById[e.id]||0});}));if(tangent)return {valid:false,reason:tangent.reason,tangentAllowanceConflict:true};
-    var off=shapeOffsetVariable(points,pointIds.map(function(id){return allowById[id]||0;}));
+    /* На стол — внешняя оболочка, та же, что на Cutting Shape (владелец, 10.12.2026: «внешне можно, а вовнутрь нельзя»;
+       аудит 13.12.2026: батч и файлы станка резали по самой фигуре). */
+    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds,true);
+    var off=shapeOffsetVariable(contour.points,contour.dist);
     if(!off.valid)return {valid:false,reason:'Effective cutting offset failed: '+off.error};
     var fb=fabEdgeBounds(points),cb=fabEdgeBounds(off.points);
     var dxfTypes={};ShapeModule.dxfEdges(shape).forEach(function(e){if(e&&e.id!=null)dxfTypes[e.id]=e.type;});
-    var dxfB=salesEffectiveBorderPlan(shape,bmm,points,pointIds,dxfTypes,off.points);
+    var dxfB=salesEffectiveBorderPlan(shape,bmm,contour.points,contour.ids,dxfTypes,off.points);
     return {valid:true,external:true,finishedPoints:points,cuttingPoints:off.points,finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,perimeter:fabPolylineLength(points,true),safetyBorder:dxfB.border,footprint:dxfB.footprint};
   }
   /* Толщина формы здесь даёт только бордер: припуск каждой кромки задан ниже по плите. */
@@ -36458,13 +36493,16 @@ function salesMirrorContour(points){
 function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   var base=salesEffectiveLiteContour(line,shape,groups.map(function(g){return {id:g.id,length:g.length,side:g.side,ops:[],source:g.source,allowance:0};}),mm,null);
   if(!base.valid)return base;
-  /* У контура из точек (DXF, 2D sketch) дуга — много точек одной кромки: отступ
-     и припуск кромки — у каждой её точки. */
-  var ids=shapeIsDxfSource(shape)?ShapeModule.dxfPointEdgeIds(shape):groups.map(function(g){return g.id;}),per=function(values){var by={};groups.forEach(function(g,i){by[g.id]=values[i];});return ids.map(function(id){return by[id]||0;});};
+  /* Дуга (DXF, 2D sketch, радиус, овал) — много точек одной кромки: отступ и
+     припуск кромки — у каждой её точки. */
+  var geo=base.result&&base.result.geometry,ids=shapeIsDxfSource(shape)?ShapeModule.dxfPointEdgeIds(shape):geo?geo.pointEdgeIds.slice():groups.map(function(g){return g.id;}),per=function(values){var by={};groups.forEach(function(g,i){by[g.id]=values[i];});return ids.map(function(id){return by[id]||0;});};
   var inner=shapeInsetVariable(base.finishedPoints,per(insets));
   if(!inner.valid)return {valid:false,reason:'Lite inset failed: '+inner.error};
   ids=inner.from.map(function(k){return ids[k];});
-  var cut=shapeOffsetVariable(inner.points,per(groups.map(function(g){return g.allowance||0;})));
+  /* Рез — внешняя оболочка и у стекла с отступом (см. ветку DXF выше). Паз пресета сперва заливается продолжением
+     кромок, как на Cutting Shape; рядом с радиусом продолжать нечего — сразу оболочка. */
+  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids,shapeIsDxfSource(shape)||shape.type==='custom'||!!geo&&Object.keys(geo.radiusMeta||{}).length>0);
+  var cut=shapeOffsetVariable(contour.points,contour.dist);
   if(!cut.valid)return {valid:false,reason:'Effective cutting offset failed: '+cut.error};
   /* У сдвинутого внутрь контура кромки КОРОЧЕ — по ним и считается счёт, иначе
      клиент платил бы за длину кромки соседнего стекла. */
@@ -36474,8 +36512,8 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   });
   var fb=fabEdgeBounds(inner.points),cb=fabEdgeBounds(cut.points);
   var types={};groups.forEach(function(g){types[g.id]='line';});
-  if(shapeIsDxfSource(shape))ShapeModule.dxfEdges(shape).forEach(function(e){types[e.id]=e.type;});
-  var border=salesEffectiveBorderPlan(shape,bmm==null?mm:bmm,inner.points,ids,types,cut.points);
+  (shapeIsDxfSource(shape)?ShapeModule.dxfEdges(shape):geo&&geo.edges||[]).forEach(function(e){types[e.id]=e.type;});
+  var border=salesEffectiveBorderPlan(shape,bmm==null?mm:bmm,contour.points,contour.ids,types,cut.points);
   return {valid:true,inset:true,finishedPoints:inner.points,cuttingPoints:cut.points,
     finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,
     perimeter:fabPolylineLength(inner.points,true),safetyBorder:border.border,footprint:border.footprint};
@@ -37712,7 +37750,7 @@ function salesLineWeightLive(line,order,productionPlan){
  });
  const muntin=shape&&shape.muntin;
  if(muntin&&muntin.enabled&&(m.cavities||[]).length){
-  const got=shapeMuntinGeoFor(shape),prod=muntinProduct(muntin.productId);
+  const got=shapeMuntinGeoFor(shape),prod=muntinProductOf(muntin);
   norm('muntin:'+muntin.productId,'Muntin · '+prod.label,got?got.result.totalLengthIn*.0254:null,'kg/m','Calculated bar cut length',salesWeightGap('weight:muntin:'+muntin.productId,'Muntin weight norm',SALES_WEIGHT_WHERE.norm,'muntins',{line:true}));
   norm('muntin-connectors:'+muntin.productId,'Muntin connectors',1,'kg/unit','Total connectors per unit',salesWeightGap('weight:muntin-connectors:'+muntin.productId,'Muntin connectors norm',SALES_WEIGHT_WHERE.norm,'muntins',{line:true}));
  }
@@ -37800,8 +37838,8 @@ function salesKgText(kg){return kg==null?'—':kg<10?kg.toFixed(2):Math.round(kg
    Не сошёлся — строку считают по фигуре, как раньше, а запишет её
    следующий Save. Справочники Master Data (стекло, ставки, прайсы клиента)
    в отпечаток не входят: сохранённый заказ от них не меняется (владелец,
-   20.10.2026). При Save (пишется прайс заказа, salesBookRec) — всегда расчёт
-   по фигуре: прайс заказа — ровно те цены, по которым он посчитан.
+   20.10.2026). Прайс заказа (salesBookRec) — всегда расчёт по фигуре: ровно те
+   цены, по которым он посчитан.
    ===================================================================== */
 const SALES_MEASURE_SKIP=new Set(['measure','qty','chargePricing','priceManual','batchedAt','cutStartedAt','batchNo','batchManaged',
  'onHold','holdReason','holdAt','heldUnits','cancelledUnits','shipQueue','mark','notes','weightExtras']);
@@ -37823,7 +37861,9 @@ function salesMeasurePart(x,keep){
 }
 function salesMeasureSig(line,order){
  const own={},keep=readDbOrder(order);Object.keys(line).forEach(k=>{if(!SALES_MEASURE_SKIP.has(k))own[k]=line[k];});
- const shape=ref=>salesMeasurePart(ref&&ref.id?salesShapeByRef(ref):null,keep),lites={};
+ /* Снимок профиля Muntin количеств не меняет: дописали его старой фигуре — записанное прежнее. */
+ const bare=s=>s&&s.muntin&&s.muntin.bar?Object.assign({},s,{muntin:Object.assign({},s.muntin,{bar:undefined})}):s;
+ const shape=ref=>salesMeasurePart(ref&&ref.id?bare(salesShapeByRef(ref)):null,keep),lites={};
  Object.keys(line.liteShapes||{}).sort().forEach(k=>{lites[k]=shape(line.liteShapes[k]);});
  const m=(order.makeups||[]).find(x=>x&&x.id===line.makeupId)||null;
  /* Числа надбавок заказа (минимальная площадь) — только когда они есть:
@@ -37834,6 +37874,8 @@ function salesMeasureSig(line,order){
  if(order.minArea)parts.push('min:'+salesMeasurePart(order.minArea,keep));
  /* Фигура по режущему прямоугольнику — только у новых заказов: отпечатки старых прежние. */
  if(order.shapeCut)parts.push('shape-cut');
+ /* Способ счёта Muntin, записанный в строке (chargePricing.by), — только когда он есть. */
+ const by=((line.chargePricing||{})['MUNTIN:section']||{}).by;if(by)parts.push('muntin:'+by);
  /* Метка правил количеств: сменили правило — сменить метку, и записанные раньше строки считаются заново
     (тест «сторож метки» в test/line-measure.js). inches-2 — дюймы кромки как в Spiel (02.11.2026);
     inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026). */
@@ -37847,10 +37889,13 @@ function salesMeasureLive(line,order){
  finally{salesMeasureOff--;}
 }
 /* pre — посчитанное заранее Save в фоне (erp/sales/save-job): строка с тем же
-   отпечатком берёт готовое. */
+   отпечатком берёт готовое. Строку, в которой ничего не правили, Save оставляет
+   с записанными количествами: сумма до и после Save одна, что бы ни сменилось в
+   Master Data или в расчёте (аудит 13.12.2026). Заново — по Update prices. */
 function salesMeasureWrite(order,pre){
  (order&&order.lines||[]).forEach(l=>{
   const sig=salesMeasureSig(l,order),p=pre&&pre.get(l.id);
+  if(l.measure&&l.measure.sig===sig&&l.measure.lites)return;
   if(p&&p.sig===sig){l.measure={sig,rows:p.rows,areas:p.areas,lites:p.lites};if(typeof window!=='undefined'&&window.GF_SCOPE_CHECK)salesMeasureCheck(l,order,l.measure);return;}
   const m=salesMeasureLive(l,order);l.measure={sig,rows:m.rows,areas:m.areas,lites:m.lites};
  });
@@ -38743,7 +38788,7 @@ function salesSheetCavityText(makeup,i){
 function salesSheetMuntinInfo(shape){
   var m=shape&&shape.muntin;
   if(!m||!m.enabled||!(m.verticalBars||m.horizontalBars))return null;
-  var p=muntinProduct(m.productId),flip=!!m.flipped;
+  var p=muntinProductOf(m),flip=!!m.flipped;
   var outside=flip?p.interiorColor:p.exteriorColor,inside=flip?p.exteriorColor:p.interiorColor;
   /* Чёрный и белый на производственном листе печатаются чистыми цветами.
      Для других цветов принимаем только hex, а не произвольный CSS из JSON. */
@@ -38758,7 +38803,11 @@ function salesSheetMuntinInfo(shape){
   var size=dimIn(p.faceWidthIn)+' × '+dimIn(p.depthIn);
   /* Каталожная подпись может быть именем профиля без размеров. */
   if(p.label.indexOf(dimIn(p.faceWidthIn))<0||p.label.indexOf(dimIn(p.depthIn))<0)text+=' · '+size;
+  /* Цвет на чертеже — всегда словом (владелец, 14.12.2026: «на чертеже цвет обязательно»), и когда в имени профиля его нет. */
   if(outside!==inside)text+=' · '+outside+' ext / '+inside+' int';
+  else if(p.label.toLowerCase().indexOf(outside.toLowerCase())<0)text+=' · '+outside;
+  /* Профиль удалён из Data: его размер и цвет неизвестны — чужие не печатаем. */
+  if(p.removed)text='Muntin bar: '+p.label;
   var width=Math.max(12,Math.min(60,8*p.faceWidthIn/Math.max(p.depthIn,0.01)));
   var svg='<svg class="mk-muntin" style="width:'+width+'px;height:8px" width="'+width+'" height="8" viewBox="0 0 '+width+' 8" aria-hidden="true">'+
     '<rect width="'+width+'" height="8" fill="'+ext+'"/>'+
@@ -45417,7 +45466,7 @@ function shapeMuntinGeoFor(shape){
   if(!cav||!(cav.verticalBars||cav.horizontalBars))return null;
   var def=newMuntinDef(shape.id||'draft');
   def.muntin=normalizeMuntinModel(def.muntin);
-  def.muntin.productId=cav.productId;
+  def.muntin.productId=cav.productId;def.muntin.bar=cav.bar;
   def.muntin.layout.verticalBars=cav.verticalBars;
   def.muntin.layout.horizontalBars=cav.horizontalBars;
   def.flipped=!!cav.flipped;
@@ -45473,7 +45522,7 @@ function shapeMuntinAt(T){
 }
 function shapeMuntinBarsSvg(T){
   var got=shapeMuntinGeoForDraft();if(!got||!T)return '';
-  var g=got.geo,bar=muntinProduct(got.M.productId),face=+g.face||0;
+  var g=got.geo,bar=muntinProductOf(got.M),face=+g.face||0;
   if(!(face>0))return '';
   /* Чертёж — вид снаружи, поэтому берётся наружная сторона бара; у
      развёрнутого двухцветного профиля это вторая. */
@@ -46471,7 +46520,7 @@ function shapeMuntinEditor(){
   if(!m){
     state=esc('none');
   }else{
-    var bar=muntinProduct(m.productId),got=shapeMuntinGeoForDraft(),g=got&&got.geo;
+    var bar=muntinProductOf(m),got=shapeMuntinGeoForDraft(),g=got&&got.geo;
     var two=bar.exteriorColor!==bar.interiorColor;
     var chooseCavity=shapeEditorLites().length>2;
     var cavityLabel=m.cavityIndex===0?'Cavity 1 — exterior':m.cavityIndex===1?'Cavity 2 — interior':'Select cavity';
@@ -46542,7 +46591,9 @@ function shapeMuntinEditor(){
 /* Цена раскладки на форме — по «Count by» работы Muntin и цене профиля (12.12.2026). */
 function shapeMuntinPriceText(m){
   var sections=(m.verticalBars+1)*(m.horizontalBars+1);
-  var by=typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
+  /* В заказе — способ этой строки: сохранённая держит свой (salesMuntinLineBy). */
+  var line=typeof salesSheetLineOf==='function'?salesSheetLineOf(sDraft):null;
+  var by=line?salesMuntinLineBy(line):typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
   var qty=typeof salesMuntinQtyOf==='function'?salesMuntinQtyOf(Object.assign({enabled:true},m),sDraft,by):sections;
   var rate=null;
   if(typeof salesMuntinCatalogRate==='function'){rate=salesMuntinCatalogRate();var bar=typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;if(bar&&bar.salePrice!=null)rate=bar.salePrice;salesRateFrom=null;}
@@ -46591,7 +46642,7 @@ function setShapeMuntinPosition(kind,i,value){
 }
 function resetShapeMuntinPositions(){
   var m=sDraft.muntin;if(!m||!m.enabled)return;
-  sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:m.productId,verticalBars:m.verticalBars,horizontalBars:m.horizontalBars,flipped:m.flipped,cavityIndex:m.cavityIndex,fromEdge:m.fromEdge});
+  sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:m.productId,bar:m.bar,verticalBars:m.verticalBars,horizontalBars:m.horizontalBars,flipped:m.flipped,cavityIndex:m.cavityIndex,fromEdge:m.fromEdge});
   render();
 }
 /* Какие операции показывать колонками. Индекс чекбокса берётся из ГЛОБАЛЬНОГО
@@ -46754,7 +46805,7 @@ function saveShape(){
   var e=document.getElementById('e_shape');e.style.display='none';sDraft.name=String(sDraft.name||'').trim();if(!sDraft.name)return fail(e,'Enter a name');
   var r=ShapeModule.compute(sDraft),external=r.externalFile&&r.sourceValid;if(!r.valid&&!external)return fail(e,(r.errors&&r.errors.length?r.errors:[r.reason]).map(function(x){return String(x||'');}).join(' · '));
   var prior=sEdit==='new'?null:DB.shapeDef[sEdit];
-  var saved=r.definition||normalizeShapeDef(sDraft);saved.name=sDraft.name;saved.revision=prior?(prior.revision||0)+1:1;saved.status='draft';
+  var saved=r.definition||normalizeShapeDef(sDraft);saved.name=sDraft.name;saved.revision=prior?(prior.revision||0)+1:1;saved.status='draft';muntinSnap(saved.muntin);
   /* Чертёж Recut пишется одной записью вместе с Recut и батчем (erp/quality/recut). */
   if(typeof salesBridgeSaveRecut==='function'&&salesBridgeSaveRecut(saved,e))return;
   if(sEdit==='new')DB.shapeDef.push(saved);else DB.shapeDef[sEdit]=saved;var savedId=saved.id;touch();
@@ -52372,6 +52423,7 @@ function mdCatSave(){
  else{
   const at=DB[mdCatKind].findIndex(x=>x.id===mdCatDraft.id);
   if(at<0)return fail(e,'Row not found');
+  if(mdCatKind==='muntinBar')muntinBarsFreeze(mdCatDraft.id);
   DB[mdCatKind][at]=next;
  }
  if(filmD!=null){const key='film:'+id,row=(DB.materialWeightRates||[]).find(x=>x.key===key),rate=filmD===''?null:+filmD;
@@ -52389,8 +52441,9 @@ function mdCatUsed(id){
 }
 function mdCatDelete(id){
  const used=mdCatUsed(id);
- if(!confirm(used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
+ if(!confirm(used&&mdCatKind==='muntinBar'?'This profile is used in saved orders. They keep its colour and size. Delete it?':used?'This row is used in saved orders. Delete it anyway? It will become unknown there. Usually it\'s better to switch it off instead of deleting.':'Delete this row?'))return;
  if(!Array.isArray(DB[mdCatKind]))return;
+ if(mdCatKind==='muntinBar')muntinBarsFreeze(id);
  DB[mdCatKind]=DB[mdCatKind].filter(x=>x.id!==id);
  if(mdCatKind==='muntinBar')muntinBarsSync();
  mdCatEdit=null;mdCatDraft=null;touch();render();
@@ -80724,6 +80777,8 @@ function storageApplyRecords(list){
   });
  });
  storageBaseApply(list.filter(c=>c.tbl==='_meta'));
+ /* Чертёж читает копию профилей (аудит 13.12.2026: до F5 он показывал прежние). */
+ if(byTbl.has('muntinBar')&&typeof muntinBarsSync==='function')muntinBarsSync();
 }
 /* Вернуть в DB то, что лежит в базе, — только таблицы и ключи, которые
    изменились. overlay — несохранённое, что было в памяти до команды: оно
