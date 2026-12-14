@@ -163,6 +163,13 @@ function salesSheetMuntinInfo(shape){
     '</svg>';
   return {text:text,svg:svg};
 }
+/* Work order и станция: «Muntin · 5/8″ Black», двухцветный — снаружи / внутри. */
+function salesMuntinRouteText(shape){
+  var m=shape&&shape.muntin;if(!m||!m.enabled||!(m.verticalBars||m.horizontalBars))return '';
+  var p=muntinProductOf(m);if(p.removed)return 'Muntin · see drawing';
+  var out=m.flipped?p.interiorColor:p.exteriorColor,ins=m.flipped?p.exteriorColor:p.interiorColor;
+  return 'Muntin · '+dimIn(p.faceWidthIn)+' '+out+(ins!==out?' / '+ins:'');
+}
 /* Верхняя грань подписана сверху, нижняя снизу — на своей высоте. Обе в одну
    строку читались как «1 2» без понимания, где какая. */
 function salesSheetFaceNums(top,bottom){

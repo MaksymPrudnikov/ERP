@@ -3155,7 +3155,7 @@ function shapeMuntinEditor(){
     state=`<span data-raw>${esc(m.fromEdge?'Prairie '+dimIn(fabParseDimStrict(m.fromEdge).v):m.verticalBars+'×'+m.horizontalBars)}</span> · <span data-raw>${esc(money.sections)}</span> ${esc('sections')} · <span data-raw>${esc(money.price)}</span>`;
     if(chooseCavity)state+=' · '+esc(cavityLabel);
     body=`<div class='shape-muntin-row'>
-      <label class='shape-muntin-field pick'><span>${esc('Profile / colour')}</span><select ${onAct('change',setShapeMuntinSetup,'productId',EL_VALUE)}>${MUNTIN_BARS.filter(function(x){return x.enabled!==false;}).map(function(x){return `<option value='${esc(x.id)}' ${x.id===m.productId?'selected':''}>${esc(x.label)}</option>`;}).join('')}</select></label>
+      <label class='shape-muntin-field pick'><span>${esc('Profile / colour')}</span><select ${onAct('change',setShapeMuntinSetup,'productId',EL_VALUE)}>${muntinChoices(m).map(function(x){return `<option value='${esc(x.id)}' ${x.id===m.productId?'selected':''}>${esc(x.label)}</option>`;}).join('')}</select></label>
       ${sides}${cavity}
       <label class='shape-muntin-field num'><span>${esc('Layout')}</span><select ${onAct('change',setShapeMuntinSetup,'layout',EL_VALUE)}><option value='grid' ${m.fromEdge?'':'selected'}>Grid</option><option value='prairie' ${m.fromEdge?'selected':''}>Prairie</option></select></label>
       ${m.fromEdge?field('fromEdge','From edge',null):`<label class='shape-muntin-field num'><span>${esc('Vertical')}</span><select ${onAct('change',setShapeMuntinSetup,'verticalBars',EL_VALUE)}>${bars(m.verticalBars)}</select></label>
@@ -3191,8 +3191,9 @@ function shapeMuntinPriceText(m){
   var line=typeof salesSheetLineOf==='function'?salesSheetLineOf(sDraft):null;
   var by=line?salesMuntinLineBy(line):typeof salesMuntinCountBy==='function'?salesMuntinCountBy():'sections';
   var qty=typeof salesMuntinQtyOf==='function'?salesMuntinQtyOf(Object.assign({enabled:true},m),sDraft,by):sections;
-  var rate=null;
-  if(typeof salesMuntinCatalogRate==='function'){rate=salesMuntinCatalogRate();var bar=typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;if(bar&&bar.salePrice!=null)rate=bar.salePrice;salesRateFrom=null;}
+  /* Ставка — та же, что у строки заказа: прайс клиента → профиль → Works, у сохранённой — записанная. */
+  var order=salesSheetOrder(),rate=salesMuntinCatalogRate(order,line,m),from=salesRateFrom&&salesRateFrom.list||'';salesRateFrom=null;
+  if(line)rate=salesChargePricingState(line,{key:'MUNTIN:section',catalogRate:rate,from:from},order).effectiveRate;
   var cur=(typeof soDraft!=='undefined'&&soDraft&&soDraft.currency)||'CAD';
   return {sections:sections,
     price:rate==null?'—':(qty*rate).toFixed(2)+' '+cur,

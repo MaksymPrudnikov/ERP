@@ -32,6 +32,8 @@ function docSize(line){const w=salesDimFrom16(line.width16),h=salesDimFrom16(lin
 function docBasis(v,unit){
  if(unit==='in')return docNum(Math.round(v),0)+' in';
  if(unit==='pc')return docNum(v,0)+' pc';
+ /* Футы бара — до сотых, как в заказе: 8.95 ft × $4.50 = $40.27. */
+ if(unit==='ft')return docNum(v,2)+' ft';
  return docNum(v,1)+' '+unit;
 }
 
