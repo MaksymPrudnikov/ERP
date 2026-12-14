@@ -1,9 +1,9 @@
 /* =====================================================================
    erp/views/shape-muntin-ui · секция «Muntin bar» в окне Shape (Fabrication)
    Поля раскладки: профиль и цвет, стороны, камера у тройного юнита, Grid / Prairie, число баров, зазоры, оси баров,
-   список резки баров, деления и цена. Чертёж раскладки и её размеры — не здесь (view/sales/shape-ui).
+   список резки баров, деления и цена. Чертёж раскладки и её размеры — erp/views/shape-muntin-drawing-ui.
    Вынесено из view/sales/shape-ui 14.12.2026 без смены поведения.
-   IN : фигура в редакторе (sDraft.muntin, shapeMuntinGeoForDraft, shapeMuntinPruneDims — view/sales/shape-ui);
+   IN : фигура в редакторе (sDraft.muntin); shapeMuntinGeoForDraft, shapeMuntinPruneDims (shape-muntin-drawing-ui);
         профили и расчёт баров (modules/muntin); ставка и способ счёта (erp/sales)
    OUT: shapeMuntinEditor — секция; shapeMuntinDef — раскладка фигуры, если включена (нужна чертежу);
         shapeMuntinPriceText — деления и цена; sMuntinOpen — раскрыта ли секция
