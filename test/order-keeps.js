@@ -117,13 +117,13 @@ module.exports=async function({page,eq}){
  eq('Muntin: форма берёт ставку строки заказа (прайс клиента, записанная), футы — футами, выключенный профиль в списке собой, в Work order — ширина и цвет',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),bar=DB.muntinBar.find(b=>b.id==='mb058_black'),out={};bar.salePrice=6;w.countBy='length';w.unit='ft';muntinBarsSync();touch();
   const c=oqCustomer();DB.priceList.push({id:'PL-MB',kind:'customer',customerId:c.id,name:'',rows:[{id:'R1',target:'service:muntinSection',price:3,bands:{},at:'2026-12-14'}]});touch();
-  const id=oqOrder(c);salesDraftDrop();salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(1);const l=soDraft.lines[0];salesShapeByRef(l.shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:2,horizontalBars:1});
+  const id=oqOrder(c);salesDraftDrop();salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(1);const l=soDraft.lines[0];salesShapeByRef(l.shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:2,horizontalBars:1});touch();
   const r=salesLineChargeRows(l).find(x=>x.key==='MUNTIN:section');out.row=[r.basis,salesChargeUnitValue(r.basis,r.unit),salesRateText(3,r.unit,'CAD'),docBasis(r.basis,r.unit)];
   salesOrderConfigureShape(0);out.form=shapeMuntinPriceText(sDraft.muntin).hint;salesBridgeCancel('shape');if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);
   /* Прайса клиента больше нет, заказ держит записанную ставку: сверка с живым расчётом лишняя. */const guard=window.GF_SCOPE_CHECK;window.GF_SCOPE_CHECK=false;bar.active=false;muntinBarsSync();DB.priceList=DB.priceList.filter(x=>x.id!=='PL-MB');touch();salesOrderConfigureShape(0);sMuntinOpen=true;sWorkspaceTab='fabrication';out.saved=shapeMuntinPriceText(sDraft.muntin).hint;
   const d=document.createElement('div');d.innerHTML=shapeMuntinEditor();const pick=[...d.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='mb058_white'));out.pick=pick.value;salesBridgeCancel('shape');salesDraftDrop();
   const o=salesRecord(id),chips=()=>docBuildModel('workOrder',salesRecord(id)).items[0].lites.map(x=>x.chips.map(y=>y.text).filter(y=>/Muntin/.test(y)).join()).join('|');out.wo=chips();
-  salesShapeByRef(o.lines[0].shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black_white',verticalBars:1,horizontalBars:0});out.two=/Muntin · 5\/8″ Black \/ White/.test(chips());
+  salesShapeByRef(o.lines[0].shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black_white',verticalBars:1,horizontalBars:0});touch();out.two=/Muntin · 5\/8″ Black \/ White/.test(chips());
   bar.active=true;bar.salePrice=null;delete w.countBy;w.unit='pc';muntinBarsSync();touch();window.GF_SCOPE_CHECK=guard;return out;
  }),{row:[8.95,'8.95 ft','3.00 CAD/ft','8.95 ft'],form:'8.95 ft × 3.00 CAD',saved:'8.95 ft × 3.00 CAD',pick:'mb058_black',wo:'IGU assembly, Muntin · 5/8″ Black|IGU assembly, Muntin · 5/8″ Black',two:true});
 
