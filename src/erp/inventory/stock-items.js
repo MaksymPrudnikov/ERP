@@ -102,6 +102,8 @@ function sinvMove(itemId,kind,qty,why){
   if(kind!=='add'&&kind!=='remove')throw new Error('Choose add or remove.');
   if(!(DB.stockItem||[]).some(x=>x&&x.id===itemId))throw new Error('Item not found.');
   const n=sinvInt(qty,'Quantity',1),w=why||{};
+  /* Причину выключили, пока окно открыто, — выбрать другую. */
+  if(w.reason&&!stockReasonsActive(kind).includes(stockReasonName(w.reason)))throw new Error('Choose a reason.');
   return sinvPush({itemId,kind,qty:kind==='add'?n:-n,reason:String(w.reason||'').slice(0,80),note:String(w.note||'').trim().slice(0,200)});
  },{stockItemEvent:true});
 }

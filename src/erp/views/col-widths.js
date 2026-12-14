@@ -97,11 +97,28 @@ function cwSpread(table,a,box){
   const tick=rows.length&&rows.every(r=>!!r.cells[i].querySelector('input[type=checkbox],input[type=radio]')&&!r.cells[i].textContent.trim());
   /* Длина самого текста колонки (Range не режется overflow) — доля в остатке и предел роста. */
   let text=0;rows.forEach(r=>{text=Math.max(text,cwTextWidth(r.cells[i]));});
-  cols.push({c,w,head:Math.max(0,cwLabelNeed(th)-w),cut:Math.min(cut,CW_GROW_MAX),text:Math.max(40,Math.ceil(text)+24),grow:(type==='text'||type==='list')&&!tick});});
- let spare=box.clientWidth-fixed-cols.reduce((s,x)=>s+x.w,0);if(!cols.length||spare<=0)return;
+  cols.push({c,w,w0:w,auto:!c.style.width,head:Math.max(0,cwLabelNeed(th)-w),cut:Math.min(cut,CW_GROW_MAX),text:Math.max(40,Math.ceil(text)+24),grow:(type==='text'||type==='list')&&!tick,label:Math.ceil(cwTextWidth(th))+24});});
+ let spare=box.clientWidth-fixed-cols.reduce((s,x)=>s+x.w,0);if(!cols.length)return;
+ /* Места не хватает (окно 1280–1440): лишнее у колонок шире своего текста и заголовка отдаётся тем, что режутся, — Size в
+    Shipping читался наполовину, а «1» в Lite стояла в 160 px (аудит 13.12.2026). Ширина таблицы та же. */
+ const full=x=>Math.max(x.w0+x.head,Math.min(CW_GROW_MAX,Math.max(x.cut,x.text))),want=x=>Math.max(0,full(x)-x.w);
+ const trade=()=>{
+  const /* Запас 24 px — рамка значка статуса, кнопка фильтра у заголовка: текст их не считает. */
+   room=x=>want(x)?0:Math.max(0,x.w-Math.max(x.text,x.label)-24);
+  const have=cols.reduce((s,x)=>s+room(x),0);if(have<1)return;
+  /* Сначала заголовки, потом — от меньшей нехватки: Size нужно 25 px, а Makeup забрал бы всё. */
+  let left=have;const plan=new Map(),put=(x,n)=>{const d=Math.min(left,Math.ceil(n));if(d>0){plan.set(x,(plan.get(x)||0)+d);left-=d;}};
+  const short=cols.filter(x=>want(x)>0).sort((a,b)=>want(a)-want(b));
+  short.forEach(x=>put(x,Math.max(0,x.w0+x.head-x.w)));short.forEach(x=>put(x,want(x)-(plan.get(x)||0)));
+  const took=have-left;cols.forEach(x=>{const r=room(x);if(r>0)plan.set(x,-Math.floor(r*took/have));});plan.forEach((d,x)=>{x.w+=d;});
+ };
+ const apply=()=>cols.forEach(x=>{x.c.style.width=Math.round(x.w)+'px';});
+ /* «Резиновой» колонке ширину не писать: она берёт остаток сама, а с шириной таблица распирала бы карточку за экран. */
+ if(spare<=0){trade();cols.forEach(x=>{if(!x.auto)x.c.style.width=Math.round(x.w)+'px';});return;}
  const give=need=>{const tot=cols.reduce((s,x)=>s+need(x),0);if(tot<=0||spare<=0)return;const f=Math.min(1,spare/tot);cols.forEach(x=>{const d=Math.floor(need(x)*f);x.w+=d;spare-=d;});};
  /* Колонка «резины» (fill) мерилась широкой — у неё «режется» не видно: ей — по тексту. */
  give(x=>x.head);give(x=>Math.max(0,Math.min(CW_GROW_MAX,Math.max(x.cut,x.text))-x.w));
+ if(spare<cols.length)trade();
  /* Текстовые — по долям своего текста, но не шире чем в 2,5 раза его (Part в 1046 px
     под «Spacer» — владелец 12.12.2026, №3); что осталось — всем колонкам по долям. */
  const share=(list,weight,cap)=>{let left=spare;list=list.slice();
@@ -112,7 +129,7 @@ function cwSpread(table,a,box){
  share(cols.filter(x=>x.grow),x=>x.text,x=>Math.max(x.text*2.5,x.text+120));
  if(spare>0)share(cols,x=>x.w);
  if(spare>0&&cols.length){cols[cols.length-1].w+=spare;spare=0;}
- cols.forEach(x=>{x.c.style.width=Math.round(x.w)+'px';});
+ apply();
  const all=table.querySelectorAll(':scope>colgroup>col'),last=all[all.length-1];if(last&&!last.dataset.cwCol&&!spare)last.style.width=a.trail+'px';
  table.style.width='max(100%,'+Math.round(box.clientWidth-spare)+'px)';
 }

@@ -85,5 +85,19 @@ module.exports=async function({page,eq}){
   const opts=salesFritColorOptions('FRIT-CERAMIC','Gray');f.colors=['White','Acid Etched'];
   return {was,now,kept:/value="Gray"/.test(opts)};
  }),{was:'White,Acid Etched',now:'White,Acid Etched,Black',kept:true});
+ eq('приход: Opening stock подставляется, пока она включена; выключили в Data — причину выбирают, чужую и выключенную склад не пишет',await p.evaluate(()=>{
+  const keep=JSON.parse(JSON.stringify(DB.stockReason)),r=DB.stockReason.find(x=>x.name==='Opening stock');DB.glassSheet=[normalizeGlassSheet({productCode:'6CLEAR',supplier:'Vitro',sheetWIn:130,sheetHIn:96,availability:'stock'})];touch();tab='inventory';
+  invMoveOpen('','add');const on=invMoveDraft.reason;r.active=false;invMoveOpen('','add');const off=invMoveDraft.reason;invMoveDraft=null;
+  const key='6CLEAR|130x96',found=invAdd(key,3,'Found','').ok,n=DB.inventoryEvent.length,bad=[invAdd(key,1,'Opening stock','').error,invAdd(key,1,'Miscount','').error,invWriteOff(key,1,'qwerty','').error,DB.inventoryEvent.length-n];
+  DB.stockReason=keep;touch();return {on,off,found,bad};
+ }),{on:'Opening stock',off:'',found:true,bad:['Choose a reason.','Choose a reason.','Choose a reason.',0]});
+
+ await t.c.setDefaultTimeout(30000);await p.setViewportSize({width:1280,height:930});
+ eq('окно 1280: таблица шире места — заголовки целые за счёт колонок шире своего текста, ширина таблицы та же; Size в Shipping целиком',await p.evaluate(async()=>{
+  oqReset();['Bayview Architectural Glass Limited','Clearview Doors & Windows'].forEach(n=>{const id=oqOrder(oqCustomer({legalName:n}));salesDraftDrop();oqThrough(id,'ready');});
+  const look=()=>{const tb=document.querySelector('#app table[data-cw-table]'),ths=[...tb.tHead.rows[tb.tHead.rows.length-1].cells];return {tb,heads:ths.filter(th=>{const l=th.querySelector('[data-cw-label]');return l&&l.scrollWidth>l.clientWidth+1;}).map(th=>th.dataset.cwKey),i:ths.findIndex(th=>th.dataset.cwKey==='size')};};
+  tab='shipping';optimizationSetTab('ready');render();await new Promise(r=>setTimeout(r,60));const a=look(),size=[...a.tb.tBodies[0].rows].some(r=>r.cells[a.i]&&r.cells[a.i].scrollWidth>r.cells[a.i].clientWidth+1);
+  return {heads:a.heads,size};
+ }),{heads:[],size:false});
  await t.c.close();
 };

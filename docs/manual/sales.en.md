@@ -76,7 +76,8 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
   does not count them.
 - After an ERP update that changes how work quantities are counted, older orders in work get fresh quantities on their
   own 20 seconds after opening — as Save does; totals do not change, the Activity log and the edit date stay the same.
-  With the server connected, one computer does it per day; the others get the orders by sync.
+  With the server connected, one computer does it (if it is switched off, another one takes over in half an hour and does
+  what is left); the others get the orders by sync.
 - **Partial** — something has no purchase price: the order cost is **unknown**: the pill reads **Cost … ?** (no margin), the
   window shows **Margin — · Partial**, order lines show Margin “—”.
 - In Sales, Cost shows the known part with an amber

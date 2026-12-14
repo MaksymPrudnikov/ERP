@@ -225,10 +225,10 @@ function shippingReadyHTML(){
    {k:'order',label:'Order',type:'text',w:80,v:x=>x.o.businessNumber,cell:x=>`<button type="button" class="gb-link" ${onAct('click',optimizationOpenOrder,String(x.o.id??''))}>${esc(x.o.businessNumber)}</button>`},
    {k:'po',label:'PO',type:'text',w:100,v:x=>x.o.customerPo||''},
    {k:'line',label:'Line / Mark',type:'text',w:96,v:x=>x.line},
-   {k:'size',label:'Size',type:'text',w:96,v:x=>x.size},
+   {k:'size',label:'Size',type:'text',w:134,v:x=>x.size},
    {k:'makeup',label:'Makeup',type:'text',v:x=>x.makeup},
    /* Готовое без скида — жёлтым (владелец: стекло без тары видно, но ничего не блокирует). */
-   {k:'skid',label:'Skid',type:'text',tokens:true,w:120,v:x=>x.skids.concat(x.loose?['No skid']:[]).join(' · '),cell:x=>x.skids.map(c=>`<button type="button" class="gb-link" data-skid-sheet="${c}" title="Skid sheet" ${onAct('click',carrierWinOpen,String(c))}>${c}</button>`).join(' ')+(x.loose?` <span class="pill warn shipping-noskid" data-no-skid>Without a skid · ${shippingCount(x.loose,'unit')}</span>`:'')},
+   {k:'skid',label:'Skid',type:'text',tokens:true,w:100,v:x=>x.skids.concat(x.loose?['No skid']:[]).join(' · '),cell:x=>x.skids.map(c=>`<button type="button" class="gb-link" data-skid-sheet="${c}" title="Skid sheet" ${onAct('click',carrierWinOpen,String(c))}>${c}</button>`).join(' ')+(x.loose?` <span class="pill warn shipping-noskid" data-no-skid>Without a skid · ${shippingCount(x.loose,'unit')}</span>`:'')},
    {k:'ready',label:'Ready',type:'number',sum:true,w:78,v:x=>x.ready},
    {k:'left',label:'Not ready',type:'number',sum:true,w:108,v:x=>x.left},
    {k:'back',label:'Back order',type:'number',w:114,v:x=>x.back},

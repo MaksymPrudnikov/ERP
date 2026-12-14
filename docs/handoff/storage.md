@@ -26,5 +26,5 @@
 всё, кроме своей записи только заказов и их журнала (Notes списка — `touchScope`, On Hold): себестоимость других
 заказов остаётся (`readMemoReset(lines, orders)`). Фоном после открытия: итоги заказов (`finTotalsWarm`), архив
 (`archiveAuto`), свежие количества строк со старым отпечатком (`salesMeasureRefreshAuto`, через 20 с; со связью с
-сервером — один ПК в день по замку архива `erp_archive_take`); в тестах и замерах их выключает `GF_NO_ARCHIVE`. Тесты сверяют память с расчётом заново (`GF_SCOPE_CHECK`). Сторожа:
+сервером — один ПК по замку архива `erp_archive_take`, 30 минут; занявший позже готовые пропускает); в тестах и замерах их выключает `GF_NO_ARCHIVE`. Тесты сверяют память с расчётом заново (`GF_SCOPE_CHECK`). Сторожа:
 `test/storage-records.js`, `storage-cold`, `archive`, `base-start`, `read-scope`, `narrow-write`, `sales-speed`.
