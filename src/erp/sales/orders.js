@@ -166,7 +166,7 @@ function salesOrderSaveDraft(){
   soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;
   return true;
  },salesOrderScope(soEdit));
- if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();const e=document.getElementById('e_sales_order');if(e)fail(e,out.error);return false;}
+ if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();salesOrderFailShow(out.error);return false;}
  soSavedBaseline=JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit));render();return true;
 }
 function salesOrderClose(){salesLeaveDraft();}
@@ -266,7 +266,7 @@ function salesOrderSave(opts){
   const rebased=salesRebaseDraft(DB.salesOrder.find(x=>x.id===soEdit));if(rebased!==true)throw new Error(rebased);
   const result=salesOrderSaveCommand(opts);if(result!==true){const e=salesOrderErrorBox();throw new Error(e.style.display!=='none'&&e.textContent||'The order was not saved.');}return true;
  },salesOrderScope(soEdit));
- if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();const e=document.getElementById('e_sales_order');if(e)fail(e,out.error);if(opts&&opts.failed)opts.failed(out.error);return false;}
+ if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();salesOrderFailShow(out.error);if(opts&&opts.failed)opts.failed(out.error);return false;}
  soSavedBaseline=JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit));salesSavedAt=Date.now();if(!(opts&&opts.noRender))render();return true;
 }
 /* Второй клик двойного Save попадал в Copy, вставшую рядом после записи
@@ -276,6 +276,8 @@ let salesSavedAt=0;
 /* Строка ошибки заказа. Save в фоне идёт и без заказа на экране — тогда
    ошибка пишется в строку вне экрана. */
 let salesOrderErrorSpare=null;
+/* Причина отказа стоит под итогами — на ноутбуке ниже экрана, и Save будто молчал (аудит 13.12.2026): показать её. */
+function salesOrderFailShow(text){const e=document.getElementById('e_sales_order');if(!e)return;fail(e,text);e.scrollIntoView({block:'center'});}
 function salesOrderErrorBox(){return document.getElementById('e_sales_order')||salesOrderErrorSpare||(salesOrderErrorSpare=document.createElement('div'));}
 /* Save в фоне (erp/sales/save-job): opts.dry — только проверки и вопросы,
    без записи; opts.checked — вопросы уже заданы; opts.pre — цены и

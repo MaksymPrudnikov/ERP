@@ -44,6 +44,11 @@ module.exports=async function({page,eq}){
    sample:!!doc.querySelector('.frit-pattern-sample'),widened:doc.documentElement.getAttribute('viewBox')!=='0 0 760 390'||doc.documentElement.getAttribute('data-frit-inside')==='true',cutting:shapeSheetSvg(r,true).indexOf('frit')>=0};
   sEdit=null;sDraft=null;salesBridge=null;render();return out;
  }),{screen:[38,18.6667],paper:[38,18.6667],sample:true,widened:true,cutting:false});
+ eq('фрит и Muntin на одном чертеже: W и H точки не ложатся на числа просветов; без Muntin — на прежнем месте',await t.p.evaluate(()=>{
+  const draw=bars=>{const dot={x:29,y:39,edgeX:30,edgeY:40,w:1,h:1,top:true,right:true},T={at:q=>[q[0]*10,400-q[1]*10]};return salesFritSetoutSvg(dot,T,'F1',bars);};
+  const at=(html,k)=>{const m=new RegExp('<text x="([^"]+)" y="([^"]+)"[^>]*>'+k+' ').exec(html);return [+m[1],+m[2]];};
+  const a=draw(false),b=draw(true),d=k=>at(b,k).map((v,i)=>+(v-at(a,k)[i]).toFixed(2));return {h:d('H'),w:d('W')[0]>0&&d('W')[1]===0};
+ }),{h:[0,32],w:true});
  eq('frit setout has no browser errors',t.errs,[]);
  await t.c.close();
 };

@@ -3,7 +3,8 @@
    - Петля при скруглённом угле вставала ниже клика ровно на R; R с чертежа не доходил до открытой карточки.
    - Новый Stamp — первым в списке; Ø выреза не ложится на число ширины; R своего выреза, который не помещается, — отказ.
    - DXF With cutouts: отверстия внахлёст — один контур, два одинаковых — один круг, окно внутри отверстия — без лишней петли;
-     предупреждение об отверстии на стороне окна — правда. Нажатие — как у человека, 90 мс. */
+     предупреждение об отверстии на стороне окна — правда. Нажатие — как у человека, 90 мс.
+   - Клик по внутренней кромке L — отказ; второй радиус — на свободный угол; Find в библиотеке — во всю ширину. */
 module.exports=async function({page,eq}){
  console.log('fabrication audit 13.12');const t=await page(undefined,{width:1600,height:950}),p=t.p;
  const press=async(x,y)=>{await p.mouse.move(x,y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(200);};
@@ -63,5 +64,17 @@ module.exports=async function({page,eq}){
   const win=(x,y,w,h)=>({id:'win',type:'cutout',x:String(x),y:String(y),width:String(w),height:String(h),cornerRadius:'0'});
   return {pair:run([faHole(20,20,1),faHole(20.5,20,1)]),twice:run([faHole(3,3,1),faHole(3,3,1)]),swallow:run([faHole(11,30,9)],[win(10.5,29,1,2)]).slice(0,3),side:run([faHole(15,25,1)],[win(15,20,20,20)])[3]};
  }),{pair:[1,0,2,['Holes at 20″, 20″ and 20 1/2″, 20″ overlap.']],twice:[0,1,0,['Holes at 3″, 3″ and 3″, 3″ overlap.']],swallow:[1,1,0],side:['Hole at 15″, 25″: the center is inside a cutout — only its part on the glass is in the DXF.']});
+ eq('кромка, которой у формы нет: у L (Custom) клик по внутренней — отказ, а не петля на другой стороне; внешняя — ставит; у обычных форм отказов нет',await (async()=>{
+  await p.evaluate(()=>{faOpen();cancelShapeEdit();openShapeNew('custom');sDraft.polygon=[[0,0],[0,60],[20,60],[20,20],[50,20],[50,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));sDraft.w='50';sDraft.h='60';sDraft.thickness='10';sWorkspaceTab='cutout';sView='production';said.length=0;render();});
+  const at=async(x,y)=>{await p.evaluate(()=>{sManufacturingPlace={type:'hinge'};render();});await press(...(await p.evaluate(q=>faAt(q[0],q[1]),[x,y])));return p.evaluate(()=>{const r=[said.length,sDraft.manufacturingItems.map(i=>i.edge+' '+Math.round(i.distance)).join()];said.length=0;sDraft.manufacturingItems=[];sManufacturingPlace=null;render();return r;});};
+  const L=[await at(20,40),await at(35,20),await at(0,40),await at(50,10)];
+  const no=await p.evaluate(()=>['rectangle','raked','triangle','parallelogram','corner-offset'].filter(k=>{cancelShapeEdit();openShapeNew(k);sDraft.w='50';sDraft.h='60';render();const T=shapeDrawnPreviewTransform(shapeDraftResult()),g={P:T.P,V:shapeManufacturingGeometry().V},Q=g.V&&g.V.length>=3?g.V:g.P;return Q.some((a,i)=>{const b=Q[(i+1)%Q.length],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;return shapeOtherEdgeAt(x,y,g,shapeNearestManufacturingEdge(x,y,g));});}));
+  return {L,no};
+ })(),{L:[[1,''],[1,''],[0,'left 40'],[0,'right 10']],no:[]});
+
+ eq('+ Radius подряд — каждый раз свободный угол, чертёж на месте; углы кончились — сказано; Find в библиотеке вырезов — во всю ширину',await p.evaluate(()=>{
+  faOpen();said.length=0;const ok=[];for(let i=0;i<4;i++){addShapeFeature('radius');ok.push(faOk());}const n=new Set(sDraft.features.map(f=>f.vertexId)).size;addShapeFeature('radius');const out={ok,n,count:sDraft.features.length,said:said.slice()};
+  faOpen();shapeHwLibOpen('hinge');const f=document.querySelector('.shape-hw-head input').getBoundingClientRect(),h=document.querySelector('.shape-hw-head').getBoundingClientRect();return Object.assign(out,{find:Math.round(h.width-f.width)});
+ }),{ok:[true,true,true,true],n:4,count:4,said:['Every corner already has a radius.'],find:0});
  await t.c.close();
 };

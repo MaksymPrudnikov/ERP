@@ -156,8 +156,8 @@ module.exports=async function({page,eq}){
   const rows=[...document.querySelectorAll('[data-archived-row]')].map(tr=>tr.dataset.archivedRow).sort(),num=id=>document.querySelector(`[data-archived-row="${id}"] td:nth-child(2)`).textContent.trim();
   return {rows:rows.join()===[x.a,x.b].sort().join(),hot:document.querySelectorAll('[data-order-row]').length,label:document.querySelectorAll('[data-archived-row] [data-archived]').length,
    number:num(x.a)===b.rows[x.a][1],open:!!document.querySelector(`[data-archived-row="${x.b}"]  [data-row-check]`),foot:/Orders 4/.test(document.querySelector('[data-foot-count]').title),
-   chip:salesListBase().all.filter(o=>o.status==='done').length};
- },[ids,before]),{rows:true,hot:2,label:2,number:true,open:true,foot:true,chip:3});
+   chip:salesListBase().all.filter(o=>o.status==='done').length,nan:/NaN/.test(document.getElementById('app').textContent),inv:salesInvoicePill({id:'нет дат'},'Not invoiced').replace(/<[^>]*>/g,'')};
+ },[ids,before]),{rows:true,hot:2,label:2,number:true,open:true,foot:true,chip:3,nan:false,inv:'Not invoiced'});
  eq('вкладка Orders клиента: ушедший заказ с меткой Archived',await t.p.evaluate(x=>{
   cEdit=archiveIndex.get(x.b).customerId;cTab='orders';const html=customerOrdersTab();cEdit=null;
   return {row:html.includes(`data-customer-order="${x.b}"`),archived:/Archived/.test(html),count:/1 order/.test(html)};

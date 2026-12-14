@@ -1118,6 +1118,12 @@ function shapeNearestManufacturingEdge(x,y,g){
   /* Ближайший край — стекла или выреза: клик у края выреза ставит туда. */
   scan(shapeManufacturingEdgeDefs(g),'');shapeCutoutFeatures().forEach(function(f){scan(shapeCutoutEdgeDefs(f),f.id);});return best;
 }
+/* Клик пришёлся на кромку, которой нет среди четырёх (внутренняя у L, второй скат, срезанный угол): она ближе
+   найденной больше чем на полдюйма. */
+function shapeOtherEdgeAt(x,y,g,snap){
+  var Q=Array.isArray(g.V)&&g.V.length>=3?g.V:g.P;
+  return Math.min.apply(null,Q.map(function(a,i){return fabPointSegDistance([x,y],a,Q[(i+1)%Q.length]);}))<snap.error-.5;
+}
 function shapeSetManufacturingEdge(id,edge){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;
   /* Значение списка: «left» — край стекла, «cut:<id>:left» — сторона выреза. */
@@ -1286,7 +1292,11 @@ function shapePlaceManufacturingFromEvent(ev,svg){
     if(+sManufacturingPlace.holeCount===2){data.count=2;data.spacing=isFinite(+sManufacturingPlace.spacing)?+sManufacturingPlace.spacing:SHAPE_HOLE_DROP_SPACING;data.axis=sManufacturingPlace.axis==='vertical'?'vertical':'horizontal';var pairProblem=shapeHolePairProblem(data,g);if(pairProblem&&data.axis==='horizontal'){data.axis='vertical';pairProblem=shapeHolePairProblem(data,g);}if(pairProblem){alert(pairProblem);return;}}
     else if(+sManufacturingPlace.holeCount===3){data.count=3;data.verticalSpacing=isFinite(+sManufacturingPlace.verticalSpacing)?+sManufacturingPlace.verticalSpacing:SHAPE_HOLE_DROP_VSPACING;data.horizontalSpacing=isFinite(+sManufacturingPlace.horizontalSpacing)?+sManufacturingPlace.horizontalSpacing:SHAPE_HOLE_DROP_HSPACING;data.horizontalDirection=sManufacturingPlace.horizontalDirection==='left'?'left':'right';var tripleProblem=shapeHolePairProblem(data,g);if(tripleProblem&&data.horizontalDirection==='right'){data.horizontalDirection='left';tripleProblem=shapeHolePairProblem(data,g);}if(tripleProblem){alert(tripleProblem);return;}}
   }else{
-    var snap=shapeNearestManufacturingEdge(x,y,g);if(!snap){alert('No valid glass edge is available for this item.');return;}data.edge=snap.edge;data.distance=snap.distance;if(snap.cutoutId)data.cutoutId=snap.cutoutId;
+    var snap=shapeNearestManufacturingEdge(x,y,g);if(!snap){alert('No valid glass edge is available for this item.');return;}
+    /* У Custom и Smart фурнитура держится за Left / Right / Top / Bottom; клик по другой кромке молча ставил петлю не
+       туда (аудит 13.12.2026). */
+    if(shapeOtherEdgeAt(x,y,g,snap)){alert('On this shape hinges, clamps and patches go only on the Left, Right, Top and Bottom edges. For another edge draw the shape as a 2D sketch.');return;}
+    data.edge=snap.edge;data.distance=snap.distance;if(snap.cutoutId)data.cutoutId=snap.cutoutId;
   }
   if(sManufacturingPlace.moveId){var moving=shapeManufacturingItems().find(function(v){return v.id===sManufacturingPlace.moveId;});if(moving){if(type==='hole'){moving.x=data.x;moving.y=data.y;}else{moving.edge=data.edge;moving.distance=data.distance;if(data.cutoutId)moving.cutoutId=data.cutoutId;else delete moving.cutoutId;}}}
   else{var raw={id:shapeNewEntityId('mi-'),type:type,note:''};Object.keys(data).forEach(function(k){raw[k]=data[k];});var item=shapeNormalizeManufacturingItem(raw);
@@ -3288,7 +3298,14 @@ function shapeEdgeworkEditor(){
 }
 
 function addShapeFeature(type){
-  var geo=shapeDraftGeometry(),f=newShapeFeature(type,geo);sManufacturingOpen=true;sManufacturingSelected=null;
+  var geo=shapeDraftGeometry(),f=newShapeFeature(type,geo);
+  /* Второй радиус — на первый свободный угол: на тот же вставал сразу Invalid Shape (аудит 13.12.2026). */
+  if(type==='radius'){
+    var taken=(sDraft.features||[]).filter(function(x){return x&&x.type==='radius';}).map(function(x){return x.vertexId;}),free=(geo.vertices||[]).find(function(v){return taken.indexOf(v.id)<0;});
+    if(taken.length&&!free){alert('Every corner already has a radius.');return;}
+    if(free)f.vertexId=free.id;
+  }
+  sManufacturingOpen=true;sManufacturingSelected=null;
   if(shapeIsPointMark(f)){
     /* Все метки, кроме штампа, встают в центр стекла и расходятся, если центр
        уже занят. Штамп сохраняет своё историческое место у нижней кромки. */

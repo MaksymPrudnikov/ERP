@@ -9,7 +9,8 @@ Customers, Agents, Users and Data.
   on the right, the main button (+ New …) last. A button that does not fit the ticked row is grey.
 - **Pills** — the sections or quick views of the screen (in the same place on every tab); statuses and the date are
   in the same row.
-- **Tick a row** to act on it; right click gives the same actions where the screen has a menu.
+- **Tick a row** to act on it; right click gives the same actions where the screen has a menu. A double click on a row
+  in Sales and Customers opens it.
 - **Gear** (left of the headers) — Columns: tick to show, untick to hide, drag to reorder; Standard view and Reset
   widths.
 - **Excel** — the first item in the gear menu of every table (owner, 8 Nov 2026: "it is inside the table and is about
@@ -106,8 +107,8 @@ On a phone (screen up to 600 points) a table shows as rows, like mail:
   Status, due (Due, Date), number. An empty due date is not shown; a row without its own name (the second lite of a
   line in Production) takes it from the first filled column. With neither status nor due (Shipping → Ready) the line,
   size and how many are ready go under the name.
-- **Tap a row** to open it: the other columns you show, as "name — value" pairs, plus **Open** (as a double click on a
-  computer) and **⋯** (the same menu as a right click). Tap again to close. Nothing is lost on a phone — hidden columns
+- **Tap a row** to open it: the other columns you show, as "name — value" pairs, plus **Open** (as a double click on the
+  row on a computer) and **⋯** (the same menu as a right click). Tap again to close. Nothing is lost on a phone — hidden columns
   are in the opened row.
 - **The circle** ticks the row; ticked rows are for the buttons above the list (Open, Delete, On Hold, Stickers).
   Buttons that need a ticked row are hidden until one is ticked.
