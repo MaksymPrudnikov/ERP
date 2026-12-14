@@ -211,6 +211,11 @@ function shapeHoleRequirementParams(item,diameter){
   else if(count===3){out.verticalSpacing=shapeHoleTripleVSpacing(item);out.horizontalSpacing=shapeHoleTripleHSpacing(item);out.horizontalDirection=shapeHoleTripleDirection(item);}
   return out;
 }
+/* Номера кромок по углам фигуры (без дуг радиусов). Колено Smart — два отрезка с одним номером: второй — «A#2». */
+function shapeVertexEdgeKeys(vertices){
+  var n=Object.create(null);
+  return (vertices||[]).map(function(v,i){var id=String(v&&v.outEdge||'E'+(i+1));n[id]=(n[id]||0)+1;return n[id]>1?id+'#'+n[id]:id;});
+}
 function shapeNormalizeManufacturingItem(raw){
   raw=shapePlainObject(raw);var type=shapeManufacturingItemType(raw.type);
   var out={id:shapeIdValue(raw.id,'mi-'),type:type,note:shapeTextValue(raw.note,'')};
@@ -242,6 +247,9 @@ function shapeNormalizeManufacturingItem(raw){
     /* На краю внутреннего выреза (27.11.2026): id выреза, край — его сторона,
        расстояние — от его угла. Пишется только когда есть. */
     var cutoutId=shapeTextValue(raw.cutoutId,'').trim().slice(0,64);if(cutoutId)out.cutoutId=cutoutId;
+    /* Кромка не из четырёх крайних (внутренняя у L, второй скат; владелец 14.12.2026): onEdge — её номер в фигуре
+       (shapeVertexEdgeKeys), edge — куда она смотрит. Пишется только когда есть. */
+    var onEdge=shapeTextValue(raw.onEdge,'').trim().slice(0,64);if(onEdge&&!cutoutId)out.onEdge=onEdge;
     /* Вырез модели снимком (09.12.2026): числа на момент выбора, правка — только этого заказа. Пишется только когда есть. */
     var hwCut=typeof shapeHwCutNormalize==='function'?shapeHwCutNormalize(raw.cut,true):null;if(hwCut)out.cut=hwCut;
     /* Числа модели на момент постановки (libCut) и её короткое имя (modelShort) — снимком: правка модели в библиотеке и

@@ -463,9 +463,12 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   the real length along the side edge, e.g. **side 3 1/16**.
 - A cutout always goes **into the glass**: on the inner edge of a concave shape (an L glass, a recess), on the side of an
   inner cutout (a clamp, holes, your own cutout from the window) and on an arc — along the tangent at the mark. On a 2D
-  sketch or DXF shape a model from the library is placed the same way as on a regular shape. On Custom and Smart shapes a
-  hinge, clamp or patch goes only on Left / Right / Top / Bottom: a click on an inner edge is refused — draw such a shape
-  as a 2D sketch.
+  sketch or DXF shape a model from the library is placed the same way as on a regular shape.
+- **A hinge, clamp or patch goes on any straight edge** (Custom and Smart, 14 Dec 2026): the inner edge of an L, the second
+  slope, a notched corner. Click the edge or pick it in the **Edge** list: `Edge C (right, 40″)` — the letter as in Edge
+  processing, the way the edge faces, its length. Next to an inner corner the size runs from the outer end of the edge by
+  default (**Reference** changes it). If the corner with this edge is removed, the mark moves to the outer edge of the same
+  side and a yellow line says “its edge was removed”: pick the Edge again.
 - A new model (+ New, ⧉ Copy): name, Maker (your own list), Link, cutout type and numbers. A name this kind already
   has cannot be saved — the field turns red and Add is off.
 - **Your own cutout** — type **Own drawing (2D)** → **✎ Draw in 2D**: the same 2D sketch as for a shape. Draw the cutout

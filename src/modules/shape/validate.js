@@ -227,6 +227,11 @@ function shapeValidateComputed(def,geo,fg){
     var a=fg.holes[i],b=fg.holes[j],min=(a.diameter+b.diameter)/2;if(Math.hypot(a.center[0]-b.center[0],a.center[1]-b.center[1])<min-eps)errors.push('Holes '+a.id+' and '+b.id+' overlap.');
   }
   (fg.holes||[]).forEach(function(h){(fg.cutouts||[]).forEach(function(c){if(fabPointInPoly(h.center,c.points)||fabPointPolyDistance(h.center,c.points)<h.diameter/2-eps)errors.push('Hole '+h.id+' overlaps cutout '+c.id+'.');});});
+  /* Кромку метки убрали вместе с углом — метка стоит на крайней той же стороны: не «кирпич», но сказать (14.12.2026). */
+  var keys=shapeVertexEdgeKeys(geo.vertices);
+  (def.manufacturingItems||[]).forEach(function(item){
+    if(item.onEdge&&keys.indexOf(item.onEdge)<0)warns.push(shapeMiOperationName(item.type)+(item.model?' '+item.model:'')+': its edge was removed — now on the '+item.edge+' edge. Pick the edge again.');
+  });
   /* Одиночное отверстие за стеклом или в окне — не «кирпич» (его могли сдвинуть сменой размера), но в Finished DXF его не будет:
      предупреждение (11.12.2026). */
   (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)===1;}).forEach(function(item){

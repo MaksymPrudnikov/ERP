@@ -500,7 +500,7 @@ function setShapeType(type){
   var linked=Object.keys(sDraft.edgeOps||{}).length||(sDraft.features||[]).some(function(f){return f.type==='radius'||f.type==='hardware';});
   if(linked&&!confirm('Changing the shape type will remove topology-bound radii, hardware prep and edgework. Continue?')){render();return;}
   sDraft.type=type;sDraft.params=shapeDefaultParams(type);sDraft.edgeOps={};sDraft.features=(sDraft.features||[]).filter(function(f){return f.type!=='radius'&&f.type!=='hardware';});
-  shapeAnglesForget();
+  shapeAnglesForget();shapeMiForgetEdges();
   if(type==='polygon'||type==='custom')sDraft.polygon=shapeNormalizePolygon(null);
   if(type==='circle')sDraft.h=sDraft.w;
   render();
@@ -542,8 +542,9 @@ function shapeManufacturingGeometry(){
   if(shapeIsDxfSource(sDraft)){var source=shapeNormalizeSource(sDraft.source),P=source.preview.points||[];if(P.length<3)return null;return {P:P,b:fabEdgeBounds(P)};}
   var r=shapeDraftResult();if(!r||!r.valid||!(r.points||[]).length)return null;
   /* V — углы стекла без радиусов: от них меряется фурнитура (shapeManufacturingEdgeDefs). */
-  var V=(r.vertices||[]).map(function(v){return [+v.x,+v.y];}).filter(function(q){return isFinite(q[0])&&isFinite(q[1]);});
-  return {P:r.points,b:fabEdgeBounds(r.points),V:V.length>=3?V:null};
+  var V=(r.vertices||[]).map(function(v){return [+v.x,+v.y];}).filter(function(q){return isFinite(q[0])&&isFinite(q[1]);}),ids=V.length===(r.vertices||[]).length?shapeVertexEdgeKeys(r.vertices):null;
+  /* ids — номера кромок V, names — их буквы, как в Edge processing (shapeMiAllEdges). */
+  return {P:r.points,b:fabEdgeBounds(r.points),V:V.length>=3?V:null,ids:V.length>=3?ids:null,names:shapeEdgeNames(r.geometry)};
 }
 /* Датумы размера для точки: где проходит кромка слева, справа, снизу и сверху
    НА УРОВНЕ самой точки. У прямой стороны это совпадает с габаритом и цифра не
@@ -1037,7 +1038,7 @@ function shapeCenterPlace(id,axis,g){
    (число от середины со знаком): стоял не посередине — становится Left / Bottom на том же месте. */
 var sShapeCenterMigrate=false;
 function shapeCenterSync(){
-  if(!sDraft)return;var g=shapeManufacturingGeometry();if(!g)return;
+  if(!sDraft)return;var g=shapeManufacturingGeometry();if(!g)return;shapeMiSyncEdges(g);
   var migrate=sShapeCenterMigrate;sShapeCenterMigrate=false;
   var off=function(a,b){return Math.abs(a-b)>1/32;};
   shapeManufacturingItems().forEach(function(it){
@@ -1093,9 +1094,49 @@ function shapeManufacturingEdgeDefs(g){
   var segs=Q.map(function(a,i){var b=Q[(i+1)%Q.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);return {a:a,b:b,dx:dx,dy:dy,len:len,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2,h:Math.abs(dx)>=Math.abs(dy)};}).filter(function(e){return e.len>1e-9;});
   var hs=segs.filter(function(e){return e.h;}),vs=segs.filter(function(e){return !e.h;});if(!hs.length)hs=segs.slice();if(!vs.length)vs=segs.slice();
   function pick(arr,key,dir){return arr.reduce(function(best,e){return !best||(dir<0?e[key]<best[key]:e[key]>best[key])?e:best;},null);}
-  function orient(seg,edge){if(!seg)return null;var a=seg.a,b=seg.b;if(edge==='top'||edge==='bottom'){if(a[0]>b[0]){var t=a;a=b;b=t;}}else if(a[1]>b[1]){var q=a;a=b;b=q;}return {edge:edge,start:a,end:b,len:Math.hypot(b[0]-a[0],b[1]-a[1])};}
+  function orient(seg,edge){return seg?shapeMiOrient(seg.a,seg.b,edge):null;}
   return {left:orient(pick(vs,'mx',-1),'left'),right:orient(pick(vs,'mx',1),'right'),bottom:orient(pick(hs,'my',-1),'bottom'),top:orient(pick(hs,'my',1),'top')};
 }
+/* Начало кромки — нижний угол у боковых, левый у верхней и нижней. */
+function shapeMiOrient(a,b,edge){
+  var flip=edge==='top'||edge==='bottom'?a[0]>b[0]:a[1]>b[1];
+  return {edge:edge,start:flip?b:a,end:flip?a:b,len:Math.hypot(b[0]-a[0],b[1]-a[1])};
+}
+/* Все прямые кромки фигуры: id — номер (shapeVertexEdgeKeys), edge — куда смотрит, outer — одна из четырёх крайних. Метка на
+   остальных (внутренняя у L, второй скат, колено Smart) помнит номер — item.onEdge; владелец 14.12.2026: «а почему нельзя на
+   L внутреннюю кромку?». У DXF и 2D sketch свои номера — edgeId. */
+function shapeMiAllEdges(g){
+  if(shapeIsDxfSource(sDraft))return [];
+  if(!g||!g.ids)g=shapeManufacturingGeometry();if(!g||!g.V||!g.ids)return [];
+  var defs=shapeManufacturingEdgeDefs(g),four=Object.keys(defs).map(function(k){return defs[k];}).filter(Boolean),k=fabSignedArea(g.V)>0?1:-1;
+  return g.V.map(function(a,i){
+    var b=g.V[(i+1)%g.V.length],nx=(b[1]-a[1])*k,ny=(a[0]-b[0])*k,e=shapeMiOrient(a,b,Math.abs(nx)>Math.abs(ny)?(nx>0?'right':'left'):(ny>0?'top':'bottom'));
+    e.id=g.ids[i];e.name=(g.names||{})[e.id.replace(/#\d+$/,'')]||e.id;
+    e.outer=four.some(function(q){return q.start===a&&q.end===b||q.start===b&&q.end===a;});
+    var inA=shapeConcaveVertex(g.V,i,k),inB=shapeConcaveVertex(g.V,(i+1)%g.V.length,k);e.fromEnd=e.start===a?inA&&!inB:inB&&!inA;return e;
+  }).filter(function(e){return e.len>1e-9;});
+}
+function shapeMiOwnEdge(item,g){return item&&item.onEdge&&!item.cutoutId?shapeMiAllEdges(g).find(function(e){return e.id===item.onEdge;})||null:null;}
+/* Отсчёт по умолчанию на такой кромке — от наружного угла: из внутреннего угла L размеры двух кромок шли навстречу, и числа
+   ложились друг на друга. Ушла на крайнюю — снова от начала. */
+function shapeMiEdgeRef(item,had){
+  var e=shapeMiOwnEdge(item);if(!e&&!had||shapeMiRefIsMid(item.id))return;
+  var rec=shapeDimEntry(item.id,'e');if(e&&e.fromEnd)rec.ref='end';else delete rec.ref;shapeDimPrune(item.id,'e');
+}
+function shapeMiEdgeName(e){return 'Edge '+e.name+' ('+e.edge+', '+shapeDim16(e.len)+')';}
+/* Фигуру изменили, и кромка смотрит в другую сторону: отсчёт остаётся от того же угла. */
+function shapeMiSyncEdges(g){
+  shapeManufacturingItems().forEach(function(item){
+    var e=shapeMiOwnEdge(item,g);if(!e||e.edge===item.edge)return;
+    if(shapeMiOrient(e.start,e.end,item.edge).start!==e.start){
+      item.distance=Math.max(0,shapeSnapManufacturing16(e.len-(+item.distance||0)));
+      var ref=shapeMiRef(item.id);if(ref!=='mid'){var rec=shapeDimEntry(item.id,'e');if(ref==='end')delete rec.ref;else rec.ref='end';shapeDimPrune(item.id,'e');}
+    }
+    item.edge=e.edge;
+  });
+}
+/* Кромку убрали (ids) или сменили форму (без ids): новая кромка может получить тот же номер. */
+function shapeMiForgetEdges(ids){((sDraft&&sDraft.manufacturingItems)||[]).forEach(function(it){if(it.onEdge&&(!ids||ids.indexOf(it.onEdge)>=0))it.onEdge='removed';});}
 /* Фурнитура на краю внутреннего выреза (владелец, 27.11.2026: «внутри выреза
    нужно разместить петли, иногда клемы»; вариант A — расстояние от угла
    выреза). У метки cutoutId, край — сторона выреза; начало у боковых сторон —
@@ -1109,27 +1150,37 @@ function shapeCutoutEdgeDefs(f){
 }
 function shapeCutoutFeatures(){return ((sDraft&&sDraft.features)||[]).filter(function(f){return f.type==='cutout';});}
 function shapeMiCutout(item){var id=item&&item.cutoutId;return id?shapeCutoutFeatures().find(function(f){return f.id===id;})||null:null;}
-function shapeMiEdgeDefs(item,g,outer){if(item&&item.cutoutId){var f=shapeMiCutout(item);return f?shapeCutoutEdgeDefs(f):{};}return outer||shapeManufacturingEdgeDefs(g);}
+function shapeMiEdgeDefs(item,g,outer){
+  if(item&&item.cutoutId){var f=shapeMiCutout(item);return f?shapeCutoutEdgeDefs(f):{};}
+  var own=shapeMiOwnEdge(item,g);if(own){var o={};o[item.edge]=shapeMiOrient(own.start,own.end,item.edge);return o;}
+  return outer||shapeManufacturingEdgeDefs(g);
+}
 function shapeCutoutTitle(f){return 'Cutout '+shapeDim16(inch(f.width))+' × '+shapeDim16(inch(f.height));}
-function shapeMiEdgeTitle(item){var f=shapeMiCutout(item);return (f?shapeCutoutTitle(f)+' · ':'')+shapeManufacturingEdgeLabel(item.edge||'left');}
+function shapeMiEdgeTitle(item){
+  var f=shapeMiCutout(item),own=shapeMiOwnEdge(item);if(own)return shapeMiEdgeName(own);
+  return (f?shapeCutoutTitle(f)+' · ':'')+shapeManufacturingEdgeLabel(item.edge||'left');
+}
 function shapeManufacturingEdgePoint(item,g){var e=shapeMiEdgeDefs(item,g)[item.edge];if(!e||!e.len)return null;var d=Math.max(0,Math.min(e.len,shapeSnapManufacturing16(item.distance||0))),t=d/e.len;return {x:e.start[0]+(e.end[0]-e.start[0])*t,y:e.start[1]+(e.end[1]-e.start[1])*t,edge:e,distance:d};}
 function shapeNearestManufacturingEdge(x,y,g){
-  var best=null,scan=function(defs,cutoutId){['left','right','bottom','top'].forEach(function(k){var e=defs[k];if(!e||!e.len)return;var dx=e.end[0]-e.start[0],dy=e.end[1]-e.start[1],t=((x-e.start[0])*dx+(y-e.start[1])*dy)/(e.len*e.len);t=Math.max(0,Math.min(1,t));var px=e.start[0]+dx*t,py=e.start[1]+dy*t,dist=Math.hypot(x-px,y-py);if(!best||dist<best.error)best={edge:k,cutoutId:cutoutId,distance:shapeSnapManufacturing16(t*e.len),x:px,y:py,error:dist};});};
+  var best=null,near=function(e,cutoutId,onEdge){
+    if(!e||!e.len)return;var dx=e.end[0]-e.start[0],dy=e.end[1]-e.start[1],t=Math.max(0,Math.min(1,((x-e.start[0])*dx+(y-e.start[1])*dy)/(e.len*e.len)));
+    var px=e.start[0]+dx*t,py=e.start[1]+dy*t,dist=Math.hypot(x-px,y-py);
+    if(!best||dist<best.error-1e-9)best={edge:e.edge,cutoutId:cutoutId,onEdge:onEdge,distance:shapeSnapManufacturing16(t*e.len),x:px,y:py,error:dist};
+  },scan=function(defs,cutoutId){['left','right','bottom','top'].forEach(function(k){near(defs[k],cutoutId,'');});};
   /* Ближайший край — стекла или выреза: клик у края выреза ставит туда. */
-  scan(shapeManufacturingEdgeDefs(g),'');shapeCutoutFeatures().forEach(function(f){scan(shapeCutoutEdgeDefs(f),f.id);});return best;
-}
-/* Клик пришёлся на кромку, которой нет среди четырёх (внутренняя у L, второй скат, срезанный угол): она ближе
-   найденной больше чем на полдюйма. */
-function shapeOtherEdgeAt(x,y,g,snap){
-  var Q=Array.isArray(g.V)&&g.V.length>=3?g.V:g.P;
-  return Math.min.apply(null,Q.map(function(a,i){return fabPointSegDistance([x,y],a,Q[(i+1)%Q.length]);}))<snap.error-.5;
+  scan(shapeManufacturingEdgeDefs(g),'');shapeMiAllEdges(g).forEach(function(e){if(!e.outer)near(e,'',e.id);});
+  shapeCutoutFeatures().forEach(function(f){scan(shapeCutoutEdgeDefs(f),f.id);});return best;
 }
 function shapeSetManufacturingEdge(id,edge){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;
-  /* Значение списка: «left» — край стекла, «cut:<id>:left» — сторона выреза. */
+  /* Значение списка: «left» — край стекла, «cut:<id>:left» — сторона выреза, «on:<номер>» — другая кромка фигуры. */
+  if(String(edge).indexOf('on:')===0){
+    var own=shapeMiAllEdges().find(function(e){return 'on:'+e.id===edge;});if(!own){alert('The selected edge is not available.');render();return;}
+    item.edge=own.edge;item.onEdge=own.id;delete item.cutoutId;if((+item.distance||0)>own.len)item.distance=shapeSnapManufacturing16(own.len);shapeMiEdgeRef(item);render();return;
+  }
   var m=/^cut:(.+):(left|right|bottom|top)$/.exec(String(edge)),cutId=m?m[1]:'',side=m?m[2]:edge;
   var g=shapeManufacturingGeometry(),e=shapeMiEdgeDefs({cutoutId:cutId},g)[side];if(!e){alert('The selected edge is not available.');render();return;}
-  item.edge=side;if(cutId)item.cutoutId=cutId;else delete item.cutoutId;if((+item.distance||0)>e.len)item.distance=shapeSnapManufacturing16(e.len);render();
+  var had=!!item.onEdge;item.edge=side;delete item.onEdge;shapeMiEdgeRef(item,had);if(cutId)item.cutoutId=cutId;else delete item.cutoutId;if((+item.distance||0)>e.len)item.distance=shapeSnapManufacturing16(e.len);render();
 }
 function shapeSetManufacturingDistance(id,v){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type==='hole')return;var parsed=fabParseDimStrict(v),g=shapeManufacturingGeometry(),e=shapeMiEdgeDefs(item,g)[item.edge];if(!parsed.ok||!e){alert('Enter a valid distance in inches.');render();return;}var run=shapeMiRun(item,e),mid=shapeMiRefIsMid(id),d=shapeSnapManufacturing16(parsed.v)/run;if(!isFinite(d)||d<-1e-9||d>e.len+(run<1?1/32/run:1e-9)){alert('The distance must stay on the selected glass edge.');render();return;}
@@ -1273,7 +1324,7 @@ function shapePlaceManufacturingFromEvent(ev,svg){
      the preview may also have letterboxing. Neither changes glass coordinates. */
   var point=svg.createSVGPoint(),matrix=svg.getScreenCTM();if(!matrix)return;
   point.x=ev.clientX;point.y=ev.clientY;point=point.matrixTransform(matrix.inverse());
-  var glass=shapeInv(T,[point.x,point.y]),x=glass[0],y=glass[1],gm=external?null:shapeManufacturingGeometry(),g={P:T.P,b:T.b,V:gm&&gm.V};x=shapeSnapManufacturing16(x);y=shapeSnapManufacturing16(y);
+  var glass=shapeInv(T,[point.x,point.y]),x=glass[0],y=glass[1],gm=external?null:shapeManufacturingGeometry(),g={P:T.P,b:T.b,V:gm&&gm.V,ids:gm&&gm.ids};x=shapeSnapManufacturing16(x);y=shapeSnapManufacturing16(y);
   var type=sManufacturingPlace.type,data={};
   if(type==='hole'){
     if(!fabPointInPoly([x,y],T.P)){alert('Place the hole inside the glass contour.');return;}data.x=x;data.y=y;data.diameter=sManufacturingPlace.diameter||SHAPE_HOLE_DROP_DIAMETER;
@@ -1293,16 +1344,13 @@ function shapePlaceManufacturingFromEvent(ev,svg){
     else if(+sManufacturingPlace.holeCount===3){data.count=3;data.verticalSpacing=isFinite(+sManufacturingPlace.verticalSpacing)?+sManufacturingPlace.verticalSpacing:SHAPE_HOLE_DROP_VSPACING;data.horizontalSpacing=isFinite(+sManufacturingPlace.horizontalSpacing)?+sManufacturingPlace.horizontalSpacing:SHAPE_HOLE_DROP_HSPACING;data.horizontalDirection=sManufacturingPlace.horizontalDirection==='left'?'left':'right';var tripleProblem=shapeHolePairProblem(data,g);if(tripleProblem&&data.horizontalDirection==='right'){data.horizontalDirection='left';tripleProblem=shapeHolePairProblem(data,g);}if(tripleProblem){alert(tripleProblem);return;}}
   }else{
     var snap=shapeNearestManufacturingEdge(x,y,g);if(!snap){alert('No valid glass edge is available for this item.');return;}
-    /* У Custom и Smart фурнитура держится за Left / Right / Top / Bottom; клик по другой кромке молча ставил петлю не
-       туда (аудит 13.12.2026). */
-    if(shapeOtherEdgeAt(x,y,g,snap)){alert('On this shape hinges, clamps and patches go only on the Left, Right, Top and Bottom edges. For another edge draw the shape as a 2D sketch.');return;}
-    data.edge=snap.edge;data.distance=snap.distance;if(snap.cutoutId)data.cutoutId=snap.cutoutId;
+    data.edge=snap.edge;data.distance=snap.distance;if(snap.cutoutId)data.cutoutId=snap.cutoutId;if(snap.onEdge)data.onEdge=snap.onEdge;
   }
-  if(sManufacturingPlace.moveId){var moving=shapeManufacturingItems().find(function(v){return v.id===sManufacturingPlace.moveId;});if(moving){if(type==='hole'){moving.x=data.x;moving.y=data.y;}else{moving.edge=data.edge;moving.distance=data.distance;if(data.cutoutId)moving.cutoutId=data.cutoutId;else delete moving.cutoutId;}}}
+  if(sManufacturingPlace.moveId){var moving=shapeManufacturingItems().find(function(v){return v.id===sManufacturingPlace.moveId;});if(moving){if(type==='hole'){moving.x=data.x;moving.y=data.y;}else{moving.edge=data.edge;moving.distance=data.distance;if(data.cutoutId)moving.cutoutId=data.cutoutId;else delete moving.cutoutId;var had=!!moving.onEdge;if(data.onEdge)moving.onEdge=data.onEdge;else delete moving.onEdge;shapeMiEdgeRef(moving,had);}}}
   else{var raw={id:shapeNewEntityId('mi-'),type:type,note:''};Object.keys(data).forEach(function(k){raw[k]=data[k];});var item=shapeNormalizeManufacturingItem(raw);
     /* Модель, выбранная в библиотеке: имя и вырез снимком; угловой вырез садится в угол. */
     var libRow=sManufacturingPlace.modelId&&hardwareModelById(sManufacturingPlace.modelId);if(libRow){shapeHwApplyModel(item,libRow);item=shapeNormalizeManufacturingItem(item);}
-    shapeManufacturingItems().push(item);shapeHwSnapCorner(item);if(libRow)sHwLib=null;}
+    shapeManufacturingItems().push(item);shapeHwSnapCorner(item);shapeMiEdgeRef(item);if(libRow)sHwLib=null;}
   if(!sManufacturingPlace.moveId)sMarksTop='';sManufacturingSelected=sManufacturingPlace.moveId||item&&item.id||null;sShapeFocusCard=sManufacturingSelected;sManufacturingPlace=null;render();
 }
 /* ---------- Размерные цепочки на чертеже ----------
@@ -1656,7 +1704,7 @@ function shapeMiOnRadiusHTML(item,g){
   return `<div class='validation-box warnbox compact-warning'><b>On the corner radius</b></div>`;
 }
 function shapeManufacturingMarkersSvg(source,T){
-  var items=shapeManufacturingItems();if(!items.length)return '';var gm=shapeIsDxfSource(sDraft)?null:shapeManufacturingGeometry(),g={P:T.P,b:T.b,V:gm&&gm.V};
+  var items=shapeManufacturingItems();if(!items.length)return '';var gm=shapeIsDxfSource(sDraft)?null:shapeManufacturingGeometry(),g={P:T.P,b:T.b,V:gm&&gm.V,ids:gm&&gm.ids};
   /* Коридоры размерных линий считаются ОБЩИМ счётчиком на сторону. Отверстие и
      фурнитура выносят размер в одно и то же место слева от детали, и пока у
      каждого семейства был свой отсчёт, их подписи налезали друг на друга —
@@ -1801,8 +1849,8 @@ function shapeManufacturingMarkersSvg(source,T){
     else mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/><circle cx='-7' cy='0' r='2.4'/><circle cx='7' cy='0' r='2.4'/></g>`;
     var edge=item.edge||e.edge,by=shapeMiBy(item,e),
       /* Кромка выреза стоит не по габариту: размер — у неё самой, а не у края листа (04.12.2026). */
-      own=shapeIsDxfSource(sDraft)&&!item.cutoutId?(edge==='left'||edge==='right'?(ex1+ex2)/2:(ey1+ey2)/2):null,inner=own!=null&&Math.abs(own-box[edge])>24,
-      edgeAt=function(side){return inner?own:box[side];},band=item.cutoutId||by?0:lane(inner?'in:'+item.edgeId:edge)%4;
+      own=(shapeIsDxfSource(sDraft)||item.onEdge)&&!item.cutoutId?(edge==='left'||edge==='right'?(ex1+ex2)/2:(ey1+ey2)/2):null,inner=own!=null&&Math.abs(own-box[edge])>24,
+      edgeAt=function(side){return inner?own:box[side];},band=item.cutoutId||by?0:lane(inner?'in:'+(item.edgeId||item.onEdge):edge)%4;
     /* Откуда меряем — выбор оператора, как Left/Right у отверстия. Хранится в
        карте оформления: сама величина `distance` всегда считается от начала
        кромки и от привязки не зависит. */
@@ -2008,7 +2056,7 @@ function shapeHolePairFieldsHTML(item){
 function shapeMarksBodyHTML(){
   var items=shapeManufacturingItems(),placing=sManufacturingPlace;
   var body=shapeMarksToolbarHTML('Hole, Stamp and Sandblast use Left/Right plus Bottom/Top references on a 1/16″ grid. Hardware binds to an edge.');
-  if(placing)body+=`<div class='shape-mi-place'><b><span>${placing.moveId?'Move':'Add'}</span>: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass, then set Left/Right and Top/Bottom exactly.':'Click near the required edge; the item binds to Left / Right / Top / Bottom.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
+  if(placing)body+=`<div class='shape-mi-place'><b><span>${placing.moveId?'Move':'Add'}</span>: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass, then set Left/Right and Top/Bottom exactly.':'Click near the required edge.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
   var g=shapeManufacturingGeometry(),defs=shapeManufacturingEdgeDefs(g);
   /* Новый айтем — первым и открыт (владелец 11.12.2026: «чтобы новый айтем был наверху и был полностью готов к
      взаимодействию, а не нужно было скролить»). Только показ: порядок в данных держит ряды размеров на чертеже. */
@@ -2030,7 +2078,10 @@ function shapeMarksBodyHTML(){
       var edge=item.edge||'left',cut=shapeMiCutout(item),ed=shapeMiEdgeDefs(item,g,defs)[edge],len=ed?ed.len:0,max=ed?shapeDim16(len*shapeMiRun(item,ed)):'—';
       var vertical=(edge==='left'||edge==='right'),fromEnd=shapeMiRefIsEnd(item.id),by=shapeMiBy(item,ed),run=shapeMiRun(item,ed),shown=shapeMiShownDistance(item,len,run);
       var refOpts=vertical?[['start','Bottom'],['mid','Center'],['end','Top']]:[['start','Left'],['mid','Center'],['end','Right']],mid=shapeMiRefIsMid(item.id);
-      var edgeVal=cut?'cut:'+cut.id+':'+edge:edge,edgeOpts=['left','right','bottom','top'].map(function(k){return [k,shapeManufacturingEdgeLabel(k)];})
+      /* Кромки, на которой метка стояла, больше нет — первой строкой «Removed edge»: выбрать заново. */
+      var all=shapeMiAllEdges(g),own=shapeMiOwnEdge(item,g),lost=!!item.onEdge&&!own&&!cut;
+      var edgeVal=cut?'cut:'+cut.id+':'+edge:own?'on:'+own.id:lost?'':edge,edgeOpts=(lost?[['','Removed edge — pick one']]:[]).concat(['left','right','bottom','top'].map(function(k){return [k,shapeManufacturingEdgeLabel(k)];}))
+        .concat(all.filter(function(e){return !e.outer||own&&e.id===own.id;}).map(function(e){return ['on:'+e.id,shapeMiEdgeName(e)];}))
         .concat(...shapeCutoutFeatures().map(function(f){return ['left','right','bottom','top'].map(function(k){return ['cut:'+f.id+':'+k,shapeCutoutTitle(f)+' · '+shapeManufacturingEdgeLabel(k)];});}));
       summary=`<span data-raw>${esc(shapeMiEdgeTitle(item))}</span> · ${mid?'<span>centered</span> · ':''}<span data-raw>${esc(shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':''))}</span> <span>${esc(shapeMiOriginText(edge,fromEnd&&!mid,!!cut))}</span>`;
       var byHTML=!cut&&shapeMiEdgeSlanted(ed)?`<label>Measure<select ${onAct('change',shapeSetDimBy,String(item.id??''),EL_VALUE)}>${[['','Along the edge'],['h','Horizontal ↔'],['v','Vertical ↕']].map(function(o){return `<option value='${o[0]}' ${by===o[0]?'selected':''}>${o[1]}</option>`;}).join('')}</select></label>`:'';
@@ -2736,7 +2787,7 @@ function shapeForgetEdges(ids){
   if(!sDraft||!ids||!ids.length)return;
   var gone={};ids.forEach(function(id){if(id)gone[String(id)]=1;});
   var drop=function(map){if(map&&typeof map==='object')Object.keys(map).forEach(function(id){if(gone[id])delete map[id];});};
-  drop(sDraft.edgeOps);drop(sDraft.edgeAllowances);drop(sDraft.safetyBorderEdges);
+  drop(sDraft.edgeOps);drop(sDraft.edgeAllowances);drop(sDraft.safetyBorderEdges);shapeMiForgetEdges(Object.keys(gone));
   if(Array.isArray(sDraft.edgeClean))sDraft.edgeClean=sDraft.edgeClean.filter(function(id){return !gone[id];});
   Object.keys(sDraft.lites||{}).forEach(function(k){var l=sDraft.lites[k]||{};drop(l.edgeOps);drop(l.inset);drop(l.edgeAllowances);});
   var m=sDraft.drawingLayout;if(m)Object.keys(m).forEach(function(key){var id=key.replace(/\|line$/,'').replace(/^(edge|op|radius|mm:edge):/,'');if(id!==key.replace(/\|line$/,'')&&gone[id])delete m[key];});
