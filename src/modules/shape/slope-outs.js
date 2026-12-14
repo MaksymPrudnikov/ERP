@@ -540,7 +540,7 @@ function shapeSlopeOuts(points,ids,F,fmt,geo,straight,mm){
     var i=row.i,p=points[i],q=row.q,v=row.o.axis==='v',c=v?0:1,k=1-c,a=Q[i],b=Q[(i+1)%n],best=null,
         side=(v?q[1]-p[1]:p[0]-q[0])*(cw?-1:1)>0?1:-1,sign=v?side:-side,
         ref=sign>0?Math.max(a[c],b[c]):Math.min(a[c],b[c]),near=Math.abs(a[c]-ref)<=Math.abs(b[c]-ref)?a:b,far=near===a?b:a,
-        text=fmt(Math.abs(row.o.off)),tw=shapeSlopeTextWidth(text,size),end=far[k]>near[k]?1:-1,run=Math.abs(far[k]-near[k])||1,
+        text=fmt(Math.abs(row.o.off)),tw=shapeSlopeTextWidth(text,size),ink=shapeSlopeInk(text,size),end=far[k]>near[k]?1:-1,run=Math.abs(far[k]-near[k])||1,
         /* Размер числа вдоль кромки и поперёк неё. */
         A=v?size:tw,C=v?tw:size,
         put=function(along,cross){return v?[cross,along]:[along,cross];},
@@ -549,7 +549,8 @@ function shapeSlopeOuts(points,ids,F,fmt,geo,straight,mm){
     Q.forEach(function(z,j){lines.push([z,Q[(j+1)%n]]);});
     SHAPE_SLOPE_END.forEach(function(e,ti){
       var mid=far[k]-end*(Math.min(e,run*.6)+A/2),tip=glass(mid+end*A/2),spots=[],add=function(along,cross,cost,lead){spots.push({along:along,cross:cross,cost:cost,lead:lead});};
-      add(mid,(ref+glass(mid-end*A/2))/2,0);
+      /* Между стеклом и пунктиром — посередине зазора там, где он у самого числа уже всего. */
+      add(mid,(ref+glass(mid-end*(v?ink.h:ink.w)/2))/2,0);
       add(mid,ref+sign*(C/2+(v?5:4)),2);
       if(!ti)add(far[k]+end*(A/2+4),far[c]+sign*Math.max(Math.abs(far[c]-ref)/2,C/2+4),4);
       [26,48,76,110,150].forEach(function(L,li){add(mid,ref+sign*(L+C/2),30+li*5,true);});
@@ -557,7 +558,7 @@ function shapeSlopeOuts(points,ids,F,fmt,geo,straight,mm){
       spots.forEach(function(s,si){
         var m=put(s.along,s.cross),box={x:m[0]-tw/2,y:m[1]-size/2,w:tw,h:size},past=sign>0?box.x+tw-ref:ref-box.x,room=v&&past>0?past+10:0,cost=ti*9+s.cost,
             from=s.lead?put(s.along,(ref+glass(s.along))/2):null;
-        lines.forEach(function(l){if(shapeSlopeSegHit(l[0],l[1],{x:box.x-2,y:box.y-1,w:tw+4,h:size+2}))cost+=60;});
+        lines.forEach(function(l){if(shapeSlopeSegHit(l[0],l[1],{x:m[0]-ink.w/2-1.5,y:m[1]-ink.h/2-1.5,w:ink.w+3,h:ink.h+3}))cost+=60;});
         /* Размер этой стороны встанет за подписью: коридор до него пуст. */
         Q.forEach(function(z,j){if(j!==i&&room&&shapeSlopeSegHit(z,Q[(j+1)%n],{x:sign>0?ref+4:ref-room-30,y:Math.min(a[1],b[1])+6,w:room+26,h:Math.max(1,Math.abs(a[1]-b[1])-12)}))cost+=30;});
         F.blocks.forEach(function(x){if(x.own===i&&v)return;if(shapeSlopeBoxHit(box,x,2))cost+=40;if(from&&shapeSlopeSegHit(from,m,x))cost+=15;});

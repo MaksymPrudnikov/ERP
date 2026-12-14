@@ -95,12 +95,14 @@ function shapeSlopeBad(points,disp,straight){
    переставала расти. Скос, который портит фигуру (shapeSlopeBad), растёт меньше — только он. */
 /* Чертёж листа — 660 точек по длинной стороне (shapeProductionDrawingFrame). */
 var SHAPE_SLOPE_LONG=660;
-/* Зазор у угла скоса, точки: число ухода off входит между стеклом и пунктиром и там, где зазор у его дальнего края уже. v — у
-   отвесной стены (число поперёк зазора), иначе по высоте строки; L — длина стороны на листе. Сторона короче числа его не
-   вместит — обычный зазор. */
+/* Размер самих цифр числа ухода, точки — без полей строки. */
+function shapeSlopeInk(text,size){var w=0;String(text).split('').forEach(function(c){w+=/[0-9]/.test(c)?.556:.278;});return {w:w*size,h:size*.74};}
+/* Зазор у угла скоса, точки: число ухода off входит между стеклом и пунктиром вплотную, по 3 точки с каждой стороны — шире
+   фигуру «как будто очень ломает» (владелец 14.12.2026). v — у отвесной стены (число поперёк зазора), иначе по высоте цифр;
+   L — длина стороны на листе: зазор к её другому концу сходит на нет. Сторона короче числа его не вместит — обычный зазор. */
 function shapeSlopeNeed(off,v,L,mm){
-  var size=mm?14.5:SHAPE_NOTE_FONT,w=shapeSlopeTextWidth(mm?shapeMmText(off):shapeDrawingDim(off),size),part=1-(5+(v?size:w))/L;
-  return part>.4?((v?w:size)+9)/part:v?40:26;
+  var k=shapeSlopeInk(mm?shapeMmText(off):shapeDrawingDim(off),mm?14.5:SHAPE_NOTE_FONT),part=1-(5+(v?k.h:k.w))/L;
+  return part>.4?((v?k.w:k.h)+7)/part:v?30:19;
 }
 function shapeSlopeDisplay(points,ids,mm){
   var n=(points||[]).length;if(n<3||n>4096||!ids||ids.length!==n)return null;
@@ -113,7 +115,7 @@ function shapeSlopeDisplay(points,ids,mm){
     var k=(i+1)%n,q=points[k],dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]),na=shapeNearAxis(p,q),axis=dx<dy*.04||na==='v'?0:dy<dx*.04||na==='h'?1:-1;
     used[i]=used[k]=true;if(axis<0)return;
     var d=q[axis]-p[axis],v=Math.abs(d),to=v;held[axis][i]=held[axis][k]=true;
-    if(shapeSlopeSeen(v)){seen=true;to=Math.max(v,Math.min(shapeSlopeNeed(v,!axis,Math.hypot(dx,dy)*px,mm)/px+8*v,size*.1));}
+    if(shapeSlopeSeen(v)){seen=true;to=Math.max(v,Math.min(shapeSlopeNeed(v,!axis,Math.hypot(dx,dy)*px,mm)/px+3*v,size*.1));}
     link[axis][i]={to:k,d:d,more:(d<0?-1:1)*(to-v),gain:1};
   });
   if(!seen)return null;

@@ -27,7 +27,7 @@ module.exports=async function({page,eq}){
    outs:[...d.querySelectorAll('.shape-slope-out text')].map(x=>x.textContent),lines:d.querySelectorAll('.shape-slope-ref').length,
    angles:d.querySelectorAll('.shape-right-angle,.shape-angle-arc,.shape-metric-angle,.shape-angle-spot').length,scale:/to scale/i.test(d.textContent),
    size:[r.width,r.height],frame:[T.W,T.H],cut:[r.cutting.width,Math.round(r.cutting.height*1000)/1000,Math.round(r.area*1000)/1000,r.fingerprint]};
- }),{/* у каждого скоса свой зазор под число (14.12.2026) */tilt:[4.83,7.27,4.97,0],nums:['1/16','1/4','1/8','27 1/8','32 7/16','41 7/16','43 3/4','5 1/16','85','85 3/16'].sort(),outs:['1/16','1/4','1/8'],lines:3,
+ }),{/* у каждого скоса свой зазор под число (14.12.2026) */tilt:[3.35,4.99,3.3,0],nums:['1/16','1/4','1/8','27 1/8','32 7/16','41 7/16','43 3/4','5 1/16','85','85 3/16'].sort(),outs:['1/16','1/4','1/8'],lines:3,
   angles:0,scale:false,size:[32.4375,85.1875],frame:[32.4375,85.1875],/* Вырез в углу режется прямоугольником: верх с уклоном идёт до угла, рез выше стекла на 0.012″ (14.12.2026). */
   cut:[32.4375,85.2,2533.441,'shp-a2b23b43']});
 
@@ -173,7 +173,8 @@ module.exports=async function({page,eq}){
     d.filter(q=>q.x.upright||q.x.flat).length];
   };
   return [see('rectangle'),see('rectangle',null,['8','40'],['8','52']),see('rectangle',null,['4','44'],['4','56']),see('custom',skew),see('custom',skew,['8','40'],['8','52']),see('custom',skew,['4','44'],['4','56'])];
- }),[[6,false,false,false,0],[6,false,false,false,0],[6,false,false,false,4],[6,false,false,false,0],[6,false,false,false,1],[6,false,false,false,3]]);
+ }),[[6,false,false,false,0],[6,false,false,false,0],[6,false,false,false,4],/* скос уже (14.12.2026): у скошенного стекла повёрнуто столько же чисел, сколько у прямоугольника */
+  [6,false,false,false,0],[6,false,false,false,0],[6,false,false,false,4]]);
  eq('Prairie: рамка на From edge от края держится при смене размера; обычная сетка хранится как раньше; не помещается — раскладки нет',await run(()=>{
   slOpen('rectangle',s=>{s.w='48';s.h='60';s.muntin=shapeNormalizeMuntin({enabled:true,verticalBars:3,horizontalBars:1,vertical:['5']});});
   const at=()=>{const g=shapeMuntinGeoForDraft();return g&&[g.geo.v,g.geo.h,g.result.count];},r={grid:sDraft.muntin.fromEdge===undefined&&sDraft.muntin.vertical[0]==='5'};
