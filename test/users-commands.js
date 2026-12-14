@@ -76,7 +76,7 @@ module.exports=async function({page,eq}){
 
  /* 4. Чужой черновик заказа следующему человеку не достаётся. */
  eq('Sign out с несохранённым заказом сначала спрашивает; Back — остаётся, Don\'t update — выход без правки',await t.p.evaluate(async()=>{
-  const id=DB.salesOrder[0].id;salesOrderEdit(id);const due=salesRecord(id).dueDate;soDraft.dueDate='2026-12-24';
+  const id=DB.salesOrder[0].id;salesOrderEdit(id);const due=salesRecord(id).dueDate;soDraft.dueDate=finAddDays(due,7);
   signinMeOpen();document.querySelector('[data-signin-out]').click();const asked=!!salesDialog&&!!signinUser();
   oqChoose('Back');const stay=!!signinUser()&&!!soDraft;
   signinOutSafe();oqChoose("Don't update");
@@ -84,13 +84,14 @@ module.exports=async function({page,eq}){
  }),{asked:true,stay:true,out:true,draft:null,due:true});
  await t.p.evaluate(()=>signinAs(ucId('Demo Owner')));
  const p2=await t.c.newPage();await p2.goto(t.p.url());await started(p2);await require('./optimization-fixture')(p2);await p2.evaluate(setup);
- await t.p.evaluate(async()=>{const id=DB.salesOrder[0].id;salesOrderEdit(id);soDraft.dueDate='2026-12-25';render();});
+ /* Срок черновика — от срока заказа, а не дата строкой: 15.12.2026 новый заказ сам получил 24.12, и правки не стало. */
+ const draftDue=await t.p.evaluate(async()=>{const id=DB.salesOrder[0].id;salesOrderEdit(id);soDraft.dueDate=finAddDays(salesRecord(id).dueDate,7);render();return soDraft.dueDate;});
  /* Owner вышел во второй вкладке, там же вошёл Sales: первая вкладка, где
     висел несохранённый заказ Owner, открывается заново — чистой. */
  await p2.evaluate(()=>signinOut());
  await Promise.all([t.p.waitForEvent('load'),p2.waitForEvent('load'),p2.evaluate(()=>signinAs(ucId('Demo Sales'))).catch(()=>{})]);
  await started(t.p);await started(p2);
- eq('вошёл другой человек — вкладки с работой прежнего открываются заново: черновика нет, в базе он не сохранён',await t.p.evaluate(()=>({who:signinUser()&&signinUser().name,draft:soDraft,due:DB.salesOrder[0].dueDate!=='2026-12-25'})),
+ eq('вошёл другой человек — вкладки с работой прежнего открываются заново: черновика нет, в базе он не сохранён',await t.p.evaluate(d=>({who:signinUser()&&signinUser().name,draft:soDraft,due:DB.salesOrder[0].dueDate!==d}),draftDue),
   {who:'Demo Sales',draft:null,due:true});
  await p2.close();
 
