@@ -181,5 +181,14 @@ module.exports=async function({page,eq}){
   sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'c',type:'clamp',edge:'top',distance:16})];out.mark=[free,left()];sDraft.manufacturingItems=[];
   sDraft.drawingLayout={'edge:E:PV2':{dx:30,dy:0}};out.moved=lines(doc()).length;sDraft.drawingLayout={'edge:E:PV2':{hide:true}};out.hidden=lines(doc()).length;cancelShapeEdit();return out;
  }),{even:[true,2],off:true,side:true,other:[1,2,true],mark:[18,68],moved:2,hidden:1});
+ eq('наконечник у всех размеров чертежа один: сплошной и одного размера — на экране, на печати, в мм и у 2D sketch (у сторон была серая галочка, её не видно)',await p.evaluate(()=>{
+  const open=()=>{cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='33';sDraft.h='85';sDraft.thickness='10';},Q=[[0,0],[0,85],[27,85.125],[33,85.1875],[33,43.75],[27.25,43.5],[27,0]],bad=[];
+  const look=(n,svg)=>{const d=new DOMParser().parseFromString(svg,'image/svg+xml'),M=[...d.querySelectorAll('marker')],used=new Set([...d.querySelectorAll('[marker-start]')].map(x=>x.getAttribute('marker-start').slice(5,-1)));
+   if(!used.size)bad.push(n+' без стрелок');used.forEach(id=>{const m=M.find(x=>x.id===id),q=m&&m.querySelector('path');if(!m||m.getAttribute('markerWidth')!=='9'||m.getAttribute('markerUnits')!=='userSpaceOnUse'||!/Z$/.test(q.getAttribute('d'))||q.getAttribute('fill')==='none')bad.push(n+' '+id);});};
+  const all=n=>{sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'h',type:'hole',x:8,y:30,diameter:'1/2'})];look(n+' печать',shapeSheetSvg(shapeDraftResult(),false));sWorkspaceTab='cutout';sView='production';[false,true].forEach(mm=>{sMetricDetail=mm;render();look(n+(mm?' мм':' экран'),document.querySelector('#shapeLivePreview svg').outerHTML);});sMetricDetail=false;};
+  open();setShapeType('custom');sDraft.polygon=Q.map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));all('custom');open();setShapeType('smart');all('smart');open();setShapeType('raked');all('raked');
+  open();render();shapeSketchOpen();window.confirm=()=>true;const k=ShapeSketch.empty(),V=Q.slice().reverse().map(q=>ShapeSketch.addPt(k,q[0],q[1]).id);V.forEach((id,i)=>ShapeSketch.addSide(k,id,V[(i+1)%V.length]));shapeSketchSave(k);sWorkspaceTab='cutout';sView='production';render();look('sketch',document.querySelector('#shapeLivePreview svg').outerHTML);
+  cancelShapeEdit();return bad;
+ }),[]);
  await t.c.close();
 };

@@ -343,7 +343,7 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
   var Q=P.map(DP),orient=fabSignedArea(Q)>=0?1:-1,c='#111827',ek=shapeMetricEdgeKeys(metric.segments),n=Q.length;
   var mo=Object.assign({},opts,{vw:opts.vw||F.vw});
   var path=Q.map(function(p,i){return (i?'L ':'M ')+p[0]+' '+p[1];}).join(' ')+' Z';
-  var o='<g class="shape-metric-layer" data-units="mm"><defs><marker id="shapeMetricArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="'+c+'" stroke-width=".9"/></marker></defs>';
+  var o='<g class="shape-metric-layer" data-units="mm"><defs>'+shapeArrowMarker('shapeMetricArrow',c)+'</defs>';
   o+=opts.inchSheet?'<path class="shape-metric-contour" d="'+path+'" fill="none" stroke="#101828" stroke-width="1.9"/>'
                    :'<path class="shape-metric-contour" d="'+path+'" fill="#f2f4f7" fill-opacity=".72" stroke="#344054" stroke-width="1.2"/>';
   /* Дюймовый лист: размер — кеглем чертежа (SHAPE_DIM_FONT, владелец 28.09.2026). */

@@ -794,9 +794,10 @@ function shapeAnnContour(r,DP,active,mono){
 }
 
 /* ---------- сборка ---------- */
-function shapeAnnotationDefs(){
-  return '<defs><marker id="shpArr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#101828" stroke-width=".75"/></marker><marker id="shapeInchArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#98a2b3" stroke-width=".75"/></marker></defs>';
-}
+/* Наконечник размера — один на весь чертёж: сплошной, как у габарита и петли. У размеров сторон стояла тонкая серая галочка, и
+   на листе её не было видно (владелец 14.12.2026: «странное, нет стрелок»). В единицах листа: у любой толщины линии одинаковый. */
+function shapeArrowMarker(id,color){return '<marker id="'+id+'" viewBox="0 0 8 8" refX="8" refY="4" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" fill="'+color+'"/></marker>';}
+function shapeAnnotationDefs(){return '<defs>'+shapeArrowMarker('shpArr','#101828')+shapeArrowMarker('shapeInchArrow','#344054')+'</defs>';}
 /* Возвращает {contour, annotations, box} — контур считается по отображаемым
    точкам, чтобы усиленный уклон и его размеры совпадали друг с другом. */
 function shapeAnnotationLayer(result,F,active,opts){

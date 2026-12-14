@@ -366,7 +366,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   their dimensions.
 - **The drawing look** (11 Dec 2026, ERP's own style): edges use a dark palette (A dark blue, B bronze, C aubergine, D
   dark green, then E–L), neighbour edges stay distinct for colour-vision deficiencies too; edges are thicker. Fabrication
-  dimensions are graphite, the arrowhead the same size as before, no red. The same for every shape: rectangle, Smart,
+  dimensions are graphite. Every dimension has the same solid arrowhead (14 Dec 2026). The same for every shape: rectangle, Smart,
   Raked, triangle, Custom, 2D and DXF. In the dark theme the drawing stays a light sheet, like paper. Print is as before
   (colours from Drawing).
 - **On the drawing: Name | Sizes** — in the template of a hinge, clamp or patch (11 Dec 2026). Name (the default) shows
