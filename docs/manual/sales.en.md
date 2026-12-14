@@ -310,7 +310,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   the shape as it is.
 - **One cutting rule for every shape** — Smart, Custom, 2D sketch, DXF (owner, 14 Dec 2026):
   - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — the two sides are cut to the corner where they meet, the
-    notch is made later. An L of 37 × 71 is cut as a 37 × 71 rectangle, the notch adds no border;
+    notch is made later. An L of 37 × 71 is cut as a 37 × 71 rectangle, the notch adds no border. Extra points on a side
+    and one more notch on it change nothing;
   - **a recess in one side** (U, V) — the side is cut straight across it;
   - any other inward part (an arrow) — a straight line from tip to tip.
   A sloped top runs on to the corner: the cut can be slightly taller than the glass, the billed area does not grow.

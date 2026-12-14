@@ -361,10 +361,10 @@ function shapeDxfCuttingPlan(def){
   /* DXF и 2D sketch: линия реза — внешняя оболочка (shapePrepareCuttingContour, владелец 10.12.2026: внутренние углы на
      стол не идут); чертёж и Finished DXF — файл как есть. Отверстия и отдельные manufacturing items в файл резки не попадают. */
   var srcIds=shapeDxfPointEdgeIds(def);
-  var contour=shapePrepareCuttingContour(points,allowances,srcIds);
+  var types={};edges.forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
+  var contour=shapePrepareCuttingContour(points,allowances,srcIds,types);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,errors:[off.error]};
   var b=fabEdgeBounds(off.points),warnings=[];
-  var types={};edges.forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);
   if(border.manualRequired)warnings.push('Safety Border has no automatic value for this thickness — set it manually before cutting.');
   if(contour.reduced)warnings.push('Notches and cutouts are excluded from the cutting contour — they are fabricated after edgework.');

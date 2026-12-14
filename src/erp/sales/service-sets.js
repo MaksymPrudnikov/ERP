@@ -349,11 +349,11 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
     var tangent=shapeDxfTangentAllowanceIssue(ShapeModule.dxfEdges(shape).map(function(e){return Object.assign({},e,{allowance:allowById[e.id]||0});}));if(tangent)return {valid:false,reason:tangent.reason,tangentAllowanceConflict:true};
     /* На стол — внешняя оболочка, та же, что на Cutting Shape (владелец, 10.12.2026: «внешне можно, а вовнутрь нельзя»;
        аудит 13.12.2026: батч и файлы станка резали по самой фигуре). */
-    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds);
+    var dxfTypes={};ShapeModule.dxfEdges(shape).forEach(function(e){if(e&&e.id!=null)dxfTypes[e.id]=e.type;});
+    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds,dxfTypes);
     var off=shapeOffsetVariable(contour.points,contour.dist);
     if(!off.valid)return {valid:false,reason:'Effective cutting offset failed: '+off.error};
     var fb=fabEdgeBounds(points),cb=fabEdgeBounds(off.points);
-    var dxfTypes={};ShapeModule.dxfEdges(shape).forEach(function(e){if(e&&e.id!=null)dxfTypes[e.id]=e.type;});
     var dxfB=salesEffectiveBorderPlan(shape,bmm,contour.points,contour.ids,dxfTypes,off.points);
     return {valid:true,external:true,finishedPoints:points,cuttingPoints:off.points,finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,perimeter:fabPolylineLength(points,true),safetyBorder:dxfB.border,footprint:dxfB.footprint};
   }
@@ -390,7 +390,9 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   if(!inner.valid)return {valid:false,reason:'Lite inset failed: '+inner.error};
   ids=inner.from.map(function(k){return ids[k];});
   /* Рез — по тому же правилу, что у всех (shapePrepareCuttingContour). */
-  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids);
+  var types={};groups.forEach(function(g){types[g.id]='line';});
+  (shapeIsDxfSource(shape)?ShapeModule.dxfEdges(shape):geo&&geo.edges||[]).forEach(function(e){types[e.id]=e.type;});
+  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids,types);
   var cut=shapeOffsetVariable(contour.points,contour.dist);
   if(!cut.valid)return {valid:false,reason:'Effective cutting offset failed: '+cut.error};
   /* У сдвинутого внутрь контура кромки КОРОЧЕ — по ним и считается счёт, иначе
@@ -400,8 +402,6 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
     g.length=sum;
   });
   var fb=fabEdgeBounds(inner.points),cb=fabEdgeBounds(cut.points);
-  var types={};groups.forEach(function(g){types[g.id]='line';});
-  (shapeIsDxfSource(shape)?ShapeModule.dxfEdges(shape):geo&&geo.edges||[]).forEach(function(e){types[e.id]=e.type;});
   var border=salesEffectiveBorderPlan(shape,bmm==null?mm:bmm,contour.points,contour.ids,types,cut.points);
   return {valid:true,inset:true,finishedPoints:inner.points,cuttingPoints:cut.points,
     finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,

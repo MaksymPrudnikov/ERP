@@ -177,7 +177,7 @@ module.exports=async function({page,eq}){
  }),{length:[true,0,[['MUNTIN:misfit',true]],false,true],sections:[true,0,[['MUNTIN:section',false]],true,true]});
  /* Владелец 14.12.2026 про L из Custom: «эта фигура по факту топ райт нотч» — стол режет прямоугольник, вырез делают потом. */
  eq('прямой вырез в углу — прямоугольником у любой фигуры: L в обе стороны обхода, лесенка, T, косая стенка, скругление внутри и R у выреза, под скатом; V, стрела и острый угол за стеклом — от выступа к выступу; стекло не теряется',await p.evaluate(()=>{
-  const id=P=>P.map((_,i)=>'e'+i),cut=(P,ids)=>shapePrepareCuttingContour(P,P.map(()=>0),ids||id(P),true).points,arc=(x,y,r,a0,a1)=>Array.from({length:9},(_,i)=>{const a=(a0+(a1-a0)*i/8)*Math.PI/180;return [x+r*Math.cos(a),y+r*Math.sin(a)];});
+  const id=P=>P.map((_,i)=>'e'+i),cut=(P,ids)=>shapePrepareCuttingContour(P,P.map(()=>0),ids||id(P)).points,arc=(x,y,r,a0,a1)=>Array.from({length:9},(_,i)=>{const a=(a0+(a1-a0)*i/8)*Math.PI/180;return [x+r*Math.cos(a),y+r*Math.sin(a)];});
   const box=Q=>{const b=fabEdgeBounds(Q);return Q.length===4&&Math.abs(Math.abs(fabSignedArea(Q))-(b.maxX-b.minX)*(b.maxY-b.minY))<.01;},L=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]],A=arc(17.5,20.5,.5,270,180),B=arc(15,69,2,0,90);
   const yes={L,back:L.slice().reverse(),from:L.slice(3).concat(L.slice(0,3)),stairs:[[0,0],[37,0],[37,20],[30,20],[30,60],[17,60],[17,71],[0,71]],T:[[15,0],[25,0],[25,30],[40,30],[40,40],[0,40],[0,30],[15,30]]};
   const no={V:[4,[[0,0],[30,10],[40,40],[20,26],[0,40]]],arrow:[3,[[0,0],[30,10],[0,20],[8,10]]],sharp:[5,[[0,0],[40,0],[40,20],[20,20],[20,60],[0,20]]]},rise=cut([[0,0],[40,0],[40,20],[30,20],[30,48],[0,40]]),slope=cut([[0,0],[37,0],[37,20],[17,20],[17,50],[0,58]]),skew=cut([[0,0],[37,0],[37,20],[25,30],[17,71],[0,71]]);
@@ -188,6 +188,73 @@ module.exports=async function({page,eq}){
    if(fabPolySelfIntersects(P))continue;n++;const Q=cut(P);if(P.some(q=>!fabPointInPoly(q,Q)&&fabPointPolyDistance(q,Q)>1e-6))lost++;if(Q.some((_,i)=>shapeConcaveVertex(Q,i,1)))bent++;}
   return Object.assign(out,{many:n>1000,lost,bent});
  }),{yes:[],no:[],slope:[4,58],rise:[4,50.67],skew:true,round:[true,true],many:true,lost:0,bent:0});
+
+ /* Ревью 14.12.2026: одна фигура — один рез, как её ни нарисовали. Лишние точки на прямой стороне и выемка дальше по ней
+    оставляли L без прямоугольника: заготовка больше и бордер 1″. */
+ const split=await p.evaluate(()=>{
+  const out={},L=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]],dots=[[0,0],[37,0],[37,10],[37,20],[17,20],[17,71],[8,71],[0,71]];
+  const own=P=>P.map((_,i)=>'e'+i),lines=ids=>Object.fromEntries(ids.map(i=>[i,'line'])),text=P=>P.map(q=>q.map(v=>+v.toFixed(3)).join(',')).join(' ');
+  const cut=(P,o)=>{o=o||{};const ids=o.ids||own(P);return shapePrepareCuttingContour(P,o.dist||P.map(()=>0),ids,o.types||lines(ids));};
+  const order=make=>{
+   tab='configurators';
+   openShapeNew('rectangle');
+   sDraft.w='37';
+   sDraft.h='71';
+   sDraft.thickness='6';
+   make();
+   const def=normalizeShapeDef(sDraft);
+   cancelShapeEdit();
+   const id=oqOrder(oqCustomer());
+   salesDraftDrop();
+   salesOrderEdit(id);
+   const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:592,height16:1136,qty:1,mark:'L'});
+   def.id='QS-'+id;
+   def.ownerLineId=l.id;
+   DB.shapeDef.push(normalizeShapeDef(def));
+   l.shapeRef=normalizeShapeRef({id:def.id,revision:def.revision||0});
+   soDraft.lines=[l];
+   const z=salesEffectiveCuttingPlan(l,null,soDraft).lites[0],b=fabEdgeBounds(z.cuttingPoints);
+   const res=[z.cuttingPoints.length,b.maxX-b.minX,b.maxY-b.minY,z.safetyBorder.value,salesLineAreas(l,soDraft).billable].join(' ');
+   salesDraftDrop();
+   return res;
+  };
+  const custom=P=>order(()=>{setShapeType('custom');sDraft.polygon=P.map(([x,y],i)=>({x:String(x),y:String(y),id:'PV'+(i+1)}));});
+  const sketch=P=>order(()=>{
+   const s=ShapeSketch.empty(),V=P.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);
+   V.forEach((id,i)=>ShapeSketch.addSide(s,id,V[(i+1)%V.length]));
+   shapeSketchSave(s);
+  });
+  out.clean=custom(L);
+  out.custom=custom(dots);
+  out.sketch=sketch(dots);
+  out.door=text(cut([[0,0],[40,0],[40,30],[37,30],[37,40],[40,40],[40,70],[30,70],[30,80],[0,80]]).points);
+  const two=[[0,0],[37,0],[37,20],[17,20],[17,69],[16.41,70.41],[15,71],[0,71]],ids=['b','r','n1','n2','R','R','t','l'];
+  out.arc=text(cut(two,{ids,types:Object.assign(lines(ids),{R:'arc'})}).points);
+  out.noise=cut([[0,0],[12,1e-5],[15,3],[18,1e-5],[37,0],[37,71],[0,71]],{dist:[.1,.5,.5,.1,.2,.2,.2]}).dist;
+  out.dent=text(cut([[0,0],[37,0],[36.99999,10],[37,20],[30,60],[0,60]]).points);
+  /* Случайные фигуры: точки на сторонах с шумом и без — площадь та же, угол стекла не теряется. */
+  let s=3;
+  const rnd=()=>(s=s*16807%2147483647)/2147483647;
+  out.random=[0,1e-15,1e-12,1e-9,1e-5].map(noise=>{
+   let bad=0;
+   for(let k=0;k<400;k++){
+    const W=20+rnd()*60,H=20+rnd()*60,w=3+rnd()*(W/2),h=3+rnd()*(H/2),turn=Math.floor(rnd()*4),P=[],j=()=>(rnd()-.5)*2*noise;
+    const R=[[0,0],[W,0],[W,H-h],[W-w,H-h],[W-w,H],[0,H]].map(([x,y])=>turn===0?[x,y]:turn===1?[W-x,H-y]:turn===2?[H-y,x]:[y,W-x]);
+    R.forEach((a,i)=>{const b=R[(i+1)%6],m=3+Math.floor(rnd()*3);for(let q=0;q<m;q++)P.push([a[0]+(b[0]-a[0])*q/m+j(),a[1]+(b[1]-a[1])*q/m+j()]);});
+    const c=cut(P).points,lost=P.some(q=>!fabPointInPoly(q,c)&&fabPointPolyDistance(q,c)>1e-5);
+    if(lost||Math.abs(Math.abs(fabSignedArea(c))-W*H)>.01)bad++;
+   }
+   return bad;
+  });
+  return out;
+ });
+ eq('рез: L из Custom с лишними точками на сторонах — как чистая: прямоугольник, без бордера, та же площадь к оплате',split.custom,split.clean);
+ eq('рез: такая же L из 2D sketch — тоже',split.sketch,split.clean);
+ eq('рез: вырез в углу и выемка на той же стороне — прямоугольник',split.door,'0,0 40,0 40,80 0,80');
+ eq('рез: скругление из двух отрезков у выреза — дуга, а не сторона',split.arc,'0,0 37,0 37,71 0,71');
+ eq('рез: шум координат на стороне с выемкой — припуск стороны, а не стенок выемки',split.noise,[.1,.2,.2,.2]);
+ eq('рез: точка, вдавленная шумом, не выводит рез за стекло',split.dent,'0,0 37,0 37,20 30,60 0,60');
+ eq('рез: случайные фигуры с точками на сторонах, с шумом координат и без, — полный прямоугольник, угол стекла не теряется',split.random,[0,0,0,0,0]);
 
  eq('L 37 × 71 с вырезом 20 × 51: Custom, 2D sketch и Smart (раньше «corner steps do not fit») — рез, место на листе, площадь и файл станка одинаковые, бордера нет; верхние вырезы внахлёст — отказ',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];DB.glassSheet=[normalizeGlassSheet({productCode:'6CLEAR',supplier:'Vitro',sheetWIn:96,sheetHIn:130,availability:'stock'})];const Q=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]];
