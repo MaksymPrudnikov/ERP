@@ -2,7 +2,7 @@
    view/sales/shape-ui · schema-v2
    Полный редактор finished geometry, features, edgework и cutting output.
    Геометрия и экспорт принадлежат modules/shape/*; экран только редактирует.
-   Таблица сторон A B C D и углы Smart Shape — erp/views/shape-edge-matrix-ui.
+   Таблица сторон A B C D и углы Smart Shape — erp/views/shape-edge-matrix-ui; «Lites of the unit» — shape-lites-ui.
    IN : фигура строки (DB.shapeDef), модули modules/shape/*
    OUT: окно Shape (viewShapeSkill, sEdit); сохранённая фигура — DB.shapeDef
    ===================================================================== */
@@ -2940,99 +2940,6 @@ function shapeEdgeLiteTabs(){
      return `<button type='button' class='${sEdgeLite===l.index?'on':''}' ${onAct('click',setShapeEdgeLite,l.index)}>${esc(l.label)}${l.mm?' · '+esc(l.mm)+' mm':''}${marks?' <i>'+marks+'</i>':''}</button>`;
     }).join('')
    +`</div><div class='shape-lite-note'>${sEdgeLite==null?'Shape-wide edgework: applies to every lite unless the lite has its own.':'Edgework of this glass. Empty = the Shape-wide one, or the base edgework of the glass. Lite geometry lives in the “Lites of the unit” section.'}${shapeEditorLamiAllowed()&&shapeEditorLites().some(function(l){return l.laminated;})?' Laminate: ordinary polish runs on each ply BEFORE lamination, Lami Polish on the laminated edge AFTER.':''}</div>`;
-}
-/* ---------- Лайты: разделение юнита ----------
-   Стекла в юните почти всегда повторяют одну фигуру, поэтому раздельная
-   геометрия — исключение, и место ему на виду, а не внутри обработки кромок.
-   Здесь три ответа на вопрос «чем это стекло отличается»:
-   · зеркало — та же фигура, перевёрнутая (Low-E на #2 и любой другой случай);
-   · отступ — тот же контур, но стекло уже на заданную величину по кромкам;
-   · своя форма — контур, который отступом не описывается. */
-var sLiteSplitOpen=false;
-function toggleShapeLiteSplit(){sLiteSplitOpen=!sLiteSplitOpen;render();}
-function setShapeLiteMirror(liteIndex,on){
-  var spec=shapeLiteOpsDraft(liteIndex,null);
-  spec.mirror=!!on;
-  if(!spec.mirror&&!Object.keys(spec.inset).length&&!Object.keys(spec.edgeOps).length)delete sDraft.lites[String(liteIndex)];
-  render();
-}
-/* Маленький контур для карточки лайта и для строки в окне кромки: без него
-   зеркало и отступ никак не проверить — на общем чертеже формы они не видны,
-   потому что описывают отдельное стекло, а не саму форму. */
-function shapeMiniContourSvg(points,cls){
-  var P=(points||[]).filter(function(p){return p&&isFinite(p[0])&&isFinite(p[1]);});
-  if(P.length<3)return '';
-  var b=fabEdgeBounds(P),W=Math.max(.01,b.maxX-b.minX),H=Math.max(.01,b.maxY-b.minY);
-  var vw=88,vh=64,pad=6,sc=Math.min((vw-pad*2)/W,(vh-pad*2)/H);
-  var ox=(vw-W*sc)/2,oy=(vh-H*sc)/2;
-  var d=P.map(function(p,i){return (i?'L ':'M ')+(ox+(p[0]-b.minX)*sc).toFixed(2)+' '+(vh-oy-(p[1]-b.minY)*sc).toFixed(2);}).join(' ')+' Z';
-  return `<svg class='shape-mini ${cls||''}' viewBox='0 0 ${vw} ${vh}' aria-hidden='true'><path d='${d}'/></svg>`;
-}
-/* Контур конкретного лайта прямо из редактора: своя форма → её контур, иначе
-   контур формы с отступом лайта; зеркало применяется последним. */
-function shapeLiteContourPoints(liteIndex){
-  var line=shapeBridgeLine();
-  var own=line?salesLineLiteShape(line,liteIndex):null;
-  var base=salesStepBaseContour(own||sDraft);if(!base)return null;
-  var pts=base.points;
-  if(!own){
-    var insets=base.ids.map(function(id){return shapeLiteInsetFor(sDraft,liteIndex,id);});
-    if(insets.some(function(v){return v>0;})){
-      var inner=shapeInsetVariable(pts,insets);
-      if(inner.valid)pts=inner.points;
-    }
-  }
-  if(shapeLiteMirrored(sDraft,liteIndex)){
-    var bb=fabEdgeBounds(pts),sum=bb.minX+bb.maxX;
-    pts=pts.map(function(p){return [sum-p[0],p[1]];});
-  }
-  return pts;
-}
-/* Кромки для отступа лайта: у контура из точек (DXF, 2D sketch) — его кромки. */
-function shapeLiteGroups(){return shapeIsDxfSource(sDraft)?shapeProdDxfGroups():shapeGroups();}
-function shapeLiteSplitEditor(){
-  if(salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null)return '';
-  var lites=shapeEditorLites();
-  if(lites.length<2)return '';
-  /* У чертежа Recut свои формы лайтов позиции не отделяются и не
-     возвращаются: эти кнопки правят строку заказа. */
-  var line=shapeBridgeLine(),act=line&&!salesBridge.recutId;
-  var groups=shapeLiteGroups(),changed=0;
-  var rows=lites.map(function(l){
-    var spec=(sDraft.lites||{})[String(l.index)]||{},own=line?salesLineLiteShape(line,l.index):null;
-    var insetCount=Object.keys(spec.inset||{}).length;
-    if(own||spec.mirror||insetCount)changed++;
-    var state=own?`<span class='pill info' data-raw>${esc(own.name)}</span>`
-      :(spec.mirror?`<span class='pill info'>Mirror</span>`:'')+(insetCount?`<span class='pill info'>Inset</span>`:'')||`<span class='pill'>Same as Shape</span>`;
-    var actions=own
-      ? (act?`<button type='button' class='sm' ${onAct('click',salesOpenLiteShape,String(line.id??''),l.index)}>Open</button><button type='button' class='sm dl' ${onAct('click',salesReattachLiteShape,String(line.id??''),l.index)}>Back to shared</button>`:'')
-      : `<label class='shape-lite-mirror'><input type='checkbox' ${spec.mirror?'checked':''} ${onAct('change',setShapeLiteMirror,l.index,EL_CHECKED)}><span>Mirror</span></label>`
-        +(act?`<button type='button' class='sm' ${onAct('click',salesOpenLiteShape,String(line.id??''),l.index)}>Own shape</button>`:'');
-    var insets=own?'':`<div class='shape-lite-insets'><span>Inset per edge</span>${groups.map(function(g,gi){
-      var v=(spec.inset||{})[g.id]||'';
-      return `<label title='${esc(dimIn16(g.length))}'><b>${esc(shapeIsDxfSource(sDraft)?g.id.toUpperCase():g.id)}</b><input value='${esc(v)}' placeholder='0' ${onAct('change',setShapeLiteInsetFor,l.index,gi,EL_VALUE)}></label>`;
-     }).join('')}</div>`;
-    var thumb=shapeMiniContourSvg(shapeLiteContourPoints(l.index),(spec.mirror?'mirrored':''));
-    return `<div class='shape-lite-card'><div class='shape-lite-card-head'>${thumb}<b>${esc(l.label)}</b><small>${l.mm?esc(l.mm)+' mm':''}</small>${state}<span class='sp'></span>${actions}</div>${insets}</div>`;
-  }).join('');
-  /* Если все стёкла отделены в свои формы, общая не обслуживает никого — и
-     правки в ней молча ни на что не влияют. Такое надо говорить вслух. */
-  var orphan=line&&lites.length&&lites.every(function(l){return !!salesLineLiteShape(line,l.index);});
-  var warn=orphan?`<div class='shape-lite-note own'>No lite lives on this Shape — each has its own. Changes here affect nothing until a lite is sent back with “Back to shared”.</div>`:'';
-  /* Вид шва ступенчатого юнита — выбор офиса; поле только при ступеньке, по
-     умолчанию Flat seal (владелец, 20.10.2026). */
-  var step=line&&typeof salesShapeStepInfo==='function'?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
-  var seal=step&&step.step?`<label class='shape-lite-seal'><span>Step seal</span><select ${onAct('change',setShapeStepSeal,EL_VALUE)}>${Object.keys(SALES_STEP_SEALS).map(function(k){return `<option value='${k}' ${salesStepSealKey(sDraft)===k?'selected':''}>${esc(SALES_STEP_SEALS[k])}</option>`;}).join('')}</select></label>`:'';
-  return `<div class='shape-subsection shape-accordion'><button type='button' class='shape-accordion-head' ${onAct('click',toggleShapeLiteSplit)}><span><b>Lites of the unit</b><small>mirror · inset · own shape</small></span><span class='shape-accordion-state'>${changed?`<span data-raw>${changed}</span> differ`:'all on the shared shape'}${step&&step.step?' · Step unit':''}<i>${sLiteSplitOpen?'−':'+'}</i></span></button>${sLiteSplitOpen?`<div class='shape-lite-cards'>${warn}${rows}${seal}</div>`:''}</div>`;
-}
-function setShapeStepSeal(v){if(!sDraft)return;if(v&&v!=='flat'&&Object.prototype.hasOwnProperty.call(SALES_STEP_SEALS,v))sDraft.stepSeal=v;else delete sDraft.stepSeal;render();}
-/* Отступ конкретного лайта: тот же ввод, что и в колонке кромок, но заданный
-   явно для лайта — вкладку переключать не нужно. */
-function setShapeLiteInsetFor(liteIndex,groupIndex,value){
-  var g=shapeLiteGroups()[groupIndex];if(!g)return;
-  var spec=shapeLiteOpsDraft(liteIndex,g.id),t=String(value==null?'':value).trim();
-  if(t)spec.inset[g.id]=t;else delete spec.inset[g.id];
-  render();
 }
 /* Раскладка изделия: включение, профиль, стороны, бары, посадка на стекле и
    раскрой. Живёт в форме, потому что makeup стоит в десятке строк, а бар — на
