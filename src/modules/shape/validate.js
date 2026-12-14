@@ -83,11 +83,10 @@ function ssValidate(S){
     if(T[c].v<-1e-9)errors.push('Corner '+c.toUpperCase()+': the skew of the horizontal notch edges turns the corner inside out.');
     if(T[c].h<-1e-9)errors.push('Corner '+c.toUpperCase()+': the skew of the vertical notch edges turns the corner inside out.');
   });
-  function fit(used,avail,txt){if(used-avail>1e-9)errors.push(txt+': corner steps '+dimIn(used)+' do not fit in '+dimIn(avail)+'.');}
-  fit(T.tl.v+T.bl.v,Math.abs(G.AT[1]-G.BL[1]),'Left side (A)');
-  fit(T.tr.v+T.br.v,Math.abs(G.CT[1]-G.BR[1]),'Right side (C)');
-  fit(T.bl.h+T.br.h,Math.abs(G.BR[0]-G.BL[0]),'Bottom (B)');
-  fit(T.tl.h+T.tr.h,G.Dlen,'Top (D)');
+  /* Ступени углов стоят сверх своей стороны, а не внутри неё: A, B, C и D — длины без вырезов. Вырез больше остатка стороны —
+     обычная L; раньше «corner steps 51″ do not fit in 20″» не давало её построить (владелец 14.12.2026). Верхние вырезы
+     сошлись или зашли друг за друга — нельзя; остальные пересечения ловит проверка контура ниже. */
+  if((T.tl.vals.length||T.tr.vals.length)&&G.Dsigned<-1e-9)errors.push('Top (D): the corner notches overlap by '+dimIn(-G.Dsigned)+'.');
   if(G.Dlen<=1e-9)errors.push('Top D is degenerate: its horizontal projection is zero.');
   if(!errors.length){
     var Q=ssContour(S);

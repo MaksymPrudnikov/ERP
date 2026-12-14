@@ -308,6 +308,13 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   “fabricated after edgework”. The batch, the Maver and Disai files and a second lite with an inset are cut exactly as the
   Cutting Shape shows (14 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
+- **A square notch in a corner** (an L glass, Top Right Notch, steps, a T) — the table cuts the whole rectangle, the notch is made
+  later (owner, 14 Dec 2026). It does not matter where it is drawn: Smart, Custom, 2D sketch or DXF. Such a notch adds no border.
+  A V recess, a skewed wall and a steep slope are cut along the outer hull, as before. A top with a slight slope runs on to the
+  corner: the cut can be a fraction of an inch taller than the glass, the billed area does not grow.
+- **A notch larger than the rest of the side** is allowed in Smart (37 × 71 with a 20 × 51 notch: A 71, B 37, C 20, E 51, F 20).
+  Top notches that run into each other — “the corner notches overlap”. In Smart the notch has its own work (Hand notch / CNC
+  notch); for Custom, 2D sketch and DXF add it yourself (+ Add service).
 - **DXF files from ERP are lines and arcs** (Finished DXF with and without cutouts, Cutting DXF, the check file, a lite DXF):
   a radius is one ARC, with points only at its start and end where it meets the lines; a circle is one CIRCLE, as in Smart
   glass files (owner, 10 Dec 2026). Hardware cutouts and window corner radii keep their exact numbers (R 3/16, R 3/8,

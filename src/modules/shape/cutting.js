@@ -280,10 +280,31 @@ function shapeFillNotches(points,dist,ids,corners){
    10.12.2026: «никаких внутренних в cutting table, потому что это может угробить стекло»; «на стол не уходит никаких
    контуров, только линии, по которым резать»; «внешне можно, а вовнутрь нельзя»). Пресеты с пазом сперва заливаются
    продолжением кромок (shapeFillNotches); что осталось вогнутым — оболочкой. Внутренние углы делают после кромки (CNC,
-   waterjet). Чертёж и Finished DXF — фигура как есть. Раньше (03.09) Custom и DXF резались «как файл» с вогнутыми участками. */
+   waterjet). Чертёж и Finished DXF — фигура как есть. Раньше (03.09) Custom и DXF резались «как файл» с вогнутыми участками.
+   Прямой вырез в углу — прямоугольником у любой фигуры, а не линией наискосок (владелец 14.12.2026 про L из Custom: «эта
+   фигура по факту топ райт нотч») — shapeCornerNotches. */
 function shapePrepareCuttingContour(points,dist,ids,preserveConcave,corners){
   var c=preserveConcave?{points:(points||[]).map(function(p){return p.slice();}),dist:(dist||[]).slice(),ids:(ids||[]).slice(),reduced:false,removed:0}:shapeFillNotches(points,dist,ids,corners);
   return shapeHullContour(c);
+}
+/* Прямые вырезы в углах: две стороны оболочки сходятся под прямым углом (±10°), а между ними — стенки, параллельные этим
+   сторонам: ступень, лесенка, стенки со скруглением. Ответ по номеру точки оболочки: {at — общий угол, next — сторона за ним}
+   или 'skip' — точка внутри выреза. Дуга — несколько точек с одним номером кромки; продолжают прямую сторону, а не дугу. */
+function shapeCornerNotches(P,I,keep,orient){
+  var n=P.length,m=keep.length,out={},dir=function(i){var a=P[i],b=P[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/L,(b[1]-a[1])/L];};
+  var line=function(i){return I[i]==null||I[i]!==I[(i+1)%n]&&I[i]!==I[(i-1+n)%n];},dot=function(a,b){return a[0]*b[0]+a[1]*b[1];},SQ=Math.sin(Math.PI/18);
+  var real=[];keep.forEach(function(a,k){if(keep[(k+1)%m]===(a+1)%n&&line(a))real.push(k);});
+  if(real.length<2)return out;
+  real.forEach(function(k1,r){
+    var k2=real[(r+1)%real.length],e1=keep[k1],e2=keep[k2],d1=dir(e1),d2=dir(e2),a=(e1+1)%n,walls=0,square=true,j;
+    if((k1+1)%m===k2||Math.abs(dot(d1,d2))>SQ||(d1[0]*d2[1]-d1[1]*d2[0])*orient<=0)return;
+    for(j=a;j!==e2;j=(j+1)%n){if(!line(j))continue;var w=dir(j),par=Math.max(Math.abs(dot(w,d1)),Math.abs(dot(w,d2)));walls++;if(par<Math.cos(Math.PI/18))square=false;}
+    var at=walls>1&&square?fabLineIntersection(P[e1],P[a],P[e2],P[(e2+1)%n]):null;
+    if(!at||dot([at[0]-P[a][0],at[1]-P[a][1]],d1)<-1e-9||dot([P[e2][0]-at[0],P[e2][1]-at[1]],d2)<-1e-9)return;
+    for(j=(k1+1)%m;j!==k2;j=(j+1)%m)out[j]='skip';
+    out[k2]={at:at,next:e2};
+  });
+  return out;
 }
 /* Выпуклая оболочка контура в его же порядке обхода. Кромка между соседними точками оболочки — своя; линия через выемку
    получает id первой снятой кромки и наибольший припуск снятых (CNC доводит выемку от края с запасом). */
@@ -299,8 +320,11 @@ function shapeHullContour(c){
   var on={};lo.slice(0,-1).concat(up.slice(0,-1)).forEach(function(k){on[k]=1;});
   var keep=[];for(i=0;i<n;i++)if(on[i])keep.push(i);
   if(keep.length<3)return c;
-  var D=c.dist||[],I=c.ids||[],out={points:[],dist:[],ids:[],reduced:true,removed:(c.removed||0)+(n-keep.length)};
+  var D=c.dist||[],I=c.ids||[],out={points:[],dist:[],ids:[],reduced:true,removed:(c.removed||0)+(n-keep.length)},notch=shapeCornerNotches(P,I,keep,orient);
   keep.forEach(function(a,k){
+    /* Вырез в углу: вместо точек от конца одной стороны до начала другой — их общий угол, дальше — сторона за ним. */
+    var h=notch[k];if(h==='skip')return;
+    if(h){out.points.push(h.at);out.dist.push(+D[h.next]||0);out.ids.push(I[h.next]);return;}
     var b=keep[(k+1)%keep.length],m=0,j=a;
     do{m=Math.max(m,+D[j]||0);j=(j+1)%n;}while(j!==b);
     out.points.push(P[a].slice());out.dist.push(m);out.ids.push(I[a]);

@@ -381,6 +381,7 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
     /* Слева число читают снизу вверх, справа — сверху вниз, как бы ни шёл контур. */
     if(axis&&!horiz)ang=nx>0?90:-90;
     var lenShown=(inUnits?fmt(value):'('+fmt(value)+')')+(F.plan&&F.plan.legs&&F.plan.legs[seg.edgeId]||'');
+    if(!axis){var clear=shapeLenClear(F,a,b,lenShown,lenFont,mo,key);x+=clear[0];y+=clear[1];ix+=clear[0];iy+=clear[1];}
     var label='<text class="shape-metric-length" data-edge-id="'+shapeXml(seg.edgeId)+'" data-length-mm="'+shapeMetricFormat(seg.lengthMm)+'" x="'+x+'" y="'+(y+(opts.inchSheet?SHAPE_DIM_FONT*.35:4.5))+'" text-anchor="middle" font-size="'+lenFont+'" font-weight="'+lenWeight+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate('+ang+' '+x+' '+y+')'+shapeUpright(lenShown,ang,x,y)+'">'+lenShown+'</text>'+
       (inUnits?'':shapeMetricInchText(ix,iy+3.5,echo(value),13.5,'shape-inch-edge-reference shape-inch-compact',' data-edge-id="'+shapeXml(seg.edgeId)+'"',ang));
     var cx=(x+ix)/2,cy=(y+iy)/2;
@@ -698,6 +699,17 @@ function shapeEdgeSides(def,F){
   if(m&&m.enabled){mun.T=Math.max(0,(+m.verticalBars||0)-1);mun.R=Math.max(0,(+m.horizontalBars||0)-1);}
   return {mfg:mfg,mun:mun,base:function(key){var base=32;if(mfg[key])base=Math.max(base,74+(mfg[key]-1)*SHAPE_MARK_ROW);if(mun[key])base=Math.max(base,mun[key]*SHAPE_MUNTIN_ROW+31);return base;}};
 }
+/* Длина косой кромки стоит у её середины, и петля или клема посередине перечёркивала число линией своего размера (14.12.2026):
+   число отходит вдоль кромки на ближайшее свободное место. Подпись, которую уже двигали мышью, не трогаем. Ответ — сдвиг в px. */
+function shapeLenClear(F,a,b,text,font,opts,key){
+  var L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(F.plan||!(F.marks||[]).length||!(L>0)||shapeLayoutMoved(opts,key))return [0,0];
+  var u=[(b[0]-a[0])/L,(b[1]-a[1])/L],half=String(text).length*font*.31+8,at=[];
+  F.marks.forEach(function(p){var q=shapeAt(F,p),x=q[0]-a[0],y=q[1]-a[1];if(Math.abs(x*u[1]-y*u[0])<3)at.push(x*u[0]+y*u[1]);});
+  var free=function(s){return s>=half&&s<=L-half&&at.every(function(v){return Math.abs(v-s)>=half+6;});};
+  if(!at.length||free(L/2))return [0,0];
+  for(var d=4;d<L/2;d+=4){if(free(L/2+d))return [u[0]*d,u[1]*d];if(free(L/2-d))return [-u[0]*d,-u[1]*d];}
+  return [0,0];
+}
 function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext){
   /* ext — насколько подписи сторон, размеры фурнитуры и «лесенка» раскладки
      выходят за деталь с каждой стороны: по нему общий габарит встаёт сразу
@@ -779,6 +791,7 @@ function shapeEdgeLabelsSvg(result,F,layer,metricMode,layoutOpts,metricClean,ext
     var off=metricMode?metricOff:Math.max(6,20+lane*20+(operationsOnly?0:shapeAnnUiShift(layoutOpts,moveKey))),x=ax+n[0]*off,y=ay-n[1]*off,opSpot=(metricMode||operationsOnly)&&F.plan&&F.plan.op[g.id];
     var numShift=!metricMode&&!operationsOnly&&F.plan&&F.plan.num[g.id];
     if(numShift){x+=numShift[0];y+=numShift[1];}
+    else if(!metricMode&&!operationsOnly){var clear=shapeLenClear(F,a,b,txt,SHAPE_DIM_FONT,layoutOpts,'edge:'+g.id);x+=clear[0];y+=clear[1];}
     var rx=x,ry=y;
     if(opSpot){x=rx=opSpot[0];ry=opSpot[1];y=ry+(metricMode?3:SHAPE_DIM_FONT*.35);}
     var ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
@@ -931,7 +944,7 @@ function shapeProductionDrawingFrame(result,opts){
     var px=points.map(shapeAnnDisplay(result,result.line,F));
     if(px.some(function(q,i){return Math.abs(q[0]-F.X(points[i][0]))>.05||Math.abs(q[1]-F.Y(points[i][1]))>.05;}))shapeSlopeFrame(F,points,px);
   }
-  F.metric=metric;
+  F.metric=metric;F.marks=opts.busy&&opts.busy.marks||[];
   /* Уходы — у всех, у кого нет своей подписи разницы. */
   var def=result.definition||{},own=opts.metric&&opts.metric.points?opts.metric:null,mm=metric||opts.units==='mm',pts=own?own.points:points,eids=own?own.edgeIds:ids,
       ctx={def:def,result:result,mm:!!mm,smart:smart&&!mm,clean:!!opts.sheetLite||SHAPE_METRIC_CLEAN_TYPES.indexOf(def.type)>=0,busy:opts.busy,notes:opts.notes};
@@ -1046,7 +1059,8 @@ function shapeCuttingSvg(result){
      положить соседнюю деталь или подвести край листа. Сам контур реза внутри
      неё не меняется. */
   o+=shapeBorderOverlaySvg(c,F.X,F.Y);
-  o+=shapeDimH(F.x0,F.x0+F.dw,F.y0+F.dh+58,shapeDrawingDim(c.width));o+=shapeDimV(F.x0-62,F.y0,F.y0+F.dh,shapeDrawingDim(c.height));
+  /* Размер реза — по самому резу: линия тянулась по рамке вместе с бордером, «50» стояло на 51 1/2″ (14.12.2026). */
+  o+=shapeDimH(F.X(cb.minX),F.X(cb.maxX),F.y0+F.dh+58,shapeDrawingDim(c.width));o+=shapeDimV(F.x0-62,F.Y(cb.maxY),F.Y(cb.minY),shapeDrawingDim(c.height));
   o+='<g font-size="10" fill="#667085"><text x="24" y="'+(F.vh-50)+'">Solid = cutting contour · dashed = finished contour · orange = safety border (nesting clearance, never cut)</text><text x="24" y="'+(F.vh-32)+'">Generic geometry tolerance '+shapeXml(c.toleranceIn.toFixed(4))+' in · verify machine-specific postprocessor before production</text></g>';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+F.vw+' '+F.vh+'" aria-label="Cutting Shape">'+o+'</svg>';
 }
