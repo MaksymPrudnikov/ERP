@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wWVc+9+xlnlGCR1Wwx0p78CHmsduj+Y78/WOUDbHQXg=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GGXjM8Ucu+KWIIxjX5QCYDFkAjHkA8GhpoJMkxswRtQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5188,7 +5188,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='e12976f3e9c6';
+var ERP_BUILD='301c98393a58';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -26437,10 +26437,16 @@ function mdRemoveRow(table,id){
 function mdRemovedRow(table,id){const r=id&&(DB.removedMaterial||[]).find(x=>x&&x.id===table+':'+id);return r?r.row:null;}
 function mdRemovedRows(table){return (DB.removedMaterial||[]).filter(x=>x&&x.id.startsWith(table+':')).map(x=>x.row);}
 /* Названия материалов на день ухода заказа в архив (o.pinned, erp/archive): переименовали стекло в Data — счёт, Work order
-   и чертёж прежнего заказа печатаются как были. fn — сборка листа этого заказа. */
+   и чертёж прежнего заказа печатаются как были, и экран заказа показывает то же (14.12.2026). fn — сборка листа или экрана
+   этого заказа; mdNamedRows — строки каталога для его списков. */
 var mdPins=null;
 const MD_PIN_FIELDS=['name','code','shortName','thicknessMm','size','system'];
 function mdWithPins(order,fn){const was=mdPins;mdPins=order&&order.pinned||null;try{return fn();}finally{mdPins=was;}}
+function mdNamedRows(table){
+ const rows=DB[table]||[];
+ if(!mdPins)return rows;
+ return rows.map(x=>{const pin=x&&mdPins[table+':'+x.id];return pin?Object.assign({},x,pin):x;});
+}
 function mdPinsOf(order){
  const out={},add=(table,id)=>{const x=id&&mdById(table,id);if(!x)return;const p={};MD_PIN_FIELDS.forEach(k=>{if(x[k]!=null&&x[k]!=='')p[k]=x[k];});if(table==='glassProduct')p.shortName=x.shortName||'';out[table+':'+id]=p;};
  (order.makeups||[]).forEach(m=>{
@@ -26484,8 +26490,8 @@ function glassNameOwner(name,exceptId){
 /* Из выбора выпадает только снятое с производства. Отсутствие на складе —
    не запрет, а пометка «по предзаказу»: пользователь начал разговор именно
    с того, что заказать можно и то, чего у него нет. */
-function activeGlassProducts(){return (DB.glassProduct||[]).filter(x=>x.active!==false);}
-function activeSimple(key){return (DB[key]||[]).filter(x=>x.active!==false&&x.availability!=='inactive');}
+function activeGlassProducts(){return mdNamedRows('glassProduct').filter(x=>x.active!==false);}
+function activeSimple(key){return mdNamedRows(key).filter(x=>x.active!==false&&x.availability!=='inactive');}
 /* Действующие и выбранный: выключенный или удалённый материал старого заказа стоит в списке собой, а не первым попавшимся. */
 function activeWith(key,id){const rows=activeSimple(key),cur=id&&!rows.some(x=>x.id===id)?mdById(key,id):null;return cur?rows.concat([cur]):rows;}
 function glassIsPreorder(g){return !!g&&g.stocked!==true&&g.cut!==false;}
@@ -27916,7 +27922,7 @@ function salesMakeupUnitPrice(m,order){
  return {total:Math.round(total*100)/100,known:known};
 }
 function salesNonNegOrNull(v){const n=+v;return v===``||v==null||!isFinite(n)||n<0?null:Math.round(n*100)/100;}
-function salesActiveSpacerVariants(){return (DB.spacerVariant||[]).filter(x=>x.active!==false&&x.availability!=='inactive');}
+function salesActiveSpacerVariants(){return mdNamedRows('spacerVariant').filter(x=>x.active!==false&&x.availability!=='inactive');}
 function salesCavitySpacer(c){return mdById('spacerVariant',c&&c.spacerVariantId)||salesActiveSpacerVariants()[0]||null;}
 /* Рамка системы для камеры: той же ширины, а если такой у системы нет —
    ближайшей. В Spacer видны все системы, Width подстраивается под выбранную
@@ -42549,7 +42555,8 @@ function viewSales(){
  if(typeof cutEst!=='undefined'&&cutEst&&soEdit===null&&typeof viewSalesCutEstimate==='function')return viewSalesCutEstimate();
  return `<div class="page-head sales-page-head"><div><h2>Sales</h2></div><span class="pill info">Stage 3B</span></div>${salesOrdersPane()}`;
 }
-function salesOrdersPane(){return soEdit!==null?salesOrderEditor():salesOrderList();}
+/* Материалы заказа из архива — с именами на день ухода, как в его документах (mdWithPins). */
+function salesOrdersPane(){return soEdit!==null?mdWithPins(soDraft,salesOrderEditor):salesOrderList();}
 /* Список — views/sales-list-ui: колонки, фильтры, итоги, On Hold. */
 function salesOrderList(){return salesListView();}
 /* Поле Customer с подсказками (пункт 12; владелец 30.10.2026: «искать с
