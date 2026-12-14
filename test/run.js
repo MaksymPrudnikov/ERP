@@ -3949,7 +3949,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     }), {on:{bars:1,labels:1,missing:0},off:{bars:0,labels:0,missing:0},single:{bars:0,labels:0,missing:0},
       unspecified:{bars:0,labels:0,missing:1},empty:{bars:0,labels:0,missing:0},invalid:true});
 
-    eq('название профиля экранируется, размеры добавляются из каталога', await t.p.evaluate(() => {
+    eq('название профиля экранируется, размеры и цвет добавляются из каталога', await t.p.evaluate(() => {
       const p=normalizeMuntinProduct({id:'test-sheet-profile',label:'<img src=x onerror=alert(1)>',faceWidthIn:1,depthIn:.25,
         exteriorColor:'White',interiorColor:'White',exteriorHex:'bad',interiorHex:'bad'});
       MUNTIN_BARS.push(p);
@@ -3959,7 +3959,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         return {image:!!el.querySelector('img'),text:el.querySelector('.mk-muntin-text').textContent,
           fill:el.querySelector('.mk-muntin rect').getAttribute('fill')};
       }finally{MUNTIN_BARS.pop();}
-    }), {image:false,text:'Muntin bar: <img src=x onerror=alert(1)> · 1″ × 1/4″',fill:'#ffffff'});
+    }), {image:false,text:'Muntin bar: <img src=x onerror=alert(1)> · 1″ × 1/4″ · White',fill:'#ffffff'});
 
     eq('50×50 с четырьмя вертикальными барами: центральный просвет совпадает на чертеже и печати', await t.p.evaluate(() => {
       tab='sales';render();salesOrderNew();soDraft.lines[0].width16=50*16;soDraft.lines[0].height16=50*16;
