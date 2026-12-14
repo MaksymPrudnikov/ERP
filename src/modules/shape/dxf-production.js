@@ -361,7 +361,7 @@ function shapeDxfCuttingPlan(def){
   /* DXF и 2D sketch: линия реза — внешняя оболочка (shapePrepareCuttingContour, владелец 10.12.2026: внутренние углы на
      стол не идут); чертёж и Finished DXF — файл как есть. Отверстия и отдельные manufacturing items в файл резки не попадают. */
   var srcIds=shapeDxfPointEdgeIds(def);
-  var contour=shapePrepareCuttingContour(points,allowances,srcIds,true);
+  var contour=shapePrepareCuttingContour(points,allowances,srcIds);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,errors:[off.error]};
   var b=fabEdgeBounds(off.points),warnings=[];
   var types={};edges.forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});

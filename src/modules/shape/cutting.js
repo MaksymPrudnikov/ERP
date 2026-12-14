@@ -202,96 +202,24 @@ function shapeOffsetSigned(points,distances,unloop){
   if(Math.abs(fabSignedArea(out))<1e-6)return {valid:false,error:'Cutting offset encloses no area.'};
   return {valid:true,points:out};
 }
-/* ---------- Подготовка исторических post-edge notch ----------
-   Параметрические legacy notch-пресеты режутся только по внешней оболочке:
-   сам notch выполняется после edgework. Это отдельный исторический контракт;
-   Custom Shape и внешний DXF проходят через shapePrepareCuttingContour() без
-   выпуклого схлопывания и сохраняют точный пользовательский контур. */
 function shapeConcaveVertex(P,i,orient){
   var n=P.length,a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];
   return ((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))*orient<-1e-7;
 }
-/* Вогнутый участок заполняется ПРОДОЛЖЕНИЕМ соседних кромок до их
-   пересечения, а не хордой от точки до точки: заготовка под нотчем в углу
-   должна остаться прямоугольной, а не срезанной по диагонали. */
-/* Скругление рядом с вырезом — снова острый угол (владелец, 03.12.2026): продлевают
-   сами кромки, а не последний отрезок дуги, иначе заготовка выходила в доли дюйма.
-   corner — {at, edges:[до, после], dist:[до, после]}. */
-function shapeFillSharpCorner(P,D,I,rid,corner){
-  var n=P.length,s=I.indexOf(rid),i,e;while(I[(s-1+n)%n]===rid)s=(s-1+n)%n;
-  for(e=s;I[(e+1)%n]===rid;)e=(e+1)%n;
-  var arc=function(id){return /^R:/.test(String(id));},from=(e+1)%n,out={P:[],D:[],I:[]},put=function(p,d,id){out.P.push(p);out.D.push(d);out.I.push(id);};
-  put(corner.at.slice(),corner.dist[1],corner.edges[1]);
-  /* За дугой сразу другая дуга — точка касания остаётся. */
-  for(i=arc(I[from])?from:(from+1)%n;i!==s;i=(i+1)%n)put(P[i],+D[i]||0,I[i]);
-  if(arc(I[(s-1+n)%n]))put(P[s],corner.dist[0],corner.edges[0]);
-  return out;
-}
-function shapeFillNotches(points,dist,ids,corners){
-  var P=points.map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice();
-  if(P.length<4)return {points:P,dist:D,ids:I,reduced:false,removed:0};
-  var orient=fabSignedArea(P)>=0?1:-1,guard=0,removed=0,i,n;
-  while(guard++<400){
-    n=P.length;if(n<4)break;
-    var found=-1;
-    for(i=0;i<n;i++)if(shapeConcaveVertex(P,i,orient)){found=i;break;}
-    if(found<0)break;
-    var pm2=(found-2+n)%n,pm=(found-1+n)%n,pp=(found+1)%n,pp2=(found+2)%n;
-    var round=[I[pm2],I[pp]].filter(function(id){return corners&&corners[id];})[0];
-    if(round){var sharp=shapeFillSharpCorner(P,D,I,round,corners[round]);P=sharp.P;D=sharp.D;I=sharp.I;continue;}
-    if(pm2===pp||pm2===pp2||pm===pp2)break;
-    var hit=fabLineIntersection(P[pm2],P[pm],P[pp],P[pp2]);
-    if(!hit)break;
-    /* Припуск снятых кромок НЕ поднимается в оставшиеся. Нотч выпиливают уже
-       после реза и после кромки, от обработанного края: шлифовка его рёбер
-       снимает материал внутри самого выреза, а не с наружного контура. Пока
-       припуск поднимался, CNC на рёбрах нотча раздувал всю заготовку и
-       заставлял обрабатывать по CNC-припуску целые стороны фигуры. */
-    var keepP=[],keepD=[],keepI=[],j=pp2;
-    while(true){
-      keepP.push(P[j]);
-      keepD.push(+D[j]||0);
-      keepI.push(I[j]);
-      if(j===pm2)break;
-      j=(j+1)%n;
-    }
-    /* Ребро, которое начинается в hit, — это ПРОДОЛЖЕНИЕ кромки pp: она дала
-       вторую линию пересечения, её же припуск взят строкой выше. Раньше сюда
-       попадал id снятой кромки нотча, и в Safety Border реальная сторона
-       (например нижняя B) исчезала как «N/A», а её строку занимало ребро
-       нотча, которого на контуре реза нет вовсе. */
-    keepP.push(hit);keepD.push(+D[pp]||0);keepI.push(I[pp]!=null?I[pp]:I[pm]);
-    P=keepP;D=keepD;I=keepI;removed+=2;
-  }
-  /* Точки, оказавшиеся на одной прямой, схлопываем — они ничего не задают. */
-  if(removed){
-    var cp=[],cd=[],ci=[],m=P.length;
-    for(i=0;i<m;i++){
-      var a=P[(i-1+m)%m],b=P[i],c=P[(i+1)%m];
-      var cr=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);
-      if(Math.abs(cr)<1e-7&&Math.abs((+D[(i-1+m)%m]||0)-(+D[i]||0))<1e-9)continue;
-      cp.push(b);cd.push(D[i]);ci.push(I[i]);
-    }
-    if(cp.length>=3){P=cp;D=cd;I=ci;}
-  }
-  return {points:P,dist:D,ids:I,reduced:removed>0,removed:removed};
-}
-/* Стол режет только внешнюю оболочку — у любой фигуры: Custom Shape, DXF, 2D sketch, Smart shape, пресеты (владелец,
-   10.12.2026: «никаких внутренних в cutting table, потому что это может угробить стекло»; «на стол не уходит никаких
-   контуров, только линии, по которым резать»; «внешне можно, а вовнутрь нельзя»). Пресеты с пазом сперва заливаются
-   продолжением кромок (shapeFillNotches); что осталось вогнутым — оболочкой. Внутренние углы делают после кромки (CNC,
-   waterjet). Чертёж и Finished DXF — фигура как есть. Раньше (03.09) Custom и DXF резались «как файл» с вогнутыми участками. */
-function shapePrepareCuttingContour(points,dist,ids,preserveConcave,corners){
-  var c=preserveConcave?{points:(points||[]).map(function(p){return p.slice();}),dist:(dist||[]).slice(),ids:(ids||[]).slice(),reduced:false,removed:0}:shapeFillNotches(points,dist,ids,corners);
-  return shapeHullContour(c);
-}
-/* Выпуклая оболочка контура в его же порядке обхода. Кромка между соседними точками оболочки — своя; линия через выемку
-   получает id первой снятой кромки и наибольший припуск снятых (CNC доводит выемку от края с запасом). */
-function shapeHullContour(c){
-  var P=c.points,n=P.length;if(n<4)return c;
+/* Контур реза — одно правило для всех фигур: Smart, Custom, 2D sketch, DXF, пресеты (владелец 14.12.2026: «почему у нас для
+   фигур разные правила реза, если резать будем на одном столе»). Стол режет снаружи, внутрь стекла не заходит (10.12.2026:
+   «внешне можно, а вовнутрь нельзя»); вырезы делают после кромки:
+   1. вырез в углу, между двумя разными сторонами, — стороны идут до своего угла (shapeCornerNotches);
+   2. выемка на одной стороне — сторона идёт прямо через неё;
+   3. остальное вогнутое — прямой от выступа к выступу.
+   Припуск стенок выреза в наружный контур не поднимается: их шлифуют от готового края, внутри выреза. Чертёж и Finished
+   DXF — фигура как есть. До 14.12 Smart и пресеты заливались своим способом (shapeFillNotches). */
+function shapePrepareCuttingContour(points,dist,ids){
+  var P=(points||[]).map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice(),c={points:P,dist:D,ids:I,reduced:false,removed:0},n=P.length;if(n<4)return c;
   var orient=fabSignedArea(P)>=0?1:-1,concave=false,i;
   for(i=0;i<n;i++)if(shapeConcaveVertex(P,i,orient)){concave=true;break;}
   if(!concave)return c;
+  /* Внешняя оболочка в порядке обхода фигуры. */
   var idx=P.map(function(_,k){return k;}).sort(function(a,b){return P[a][0]-P[b][0]||P[a][1]-P[b][1];});
   var cross=function(o,a,b){return (P[a][0]-P[o][0])*(P[b][1]-P[o][1])-(P[a][1]-P[o][1])*(P[b][0]-P[o][0]);},lo=[],up=[];
   idx.forEach(function(k){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],k)<=1e-9)lo.pop();lo.push(k);});
@@ -299,32 +227,50 @@ function shapeHullContour(c){
   var on={};lo.slice(0,-1).concat(up.slice(0,-1)).forEach(function(k){on[k]=1;});
   var keep=[];for(i=0;i<n;i++)if(on[i])keep.push(i);
   if(keep.length<3)return c;
-  var D=c.dist||[],I=c.ids||[],out={points:[],dist:[],ids:[],reduced:true,removed:(c.removed||0)+(n-keep.length)};
+  var out={points:[],dist:[],ids:[],reduced:true,removed:n-keep.length},notch=shapeCornerNotches(P,I,keep,orient);
   keep.forEach(function(a,k){
-    var b=keep[(k+1)%keep.length],m=0,j=a;
-    do{m=Math.max(m,+D[j]||0);j=(j+1)%n;}while(j!==b);
-    out.points.push(P[a].slice());out.dist.push(m);out.ids.push(I[a]);
+    /* Вырез в углу: вместо точек от конца одной стороны до начала другой — их общий угол, дальше — сторона за ним. */
+    var h=notch[k];if(h==='skip')return;
+    if(h){out.points.push(h.at);out.dist.push(+D[h.next]||0);out.ids.push(I[h.next]);return;}
+    /* Номер и припуск — у кромок, которые лежат на этой линии. Линия от выступа к выступу своей кромки не имеет: номер первой
+       снятой и наибольший припуск снятых — выемку доводят от края с запасом. */
+    var b=keep[(k+1)%keep.length],dx=P[b][0]-P[a][0],dy=P[b][1]-P[a][1],L=Math.hypot(dx,dy)||1,m=null,id=I[a],all=0,j=a,far=function(q){return Math.abs((q[0]-P[a][0])*dy-(q[1]-P[a][1])*dx)/L;};
+    do{var e=(j+1)%n;all=Math.max(all,+D[j]||0);if(far(P[j])<1e-6&&far(P[e])<1e-6&&(P[e][0]-P[j][0])*dx+(P[e][1]-P[j][1])*dy>0){if(m==null)id=I[j];m=Math.max(m||0,+D[j]||0);}j=e;}while(j!==b);
+    out.points.push(P[a].slice());out.dist.push(m==null?all:m);out.ids.push(id);
   });
   return out;
 }
-function shapeRadiusCorners(def,geo){
-  var out={};Object.keys(geo.radiusMeta||{}).forEach(function(rid){
-    var m=geo.radiusMeta[rid],v=(geo.vertices||[]).filter(function(x){return x.id===m.vertexId;})[0];
-    if(v)out[rid]={at:[v.x,v.y],edges:m.parentEdges.slice(),dist:m.parentEdges.map(function(id){return shapeEdgeAllowance(def,{id:id});})};
+/* Вырезы в углах: две соседние прямые стороны оболочки, между которыми вынуто стекло, продолжаются до встречи. Скат, который
+   поднимается к вырезу, выводит угол выше стекла — так и режут скошенное стекло до выреза; угол острее 60° за стеклом не
+   продолжаем: линия от выступа к выступу. Ответ по номеру точки оболочки: {at — общий угол, next — сторона за ним} или 'skip' —
+   точка внутри выреза. Дуга — три и больше отрезков с одним номером кромки (колено Smart — два); продолжают прямую сторону, а
+   не дугу. */
+function shapeCornerNotches(P,I,keep,orient){
+  var n=P.length,m=keep.length,out={},count=Object.create(null),box=fabEdgeBounds(P),dir=function(i){var a=P[i],b=P[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/L,(b[1]-a[1])/L];},dot=function(a,b){return a[0]*b[0]+a[1]*b[1];};
+  I.forEach(function(id){if(id!=null)count[id]=(count[id]||0)+1;});
+  var real=[];keep.forEach(function(a,k){if(keep[(k+1)%m]===(a+1)%n&&!(count[I[a]]>2))real.push(k);});
+  if(real.length<2)return out;
+  real.forEach(function(k1,r){
+    var k2=real[(r+1)%real.length],e1=keep[k1],e2=keep[k2],a=(e1+1)%n,d1=dir(e1),d2=dir(e2),dent=false,j;
+    for(j=a;j!==e2;j=(j+1)%n)if(shapeConcaveVertex(P,j,orient)){dent=true;break;}
+    if(!dent||(d1[0]*d2[1]-d1[1]*d2[0])*orient<1e-6)return;
+    var at=fabLineIntersection(P[e1],P[a],P[e2],P[(e2+1)%n]);
+    if(!at||dot([at[0]-P[a][0],at[1]-P[a][1]],d1)<-1e-9||dot([P[e2][0]-at[0],P[e2][1]-at[1]],d2)<-1e-9)return;
+    var beyond=Math.max(box.minX-at[0],at[0]-box.maxX,box.minY-at[1],at[1]-box.maxY)>1/256;
+    if(beyond&&Math.abs(dot(d1,d2))>.5+1e-9)return;
+    for(j=(k1+1)%m;j!==k2;j=(j+1)%m)out[j]='skip';
+    out[k2]={at:at,next:e2};
   });
   return out;
 }
 function shapeCuttingGeometry(def,geo,fg){
   var points=(geo.points||[]).map(function(p){return p.slice();}),ids=geo.pointEdgeIds||[],dist=points.map(function(_,i){var e=(geo.edges||[])[i]||{id:ids[i]};return shapeEdgeAllowance(def,e);});
-  var contour=shapePrepareCuttingContour(points,dist,ids,def&&def.type==='custom',shapeRadiusCorners(def,geo));
+  var contour=shapePrepareCuttingContour(points,dist,ids);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,finishedPoints:points,points:[],holes:[],cutouts:[],hardware:[],warnings:[]};
   var b=fabEdgeBounds(off.points),curves=(geo.edges||[]).some(function(e){return e.type!=='line';}),warnings=[];
   if(curves)warnings.push('Curved cutting contour is tessellated to the Shape sampling tolerance; verify the target machine postprocessor.');
-  /* Первичная резка — подготовленный внешний контур: точный для Custom Shape,
-     оболочка для исторического post-edge notch. Порядок цеха остаётся
-     рез → кромка → отверстия/отдельные cutout и подготовка под фурнитуру.
-     Отдельные manufacturing features в cutting-файл не попадают; готовый
-     чертёж по-прежнему показывает их из featureGeometry. */
+  /* Порядок цеха: рез → кромка → отверстия, вырезы и подготовка под фурнитуру. Manufacturing features в cutting-файл не
+     попадают; готовый чертёж показывает их из featureGeometry. */
   var holes=[],cutouts=[],hardware=[];
   var types={};(geo.edges||[]).forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);

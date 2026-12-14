@@ -133,5 +133,62 @@ module.exports=async function({page,eq}){
    const fits=salesOrderCommercialTotals(soDraft).complete,none=salesMuntinWarnings(soDraft).length;s.w='14';l.width16=224;asked.length=0;const rows=salesLineChargeRows(l).filter(x=>/^MUNTIN/.test(x.key)).map(x=>[x.key,x.catalogRate==null]),done=salesOrderCommercialTotals(soDraft).complete;salesOrderSave();salesDraftDrop();return [fits,none,rows,done,asked.some(t=>/Muntin warning[^]*Line 1: the muntin bars do not fit 14/.test(t))];};
   const out={length:run('length'),sections:run('sections')};window.confirm=keep;return out;
  }),{length:[true,0,[['MUNTIN:misfit',true]],false,true],sections:[true,0,[['MUNTIN:section',false]],true,true]});
+ /* Владелец 14.12.2026 про L из Custom: «эта фигура по факту топ райт нотч» — стол режет прямоугольник, вырез делают потом. */
+ eq('прямой вырез в углу — прямоугольником у любой фигуры: L в обе стороны обхода, лесенка, T, косая стенка, скругление внутри и R у выреза, под скатом; V, стрела и острый угол за стеклом — от выступа к выступу; стекло не теряется',await p.evaluate(()=>{
+  const id=P=>P.map((_,i)=>'e'+i),cut=(P,ids)=>shapePrepareCuttingContour(P,P.map(()=>0),ids||id(P),true).points,arc=(x,y,r,a0,a1)=>Array.from({length:9},(_,i)=>{const a=(a0+(a1-a0)*i/8)*Math.PI/180;return [x+r*Math.cos(a),y+r*Math.sin(a)];});
+  const box=Q=>{const b=fabEdgeBounds(Q);return Q.length===4&&Math.abs(Math.abs(fabSignedArea(Q))-(b.maxX-b.minX)*(b.maxY-b.minY))<.01;},L=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]],A=arc(17.5,20.5,.5,270,180),B=arc(15,69,2,0,90);
+  const yes={L,back:L.slice().reverse(),from:L.slice(3).concat(L.slice(0,3)),stairs:[[0,0],[37,0],[37,20],[30,20],[30,60],[17,60],[17,71],[0,71]],T:[[15,0],[25,0],[25,30],[40,30],[40,40],[0,40],[0,30],[15,30]]};
+  const no={V:[4,[[0,0],[30,10],[40,40],[20,26],[0,40]]],arrow:[3,[[0,0],[30,10],[0,20],[8,10]]],sharp:[5,[[0,0],[40,0],[40,20],[20,20],[20,60],[0,20]]]},rise=cut([[0,0],[40,0],[40,20],[30,20],[30,48],[0,40]]),slope=cut([[0,0],[37,0],[37,20],[17,20],[17,50],[0,58]]),skew=cut([[0,0],[37,0],[37,20],[25,30],[17,71],[0,71]]);
+  const out={yes:Object.keys(yes).filter(k=>!box(cut(yes[k]))),no:Object.keys(no).filter(k=>cut(no[k][1]).length!==no[k][0]),slope:[slope.length,+Math.max(...slope.map(q=>q[1])).toFixed(2)],rise:[rise.length,+Math.max(...rise.map(q=>q[1])).toFixed(2)],skew:box(skew)};
+  out.round=[box(cut([[0,0],[37,0],[37,20]].concat(A,[[17,71],[0,71]]),['b','r','t'].concat(A.map((_,i)=>i===8?'w':'R1'),['x','l']))),box(cut([[0,0],[37,0],[37,20],[17,20]].concat(B,[[0,71]]),['b','r','t','w'].concat(B.map((_,i)=>i===8?'top':'R2'),['l'])))];
+  let s=11,lost=0,bent=0,n=0;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+  for(let k=0;k<1500;k++){const W=20+rnd()*60,H=20+rnd()*60,P=[];[[0,0,1,1],[W,0,-1,1],[W,H,-1,-1],[0,H,1,-1]].forEach(([x,y,a,b],i)=>{if(rnd()<.4){P.push([x,y]);return;}const w=2+rnd()*(W/2-3),h=2+rnd()*(H/2-3),q=[[x,y+b*h],[x+a*w,y+b*h],[x+a*w,y+(rnd()-.5)]];if(i%2)q.reverse();P.push(...q);});
+   if(fabPolySelfIntersects(P))continue;n++;const Q=cut(P);if(P.some(q=>!fabPointInPoly(q,Q)&&fabPointPolyDistance(q,Q)>1e-6))lost++;if(Q.some((_,i)=>shapeConcaveVertex(Q,i,1)))bent++;}
+  return Object.assign(out,{many:n>1000,lost,bent});
+ }),{yes:[],no:[],slope:[4,58],rise:[4,50.67],skew:true,round:[true,true],many:true,lost:0,bent:0});
+
+ eq('L 37 × 71 с вырезом 20 × 51: Custom, 2D sketch и Smart (раньше «corner steps do not fit») — рез, место на листе, площадь и файл станка одинаковые, бордера нет; верхние вырезы внахлёст — отказ',await p.evaluate(()=>{
+  window.confirm=()=>true;oqReset();DB.shapeDef=[];DB.glassSheet=[normalizeGlassSheet({productCode:'6CLEAR',supplier:'Vitro',sheetWIn:96,sheetHIn:130,availability:'stock'})];const Q=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]];
+  const smart=(e,f,c)=>{setShapeType('smart');sDraft.w='37';sDraft.h='71';render();setShapeCorner('tr','single');setShapeExtra('E',e);setShapeExtra('F',f);setShapeC(c);};
+  const order=make=>{
+   tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';make();sDraft=normalizeShapeDef(sDraft);const def=JSON.parse(JSON.stringify(sDraft));cancelShapeEdit();
+   const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);salesSelectMakeup(soDraft.makeups[0].id);salesSetUnitType('single');soDraft.makeups[0].panes.forEach(x=>{x.heatTreatmentId='HT-AN';});
+   const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:592,height16:1136,qty:1,mark:'L'});def.id='QL-'+id;def.ownerLineId=l.id;DB.shapeDef.push(normalizeShapeDef(def));l.shapeRef=normalizeShapeRef({id:def.id,revision:def.revision||0});
+   soDraft.lines=[l];salesLineChargeRows(l).forEach(r=>{salesEnsureChargePricing(l,r).orderRate=1;});if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();oqThrough(id,'verified');
+   const o=salesRecord(id),plan=salesEffectiveCuttingPlan(o.lines[0],null,o),z=plan.lites[0],b=fabEdgeBounds(z.cuttingPoints),n=glassBatchAssign(glassBatchRows([o]),{}).number,g=cutPlanRun(n).plan.groups[0],mv=cutTrialSheet(n,g.glass,g.sheets[0].no,'maver');
+   return [z.cuttingPoints.length,b.maxX-b.minX,b.maxY-b.minY,z.safetyBorder.value,z.footprint.width,z.footprint.height,salesLineAreas(o.lines[0],o).billable,!!cutTrialMaver(mv).data].join(' ');
+  };
+  const custom=order(()=>{setShapeType('custom');sDraft.polygon=Q.map(([x,y],i)=>({x:String(x),y:String(y),id:'PV'+(i+1)}));}),sketch=order(()=>{const s=ShapeSketch.empty(),V=Q.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);V.forEach((id,i)=>ShapeSketch.addSide(s,id,V[(i+1)%V.length]));shapeSketchSave(s);}),sm=order(()=>smart('51','20','20'));
+  tab='configurators';openShapeNew('rectangle');smart('20','30','51');setShapeCorner('tl','single');setShapeExtra('E','20');setShapeExtra('F','20');Object.keys(sDraft.smart.extraEdges).forEach(k=>setShapeExtra(k,'20'));const over=shapeDraftResult();cancelShapeEdit();
+  return {custom,same:[sketch===custom,sm===custom],over:[over.valid,(over.errors||[]).some(x=>/corner notches overlap by 3″/.test(x))]};
+ }),{custom:'4 37 71 0 37 71 18.3 true',same:[true,true],over:[false,true]});
+
+ eq('Cutting Shape: линия размера — по резу, а не по бордеру',await p.evaluate(()=>{
+  cancelShapeEdit();tab='configurators';openShapeNew('custom');sDraft.polygon=[[0,0],[0,60],[20,60],[50,20],[50,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));sDraft.w='50';sDraft.h='60';sDraft.thickness='10';
+  const r=shapeDraftResult(),d=new DOMParser().parseFromString(shapeCuttingSvg(r),'image/svg+xml'),xs=[...d.querySelectorAll('path')].find(x=>x.getAttribute('stroke-width')==='2.2').getAttribute('d').match(/-?[\d.]+/g).map(Number).filter((_,i)=>i%2===0);
+  const line=[...d.querySelectorAll('line')].map(l=>['x1','y1','x2','y2'].map(k=>+l.getAttribute(k))).filter(l=>Math.abs(l[1]-l[3])<.01).sort((a,b)=>b[1]-a[1])[0];cancelShapeEdit();
+  return r.cutting.safetyBorder.value>0&&Math.abs(Math.abs(line[2]-line[0])-(Math.max(...xs)-Math.min(...xs)))<1;
+ }),true);
+
+ /* Владелец 14.12.2026: «домик не показывает размеры домика, не понятно, они эквивалентные или нет», «странное, нет стрелок». */
+ eq('домик: место вершины — обе части (25 и 25, сдвинутый — 20 и 30), вершина сбоку — по высоте; длина ската — линией со стрелками от края до края у Custom, Raked, Triangle и DXF; с клемой — за её размером; число подвинули — линия на месте, скрыли — нет',await p.evaluate(()=>{
+  const open=(type,pts)=>{cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='50';sDraft.h='60';sDraft.thickness='10';setShapeType(type);if(pts)sDraft.polygon=pts.map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));},doc=()=>new DOMParser().parseFromString(shapeSheetSvg(shapeDraftResult(),false),'image/svg+xml');
+  const nums=d=>[...d.querySelectorAll('text')].map(x=>x.textContent.trim()),has=(d,list)=>{const N=nums(d);return list.every(v=>{const i=N.indexOf(v);if(i<0)return false;N.splice(i,1);return true;});},lines=d=>[...d.querySelectorAll('.shape-slant-dimension line[marker-start]')].map(l=>['x1','y1','x2','y2'].map(k=>+l.getAttribute(k)));
+  const G=[[0,0],[0,40],[25,60],[50,40],[50,0]],O=[[0,0],[0,40],[20,60],[50,40],[50,0]],S=[[0,0],[0,60],[30,60],[50,35],[30,0]],out={};
+  open('custom',G);let d=doc();out.even=[has(d,['25','25','32','32','40','40','50','60']),lines(d).length];open('custom',O);d=doc();out.off=has(d,['20','30','28 5/16','36 1/16']);open('custom',S);out.side=has(doc(),['25','35']);
+  open('raked');const rk=lines(doc()).length;open('triangle');d=doc();out.other=[rk,lines(d).length,has(d,['24','26'])];
+  open('custom',G);const far=l=>{const T=shapeDrawnPreviewTransform(shapeDraftResult()),a=shapeAt(T,[0,40]),b=shapeAt(T,[25,60]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);return Math.round(Math.abs((l[0]-a[0])*(b[1]-a[1])-(l[1]-a[1])*(b[0]-a[0]))/L);},left=()=>far(lines(doc())[0]),free=left();
+  sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'c',type:'clamp',edge:'top',distance:16})];out.mark=[free,left()];sDraft.manufacturingItems=[];
+  sDraft.drawingLayout={'edge:E:PV2':{dx:30,dy:0}};out.moved=lines(doc()).length;sDraft.drawingLayout={'edge:E:PV2':{hide:true}};out.hidden=lines(doc()).length;cancelShapeEdit();return out;
+ }),{even:[true,2],off:true,side:true,other:[1,2,true],mark:[18,68],moved:2,hidden:1});
+ eq('наконечник у всех размеров чертежа один: сплошной и одного размера — на экране, на печати, в мм и у 2D sketch (у сторон была серая галочка, её не видно)',await p.evaluate(()=>{
+  const open=()=>{cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='33';sDraft.h='85';sDraft.thickness='10';},Q=[[0,0],[0,85],[27,85.125],[33,85.1875],[33,43.75],[27.25,43.5],[27,0]],bad=[];
+  const look=(n,svg)=>{const d=new DOMParser().parseFromString(svg,'image/svg+xml'),M=[...d.querySelectorAll('marker')],used=new Set([...d.querySelectorAll('[marker-start]')].map(x=>x.getAttribute('marker-start').slice(5,-1)));
+   if(!used.size)bad.push(n+' без стрелок');used.forEach(id=>{const m=M.find(x=>x.id===id),q=m&&m.querySelector('path');if(!m||m.getAttribute('markerWidth')!=='9'||m.getAttribute('markerUnits')!=='userSpaceOnUse'||!/Z$/.test(q.getAttribute('d'))||q.getAttribute('fill')==='none')bad.push(n+' '+id);});};
+  const all=n=>{sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'h',type:'hole',x:8,y:30,diameter:'1/2'})];look(n+' печать',shapeSheetSvg(shapeDraftResult(),false));sWorkspaceTab='cutout';sView='production';[false,true].forEach(mm=>{sMetricDetail=mm;render();look(n+(mm?' мм':' экран'),document.querySelector('#shapeLivePreview svg').outerHTML);});sMetricDetail=false;};
+  open();setShapeType('custom');sDraft.polygon=Q.map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));all('custom');open();setShapeType('smart');all('smart');open();setShapeType('raked');all('raked');
+  open();render();shapeSketchOpen();window.confirm=()=>true;const k=ShapeSketch.empty(),V=Q.slice().reverse().map(q=>ShapeSketch.addPt(k,q[0],q[1]).id);V.forEach((id,i)=>ShapeSketch.addSide(k,id,V[(i+1)%V.length]));shapeSketchSave(k);sWorkspaceTab='cutout';sView='production';render();look('sketch',document.querySelector('#shapeLivePreview svg').outerHTML);
+  cancelShapeEdit();return bad;
+ }),[]);
  await t.c.close();
 };

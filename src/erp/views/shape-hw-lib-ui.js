@@ -373,7 +373,7 @@ function shapeHwCornerSide(item,g,wins){
 /* Вырез на чертеже: оси из shapeHwItemFrame (дюймы) переводятся в точки экрана; обрезка — по стеклу и окнам. */
 function shapeHwItemCutSvg(item,T,pt,AT){
   if(!item||!item.cut||!pt||!pt.edge||!T||!T.P)return '';
-  var gm=shapeIsDxfSource(sDraft)?null:shapeManufacturingGeometry(),wins=shapeHwWindows(),o=shapeHwItemFrame(item,{P:T.P,b:T.b,V:gm&&gm.V},wins);if(!o)return '';
+  var gm=shapeIsDxfSource(sDraft)?null:shapeManufacturingGeometry(),wins=shapeHwWindows(),o=shapeHwItemFrame(item,{P:T.P,b:T.b,V:gm&&gm.V,ids:gm&&gm.ids},wins);if(!o)return '';
   var P0=AT([o.x,o.y]),Pt=AT([o.x+o.tx,o.y+o.ty]),Pn=AT([o.x+o.nx,o.y+o.ny]),sc=T.sc||1,f=function(n){return Math.round(n*10)/10;};
   var ring=function(P){return 'M'+P.map(function(q){var z=AT(q);return f(z[0])+' '+f(z[1]);}).join('L')+'Z';};
   return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')});

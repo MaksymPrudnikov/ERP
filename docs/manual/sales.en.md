@@ -308,6 +308,15 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   “fabricated after edgework”. The batch, the Maver and Disai files and a second lite with an inset are cut exactly as the
   Cutting Shape shows (14 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
+- **One cutting rule for every shape** — Smart, Custom, 2D sketch, DXF (owner, 14 Dec 2026):
+  - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — the two sides are cut to the corner where they meet, the
+    notch is made later. An L of 37 × 71 is cut as a 37 × 71 rectangle, the notch adds no border;
+  - **a recess in one side** (U, V) — the side is cut straight across it;
+  - any other inward part (an arrow) — a straight line from tip to tip.
+  A sloped top runs on to the corner: the cut can be slightly taller than the glass, the billed area does not grow.
+- **A notch larger than the rest of the side** is allowed in Smart (37 × 71 with a 20 × 51 notch: A 71, B 37, C 20, E 51, F 20).
+  Top notches that run into each other — “the corner notches overlap”. In Smart the notch has its own work (Hand notch / CNC
+  notch); for Custom, 2D sketch and DXF add it yourself (+ Add service).
 - **DXF files from ERP are lines and arcs** (Finished DXF with and without cutouts, Cutting DXF, the check file, a lite DXF):
   a radius is one ARC, with points only at its start and end where it meets the lines; a circle is one CIRCLE, as in Smart
   glass files (owner, 10 Dec 2026). Hardware cutouts and window corner radii keep their exact numbers (R 3/16, R 3/8,
@@ -318,7 +327,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   window title and in the strip under the drawing; the print is as before. The 50 / 60 overall size and Muntin numbers
   cannot be dragged off the sheet.
 - The **Production Drawing** of a DXF shape is the same drawing as for a regular shape: the length of every edge of
-  the file, overall size and the apex offset from the left edge (a triangle's "39 7/16"). Edge processing is
+  the file, overall size and where the apex sits — both parts, left and right of it. Edge processing is
   labelled inside the contour; a click on an edge selects it in Edge processing. **Print / PDF** prints this drawing.
 - The **mm** button (next to the tabs) works for DXF too: sizes in mm, inches in grey, angles.
 - The **stamp** is text only, no frame, on screen and on paper. Drag it with the mouse right on the drawing (DXF and regular shapes); on
@@ -331,9 +340,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   it is drawn larger than it is, the dashed line is true level or plumb. This works for every shape: Custom, Smart-Shape,
   Raked, DXF, 2D sketch, the smaller lite of a unit. Straight sides and big slopes (Raked 48 × 72 / 36) stay to scale, as before.
 - The dashed plumb or level line is always **outside** the glass, in inches and in mm. The **out** (1/8, 1/4) is at the
-  end of the slope, at the corner, between the dashed line and the glass: the slope is drawn wide enough for the number to fit
-  there (no narrower than on Smart-Shape). In mm the number is wider («15.88» instead of «5/8»): the slope is drawn a little steeper
-  and the number takes the size of mm side lengths. Drag the number wherever it suits you.
+  end of the slope, at the corner, between the dashed line and the glass, the same for every shape (Smart too, 14 Dec 2026):
+  each slope is drawn wide enough for its own number, and two slopes in a row each get their own gap. When it does not fit (a side
+  shorter than the number, a narrow notch), the number stands right behind the dashed line. Drag the number wherever it suits you.
 - The **size** of such a side is straight, from point to point: 32 7/16, the way a tape measures it.
 - **Mm:** the main size is straight too; the length **along the slope** is in brackets next to the edge: (1219.22) for a
   straight 1219.20. The same hundredths are not written twice. The number can be moved and removed (**hide**) like any other.
@@ -351,9 +360,13 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   label is in its own place, a short tail from the hole stays, as before.
 - **A hole** (11 Dec 2026) is drawn at its true size (a tiny one no smaller than a dot); the dimensions from the edges run
   to its **center**, marked with “+”; for a pair or a triple the C-C runs center to center.
+- **The apex and sloped sides** (14 Dec 2026, the same for every shape): a house shape, a triangle and any apex show both parts —
+  25 | 25, or 20 | 30 when it is off centre, so you see at once whether it is in the middle; an apex on the side is measured by
+  height. The length of a sloped side is a dimension with arrows from end to end; with hinges or clamps on it, it stands beyond
+  their dimensions.
 - **The drawing look** (11 Dec 2026, ERP's own style): edges use a dark palette (A dark blue, B bronze, C aubergine, D
   dark green, then E–L), neighbour edges stay distinct for colour-vision deficiencies too; edges are thicker. Fabrication
-  dimensions are graphite, the arrowhead the same size as before, no red. The same for every shape: rectangle, Smart,
+  dimensions are graphite. Every dimension has the same solid arrowhead (14 Dec 2026). The same for every shape: rectangle, Smart,
   Raked, triangle, Custom, 2D and DXF. In the dark theme the drawing stays a light sheet, like paper. Print is as before
   (colours from Drawing).
 - **On the drawing: Name | Sizes** — in the template of a hinge, clamp or patch (11 Dec 2026). Name (the default) shows
@@ -463,9 +476,12 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   the real length along the side edge, e.g. **side 3 1/16**.
 - A cutout always goes **into the glass**: on the inner edge of a concave shape (an L glass, a recess), on the side of an
   inner cutout (a clamp, holes, your own cutout from the window) and on an arc — along the tangent at the mark. On a 2D
-  sketch or DXF shape a model from the library is placed the same way as on a regular shape. On Custom and Smart shapes a
-  hinge, clamp or patch goes only on Left / Right / Top / Bottom: a click on an inner edge is refused — draw such a shape
-  as a 2D sketch.
+  sketch or DXF shape a model from the library is placed the same way as on a regular shape.
+- **A hinge, clamp or patch goes on any straight edge** (Custom and Smart, 14 Dec 2026): the inner edge of an L, the second
+  slope, a notched corner. Click the edge or pick it in the **Edge** list: `Edge C (right, 40″)` — the letter as in Edge
+  processing, the way the edge faces, its length. Next to an inner corner the size runs from the outer end of the edge by
+  default (**Reference** changes it). If the corner with this edge is removed, the mark moves to the outer edge of the same
+  side and a yellow line says “its edge was removed”: pick the Edge again.
 - A new model (+ New, ⧉ Copy): name, Maker (your own list), Link, cutout type and numbers. A name this kind already
   has cannot be saved — the field turns red and Add is off.
 - **Your own cutout** — type **Own drawing (2D)** → **✎ Draw in 2D**: the same 2D sketch as for a shape. Draw the cutout
