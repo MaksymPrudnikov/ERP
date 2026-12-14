@@ -304,7 +304,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **The cutting table cuts only the outer hull** — for every shape (2D sketch, DXF, Custom Shape, Smart shape; owner,
   10 Dec 2026: “no inner cuts on the cutting table — it can ruin the glass”). Only cut lines go to the table, no recess
   outlines and no dotted lines; inner corners and recesses are made after edgework (CNC, waterjet), the Cutting Shape says
-  “fabricated after edgework”. DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
+  “fabricated after edgework”. The batch, the Maver and Disai files and a second lite with an inset are cut exactly as the
+  Cutting Shape shows (14 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
 - **DXF files from ERP are lines and arcs** (Finished DXF with and without cutouts, Cutting DXF, the check file, a lite DXF):
   a radius is one ARC, with points only at its start and end where it meets the lines; a circle is one CIRCLE, as in Smart

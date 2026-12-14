@@ -39,7 +39,7 @@ function equalClearPositions(count,span,inset,face){
   return {positions:a,clear:clears.length?clears[0]:0,clears:clears};
 }
 function productionGeometry(M,W,H){
-  M=normalizeMuntinModel(M);var P=M.production,MP=muntinProduct(M.productId),face=Math.max(0,+MP.faceWidthIn||0),ix=Math.max(0,+P.edgeInsetX||0),iy=Math.max(0,+P.edgeInsetY||0),ec=Math.max(0,+P.endClearance||0);
+  M=normalizeMuntinModel(M);var P=M.production,MP=muntinProductOf(M),face=Math.max(0,+MP.faceWidthIn||0),ix=Math.max(0,+P.edgeInsetX||0),iy=Math.max(0,+P.edgeInsetY||0),ec=Math.max(0,+P.endClearance||0);
   var eqV=equalClearPositions(M.layout.verticalBars,W,ix,face),eqH=equalClearPositions(M.layout.horizontalBars,H,iy,face);
   var v=P.mode==='custom'?P.verticalPositions.slice(0,M.layout.verticalBars):eqV.positions.slice();
   var h=P.mode==='custom'?P.horizontalPositions.slice(0,M.layout.horizontalBars):eqH.positions.slice();

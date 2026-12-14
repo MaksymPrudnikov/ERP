@@ -604,6 +604,17 @@ function salesMuntinCatalogRate(order,line){
 }
 /* Как считать Muntin — «Count by» работы в Works: деления, футы бара, бары, юнит. */
 function salesMuntinCountBy(){const r=salesServiceRateRow('muntinSection');return r&&r.countBy&&SERVICE_MUNTIN_COUNT[r.countBy]?r.countBy:'sections';}
+/* Сохранённая строка держит способ, которым посчитана, рядом со своей ставкой
+   (chargePricing.by), до Update prices: в заказе дописали только заметку, а Save
+   пересчитал Muntin по новому Count by (аудит 13.12.2026). У строк, записанных
+   без него, способ виден по записанному количеству (line.measure). */
+function salesMuntinLineBy(line){
+ const rec=line&&line.chargePricing&&line.chargePricing['MUNTIN:section'];
+ if(!rec)return salesMuntinCountBy();
+ const row=rec.by?null:(line.measure&&line.measure.rows||[]).find(r=>r.key==='MUNTIN:section');
+ return rec.by||row&&Object.keys(SALES_MUNTIN_LABEL).find(k=>SALES_MUNTIN_LABEL[k]===row.label)||'sections';
+}
+function salesMuntinByOf(line,key){return key==='MUNTIN:section'?{by:salesMuntinLineBy(line)}:{};}
 function salesMuntinQtyOf(m,shape,by){
  if(!m||!m.enabled)return 0;
  const v=Math.max(0,+m.verticalBars||0),h=Math.max(0,+m.horizontalBars||0);if(!v&&!h)return 0;
@@ -1624,11 +1635,11 @@ function salesChargePricingState(line,row,order){
  const effective=lineRate!=null?lineRate:(orderRate!=null?orderRate:catalog),origin=lineRate!=null?'line':(orderRate!=null?'order':(catalog!=null?(from?'list':'catalog'):'missing'));
  return {catalogRate:catalog,orderRate:orderRate,lineRate:lineRate,effectiveRate:effective,manual:lineRate!=null,origin:origin,from:from,missing:effective==null};
 }
-function salesEnsureChargePricing(line,row){if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};if(!line.chargePricing[row.key])line.chargePricing[row.key]=Object.assign({catalogRate:row.catalogRate==null?null:row.catalogRate,orderRate:null},row.from?{from:row.from}:{});return line.chargePricing[row.key];}
+function salesEnsureChargePricing(line,row){if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};if(!line.chargePricing[row.key])line.chargePricing[row.key]=Object.assign({catalogRate:row.catalogRate==null?null:row.catalogRate,orderRate:null},row.from?{from:row.from}:{},salesMuntinByOf(line,row.key));return line.chargePricing[row.key];}
 function salesEnsureOrderServicePricing(){if(!soDraft.servicePricing||typeof soDraft.servicePricing!=='object')soDraft.servicePricing={};return soDraft.servicePricing;}
 function salesSnapshotAllChargePricing(){if(!soDraft)return;(soDraft.lines||[]).forEach(function(line){salesLineChargeRows(line).forEach(function(row){salesEnsureChargePricing(line,row);});});}
 function salesSetChargeOrderRate(lineId,key,v){const line=(soDraft.lines||[]).find(x=>x.id===lineId);if(!line)return;const row=salesLineChargeRows(line).find(x=>x.key===key);if(!row)return;const rec=salesEnsureChargePricing(line,row),txt=String(v==null?'':v).trim();if(txt===''){rec.orderRate=null;render();return;}const n=Number(txt);if(!Number.isFinite(n)||n<0){alert('Enter a valid non-negative line rate.');render();return;}rec.orderRate=Math.round(n*10000)/10000;render();}
-function salesResetChargeRate(lineId,key){const line=(soDraft.lines||[]).find(x=>x.id===lineId);if(!line)return;const row=salesLineChargeRows(line).find(x=>x.key===key);if(!row)return;if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};const saved=Object.prototype.hasOwnProperty.call(line.chargePricing,key)?line.chargePricing[key]:null;line.chargePricing[key]={catalogRate:saved?saved.catalogRate:(row.catalogRate==null?null:row.catalogRate),orderRate:null};render();}
+function salesResetChargeRate(lineId,key){const line=(soDraft.lines||[]).find(x=>x.id===lineId);if(!line)return;const row=salesLineChargeRows(line).find(x=>x.key===key);if(!row)return;if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};const saved=Object.prototype.hasOwnProperty.call(line.chargePricing,key)?line.chargePricing[key]:null;line.chargePricing[key]=Object.assign({catalogRate:saved?saved.catalogRate:(row.catalogRate==null?null:row.catalogRate),orderRate:null},salesMuntinByOf(line,key));render();}
 function salesSetOrderGroupRate(groupKey,v){
  const txt=String(v==null?'':v).trim(),map=salesEnsureOrderServicePricing();if(txt===''){delete map[groupKey];render();return;}const n=Number(txt);if(!Number.isFinite(n)||n<0){alert('Enter a valid non-negative order-wide rate.');render();return;}map[groupKey]={catalogRate:null,orderRate:Math.round(n*10000)/10000};
  /* A bulk order-rate edit means "all of this service". Clear old line exceptions
@@ -1679,7 +1690,7 @@ function salesShapeByRef(ref){
    тем же makeup остаются без бара и без цены. */
 function salesMuntinSections(line){return salesMuntinSectionsOf(salesLineMuntin(line));}
 function salesMuntinChargeRows(line,order){
- const by=salesMuntinCountBy(),n=salesMuntinQtyOf(salesLineMuntin(line),line&&salesShapeByRef(line.shapeRef),by);
+ const by=salesMuntinLineBy(line),n=salesMuntinQtyOf(salesLineMuntin(line),line&&salesShapeByRef(line.shapeRef),by);
  if(!n||!salesLineAllowsMuntin(line,order))return [];
  /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
  return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];

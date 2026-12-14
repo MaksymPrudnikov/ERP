@@ -25,9 +25,20 @@ function normalizeMuntinProduct(P){
 var MUNTIN_BARS=MUNTIN_DEFAULTS.map(normalizeMuntinProduct);
 /* Профили ведёт ERP (Data → IGU parts → Muntin bars, 12.12.2026): MUNTIN_BARS —
    их копия. Выключенный профиль старая форма видит как был: выключение прячет
-   его из выбора, а не перекрашивает уже нарисованные бары. */
+   его из выбора, а не перекрашивает уже нарисованные бары. Удалённый заводской
+   остаётся заводским: им нарисованы заказы в архиве, снимка (bar) у них нет.
+   Удалённый свой — назван удалённым: чужой профиль за выбранный не выдаём. */
 function muntinProduct(id){
   for(var i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].id===id)return MUNTIN_BARS[i];
+  for(i=0;i<MUNTIN_DEFAULTS.length;i++)if(MUNTIN_DEFAULTS[i].id===id)return normalizeMuntinProduct(MUNTIN_DEFAULTS[i]);
+  if(id)return Object.assign(normalizeMuntinProduct({id:id,label:'Removed profile — check colour and size'}),{removed:true});
   for(i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
   return normalizeMuntinProduct(MUNTIN_DEFAULTS[1]);
+}
+/* Снимок профиля в раскладке (bar): пишется при Save фигуры, чертёж заказа читает его. Профиль в Data переименовали,
+   перекрасили или удалили — заказ в работе держит свои цвет и размер (владелец, 14.12.2026). Без снимка — из списка. */
+function muntinProductOf(m){var b=m&&m.bar;return b&&b.id===m.productId?normalizeMuntinProduct(b):muntinProduct(m&&m.productId);}
+function muntinSnap(m){
+  if(!m||!m.enabled||m.bar)return;
+  var p=muntinProduct(m.productId);if(!p.removed)m.bar=normalizeMuntinProduct(Object.assign({},p,{enabled:true}));
 }

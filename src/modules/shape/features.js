@@ -180,13 +180,14 @@ function shapeNormalizeMuntin(raw){
   raw=raw&&typeof raw==='object'?raw:{};
   if(!raw.enabled)return {};
   var bar=function(n){var v=Math.round(+n);return Number.isFinite(v)&&v>=0?Math.min(12,v):0;};
-  var id=String(raw.productId||'').trim();
-  var known=typeof MUNTIN_BARS!=='undefined'&&MUNTIN_BARS.some(function(x){return x.id===id;});
+  /* Записанный профиль остаётся, даже если в списке его нет: при загрузке фигуры читаются раньше Data → Muntin bars, и
+     свой профиль после F5 становился чёрным 5/8″ (аудит 13.12.2026). */
   var out={enabled:true,
-    productId:known?id:SHAPE_MUNTIN_DEFAULT_PRODUCT,
+    productId:String(raw.productId||'').trim()||SHAPE_MUNTIN_DEFAULT_PRODUCT,
     verticalBars:raw.verticalBars==null?1:bar(raw.verticalBars),
     horizontalBars:raw.horizontalBars==null?1:bar(raw.horizontalBars),
     flipped:raw.flipped===true};
+  if(raw.bar&&raw.bar.id===out.productId&&typeof normalizeMuntinProduct==='function')out.bar=normalizeMuntinProduct(raw.bar);
   /* Камеру выбирают только у Triple. Пустое значение не превращаем в первую
      камеру: старые записи не содержат подтверждённого положения бара. */
   if(raw.cavityIndex===0||raw.cavityIndex===1||raw.cavityIndex==='0'||raw.cavityIndex==='1')out.cavityIndex=+raw.cavityIndex;

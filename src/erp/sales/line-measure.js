@@ -22,8 +22,8 @@
    Не сошёлся — строку считают по фигуре, как раньше, а запишет её
    следующий Save. Справочники Master Data (стекло, ставки, прайсы клиента)
    в отпечаток не входят: сохранённый заказ от них не меняется (владелец,
-   20.10.2026). При Save (пишется прайс заказа, salesBookRec) — всегда расчёт
-   по фигуре: прайс заказа — ровно те цены, по которым он посчитан.
+   20.10.2026). Прайс заказа (salesBookRec) — всегда расчёт по фигуре: ровно те
+   цены, по которым он посчитан.
    ===================================================================== */
 const SALES_MEASURE_SKIP=new Set(['measure','qty','chargePricing','priceManual','batchedAt','cutStartedAt','batchNo','batchManaged',
  'onHold','holdReason','holdAt','heldUnits','cancelledUnits','shipQueue','mark','notes','weightExtras']);
@@ -45,7 +45,9 @@ function salesMeasurePart(x,keep){
 }
 function salesMeasureSig(line,order){
  const own={},keep=readDbOrder(order);Object.keys(line).forEach(k=>{if(!SALES_MEASURE_SKIP.has(k))own[k]=line[k];});
- const shape=ref=>salesMeasurePart(ref&&ref.id?salesShapeByRef(ref):null,keep),lites={};
+ /* Снимок профиля Muntin количеств не меняет: дописали его старой фигуре — записанное прежнее. */
+ const bare=s=>s&&s.muntin&&s.muntin.bar?Object.assign({},s,{muntin:Object.assign({},s.muntin,{bar:undefined})}):s;
+ const shape=ref=>salesMeasurePart(ref&&ref.id?bare(salesShapeByRef(ref)):null,keep),lites={};
  Object.keys(line.liteShapes||{}).sort().forEach(k=>{lites[k]=shape(line.liteShapes[k]);});
  const m=(order.makeups||[]).find(x=>x&&x.id===line.makeupId)||null;
  /* Числа надбавок заказа (минимальная площадь) — только когда они есть:
@@ -56,6 +58,8 @@ function salesMeasureSig(line,order){
  if(order.minArea)parts.push('min:'+salesMeasurePart(order.minArea,keep));
  /* Фигура по режущему прямоугольнику — только у новых заказов: отпечатки старых прежние. */
  if(order.shapeCut)parts.push('shape-cut');
+ /* Способ счёта Muntin, записанный в строке (chargePricing.by), — только когда он есть. */
+ const by=((line.chargePricing||{})['MUNTIN:section']||{}).by;if(by)parts.push('muntin:'+by);
  /* Метка правил количеств: сменили правило — сменить метку, и записанные раньше строки считаются заново
     (тест «сторож метки» в test/line-measure.js). inches-2 — дюймы кромки как в Spiel (02.11.2026);
     inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026). */
@@ -69,10 +73,13 @@ function salesMeasureLive(line,order){
  finally{salesMeasureOff--;}
 }
 /* pre — посчитанное заранее Save в фоне (erp/sales/save-job): строка с тем же
-   отпечатком берёт готовое. */
+   отпечатком берёт готовое. Строку, в которой ничего не правили, Save оставляет
+   с записанными количествами: сумма до и после Save одна, что бы ни сменилось в
+   Master Data или в расчёте (аудит 13.12.2026). Заново — по Update prices. */
 function salesMeasureWrite(order,pre){
  (order&&order.lines||[]).forEach(l=>{
   const sig=salesMeasureSig(l,order),p=pre&&pre.get(l.id);
+  if(l.measure&&l.measure.sig===sig&&l.measure.lites)return;
   if(p&&p.sig===sig){l.measure={sig,rows:p.rows,areas:p.areas,lites:p.lites};if(typeof window!=='undefined'&&window.GF_SCOPE_CHECK)salesMeasureCheck(l,order,l.measure);return;}
   const m=salesMeasureLive(l,order);l.measure={sig,rows:m.rows,areas:m.areas,lites:m.lites};
  });
