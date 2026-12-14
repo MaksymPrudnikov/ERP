@@ -57,7 +57,8 @@
 
 - **Spacers, Gas, Sealants, IGU parts, Interlayers, Frit, Spandrel** — карточки с вкладками (General, Units,
   Measurements, Purchase, Prices, Stock, Consumption): единица хранения и закупки, «в упаковке», плотность плёнки,
-  расход. Склад этих позиций — Inventory → Consumables.
+  расход. Склад этих позиций — Inventory → Consumables. **×** убирает строку из списков и выбора; заказы, где она стоит,
+  держат её название, вес и свою цену. Новому заказу удалённое цены не даст (14.12.2026).
 - **Цена — всегда со своей единицей**: в карточке «Price, CAD per sq ft» (по Sales unit на вкладке Units), в списке —
   число и под ним «per sq ft», «per each». Пусто в Sales unit — sq ft (владелец, 17.11.2026).
 - **Frit и Spandrel** продаются за **sq ft**, **inch** (погонный дюйм периметра, стороны вверх до дюйма) или **each**

@@ -20,7 +20,8 @@
 **Как устроено**: запись `{tbl, id, seq, data}`, `storageCommand(fn, scope)` пишет только изменённое,
 `storageFlush`; отказ — «Not saved…» и Retry; Export v2 — `glazing_system_data.ndjson` построчно; архив
 `archive.js` (`archiveDue`, `archiveAuto` пачками по 20 при пустой очереди, день — один ПК (`erp_archive_take`), `archiveFloor` — номера не повторяются,
-`archiveReturn`, `archiveOpen`); указатели `readScope` / `readMemo`. Посчитанное только из базы живёт до записи
+`archiveReturn`, `archiveOpen`; **заказ в архиве заперт** (владелец 14.12): материал, удалённый из Data, — в `DB.removedMaterial`
+(`mdRemoveRow`, находит `mdById`, без цены), названия на день ухода — `order.pinned` (`mdPinsOf`; листы — через `mdWithPins`)); указатели `readScope` / `readMemo`. Посчитанное только из базы живёт до записи
 (`READ_KEEP`): суммы заказов (`finTotalsKeep`, после F5 — в простое сразу), себестоимость (`costOrder`), цена, площадь
 и отпечаток строки заказа из базы (`readLine`, `readDbOrder`; черновик `soDraft` — на отрисовку). Запись сбрасывает
 всё, кроме своей записи только заказов и их журнала (Notes списка — `touchScope`, On Hold): себестоимость других
