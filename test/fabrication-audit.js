@@ -105,6 +105,12 @@ module.exports=async function({page,eq}){
   addPolygonVertex();out.reused=sDraft.manufacturingItems[0].onEdge;shapeSetManufacturingEdge('k','top');out.fixed=[warn(),sDraft.manufacturingItems[0].onEdge===undefined];return out;
  }),{up:'30,30',turn:['right E:PV4',true],gone:[true,1,'Removed edge — pick one','removed'],reused:'removed',fixed:[0,true]});
 
+ eq('стороны нет — в списке Edge её нет: у треугольника и крутого «домика» «Top» ставил петлю на низ; старая метка становится Bottom на том же месте',await p.evaluate(()=>{
+  const list=()=>{sManufacturingSelected='k';render();return [...document.querySelector('[data-mi-card="k"] select').options].map(o=>o.textContent).filter(x=>/^(Left|Right|Top|Bottom)$/.test(x)).join();},put=()=>{sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'k',type:'hinge',edge:'top',distance:12})];},at=()=>{const it=sDraft.manufacturingItems[0],q=shapeManufacturingEdgePoint(it,shapeManufacturingGeometry());return [it.edge,Math.round(q.x),Math.round(q.y)].join(' ');};
+  const out={};cancelShapeEdit();openShapeNew('triangle');sDraft.w='50';sDraft.h='60';sDraft.thickness='10';sWorkspaceTab='cutout';sView='production';put();out.tri=[list(),at()];
+  faPoly([[0,0],[0,45],[15,71],[37,45],[37,0]]);put();out.house=[list(),at()];faPoly([[0,0],[0,40],[25,60],[50,40],[50,0]]);put();out.flat=[list(),at().split(' ')[0]];return out;
+ }),{tri:['Left,Right,Bottom','bottom 12 0'],house:['Left,Right,Bottom','bottom 12 0'],flat:['Left,Right,Bottom,Top','top']});
+
  eq('+ Radius подряд — каждый раз свободный угол, чертёж на месте; углы кончились — сказано; Find в библиотеке вырезов — во всю ширину',await p.evaluate(()=>{
   faOpen();said.length=0;const ok=[];for(let i=0;i<4;i++){addShapeFeature('radius');ok.push(faOk());}const n=new Set(sDraft.features.map(f=>f.vertexId)).size;addShapeFeature('radius');const out={ok,n,count:sDraft.features.length,said:said.slice()};
   faOpen();shapeHwLibOpen('hinge');const f=document.querySelector('.shape-hw-head input').getBoundingClientRect(),h=document.querySelector('.shape-hw-head').getBoundingClientRect();return Object.assign(out,{find:Math.round(h.width-f.width)});

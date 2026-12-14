@@ -349,7 +349,7 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
     var tangent=shapeDxfTangentAllowanceIssue(ShapeModule.dxfEdges(shape).map(function(e){return Object.assign({},e,{allowance:allowById[e.id]||0});}));if(tangent)return {valid:false,reason:tangent.reason,tangentAllowanceConflict:true};
     /* На стол — внешняя оболочка, та же, что на Cutting Shape (владелец, 10.12.2026: «внешне можно, а вовнутрь нельзя»;
        аудит 13.12.2026: батч и файлы станка резали по самой фигуре). */
-    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds,true);
+    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds);
     var off=shapeOffsetVariable(contour.points,contour.dist);
     if(!off.valid)return {valid:false,reason:'Effective cutting offset failed: '+off.error};
     var fb=fabEdgeBounds(points),cb=fabEdgeBounds(off.points);
@@ -389,9 +389,8 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   var inner=shapeInsetVariable(base.finishedPoints,per(insets));
   if(!inner.valid)return {valid:false,reason:'Lite inset failed: '+inner.error};
   ids=inner.from.map(function(k){return ids[k];});
-  /* Рез — внешняя оболочка и у стекла с отступом (см. ветку DXF выше). Паз пресета сперва заливается продолжением
-     кромок, как на Cutting Shape; рядом с радиусом продолжать нечего — сразу оболочка. */
-  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids,shapeIsDxfSource(shape)||shape.type==='custom'||!!geo&&Object.keys(geo.radiusMeta||{}).length>0);
+  /* Рез — по тому же правилу, что у всех (shapePrepareCuttingContour). */
+  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids);
   var cut=shapeOffsetVariable(contour.points,contour.dist);
   if(!cut.valid)return {valid:false,reason:'Effective cutting offset failed: '+cut.error};
   /* У сдвинутого внутрь контура кромки КОРОЧЕ — по ним и считается счёт, иначе

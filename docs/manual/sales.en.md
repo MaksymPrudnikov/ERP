@@ -308,10 +308,12 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   “fabricated after edgework”. The batch, the Maver and Disai files and a second lite with an inset are cut exactly as the
   Cutting Shape shows (14 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
-- **A square notch in a corner** (an L glass, Top Right Notch, steps, a T) — the table cuts the whole rectangle, the notch is made
-  later (owner, 14 Dec 2026). It does not matter where it is drawn: Smart, Custom, 2D sketch or DXF. Such a notch adds no border.
-  A V recess, a skewed wall and a steep slope are cut along the outer hull, as before. A top with a slight slope runs on to the
-  corner: the cut can be a fraction of an inch taller than the glass, the billed area does not grow.
+- **One cutting rule for every shape** — Smart, Custom, 2D sketch, DXF (owner, 14 Dec 2026):
+  - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — the two sides are cut to the corner where they meet, the
+    notch is made later. An L of 37 × 71 is cut as a 37 × 71 rectangle, the notch adds no border;
+  - **a recess in one side** (U, V) — the side is cut straight across it;
+  - any other inward part (an arrow) — a straight line from tip to tip.
+  A sloped top runs on to the corner: the cut can be slightly taller than the glass, the billed area does not grow.
 - **A notch larger than the rest of the side** is allowed in Smart (37 × 71 with a 20 × 51 notch: A 71, B 37, C 20, E 51, F 20).
   Top notches that run into each other — “the corner notches overlap”. In Smart the notch has its own work (Hand notch / CNC
   notch); for Custom, 2D sketch and DXF add it yourself (+ Add service).
@@ -325,7 +327,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   window title and in the strip under the drawing; the print is as before. The 50 / 60 overall size and Muntin numbers
   cannot be dragged off the sheet.
 - The **Production Drawing** of a DXF shape is the same drawing as for a regular shape: the length of every edge of
-  the file, overall size and the apex offset from the left edge (a triangle's "39 7/16"). Edge processing is
+  the file, overall size and where the apex sits — both parts, left and right of it. Edge processing is
   labelled inside the contour; a click on an edge selects it in Edge processing. **Print / PDF** prints this drawing.
 - The **mm** button (next to the tabs) works for DXF too: sizes in mm, inches in grey, angles.
 - The **stamp** is text only, no frame, on screen and on paper. Drag it with the mouse right on the drawing (DXF and regular shapes); on
@@ -358,6 +360,10 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   label is in its own place, a short tail from the hole stays, as before.
 - **A hole** (11 Dec 2026) is drawn at its true size (a tiny one no smaller than a dot); the dimensions from the edges run
   to its **center**, marked with “+”; for a pair or a triple the C-C runs center to center.
+- **The apex and sloped sides** (14 Dec 2026, the same for every shape): a house shape, a triangle and any apex show both parts —
+  25 | 25, or 20 | 30 when it is off centre, so you see at once whether it is in the middle; an apex on the side is measured by
+  height. The length of a sloped side is a dimension with arrows from end to end; with hinges or clamps on it, it stands beyond
+  their dimensions.
 - **The drawing look** (11 Dec 2026, ERP's own style): edges use a dark palette (A dark blue, B bronze, C aubergine, D
   dark green, then E–L), neighbour edges stay distinct for colour-vision deficiencies too; edges are thicker. Fabrication
   dimensions are graphite, the arrowhead the same size as before, no red. The same for every shape: rectangle, Smart,
