@@ -14,7 +14,8 @@ function viewSales(){
  if(typeof cutEst!=='undefined'&&cutEst&&soEdit===null&&typeof viewSalesCutEstimate==='function')return viewSalesCutEstimate();
  return `<div class="page-head sales-page-head"><div><h2>Sales</h2></div><span class="pill info">Stage 3B</span></div>${salesOrdersPane()}`;
 }
-function salesOrdersPane(){return soEdit!==null?salesOrderEditor():salesOrderList();}
+/* Материалы заказа из архива — с именами на день ухода, как в его документах (mdWithPins). */
+function salesOrdersPane(){return soEdit!==null?mdWithPins(soDraft,salesOrderEditor):salesOrderList();}
 /* Список — views/sales-list-ui: колонки, фильтры, итоги, On Hold. */
 function salesOrderList(){return salesListView();}
 /* Поле Customer с подсказками (пункт 12; владелец 30.10.2026: «искать с

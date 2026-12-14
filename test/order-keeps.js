@@ -84,6 +84,63 @@ module.exports=async function({page,eq}){
   Object.keys(keep).forEach(k=>{DB[k]=keep[k];});DB.removedMaterial=[];normalizeMasterData();touch();return out;
  }),{gone:true,total:true,same:[true,true,true,true],hidden:[false,false,0],copy:true});
 
+ /* Ревью 14.12.2026: экран архивного заказа показывал новое имя стекла, а счёт и Work order — прежнее. */
+ const names=await p.evaluate(async()=>{
+  window.confirm=()=>true;
+  oqReset();
+  DB.shapeDef=[];
+  DB.removedMaterial=[];
+  const TABLES=['glassProduct','spacerVariant','gasProduct'],keep=JSON.parse(JSON.stringify(Object.fromEntries(TABLES.map(k=>[k,DB[k]]))));
+  const make=()=>{const id=oqOrder(oqCustomer());salesDraftDrop();return id;};
+  const old=make(),live=make();
+  storageCommand(()=>{const x=salesRecord(old);x.status='done';x.statusDates=Object.assign({},x.statusDates,{done:'2026-01-10T12:00:00.000Z'});});
+  const o=salesRecord(old),total=finOrderTotals(o).grand;
+  const pay={customerId:o.customerId,date:'2026-01-15',method:'cash',reference:'',note:'',amount:total,allocations:[{orderId:old,amount:total}],currency:'CAD'};
+  finPersist(()=>finSaveReceiptRecord(pay,'','',true));
+  await storageFlush();
+  archiveRun('2026-06-01',{});
+  await storageFlush();
+  DB.glassProduct.forEach(g=>{g.name='ZZ '+g.name;g.shortName='ZZ'+g.code;});
+  DB.gasProduct.forEach(g=>{g.name='ZZ '+g.name;});
+  DB.spacerVariant.forEach(x=>{x.name='ZZ '+x.name;x.system='ZZ '+x.system;});
+  touch();
+  /* Видимое: текст экрана без списков и выбранное в каждом списке. */
+  const seen=()=>{
+   soExpandAll=true;
+   tab='sales';
+   render();
+   const copy=document.querySelector('#app').cloneNode(true),picked=[...document.querySelectorAll('#app select')].map(x=>x.selectedOptions[0]?x.selectedOptions[0].textContent:'');
+   copy.querySelectorAll('select').forEach(x=>x.remove());
+   return copy.textContent+' '+picked.join(' ');
+  };
+  const guard=window.GF_SCOPE_CHECK;
+  window.GF_SCOPE_CHECK=false;
+  await archiveOpen(old);
+  const screen=seen(),paper=['invoice','workOrder'].map(k=>JSON.stringify(docBuildModel(k,soDraft))).join(''),out={};
+  out.screen=[/ZZ/.test(screen),/6CLEAR/.test(screen),/Argon/.test(screen),/Black Warm Edge/.test(screen)];
+  out.paper=/ZZ/.test(paper);
+  out.total=finOrderTotals(salesRecord(old)).grand===total;
+  const copied=salesCopyOrderDraft(salesRecord(old));
+  out.copy='pinned' in copied;
+  salesDraftDrop();
+  archiveVisitEnd();
+  salesOrderEdit(live);
+  const now=seen();
+  out.live=[/ZZ6CLEAR/.test(now),/ZZ Argon/.test(now),/ZZ Black Warm Edge/.test(now)];
+  soExpandAll=false;
+  salesDraftDrop();
+  window.GF_SCOPE_CHECK=guard;
+  TABLES.forEach(k=>{DB[k]=keep[k];});
+  normalizeMasterData();
+  touch();
+  return out;
+ });
+ eq('архив: стекло, газ и распорку переименовали — на экране заказа прежние имена, новых нет',names.screen,[false,true,true,true]);
+ eq('архив: счёт и Work order — с теми же прежними именами',names.paper,false);
+ eq('архив: сумма после переименования та же',names.total,true);
+ eq('архив: копия заказа — без имён на день архива',names.copy,false);
+ eq('заказ в работе после переименования показывает новые имена',names.live,[true,true,true]);
+
  eq('выключенный газ и удалённая распорка старого заказа стоят в выборе собой, а не первыми из списка; новому заказу удалённое цены не даёт',await p.evaluate(()=>{
   window.confirm=()=>true;const keep=JSON.parse(JSON.stringify({spacerVariant:DB.spacerVariant,gasProduct:DB.gasProduct}));oqReset();const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);soExpandAll=true;
   const c=soDraft.makeups[0].cavities[0];DB.gasProduct.find(x=>x.id===c.gasProductId).active=false;const sys=mdById('spacerVariant',c.spacerVariantId).system;DB.spacerVariant.filter(x=>x.system===sys).slice().forEach(x=>mdRemoveRow('spacerVariant',x.id));touch();tab='sales';render();
