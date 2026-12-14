@@ -432,7 +432,7 @@ function salesMakeupUnitPrice(m,order){
  return {total:Math.round(total*100)/100,known:known};
 }
 function salesNonNegOrNull(v){const n=+v;return v===``||v==null||!isFinite(n)||n<0?null:Math.round(n*100)/100;}
-function salesActiveSpacerVariants(){return (DB.spacerVariant||[]).filter(x=>x.active!==false&&x.availability!=='inactive');}
+function salesActiveSpacerVariants(){return mdNamedRows('spacerVariant').filter(x=>x.active!==false&&x.availability!=='inactive');}
 function salesCavitySpacer(c){return mdById('spacerVariant',c&&c.spacerVariantId)||salesActiveSpacerVariants()[0]||null;}
 /* Рамка системы для камеры: той же ширины, а если такой у системы нет —
    ближайшей. В Spacer видны все системы, Width подстраивается под выбранную

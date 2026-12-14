@@ -1288,10 +1288,16 @@ function mdRemoveRow(table,id){
 function mdRemovedRow(table,id){const r=id&&(DB.removedMaterial||[]).find(x=>x&&x.id===table+':'+id);return r?r.row:null;}
 function mdRemovedRows(table){return (DB.removedMaterial||[]).filter(x=>x&&x.id.startsWith(table+':')).map(x=>x.row);}
 /* Названия материалов на день ухода заказа в архив (o.pinned, erp/archive): переименовали стекло в Data — счёт, Work order
-   и чертёж прежнего заказа печатаются как были. fn — сборка листа этого заказа. */
+   и чертёж прежнего заказа печатаются как были, и экран заказа показывает то же (14.12.2026). fn — сборка листа или экрана
+   этого заказа; mdNamedRows — строки каталога для его списков. */
 var mdPins=null;
 const MD_PIN_FIELDS=['name','code','shortName','thicknessMm','size','system'];
 function mdWithPins(order,fn){const was=mdPins;mdPins=order&&order.pinned||null;try{return fn();}finally{mdPins=was;}}
+function mdNamedRows(table){
+ const rows=DB[table]||[];
+ if(!mdPins)return rows;
+ return rows.map(x=>{const pin=x&&mdPins[table+':'+x.id];return pin?Object.assign({},x,pin):x;});
+}
 function mdPinsOf(order){
  const out={},add=(table,id)=>{const x=id&&mdById(table,id);if(!x)return;const p={};MD_PIN_FIELDS.forEach(k=>{if(x[k]!=null&&x[k]!=='')p[k]=x[k];});if(table==='glassProduct')p.shortName=x.shortName||'';out[table+':'+id]=p;};
  (order.makeups||[]).forEach(m=>{
@@ -1335,8 +1341,8 @@ function glassNameOwner(name,exceptId){
 /* Из выбора выпадает только снятое с производства. Отсутствие на складе —
    не запрет, а пометка «по предзаказу»: пользователь начал разговор именно
    с того, что заказать можно и то, чего у него нет. */
-function activeGlassProducts(){return (DB.glassProduct||[]).filter(x=>x.active!==false);}
-function activeSimple(key){return (DB[key]||[]).filter(x=>x.active!==false&&x.availability!=='inactive');}
+function activeGlassProducts(){return mdNamedRows('glassProduct').filter(x=>x.active!==false);}
+function activeSimple(key){return mdNamedRows(key).filter(x=>x.active!==false&&x.availability!=='inactive');}
 /* Действующие и выбранный: выключенный или удалённый материал старого заказа стоит в списке собой, а не первым попавшимся. */
 function activeWith(key,id){const rows=activeSimple(key),cur=id&&!rows.some(x=>x.id===id)?mdById(key,id):null;return cur?rows.concat([cur]):rows;}
 function glassIsPreorder(g){return !!g&&g.stocked!==true&&g.cut!==false;}
