@@ -50,9 +50,9 @@ module.exports=async function({page,eq}){
   /* Профиль без имени цвета, фигура без снимка (записана до 14.12.2026) и профиля больше нет. */
   const keep=DB.muntinBar,m=salesShapeByRef(salesRecord(id).lines[0].shapeRef).muntin;delete m.bar;
   DB.muntinBar=keep.map(b=>b.id==='MB-QA'?Object.assign({},b,{name:'Slim 3/4'}):b);muntinBarsSync();out.colour=bar();
-  DB.muntinBar=keep.filter(b=>b.id!=='MB-QA');muntinBarsSync();out.removed=bar();DB.muntinBar=keep;muntinBarsSync();
+  DB.muntinBar=keep.filter(b=>!['MB-QA','mb100_black'].includes(b.id));muntinBarsSync();out.removed=bar();m.productId='mb100_black';out.factory=bar();m.productId='MB-QA';DB.muntinBar=keep;muntinBarsSync();
   return out;
- },id),{f5:['MB-QA','Black'],saved:['MB-QA','Black'],drawn:true,lam:'Black',old:'White',colour:'Muntin bar: Slim 3/4 · 3/4″ × 1/4″ · Copper',removed:'Muntin bar: Removed profile — check colour and size'});
+ },id),{f5:['MB-QA','Black'],saved:['MB-QA','Black'],drawn:true,lam:'Black',old:'White',colour:'Muntin bar: Slim 3/4 · 3/4″ × 1/4″ · Copper',removed:'Muntin bar: Removed profile — check colour and size',factory:'Muntin bar: Black 1″ × 1/4″'});
 
  eq('заказ в работе держит снимок профиля Muntin: в Data профиль переименовали, перекрасили, расширили и удалили — чертёж прежний; у фигуры без снимка он дописывается перед правкой; отпечатки фигуры и количеств те же',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];['MB-S1','MB-S2'].forEach(k=>DB.muntinBar.push(normalizeMuntinBar({id:k,name:'Bronze 3/4',faceWidthIn:0.75,depthIn:0.25,exteriorColor:'Bronze',exteriorHex:'#8c5a2b',interiorHex:'#8c5a2b'})));normalizeMasterData();touch();
@@ -65,6 +65,17 @@ module.exports=async function({page,eq}){
   mdCatDelete('MB-S1');mdCatDelete('MB-S2');const deleted=JSON.stringify(ids.map(look))===before;
   return {snap,text,edited,now,gone:!DB.muntinBar.some(b=>/^MB-S/.test(b.id)),deleted};
  }),{snap:[true,false],text:'Muntin bar: Bronze 3/4 · 3/4″ × 1/4″',edited:true,now:'Gold 1',gone:true,deleted:true});
+
+ eq('заказ в архиве, а профиль со своей ценой удалили из Data: услуга, количество, ставка, счёт и Total те же',await p.evaluate(async()=>{
+  window.confirm=()=>true;oqReset();DB.shapeDef=[];DB.muntinBar.push(normalizeMuntinBar({id:'MB-AR',name:'Bronze 3/4',faceWidthIn:0.75,depthIn:0.25,exteriorColor:'Bronze',salePrice:6}));normalizeMasterData();touch();
+  const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);salesShapeByRef(soDraft.lines[0].shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'MB-AR',verticalBars:2,horizontalBars:1});if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();
+  const look=()=>{const o=salesRecord(id),l=o.lines[0],r=salesLineChargeRows(l,o).find(x=>x.key==='MUNTIN:section');return [r.label,r.basis,salesChargePricingState(l,r,o).effectiveRate,docServiceRows(l,1,o).find(x=>x.key==='MUNTIN:section').value,salesOrderCommercialTotals(o).grand];};
+  storageCommand(()=>{const x=salesRecord(id);x.status='done';x.statusDates=Object.assign({},x.statusDates,{done:'2026-01-10T12:00:00.000Z'});});const o=salesRecord(id),t=finOrderTotals(o).grand;finPersist(()=>finSaveReceiptRecord({customerId:o.customerId,date:'2026-01-15',method:'cash',reference:'',note:'',amount:t,allocations:[{orderId:id,amount:t}],currency:'CAD'},'','',true));
+  const before=look();await storageFlush();archiveRun('2026-06-01',{});await storageFlush();const gone=!salesRecord(id);
+  tab='masterdata';mdTab='works';mdCatKind='muntinBar';mdCatDelete('MB-AR');const removed=!muntinBarRow('MB-AR');await storageFlush();
+  /* Сверка с живым расчётом здесь лишняя: своей цены профиля больше нет, заказ держит записанную. */
+  const guard=window.GF_SCOPE_CHECK;window.GF_SCOPE_CHECK=false;await archiveOpen(id);const same=JSON.stringify(look())===JSON.stringify(before);salesDraftDrop();archiveVisitEnd();window.GF_SCOPE_CHECK=guard;return {gone,removed,row:before.slice(0,4),same};
+ }),{gone:true,removed:true,row:['Muntin sections',6,6,36],same:true});
 
  eq('Count by сменили в Works: заметка и Save сумму не меняют, новая строка — по новому, Update prices — всё по новому; запись без способа держит тот, что виден по количеству',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),by=v=>{w.countBy=v;Object.assign(w,normalizeServiceRate(w));if(v==='sections')delete w.countBy;touch();};

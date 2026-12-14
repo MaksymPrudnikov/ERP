@@ -25,10 +25,12 @@ function normalizeMuntinProduct(P){
 var MUNTIN_BARS=MUNTIN_DEFAULTS.map(normalizeMuntinProduct);
 /* Профили ведёт ERP (Data → IGU parts → Muntin bars, 12.12.2026): MUNTIN_BARS —
    их копия. Выключенный профиль старая форма видит как был: выключение прячет
-   его из выбора, а не перекрашивает уже нарисованные бары. Удалённый — назван
-   удалённым: чертёж не выдаёт чужой профиль за выбранный. */
+   его из выбора, а не перекрашивает уже нарисованные бары. Удалённый заводской
+   остаётся заводским: им нарисованы заказы в архиве, снимка (bar) у них нет.
+   Удалённый свой — назван удалённым: чужой профиль за выбранный не выдаём. */
 function muntinProduct(id){
   for(var i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].id===id)return MUNTIN_BARS[i];
+  for(i=0;i<MUNTIN_DEFAULTS.length;i++)if(MUNTIN_DEFAULTS[i].id===id)return normalizeMuntinProduct(MUNTIN_DEFAULTS[i]);
   if(id)return Object.assign(normalizeMuntinProduct({id:id,label:'Removed profile — check colour and size'}),{removed:true});
   for(i=0;i<MUNTIN_BARS.length;i++)if(MUNTIN_BARS[i].enabled!==false)return MUNTIN_BARS[i];
   return normalizeMuntinProduct(MUNTIN_DEFAULTS[1]);
