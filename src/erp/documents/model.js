@@ -32,6 +32,8 @@ function docSize(line){const w=salesDimFrom16(line.width16),h=salesDimFrom16(lin
 function docBasis(v,unit){
  if(unit==='in')return docNum(Math.round(v),0)+' in';
  if(unit==='pc')return docNum(v,0)+' pc';
+ /* Футы бара — до сотых, как в заказе: 8.95 ft × $4.50 = $40.27. */
+ if(unit==='ft')return docNum(v,2)+' ft';
  return docNum(v,1)+' '+unit;
 }
 
@@ -119,8 +121,10 @@ function docLineRoute(line,order){
  catch(e){return null;}
 }
 function docChipText(station,opts){
- const items=(station.items||[]).filter(Boolean);
- if(items.length===1&&items[0]===station.name)return '';
+ /* Имя станции рядом с её же работой лишнее: «IGU · Muntin 5/8″ Black», а не «IGU assembly, Muntin…» (владелец, 14.12.2026:
+    «как-то кратко»). */
+ const items=(station.items||[]).filter(x=>x&&x!==station.name);
+ if(!items.length)return '';
  if(station.code==='CUT')return opts.cutSize?items.join(', '):'';
  return items.map(docTitleCase).join(', ');
 }
@@ -348,8 +352,9 @@ function docDateWeek(v){
 }
 
 /* ------------------------------ Бланк ------------------------------- */
-function docBuildModel(kind,order,opts){
- order=salesOrderArg(order);opts=Object.assign(docBaseOptions(kind),opts||{},{glassNames:kind==='workOrder'?'short':'name'});
+function docBuildModel(kind,order,opts){order=salesOrderArg(order);return mdWithPins(order,()=>docBuildModelOf(kind,order,opts));}
+function docBuildModelOf(kind,order,opts){
+ opts=Object.assign(docBaseOptions(kind),opts||{},{glassNames:kind==='workOrder'?'short':'name'});
  const sale=kind!=='workOrder',mode=sale?opts.priceMode:'none',C=salesFindCustomer(order.customerId),company=DB.company||{};
  const number=order.businessNumber||'Draft',docName=docKindLabel(kind),terms=finTermsFor(order);
  const model={kind,sale,mode,opts,title:DOC_TITLES[kind],docName,number,customerName:C?(C.legalName||C.displayName):'',po:order.customerPo||'',

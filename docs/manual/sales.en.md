@@ -76,7 +76,8 @@ Owner, 7 Dec 2026: cost of goods for now; the same column in Sales for all order
   does not count them.
 - After an ERP update that changes how work quantities are counted, older orders in work get fresh quantities on their
   own 20 seconds after opening — as Save does; totals do not change, the Activity log and the edit date stay the same.
-  With the server connected, one computer does it per day; the others get the orders by sync.
+  With the server connected, one computer does it (if it is switched off, another one takes over in half an hour and does
+  what is left); the others get the orders by sync.
 - **Partial** — something has no purchase price: the order cost is **unknown**: the pill reads **Cost … ?** (no margin), the
   window shows **Margin — · Partial**, order lines show Margin “—”.
 - In Sales, Cost shows the known part with an amber
@@ -380,8 +381,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   along its line or straight away from it. **Click the
   number** — a box with that number opens right on the drawing, the cursor already in it: type **8** — the item moves to
   8 at once; **Enter**, **Tab** or a click outside the menu closes it and 8 stays; **Esc** puts back the number the box
-  opened with and closes (the card does not open). While the number is unfinished (“8 1/”) the box is red and the item
-  stays. The same menu has **− +** (line closer / further) and **A− A+ ↻ Hide Reset**; after them the cursor is back in
+  opened with and closes (the card does not open). While the number is unfinished (“8 1/”) or does not fit the glass,
+  the box is red and the item stays; Enter says why it does not fit. The same menu has **− +** (line closer / further) and **A− A+ ↻ Hide Reset**; after them the cursor is back in
   the box. The same goes for a radius **R**, a hole **Ø** and **CUTOUT 10 × 10** — “width x height”, the window center
   stays. The window label never sits under its own size: when the size from the window center goes up, the label is
   under the window.
@@ -392,10 +393,13 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   **Layout**: Grid — the usual grid (Vertical, Horizontal); **Prairie** — a frame along the edge with one number,
   **From edge**: from the glass edge to the middle of the bar on all four sides. When the glass size changes, the frame
   keeps that distance. A Prairie priced by sections is 9 sections. A number too big for the glass — a red line
-  "From edge does not fit this glass", and no bars on the drawing. **Profile / colour** — the profiles of Data → IGU parts →
+  "From edge does not fit this glass", and no bars on the drawing; Save asks, and with bar feet the
+  line has no rate until it is fixed (14 Dec 2026). **Profile / colour** — the profiles of Data → IGU parts →
   Muntin bars. **Price** (12 Dec 2026): the quantity follows **Count by** of the Muntin work in Works (sections, bar feet,
   bars or a unit; the order line reads “Muntin sections”, “Muntin bar length”, “Muntin bars” or “Muntin”); the rate is the
-  customer price list, else the profile's own price, else the Works price.
+  customer price list, else the profile's own price, else the Works price; the form shows the same rate as the order line.
+  A switched-off profile of an old order stays in its list. The work order shows width and colour:
+  `Muntin · 5/8″ Black` (14 Dec 2026).
 - **Angles** are your choice: move the mouse over the drawing and **∠** appears at the corners (hint: degrees); click —
   the angle stays on the drawing and in print (a square mark for a right angle). To remove it click the angle →
   **hide**. In mm — the same (from 8 Dec 2026; before, mm angles were always on).
@@ -426,7 +430,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   exactly in the middle it stays Center, otherwise it becomes Left / Bottom in the same place.
 - **Holes in the Finished DXF** — in the **With cutouts** file: inside the glass as a circle on the HOLES layer, across
   an edge, a window or a cutout as part of the outline. The No / With cutouts choice also appears when the glass has
-  holes only. A hole outside the glass or inside a window is not written; ERP shows a warning.
+  holes only. A hole outside the glass or inside a window is not written; if it touches the glass, that part is; ERP says
+  which. Overlapping holes are one outline, two in the same place are one circle, with an “overlap” warning (14 Dec 2026).
 - **A radius removed or moved** (Radius corner): its edge processing, allowance, Safety border and Clean cut go with it,
   the shape stays valid. A radius on a corner that no longer exists (a Smart corner block, a Custom vertex removed) is
   ignored with a warning, not an error. A new radius after **AR · All around** gets the same processing. In Edge
@@ -458,7 +463,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   the real length along the side edge, e.g. **side 3 1/16**.
 - A cutout always goes **into the glass**: on the inner edge of a concave shape (an L glass, a recess), on the side of an
   inner cutout (a clamp, holes, your own cutout from the window) and on an arc — along the tangent at the mark. On a 2D
-  sketch or DXF shape a model from the library is placed the same way as on a regular shape.
+  sketch or DXF shape a model from the library is placed the same way as on a regular shape. On Custom and Smart shapes a
+  hinge, clamp or patch goes only on Left / Right / Top / Bottom: a click on an inner edge is refused — draw such a shape
+  as a 2D sketch.
 - A new model (+ New, ⧉ Copy): name, Maker (your own list), Link, cutout type and numbers. A name this kind already
   has cannot be saved — the field turns red and Add is off.
 - **Your own cutout** — type **Own drawing (2D)** → **✎ Draw in 2D**: the same 2D sketch as for a shape. Draw the cutout

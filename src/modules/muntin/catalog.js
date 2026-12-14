@@ -38,6 +38,11 @@ function muntinProduct(id){
 /* Снимок профиля в раскладке (bar): пишется при Save фигуры, чертёж заказа читает его. Профиль в Data переименовали,
    перекрасили или удалили — заказ в работе держит свои цвет и размер (владелец, 14.12.2026). Без снимка — из списка. */
 function muntinProductOf(m){var b=m&&m.bar;return b&&b.id===m.productId?normalizeMuntinProduct(b):muntinProduct(m&&m.productId);}
+/* Выбор профиля: действующие и свой — выключенный или удалённый стоит в списке собой, а не первым попавшимся. */
+function muntinChoices(m){
+  var on=MUNTIN_BARS.filter(function(x){return x.enabled!==false;});
+  return on.some(function(x){return x.id===m.productId;})?on:on.concat([muntinProductOf(m)]);
+}
 function muntinSnap(m){
   if(!m||!m.enabled||m.bar)return;
   var p=muntinProduct(m.productId);if(!p.removed)m.bar=normalizeMuntinProduct(Object.assign({},p,{enabled:true}));

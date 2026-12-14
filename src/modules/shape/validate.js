@@ -231,9 +231,14 @@ function shapeValidateComputed(def,geo,fg){
      предупреждение (11.12.2026). */
   (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)===1;}).forEach(function(item){
     var c=[+item.x||0,+item.y||0],at='Hole at '+dimIn16(c[0])+', '+dimIn16(c[1]);
-    if(pts.length>=3&&!fabPointInPoly(c,pts))warns.push(at+': the center is outside the glass — not in the DXF.');
-    else if((fg.cutouts||[]).some(function(cu){return cu.points&&fabPointInPoly(c,cu.points);}))warns.push(at+': the center is inside a cutout — not in the DXF.');
+    /* Круг задевает стекло — в DXF идёт его часть, хотя центр не на стекле (аудит 13.12.2026). */
+    var d=fabParseDimStrict(item.diameter),r=d.ok?d.v/2:0,cut=(fg.cutouts||[]).find(function(cu){return cu.points&&fabPointInPoly(c,cu.points);}),part=function(P){return fabPointPolyDistance(c,P)<r-1e-6?' — only its part on the glass is in the DXF.':' — not in the DXF.';};
+    if(pts.length>=3&&!fabPointInPoly(c,pts))warns.push(at+': the center is outside the glass'+part(pts));
+    else if(cut)warns.push(at+': the center is inside a cutout'+part(cut.points));
   });
+  /* Отверстия внахлёст и два на одном месте — сказать: в DXF они сольются в один контур (аудит 13.12.2026). */
+  var all=[];(def.manufacturingItems||[]).forEach(function(item){var d=item.type==='hole'?fabParseDimStrict(item.diameter):null;if(d&&d.ok&&d.v>0)shapeHoleCenters(item).forEach(function(c){all.push({id:item.id,c:c,r:d.v/2});});});
+  all.forEach(function(a,i){all.slice(i+1).forEach(function(b){if(a.id!==b.id&&Math.hypot(a.c[0]-b.c[0],a.c[1]-b.c[1])<a.r+b.r-1e-6)warns.push('Holes at '+dimIn16(a.c[0])+', '+dimIn16(a.c[1])+' and '+dimIn16(b.c[0])+', '+dimIn16(b.c[1])+' overlap.');});});
   (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)>1;}).forEach(function(item){
     var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=count===3?'Hole Triple ':'Hole Double ';
     if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-eps)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}

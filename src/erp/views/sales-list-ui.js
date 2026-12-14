@@ -476,6 +476,8 @@ function salesInvoicePill(o,v){
  if(v==='Invoiced')return '<span class="pill ok sl-inv-pill">Invoiced</span>';
  if(v!=='Not invoiced')return v?`<span class="mut" title="${esc(v)}">—</span>`:'';
  const d=Math.max(0,Math.round((Date.parse(finToday())-Date.parse(finInvoiceDate(o)))/864e5));
+ /* Строка архива дат заказа не несёт: было «Not invoiced · NaN d». */
+ if(!Number.isFinite(d))return '<span class="pill sl-inv-pill">Not invoiced</span>';
  return `<span class="pill sl-inv-pill${d>=3?' warn':''}" title="Days without invoice">Not invoiced · ${d} d</span>`;
 }
 function salesQuickOpen(o){return !salesIsQuote(o)&&!['done','closed','cancelled'].includes(o.status);}
@@ -649,6 +651,8 @@ function salesListOpenSelected(){
  const id=[...salesListSel][0],r=salesListRowsNow.find(x=>x.o.id===id);if(!r||salesListSel.size!==1)return;
  if(r.n)ncrView(r.n.id);else if(r.a)archiveOpen(r.o.id);else motionSheet(()=>salesOrderEdit(id));
 }
+/* Двойной клик по строке — Open, как у клиентов и архива (руководство обещало, а не работало); по кнопке и полю — нет. */
+function salesListRowOpen(ev,id){if(ev.target.closest('button,input,select,a'))return;motionSheet(()=>salesOrderEdit(id));}
 function salesListSelectedOrders(){return [...salesListSel].filter(id=>{const o=(DB.salesOrder||[]).find(x=>x.id===id);return !!o&&!salesIsQuote(o);});}
 /* Колонки Cost / Margin (аудит Codex 08.12.2026, C13): себестоимость заказов списка считается заранее кусками ≤ 50 мс с
    процентом (costWarm) — на годе без архива это 26 с одной задачей на слабом ПК. Пока заказ не посчитан, его ячейка и
@@ -698,7 +702,7 @@ function salesListViewIn(){
   if(r.n)return ncrListRow(r,cols);
   if(r.a)return archiveListRow(r,cols);
   const o=r.o,sel=salesListSel.has(o.id),cls=[salesIsDraft(o)?'sl-row-draft':'',!r.q&&o.onHold?'sl-row-hold':'',!r.q&&o.status==='batched'?'sl-row-work':'',!r.q&&o.status==='done'?'sl-row-done':'',!r.q&&o.status==='closed'?'sl-row-closed':'',sel?'sl-row-sel':''].filter(Boolean).join(' ');
-  return `<tr data-order-row="${esc(o.id)}"${cls?` class="${cls}"`:''} ${onAct('contextmenu',salesListContext,EVENT,String(o.id??''))}><td class="sl-check"><input type="checkbox" data-row-check ${sel?'checked':''} aria-label="Select ${esc(salesListValue(r,'number'))}" ${onAct('click',salesListToggleRow,EVENT,String(o.id??''))}></td>${cols.map(c=>salesListCell(r,c)).join('')}<td></td></tr>`;
+  return `<tr data-order-row="${esc(o.id)}"${cls?` class="${cls}"`:''} ${onAct('dblclick',salesListRowOpen,EVENT,String(o.id??''))} ${onAct('contextmenu',salesListContext,EVENT,String(o.id??''))}><td class="sl-check"><input type="checkbox" data-row-check ${sel?'checked':''} aria-label="Select ${esc(salesListValue(r,'number'))}" ${onAct('click',salesListToggleRow,EVENT,String(o.id??''))}></td>${cols.map(c=>salesListCell(r,c)).join('')}<td></td></tr>`;
  },cols.length+2,{fixed:cw&&!!cwTableClass('sales')});
  const empty=`<tr><td colspan="${cols.length+2}" class="empty">${all.length?'Nothing matches the filters.':'No Sales Orders yet'}</td></tr>`;
  const wide=window.innerWidth>=1600,dateBtn=salesListDateButton(),chips=salesStatusChips(shown);salesListChipsNow=chips;

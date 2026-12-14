@@ -166,7 +166,7 @@ function salesOrderSaveDraft(){
   soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;
   return true;
  },salesOrderScope(soEdit));
- if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();const e=document.getElementById('e_sales_order');if(e)fail(e,out.error);return false;}
+ if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();salesOrderFailShow(out.error);return false;}
  soSavedBaseline=JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit));render();return true;
 }
 function salesOrderClose(){salesLeaveDraft();}
@@ -266,7 +266,7 @@ function salesOrderSave(opts){
   const rebased=salesRebaseDraft(DB.salesOrder.find(x=>x.id===soEdit));if(rebased!==true)throw new Error(rebased);
   const result=salesOrderSaveCommand(opts);if(result!==true){const e=salesOrderErrorBox();throw new Error(e.style.display!=='none'&&e.textContent||'The order was not saved.');}return true;
  },salesOrderScope(soEdit));
- if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();const e=document.getElementById('e_sales_order');if(e)fail(e,out.error);if(opts&&opts.failed)opts.failed(out.error);return false;}
+ if(!out.ok){soDraft=editor.draft;soEdit=editor.edit;soQuoteCopyOf=editor.quote;soShapeSnapshot=editor.shapes;soSavedBaseline=editor.baseline;render();salesOrderFailShow(out.error);if(opts&&opts.failed)opts.failed(out.error);return false;}
  soSavedBaseline=JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit));salesSavedAt=Date.now();if(!(opts&&opts.noRender))render();return true;
 }
 /* Второй клик двойного Save попадал в Copy, вставшую рядом после записи
@@ -276,6 +276,8 @@ let salesSavedAt=0;
 /* Строка ошибки заказа. Save в фоне идёт и без заказа на экране — тогда
    ошибка пишется в строку вне экрана. */
 let salesOrderErrorSpare=null;
+/* Причина отказа стоит под итогами — на ноутбуке ниже экрана, и Save будто молчал (аудит 13.12.2026): показать её. */
+function salesOrderFailShow(text){const e=document.getElementById('e_sales_order');if(!e)return;fail(e,text);e.scrollIntoView({block:'center'});}
 function salesOrderErrorBox(){return document.getElementById('e_sales_order')||salesOrderErrorSpare||(salesOrderErrorSpare=document.createElement('div'));}
 /* Save в фоне (erp/sales/save-job): opts.dry — только проверки и вопросы,
    без записи; opts.checked — вопросы уже заданы; opts.pre — цены и
@@ -350,6 +352,8 @@ function salesOrderSaveCommand(opts){
  /* Митра вне пределов карточки работы Mitering — спросить, сохранить можно. */
  const miterWarnings=salesMiterWarnings(soDraft);
  if(miterWarnings.length&&!ask('Miter angle warning:\n\n- '+miterWarnings.join('\n- ')+'\n\nSave this order anyway?'))return;
+ const muntinWarnings=salesMuntinWarnings(soDraft);
+ if(muntinWarnings.length&&!ask('Muntin warning:\n\n- '+muntinWarnings.join('\n- ')+'\n\nSave this order anyway?'))return;
  /* Габарит станции — тот же приём, что у закалки: предупредить и дать сохранить.
     Решение владельца 13 сентября 2026: запрет на засеянных 144 × 100″ стоял бы
     на пути законных заказов. */
@@ -595,10 +599,10 @@ function salesCavitySet(i,k,v){const c=salesCurrentMakeup().cavities[i];if(c)c[k
    работы в Works, одна на все профили (владелец 12.12.2026: «одна на все, как
    сейчас, но возможность управления для каждого айтема отдельно»). Занижают её
    обычным переопределением строки или заказа, как у любой услуги. */
-function salesMuntinCatalogRate(order,line){
+function salesMuntinCatalogRate(order,line,muntin){
  const rate=salesCatalogRate('muntinSection',salesPricingFor({ok:false,band:''},order));
  if(salesRateFrom&&salesRateFrom.list)return rate;
- const m=line?salesLineMuntin(line):null,bar=m&&typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;
+ const m=muntin||(line?salesLineMuntin(line):null),bar=m&&typeof muntinBarRow==='function'?muntinBarRow(m.productId):null;
  if(bar&&bar.salePrice!=null){salesRateFrom={svc:'muntinSection'};return bar.salePrice;}
  return rate;
 }
@@ -1649,11 +1653,11 @@ function salesSetOrderGroupRate(groupKey,v){
 function salesResetOrderGroupRate(groupKey){const map=salesEnsureOrderServicePricing();delete map[groupKey];(soDraft.lines||[]).forEach(function(line){salesLineChargeRows(line).forEach(function(row){if(salesChargeGroupKey(row)!==groupKey)return;const rec=salesEnsureChargePricing(line,row);rec.orderRate=null;});});render();}
 function salesChargeUnitValue(value,unit){
   if(unit==='pc')return String(+value||0)+' pc';
-  if(unit==='ft²')return Number(value||0).toFixed(2)+' ft²';
+  if(unit==='ft²'||unit==='ft')return Number(value||0).toFixed(2)+' '+unit;
   return dimIn(value);
 }
 function salesChargeBasisText(row,line){const q=salesPositiveInt(line.qty,1),total=row.basis*q,one=salesChargeUnitValue(row.basis,row.unit);return one+(q>1?' × '+q+' = '+salesChargeUnitValue(total,row.unit):'')+(row.minCharge?' · min '+row.minCharge.toFixed(2)+' / unit':'');}
-function salesRateText(v,unit,currency){return v==null?'—':Number(v).toFixed(2)+' '+currency+'/'+(unit==='pc'?'pc':unit==='ft²'?'ft²':'in');}
+function salesRateText(v,unit,currency){return v==null?'—':Number(v).toFixed(2)+' '+currency+'/'+(['pc','ft²','ft'].includes(unit)?unit:'in');}
 function salesLinePricingSummary(line,order){order=salesOrderArg(order);return readLine('services',line,order,()=>salesLinePricingLive(line,order));}
 function salesLinePricingLive(line,order){const rows=salesLineChargeRows(line,order),q=salesPositiveInt(line.qty,1);let total=0,unpriced=0;rows.forEach(function(row){const st=salesChargePricingState(line,row,order);if(st.effectiveRate==null)unpriced++;else total+=salesChargeUnitAmount(row,st.effectiveRate)*q;});return {total:total,unpriced:unpriced,charges:rows.length,complete:unpriced===0,rows:rows};}
 function salesOrderPricingSummary(){return (soDraft&&soDraft.lines||[]).reduce(function(a,l){const s=salesLinePricingSummary(l);a.total+=s.total;a.unpriced+=s.unpriced;a.charges+=s.charges;return a;},{total:0,unpriced:0,charges:0});}
@@ -1677,7 +1681,7 @@ function salesOrderChargeGroups(){
  return Object.keys(groups).map(function(k){const g=groups[k];g.catalogRates.sort(function(a,b){return a-b;});g.orderRate=(soDraft.servicePricing&&soDraft.servicePricing[k]&&soDraft.servicePricing[k].orderRate!=null)?soDraft.servicePricing[k].orderRate:null;g.lineOverrides=g.entries.filter(function(e){return e.state.lineRate!=null;}).length;g.unpriced=g.entries.filter(function(e){return e.state.effectiveRate==null;}).length;g.total=g.entries.reduce(function(n,e){return n+(e.state.effectiveRate==null?0:salesChargeUnitAmount(e.row,e.state.effectiveRate)*e.q);},0);return g;});
 }
 function salesOrderGroupBasisText(g){return salesChargeUnitValue(g.basis,g.unit);}
-function salesOrderGroupCatalogText(g,currency){if(!g.catalogRates.length)return '—';if(g.catalogRates.length===1)return salesRateText(g.catalogRates[0],g.unit,currency);return g.catalogRates.map(function(x){return Number(x).toFixed(2);}).join(' / ')+' '+currency+'/'+(g.unit==='pc'?'pc':g.unit==='ft²'?'ft²':'in');}
+function salesOrderGroupCatalogText(g,currency){if(!g.catalogRates.length)return '—';if(g.catalogRates.length===1)return salesRateText(g.catalogRates[0],g.unit,currency);return g.catalogRates.map(function(x){return Number(x).toFixed(2);}).join(' / ')+' '+currency+'/'+(['pc','ft²','ft'].includes(g.unit)?g.unit:'in');}
 
 /* Фигура строки — на отрисовку один указатель «номер → фигура» (erp/read-scope):
    Finance спрашивает её для каждой строки каждого заказа (задание «База», П2). */
@@ -1691,9 +1695,20 @@ function salesShapeByRef(ref){
 function salesMuntinSections(line){return salesMuntinSectionsOf(salesLineMuntin(line));}
 function salesMuntinChargeRows(line,order){
  const by=salesMuntinLineBy(line),n=salesMuntinQtyOf(salesLineMuntin(line),line&&salesShapeByRef(line.shapeRef),by);
- if(!n||!salesLineAllowsMuntin(line,order))return [];
+ if(!salesLineAllowsMuntin(line,order))return [];
+ /* Бары не влезли (сменили размер, Prairie): длины нет — строка без ставки, Total неполный, а не молча без Muntin. */
+ if(!n&&by==='length'&&salesMuntinMisfit(line))return [salesChargeRow('MUNTIN:misfit','Muntin does not fit',1,'pc',null,'Shape','','')];
+ if(!n)return [];
  /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
  return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];
+}
+/* Раскладка задана, а на этом размере её не построить: на чертеже баров нет. */
+function salesMuntinMisfit(line){
+ const m=salesLineMuntin(line);if(!m||!(m.verticalBars||m.horizontalBars))return false;
+ const s=salesShapeByRef(line.shapeRef),r=s&&ShapeModule.compute(s);return !!(r&&r.valid)&&!shapeMuntinGeoFor(s);
+}
+function salesMuntinWarnings(order){
+ return (order.lines||[]).map((l,i)=>salesLineAllowsMuntin(l,order)&&salesMuntinMisfit(l)?'Line '+(i+1)+': the muntin bars do not fit '+(salesDimFrom16(l.width16)||'?')+' × '+(salesDimFrom16(l.height16)||'?')+'″ — no bars on the drawing.':'').filter(Boolean);
 }
 const SALES_MUNTIN_LABEL={sections:'Muntin sections',length:'Muntin bar length',bars:'Muntin bars',unit:'Muntin'};
 /* Форма с баром на одиночном стекле: бару там физически негде стоять. */

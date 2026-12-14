@@ -442,7 +442,7 @@ shapePlaceManufacturingFromEvent=function(ev,svg){
     shapeManufacturingItems().push(made);
     if(libRow){shapeHwApplyModel(made,libRow);shapeHwSnapCorner(made);sHwLib=null;}
   }
-  sManufacturingSelected=sManufacturingPlace.moveId||made&&made.id||null;sShapeFocusCard=sManufacturingSelected;sManufacturingPlace=null;render();
+  if(!sManufacturingPlace.moveId)sMarksTop='';sManufacturingSelected=sManufacturingPlace.moveId||made&&made.id||null;sShapeFocusCard=sManufacturingSelected;sManufacturingPlace=null;render();
 };
 function shapeProdSetManufacturingSegment(id,edgeId){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;}),edge=shapeProdDxfEdgeById(edgeId);if(!item||item.type==='hole'||!edge)return;item.edgeId=edgeId;delete item.edge;if((+item.distance||0)>edge.length)item.distance=shapeSnapManufacturing16(edge.length);render();
@@ -507,7 +507,7 @@ shapeMarksBodyHTML=function(){
   var body=shapeMarksToolbarHTML('Hardware binds to an exact physical SEG. Hole keeps coordinate references.');
   if(placing)body+=`<div class='shape-mi-place'><b>${placing.moveId?'Move':'Add'}: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass.':'Click near the exact DXF segment.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
   /* Новый — первым и открыт, как у обычной формы (11.12.2026); только показ. */
-  body+=`<div class='shape-mi-list'>${items.length?items.slice().reverse().map(function(item){
+  var list=`<div class='shape-mi-list'>${items.length?items.slice().reverse().map(function(item){
     var expanded=item.id===sManufacturingSelected,summary='',fields='';
     if(item.type==='hole'){
       var d=fabParseDimStrict(item.diameter),pos=shapeManufacturingHolePosition(item,shapeManufacturingGeometry())||{hRef:'left',vRef:'bottom',hDistance:0,vDistance:0},count=shapeHoleCount(item);
@@ -526,8 +526,7 @@ shapeMarksBodyHTML=function(){
     }
     return `<div class='shape-mi-card${expanded?' selected expanded':''}' data-mi-card='${esc(item.id)}'><div class='shape-mi-card-head'><button type='button' class='shape-mi-card-toggle' ${onAct('click',shapeMiCardSet,expanded?null:String(item.id??''))}><span class='shape-mi-kind ${esc(item.type)}'>${esc(shapeManufacturingShort(item.type,item))}</span><span><b>${shapeMarkTitleHTML(item)}</b><small>${shapeCutFlagHTML(false)}<span data-raw>${esc(summary)}</span></small></span><i>${expanded?'−':'+'}</i></button>${shapeCardDeleteHTML(shapeRemoveManufacturingItem,String(item.id??''))}</div>${expanded?`<div class='shape-mi-card-body'>${fields}<label>Note<input data-raw value='${esc(item.note||'')}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'note',EL_VALUE)}></label><div class='shape-mi-actions'><button class='sm' ${onAct('click',shapeMoveManufacturingItem,String(item.id??''))}>Pick on drawing</button></div></div>`:''}</div>`;
   }).join(''):(shapeStampFeatures().length||shapeSurfaceMarkFeatures().length?'':'<div class="empty compact">No manufacturing items yet</div>')}</div>`;
-  body+=shapeStampCardsHTML(shapeManufacturingGeometry());
-  body+=shapeSandblastCardsHTML(shapeManufacturingGeometry());
+  body+=shapeMarkListsHTML(list,shapeManufacturingGeometry());
   return body;
 };
 

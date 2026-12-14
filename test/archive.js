@@ -156,8 +156,8 @@ module.exports=async function({page,eq}){
   const rows=[...document.querySelectorAll('[data-archived-row]')].map(tr=>tr.dataset.archivedRow).sort(),num=id=>document.querySelector(`[data-archived-row="${id}"] td:nth-child(2)`).textContent.trim();
   return {rows:rows.join()===[x.a,x.b].sort().join(),hot:document.querySelectorAll('[data-order-row]').length,label:document.querySelectorAll('[data-archived-row] [data-archived]').length,
    number:num(x.a)===b.rows[x.a][1],open:!!document.querySelector(`[data-archived-row="${x.b}"]  [data-row-check]`),foot:/Orders 4/.test(document.querySelector('[data-foot-count]').title),
-   chip:salesListBase().all.filter(o=>o.status==='done').length};
- },[ids,before]),{rows:true,hot:2,label:2,number:true,open:true,foot:true,chip:3});
+   chip:salesListBase().all.filter(o=>o.status==='done').length,nan:/NaN/.test(document.getElementById('app').textContent),inv:salesInvoicePill({id:'нет дат'},'Not invoiced').replace(/<[^>]*>/g,'')};
+ },[ids,before]),{rows:true,hot:2,label:2,number:true,open:true,foot:true,chip:3,nan:false,inv:'Not invoiced'});
  eq('вкладка Orders клиента: ушедший заказ с меткой Archived',await t.p.evaluate(x=>{
   cEdit=archiveIndex.get(x.b).customerId;cTab='orders';const html=customerOrdersTab();cEdit=null;
   return {row:html.includes(`data-customer-order="${x.b}"`),archived:/Archived/.test(html),count:/1 order/.test(html)};
@@ -196,11 +196,12 @@ module.exports=async function({page,eq}){
   await archiveOpen(x.b);await archiveNcr();await storageFlush();
   return {back:!!salesRecord(x.b),edit:soEdit===x.b,index:archiveIndex.has(x.b),form:!!ncrForm,visit:storageVisit.size,stored:(await storageIdbColdOf(x.b)).length};
  },ids),{back:true,edit:true,index:false,form:true,visit:0,stored:0});
- eq('заказ из архива открывается как обычный: сразу в работе и правится',await t.p.evaluate(async x=>{
+ eq('заказ из архива открывается только на просмотр (14.12.2026): в работу не возвращается, поля закрыты, Save и + Line нет; Copy — новый заказ без номера и оплат',await t.p.evaluate(async x=>{
   salesDraftDrop(false);soDraft=null;soEdit=null;const r=archiveRun('2026-06-01');await storageFlush();const was=archiveIndex.has(x.a);
-  const ok=await archiveOpenWork(x.a);await storageFlush();salesOrderClose();
-  return {went:r.ok&&was,ok,back:!!salesRecord(x.a),index:archiveIndex.has(x.a),view:!!archiveVisit};
- },ids),{went:true,ok:true,back:true,index:false,view:false});
+  const ok=await archiveOpen(x.a);render();const view={visit:!!archiveVisit,read:salesOrderReadOnly(soDraft),save:!!document.querySelector('[data-order-save]'),live:[...document.querySelectorAll('#app input,#app select,#app textarea')].filter(e=>e.offsetParent&&!e.disabled&&!e.readOnly&&!e.closest('[inert],fieldset[disabled]')).length};
+  salesCopyOrder(x.a);await new Promise(r=>setTimeout(r,60));const copy={fresh:soEdit==='new',number:soDraft.businessNumber,status:soDraft.status};salesDraftDrop();await storageFlush();
+  return {went:r.ok&&was,ok,view,copy,back:!!salesRecord(x.a),index:archiveIndex.has(x.a),left:!!archiveVisit};
+ },ids),{went:true,ok:true,view:{visit:true,read:true,save:false,live:0},copy:{fresh:true,number:'',status:'new'},back:false,index:true,left:false});
  /* С сервером: пачка 20 заказов и только после того, как прошлая ушла (первый
     архив новой базы на Supabase, 09.11.2026). */
  eq('уход сам: с сервером ждёт, пока очередь уйдёт, день занят другим ПК — ждёт (Н5), пачка 20; без сервера — 300',await t.p.evaluate(async()=>{

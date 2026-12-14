@@ -39,7 +39,8 @@ column filters.
 - **On the left of a row**: **+** — add sheets (a reason from Data → Stock reasons with the Add box: Opening stock,
   Found, Returned, Other and your own), **−** — write off (the Write off / Remove box), **Count** — “there are exactly N”.
 - **+ Glass on rack** — the glass is picked as in Sales (manufacturer → thickness → coating), the sheet from supply and
-  can be corrected; it also adds glass that is not in the list.
+  can be corrected; it also adds glass that is not in the list. The reason is Opening stock while it is on in Data; if it
+  is off, pick one. A switched-off reason is never written (14 Dec 2026).
 
 ### Sheet sizes
 

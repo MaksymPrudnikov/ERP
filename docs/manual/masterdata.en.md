@@ -57,7 +57,8 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
 
 - **Spacers, Gas, Sealants, IGU parts, Interlayers, Frit, Spandrel** — cards with tabs (General, Units, Measurements,
   Purchase, Prices, Stock, Consumption): stock and purchase unit, pack size, film density, consumption. Their stock is in
-  Inventory → Consumables.
+  Inventory → Consumables. **×** takes the row out of lists and pickers; orders that use it keep its name, weight and
+  their own price. A deleted row gives no price to a new order (14 Dec 2026).
 - **A price always shows its unit**: the card says “Price, CAD per sq ft” (from Sales unit on the Units tab), the list
   shows the number and “per sq ft”, “per each” under it. Empty Sales unit — sq ft (owner, 17 Nov 2026).
 - **Frit and Spandrel** are sold per **sq ft**, **inch** (perimeter, each side up to a whole inch) or **each** (one per

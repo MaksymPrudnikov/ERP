@@ -298,6 +298,13 @@ module.exports=async function({page,eq,ok}){
   return {sticky,page,scrolled,wide,box,keep};
  }),{sticky:'sticky',page:0,scrolled:0,wide:true,box:true,keep:[300,120]});
  await t.p.setViewportSize({width:1280,height:720});await t.p.evaluate(()=>{render();});
+ /* Аудит 13.12.2026: двойной клик обещало руководство, а строка не открывалась; Save без PO будто молчал. */
+ await t.p.setViewportSize({width:1600,height:700});const id=await t.p.evaluate(()=>{slCleanup();const id=slOrder(slCustomer('Dbl'),{});render();return id;});
+ const row=await t.p.locator(`[data-order-row="${id}"]`).boundingBox(),box=await t.p.locator(`[data-order-row="${id}"] [data-row-check]`).boundingBox();
+ await t.p.mouse.dblclick(box.x+box.width/2,box.y+box.height/2,{delay:60});await t.p.waitForTimeout(300);const tick=await t.p.evaluate(()=>soEdit);
+ await t.p.mouse.dblclick(row.x+row.width/2,row.y+row.height/2,{delay:60});await t.p.waitForTimeout(600);const opened=await t.p.evaluate(()=>soEdit);
+ const seen=await t.p.evaluate(async()=>{soDraft.customerPo='';window.scrollTo(0,0);salesOrderSave();await new Promise(r=>setTimeout(r,300));const e=document.getElementById('e_sales_order'),b=e.getBoundingClientRect();const r=[/PO/.test(e.textContent),b.height>0&&b.top>=0&&b.bottom<=innerHeight];salesDraftDrop();slCleanup();render();return r;});
+ eq('двойной клик по строке — открыть заказ, по галочке — нет; Save с отказом показывает причину на экране',{tick,opened:opened===id,seen},{tick:null,opened:true,seen:[true,true]});
  eq('список Sales не дал ошибок страницы',t.errs,[]);
  await t.c.close();
 };

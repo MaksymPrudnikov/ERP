@@ -131,7 +131,7 @@ function salesFritSampleSvg(record,x,y,note,k){
 }
 /* Размеры W / H от кромки до первой точки — крупно и жирно (владелец
    27.11.2026: «там, где 1″ от края, — увеличить, чтобы чётко и ясно»). */
-function salesFritSetoutSvg(dot,T,ids){
+function salesFritSetoutSvg(dot,T,ids,bars){
  var at=shapeAt(T,[dot.x,dot.y]),x=at[0],y=at[1],ex=shapeAt(T,[dot.edgeX,dot.y])[0],ey=shapeAt(T,[dot.x,dot.edgeY])[1];
  var dx=dot.right?-1:1,dy=dot.top?1:-1,hY=y+dy*62,vX=x+dx*86;
  var line=function(a,b,c,d,dashed){return '<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="#24313b" stroke-width="'+(dashed?1:1.3)+'"'+(dashed?' stroke-dasharray="4 3"':'')+'/>';};
@@ -144,8 +144,10 @@ function salesFritSetoutSvg(dot,T,ids){
  var out=line(ex,y,ex,hY+dy*6,true)+line(x,y,x,hY+dy*6,true)+arrow(ex,hY,x,hY)+
   line(x,ey,vX+dx*6,ey,true)+line(x,y,vX+dx*6,y,true)+arrow(vX,ey,vX,y);
  // Labels sit beyond the short 1-inch segments, so text cannot collide with arrows.
- out+=big(x+dx*10,hY+dy*26,'W '+dimPrintText(dot.w),dx<0?'end':'start');
- out+=big(vX+dx*10,y+dy*26,'H '+dimPrintText(dot.h),dx<0?'end':'start');
+ /* С раскладкой Muntin у этой кромки стоят ряды её просветов, по горизонтали и по вертикали: H — ниже ряда, W — у самой
+    кромки, а не на числах (14.12.2026). */
+ out+=big((bars?ex:x)+dx*10,hY+dy*26,'W '+dimPrintText(dot.w),dx<0?'end':'start');
+ out+=big(vX+dx*10,y+dy*(bars?58:26),'H '+dimPrintText(dot.h),dx<0?'end':'start');
  /* Первая точка — крупно и жирно: место начала видно сразу. */
  out+='<circle class="frit-first-dot" data-x="'+dot.x+'" data-y="'+dot.y+'" cx="'+x+'" cy="'+y+'" r="5" fill="#9aa3aa" stroke="#111" stroke-width="1.5"/>';
  out+=line(x-9,y,x+9,y,false)+line(x,y-9,x,y+9,false);
@@ -182,7 +184,7 @@ function salesFritDecorateSvg(svg,shape,result,T){
   var sample=salesFritSampleSvg(row.r,x,y,row.dot.valid?'':row.dot.note,k);
   extra+=sample.svg;y+=sample.height+gap;
  });
- Object.keys(dots).forEach(function(key){extra+=salesFritSetoutSvg(dots[key].dot,T,dots[key].ids.join(', '));});
+ Object.keys(dots).forEach(function(key){extra+=salesFritSetoutSvg(dots[key].dot,T,dots[key].ids.join(', '),!!(shape&&shape.muntin&&shape.muntin.enabled));});
  if(!at){var height=Math.max(T.vh,y+12),width=x+172;
   svg=svg.replace(/viewBox=("[^"]+"|'[^']+')/,'viewBox="0 0 '+width+' '+height+'"');}
  svg=svg.replace('<svg ','<svg data-frit-decorated="true"'+(at?' data-frit-inside="true"':'')+' ');

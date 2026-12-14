@@ -3,7 +3,7 @@
    Архив (задание «База», этап 3, А2): какие заказы уходят из работы, что
    уходит вместе с ними, что они оставляют после себя и как возвращаются.
    Владелец, 22.10.2026: после отгрузки и полной оплаты (01.11.2026: через
-   месяц вместо трёх — с сервером архив для людей незаметен, archiveOpenWork);
+   месяц вместо трёх); открывается на просмотр, в работу идёт копия (14.12.2026);
    Hold не уходит; комиссия агенту заказ не держит («в агента падает номер
    заказа и его комиссия»). Склад — cold (erp/storage-records): перенос —
    storageColdMove внутри действия, возврат — storageColdBring; строка
@@ -233,7 +233,7 @@ function archiveListCell(info,col){
 }
 function archiveListRow(r,cols){
  const id=esc(r.o.id);
- return `<tr data-archived-row="${id}" class="sl-row-archived${salesListSel.has(r.o.id)?' sl-row-sel':''}" ${onAct('dblclick',archiveOpenWork,String(id))}>${salesListSideCheck(r.o.id,r.o.businessNumber||'')}${cols.map(c=>archiveListCell(r,c)).join('')}<td></td></tr>`;
+ return `<tr data-archived-row="${id}" class="sl-row-archived${salesListSel.has(r.o.id)?' sl-row-sel':''}" ${onAct('dblclick',archiveOpen,String(id))}>${salesListSideCheck(r.o.id,r.o.businessNumber||'')}${cols.map(c=>archiveListCell(r,c)).join('')}<td></td></tr>`;
 }
 
 /* ------------------------- Просмотр с диска --------------------------- */
@@ -242,6 +242,9 @@ function archiveListRow(r,cols){
    пока он открыт; сравнение базы их не видит (storageVisit) — в базу они не
    пишутся. Закрыли заказ (salesDraftDrop) — записи убираются по ключам. */
 let archiveVisit=null;
+/* Открыть — только посмотреть (владелец, 14.12.2026: «смотреть можно всегда, а заказ оживает только после копирования —
+   что мне делать со старым заказом, кроме как просмотреть»). С 01.11 открытый человеком с Sales заказ сразу возвращался в
+   работу и правился. В работу его возвращают только NCR и правка его оплаты (finance/data). */
 async function archiveOpen(id){
  const a=archiveIndex.get(id);if(!a)return false;
  archiveScopeDrop();
@@ -252,18 +255,6 @@ async function archiveOpen(id){
  archiveVisitEnd();
  const tables=archiveRowsPut(recs,true);
  archiveVisit={id,ids:new Set(ids),tables,arrays:new Map([...tables.keys()].map(t=>[t,DB[t]]))};
- salesOrderEdit(id);return true;
-}
-/* Заказ из архива открывается как обычный (владелец, 01.11.2026): у кого есть
-   Sales, тому он сразу возвращается в работу, правится и завтра уходит сам.
-   Остальным и квотам — просмотр. */
-async function archiveOpenWork(id){
- const a=archiveIndex.get(id);
- if(!a||a.kind==='quote'||!accessCan('sales'))return archiveOpen(id);
- if(typeof soDraft!=='undefined'&&soDraft){salesLeaveDraft(()=>archiveOpenWork(id));return false;}
- const out=await archiveReturn(id);
- if(!out.ok){alert(out.error);render();return false;}
- if(!salesRecord(id)){alert('This archived order could not be read.');render();return false;}
  salesOrderEdit(id);return true;
 }
 /* Просмотр закрыт — строки уходят из DB. */
@@ -383,6 +374,8 @@ function archiveRun(day,opts){
   /* Последняя пачка дня — день отмечен: следующий уход завтра. */
   if(opts.mark&&due.length<(opts.limit||Infinity))DB.archiveRunDay=day;
   const ids=new Set(due);if(!ids.size)return {orders:0,records:0};
+  /* Названия материалов — на день первого ухода: вернули в работу и ушёл снова — прежние. */
+  (DB.salesOrder||[]).forEach(o=>{if(ids.has(o.id))o.pinned=Object.assign(mdPinsOf(o),o.pinned);});
   const set=archiveCollect(ids),ctx=archiveContext();
   const rows=readScope(()=>(DB.salesOrder||[]).filter(o=>ids.has(o.id)).map(o=>[o.id,archiveRowOf(o,archiveDayOf(o,ctx),now)]));
   /* Вид чертежа на день ухода — заказ в архиве печатается им (erp/documents/drawing-form). */

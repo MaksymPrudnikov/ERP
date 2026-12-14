@@ -66,16 +66,30 @@ module.exports=async function({page,eq}){
   return {snap,text,edited,now,gone:!DB.muntinBar.some(b=>/^MB-S/.test(b.id)),deleted};
  }),{snap:[true,false],text:'Muntin bar: Bronze 3/4 · 3/4″ × 1/4″',edited:true,now:'Gold 1',gone:true,deleted:true});
 
- eq('заказ в архиве, а профиль со своей ценой удалили из Data: услуга, количество, ставка, счёт и Total те же',await p.evaluate(async()=>{
-  window.confirm=()=>true;oqReset();DB.shapeDef=[];DB.muntinBar.push(normalizeMuntinBar({id:'MB-AR',name:'Bronze 3/4',faceWidthIn:0.75,depthIn:0.25,exteriorColor:'Bronze',salePrice:6}));normalizeMasterData();touch();
-  const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);salesShapeByRef(soDraft.lines[0].shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'MB-AR',verticalBars:2,horizontalBars:1});if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();
-  const look=()=>{const o=salesRecord(id),l=o.lines[0],r=salesLineChargeRows(l,o).find(x=>x.key==='MUNTIN:section');return [r.label,r.basis,salesChargePricingState(l,r,o).effectiveRate,docServiceRows(l,1,o).find(x=>x.key==='MUNTIN:section').value,salesOrderCommercialTotals(o).grand];};
+ eq('заказ в архиве заперт: в Data удвоили цены, сменили Count by, кнопкой × удалили Muntin со своей ценой, распорку, газ, герметик и IGU parts, переименовали стекло — сумма, счёт, Work order и чертёж те же; в списках и выборе удалённого нет; копия — с новыми названиями',await p.evaluate(async()=>{
+  window.confirm=()=>true;oqReset();DB.shapeDef=[];DB.removedMaterial=[];const keep=JSON.parse(JSON.stringify({glassProduct:DB.glassProduct,spacerVariant:DB.spacerVariant,gasProduct:DB.gasProduct,sealantProduct:DB.sealantProduct,iguPart:DB.iguPart,serviceRate:DB.serviceRate,muntinBar:DB.muntinBar}));
+  DB.muntinBar.push(normalizeMuntinBar({id:'MB-AR',name:'Bronze 3/4',faceWidthIn:0.75,depthIn:0.25,exteriorColor:'Bronze',salePrice:6}));normalizeMasterData();touch();
+  const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);soDraft.makeups[0].panes.concat(soDraft.makeups[0].cavities).forEach(x=>{x.priceOverride=null;});salesShapeByRef(soDraft.lines[0].shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'MB-AR',verticalBars:2,horizontalBars:1});if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();
+  const c=salesRecord(id).makeups[0].cavities[0],text=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent;};
+  const look=()=>{const o=salesRecord(id);return [salesOrderCommercialTotals(o).grand,JSON.stringify(docBuildModel('invoice',o)),JSON.stringify(docBuildModel('workOrder',o)),text(salesLineDrawing(o.lines[0],undefined,undefined,o).html)];};
   storageCommand(()=>{const x=salesRecord(id);x.status='done';x.statusDates=Object.assign({},x.statusDates,{done:'2026-01-10T12:00:00.000Z'});});const o=salesRecord(id),t=finOrderTotals(o).grand;finPersist(()=>finSaveReceiptRecord({customerId:o.customerId,date:'2026-01-15',method:'cash',reference:'',note:'',amount:t,allocations:[{orderId:id,amount:t}],currency:'CAD'},'','',true));
   const before=look();await storageFlush();archiveRun('2026-06-01',{});await storageFlush();const gone=!salesRecord(id);
-  tab='masterdata';mdTab='works';mdCatKind='muntinBar';mdCatDelete('MB-AR');const removed=!muntinBarRow('MB-AR');await storageFlush();
-  /* Сверка с живым расчётом здесь лишняя: своей цены профиля больше нет, заказ держит записанную. */
-  const guard=window.GF_SCOPE_CHECK;window.GF_SCOPE_CHECK=false;await archiveOpen(id);const same=JSON.stringify(look())===JSON.stringify(before);salesDraftDrop();archiveVisitEnd();window.GF_SCOPE_CHECK=guard;return {gone,removed,row:before.slice(0,4),same};
- }),{gone:true,removed:true,row:['Muntin sections',6,6,36],same:true});
+  ['glassProduct','spacerVariant','gasProduct','sealantProduct','iguPart'].forEach(k=>DB[k].forEach(x=>['salePrice','salePriceAnnealed','salePriceTempered'].forEach(f=>{if(x[f]!=null)x[f]=x[f]*2+1;})));
+  DB.serviceRate.find(r=>r.id==='muntinSection').countBy='unit';DB.glassProduct.forEach(g=>{g.name='New '+g.name;g.shortName='N'+g.code;});
+  tab='masterdata';mdTab='works';mdSpacerDelete(c.spacerVariantId);const del=(k,i)=>{mdCatKind=k;mdCatDelete(i);};del('gasProduct',c.gasProductId);del('sealantProduct',c.secondarySealantId);del('muntinBar','MB-AR');DB.iguPart.slice().forEach(x=>del('iguPart',x.id));normalizeMasterData();touch();await storageFlush();
+  const hidden=[salesActiveSpacerVariants().some(x=>x.id===c.spacerVariantId),activeSimple('gasProduct').some(x=>x.id===c.gasProductId),DB.iguPart.length];
+  /* Сверка с живым расчётом здесь лишняя: цены и способ в Data уже другие, заказ держит записанное. */
+  const guard=window.GF_SCOPE_CHECK;window.GF_SCOPE_CHECK=false;await archiveOpen(id);const after=look(),same=after.map((x,i)=>x===before[i]),copy=docBuildModel('workOrder',salesCopyOrderDraft(salesRecord(id)));salesDraftDrop();archiveVisitEnd();window.GF_SCOPE_CHECK=guard;
+  const out={gone,total:before[0]>0,same,hidden,copy:/N6CLEAR/.test(JSON.stringify(copy))&&!/N6CLEAR/.test(after[2])};
+  Object.keys(keep).forEach(k=>{DB[k]=keep[k];});DB.removedMaterial=[];normalizeMasterData();touch();return out;
+ }),{gone:true,total:true,same:[true,true,true,true],hidden:[false,false,0],copy:true});
+
+ eq('выключенный газ и удалённая распорка старого заказа стоят в выборе собой, а не первыми из списка; новому заказу удалённое цены не даёт',await p.evaluate(()=>{
+  window.confirm=()=>true;const keep=JSON.parse(JSON.stringify({spacerVariant:DB.spacerVariant,gasProduct:DB.gasProduct}));oqReset();const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);soExpandAll=true;
+  const c=soDraft.makeups[0].cavities[0];DB.gasProduct.find(x=>x.id===c.gasProductId).active=false;const sys=mdById('spacerVariant',c.spacerVariantId).system;DB.spacerVariant.filter(x=>x.system===sys).slice().forEach(x=>mdRemoveRow('spacerVariant',x.id));touch();tab='sales';render();
+  const sel=[...document.querySelectorAll('.mu-cavity select')].slice(0,3).map(s=>s.value),size=mdById('spacerVariant',c.spacerVariantId).size;const out={sel:[sel[0]===c.spacerVariantId,sel[1]===size,sel[2]===c.gasProductId],price:mdById('spacerVariant',c.spacerVariantId).salePrice};
+  soExpandAll=false;salesDraftDrop();Object.keys(keep).forEach(k=>{DB[k]=keep[k];});DB.removedMaterial=[];normalizeMasterData();touch();return out;
+ }),{sel:[true,true,true],price:null});
 
  eq('Count by сменили в Works: заметка и Save сумму не меняют, новая строка — по новому, Update prices — всё по новому; запись без способа держит тот, что виден по количеству',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),by=v=>{w.countBy=v;Object.assign(w,normalizeServiceRate(w));if(v==='sections')delete w.countBy;touch();};
@@ -100,5 +114,24 @@ module.exports=async function({page,eq}){
   storageApplyRecords([{tbl:'muntinBar',id:'mb100_black',seq:s,data:JSON.stringify(row)}]);const m=MUNTIN_BARS.find(x=>x.id==='mb100_black');
   return [m.label,m.faceWidthIn,m.enabled];
  }),['Black 7/8″',0.875,false]);
+ eq('Muntin: форма берёт ставку строки заказа (прайс клиента, записанная), футы — футами, выключенный профиль в списке собой, в Work order — ширина и цвет',await p.evaluate(()=>{
+  window.confirm=()=>true;oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),bar=DB.muntinBar.find(b=>b.id==='mb058_black'),out={};bar.salePrice=6;w.countBy='length';w.unit='ft';muntinBarsSync();touch();
+  const c=oqCustomer();DB.priceList.push({id:'PL-MB',kind:'customer',customerId:c.id,name:'',rows:[{id:'R1',target:'service:muntinSection',price:3,bands:{},at:'2026-12-14'}]});touch();
+  const id=oqOrder(c);salesDraftDrop();salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(1);const l=soDraft.lines[0];salesShapeByRef(l.shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:2,horizontalBars:1});touch();
+  const r=salesLineChargeRows(l).find(x=>x.key==='MUNTIN:section');out.row=[r.basis,salesChargeUnitValue(r.basis,r.unit),salesRateText(3,r.unit,'CAD'),docBasis(r.basis,r.unit)];
+  salesOrderConfigureShape(0);out.form=shapeMuntinPriceText(sDraft.muntin).hint;salesBridgeCancel('shape');if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);
+  /* Прайса клиента больше нет, заказ держит записанную ставку: сверка с живым расчётом лишняя. */const guard=window.GF_SCOPE_CHECK;window.GF_SCOPE_CHECK=false;bar.active=false;muntinBarsSync();DB.priceList=DB.priceList.filter(x=>x.id!=='PL-MB');touch();salesOrderConfigureShape(0);sMuntinOpen=true;sWorkspaceTab='fabrication';out.saved=shapeMuntinPriceText(sDraft.muntin).hint;
+  const d=document.createElement('div');d.innerHTML=shapeMuntinEditor();const pick=[...d.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='mb058_white'));out.pick=pick.value;salesBridgeCancel('shape');salesDraftDrop();
+  const o=salesRecord(id),chips=()=>docBuildModel('workOrder',salesRecord(id)).items[0].lites.map(x=>x.chips.map(y=>y.text).filter(y=>/Muntin/.test(y)).join()).join('|');out.wo=chips();
+  salesShapeByRef(o.lines[0].shapeRef).muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black_white',verticalBars:1,horizontalBars:0});touch();out.two=/Muntin · 5\/8″ Black \/ White/.test(chips());
+  bar.active=true;bar.salePrice=null;delete w.countBy;w.unit='pc';muntinBarsSync();touch();window.GF_SCOPE_CHECK=guard;return out;
+ }),{row:[8.95,'8.95 ft','3.00 CAD/ft','8.95 ft'],form:'8.95 ft × 3.00 CAD',saved:'8.95 ft × 3.00 CAD',pick:'mb058_black',wo:'Muntin · 5/8″ Black|Muntin · 5/8″ Black',two:true});
+
+ eq('Prairie не влезает после смены размера: Save спрашивает; при счёте по футам строка без ставки и Total неполный, а не молча без Muntin; по делениям — сумма та же',await p.evaluate(()=>{
+  oqReset();DB.shapeDef=[];const w=DB.serviceRate.find(r=>r.id==='muntinSection'),asked=[],keep=window.confirm;window.confirm=t=>{asked.push(t);return true;};
+  const run=by=>{if(by==='length'){w.countBy='length';w.unit='ft';}else{delete w.countBy;w.unit='pc';}touch();const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(1);const l=soDraft.lines[0],s=salesShapeByRef(l.shapeRef);s.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:2,horizontalBars:2,fromEdge:'8'});
+   const fits=salesOrderCommercialTotals(soDraft).complete,none=salesMuntinWarnings(soDraft).length;s.w='14';l.width16=224;asked.length=0;const rows=salesLineChargeRows(l).filter(x=>/^MUNTIN/.test(x.key)).map(x=>[x.key,x.catalogRate==null]),done=salesOrderCommercialTotals(soDraft).complete;salesOrderSave();salesDraftDrop();return [fits,none,rows,done,asked.some(t=>/Muntin warning[^]*Line 1: the muntin bars do not fit 14/.test(t))];};
+  const out={length:run('length'),sections:run('sections')};window.confirm=keep;return out;
+ }),{length:[true,0,[['MUNTIN:misfit',true]],false,true],sections:[true,0,[['MUNTIN:section',false]],true,true]});
  await t.c.close();
 };

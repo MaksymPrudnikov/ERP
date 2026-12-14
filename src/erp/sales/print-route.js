@@ -331,6 +331,10 @@ function salesPrintRoute(line,order,shape,result){
       var stepText='Step unit · '+salesStepSealLabel(shape);
       lites.forEach(function(l){var st=l.stations.find(function(s){return s.code===merge;});if(st&&st.items.indexOf(stepText)<0)st.items.push(stepText);});
     }
+    /* Muntin — коротко, в сборке: ширина и цвет (владелец, 14.12.2026: «просто мунтин ширина и цвет, остальное найдут на
+       чертежах»). */
+    var bar=mk.unitType&&mk.unitType!=='single'&&typeof salesMuntinRouteText==='function'?salesMuntinRouteText(shape):'';
+    if(bar)lites.forEach(function(l){var st=l.stations.find(function(s){return s.code===merge;});if(st&&st.items.indexOf(bar)<0)st.items.push(bar);});
     /* Работы Master Data, добавленные к строке руками (sales/extra-services). */
     if(typeof salesExtraServiceRoute==='function')salesExtraServiceRoute(lites,line,merge);
   }

@@ -330,7 +330,9 @@ function invCountExtra(i){
    Sales, лист из поставки (можно поправить). Всё пишется в Journal. */
 const INV_MOVE={add:['Add sheets','Add'],writeoff:['Remove sheets','Remove'],count:['Count','Save count']};
 function invMoveOpen(key,kind){
- invMoveDraft={key,kind,qty:'',reason:key?'':'Opening stock',note:'',pick:{mfr:'',thick:'',coat:'',code:'',w:'',h:''}};invNotice='';render();
+ /* Стекло на пирамиде — обычно Opening stock; выключили её в Data — причину выбирают (аудит 13.12.2026). */
+ const first=key?'':stockReasonsActive('add').find(r=>r==='Opening stock')||'';
+ invMoveDraft={key,kind,qty:'',reason:first,note:'',pick:{mfr:'',thick:'',coat:'',code:'',w:'',h:''}};invNotice='';render();
  /* render синхронный; фокус позже уводил набранное (как в Purchasing, v5.261). */
  document.getElementById(key?'inv_wo_qty':'inv_mv_mfr')?.focus();
 }

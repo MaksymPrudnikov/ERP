@@ -34,6 +34,12 @@ module.exports=async function({page,eq}){
   window.dxMk=(cut,o)=>{const it=shapeNormalizeManufacturingItem(Object.assign({id:'a'+Math.random().toString(36).slice(2,7),type:cut.type==='patch'?'patch':'clamp'},o));it.cut=shapeHwCutNormalize(cut);return it;};
   window.dxOpen=(type,mod)=>{cancelShapeEdit();tab='configurators';openShapeNew(type);sDraft.thickness='10';if(mod)mod(sDraft);sDraft=normalizeShapeDef(sDraft);};
  });
+ /* Допуск внутренних точек (TIGHT, 0,000005″): при ослаблении в 100 раз почти круг становился CIRCLE, а тесты молчали
+    (аудит 13.12.2026). Ровный многоугольник на 360 сторон — круг: прогиб 0,02 мм. */
+ eq('почти круг (R 20 и R 20.0004 через точку) — не круг; ровный круг — CIRCLE R 20',await p.evaluate(()=>{
+  const ring=d=>Array.from({length:360},(_,i)=>{const r=20+(i%2?d:0),a=i*Math.PI/180;return [20+r*Math.cos(a),20+r*Math.sin(a)];}),one=P=>{const f=shapeDxfFold(P,[]);return !!f&&f.length===1&&f[0].type==='circle'&&f[0].r;};
+  return [one(ring(.0004)),one(ring(0))];
+ }),[false,20]);
  /* Фигура владельца SO Line 1: 28 × 90, угол R 4, PH20 сверху слева, окно 14 × 10 R 3/16, слева у окна слот, справа паз с
     двумя отверстиями. Было 116 и 219 точек — стало 8 и 18 объектов, все радиусы точно. */
  eq('фигура владельца: With cutouts — снаружи 5 прямых и 3 дуги (R 4, R 3 5/32, R 2 5/32), окно с вырезами — 11 прямых и 7 дуг (R 3/16, R 3/8), отверстие патча — круг; ноль — угол стекла',await p.evaluate(()=>{

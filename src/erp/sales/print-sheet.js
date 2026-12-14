@@ -163,6 +163,13 @@ function salesSheetMuntinInfo(shape){
     '</svg>';
   return {text:text,svg:svg};
 }
+/* Work order и станция: «Muntin · 5/8″ Black», двухцветный — снаружи / внутри. */
+function salesMuntinRouteText(shape){
+  var m=shape&&shape.muntin;if(!m||!m.enabled||!(m.verticalBars||m.horizontalBars))return '';
+  var p=muntinProductOf(m);if(p.removed)return 'Muntin · see drawing';
+  var out=m.flipped?p.interiorColor:p.exteriorColor,ins=m.flipped?p.exteriorColor:p.interiorColor;
+  return 'Muntin · '+dimIn(p.faceWidthIn)+' '+out+(ins!==out?' / '+ins:'');
+}
 /* Верхняя грань подписана сверху, нижняя снизу — на своей высоте. Обе в одну
    строку читались как «1 2» без понимания, где какая. */
 function salesSheetFaceNums(top,bottom){
@@ -404,8 +411,8 @@ function salesSheetFoot(html,text){
    лист», владелец 20.10.2026): лайт со своей формой — её чертёж, лайт с
    отступом — его контур (shapeLiteSheetSvg), лайт размером с форму — чертёж
    формы без пунктира меньшего лайта. Обычный юнит получает лист строки. */
-function salesLineDrawing(line,recut,liteIndex,order){
-  order=salesOrderArg(order);
+function salesLineDrawing(line,recut,liteIndex,order){order=salesOrderArg(order);return mdWithPins(order,function(){return salesLineDrawingOf(line,recut,liteIndex,order);});}
+function salesLineDrawingOf(line,recut,liteIndex,order){
   var geo=recut&&typeof recutLine==='function'?recutLine(recut,line):line;
   var shape=geo&&salesShapeByRef(geo.shapeRef);if(!shape)return null;
   var keep={draft:sDraft,bridge:salesBridge,view:sView,lite:typeof sEdgeLite==='undefined'?null:sEdgeLite,place:sManufacturingPlace};

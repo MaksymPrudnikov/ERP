@@ -141,8 +141,9 @@ normalizeSalesOrderLine=function(line){
    кусками ≤ 40 мс (сумма «до» — тем же расчётом, что на экране), пишутся пачкой
    по 10 заказов с областью; сумма «после» должна совпасть — иначе заказ не
    пишется и ошибка в консоли. Пишется только measure: дата правки и журнал
-   заказа (orderLogQuiet) те же. Со связью с сервером — один ПК в день (замок
-   архива erp_archive_take): остальные получают заказы синхронизацией.
+   заказа (orderLogQuiet) те же. Со связью с сервером — один ПК (замок
+   архива erp_archive_take, держится 30 минут): остальные получают заказы синхронизацией,
+   а занявший замок позже готовые заказы пропускает.
    Открытый заказ, станция, чужая вкладка, ввод, синхронизация — подождать. */
 const SALES_MEASURE_BATCH=10,SALES_MEASURE_SLICE=40;
 let salesMeasureRefreshAt=0,salesMeasureRefreshPending=[],salesMeasureRefreshLock='',salesMeasureRefreshTimer=null;

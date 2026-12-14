@@ -105,6 +105,11 @@ function shapeHwOwnSetDim(c,key,v){
     var res=SK.set(s,d,to);if(!res||!res.ok)return {error:'The drawing cannot take this size.'};}
   else{var f=s.V&&s.V[m[2]];if(!f)return {error:'Unknown size.'};f[m[1]]=v;if(m[1]==='c1'&&!(f.c2>0&&Math.abs(f.c2-c.sketch.V[m[2]].c1)>1e-9))f.c2=v;}
   var made=typeof shapeSketchPreview==='function'?shapeSketchPreview(s):null;if(!made||!made.ok)return {error:'The drawing cannot take this size.'};
+  /* Радиус или фаска не помещаются — решатель молча оставляет угол острым (аудит 13.12.2026): убрать их у этого угла, и
+     если контур тот же, значит, их и не было. */
+  var line=function(x){var p=shapeSketchPreview(x);return p&&p.ok?JSON.stringify(p.preview.points):'';},now=line(s);
+  var lost=Object.keys(s.V||{}).find(function(pid){var v=s.V[pid]||{};if(!(+v.r>0)&&!(+v.c1>0))return false;var bare=SK.clone(s);delete bare.V[pid];return line(bare)===now;});
+  if(lost)return {error:(+s.V[lost].r>0?'R '+frac64(+s.V[lost].r):'The chamfer')+' does not fit this outline.'};
   var n=shapeHwCutOwnFromSketch(made.preview.points,s,c);return n||{error:'The outline is not usable.'};
 }
 /* Дуги своего выреза — их R не вводили в 2D (полукруг ARC выходит из сторон), поэтому они берутся из самого контура тем же

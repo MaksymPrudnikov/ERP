@@ -127,3 +127,8 @@ is a new server sign-in.
 Finished work (shipped and fully paid, after 3 months) goes to the archive; with a server the archive lives only there
 and opens on request (owner, 22 Oct and 1 Nov 2026). With a server one computer a day sends work to the archive — one
 with rights to every section; the others wait (24 Nov 2026).
+
+An archived order is **locked** (owner, 14 Dec 2026): prices, taxes, price lists and works in Data can change and
+materials can be deleted — the order's total, invoice, work order and drawing stay as they were, with the same names.
+It can always be opened, but only to look and print; work starts with a new order — the **Copy** button. Only **NCR** and
+editing its payment in Finance bring the archived order itself back to work.

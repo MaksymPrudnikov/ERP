@@ -1080,7 +1080,7 @@ function cutListColumns(ctx){
  const place=p=>{const a=ctx.at.get(p.piece);return a?a.sheet.no+' · '+(a.index+1):'';};
  /* Cut size — целиком: «143 15/16 × 95 15/16″» ~108 px текста; место — у Glass ID и Order. */
  return [{k:'piece',label:ctx.est?'Glass':'Glass ID',type:'text',td:1,w:72,v:p=>p.piece},
-  {k:'size',label:'Cut size',type:'text',td:2,w:124,v:p=>frac16(p.w)+' × '+frac16(p.h)+(p.shape?' shape':'')},
+  {k:'size',label:'Cut size',type:'text',td:2,w:124,minW:124,v:p=>frac16(p.w)+' × '+frac16(p.h)+(p.shape?' shape':'')},
   {k:'order',label:'Order',type:'text',td:3,w:76,v:p=>p.order+' / '+p.line+(p.mark?' · '+p.mark:'')},
   {k:'customer',label:'Customer',type:'text',td:4,w:40,v:p=>p.customer||''},
   {k:'pri',label:'Pri',type:'number',td:5,w:46,v:p=>p.priority||''},

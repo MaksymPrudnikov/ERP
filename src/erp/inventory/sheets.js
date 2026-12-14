@@ -311,7 +311,7 @@ function invWriteOff(key,qty,reason,note){
  return invPersist(()=>{
   const r=invRowFind(key);if(!r||r.sizeMissing)throw new Error('Glass or sheet size not found.');
   const n=invWhole(qty,'Sheets');if(!n)throw new Error('Sheets: enter 1 or more.');
-  if(!stockReasonName(reason))throw new Error('Choose a reason.');
+  if(!stockReasonsActive('remove').includes(stockReasonName(reason)))throw new Error('Choose a reason.');
   const actor=orderLogActor(),e={id:salesUid('IE'),kind:'writeoff',glass:r.code,w:r.w,h:r.h,qty:-n,before:null,after:null,reason,note:String(note||'').trim().slice(0,200),at:new Date().toISOString(),by:actor.by,byId:actor.byId};
   DB.inventoryEvent.push(e);return e;
  });
@@ -320,7 +320,7 @@ function invAdd(key,qty,reason,note){
  return invPersist(()=>{
   const r=invRowFind(key)||invCountNewRow(key);if(!r||r.sizeMissing)throw new Error('Glass or sheet size not found.');
   const n=invWhole(qty,'Sheets');if(!n)throw new Error('Sheets: enter 1 or more.');
-  if(!stockReasonName(reason))throw new Error('Choose a reason.');
+  if(!stockReasonsActive('add').includes(stockReasonName(reason)))throw new Error('Choose a reason.');
   const actor=orderLogActor(),e={id:salesUid('IE'),kind:'add',glass:r.code,w:r.w,h:r.h,qty:n,before:null,after:null,reason,note:String(note||'').trim().slice(0,200),at:new Date().toISOString(),by:actor.by,byId:actor.byId};
   DB.inventoryEvent.push(e);return e;
  });
