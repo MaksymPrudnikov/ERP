@@ -138,6 +138,7 @@
   "src/erp/views/sales-line-metrics-ui.js",
   "src/erp/views/sales-shape-ui.js",
   "src/erp/views/shape-label-layout-ui.js",
+  "src/erp/views/shape-mark-position-ui.js",
   "src/erp/views/shape-edge-matrix-ui.js",
   "src/erp/views/shape-presets-ui.js",
   "src/erp/views/shape-lites-ui.js",
