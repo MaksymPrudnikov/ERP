@@ -90,6 +90,10 @@ module.exports=async function({page,eq,ok}){
   const total=id=>Math.round(salesOrderCommercialTotals(salesRecord(id)).grand*100)/100;
   const again=(id,fn)=>{salesOrderEdit(id);fn();save();salesDraftDrop();return total(id);};
   const ids=[[6,6],[10,10],[6,6,6]].map(make),saved=ids.map(total);
+  /* Записанные количества строк (line.measure) держат прежние ключи ставок до Update prices — сверку «записанное =
+     расчёт по фигуре» на это время выключаем, как в test/order-keeps.js (Count by). */
+  const guard=window.GF_SCOPE_CHECK;
+  window.GF_SCOPE_CHECK=false;
   row.tiers=[{id:'6',to:7,price:.28},{id:'8-10',from:8,to:11,price:.38},{id:'12-19',from:12,to:19,price:.42}];
   touch();
   const kept=ids.map((id,i)=>total(id)===saved[i]);
@@ -97,6 +101,7 @@ module.exports=async function({page,eq,ok}){
   const update=ids.map((id,i)=>Math.sign(again(id,()=>salesUpdatePrices())-saved[i]));
   row.tiers=keep;
   touch();
+  window.GF_SCOPE_CHECK=guard;
   return {kept,note,update};
  }),{kept:[true,true,true],note:[true,true,true],update:[0,1,0]});
  eq('без ошибок страницы',t.errs,[]);
