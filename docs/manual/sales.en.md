@@ -594,6 +594,9 @@ service is billed on its own, not through another item.
 The services button in a line. Line work: from the drawing (holes, hinges and other hardware, radius corners,
 cutouts, notches, sandblasting), edgework, from the makeup (frit, spandrel, Heat Soak) and added by hand
 (+ Add service).
+The button itself shows short work codes with quantities (POLI×216, LAMPOL, NOTCH, HOLE, MUNTIN): the code comes from
+the kind of work, so a rename in Data or a thickness in the label (“Flat Polish · 6 mm”) does not change it. Data works
+without a code of their own show the first letters of their name (15 Dec 2026).
 
 Each row has two light icons on the right (owner, 8 Nov 2026, variant E2):
 

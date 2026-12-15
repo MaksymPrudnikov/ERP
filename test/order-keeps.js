@@ -116,9 +116,13 @@ module.exports=async function({page,eq}){
   const guard=window.GF_SCOPE_CHECK;
   window.GF_SCOPE_CHECK=false;
   await archiveOpen(old);
-  const screen=seen(),paper=['invoice','workOrder'].map(k=>JSON.stringify(docBuildModel(k,soDraft))).join(''),out={};
+  /* Все листы заказа (аудит 15.12.2026, пункт 5): пять документов из DOC_TITLES и чертёж каждой строки. */
+  const screen=seen(),paper=Object.keys(DOC_TITLES).map(k=>JSON.stringify(docBuildModel(k,soDraft))).join(''),out={};
+  const drawings=(soDraft.lines||[]).map(l=>(salesLineDrawing(l,null,null,soDraft)||{}).html||'').join('');
   out.screen=[/ZZ/.test(screen),/6CLEAR/.test(screen),/Argon/.test(screen),/Black Warm Edge/.test(screen)];
   out.paper=/ZZ/.test(paper);
+  out.kinds=Object.keys(DOC_TITLES).join(',');
+  out.drawings=[/ZZ/.test(drawings),/6CLEAR/.test(drawings),drawings.length>0];
   out.total=finOrderTotals(salesRecord(old)).grand===total;
   const copied=salesCopyOrderDraft(salesRecord(old));
   out.copy='pinned' in copied;
@@ -136,7 +140,8 @@ module.exports=async function({page,eq}){
   return out;
  });
  eq('архив: стекло, газ и распорку переименовали — на экране заказа прежние имена, новых нет',names.screen,[false,true,true,true]);
- eq('архив: счёт и Work order — с теми же прежними именами',names.paper,false);
+ eq('архив: все документы заказа — Work order, Proforma, Confirmation, Invoice, Quote — с теми же прежними именами',[names.kinds,names.paper],['workOrder,proforma,confirmation,invoice,quote',false]);
+ eq('архив: чертежи строк — с прежними именами, новых нет',names.drawings,[false,true,true]);
  eq('архив: сумма после переименования та же',names.total,true);
  eq('архив: копия заказа — без имён на день архива',names.copy,false);
  eq('заказ в работе после переименования показывает новые имена',names.live,[true,true,true]);
@@ -205,6 +210,13 @@ module.exports=async function({page,eq}){
  eq('Muntin: способ счёта записан в строке заказа кодом',ways.by,['sections','length','bars','unit']);
  eq('Muntin: сохранённый заказ, посчитанный заново, держит свой способ и сумму',ways.recount,true);
  eq('Muntin: подписи строк переименовали — суммы сохранённых заказов те же',ways.renamed,true);
+ /* Аудит 15.12.2026, пункт 8: короткий код на кнопке Services — по виду работы из ключа строки, а не по подписи. */
+ eq('коды Services — по ключу строки: подпись переименовали или к ней дописали толщину — код тот же',await p.evaluate(()=>{
+  const keys=['EDGE:flatPolish:6','EDGE:roughArris:6','EDGE:cncShapePolish:6','EDGE:lamiPolish:flatx2','EDGE:cncLamiPolish:flatx2',
+   'EDGE:miter:6','FEATURE:radius:6','FEATURE:cutout:6','FEATURE:notch-hand:6','FEATURE:notch-cnc:6','MUNTIN:section','MUNTIN:misfit',
+   'SURCHARGE:shape-unit','MI:hole:0.5-1'];
+  return keys.map(k=>salesChargeShortLabel({key:k,label:'Renamed work · 6 mm'})).join(' ');
+ }),'POLI ARRIS CNC POL LAMPOL CNC LAMI MITER RAD CUT NOTCH NOTCH MUNTIN MUNTIN SHAPE HOLE');
  eq('Muntin: Count by в Works сменили — суммы сохранённых заказов те же',ways.countBy,[true,true,true,true]);
  eq('Muntin: новый заказ берёт способ из Works',ways.fresh,'bars');
 
