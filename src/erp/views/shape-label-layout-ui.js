@@ -10,7 +10,8 @@
    OUT: shapeLayoutSelect, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutReset,
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
-        shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись
+        shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
+        без перерисовки (меню чертежа и карточка)
    ===================================================================== */
 
 /* ---------- Ручная раскладка подписей (владелец, 1 октября 2026) ----------
@@ -186,12 +187,17 @@ function shapeLayoutEditBlur(key,el){
 }
 
 /* ---------- Кнопки меню ---------- */
-/* − / + у размера Fabrication — линия размера на шаг дальше от стекла / ближе (как прежние кнопки). */
-function shapeFabDimNudge(key,step){
-  var ed=SHAPE_LAYOUT_EDIT[key],n=ed&&ed.nudge;if(!sDraft||!n)return;
+/* − / + у размера Fabrication — линия размера на шаг дальше от стекла / ближе (как прежние кнопки). Сдвиг без перерисовки:
+   меню на чертеже оставляет открытым своё меню, карточка — своё (shapeFabDimStep), и каждая перерисовывает чертёж один раз. */
+function shapeFabDimShift(key,step){
+  var ed=SHAPE_LAYOUT_EDIT[key],n=ed&&ed.nudge;if(!sDraft||!n)return false;
   var lineKey=key+'|line',rec=shapeLayoutEntry(lineKey),d=n.dir*step*SHAPE_DIM_STEP;
   if(n.vertical)shapeLayoutSet(lineKey,(+rec.dx||0)+d,+rec.dy||0);
   else shapeLayoutSet(lineKey,+rec.dx||0,(+rec.dy||0)+d);
+  return true;
+}
+function shapeFabDimNudge(key,step){
+  if(!shapeFabDimShift(key,step))return;
   sLayoutEdit={key:key};refreshShapeEditor();
 }
 function shapeLayoutScale(key,step){

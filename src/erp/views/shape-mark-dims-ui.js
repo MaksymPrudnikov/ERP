@@ -9,7 +9,8 @@
         фурнитуры — shape-hw-edges-ui; сдвиг линии размера — shape-label-layout-ui
    OUT: shapeMiRef…, shapeMiShownDistance, shapeMiRun — размер фурнитуры; shapeCutoutCenterPosition, shapeStampPosition,
         shapeSetCutoutCenter, shapeSetStampDistance, shapeSetSandblastDistance — вырез и метки; shapeDimEntry, shapeDimPrune,
-        shapeSetDimRef, shapeSetDimBy, shapeSelectDim, shapeDimControlsHTML — выбор и кнопки; shapeCenterSync, shapeCenterPlace;
+        shapeSetDimRef, shapeSetDimBy, shapeSelectDim, shapeDimControlsHTML — выбор и кнопки; shapeFabDimButtonsSync — надпись
+        Hide / Show в карточках после перерисовки чертежа; shapeCenterSync, shapeCenterPlace;
         shapeDefaultStampPoint, shapeDefaultSandblastPoint, shapeFreeMarkPoint — место новой метки
    ===================================================================== */
 
@@ -359,16 +360,24 @@ function shapeFabDimHidden(id,axis){
   var r=((sDraft&&sDraft.drawingLayout)||{})[id+':'+axis];
   return r?r.hide===true:shapeDimHidden(sDraft,id,axis);
 }
+/* Hide / Show и − / + в карточке перерисовывают только чертёж (refreshShapeEditor), без render() всего экрана: «+» был двумя
+   перерисовками подряд — сдвиг из меню чертежа и render() (замер 15.12.2026: 104 мс против 48–64 при CPU ×4). Надпись кнопки
+   подтягивает shapeFabDimButtonsSync — и когда размер спрятали с чертежа. */
 function shapeFabDimToggle(id,axis){
   if(!sDraft)return;
   var key=id+':'+axis,rec=shapeLayoutEntry(key);
   if(rec.hide===true)delete rec.hide;else rec.hide=true;
-  shapeLayoutPrune(key);render();
+  shapeLayoutPrune(key);refreshShapeEditor();
 }
 function shapeFabDimStep(id,axis,step){
-  var keep=sLayoutEdit;
-  shapeFabDimNudge(id+':'+axis,step);
-  sLayoutEdit=keep;render();
+  if(shapeFabDimShift(id+':'+axis,step))refreshShapeEditor();
+}
+function shapeFabDimButtonsSync(){
+  document.querySelectorAll('[data-on-click="shapeFabDimToggle"]').forEach(function(b){
+    var a;try{a=JSON.parse(b.getAttribute('data-args-click')||'[]');}catch(e){return;}
+    var hidden=shapeFabDimHidden(a[0],a[1]),text=hidden?'Show':'Hide';
+    b.classList.toggle('off',hidden);if(b.textContent!==text)b.textContent=text;
+  });
 }
 function shapeDimControlsHTML(id,axes){
   var rows=axes.map(function(a){

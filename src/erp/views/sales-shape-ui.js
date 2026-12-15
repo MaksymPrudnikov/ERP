@@ -438,6 +438,8 @@ function refreshShapeEditor(){
   if(sDraft.type==='triangle')shapeTriRefresh();
   if(sDraft.type==='polygon')shapePolyRefresh();
   if(sDraft.type==='custom')shapeCustomApplyResolved();
+  /* Hide / Show в карточках Fabrication — по фигуре: размер прячут и с чертежа (shape-mark-dims-ui). */
+  shapeFabDimButtonsSync();
   shapeMarkFields();shapeFitPreview();
   document.querySelectorAll('[data-shape-view]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-shape-view')===sView);});
   /* У DXF мм есть с 25.11.2026 — кнопка гаснет только на вкладке реза. Раньше

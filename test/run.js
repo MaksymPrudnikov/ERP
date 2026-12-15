@@ -5950,6 +5950,26 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     }), {zero:'0',hidden:{chains:0,ghost:0},selected:{ghost:1},menu:['−','+','A−','A+','↻','Show','Reset'],
       back:{text:'0',dims:{}},moved:'{"dx":-28}',again:'null'});
 
+    /* Hide / Show и − / + в карточке перерисовывают только чертёж, без render() всего экрана: «+» был двумя перерисовками
+       (меню чертежа и render()) — замер 15.12.2026: 104 мс против 48–64 при CPU ×4. Меню на чертеже кнопки карточки не
+       открывают. Размер, спрятанный с чертежа, сразу меняет и надпись кнопки в карточке (раньше — только после render()). */
+    eq('кнопки размера в карточке — одна перерисовка чертежа; Hide с чертежа меняет надпись в карточке', await t.p.evaluate(() => {
+      tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';
+      sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'m1',type:'patch',edge:'left',distance:3})];
+      sWorkspaceTab='cutout';sManufacturingSelected='m1';sLayoutEdit=null;render();
+      const card=()=>[...document.querySelectorAll('[data-on-click="shapeFabDimToggle"]')].map(b=>b.textContent+(b.classList.contains('off')?' off':'')).join();
+      const line=()=>JSON.stringify((sDraft.drawingLayout||{})['m1:e|line']||null);
+      const was=renderCount;
+      shapeFabDimStep('m1','e',1);const step={line:line(),menu:sLayoutEdit};shapeFabDimStep('m1','e',-1);
+      shapeFabDimToggle('m1','e');const hid={card:card(),hidden:shapeFabDimHidden('m1','e')};
+      shapeFabDimToggle('m1','e');
+      const renders=renderCount-was;
+      shapeLayoutSelect('m1:e');shapeLayoutHide('m1:e');const fromDrawing=card();
+      shapeLayoutShow('m1:e');const shown=card();
+      sEdit=null;sDraft=null;sManufacturingSelected=null;sLayoutEdit=null;render();
+      return {step,hid,renders,fromDrawing,shown};
+    }), {step:{line:'{"dx":-14}',menu:null},hid:{card:'Show off',hidden:true},renders:0,fromDrawing:'Show off',shown:'Hide'});
+
     eq('внутренний вырез получает размеры до центра, как отверстие', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';
       sDraft.features=[newShapeFeature('cutout',shapeDraftGeometry())];
