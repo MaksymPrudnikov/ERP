@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 254 модулей, 30 стиля.
+  Состав сборки: 255 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8tBoxAaMXENip6jId6FqBq5nhRAVjDuzfIP25slK0PE=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lQy5s6yfnJZb/ojacXqggRqAZshhVLP/SZmGto3BSYo=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5188,7 +5188,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='155a3b2a34f8';
+var ERP_BUILD='e27f1ae88d1d';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -43470,7 +43470,8 @@ function salesCostCell(line,c){
    Center — shape-mark-dims-ui; кромки для фурнитуры — shape-hw-edges-ui;
    размерные линии — shape-dim-chain-ui; метки на чертеже — shape-mark-drawing-ui;
    карточки Fabrication и сводка Services — shape-mark-cards-ui;
-   вырез, радиус, штамп, Sandblast и категория Fabrication — shape-features-ui.
+   вырез, радиус, штамп, Sandblast и категория Fabrication — shape-features-ui; правка размеров фигуры и
+   обёртка shapeGeometryEdit — shape-geometry-ui.
    IN : фигура строки (DB.shapeDef), модули modules/shape/*
    OUT: окно Shape (viewShapeSkill, sEdit); сохранённая фигура — DB.shapeDef
    ===================================================================== */
@@ -43626,36 +43627,6 @@ function shapeSourceEditor(){
 function shapeDraftLine(){return shapeDefToLine(sDraft);}
 function shapeDraftGeometry(){try{return shapeGeometry(shapeDraftLine());}catch(e){return {ok:false,error:e.message,points:[],edges:[],vertices:[]};}}
 function shapeDraftResult(){try{return ShapeModule.compute(sDraft);}catch(e){return {valid:false,reason:e.message,errors:[e.message]};}}
-function setShapeField(k,v){sDraft[k]=v;if(sDraft.type==='circle'&&(k==='w'||k==='h')){sDraft.w=v;sDraft.h=v;}if(sDraft.type==='parallelogram')shapeParaApplyResolved();if(sDraft.type==='triangle')shapeTriApplyResolved();refreshShapeEditor();}
-function setShapeParam(k,v){sDraft.params[k]=v;if(sDraft.type==='parallelogram')shapeParaApplyResolved();if(sDraft.type==='triangle')shapeTriApplyResolved();if(sDraft.type==='polygon')shapePolyApplyResolved();if(sDraft.type==='raked'&&k==='rakeSide')render();else refreshShapeEditor();}
-function setShapeC(v){var S=shapeDraftLine();S.shape.smart.C.len=v;sDraft.smart=S.shape.smart;refreshShapeEditor();}
-function setShapeElbows(v){sDraft.smart.elbowsOn=!!v;render();}
-function setShapeSimple(edge,k,v){sDraft.smart[edge][k]=v||null;refreshShapeEditor();}
-function setShapeElbow(edge,k,v){sDraft.smart[edge].elbow[k]=v||null;refreshShapeEditor();}
-/* Чистка идёт ДО render(): панель ошибок рисуется раньше блока Smart-полей, и
-   уборка только в нём оставляла бы красный «missing edge» висеть ещё один кадр. */
-function setShapeCorner(c,v){var S=shapeDraftLine();S.shape.smart.corners[c]=v;ssSyncExtra(S);sDraft.smart=S.shape.smart;shapePruneExtraEdgeOps(sDraft.smart);shapeForgetDeadRadii();render();}
-function setShapeCornerOffset(c,k,v){sDraft.smart.cornerOffsets[c][k]=v||(k.indexOf('Dir')>=0?null:'');refreshShapeEditor();}
-function setShapeExtra(id,v){if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};sDraft.smart.extraEdges[id].len=v;refreshShapeEditor();}
-/* Скос ребра нотча: out — величина ухода, dir — направление. */
-function setShapeExtraOut(id,k,v){
-  if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};
-  sDraft.smart.extraEdges[id][k]=(k==='dir')?(v||null):v;
-  refreshShapeEditor();
-}
-/* Правка геометрии всегда идёт через одну дверь: перед ней снимаются привязки
-   меток, после — восстанавливаются. Список закрытый и явный, чтобы случайная
-   функция не начала двигать метки за спиной у оператора. Обёртка не зовёт
-   render(): расстояния в карточках как раз не меняются, а полный ререндер сбил
-   бы фокус в поле, где сейчас печатают размер. */
-['setShapeField','setShapeParam','setShapeC','setShapeElbows','setShapeSimple','setShapeElbow',
- 'setShapeCorner','setShapeCornerOffset','setShapeExtra','setShapeExtraOut'].forEach(function(name){
-  var original=typeof window!=='undefined'?window[name]:null;
-  if(typeof original!=='function')return;
-  window[name]=function(){var args=arguments;return shapeGeometryEdit(function(){return original.apply(null,args);});};
-  /* Обёртка носит имя своей функции: по нему её находит действие экрана (core/actions, onAct). */
-  Object.defineProperty(window[name],'name',{value:name});
-});
 function setShapeView(v){if(shapeIsDxfSource(sDraft)){if(v!=='production'&&v!=='cutting')return;sView=v;refreshShapeEditor();return;}sView=v;refreshShapeEditor();}
 function setShapeWorkspaceTab(v){sWorkspaceTab=v==='cutout'?'cutout':'designer';sDimEdit=null;render();}
 /* Раскладка живёт в форме и от строки заказа не зависит. Проверку «бар на
@@ -44108,6 +44079,89 @@ function downloadShapeArtifact(kind,cuts){
   if(kind==='check')shapeDownload(ShapeModule.checkDxf(r),'application/dxf',base+'_check.dxf');
 }
 function delShape(i){var s=DB.shapeDef[i];if(typeof salesShapeHasReferences==='function'&&salesShapeHasReferences(s.id))return alert('Cannot delete — this Shape is used by a Sales Order');if(!confirm('Delete this shape?'))return;DB.shapeDef.splice(i,1);touch();render();}
+
+/* ==== src/erp/views/shape-geometry-ui.js ==== */
+/* =====================================================================
+   erp/views/shape-geometry-ui · правка размеров фигуры в окне Shape
+   Поля размеров и параметров, сторона C, стороны и колена Smart Shape, углы и рёбра нотча. Каждая правка идёт
+   через shapeGeometryEdit: метки Fabrication держат свой отступ от кромок. Нет одной из функций списка — ошибка
+   при загрузке, а не тихий пропуск (аудит 15.12.2026).
+   Вынесено из view/sales/shape-ui 15.12.2026 без смены поведения.
+   IN : фигура в редакторе (sDraft, shapeDraftLine, refreshShapeEditor — view/sales/shape-ui); shapeGeometryEdit
+        (shape-mark-position-ui); пересчёт Parallelogram, Triangle, Polygon (shape-presets-ui); ssSyncExtra
+        (modules/shape/model); shapePruneExtraEdgeOps, shapeForgetDeadRadii (shape-features-ui)
+   OUT: setShapeField, setShapeParam, setShapeC, setShapeElbows, setShapeSimple, setShapeElbow, setShapeCorner,
+        setShapeCornerOffset, setShapeExtra, setShapeExtraOut — действия полей окна Shape
+   ===================================================================== */
+
+function setShapeField(k,v){
+  sDraft[k]=v;
+  if(sDraft.type==='circle'&&(k==='w'||k==='h')){
+    sDraft.w=v;
+    sDraft.h=v;
+  }
+  if(sDraft.type==='parallelogram')shapeParaApplyResolved();
+  if(sDraft.type==='triangle')shapeTriApplyResolved();
+  refreshShapeEditor();
+}
+function setShapeParam(k,v){
+  sDraft.params[k]=v;
+  if(sDraft.type==='parallelogram')shapeParaApplyResolved();
+  if(sDraft.type==='triangle')shapeTriApplyResolved();
+  if(sDraft.type==='polygon')shapePolyApplyResolved();
+  if(sDraft.type==='raked'&&k==='rakeSide')render();
+  else refreshShapeEditor();
+}
+function setShapeC(v){
+  var S=shapeDraftLine();
+  S.shape.smart.C.len=v;
+  sDraft.smart=S.shape.smart;
+  refreshShapeEditor();
+}
+function setShapeElbows(v){sDraft.smart.elbowsOn=!!v;render();}
+function setShapeSimple(edge,k,v){sDraft.smart[edge][k]=v||null;refreshShapeEditor();}
+function setShapeElbow(edge,k,v){sDraft.smart[edge].elbow[k]=v||null;refreshShapeEditor();}
+/* Чистка идёт ДО render(): панель ошибок рисуется раньше блока Smart-полей, и
+   уборка только в нём оставляла бы красный «missing edge» висеть ещё один кадр. */
+function setShapeCorner(c,v){
+  var S=shapeDraftLine();
+  S.shape.smart.corners[c]=v;
+  ssSyncExtra(S);
+  sDraft.smart=S.shape.smart;
+  shapePruneExtraEdgeOps(sDraft.smart);
+  shapeForgetDeadRadii();
+  render();
+}
+function setShapeCornerOffset(c,k,v){sDraft.smart.cornerOffsets[c][k]=v||(k.indexOf('Dir')>=0?null:'');refreshShapeEditor();}
+function setShapeExtra(id,v){
+  if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};
+  sDraft.smart.extraEdges[id].len=v;
+  refreshShapeEditor();
+}
+/* Скос ребра нотча: out — величина ухода, dir — направление. */
+function setShapeExtraOut(id,k,v){
+  if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};
+  sDraft.smart.extraEdges[id][k]=(k==='dir')?(v||null):v;
+  refreshShapeEditor();
+}
+/* Правка геометрии всегда идёт через одну дверь: перед ней снимаются привязки
+   меток, после — восстанавливаются. Список закрытый и явный, чтобы случайная
+   функция не начала двигать метки за спиной у оператора. Обёртка не зовёт
+   render(): расстояния в карточках как раз не меняются, а полный ререндер сбил
+   бы фокус в поле, где сейчас печатают размер.
+   Функции из списка нет (переименовали, перенесли в файл ниже) — ошибка при загрузке: тихий пропуск выключал сдвиг
+   меток за размером, и ни один экран этого не показывал (аудит 15.12.2026). */
+['setShapeField','setShapeParam','setShapeC','setShapeElbows','setShapeSimple','setShapeElbow',
+ 'setShapeCorner','setShapeCornerOffset','setShapeExtra','setShapeExtraOut'].forEach(function(name){
+  var original=typeof window!=='undefined'?window[name]:null;
+  if(typeof original!=='function')throw new Error('Shape geometry edit: '+name+' is not defined');
+  window[name]=function(){
+    var args=arguments;
+    return shapeGeometryEdit(function(){return original.apply(null,args);});
+  };
+  /* Обёртка носит имя своей функции: по нему её находит действие экрана (core/actions, onAct). */
+  Object.defineProperty(window[name],'name',{value:name});
+});
 
 /* ==== src/erp/views/shape-label-layout-ui.js ==== */
 /* =====================================================================
@@ -46299,12 +46353,18 @@ function shapeManufacturingMarkersSvg(source,T){
       /* У пары и тройки внутренние C-C занимают промежуток МЕЖДУ центрами, и
          выноска диаметра ложилась прямо на размерную линию. Уводим её в сторону
          от остальных отверстий. */
-      if(centerPx.length>1){var restY=centerPx.slice(1).reduce(function(s,c){return s+c[1];},0)/(centerPx.length-1);
-      diamDirY=restY<y?1:-1;
+      if(centerPx.length>1){
+        var restY=centerPx.slice(1).reduce(function(s,c){return s+c[1];},0)/(centerPx.length-1);
+        diamDirY=restY<y?1:-1;
       }
-      var diameterText=(centerPx.length>1?centerPx.length+' × Ø ':'Ø ')+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':''),quads=(T.at||free?[[1,1],[1,-1],[-1,1],[-1,-1],[1,1,2],[1,-1,2],[-1,1,2],[-1,-1,2],[1,.3,2],[1,-.3,2],[-1,.3,2],[-1,-.3,2]]:[[1,1]]).map(function(q){var qx=diamDirX*q[0],qy=diamDirY*q[1],dx=x+qx*(r+24*(q[2]||1)),dy=y+qy*22*(q[2]||1);return [dx+qx*4,dy+(qy<0?-5:13),qx<0?'end':'start',false,qx,qy,dx,dy];}),
-          diamSpot=labelSpot(quads,diameterText,free,[x,y]),diamX=diamSpot[6],diamY=diamSpot[7],diamAnchor=diamSpot[2];
-      diamDirX=diamSpot[4];diamDirY=diamSpot[5];
+      var diameterText=(centerPx.length>1?centerPx.length+' × Ø ':'Ø ')+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':'');
+      var quads=(T.at||free?[[1,1],[1,-1],[-1,1],[-1,-1],[1,1,2],[1,-1,2],[-1,1,2],[-1,-1,2],[1,.3,2],[1,-.3,2],[-1,.3,2],[-1,-.3,2]]:[[1,1]]).map(function(q){
+        var qx=diamDirX*q[0],qy=diamDirY*q[1],dx=x+qx*(r+24*(q[2]||1)),dy=y+qy*22*(q[2]||1);
+        return [dx+qx*4,dy+(qy<0?-5:13),qx<0?'end':'start',false,qx,qy,dx,dy];
+      });
+      var diamSpot=labelSpot(quads,diameterText,free,[x,y]),diamX=diamSpot[6],diamY=diamSpot[7],diamAnchor=diamSpot[2];
+      diamDirX=diamSpot[4];
+      diamDirY=diamSpot[5];
       var gat=shapeAt(T,[item.x,item.y]);
       var dims=shapePointDims({id:item.id,at:[gat[0],gat[1]],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:chosen,T:T});
       var pairDim=shapeHoleInternalDimsSvg(item,centerPx,T,chosen,sideRight,sideTop);
@@ -46545,20 +46605,50 @@ function shapeFabDimEdit(id,axis,nudge){
 /* R радиуса и Ø отверстия — тоже число в меню своей подписи. */
 function shapeRegisterLabelEdits(){
   if(!sDraft)return;
-  (sDraft.features||[]).forEach(function(f,i){if(f&&f.type==='radius'&&f.vertexId)SHAPE_LAYOUT_EDIT['radius:R:'+f.vertexId]={value:String(f.radius||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a radius greater than zero.');refreshShapeEditor();return;}f.radius=v;render();}};});
-  /* CUTOUT 10 × 10: «ширина x высота» (одно число — квадрат); центр окна остаётся на месте. */
-  (sDraft.features||[]).forEach(function(f,i){if(!f||f.type!=='cutout')return;SHAPE_LAYOUT_EDIT['cut:'+f.id]={value:String(f.width||'')+' x '+String(f.height||''),apply:function(v){
-    var p=String(v||'').split(/\s*[x×X*]\s*/),w=fabParseDimStrict(p[0]),h=fabParseDimStrict(p.length>1?p[1]:p[0]);
-    if(!w.ok||!h.ok||!(w.v>0)||!(h.v>0)){alert('Enter width x height in inches.');refreshShapeEditor();return;}
-    var cx=inch(f.x)+inch(f.width)/2,cy=inch(f.y)+inch(f.height)/2,W=shapeSnapManufacturing16(w.v),H=shapeSnapManufacturing16(h.v);
-    f.width=frac64(W);
-    f.height=frac64(H);
-    f.x=frac64(shapeSnapManufacturing16(cx-W/2));
-    f.y=frac64(shapeSnapManufacturing16(cy-H/2));
-    render();
+  (sDraft.features||[]).forEach(function(f,i){
+    if(!(f&&f.type==='radius'&&f.vertexId))return;
+    SHAPE_LAYOUT_EDIT['radius:R:'+f.vertexId]={value:String(f.radius||''),apply:function(v){
+      var r=fabParseDimStrict(v);
+      if(!r.ok||!(r.v>0)){
+        alert('Enter a radius greater than zero.');
+        refreshShapeEditor();
+        return;
+      }
+      f.radius=v;
+      render();
     }};
-    });
-  shapeManufacturingItems().forEach(function(it){if(it.type==='hole')SHAPE_LAYOUT_EDIT['feat:'+it.id+':dia']={value:String(it.diameter||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a diameter greater than zero.');refreshShapeEditor();return;}shapeSetManufacturingField(it.id,'diameter',v);render();}};});
+  });
+  /* CUTOUT 10 × 10: «ширина x высота» (одно число — квадрат); центр окна остаётся на месте. */
+  (sDraft.features||[]).forEach(function(f,i){
+    if(!f||f.type!=='cutout')return;
+    SHAPE_LAYOUT_EDIT['cut:'+f.id]={value:String(f.width||'')+' x '+String(f.height||''),apply:function(v){
+      var p=String(v||'').split(/\s*[x×X*]\s*/),w=fabParseDimStrict(p[0]),h=fabParseDimStrict(p.length>1?p[1]:p[0]);
+      if(!w.ok||!h.ok||!(w.v>0)||!(h.v>0)){
+        alert('Enter width x height in inches.');
+        refreshShapeEditor();
+        return;
+      }
+      var cx=inch(f.x)+inch(f.width)/2,cy=inch(f.y)+inch(f.height)/2,W=shapeSnapManufacturing16(w.v),H=shapeSnapManufacturing16(h.v);
+      f.width=frac64(W);
+      f.height=frac64(H);
+      f.x=frac64(shapeSnapManufacturing16(cx-W/2));
+      f.y=frac64(shapeSnapManufacturing16(cy-H/2));
+      render();
+    }};
+  });
+  shapeManufacturingItems().forEach(function(it){
+    if(it.type!=='hole')return;
+    SHAPE_LAYOUT_EDIT['feat:'+it.id+':dia']={value:String(it.diameter||''),apply:function(v){
+      var r=fabParseDimStrict(v);
+      if(!r.ok||!(r.v>0)){
+        alert('Enter a diameter greater than zero.');
+        refreshShapeEditor();
+        return;
+      }
+      shapeSetManufacturingField(it.id,'diameter',v);
+      render();
+    }};
+  });
 }
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
 function shapeSetManufacturingModel(id,value){
@@ -46584,7 +46674,23 @@ function shapeServiceEntries(){return shapeManufacturingItems().map(function(ite
 }
 function shapeDerivedServices(){
   var groups=Object.create(null),invalid=[];
-  shapeServiceEntries().forEach(function(item){var key=item.type,label=shapeManufacturingItemTitle(item.type),qty=1;if(item.type==='hole'){var d=fabParseDimStrict(item.diameter),hb=d.ok?shapeHoleServiceBand(d.v):null;qty=item.count;if(!hb){invalid.push(item.id);key='hole-invalid-'+item.id;label='Hole · invalid diameter';}else{key=hb.key;label=hb.label;}}if(!groups[key])groups[key]={label:label,qty:0};groups[key].qty+=qty;});
+  shapeServiceEntries().forEach(function(item){
+    var key=item.type,label=shapeManufacturingItemTitle(item.type),qty=1;
+    if(item.type==='hole'){
+      var d=fabParseDimStrict(item.diameter),hb=d.ok?shapeHoleServiceBand(d.v):null;
+      qty=item.count;
+      if(!hb){
+        invalid.push(item.id);
+        key='hole-invalid-'+item.id;
+        label='Hole · invalid diameter';
+      }else{
+        key=hb.key;
+        label=hb.label;
+      }
+    }
+    if(!groups[key])groups[key]={label:label,qty:0};
+    groups[key].qty+=qty;
+  });
   /* Геометрия из той же категории тоже становится начислением, поэтому и в
      сводке она рядом: категория одна — итог по ней тоже один. У внешнего DXF
      своей геометрии в ERP нет, там этот блок пуст. */
@@ -46727,7 +46833,9 @@ function shapeMarksBodyHTML(){
           mid=shapeMiRefIsMid(item.id);
       /* Кромки, на которой метка стояла, больше нет — первой строкой «Removed edge»: выбрать заново. */
       var all=shapeMiAllEdges(g),own=shapeMiOwnEdge(item,g),lost=!!item.onEdge&&!own&&!cut;
-      var edgeVal=cut?'cut:'+cut.id+':'+edge:own?'on:'+own.id:lost?'':edge,edgeOpts=(lost?[['','Removed edge — pick one']]:[]).concat(['left','right','bottom','top'].filter(function(k){return !defs[k]||defs[k].edge===k;}).map(function(k){return [k,shapeManufacturingEdgeLabel(k)];}))
+      var edgeVal=cut?'cut:'+cut.id+':'+edge:own?'on:'+own.id:lost?'':edge;
+      var edgeOpts=(lost?[['','Removed edge — pick one']]:[])
+        .concat(['left','right','bottom','top'].filter(function(k){return !defs[k]||defs[k].edge===k;}).map(function(k){return [k,shapeManufacturingEdgeLabel(k)];}))
         .concat(all.filter(function(e){return !e.outer||own&&e.id===own.id;}).map(function(e){return ['on:'+e.id,shapeMiEdgeName(e)];}))
         .concat(...shapeCutoutFeatures().map(function(f){return ['left','right','bottom','top'].map(function(k){return ['cut:'+f.id+':'+k,shapeCutoutTitle(f)+' · '+shapeManufacturingEdgeLabel(k)];});}));
       summary=`<span data-raw>${esc(shapeMiEdgeTitle(item))}</span> · ${mid?'<span>centered</span> · ':''}<span data-raw>${esc(shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':''))}</span> <span>${esc(shapeMiOriginText(edge,fromEnd&&!mid,!!cut))}</span>`;
@@ -48797,7 +48905,7 @@ function shapeProdToggleOps(list,type,on){
 }
 
 /* Переопределения toggleShapeEdgeOp здесь больше нет: оно игнорировало выбранный
-   лайт и молча перебивало правку в sales-shape-ui.js. Логика значений по
+   лайт и молча перебивало правку в shape-edgework-ui.js. Логика значений по
    умолчанию осталась в shapeProdToggleOps выше, её и зовёт единственная
    реализация переключателя. */
 function shapeProdConfiguredUniform(type){
