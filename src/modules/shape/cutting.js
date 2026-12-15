@@ -214,7 +214,9 @@ function shapeConcaveVertex(P,i,orient){
    3. остальное вогнутое — прямой от выступа к выступу.
    Припуск стенок выреза в наружный контур не поднимается: их шлифуют от готового края, внутри выреза. Чертёж и Finished
    DXF — фигура как есть. До 14.12 Smart и пресеты заливались своим способом (shapeFillNotches).
-   types — номер кромки → 'line', 'arc' и другие; без него дуга — три и больше отрезков с одним номером. */
+   types — номер кромки → 'line', 'arc' и другие; без него дуга — три и больше отрезков с одним номером. Номера нет в
+   types — то же правило по числу отрезков, а не прямая: иначе новый источник фигур, у которого номера точек и кромок
+   разошлись, молча резал бы дугу с припуском прямой (аудит 15.12.2026). */
 function shapePrepareCuttingContour(points,dist,ids,types){
   var P=(points||[]).map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice(),c={points:P,dist:D,ids:I,reduced:false,removed:0},n=P.length;if(n<4)return c;
   var orient=fabSignedArea(P)>=0?1:-1,concave=false,i;
@@ -274,7 +276,7 @@ function shapeCornerNotches(P,I,keep,orient,types){
   var dot=function(a,b){return a[0]*b[0]+a[1]*b[1];};
   var dir=function(k){var a=P[start(k)],b=P[end(k)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/L,(b[1]-a[1])/L];};
   I.forEach(function(id){if(id!=null)count[id]=(count[id]||0)+1;});
-  var arc=function(id){return types?!!types[id]&&types[id]!=='line':count[id]>2;};
+  var arc=function(id){return types&&types[id]!=null?types[id]!=='line':count[id]>2;};
   /* Отрезок контура j лежит на стороне k оболочки. */
   var on=function(k,j){var a=P[start(k)],b=P[end(k)];return !arc(I[j])&&shapeOnLine(a,b,P[j])&&shapeOnLine(a,b,P[(j+1)%n]);};
   var leaves=function(k){return on(k,start(k));},arrives=function(k){return on(k,(end(k)-1+n)%n);};

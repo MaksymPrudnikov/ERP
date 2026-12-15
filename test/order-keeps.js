@@ -245,6 +245,18 @@ module.exports=async function({page,eq}){
    if(fabPolySelfIntersects(P))continue;n++;const Q=cut(P);if(P.some(q=>!fabPointInPoly(q,Q)&&fabPointPolyDistance(q,Q)>1e-6))lost++;if(Q.some((_,i)=>shapeConcaveVertex(Q,i,1)))bent++;}
   return Object.assign(out,{many:n>1000,lost,bent});
  }),{yes:[],no:[],slope:[4,58],rise:[4,50.67],skew:true,round:[true,true],many:true,lost:0,bent:0});
+ /* Аудит 15.12.2026, пункт 1: номера дуги нет в types (номера точек и кромок разошлись) — правило по числу отрезков, как
+    без types. Раньше такая дуга считалась прямой, и рез L со скруглением у выреза шёл косой линией вместо прямоугольника. */
+ eq('рез: номера дуги нет в types — дуга по числу отрезков, как без types; названная прямой — прямая',await p.evaluate(()=>{
+  const arc=(x,y,r,a0,a1)=>Array.from({length:9},(_,i)=>{const a=(a0+(a1-a0)*i/8)*Math.PI/180;return [x+r*Math.cos(a),y+r*Math.sin(a)];});
+  const text=Q=>Q.map(q=>q.map(v=>+v.toFixed(3)).join(',')).join(' ');
+  const B=arc(15,69,2,0,90),P=[[0,0],[37,0],[37,20],[17,20]].concat(B,[[0,71]]);
+  const ids=['b','r','t','w'].concat(B.map((_,i)=>i===8?'top':'R'),['l']);
+  const lines=Object.fromEntries(ids.filter(i=>i!=='R').map(i=>[i,'line']));
+  const cut=types=>text(shapePrepareCuttingContour(P,P.map(()=>0),ids,types).points);
+  const box='0,0 37,0 37,71 0,71';
+  return {none:cut(),empty:cut({}),partial:cut(lines),arc:cut(Object.assign({R:'arc'},lines)),line:cut(Object.assign({R:'line'},lines))!==box};
+ }),{none:'0,0 37,0 37,71 0,71',empty:'0,0 37,0 37,71 0,71',partial:'0,0 37,0 37,71 0,71',arc:'0,0 37,0 37,71 0,71',line:true});
 
  /* Ревью 14.12.2026: одна фигура — один рез, как её ни нарисовали. Лишние точки на прямой стороне и выемка дальше по ней
     оставляли L без прямоугольника: заготовка больше и бордер 1″. */
