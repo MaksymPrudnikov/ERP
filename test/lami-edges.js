@@ -62,6 +62,43 @@ module.exports=async function({page,eq,ok}){
   return {flat,tiers};
  }),{flat:[['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx3',0.84],['EDGE:lamiPolish:flatx4',1.12]],
   tiers:[['EDGE:lamiPolish:6x2',0.56],['EDGE:lamiPolish:8-10x2',0.76],['EDGE:lamiPolish:12-19x2',0.84],['EDGE:lamiPolish:6+8-10x2',0.66],['EDGE:lamiPolish:6x3',0.84],['EDGE:lamiPolish:8-10x4',1.52]]});
+ /* Аудит 15.12.2026, пункт 4: заказ сохранили при одной цене Lami Polish, потом в Data включили цены по толщине — сумма
+    сохранённого заказа та же и после заметки с Save; новые ставки — только по Update prices (10+10: 0.56 → 0.76 за дюйм). */
+ eq('Lami Polish: сохранённые 6+6, 10+10, 6+6+6 держат сумму, когда в Data включили цены по толщине, и после Save; Update prices — по новым',await t.p.evaluate(()=>{
+  window.confirm=()=>true;
+  oqReset();
+  const row=DB.serviceRate.find(x=>x.id==='lamiPolish'),keep=JSON.parse(JSON.stringify(row.tiers)),g=mm=>(DB.glassProduct||[]).find(x=>+x.thicknessMm===mm);
+  const save=()=>{if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);};
+  const make=set=>{
+   const id=oqOrder(oqCustomer({legalName:'North Shore Windows'}));
+   salesDraftDrop();
+   salesOrderEdit(id);
+   const line=soDraft.lines[0],m=salesMakeupById(soDraft,line.makeupId),pn=salesDefaultPane(0);
+   pn.category='laminated';
+   const sides=['outer','m1','m2','inner'].filter(k=>k==='outer'||k==='inner'||(set.length===3&&k==='m1'));
+   sides.forEach((k,i)=>{pn.laminated[k]=Object.assign({},pn.laminated.outer||{},{glassProductId:g(set[i]).id,thicknessMm:set[i],heatTreatmentId:'HT-FT'});});
+   m.unitType='single';
+   m.panes=[normalizeSalesPane(pn,0)];
+   m.cavities=[];
+   soDraft.lines=[line];
+   const s=salesLineGeometryShape(line);
+   ['A','B','C','D'].forEach(k=>{s.edgeOps[k]=[shapeNormalizeOp({type:'Lami Polish'})];});
+   save();
+   salesDraftDrop();
+   return id;
+  };
+  const total=id=>Math.round(salesOrderCommercialTotals(salesRecord(id)).grand*100)/100;
+  const again=(id,fn)=>{salesOrderEdit(id);fn();save();salesDraftDrop();return total(id);};
+  const ids=[[6,6],[10,10],[6,6,6]].map(make),saved=ids.map(total);
+  row.tiers=[{id:'6',to:7,price:.28},{id:'8-10',from:8,to:11,price:.38},{id:'12-19',from:12,to:19,price:.42}];
+  touch();
+  const kept=ids.map((id,i)=>total(id)===saved[i]);
+  const note=ids.map((id,i)=>again(id,()=>{soDraft.notes='Call before delivery';})===saved[i]);
+  const update=ids.map((id,i)=>Math.sign(again(id,()=>salesUpdatePrices())-saved[i]));
+  row.tiers=keep;
+  touch();
+  return {kept,note,update};
+ }),{kept:[true,true,true],note:[true,true,true],update:[0,1,0]});
  eq('без ошибок страницы',t.errs,[]);
  await t.c.close();
 };

@@ -1662,12 +1662,23 @@ function salesOrderPricingSummary(){return (soDraft&&soDraft.lines||[]).reduce(f
 function salesOpenLineServices(id){soServiceLineId=id;soServiceOrderOpen=false;soExtraForm=null;render();}
 function salesOpenOrderServices(){soServiceLineId=null;soServiceOrderOpen=true;soExtraForm=null;render();}
 function salesCloseServices(){soServiceLineId=null;soServiceOrderOpen=false;soExtraForm=null;render();}
+/* Короткий код строки на кнопке Services — по виду работы из ключа строки (EDGE:flatPolish:…, FEATURE:notch-cnc:…,
+   MUNTIN:section), а не по подписи: подпись читают люди, её переименовывают, а при разной толщине к ней дописывается
+   «· 6 mm» — код терялся («FLAT POL» вместо POLI; аудит 15.12.2026). Работы из Data без своего кода — по имени, как раньше. */
+const SALES_CHARGE_SHORT={'MI:hole':'HOLE','MI:clamp':'CLMP','MI:hinge':'HNG',
+ 'EDGE:flatPolish':'POLI','EDGE:roughArris':'ARRIS','EDGE:cncShapePolish':'CNC POL','EDGE:lamiPolish':'LAMPOL',
+ 'EDGE:cncLamiPolish':'CNC LAMI','EDGE:miter':'MITER','FEATURE:radius':'RAD','FEATURE:cutout':'CUT',
+ 'FEATURE:notch-hand':'NOTCH','FEATURE:notch-cnc':'NOTCH','MUNTIN:section':'MUNTIN','MUNTIN:misfit':'MUNTIN',
+ 'SURCHARGE:shape-unit':'SHAPE'};
 function salesChargeShortLabel(row){
  /* Короткий код вида берётся из справочника по ключу строки: у добавленного
     владельцем вида имени в этом коде нет и быть не может. */
  const kp=String(row.key||'').split(':');
  if(kp[0]==='MI'&&kp[1]&&kp[1]!=='hole'&&hardwareKindIsKnown(kp[1]))return hardwareKindShort(kp[1]);
-  const l=String(row.label||'');if(l==='Clamp')return 'CLMP';if(l==='Hinge')return 'HNG';if(l.indexOf('Hole ')===0)return 'HOLE';if(l==='Flat Polish')return 'POLI';if(l==='Rough Arris')return 'ARRIS';if(l==='CNC Shape Polish')return 'CNC POL';if(l.indexOf('Muntin')===0)return 'MUNTIN';if(l==='Lami Polish')return 'LAMPOL';if(l==='CNC Lami Polish')return 'CNC LAMI';if(l.indexOf('Mitering')===0)return 'MITER';if(l==='Radius Corner')return 'RAD';if(l==='Cutout')return 'CUT';if(l==='Hand notch'||l==='CNC notch')return 'NOTCH';if(l==='Triple IGU')return 'TRIPLE';if(l==='Shape Unit')return 'SHAPE';return l.slice(0,8).toUpperCase();}
+ const code=SALES_CHARGE_SHORT[kp[0]+':'+kp[1]];
+ if(code)return code;
+ return String(row.label||'').slice(0,8).toUpperCase();
+}
 function salesLineServicesSummary(line){
  const rows=salesLineChargeRows(line),adjustments=salesLineCommercialAdjustments(line,soDraft),q=salesPositiveInt(line.qty,1),currency=soDraft.currency||'CAD';
  if(!rows.length&&!adjustments.length)return `<button type='button' class='line-services-btn empty' ${onAct('click',salesOpenLineServices,String(line.id??''))}><span>—</span><small>Services</small></button>`;

@@ -84,6 +84,9 @@ address (9 Nov 2026).
 - **Data** — **Export JSON**; while not syncing also **Import JSON**, Restore pre-import backup and **Clear database**.
   With a server they are hidden: replacing the database would hit everyone. Import and Export are for testing; working
   data lives on the server (owner, 19 Oct 2026).
+- **Before the shop goes live** (owner, 15 Dec 2026): Data — glass, prices, works, customers, settings — moves over
+  as is. Test orders and everything grown from them (batches, shipments, payments, stock) do not: orders start from
+  zero. Old test lines carry old rules — for example, a Muntin line saved before 14 Dec 2026 does not know its count method.
 
 ### Rights on the server
 
