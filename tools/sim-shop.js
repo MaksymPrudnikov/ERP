@@ -532,8 +532,12 @@ function simPage() {
       const op = station === 'POLISH' ? (p.lamiPolish && p.polished ? 'Lami Polish' : 'Flat Polish') : station === 'ARRIS' ? 'Rough Arris' : station === 'BEVEL' ? 'Beveling 1' : station === 'MITER' ? 'Mitering' : station === 'CNC' && p.edge === 'cnc' ? 'CNC Shape Polish' : '';
       if (op) {
         const rid = op === 'Flat Polish' ? 'flatPolish' : op === 'Rough Arris' ? 'roughArris' : op === 'Lami Polish' ? 'lamiPolish' : op === 'CNC Shape Polish' ? 'cncShapePolish' : op === 'Mitering' ? 'miter' : 'bevel';
-        const inch = op === 'Lami Polish' ? p.perim / 2 : p.perim, rate = rateOf(rid, p.mm), k = who + '|' + op + '|' + p.mm + '|' + m + '|' + (p.ply ? 'lam' : '');
-        TR.edge[k] = TR.edge[k] || { in: 0, usd: 0, n: 0 }; TR.edge[k].in += inch; TR.edge[k].usd += rate == null ? 0 : inch * rate; TR.edge[k].n++;
+        /* Lami Polish — один проход по склеенной кромке: дюймы делятся между двумя плитами юнита (в генераторе ламинат
+           всегда outer + inner), а ставка за дюйм — за каждую панель (правило 04.12.2026; владелец 15.12.2026: «0.28 это
+           за каждую панель (стекло) в Лами юните»; ERP — salesEdgeOpThicknessTargets). */
+        const lami = op === 'Lami Polish', panels = lami ? 2 : 1;
+        const inch = lami ? p.perim / panels : p.perim, rate = rateOf(rid, p.mm), k = who + '|' + op + '|' + p.mm + '|' + m + '|' + (p.ply ? 'lam' : '');
+        TR.edge[k] = TR.edge[k] || { in: 0, usd: 0, n: 0 }; TR.edge[k].in += inch; TR.edge[k].usd += rate == null ? 0 : inch * rate * panels; TR.edge[k].n++;
         if (station === 'POLISH') p.polished = true;
       }
     });
