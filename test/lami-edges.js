@@ -41,6 +41,27 @@ module.exports=async function({page,eq,ok}){
   return {seed,fixed:next.edgeAllowance.find(r=>r.id==='ALW-CNCSHAPEPOLISH-LAMI-3-6').allowance,own:next.edgeAllowance.find(r=>r.id==='ALW-CNCSHAPEPOLISH-LAMI-8-1000').allowance,fix:next.dataFix};
  }),{seed:'1/4,1/4',fixed:'1/4',own:'3/32',fix:13});
 
+ /* Лами-полировка — по стеклу (владелец 15.12.2026: «для стекла 10 мм ставка будет 0.38, для 12 — 0.42», «каждое по своей цене
+    базово»): ставка панели по толщине её стекла, за дюйм их сумма. Одна цена на любую толщину — как прежде, тот же ключ строки
+    (сохранённый заказ находит свою ставку). Раньше банд брался по толщине пакета: 6+6 (12.76) — 0.84, 10+10 — без цены. */
+ eq('Lami Polish: ставка — сумма по стёклам по их толщине; одна цена — как прежде, ключ тот же',await t.p.evaluate(()=>{
+  oqReset();const row=DB.serviceRate.find(x=>x.id==='lamiPolish'),keep=JSON.parse(JSON.stringify(row.tiers)),g=mm=>(DB.glassProduct||[]).find(x=>+x.thicknessMm===mm);
+  const price=set=>{
+   const id=oqOrder(oqCustomer({legalName:'North Shore Windows'}));salesOrderEdit(id);
+   const line=soDraft.lines[0],m=salesMakeupById(soDraft,line.makeupId),pn=salesDefaultPane(0);pn.category='laminated';
+   const sides=['outer','m1','m2','inner'].filter((k,i,all)=>set.length===4||k==='outer'||k==='inner'||(set.length===3&&k==='m1'));
+   sides.forEach((k,i)=>{pn.laminated[k]=Object.assign({},pn.laminated.outer||{},{glassProductId:g(set[i]).id,thicknessMm:set[i],heatTreatmentId:'HT-FT'});});
+   m.unitType='single';m.panes=[normalizeSalesPane(pn,0)];m.cavities=[];soDraft.lines=[line];
+   const s=salesLineGeometryShape(line);['A','B','C','D'].forEach(k=>{s.edgeOps[k]=[shapeNormalizeOp({type:'Lami Polish'})];});
+   const r=salesLineChargeRows(line).filter(x=>/^EDGE:lamiPolish/.test(x.key)).map(x=>[x.key,salesChargePricingState(line,x,soDraft).catalogRate]);
+   soDraft=null;soEdit=null;return r[0];
+  };
+  const sets=[[6,6],[10,10],[12,12],[6,10],[6,6,6],[10,10,10,10]],flat=sets.map(price);
+  row.tiers=[{id:'6',to:7,price:.28},{id:'8-10',from:8,to:11,price:.38},{id:'12-19',from:12,to:19,price:.42}];touch();
+  const tiers=sets.map(price);row.tiers=keep;touch();
+  return {flat,tiers};
+ }),{flat:[['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx2',0.56],['EDGE:lamiPolish:flatx3',0.84],['EDGE:lamiPolish:flatx4',1.12]],
+  tiers:[['EDGE:lamiPolish:6x2',0.56],['EDGE:lamiPolish:8-10x2',0.76],['EDGE:lamiPolish:12-19x2',0.84],['EDGE:lamiPolish:6+8-10x2',0.66],['EDGE:lamiPolish:6x3',0.84],['EDGE:lamiPolish:8-10x4',1.52]]});
  eq('без ошибок страницы',t.errs,[]);
  await t.c.close();
 };

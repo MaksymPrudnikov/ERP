@@ -180,6 +180,9 @@ line: lites joined by " / " with the cavity (spacer and gas) between them.
 - Arrissing and polishing of the plies before lamination are charged per ply. **Lami Polish** and **CNC Lami Polish** are a rate per
   inch for every panel (glass) of the unit, however many: 0.28 × 2 = 0.56 per inch on a double, 0.28 × 3 = 0.84 on a triple,
   0.28 × 4 = 1.12 on a quadruple; the invoice line reads "Lami Polish · 3 panels", the inches are the perimeter once.
+  Each glass is priced by its own thickness from **Data → Works → Lami Polish**: keep one price for any thickness there or switch
+  on bands (for example 6 mm — 0.28, 8–10 — 0.38, 12–19 — 0.42). The glass rates add up: 6+6 — 0.56, 10+10 — 0.76,
+  6+10 — 0.28 + 0.38 = 0.66 per inch. Anything else — change the rate on the Sales order line.
 - The lite price is the sum of all glasses and interlayers; cutting, route, drawing and sticker go glass by glass.
 
 ## Shape area — by the cutting rectangle
