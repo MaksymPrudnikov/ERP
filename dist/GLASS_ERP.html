@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Gyr4cfYQTynga5lU5p2/sQ+oEWFgDsUNejX6vwumv5A=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hqVhAzH2HoWU1rNqJScFT+JP3mfUmsZ6A+0x6AlVhmU=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5191,7 +5191,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='a58f31f49593';
+var ERP_BUILD='9acfbee82cb2';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -43915,6 +43915,8 @@ function refreshShapeEditor(){
   if(sDraft.type==='triangle')shapeTriRefresh();
   if(sDraft.type==='polygon')shapePolyRefresh();
   if(sDraft.type==='custom')shapeCustomApplyResolved();
+  /* Hide / Show в карточках Fabrication — по фигуре: размер прячут и с чертежа (shape-mark-dims-ui). */
+  shapeFabDimButtonsSync();
   shapeMarkFields();shapeFitPreview();
   document.querySelectorAll('[data-shape-view]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-shape-view')===sView);});
   /* У DXF мм есть с 25.11.2026 — кнопка гаснет только на вкладке реза. Раньше
@@ -44192,7 +44194,8 @@ function setShapeExtraOut(id,k,v){
    OUT: shapeLayoutSelect, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutReset,
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
-        shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись
+        shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
+        без перерисовки (меню чертежа и карточка)
    ===================================================================== */
 
 /* ---------- Ручная раскладка подписей (владелец, 1 октября 2026) ----------
@@ -44368,12 +44371,17 @@ function shapeLayoutEditBlur(key,el){
 }
 
 /* ---------- Кнопки меню ---------- */
-/* − / + у размера Fabrication — линия размера на шаг дальше от стекла / ближе (как прежние кнопки). */
-function shapeFabDimNudge(key,step){
-  var ed=SHAPE_LAYOUT_EDIT[key],n=ed&&ed.nudge;if(!sDraft||!n)return;
+/* − / + у размера Fabrication — линия размера на шаг дальше от стекла / ближе (как прежние кнопки). Сдвиг без перерисовки:
+   меню на чертеже оставляет открытым своё меню, карточка — своё (shapeFabDimStep), и каждая перерисовывает чертёж один раз. */
+function shapeFabDimShift(key,step){
+  var ed=SHAPE_LAYOUT_EDIT[key],n=ed&&ed.nudge;if(!sDraft||!n)return false;
   var lineKey=key+'|line',rec=shapeLayoutEntry(lineKey),d=n.dir*step*SHAPE_DIM_STEP;
   if(n.vertical)shapeLayoutSet(lineKey,(+rec.dx||0)+d,+rec.dy||0);
   else shapeLayoutSet(lineKey,+rec.dx||0,(+rec.dy||0)+d);
+  return true;
+}
+function shapeFabDimNudge(key,step){
+  if(!shapeFabDimShift(key,step))return;
   sLayoutEdit={key:key};refreshShapeEditor();
 }
 function shapeLayoutScale(key,step){
@@ -45084,7 +45092,8 @@ function shapeSetHoleTripleDirection(id,value){
         фурнитуры — shape-hw-edges-ui; сдвиг линии размера — shape-label-layout-ui
    OUT: shapeMiRef…, shapeMiShownDistance, shapeMiRun — размер фурнитуры; shapeCutoutCenterPosition, shapeStampPosition,
         shapeSetCutoutCenter, shapeSetStampDistance, shapeSetSandblastDistance — вырез и метки; shapeDimEntry, shapeDimPrune,
-        shapeSetDimRef, shapeSetDimBy, shapeSelectDim, shapeDimControlsHTML — выбор и кнопки; shapeCenterSync, shapeCenterPlace;
+        shapeSetDimRef, shapeSetDimBy, shapeSelectDim, shapeDimControlsHTML — выбор и кнопки; shapeFabDimButtonsSync — надпись
+        Hide / Show в карточках после перерисовки чертежа; shapeCenterSync, shapeCenterPlace;
         shapeDefaultStampPoint, shapeDefaultSandblastPoint, shapeFreeMarkPoint — место новой метки
    ===================================================================== */
 
@@ -45434,16 +45443,24 @@ function shapeFabDimHidden(id,axis){
   var r=((sDraft&&sDraft.drawingLayout)||{})[id+':'+axis];
   return r?r.hide===true:shapeDimHidden(sDraft,id,axis);
 }
+/* Hide / Show и − / + в карточке перерисовывают только чертёж (refreshShapeEditor), без render() всего экрана: «+» был двумя
+   перерисовками подряд — сдвиг из меню чертежа и render() (замер 15.12.2026: 104 мс против 48–64 при CPU ×4). Надпись кнопки
+   подтягивает shapeFabDimButtonsSync — и когда размер спрятали с чертежа. */
 function shapeFabDimToggle(id,axis){
   if(!sDraft)return;
   var key=id+':'+axis,rec=shapeLayoutEntry(key);
   if(rec.hide===true)delete rec.hide;else rec.hide=true;
-  shapeLayoutPrune(key);render();
+  shapeLayoutPrune(key);refreshShapeEditor();
 }
 function shapeFabDimStep(id,axis,step){
-  var keep=sLayoutEdit;
-  shapeFabDimNudge(id+':'+axis,step);
-  sLayoutEdit=keep;render();
+  if(shapeFabDimShift(id+':'+axis,step))refreshShapeEditor();
+}
+function shapeFabDimButtonsSync(){
+  document.querySelectorAll('[data-on-click="shapeFabDimToggle"]').forEach(function(b){
+    var a;try{a=JSON.parse(b.getAttribute('data-args-click')||'[]');}catch(e){return;}
+    var hidden=shapeFabDimHidden(a[0],a[1]),text=hidden?'Show':'Hide';
+    b.classList.toggle('off',hidden);if(b.textContent!==text)b.textContent=text;
+  });
 }
 function shapeDimControlsHTML(id,axes){
   var rows=axes.map(function(a){
