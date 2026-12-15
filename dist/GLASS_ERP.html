@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-50DMp90o7jYs9tumRzOMpZA+lBb8QolYSGGzvG8mKg4=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8tBoxAaMXENip6jId6FqBq5nhRAVjDuzfIP25slK0PE=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5188,7 +5188,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='ef7d711bed47';
+var ERP_BUILD='155a3b2a34f8';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -36550,10 +36550,12 @@ function salesEffectiveCuttingPlan(line,shape,order){
 
 /* По каким стёклам фактически идёт операция кромки.
 
-   Лами-полировка работает по СКЛЕЕННОЙ кромке: один проход, банд прайса — по
-   толщине пакета, а ставка за дюйм — за каждую панель (руководство, владелец
-   04.12.2026: «0.28 за панель, для тройного 0.28 × 3 = 84 цента за инч»):
-   panels. Дюймы — настоящие, их же засчитывает станция. Всё остальное на
+   Лами-полировка работает по СКЛЕЕННОЙ кромке: один проход, а ставка за дюйм —
+   за каждую панель (руководство, владелец 04.12.2026: «0.28 за панель, для
+   тройного 0.28 × 3 = 84 цента за инч»): panels. Ставка панели — по толщине её
+   стекла из Data, ставки складываются (владелец 15.12.2026: «для стекла 10 мм
+   ставка будет 0.38, для 12 — 0.42», «каждое по своей цене базово, если нужно —
+   в Sales изменю»): plyMm. Дюймы — настоящие, их же засчитывает станция. Всё остальное на
    ламинате делается ДО склейки — по каждой плите отдельно, банд по толщине
    ПЛИТЫ: «аррисинг и полировка плиты — по отдельности».
 
@@ -36563,7 +36565,9 @@ function salesEdgeOpThicknessTargets(lite,op){
   var packMm=lite&&lite.thicknessMm!=null?lite.thicknessMm:null;
   if(!lite)return [{thicknessMm:null,count:1}];
   var plies=(Array.isArray(lite.plies)?lite.plies:[]).filter(function(p){return Number.isFinite(p.mm)&&p.mm>0;});
-  if(shapeIsLamiOnlyOp(op&&op.type))return [{thicknessMm:packMm,count:1,panels:Math.max(1,plies.length)}];
+  if(shapeIsLamiOnlyOp(op&&op.type)){
+    return [{thicknessMm:packMm,count:1,panels:Math.max(1,plies.length),plyMm:plies.map(function(p){return p.mm;})}];
+  }
   if(!plies.length)return [{thicknessMm:packMm,count:1}];
   var seen={},out=[];
   plies.forEach(function(p){
@@ -36674,8 +36678,22 @@ salesLineChargeRowsRaw=function(line,draft,order){
           var tCtx=target.thicknessMm==null?ctx:salesPricingBandFor(target.thicknessMm,order);
           var meta=salesEdgeChargeMetaForServiceSet(op,tCtx);
           if(!meta)return;
-          var panels=target.panels||1,band=meta.bandKey+(panels>1?'x'+panels:''),key=meta.id+':'+band;
-          if(!acc[key]){acc[key]={id:meta.id,label:meta.label+(panels>1?' · '+panels+' panels':''),band:band,mm:target.thicknessMm,rate:meta.rate==null?null:Math.round(meta.rate*panels*1e6)/1e6,from:meta.from,svc:meta.svc,length:0};seq.push(key);}
+          var panels=target.panels||1,rate=meta.rate==null?null:meta.rate*panels,bandKey=meta.bandKey;
+          /* Лами-полировка: ставка каждой панели — по толщине её стекла, за дюйм их сумма. Хвост ключа — полоса
+             стёкол: одна на все («flat», «6») — как прежде, разные — через «+» (6+10 мм → «6+8-10»), чтобы пакеты
+             с разной суммой не слились в одну строку. Нет цены у одного стекла — нет и у строки. */
+          if(target.plyMm&&target.plyMm.length){
+            var plies=target.plyMm.map(function(mm){return salesEdgeChargeMetaForServiceSet(op,salesPricingBandFor(mm,order));});
+            var bands=plies.map(function(m){return m.bandKey;});
+            bandKey=bands.every(function(b){return b===bands[0];})?bands[0]:bands.join('+');
+            rate=plies.some(function(m){return m.rate==null;})?null:plies.reduce(function(sum,m){return sum+m.rate;},0);
+          }
+          var band=bandKey+(panels>1?'x'+panels:''),key=meta.id+':'+band;
+          if(!acc[key]){
+            acc[key]={id:meta.id,label:meta.label+(panels>1?' · '+panels+' panels':''),band:band,mm:target.thicknessMm,
+              rate:rate==null?null:Math.round(rate*1e6)/1e6,from:meta.from,svc:meta.svc,length:0};
+            seq.push(key);
+          }
           /* Как в Spiel: у прямоугольника каждая сторона вверх до целого
              дюйма; у фигуры контур целиком — ниже, при записи строки. */
           acc[key].length+=(salesPlainRect(saved)?salesSoldInches(group.length):group.length)*(target.count||1);
