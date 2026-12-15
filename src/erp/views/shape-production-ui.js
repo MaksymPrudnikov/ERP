@@ -304,7 +304,7 @@ function shapeProdToggleOps(list,type,on){
 }
 
 /* Переопределения toggleShapeEdgeOp здесь больше нет: оно игнорировало выбранный
-   лайт и молча перебивало правку в sales-shape-ui.js. Логика значений по
+   лайт и молча перебивало правку в shape-edgework-ui.js. Логика значений по
    умолчанию осталась в shapeProdToggleOps выше, её и зовёт единственная
    реализация переключателя. */
 function shapeProdConfiguredUniform(type){

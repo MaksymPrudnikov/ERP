@@ -74,7 +74,7 @@
   `FIN_API` / `STOCK_API` / `SHIP_API` (`test/sections-api.js`).
 - **Новый `onclick` в любом модуле или `src/shell.html` — красный `test/docs.js`** (`inlineProblems`,
   `tools/csp-handlers.js`): в странице он молча не сработал бы. Функция, которую подменяют на `window[name]`, должна
-  сохранить имя (`Object.defineProperty(fn,'name',…)`, так в `sales-shape-ui.js` и `reports/archive-facts.js`); тесты
+  сохранить имя (`Object.defineProperty(fn,'name',…)`, так в `shape-geometry-ui.js` и `reports/archive-facts.js`); тесты
   ищут элемент по `[data-on-click="имя"]`. Кнопку записи база узнаёт по имени действия
   (`storageLockButtons`): имя новой функции-обёртки должно так же подходить под `save*`, `*Save`, `*Create`, `del*`,
   как прежний текст `onclick`, и не подходить, если прежний не подходил.

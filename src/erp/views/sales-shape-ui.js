@@ -9,7 +9,8 @@
    Center — shape-mark-dims-ui; кромки для фурнитуры — shape-hw-edges-ui;
    размерные линии — shape-dim-chain-ui; метки на чертеже — shape-mark-drawing-ui;
    карточки Fabrication и сводка Services — shape-mark-cards-ui;
-   вырез, радиус, штамп, Sandblast и категория Fabrication — shape-features-ui.
+   вырез, радиус, штамп, Sandblast и категория Fabrication — shape-features-ui; правка размеров фигуры и
+   обёртка shapeGeometryEdit — shape-geometry-ui.
    IN : фигура строки (DB.shapeDef), модули modules/shape/*
    OUT: окно Shape (viewShapeSkill, sEdit); сохранённая фигура — DB.shapeDef
    ===================================================================== */
@@ -165,36 +166,6 @@ function shapeSourceEditor(){
 function shapeDraftLine(){return shapeDefToLine(sDraft);}
 function shapeDraftGeometry(){try{return shapeGeometry(shapeDraftLine());}catch(e){return {ok:false,error:e.message,points:[],edges:[],vertices:[]};}}
 function shapeDraftResult(){try{return ShapeModule.compute(sDraft);}catch(e){return {valid:false,reason:e.message,errors:[e.message]};}}
-function setShapeField(k,v){sDraft[k]=v;if(sDraft.type==='circle'&&(k==='w'||k==='h')){sDraft.w=v;sDraft.h=v;}if(sDraft.type==='parallelogram')shapeParaApplyResolved();if(sDraft.type==='triangle')shapeTriApplyResolved();refreshShapeEditor();}
-function setShapeParam(k,v){sDraft.params[k]=v;if(sDraft.type==='parallelogram')shapeParaApplyResolved();if(sDraft.type==='triangle')shapeTriApplyResolved();if(sDraft.type==='polygon')shapePolyApplyResolved();if(sDraft.type==='raked'&&k==='rakeSide')render();else refreshShapeEditor();}
-function setShapeC(v){var S=shapeDraftLine();S.shape.smart.C.len=v;sDraft.smart=S.shape.smart;refreshShapeEditor();}
-function setShapeElbows(v){sDraft.smart.elbowsOn=!!v;render();}
-function setShapeSimple(edge,k,v){sDraft.smart[edge][k]=v||null;refreshShapeEditor();}
-function setShapeElbow(edge,k,v){sDraft.smart[edge].elbow[k]=v||null;refreshShapeEditor();}
-/* Чистка идёт ДО render(): панель ошибок рисуется раньше блока Smart-полей, и
-   уборка только в нём оставляла бы красный «missing edge» висеть ещё один кадр. */
-function setShapeCorner(c,v){var S=shapeDraftLine();S.shape.smart.corners[c]=v;ssSyncExtra(S);sDraft.smart=S.shape.smart;shapePruneExtraEdgeOps(sDraft.smart);shapeForgetDeadRadii();render();}
-function setShapeCornerOffset(c,k,v){sDraft.smart.cornerOffsets[c][k]=v||(k.indexOf('Dir')>=0?null:'');refreshShapeEditor();}
-function setShapeExtra(id,v){if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};sDraft.smart.extraEdges[id].len=v;refreshShapeEditor();}
-/* Скос ребра нотча: out — величина ухода, dir — направление. */
-function setShapeExtraOut(id,k,v){
-  if(!sDraft.smart.extraEdges[id])sDraft.smart.extraEdges[id]={len:'',out:'0',dir:null};
-  sDraft.smart.extraEdges[id][k]=(k==='dir')?(v||null):v;
-  refreshShapeEditor();
-}
-/* Правка геометрии всегда идёт через одну дверь: перед ней снимаются привязки
-   меток, после — восстанавливаются. Список закрытый и явный, чтобы случайная
-   функция не начала двигать метки за спиной у оператора. Обёртка не зовёт
-   render(): расстояния в карточках как раз не меняются, а полный ререндер сбил
-   бы фокус в поле, где сейчас печатают размер. */
-['setShapeField','setShapeParam','setShapeC','setShapeElbows','setShapeSimple','setShapeElbow',
- 'setShapeCorner','setShapeCornerOffset','setShapeExtra','setShapeExtraOut'].forEach(function(name){
-  var original=typeof window!=='undefined'?window[name]:null;
-  if(typeof original!=='function')return;
-  window[name]=function(){var args=arguments;return shapeGeometryEdit(function(){return original.apply(null,args);});};
-  /* Обёртка носит имя своей функции: по нему её находит действие экрана (core/actions, onAct). */
-  Object.defineProperty(window[name],'name',{value:name});
-});
 function setShapeView(v){if(shapeIsDxfSource(sDraft)){if(v!=='production'&&v!=='cutting')return;sView=v;refreshShapeEditor();return;}sView=v;refreshShapeEditor();}
 function setShapeWorkspaceTab(v){sWorkspaceTab=v==='cutout'?'cutout':'designer';sDimEdit=null;render();}
 /* Раскладка живёт в форме и от строки заказа не зависит. Проверку «бар на
