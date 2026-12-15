@@ -178,8 +178,8 @@ line: lites joined by " / " with the cavity (spacer and gas) between them.
   **+ Add Film**.
 - **×** on a middle glass removes it with its interlayers; the next middle glass takes its place.
 - Arrissing and polishing of the plies before lamination are charged per ply. **Lami Polish** and **CNC Lami Polish** are a rate per
-  inch for every panel: 0.28 × 3 = 0.84 per inch on a triple; the invoice line reads "Lami Polish · 3 panels", the inches are the
-  perimeter once.
+  inch for every panel (glass) of the unit, however many: 0.28 × 2 = 0.56 per inch on a double, 0.28 × 3 = 0.84 on a triple,
+  0.28 × 4 = 1.12 on a quadruple; the invoice line reads "Lami Polish · 3 panels", the inches are the perimeter once.
 - The lite price is the sum of all glasses and interlayers; cutting, route, drawing and sticker go glass by glass.
 
 ## Shape area — by the cutting rectangle
