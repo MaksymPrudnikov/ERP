@@ -55,4 +55,22 @@ module.exports=async function({page,eq}){
   setShapeCorner(sr.vertexId.toLowerCase(),'single');Object.keys(sDraft.smart.extraEdges).forEach(id=>setShapeExtra(id,'1/2'));const sc=shapeDraftResult();
   return {ar,names,corner,removed,orphan,custom,smartArc,smartCorner:(sc.valid?'valid':'INVALID')+' '+(sc.warns||[]).filter(w=>/Radius at/.test(w)).length};
  }),{ar:'CNC Shape Polish',names:'A,D,C,R · BR,B',corner:'valid,false,false,false',removed:'valid ADCB',orphan:'valid 1',custom:'valid 0',smartArc:true,smartCorner:'valid 1'});
+ /* Аудит 15.12.2026, пункт 6: все 10 функций правки размеров (shape-geometry-ui) идут через shapeGeometryEdit и носят
+    своё имя — по нему действие экрана находит функцию. Нет функции в списке — ошибка при загрузке, тест упадёт весь. */
+ eq('правка размеров: все 10 функций идут через shapeGeometryEdit и носят своё имя',await p.evaluate(()=>{
+  const names=['setShapeField','setShapeParam','setShapeC','setShapeElbows','setShapeSimple','setShapeElbow',
+   'setShapeCorner','setShapeCornerOffset','setShapeExtra','setShapeExtraOut'];
+  const real=window.shapeGeometryEdit;
+  let calls=0;
+  window.shapeGeometryEdit=function(){calls++;};
+  try{
+   return names.filter(n=>{
+    calls=0;
+    window[n]();
+    return calls!==1||window[n].name!==n;
+   });
+  }finally{
+   window.shapeGeometryEdit=real;
+  }
+ }),[]);
 };

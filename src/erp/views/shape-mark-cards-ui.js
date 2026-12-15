@@ -87,20 +87,50 @@ function shapeFabDimEdit(id,axis,nudge){
 /* R радиуса и Ø отверстия — тоже число в меню своей подписи. */
 function shapeRegisterLabelEdits(){
   if(!sDraft)return;
-  (sDraft.features||[]).forEach(function(f,i){if(f&&f.type==='radius'&&f.vertexId)SHAPE_LAYOUT_EDIT['radius:R:'+f.vertexId]={value:String(f.radius||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a radius greater than zero.');refreshShapeEditor();return;}f.radius=v;render();}};});
-  /* CUTOUT 10 × 10: «ширина x высота» (одно число — квадрат); центр окна остаётся на месте. */
-  (sDraft.features||[]).forEach(function(f,i){if(!f||f.type!=='cutout')return;SHAPE_LAYOUT_EDIT['cut:'+f.id]={value:String(f.width||'')+' x '+String(f.height||''),apply:function(v){
-    var p=String(v||'').split(/\s*[x×X*]\s*/),w=fabParseDimStrict(p[0]),h=fabParseDimStrict(p.length>1?p[1]:p[0]);
-    if(!w.ok||!h.ok||!(w.v>0)||!(h.v>0)){alert('Enter width x height in inches.');refreshShapeEditor();return;}
-    var cx=inch(f.x)+inch(f.width)/2,cy=inch(f.y)+inch(f.height)/2,W=shapeSnapManufacturing16(w.v),H=shapeSnapManufacturing16(h.v);
-    f.width=frac64(W);
-    f.height=frac64(H);
-    f.x=frac64(shapeSnapManufacturing16(cx-W/2));
-    f.y=frac64(shapeSnapManufacturing16(cy-H/2));
-    render();
+  (sDraft.features||[]).forEach(function(f,i){
+    if(!(f&&f.type==='radius'&&f.vertexId))return;
+    SHAPE_LAYOUT_EDIT['radius:R:'+f.vertexId]={value:String(f.radius||''),apply:function(v){
+      var r=fabParseDimStrict(v);
+      if(!r.ok||!(r.v>0)){
+        alert('Enter a radius greater than zero.');
+        refreshShapeEditor();
+        return;
+      }
+      f.radius=v;
+      render();
     }};
-    });
-  shapeManufacturingItems().forEach(function(it){if(it.type==='hole')SHAPE_LAYOUT_EDIT['feat:'+it.id+':dia']={value:String(it.diameter||''),apply:function(v){var r=fabParseDimStrict(v);if(!r.ok||!(r.v>0)){alert('Enter a diameter greater than zero.');refreshShapeEditor();return;}shapeSetManufacturingField(it.id,'diameter',v);render();}};});
+  });
+  /* CUTOUT 10 × 10: «ширина x высота» (одно число — квадрат); центр окна остаётся на месте. */
+  (sDraft.features||[]).forEach(function(f,i){
+    if(!f||f.type!=='cutout')return;
+    SHAPE_LAYOUT_EDIT['cut:'+f.id]={value:String(f.width||'')+' x '+String(f.height||''),apply:function(v){
+      var p=String(v||'').split(/\s*[x×X*]\s*/),w=fabParseDimStrict(p[0]),h=fabParseDimStrict(p.length>1?p[1]:p[0]);
+      if(!w.ok||!h.ok||!(w.v>0)||!(h.v>0)){
+        alert('Enter width x height in inches.');
+        refreshShapeEditor();
+        return;
+      }
+      var cx=inch(f.x)+inch(f.width)/2,cy=inch(f.y)+inch(f.height)/2,W=shapeSnapManufacturing16(w.v),H=shapeSnapManufacturing16(h.v);
+      f.width=frac64(W);
+      f.height=frac64(H);
+      f.x=frac64(shapeSnapManufacturing16(cx-W/2));
+      f.y=frac64(shapeSnapManufacturing16(cy-H/2));
+      render();
+    }};
+  });
+  shapeManufacturingItems().forEach(function(it){
+    if(it.type!=='hole')return;
+    SHAPE_LAYOUT_EDIT['feat:'+it.id+':dia']={value:String(it.diameter||''),apply:function(v){
+      var r=fabParseDimStrict(v);
+      if(!r.ok||!(r.v>0)){
+        alert('Enter a diameter greater than zero.');
+        refreshShapeEditor();
+        return;
+      }
+      shapeSetManufacturingField(it.id,'diameter',v);
+      render();
+    }};
+  });
 }
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
 function shapeSetManufacturingModel(id,value){
@@ -126,7 +156,23 @@ function shapeServiceEntries(){return shapeManufacturingItems().map(function(ite
 }
 function shapeDerivedServices(){
   var groups=Object.create(null),invalid=[];
-  shapeServiceEntries().forEach(function(item){var key=item.type,label=shapeManufacturingItemTitle(item.type),qty=1;if(item.type==='hole'){var d=fabParseDimStrict(item.diameter),hb=d.ok?shapeHoleServiceBand(d.v):null;qty=item.count;if(!hb){invalid.push(item.id);key='hole-invalid-'+item.id;label='Hole · invalid diameter';}else{key=hb.key;label=hb.label;}}if(!groups[key])groups[key]={label:label,qty:0};groups[key].qty+=qty;});
+  shapeServiceEntries().forEach(function(item){
+    var key=item.type,label=shapeManufacturingItemTitle(item.type),qty=1;
+    if(item.type==='hole'){
+      var d=fabParseDimStrict(item.diameter),hb=d.ok?shapeHoleServiceBand(d.v):null;
+      qty=item.count;
+      if(!hb){
+        invalid.push(item.id);
+        key='hole-invalid-'+item.id;
+        label='Hole · invalid diameter';
+      }else{
+        key=hb.key;
+        label=hb.label;
+      }
+    }
+    if(!groups[key])groups[key]={label:label,qty:0};
+    groups[key].qty+=qty;
+  });
   /* Геометрия из той же категории тоже становится начислением, поэтому и в
      сводке она рядом: категория одна — итог по ней тоже один. У внешнего DXF
      своей геометрии в ERP нет, там этот блок пуст. */
@@ -269,7 +315,9 @@ function shapeMarksBodyHTML(){
           mid=shapeMiRefIsMid(item.id);
       /* Кромки, на которой метка стояла, больше нет — первой строкой «Removed edge»: выбрать заново. */
       var all=shapeMiAllEdges(g),own=shapeMiOwnEdge(item,g),lost=!!item.onEdge&&!own&&!cut;
-      var edgeVal=cut?'cut:'+cut.id+':'+edge:own?'on:'+own.id:lost?'':edge,edgeOpts=(lost?[['','Removed edge — pick one']]:[]).concat(['left','right','bottom','top'].filter(function(k){return !defs[k]||defs[k].edge===k;}).map(function(k){return [k,shapeManufacturingEdgeLabel(k)];}))
+      var edgeVal=cut?'cut:'+cut.id+':'+edge:own?'on:'+own.id:lost?'':edge;
+      var edgeOpts=(lost?[['','Removed edge — pick one']]:[])
+        .concat(['left','right','bottom','top'].filter(function(k){return !defs[k]||defs[k].edge===k;}).map(function(k){return [k,shapeManufacturingEdgeLabel(k)];}))
         .concat(all.filter(function(e){return !e.outer||own&&e.id===own.id;}).map(function(e){return ['on:'+e.id,shapeMiEdgeName(e)];}))
         .concat(...shapeCutoutFeatures().map(function(f){return ['left','right','bottom','top'].map(function(k){return ['cut:'+f.id+':'+k,shapeCutoutTitle(f)+' · '+shapeManufacturingEdgeLabel(k)];});}));
       summary=`<span data-raw>${esc(shapeMiEdgeTitle(item))}</span> · ${mid?'<span>centered</span> · ':''}<span data-raw>${esc(shapeDim16(shown)+(by?by==='h'?' ↔':' ↕':''))}</span> <span>${esc(shapeMiOriginText(edge,fromEnd&&!mid,!!cut))}</span>`;
