@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Eo3EFl0trqJoHbA12alYQzPPbaqstMGIv7PHi6zzGJA=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RceytlLNk1jngGcy0TzIhe+puYVTPqm8fnrrAuajwXI=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5191,7 +5191,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='734dbd17ebe5';
+var ERP_BUILD='7494d9178dc1';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -19427,7 +19427,8 @@ function shapeCheckDxf(result){
    ИСТИННЫЕ. Усиление — только визуальное, в раскрой и BOM не попадает.
 
    IN : result из ShapeModule.compute + рамка кадра F
-   OUT: строка SVG
+   OUT: строка SVG; SHAPE_LAYOUT_MENU_ARGS — чем нарисовать меню каждой подписи экранного чертежа (меню открывают без
+        пересборки, shapeLayoutMenuQuick)
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
    Число, которое вверх ногами читается другим числом (6 и 9, 16 и 91), почти
    вертикально стоит прямо — shapeUpright, для всех подписей листа; любую подпись
@@ -19501,6 +19502,9 @@ var SHAPE_LAYOUT_EDIT={};
 /* Меню стоит там, где открылось, пока выбрана та же подпись: после A+, ↻, − / +, Hide под мышью та же кнопка (владелец:
    «нажимаешь +, и следующий клик попадёт на −»). */
 var SHAPE_LAYOUT_MENU_AT={},SHAPE_LAYOUT_MENU_SHEET={};
+/* Чем нарисовать меню каждой подписи экранного чертежа — ключ → [x, y, vw, o] для shapeLayoutMenuSvg, как при выборе:
+   меню открывают и закрывают на готовом чертеже, без его пересборки (shapeLayoutMenuQuick, view/shape-label-layout-ui). */
+var SHAPE_LAYOUT_MENU_ARGS={};
 function shapeLayoutRec(opts,key){var m=opts&&opts.layout;return (key&&m&&m[key])||{};}
 function shapeLayoutMoved(opts,key){var r=shapeLayoutRec(opts,key);return !!(r.dx||r.dy);}
 function shapeLayoutHidden(opts,key){return shapeLayoutRec(opts,key).hide===true;}
@@ -19552,6 +19556,7 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
        спрятанный из-за размера Size, кружок имеет, как любая скрытая подпись (журнал v5.367; аудит 04.12.2026). */
     if(!ui||rec.auto)return '';
     var gsel=opts.layoutSelected===key;
+    SHAPE_LAYOUT_MENU_ARGS[key]=[ax,ay+30,o.vw||opts.vw,Object.assign({},o,{hidden:true})];
     return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>'+
       (gsel?shapeLayoutMenuSvg(key,ax,ay+30,o.vw||opts.vw,Object.assign({},o,{hidden:true})):'');
   }
@@ -19574,6 +19579,7 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
   /* Вертикальная подпись (обработка левой и правой кромки, повёрнутая ↻) — меню под её нижним концом, а не на ней
      (аудит подписей 08.12.2026: меню ложилось на подпись). */
   var vert=/rotate\(-?90[ )]/.test(label)!==!!(turn%180),gap=o.menuGap||(vert?Math.max(30,SHAPE_LAYOUT_TEXT[key].length*5+22):30);
+  if(ui)SHAPE_LAYOUT_MENU_ARGS[key]=[ax+dx,ay+dy+gap*sc,o.vw||opts.vw,Object.assign({},o)];
   if(sel)out+=shapeLayoutMenuSvg(key,ax+dx,ay+dy+gap*sc,o.vw||opts.vw,o);
   return out;
 }
@@ -44223,7 +44229,7 @@ function setShapeExtraOut(id,k,v){
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
         shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
-        без перерисовки (меню чертежа и карточка)
+        без перерисовки (меню чертежа и карточка); shapeLayoutMenuQuick — меню числа открыть / закрыть без пересборки чертежа
    ===================================================================== */
 
 /* ---------- Ручная раскладка подписей (владелец, 1 октября 2026) ----------
@@ -44276,15 +44282,43 @@ function shapeLayoutSet(key,dx,dy){
 }
 function shapeLayoutSelect(key){
   if(!sDraft)return;
+  var was=sLayoutEdit&&sLayoutEdit.key,panel=!!(sDimEdit||sMetricDimEdit);
   if(!sLayoutEdit||sLayoutEdit.key!==key)SHAPE_LAYOUT_MENU_AT={};
   sDimEdit=null;sMetricDimEdit=null;sLayoutEdit=key?{key:key}:null;
   var ed=key&&SHAPE_LAYOUT_EDIT[key];
   sShapeLayoutFocus=!!(ed&&ed.apply);
   sShapeLayoutTyped=null;
   sShapeLayoutStart=sShapeLayoutFocus?{key:key,value:String(ed.value==null?'':ed.value)}:null;
+  if(!panel&&shapeLayoutMenuQuick(key,was)){if(sShapeLayoutFocus)shapeAfterRenderFocus();return;}
   refreshShapeEditor();shapeLayoutLook(key,'select');
   /* Пересборка отложена (клик мышью, shapeRefreshSoon) — поле числа получит фокус после неё (shapeRefreshFlush). */
   if(sShapeLayoutFocus&&!sShapeRefreshQueued)shapeAfterRenderFocus();
+}
+/* Меню числа — открыть (key) или закрыть (null) на готовом чертеже, без его пересборки. Выбор подписи меняет на чертеже только
+   класс active и само меню, а меню — то же shapeLayoutMenuSvg с теми же числами, что запомнил чертёж (SHAPE_LAYOUT_MENU_ARGS),
+   на том же месте (за подписью) и так же поднятое наверх (shapeMenusOnTop). Нельзя — false, и чертёж пересобирается:
+   подписи нет на чертеже или она там не одна, меню для неё не известно, прежнее меню стояло у скрытого размера Fabrication
+   (его след виден, только пока он выбран, shape-dim-chain-ui). Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». */
+function shapeLayoutMenuQuick(key,was){
+  var box=document.getElementById('shapeLivePreview');if(!box||!shapeDimUi)return false;
+  var at=function(k){return box.querySelectorAll('[data-layout-key="'+CSS.escape(String(k))+'"]');};
+  if(was&&was!==key){var w=at(was);if(w.length&&w[0].closest('.shape-mb-hidden'))return false;}
+  var el=null,a=key&&SHAPE_LAYOUT_MENU_ARGS[key];
+  if(key){
+    var all=at(key);if(!a||all.length!==1)return false;
+    el=all[0];if(!el.classList.contains('shape-layout-item')&&!el.classList.contains('shape-layout-ghost'))return false;
+  }
+  box.querySelectorAll('.shape-dim-menu').forEach(function(m){
+    var top=m.parentNode;m.remove();
+    if(top&&top.hasAttribute&&top.hasAttribute('data-menu-top')&&!top.firstChild)top.remove();
+  });
+  box.querySelectorAll('.shape-layout-item.active').forEach(function(x){x.classList.remove('active');});
+  if(el){
+    if(el.classList.contains('shape-layout-item'))el.classList.add('active');
+    el.insertAdjacentHTML('afterend',shapeLayoutMenuSvg(key,a[0],a[1],a[2],a[3]));
+  }
+  shapeMenusOnTop();shapeLayoutKeepFocus();
+  return true;
 }
 /* Вид подписи до отложенной пересборки чертежа (shapeRefreshSoon): выбрана, спрятана или на новом месте, в новом размере
    и повороте — видно в первом же кадре. Место берётся из записи фигуры, тем же shapeAnnAxisShift и shapeLayoutTransform,
@@ -44376,14 +44410,17 @@ function shapeLayoutEditCommit(key,el){
       return;
     }
   }
+  /* Ничего не записали сейчас (набранное уже на чертеже) — только закрыть меню, без пересборки. */
+  else if(shapeLayoutMenuQuick(null,key))return;
   refreshShapeEditor();
 }
 function shapeLayoutEditKey(key,ev,el){
   if(ev.key==='Escape'){
     ev.preventDefault();
-    var st=sShapeLayoutStart,ed=SHAPE_LAYOUT_EDIT[key];
-    if(st&&st.key===key&&sShapeLayoutTyped&&ed&&ed.apply&&shapeLayoutEditReady(key,st.value))shapeLayoutApplyQuiet(ed,st.value);
+    var st=sShapeLayoutStart,ed=SHAPE_LAYOUT_EDIT[key],back=!!(st&&st.key===key&&sShapeLayoutTyped&&ed&&ed.apply&&shapeLayoutEditReady(key,st.value));
+    if(back)shapeLayoutApplyQuiet(ed,st.value);
     sShapeLayoutTyped=null;sShapeLayoutStart=null;sLayoutEdit=null;SHAPE_LAYOUT_MENU_AT={};
+    if(!back&&shapeLayoutMenuQuick(null,key))return;
     refreshShapeEditor();
     return;
   }
@@ -45814,7 +45851,7 @@ function shapeSetManufacturingField(id,k,v){
    (sDraft.dims, до v5.378) переносится в sDraft.drawingLayout при первой правке. Только чертёж: рез и цену не трогает.
    Вынесено из view/sales/shape-ui 15.12.2026 без смены поведения.
    IN : рамка чертежа T (modules/shape/drawing), подписи и их места (modules/shape/annotate: shapeAnnItem, shapeAnnLineItem);
-        выбор оператора — shape-mark-dims-ui; ввод числа с чертежа — shape-label-layout-ui
+        выбор оператора — shape-mark-dims-ui; ввод числа с чертежа и закрытие меню без пересборки — shape-label-layout-ui
    OUT: shapeDimChainSvg — размерная линия (и modules/shape/slope-outs); shapePointDims, shapeHoleRows, shapeHoleLanes,
         shapeHoleInternalDimsSvg — размеры меток; shapeDimArrowDefs; shapeMbAdopt — перенос старого оформления;
         SHAPE_DIM_STEP, shapeDimUi — шаг сдвига и «рисуем для экрана» (на печать меню не идут)
@@ -45847,7 +45884,10 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
   var inside='.shape-dim-menu,.shape-mi-prod-dims,.shape-dim-ghost,.shape-dim-controls,.shape-inch-primary-movable,.shape-layout-item,'
     +'.shape-hidden-layout';
   if(t&&t.closest&&t.closest(inside))return;
+  /* Открыто только меню числа и в нём ничего не набрано — закрыть его на готовом чертеже, без render() (shapeLayoutMenuQuick). */
+  var only=!sDimEdit&&!sMetricDimEdit&&!sShapeLayoutTyped,was=sLayoutEdit&&sLayoutEdit.key;
   sDimEdit=null;sMetricDimEdit=null;sLayoutEdit=null;
+  if(only&&shapeLayoutMenuQuick(null,was))return;
   render();
 });
 function shapeDimArrowDefs(){
