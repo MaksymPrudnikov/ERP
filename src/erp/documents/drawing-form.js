@@ -126,8 +126,9 @@ function drawStyle(tpl,over){
  o.infoPlace=s.infoPlace==='bottom'?'bottom':'top';o.routePlace=s.routePlace==='top'?'top':'bottom';
  o.dimSize=num(s.dimSize,8,40,d.dimSize);o.noteSize=num(s.noteSize,8,40,d.noteSize);o.bg=s.bg!==false;o.bold=s.bold!==false;o.holeLabels=s.holeLabels==='each'?'each':'group';
  DRAW_LOOK.forEach(([k,,,w,z])=>{o[k]=/^#[0-9a-f]{6}$/i.test(s[k]||'')?String(s[k]).toLowerCase():'';if(w)o[w]=num(s[w],0,12,0);if(z)o[z]=num(s[z],0,40,0);});
- /* Шестерёнка (D2, согласовано 16.12): Small/Large и Thin/Thick — множитель к тому, что стоит в Data (пусто в Data — обычный размер). */
- const scale=(list,f)=>{if(f&&f!==1)list.forEach(([k,,def])=>{o[k]=Math.round((o[k]||def)*f*10)/10;});};
+ /* Шестерёнка (D2, согласовано 16.12): Small/Large и Thin/Thick — множитель к тому, что стоит в Data (пусто в Data — обычный размер).
+    Своё число вида (By kind) множитель не трогает. */
+ const scale=(list,f)=>{if(f&&f!==1)list.forEach(([k,,def])=>{if(own[k]==null)o[k]=Math.round((o[k]||def)*f*10)/10;});};
  scale(DRAW_TEXT,own.textScale);scale(DRAW_LINES,own.lineScale);
  return o;
 }

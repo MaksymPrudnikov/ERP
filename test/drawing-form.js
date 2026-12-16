@@ -147,6 +147,25 @@ module.exports=async function({page,eq}){
   sDrawSetOpen=false;cancelShapeEdit();
   return {hidden0,inside,asData,words,own,big,ownL,thick,before,mm,sameFp:fp0===fp1,lit,back:back.join()===before.join(),gone};
  }),{hidden0:true,inside:true,asData:'in',words:false,own:{units:'mm'},big:22.5,ownL:1.25,thick:2.7,before:['37','37','71','71'],mm:['1803.4','1803.4','939.8','939.8'],sameFp:true,lit:true,back:true,gone:true});
+ /* D2, рисунок D2_шестерёнка_9 (согласован 16.12): Custom — число в ячейке, ▲▼ шагом 1 px у текста и 0,1 px у линий;
+    By kind — S / M / L / Custom у каждого вида; свой вид стоит поверх общей строки, она тогда без выбора и с «—». */
+ eq('D2: Custom со стрелками и By kind — числа на листе, общая строка с «—», S / M / L всей строки снимают свои виды',await t.p.evaluate(()=>{
+  DB.formTemplate={};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';sDraft=normalizeShapeDef(sDraft);render();
+  shapeDrawSetToggle();
+  const q=s=>document.querySelector(s),st=()=>drawStyle(undefined,normalizeShapeDef(sDraft).drawingStyle),
+   seg=k=>[...document.querySelectorAll('[data-draw-pick="'+k+'"]>*')].map(b=>b.querySelector('input')?'['+b.querySelector('input').value+']':b.classList.contains('on')?'*'+b.textContent+'*':b.textContent).join(' '),
+   cell=k=>[...document.querySelectorAll('[data-draw-pick="'+k+'"]>button')].pop();
+  cell('textScale').click();const on=seg('textScale');
+  q('[data-draw-custom="textScale"] button[title="Up"]').click();q('[data-draw-custom="textScale"] button[title="Up"]').click();const up=[st().dimSize,seg('textScale')];
+  [...document.querySelectorAll('[data-draw-pick="textScale"] button')].find(b=>b.textContent==='M').click();const kinds0=!!q('[data-draw-kinds]');
+  q('.shape-draw-kind-toggle').click();cell('dimSize').click();
+  const inp=q('[data-draw-custom="dimSize"] input');inp.value='24';inp.dispatchEvent(new Event('change',{bubbles:true}));
+  const kind=[st().dimSize,st().noteSize,seg('textScale'),seg('dimSize'),JSON.stringify(normalizeShapeDef(sDraft).drawingStyle)];
+  cell('lineScale').click();q('[data-draw-custom="lineScale"] button[title="Down"]').click();const thin=[st().lineW,st().edgeW];
+  [...document.querySelectorAll('[data-draw-pick="textScale"] button')].find(b=>b.textContent==='L').click();const all=[st().dimSize,JSON.stringify(normalizeShapeDef(sDraft).drawingStyle)];
+  shapeDrawStyleReset();sDrawSetOpen=false;cancelShapeEdit();
+  return {on,up,kinds0,kind,thin,all};
+ }),{on:'S M L [18]',up:[20,'S M L [20]'],kinds0:false,kind:[24,16,'S M L —','S M L [24]','{"dimSize":24}'],thin:[.9,1.7],all:[22.5,'{"textScale":1.25,"lineScale":0.9}']});
  eq('D2/D1: Bold — Data и шестерёнка (класс dw-thin на листе); размеры сервисов на экране мельче габарита и не жирные',await t.p.evaluate(()=>{
   DB.formTemplate={};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';
   sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'mi-h',type:'hole',x:5,y:6,diameter:'1/2'})];sDraft=normalizeShapeDef(sDraft);sWorkspaceTab='cutout';render();

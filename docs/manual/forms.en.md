@@ -186,6 +186,12 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
   one is filled green; at first it is what Drawing has. A changed one is kept in the shape
   itself and prints with it. The gear is lit when something is changed; **Reset** goes back to Drawing. Cutting,
   DXF and price do not change.
+  - **Custom** — the fourth cell of Text size and Lines: a number, the ▲ ▼ arrows change it (text by 1 px, lines by
+    0.1 px), or type your own. In the main row it is the dimension text size / dimension line width; the other kinds
+    change in the same proportion.
+  - **By kind** — under the row: S / M / L / Custom for each kind (Numbers, Slope notes, Edge work, radius, Hole &
+    service labels; for lines — Glass edge, Dimension lines, Service marks). A kind's own value sits on top of the main
+    row, which then has nothing chosen and "—" in Custom. S / M / L of the main row clear the kinds' own values.
 - **Hole and hardware dimensions** are smaller than the overall size and regular weight (14 px instead of 18, 16 Dec
   2026, note 88699), so the overall size reads first. Bigger — Text size → Service labels, sizes in Drawing or the gear.
 
