@@ -94,20 +94,32 @@ function salesStepUnitQty(info,line,order,unit){
   if(unit==='in')return info.stepLength;
   return 1;
 }
-/* Подпись лайта в шапке листа: размер, больше / меньше, ступенька по рёбрам. */
+/* Подпись лайта в шапке листа: размер и ступенька по рёбрам (план правок
+   15.12, A3: строка короче). «smaller / larger» нет — меньший лайт и так
+   видно по цифрам. Ступенька одна на всех рёбрах — «step n all sides»;
+   разная — рёбра с одним числом вместе: «step A,C 1 1/16 · B 1/2». */
 function salesStepLiteText(info,index,names){
   var l=info&&info.step&&info.lites[index];if(!l)return '';
-  var biggest=info.lites[info.big],parts=[dimIn16(l.w)+' × '+dimIn16(l.h),l.area>=biggest.area-1e-6?'larger':'smaller'];
+  var parts=[dimIn16(l.w)+' × '+dimIn16(l.h)];
   if(!l.own&&info.edges.length){
-    var st=info.edges.map(function(e){var min=Math.min.apply(null,info.lites.map(function(x){return x.insets[e.id]||0;})),v=(l.insets[e.id]||0)-min;return v>1e-6?((names&&names[e.id])||e.id)+' '+shapeDrawingDim(v):'';}).filter(Boolean);
-    if(st.length)parts.push('step '+st.join(', '));
+    var groups=[],by={};
+    info.edges.forEach(function(e){
+      var min=Math.min.apply(null,info.lites.map(function(x){return x.insets[e.id]||0;})),v=(l.insets[e.id]||0)-min;if(!(v>1e-6))return;
+      var t=shapeDrawingDim(v);if(!by[t]){by[t]={v:t,names:[]};groups.push(by[t]);}by[t].names.push((names&&names[e.id])||e.id);
+    });
+    var all=salesStepUniqueIds(info.ids).length;
+    if(groups.length===1&&all>1&&groups[0].names.length===all)parts.push('step '+groups[0].v+' all sides');
+    else if(groups.length)parts.push('step '+groups.map(function(g){return g.names.join(',')+' '+g.v;}).join(' · '));
   }
   return parts.join(' · ');
 }
+function salesStepUniqueIds(ids){var seen={};return (ids||[]).filter(function(id){if(seen[id])return false;seen[id]=true;return true;});}
 /* Данные пунктира для чертежа юнита (modules/shape ничего не знает про
    заказы — получает готовые отступы по точкам контура). */
 function salesStepDrawingData(info,names){
   if(!info||!info.step)return null;
-  return {seal:SALES_STEP_SEALS[info.seal],lites:info.lites.filter(function(l){return !l.own&&!l.asShape;}).map(function(l){return {index:l.index,label:'Lite '+(l.index+1),perPoint:l.perPoint,points:l.points};}),
+  /* Одна ступенька на всех рёбрах — на чертеже одна подпись «STEP n» / «ALL SIDES» в две строки (A3). */
+  var all=salesStepUniqueIds(info.ids).length,allSides=all>1&&info.edges.length===all&&info.edges.every(function(e){return Math.abs(e.step-info.edges[0].step)<1e-6;});
+  return {seal:SALES_STEP_SEALS[info.seal],allSides:allSides,lites:info.lites.filter(function(l){return !l.own&&!l.asShape;}).map(function(l){return {index:l.index,label:'Lite '+(l.index+1),perPoint:l.perPoint,points:l.points};}),
     edges:info.edges.map(function(e){return {id:e.id,name:(names&&names[e.id])||e.id,step:e.step,min:Math.min.apply(null,info.lites.map(function(x){return x.insets[e.id]||0;}))};})};
 }

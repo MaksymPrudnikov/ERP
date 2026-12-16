@@ -76,6 +76,27 @@ module.exports=async function({page,eq}){
   const w=salesLineWeight(line,soDraft),rows=w.rows.filter(r=>/Cavity 1/.test(r.label)&&r.perimeterM!=null);
   return {rows:rows.length>0,small:rows.every(r=>Math.abs(r.perimeterM-small.perimeter*.0254)<1e-9),missing:w.rows.some(r=>/stepped/.test(r.label)),field:salesCavitySection(salesMakeupById(soDraft,line.makeupId).cavities[0],0).indexOf('contour')>=0};
  }),{rows:true,small:true,missing:false,field:false});
+ /* План правок 15.12, A3 (заметка 88665): строка ступеньки короче — без smaller / larger, одна ступенька на всех
+    рёбрах — «all sides» и одна подпись на чертеже; разная — рёбра с одним числом вместе, подпись у каждого ребра по
+    его середине (раньше на длинных рёбрах уезжала вдоль них, на левом и правом — в разные стороны). */
+ eq('A3: шапка — без smaller / larger, «step 1 1/16 all sides» или «step A,B,C 1 1/16 · D 1/2»; чертёж — одна STEP n / ALL SIDES в две строки или STEP у середины каждого ребра',await t.p.evaluate(()=>{
+  const v=x=>({inset:x,edgeOps:{},mirror:false});
+  const one=(inset,mm)=>{
+   const line=suOrder({'0':v(inset)},'',true),S=salesLineGeometryShape(line),res=ShapeModule.compute(S),names=shapeEdgeNames(res.geometry),info=salesLineStepInfo(line,soDraft);
+   const ids=res.geometry.edges.map(e=>e.id),step=salesStepDrawingData(info,names);
+   const d=new DOMParser().parseFromString(ShapeModule.productionSvg(res,mm?{metric:{interactive:true},step}:{annotation:{interactive:true},step}),'image/svg+xml');
+   const st=[...d.querySelectorAll('.shape-step-layer text')].filter(x=>/^(STEP |ALL SIDES$)/.test(x.textContent));
+   /* У вертикальных рёбер (поворот ±90) середина — по y: левая и правая подпись на одной высоте. */
+   const vy=st.filter(x=>/^STEP /.test(x.textContent)&&/rotate\((-)?90 /.test(x.getAttribute('transform')||'')).map(x=>Math.round(+x.getAttribute('y')));
+   return {ids,head:[salesStepLiteText(info,0,names),salesStepLiteText(info,1,names)],step:st.map(x=>x.textContent).sort(),same:vy.length===2&&Math.abs(vy[0]-vy[1])<=1};
+  };
+  const base=one({A:'1'}),ids=base.ids,all={},mix={};ids.forEach((id,k)=>{all[id]='1 1/16';mix[id]=k===ids.length-1?'1/2':'1 1/16';});
+  const a=one(all),m=one(mix),am=one(all,true),nm=shapeEdgeNames(ShapeModule.compute(salesLineGeometryShape(suOrder({'0':v(all)},'',true))).geometry),nmOf=id=>nm[id]||id;
+  const size=/^[\d /]+″ × [\d /]+″$/;
+  return {n:ids.length,all:[a.head[0].replace(/^[\d /]+″ × [\d /]+″ · /,''),size.test(a.head[1]),a.step],
+   mix:[m.head[0].replace(/^[\d /]+″ × [\d /]+″ · /,'')===('step '+ids.slice(0,-1).map(nmOf).join(',')+' 1 1/16 · '+nmOf(ids[ids.length-1])+' 1/2'),m.step.length,m.step.some(x=>/ALL SIDES/.test(x)),m.same],
+   mm:am.step.length===2&&am.step[0]==='ALL SIDES'&&/^STEP [\d.]+$/.test(am.step[1]),word:[a.head,m.head].flat().some(x=>/smaller|larger/.test(x))};
+ }),{n:4,all:['step 1 1/16 all sides',true,['ALL SIDES','STEP 1 1/16']],mix:[true,4,false,true],mm:true,word:false});
  eq('без ошибок страницы',t.errs,[]);
  await t.c.close();
 };
