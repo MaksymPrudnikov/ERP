@@ -644,6 +644,9 @@ shapeArtifacts=function(r){
 
 /* ---------- Final approved editor order ---------- */
 shapeForm=function(){
+  /* Полный render() строит окно из фигуры как она есть: отложенная пересборка чертежа (shapeRefreshSoon) больше не нужна —
+     иначе она пришла бы после и заменила чертёж уже под следующим действием. */
+  sShapeRefreshQueued=false;
   shapeProdStripStaleSegments();shapeCenterSync();setTimeout(function(){shapeMarkFields();shapeFitPreview();},0);
   var r=shapeDraftResult(),external=shapeIsDxfSource(sDraft),geo=external?{ok:false,points:[],edges:[],vertices:[]}:shapeDraftGeometry();
   var designer=external

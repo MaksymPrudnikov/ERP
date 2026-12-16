@@ -5,8 +5,9 @@
    штамп. Рисует подписи чертёж (modules/shape/annotate), место каждой лежит в фигуре — sDraft.drawingLayout, ключ подписи;
    ключ|line — линия размера, mm:… — подписи в мм. На рез, цену и отпечаток ревизии не влияет.
    Вынесено из view/sales/shape-ui 15.12.2026 без смены поведения.
-   IN : фигура в редакторе и refreshShapeEditor (view/sales/shape-ui); SHAPE_LAYOUT_EDIT — числа, которые можно ввести
-        с чертежа, SHAPE_LAYOUT_MENU_AT, SHAPE_LAYOUT_TEXT, shapeLayoutTransform (modules/shape/annotate)
+   IN : фигура в редакторе и refreshShapeEditor, sShapeRefreshQueued — пересборка отложена до следующего кадра
+        (view/sales/shape-ui); SHAPE_LAYOUT_EDIT — числа, которые можно ввести с чертежа, SHAPE_LAYOUT_MENU_AT,
+        SHAPE_LAYOUT_TEXT, shapeLayoutTransform, shapeAnnAxisShift (modules/shape/annotate)
    OUT: shapeLayoutSelect, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutReset,
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
@@ -70,8 +71,33 @@ function shapeLayoutSelect(key){
   sShapeLayoutFocus=!!(ed&&ed.apply);
   sShapeLayoutTyped=null;
   sShapeLayoutStart=sShapeLayoutFocus?{key:key,value:String(ed.value==null?'':ed.value)}:null;
-  refreshShapeEditor();
-  if(sShapeLayoutFocus)shapeAfterRenderFocus();
+  refreshShapeEditor();shapeLayoutLook(key,'select');
+  /* Пересборка отложена (клик мышью, shapeRefreshSoon) — поле числа получит фокус после неё (shapeRefreshFlush). */
+  if(sShapeLayoutFocus&&!sShapeRefreshQueued)shapeAfterRenderFocus();
+}
+/* Вид подписи до отложенной пересборки чертежа (shapeRefreshSoon): выбрана, спрятана или на новом месте, в новом размере
+   и повороте — видно в первом же кадре. Место берётся из записи фигуры, тем же shapeAnnAxisShift и shapeLayoutTransform,
+   что у чертежа: несколько A− и ↻ подряд до пересборки складываются, а пересборка рисует то же начисто.
+   Пересборка сразу (тесты, клавиши, поля) — ничего не делает. */
+function shapeLayoutLook(key,how){
+  var box=sShapeRefreshQueued&&document.getElementById('shapeLivePreview');if(!box)return;
+  var keys=[String(key)];if(how==='hide')keys.push(key+'|line');
+  if(how==='select')box.querySelectorAll('.shape-layout-item.active').forEach(function(el){el.classList.remove('active');});
+  var rec=(sDraft.drawingLayout||{})[key]||{};
+  keys.forEach(function(k){box.querySelectorAll('[data-layout-key="'+CSS.escape(k)+'"]').forEach(function(el){
+    if(how==='select'){el.classList.add('active');return;}
+    if(how==='hide'){el.style.opacity='.3';return;}
+    var n=function(a){var x=+el.getAttribute('data-layout-'+a);return isFinite(x)?x:0;};
+    var sh=shapeAnnAxisShift({axis:el.getAttribute('data-layout-axis'),nx:n('nx'),ny:n('ny')},+rec.dx||0,+rec.dy||0);
+    el.setAttribute('transform',shapeLayoutTransform(sh[0],sh[1],+rec.scale||1,n('ax'),n('ay'),+rec.turn||0));
+  });});
+}
+/* Клик, который браузер шлёт за отпусканием мыши на подписи. Пересборка сразу убирала из-под него подпись, и он не доходил
+   ни до чего; с отложенной он попал бы в то, что под ней (след скрытого угла, метку отверстия) — гасим его так же. */
+function shapeLayoutSwallowClick(){
+  var stop=function(ev){ev.stopPropagation();ev.preventDefault();};
+  window.addEventListener('click',stop,{capture:true,once:true});
+  setTimeout(function(){window.removeEventListener('click',stop,true);},0);
 }
 
 /* ---------- Число в поле меню ----------
@@ -199,6 +225,7 @@ function shapeFabDimShift(key,step){
 function shapeFabDimNudge(key,step){
   if(!shapeFabDimShift(key,step))return;
   sLayoutEdit={key:key};refreshShapeEditor();
+  shapeLayoutLook(key+'|line','place');
 }
 function shapeLayoutScale(key,step){
   if(!sDraft)return;
@@ -206,14 +233,14 @@ function shapeLayoutScale(key,step){
   var rec=shapeLayoutEntry(key),sc=Math.round(((+rec.scale||1)+(step<0?-.1:.1))*10)/10;
   sc=Math.max(.6,Math.min(2,sc));
   if(sc===1)delete rec.scale;else rec.scale=sc;
-  shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();
+  shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();shapeLayoutLook(key,'place');
 }
 /* ↻ — подпись поворачивает чертёжник: 90° за нажатие, четвёртое возвращает (владелец, 07.12.2026: «для всех цифр»). */
 function shapeLayoutTurn(key){
   if(!sDraft)return;
   var rec=shapeLayoutEntry(key),turn=((+rec.turn||0)+90)%360;
   if(turn)rec.turn=turn;else delete rec.turn;
-  shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();
+  shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();shapeLayoutLook(key,'place');
 }
 /* Угол дюймового чертежа не скрывается, а включается (shapeAngleByChoice). */
 function shapeLayoutHide(key){
@@ -226,7 +253,7 @@ function shapeLayoutHide(key){
     shapeLayoutEntry(key).hide=true;
     sLayoutEdit={key:key};
   }
-  refreshShapeEditor();
+  refreshShapeEditor();shapeLayoutLook(key,'hide');
 }
 /* Вершины другие — включённые углы уходят: номер вершины достаётся новой. */
 function shapeAnglesForget(id){
@@ -378,11 +405,13 @@ function shapeLayoutPointerUp(ev){
   try{d.el.releasePointerCapture(ev.pointerId);}catch(e){}
   if(ev.type==='pointercancel'){refreshShapeEditor();return;}
   /* Не сдвинули — это клик: открыть меню подписи. */
-  if(!d.moved){shapeLayoutSelect(d.key);return;}
+  if(!d.moved){shapeLayoutSelect(d.key);if(sShapeRefreshQueued)shapeLayoutSwallowClick();return;}
   shapeLayoutAdoptLegacy();
   shapeLayoutSet(d.key,d.dx,d.dy);
   sDimEdit=null;sMetricDimEdit=null;sLayoutEdit={key:d.key};SHAPE_LAYOUT_MENU_AT={};
+  /* Подпись уже стоит на новом месте (transform при перетаскивании) — пересборка чертежа может идти следом. */
   refreshShapeEditor();
+  if(sShapeRefreshQueued)shapeLayoutSwallowClick();
 }
 
 /* ---------- Мышь: штамп ----------

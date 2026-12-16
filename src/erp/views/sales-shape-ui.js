@@ -12,7 +12,8 @@
    вырез, радиус, штамп, Sandblast и категория Fabrication — shape-features-ui; правка размеров фигуры и
    обёртка shapeGeometryEdit — shape-geometry-ui.
    IN : фигура строки (DB.shapeDef), модули modules/shape/*
-   OUT: окно Shape (viewShapeSkill, sEdit); сохранённая фигура — DB.shapeDef
+   OUT: окно Shape (viewShapeSkill, sEdit); сохранённая фигура — DB.shapeDef; refreshShapeEditor — пересборка чертежа
+        (после клика мышью на чертеже — следующим кадром: shapeRefreshSoon, sShapeRefreshQueued)
    ===================================================================== */
 
 /* sShapeOpenSeq — номер открытия редактора: прокрутка панели держится внутри одной фигуры и одной вкладки, а не между ними. */
@@ -390,8 +391,34 @@ function shapeMenusOnTop(){
     g.setAttribute('data-menu-top','');g.setAttribute('transform','translate('+(px-cx)+' '+(py-cy)+')');svg.appendChild(g);g.appendChild(m);
   });
 }
+/* ---------- Действие мышью на чертеже: отклик сразу, пересборка — следом ----------
+   Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». Пересборка чертежа занимает целый кадр (на слабом ПК —
+   сотни мс), и пока она идёт, экран стоит: ни нажатия, ни ответа. Поэтому отпускание мыши и клик на чертеже
+   (#shapeLivePreview) его сразу не пересобирают: обработчик меняет фигуру и вид самой подписи (shapeLayoutLook), браузер
+   рисует этот кадр, а refreshShapeEditor идёт следующим — одна на несколько быстрых действий подряд. Прямой вызов (тесты,
+   поля, клавиши, карточки) пересобирает сразу, как раньше. */
+var sShapeRefreshLater=false,sShapeRefreshQueued=false;
+function shapeRefreshSoon(){
+  if(sShapeRefreshQueued)return;sShapeRefreshQueued=true;
+  requestAnimationFrame(function(){setTimeout(shapeRefreshFlush,0);});
+}
+function shapeRefreshFlush(){
+  if(!sShapeRefreshQueued)return;sShapeRefreshQueued=false;
+  /* Тянут подпись или штамп — чертёж под мышью не меняем: конец перетаскивания пересоберёт его сам. */
+  if(!sDraft||sLayoutDrag||sStampDrag)return;
+  refreshShapeEditor();shapeAfterRenderFocus();
+}
+if(typeof window!=='undefined')['pointerup','click'].forEach(function(type){
+  window.addEventListener(type,function(ev){
+    if(!ev.isTrusted||!ev.target||!ev.target.closest||!ev.target.closest('#shapeLivePreview'))return;
+    sShapeRefreshLater=true;setTimeout(function(){sShapeRefreshLater=false;},0);
+  },true);
+});
 function refreshShapeEditor(){
-  if(!sDraft)return;shapeCenterSync();var r=shapeDraftResult(),p=document.getElementById('shapeLivePreview'),d=document.getElementById('shapeLiveDerived');
+  if(!sDraft)return;
+  if(sShapeRefreshLater){shapeRefreshSoon();return;}
+  sShapeRefreshQueued=false;
+  shapeCenterSync();var r=shapeDraftResult(),p=document.getElementById('shapeLivePreview'),d=document.getElementById('shapeLiveDerived');
   if(p){p.innerHTML=shapePreviewMarkup(r);shapeMenusOnTop();shapeLayoutKeepFocus();}if(d)d.innerHTML=shapeDerivedHTML(r);
   var hidden=document.getElementById('shapeHiddenMetricControls');
   if(!hidden&&p&&p.parentNode){hidden=document.createElement('div');hidden.id='shapeHiddenMetricControls';p.parentNode.insertBefore(hidden,p);}

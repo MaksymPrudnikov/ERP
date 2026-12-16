@@ -5970,6 +5970,46 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       return {step,hid,renders,fromDrawing,shown};
     }), {step:{line:'{"dx":-14}',menu:null},hid:{card:'Show off',hidden:true},renders:0,fromDrawing:'Show off',shown:'Hide'});
 
+    /* Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». Клик мышью на чертеже не пересобирает его сразу:
+       подпись выбрана, меньше, повёрнута или бледнее уже в первом кадре (shapeLayoutLook), чертёж следом — один раз на
+       несколько действий подряд и рисует то же самое; поле числа получает фокус после пересборки. Клик, который браузер шлёт
+       за отпусканием мыши, гасится, как гасила его пересборка сразу: метка петли под числом не выбирается. Настоящая мышь
+       (isTrusted) — первая часть; дальше режим включаем руками, как это делает слушатель на window. */
+    eq('клик на чертеже: подпись меняется сразу, чертёж следом — один раз на несколько действий', await (async () => {
+      const at=await t.p.evaluate(() => {
+        tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='48';sDraft.h='36';sView='production';
+        sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'a',type:'hinge',edge:'left',distance:30,modelId:'hw-hinge-geneva-37',model:'Geneva 37'})];
+        sWorkspaceTab='cutout';sLayoutEdit=null;sManufacturingSelected=null;render();
+        window.__up=null;
+        window.addEventListener('pointerup',()=>{window.__up={queued:sShapeRefreshQueued,menus:document.querySelectorAll('#shapeLivePreview .shape-dim-menu').length};},{once:true});
+        const n=document.querySelector('#shapeLivePreview [data-layout-key="a:e"] text');n.scrollIntoView({block:'center'});
+        const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,marker:!!n.closest('[data-on-click="shapeMiSelect"]')};
+      });
+      await t.p.mouse.click(at.x,at.y);
+      return t.p.evaluate(async marker => {
+        const frame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+        await frame();await frame();
+        const real={marker,up:window.__up,menus:document.querySelectorAll('#shapeLivePreview .shape-dim-menu').length,edit:sLayoutEdit&&sLayoutEdit.key,
+          focus:document.activeElement&&document.activeElement.getAttribute('data-layout-edit'),selected:sManufacturingSelected};
+        const R=window.refreshShapeEditor;let builds=0;
+        window.refreshShapeEditor=function refreshShapeEditor(){if(!sShapeRefreshLater)builds++;return R.apply(this,arguments);};
+        const item=k=>document.querySelector('#shapeLivePreview [data-layout-key="'+k+'"]');
+        const mouse=f=>{sShapeRefreshLater=true;try{f();}finally{sShapeRefreshLater=false;}};
+        mouse(()=>{shapeLayoutSelect('feat:a');shapeLayoutScale('feat:a',-1);shapeLayoutScale('feat:a',-1);shapeLayoutTurn('feat:a');});
+        const look=item('feat:a').getAttribute('transform'),early=builds;
+        await frame();await frame();
+        const place={early,builds,same:item('feat:a').getAttribute('transform')===look,rec:JSON.stringify(sDraft.drawingLayout['feat:a'])};
+        mouse(()=>shapeLayoutHide('feat:a'));
+        const hide={fade:item('feat:a').style.opacity,early:builds};
+        await frame();await frame();
+        hide.builds=builds;hide.ghost=item('feat:a').classList.contains('shape-dim-ghost');
+        window.refreshShapeEditor=R;
+        sEdit=null;sDraft=null;sLayoutEdit=null;sManufacturingSelected=null;render();
+        return {real,place,hide};
+      }, at.marker);
+    })(), {real:{marker:true,up:{queued:true,menus:0},menus:1,edit:'a:e',focus:'a:e',selected:null},
+      place:{early:0,builds:1,same:true,rec:'{"scale":0.8,"turn":90}'},hide:{fade:'0.3',early:1,builds:2,ghost:true}});
+
     eq('внутренний вырез получает размеры до центра, как отверстие', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';
       sDraft.features=[newShapeFeature('cutout',shapeDraftGeometry())];
