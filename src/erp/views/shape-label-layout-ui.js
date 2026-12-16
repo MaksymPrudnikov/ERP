@@ -12,7 +12,7 @@
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
         shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
-        без перерисовки (меню чертежа и карточка)
+        без перерисовки (меню чертежа и карточка); shapeLayoutMenuQuick — меню числа открыть / закрыть без пересборки чертежа
    ===================================================================== */
 
 /* ---------- Ручная раскладка подписей (владелец, 1 октября 2026) ----------
@@ -65,15 +65,43 @@ function shapeLayoutSet(key,dx,dy){
 }
 function shapeLayoutSelect(key){
   if(!sDraft)return;
+  var was=sLayoutEdit&&sLayoutEdit.key,panel=!!(sDimEdit||sMetricDimEdit);
   if(!sLayoutEdit||sLayoutEdit.key!==key)SHAPE_LAYOUT_MENU_AT={};
   sDimEdit=null;sMetricDimEdit=null;sLayoutEdit=key?{key:key}:null;
   var ed=key&&SHAPE_LAYOUT_EDIT[key];
   sShapeLayoutFocus=!!(ed&&ed.apply);
   sShapeLayoutTyped=null;
   sShapeLayoutStart=sShapeLayoutFocus?{key:key,value:String(ed.value==null?'':ed.value)}:null;
+  if(!panel&&shapeLayoutMenuQuick(key,was)){if(sShapeLayoutFocus)shapeAfterRenderFocus();return;}
   refreshShapeEditor();shapeLayoutLook(key,'select');
   /* Пересборка отложена (клик мышью, shapeRefreshSoon) — поле числа получит фокус после неё (shapeRefreshFlush). */
   if(sShapeLayoutFocus&&!sShapeRefreshQueued)shapeAfterRenderFocus();
+}
+/* Меню числа — открыть (key) или закрыть (null) на готовом чертеже, без его пересборки. Выбор подписи меняет на чертеже только
+   класс active и само меню, а меню — то же shapeLayoutMenuSvg с теми же числами, что запомнил чертёж (SHAPE_LAYOUT_MENU_ARGS),
+   на том же месте (за подписью) и так же поднятое наверх (shapeMenusOnTop). Нельзя — false, и чертёж пересобирается:
+   подписи нет на чертеже или она там не одна, меню для неё не известно, прежнее меню стояло у скрытого размера Fabrication
+   (его след виден, только пока он выбран, shape-dim-chain-ui). Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». */
+function shapeLayoutMenuQuick(key,was){
+  var box=document.getElementById('shapeLivePreview');if(!box||!shapeDimUi)return false;
+  var at=function(k){return box.querySelectorAll('[data-layout-key="'+CSS.escape(String(k))+'"]');};
+  if(was&&was!==key){var w=at(was);if(w.length&&w[0].closest('.shape-mb-hidden'))return false;}
+  var el=null,a=key&&SHAPE_LAYOUT_MENU_ARGS[key];
+  if(key){
+    var all=at(key);if(!a||all.length!==1)return false;
+    el=all[0];if(!el.classList.contains('shape-layout-item')&&!el.classList.contains('shape-layout-ghost'))return false;
+  }
+  box.querySelectorAll('.shape-dim-menu').forEach(function(m){
+    var top=m.parentNode;m.remove();
+    if(top&&top.hasAttribute&&top.hasAttribute('data-menu-top')&&!top.firstChild)top.remove();
+  });
+  box.querySelectorAll('.shape-layout-item.active').forEach(function(x){x.classList.remove('active');});
+  if(el){
+    if(el.classList.contains('shape-layout-item'))el.classList.add('active');
+    el.insertAdjacentHTML('afterend',shapeLayoutMenuSvg(key,a[0],a[1],a[2],a[3]));
+  }
+  shapeMenusOnTop();shapeLayoutKeepFocus();
+  return true;
 }
 /* Вид подписи до отложенной пересборки чертежа (shapeRefreshSoon): выбрана, спрятана или на новом месте, в новом размере
    и повороте — видно в первом же кадре. Место берётся из записи фигуры, тем же shapeAnnAxisShift и shapeLayoutTransform,
@@ -165,14 +193,17 @@ function shapeLayoutEditCommit(key,el){
       return;
     }
   }
+  /* Ничего не записали сейчас (набранное уже на чертеже) — только закрыть меню, без пересборки. */
+  else if(shapeLayoutMenuQuick(null,key))return;
   refreshShapeEditor();
 }
 function shapeLayoutEditKey(key,ev,el){
   if(ev.key==='Escape'){
     ev.preventDefault();
-    var st=sShapeLayoutStart,ed=SHAPE_LAYOUT_EDIT[key];
-    if(st&&st.key===key&&sShapeLayoutTyped&&ed&&ed.apply&&shapeLayoutEditReady(key,st.value))shapeLayoutApplyQuiet(ed,st.value);
+    var st=sShapeLayoutStart,ed=SHAPE_LAYOUT_EDIT[key],back=!!(st&&st.key===key&&sShapeLayoutTyped&&ed&&ed.apply&&shapeLayoutEditReady(key,st.value));
+    if(back)shapeLayoutApplyQuiet(ed,st.value);
     sShapeLayoutTyped=null;sShapeLayoutStart=null;sLayoutEdit=null;SHAPE_LAYOUT_MENU_AT={};
+    if(!back&&shapeLayoutMenuQuick(null,key))return;
     refreshShapeEditor();
     return;
   }

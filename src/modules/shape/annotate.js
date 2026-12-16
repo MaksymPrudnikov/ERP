@@ -15,7 +15,8 @@
    ИСТИННЫЕ. Усиление — только визуальное, в раскрой и BOM не попадает.
 
    IN : result из ShapeModule.compute + рамка кадра F
-   OUT: строка SVG
+   OUT: строка SVG; SHAPE_LAYOUT_MENU_ARGS — чем нарисовать меню каждой подписи экранного чертежа (меню открывают без
+        пересборки, shapeLayoutMenuQuick)
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
    Число, которое вверх ногами читается другим числом (6 и 9, 16 и 91), почти
    вертикально стоит прямо — shapeUpright, для всех подписей листа; любую подпись
@@ -89,6 +90,9 @@ var SHAPE_LAYOUT_EDIT={};
 /* Меню стоит там, где открылось, пока выбрана та же подпись: после A+, ↻, − / +, Hide под мышью та же кнопка (владелец:
    «нажимаешь +, и следующий клик попадёт на −»). */
 var SHAPE_LAYOUT_MENU_AT={},SHAPE_LAYOUT_MENU_SHEET={};
+/* Чем нарисовать меню каждой подписи экранного чертежа — ключ → [x, y, vw, o] для shapeLayoutMenuSvg, как при выборе:
+   меню открывают и закрывают на готовом чертеже, без его пересборки (shapeLayoutMenuQuick, view/shape-label-layout-ui). */
+var SHAPE_LAYOUT_MENU_ARGS={};
 function shapeLayoutRec(opts,key){var m=opts&&opts.layout;return (key&&m&&m[key])||{};}
 function shapeLayoutMoved(opts,key){var r=shapeLayoutRec(opts,key);return !!(r.dx||r.dy);}
 function shapeLayoutHidden(opts,key){return shapeLayoutRec(opts,key).hide===true;}
@@ -140,6 +144,7 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
        спрятанный из-за размера Size, кружок имеет, как любая скрытая подпись (журнал v5.367; аудит 04.12.2026). */
     if(!ui||rec.auto)return '';
     var gsel=opts.layoutSelected===key;
+    SHAPE_LAYOUT_MENU_ARGS[key]=[ax,ay+30,o.vw||opts.vw,Object.assign({},o,{hidden:true})];
     return '<g class="shape-dim-ghost shape-layout-ghost" data-layout-key="'+k+'" '+onActStop('click',shapeLayoutShow,String(k))+'><title>Show '+shapeXml(SHAPE_LAYOUT_TEXT[key])+'</title><circle cx="'+ax+'" cy="'+ay+'" r="7"/><text x="'+ax+'" y="'+(ay+3.5)+'" text-anchor="middle">+</text></g>'+
       (gsel?shapeLayoutMenuSvg(key,ax,ay+30,o.vw||opts.vw,Object.assign({},o,{hidden:true})):'');
   }
@@ -162,6 +167,7 @@ function shapeAnnItem(opts,key,label,ax,ay,o){
   /* Вертикальная подпись (обработка левой и правой кромки, повёрнутая ↻) — меню под её нижним концом, а не на ней
      (аудит подписей 08.12.2026: меню ложилось на подпись). */
   var vert=/rotate\(-?90[ )]/.test(label)!==!!(turn%180),gap=o.menuGap||(vert?Math.max(30,SHAPE_LAYOUT_TEXT[key].length*5+22):30);
+  if(ui)SHAPE_LAYOUT_MENU_ARGS[key]=[ax+dx,ay+dy+gap*sc,o.vw||opts.vw,Object.assign({},o)];
   if(sel)out+=shapeLayoutMenuSvg(key,ax+dx,ay+dy+gap*sc,o.vw||opts.vw,o);
   return out;
 }
