@@ -298,6 +298,10 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   along it the same way; if there it would cover another number or line, the sheet places it itself. A slanted side is an
   edge-to-edge dimension on the sheet, as in the window. **Delete** on a size (under the mouse or in its edit box) removes it.
 - A rectangle on the drawing has the width at the top and bottom and the height left and right (in mm and for a 2D sketch too).
+- **A side between radii — to the corner** (16 Dec 2026): on the drawing, as in the 2D sketch window and as the shop
+  measures, from the point where the straight sides would meet without the radius; a thin dashed line leads to it. An L
+  60 × 60 with R2 and R3: 40 · 44 · 20 · 16, not 38 · 39 · 15 · 14. Click the number — the menu has **corner** (to the corner)
+  and **straight** (the straight part only); each side keeps its own choice. The same for a DXF.
 - A hinge or clamp on a slanted segment has **Measure**: along the edge, ↔ or ↕ (an arc — along).
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
   deleted line takes its marks away, and the system says how many.
