@@ -408,6 +408,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Hole Ø label and C-C** (16 Dec 2026, B5): the Ø label keeps clear of the numbers of every hole dimension and, with no
   room nearby, moves out on a leader. A C-C number that sat on an offset number moves to the other side of its line or
   nearer its end; a C-C moved by hand stays where it is.
+- **Holes of one diameter carry one Ø label** (16 Dec 2026, D3): "5 × Ø 1/2" at the first of them, none at the rest.
+  Another diameter with two or more holes gets a letter A (B…) at each and "A: 2 × Ø 5/8" at the first; a single hole
+  keeps "Ø 3/4". Gear → Hole Ø labels → At every hole labels each one, as before.
 - **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
   (left and right edge processing) — under its lower end, for a size above its line — above the number.
 - **The menu stays put** (11 Dec 2026): while the same label is selected, after **−**, **+**, **A+**, **↻**, **Hide** the

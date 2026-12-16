@@ -5,6 +5,7 @@
    Company & print → Forms → Drawing (erp/documents/drawing-form); здесь — только то, что
    у этого чертежа иначе, оно хранится в фигуре (def.drawingStyle) и идёт на печатный лист.
    Пустое поле — как в Data. Metric detail (мм и углы на экране) переехал сюда же.
+   Hole Ø labels — подпись диаметра одна на размер (D3, shape-mark-drawing-ui) или у каждого; она видна и на экране.
    Bold — весь текст листа жирный или обычный (класс dw-thin, как в Data).
    IN : sDraft, drawStyle, DRAW_UNITS, DRAW_TEXT, DRAW_LINES, shapeMetricToggleButton
    OUT: shapeDrawSetButton — шестерёнка и панель; shapeDrawSetToggle, setShapeDrawStyle,
@@ -14,15 +15,17 @@ var sDrawSetOpen=false;
 function shapeDrawSetToggle(){sDrawSetOpen=!sDrawSetOpen;render();}
 /* Пустое значение или то же, что в Data, не хранится. */
 function setShapeDrawStyle(k,v){
+  var redraw=k==='holeLabels';
   var own=Object.assign({},sDraft.drawingStyle||{});
   v=v==null?'':String(v).trim();
-  if(v==='')delete own[k];else own[k]=k==='units'||k==='alt'?v:k==='bold'?v==='on':Number(v);
+  if(v==='')delete own[k];else own[k]=k==='bold'?v==='on':['units','alt','holeLabels'].indexOf(k)>=0?v:Number(v);
   own=shapeNormalizeDrawStyle(own);
   if(own)sDraft.drawingStyle=own;else delete sDraft.drawingStyle;
+  if(redraw)render();
 }
 function shapeDrawStyleReset(){delete sDraft.drawingStyle;render();}
 function shapeDrawSetPanel(metricOff){
-  var data=drawStyle(),own=sDraft.drawingStyle||{},unitName=function(v){var u=DRAW_UNITS.find(function(x){return x[0]===v;});return u?u[1]:'None';};
+  var data=drawStyle(),own=sDraft.drawingStyle||{},unitName=function(v){var u=DRAW_UNITS.concat([['group','One per size'],['each','At every hole']]).find(function(x){return x[0]===v;});return u?u[1]:'None';};
   var boldNow=own.bold==null?'':own.bold?'on':'off';
   var opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+esc(l)+'</option>';};
   var sel=function(k,list){var cur=own[k]==null?'':own[k];
@@ -35,6 +38,7 @@ function shapeDrawSetPanel(metricOff){
     '<label><span>Units</span>'+sel('units',DRAW_UNITS)+'</label>'+
     '<label><span>Second units</span>'+sel('alt',[['none','None']].concat(DRAW_UNITS))+'</label>'+
     '<label><span>Text</span><select data-draw-own="bold" '+onAct('change',setShapeDrawStyle,'bold',EL_VALUE)+'>'+opt('','As Data · '+(data.bold?'Bold':'Regular'),boldNow)+opt('on','Bold',boldNow)+opt('off','Regular',boldNow)+'</select></label>'+
+    '<label><span>Hole Ø labels</span>'+sel('holeLabels',[['group','One per size'],['each','At every hole']])+'</label>'+
     '<i>Text size, px</i>'+DRAW_TEXT.map(function(t){return num(t[0],t[1],t[2]);}).join('')+
     '<i>Line width, px</i>'+DRAW_LINES.map(function(t){return num(t[0],t[1],t[2]);}).join('')+
     '<button type="button" class="shape-draw-reset" '+(sDraft.drawingStyle?'':'disabled ')+onAct('click',shapeDrawStyleReset)+'>Reset to Data</button></div>';

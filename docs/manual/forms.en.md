@@ -167,7 +167,8 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
   - Under the units — an example number in the chosen units.
   - **Text size** — dimensions (18), slope labels (16), edge work and radius, service labels and sizes (holes,
     hinges, clamps, cutouts); − and + or a number. **White under numbers** — the white patch under a number.
-    **Bold text** — untick it and all drawing text on the sheet is regular, not bold (16 Dec 2026).
+    **Bold text** — untick it and all drawing text on the sheet is regular, not bold (16 Dec 2026). **Hole Ø labels** —
+    One per size (one label per diameter) or At every hole; the editor screen shows it too.
   - **Lines** — Thinner / As now / Bolder for all lines at once, then − and + for the glass edge, dimension lines and
     service marks (px).
   - **Colors** — As now or All black in one click; every element has its own color (any color, click it): edge,
@@ -180,7 +181,7 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
   computer, that computer prints drawings in it, as before. Off — prints follow Drawing. Since 16 Dec 2026 it is inside
   the gear.
 - **The gear in the shape editor** (between Cutting Shape and Print, 16 Dec 2026): the printed sheet of **this** drawing —
-  Units, Second units, Text (Bold / Regular), text sizes and line widths. An empty field follows Drawing; a changed one is kept in the shape
+  Units, Second units, Text (Bold / Regular), Hole Ø labels, text sizes and line widths. An empty field follows Drawing; a changed one is kept in the shape
   itself and prints with it. The gear is lit when something is changed; **Reset to Data** goes back to Drawing. Cutting,
   DXF and price do not change.
 - **Hole and hardware dimensions** are smaller than the overall size and regular weight (14 px instead of 18, 16 Dec

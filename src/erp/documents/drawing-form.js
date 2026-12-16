@@ -20,7 +20,7 @@
    как сейчас: линии серые, текст чёрный (CSS листа). Лист книжный
    (владелец, 06.11.2026: «по умолчанию портрет, но настройка того и того
    вида нужна»). */
-const DRAW_STYLE_DEFAULT={paper:'portrait',size:100,units:'in16',alt:'',dimSize:18,noteSize:16,bg:true,bold:true,
+const DRAW_STYLE_DEFAULT={paper:'portrait',size:100,units:'in16',alt:'',dimSize:18,noteSize:16,bg:true,bold:true,holeLabels:'group',
  edge:'',line:'',arrow:'',feature:'',text:'',label:'',ftext:'',altColor:'',edgeW:0,lineW:0,featureW:0,labelSize:0,serviceSize:0,
  showQty:true,showFinished:true,showMass:true,showLine:true,showNote:true,showScheme:true,showRoute:true,
  infoPlace:'top',routePlace:'bottom'};
@@ -124,7 +124,7 @@ function drawStyle(tpl,over){
  o.size=num(s.size,40,100,100);o.units=units(s.units)||'in16';o.alt=units(s.alt);if(o.alt===o.units)o.alt='';
  DRAW_SHOW.forEach(([k])=>{o[k]=s[k]!==false;});
  o.infoPlace=s.infoPlace==='bottom'?'bottom':'top';o.routePlace=s.routePlace==='top'?'top':'bottom';
- o.dimSize=num(s.dimSize,8,40,d.dimSize);o.noteSize=num(s.noteSize,8,40,d.noteSize);o.bg=s.bg!==false;o.bold=s.bold!==false;
+ o.dimSize=num(s.dimSize,8,40,d.dimSize);o.noteSize=num(s.noteSize,8,40,d.noteSize);o.bg=s.bg!==false;o.bold=s.bold!==false;o.holeLabels=s.holeLabels==='each'?'each':'group';
  DRAW_LOOK.forEach(([k,,,w,z])=>{o[k]=/^#[0-9a-f]{6}$/i.test(s[k]||'')?String(s[k]).toLowerCase():'';if(w)o[w]=num(s[w],0,12,0);if(z)o[z]=num(s[z],0,40,0);});
  return o;
 }
@@ -267,7 +267,8 @@ function drawFormStyleHTML(tpl){
    <div class="fm-dex" data-draw-example>Example: <b>${esc(ex)}</b>${ex2?`<span>${esc(ex2)}</span>`:''}</div></div>
   <div class="fm-dsec"><b>Text size</b>${DRAW_TEXT.map(([k,l,n])=>row(l,step(k,n,1,'px'),changed(k)?back(k):'')).join('')}
    <label class="fm-check"><input type="checkbox" data-draw-bg ${st.bg?'checked':''} ${set('change','bg',EL_CHECKED)}><span>White under numbers</span></label>
-   <label class="fm-check"><input type="checkbox" data-draw-bold ${st.bold?'checked':''} ${set('change','bold',EL_CHECKED)}><span>Bold text</span></label></div>
+   <label class="fm-check"><input type="checkbox" data-draw-bold ${st.bold?'checked':''} ${set('change','bold',EL_CHECKED)}><span>Bold text</span></label>
+   <div class="fm-dsub"><span>Hole Ø labels</span>${seg('holeLabels',st.holeLabels,[['group','One per size'],['each','At every hole']])}</div></div>
   <div class="fm-dsec"><b>Lines</b><div class="fm-seg" data-draw-lines>${DRAW_LINE_STEPS.map(([f,l])=>`<button type="button" class="${lines===f?'on':''}" ${onAct('click',formsStyleLines,f)}>${l}</button>`).join('')}</div>
    ${DRAW_LINES.map(([k,l,n])=>row(l,step(k,n,.2,'px'),changed(k)?back(k):'')).join('')}</div>
   <div class="fm-dsec"><b>Colors</b><div class="fm-seg" data-draw-colors><button type="button" class="${now?'on':''}" ${onAct('click',formsStyleColors,'')}>As now</button><button type="button" class="${black?'on':''}" ${onAct('click',formsStyleColors,'#000000')}>All black</button></div>

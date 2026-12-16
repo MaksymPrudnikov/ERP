@@ -11,7 +11,8 @@
    OUT: shapeManufacturingMarkersSvg — фурнитура и отверстия; shapeCutoutDimsSvg — вырез; shapeAnnotationDimsSvg,
         shapeAnnotationOverlaySvg, shapeStampMarkerSvg, shapeSandblastMarkerSvg — штамп и метки на теле; shapeMarkAt,
         shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной кромки; shapeMiInward — куда внутрь стекла от кромки;
-        shapeSvgNumBoxes — места чисел в готовом SVG
+        shapeSvgNumBoxes — места чисел в готовом SVG;
+        shapeHoleLabelPlan — одна подпись Ø на диаметр (D3)
    ===================================================================== */
 
 /* Размер от продолжения кромки — Left / Right от вертикальной (shapeRefSideEdge, A1 плана 15.12) или «от кромки» косой, когда
@@ -129,6 +130,21 @@ function shapeMiOnRadiusHTML(item,g){
   if(!item||item.cutoutId||!g||!g.V)return '';var pt=shapeManufacturingEdgePoint(item,g);if(!pt)return '';
   var p=[pt.x,pt.y];if(fabPointInPoly(p,g.P)||fabPointPolyDistance(p,g.P)<1/64)return '';
   return `<div class='validation-box warnbox compact-warning'><b>On the corner radius</b></div>`;
+}
+/* D3 (план правок 15.12): Ø одного диаметра подписан один раз. Самая частая группа — «8 × Ø 1/2» у первого отверстия,
+   у остальных подписи нет; другая группа из двух и больше — буква у каждого и «A: 2 × Ø 5/8» у первого; одиночное
+   отверстие — «Ø 5/8», как раньше. Hole labels → At every hole (Data или шестерёнка) — подпись у каждого, как было. */
+function shapeHoleLabelPlan(items){
+  var holes=items.filter(function(i){return i&&i.type==='hole';}),out={};
+  var style=typeof drawStyle==='function'?drawStyle(undefined,sDraft&&sDraft.drawingStyle):{};
+  if(holes.length<2||style.holeLabels==='each')return out;
+  var groups=[],by={};
+  holes.forEach(function(h){var d=fabParseDimStrict(h.diameter),k=d.ok&&d.v>0?Math.round(d.v*64):'?';
+    if(!by[k]){by[k]={key:k,items:[],n:0};groups.push(by[k]);}by[k].items.push(h);by[k].n+=shapeHoleCount(h);});
+  var sorted=groups.slice().sort(function(a,b){return b.n-a.n;}),lettered=sorted.slice(1).filter(function(g){return g.n>1;});
+  sorted.forEach(function(g){var li=lettered.indexOf(g),letter=li<0?'':String.fromCharCode(65+li);
+    g.items.forEach(function(h,hi){out[h.id]={first:hi===0,n:g.n,letter:letter};});});
+  return out;
 }
 function shapeManufacturingMarkersSvg(source,T){
   var items=shapeManufacturingItems();
@@ -249,6 +265,7 @@ function shapeManufacturingMarkersSvg(source,T){
     return shapeRefExtSvg(T,pos)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
   };
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
+  var holePlan=shapeHoleLabelPlan(items);
   return shapeDimArrowDefs()+items.map(function(item,i){
     var pt=item.type==='hole'?{x:item.x,y:item.y}:shapeManufacturingEdgePoint(item,g);if(!pt)return '';
     var AT=shapeMarkAt(T,pt),
@@ -296,11 +313,13 @@ function shapeManufacturingMarkersSvg(source,T){
       }
       placedLabels.push.apply(placedLabels,pairNums);
       var diameterText=(centerPx.length>1?centerPx.length+' × Ø ':'Ø ')+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':'');
+      var plan=holePlan[item.id];
+      if(plan&&plan.n>1)diameterText=plan.first?(plan.letter?plan.letter+': ':'')+plan.n+' × Ø '+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':''):plan.letter;
       var quads=(T.at||free||nums.length?[[1,1],[1,-1],[-1,1],[-1,-1],[1,1,2],[1,-1,2],[-1,1,2],[-1,-1,2],[1,.3,2],[1,-.3,2],[-1,.3,2],[-1,-.3,2]]:[[1,1]]).map(function(q){
         var qx=diamDirX*q[0],qy=diamDirY*q[1],dx=x+qx*(r+24*(q[2]||1)),dy=y+qy*22*(q[2]||1);
         return [dx+qx*4,dy+(qy<0?-5:13),qx<0?'end':'start',false,qx,qy,dx,dy];
       });
-      var diamSpot=labelSpot(quads,diameterText,free||nums.length>0,[x,y]),diamX=diamSpot[6],diamY=diamSpot[7],diamAnchor=diamSpot[2];
+      var diamSpot=diameterText?labelSpot(quads,diameterText,free||nums.length>0,[x,y]):[x,y,'start',false,1,1,x,y],diamX=diamSpot[6],diamY=diamSpot[7],diamAnchor=diamSpot[2];
       diamDirX=diamSpot[4];
       diamDirY=diamSpot[5];
       return `<g class='shape-mi-marker hole${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>
@@ -309,6 +328,7 @@ function shapeManufacturingMarkersSvg(source,T){
         ${(function(){
           /* Подпись отвели мышью — короткого отвода нет: выноска идёт прямо от края отверстия к подписи, а не ломаной
              от его конца (09.12.2026). */
+          if(!diameterText)return '';
           var by=diamSpot[1],tx=diamSpot[0],w=String(diameterText).length*LABEL_CH,key='feat:'+item.id+':dia',ax=tx+(diamAnchor==='end'?-w/2:w/2),ay=by-6,
               rec=shapeLayoutRec(lay,key),mx=ax+(+rec.dx||0)-x,my=ay+(+rec.dy||0)-y,L=Math.hypot(mx,my)||1,moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12,
               from=moved?[Math.round((x+mx/L*r)*10)/10,Math.round((y+my/L*r)*10)/10]:[diamX,diamY];

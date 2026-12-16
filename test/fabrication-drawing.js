@@ -116,6 +116,17 @@ module.exports=async function({page,eq}){
    T.forEach((x,i)=>T.slice(i+1).forEach(y=>{if(x.b.left<y.b.right-1&&x.b.right>y.b.left+1&&x.b.top<y.b.bottom-1&&x.b.bottom>y.b.top+1)bad.push(x.t+' / '+y.t);}));
    return {texts:T.map(x=>x.t).sort(),bad};});
  })(),{texts:['12','3 × Ø 1/2','4 1/2','5 1/2','6'],bad:[]});
+ /* D3 (план правок 15.12): Ø одного диаметра подписан один раз; другая группа — буква A у каждого и «A: 2 × Ø 5/8»;
+    одиночное — «Ø 3/4», как было. Hole Ø labels → At every hole (шестерёнка) — у каждого, как раньше. */
+ eq('D3: подписи Ø сгруппированы — 5 × Ø 1/2 один раз, A: 2 × Ø 5/8 и A, Ø 3/4; At every hole — у каждого',await (async()=>{
+  await open();
+  return p.evaluate(()=>{sDraft.w='60';sDraft.h='40';
+   const H=(id,x,y,d,o)=>shapeNormalizeManufacturingItem(Object.assign({id,type:'hole',x,y,diameter:d},o||{}));
+   sDraft.manufacturingItems=[H('h1',6,6,'1/2'),H('h2',54,6,'1/2'),H('h3',20,30,'1/2',{count:3,verticalSpacing:'4',horizontalSpacing:'8',horizontalDirection:'right'}),H('h4',40,15,'5/8'),H('h5',48,15,'5/8'),H('h6',30,20,'3/4')];render();
+   const labels=()=>[...document.querySelectorAll('#shapeLivePreview .shape-mi-marker.hole text')].map(x=>x.textContent.trim()).filter(t=>/Ø|^[A-Z]$/.test(t)).sort();
+   const group=labels();setShapeDrawStyle('holeLabels','each');const each=labels();shapeDrawStyleReset();
+   return {group,each};});
+ })(),{group:['5 × Ø 1/2','A','A: 2 × Ø 5/8','Ø 3/4'],each:['3 × Ø 1/2','Ø 1/2','Ø 1/2','Ø 3/4','Ø 5/8','Ø 5/8']});
  eq('Пачка 3 №3–№4: палитра кромок своя (A–D), размеры Fabrication — графит без красного, наконечник графит в единицах листа; чертёж — светлый лист и в тёмной теме',await (async()=>{
   await open();
   return p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),m=svg.querySelector('marker#shapeMiDimArrow');
