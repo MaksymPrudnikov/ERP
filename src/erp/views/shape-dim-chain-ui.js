@@ -6,7 +6,7 @@
    (sDraft.dims, до v5.378) переносится в sDraft.drawingLayout при первой правке. Только чертёж: рез и цену не трогает.
    Вынесено из view/sales/shape-ui 15.12.2026 без смены поведения.
    IN : рамка чертежа T (modules/shape/drawing), подписи и их места (modules/shape/annotate: shapeAnnItem, shapeAnnLineItem);
-        выбор оператора — shape-mark-dims-ui; ввод числа с чертежа — shape-label-layout-ui
+        выбор оператора — shape-mark-dims-ui; ввод числа с чертежа и закрытие меню без пересборки — shape-label-layout-ui
    OUT: shapeDimChainSvg — размерная линия (и modules/shape/slope-outs); shapePointDims, shapeHoleRows, shapeHoleLanes,
         shapeHoleInternalDimsSvg — размеры меток; shapeDimArrowDefs; shapeMbAdopt — перенос старого оформления;
         SHAPE_DIM_STEP, shapeDimUi — шаг сдвига и «рисуем для экрана» (на печать меню не идут)
@@ -39,7 +39,10 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
   var inside='.shape-dim-menu,.shape-mi-prod-dims,.shape-dim-ghost,.shape-dim-controls,.shape-inch-primary-movable,.shape-layout-item,'
     +'.shape-hidden-layout';
   if(t&&t.closest&&t.closest(inside))return;
+  /* Открыто только меню числа и в нём ничего не набрано — закрыть его на готовом чертеже, без render() (shapeLayoutMenuQuick). */
+  var only=!sDimEdit&&!sMetricDimEdit&&!sShapeLayoutTyped,was=sLayoutEdit&&sLayoutEdit.key;
   sDimEdit=null;sMetricDimEdit=null;sLayoutEdit=null;
+  if(only&&shapeLayoutMenuQuick(null,was))return;
   render();
 });
 function shapeDimArrowDefs(){

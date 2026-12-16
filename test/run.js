@@ -5970,11 +5970,12 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       return {step,hid,renders,fromDrawing,shown};
     }), {step:{line:'{"dx":-14}',menu:null},hid:{card:'Show off',hidden:true},renders:0,fromDrawing:'Show off',shown:'Hide'});
 
-    /* Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». Клик мышью на чертеже не пересобирает его сразу:
-       подпись выбрана, меньше, повёрнута или бледнее уже в первом кадре (shapeLayoutLook), чертёж следом — один раз на
-       несколько действий подряд и рисует то же самое; поле числа получает фокус после пересборки. Клик, который браузер шлёт
-       за отпусканием мыши, гасится, как гасила его пересборка сразу: метка петли под числом не выбирается. Настоящая мышь
-       (isTrusted) — первая часть; дальше режим включаем руками, как это делает слушатель на window. */
+    /* Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». Клик по числу открывает меню на готовом чертеже,
+       без пересборки (shapeLayoutMenuQuick), фокус — в поле числа. Остальные действия мышью пересобирают чертёж не сразу:
+       подпись сдвинута, меньше, повёрнута или бледнее уже в первом кадре (shapeLayoutLook), чертёж следом — один раз на
+       несколько действий подряд и рисует то же самое. Клик, который браузер шлёт за отпусканием мыши, гасится, как гасила
+       его пересборка сразу: метка петли под числом не выбирается. Настоящая мышь (isTrusted) — клик по числу и сдвиг
+       подписи; дальше режим включаем руками, как это делает слушатель на window. */
     eq('клик на чертеже: подпись меняется сразу, чертёж следом — один раз на несколько действий', await (async () => {
       const at=await t.p.evaluate(() => {
         tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='48';sDraft.h='36';sView='production';
@@ -5986,16 +5987,28 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,marker:!!n.closest('[data-on-click="shapeMiSelect"]')};
       });
       await t.p.mouse.click(at.x,at.y);
-      return t.p.evaluate(async marker => {
+      const real=await t.p.evaluate(async marker => {
         const frame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
         await frame();await frame();
-        const real={marker,up:window.__up,menus:document.querySelectorAll('#shapeLivePreview .shape-dim-menu').length,edit:sLayoutEdit&&sLayoutEdit.key,
+        const out={marker,up:window.__up,menus:document.querySelectorAll('#shapeLivePreview .shape-dim-menu').length,edit:sLayoutEdit&&sLayoutEdit.key,
           focus:document.activeElement&&document.activeElement.getAttribute('data-layout-edit'),selected:sManufacturingSelected};
+        window.__up=null;
+        window.addEventListener('pointerup',()=>{window.__up={queued:sShapeRefreshQueued};},{once:true});
+        const r=document.querySelector('#shapeLivePreview [data-layout-key="edge:B"] text').getBoundingClientRect();
+        out.at=[r.x+r.width/2,r.y+r.height/2];return out;
+      }, at.marker);
+      await t.p.mouse.move(real.at[0],real.at[1]);await t.p.mouse.down();await t.p.mouse.move(real.at[0],real.at[1]-40,{steps:6});await t.p.mouse.up();
+      delete real.at;
+      return t.p.evaluate(async real => {
+        const frame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+        const drag={up:window.__up};
+        await frame();await frame();
+        drag.moved=!!(sDraft.drawingLayout['edge:B']&&(sDraft.drawingLayout['edge:B'].dx||sDraft.drawingLayout['edge:B'].dy));drag.queued=sShapeRefreshQueued;
         const R=window.refreshShapeEditor;let builds=0;
         window.refreshShapeEditor=function refreshShapeEditor(){if(!sShapeRefreshLater)builds++;return R.apply(this,arguments);};
         const item=k=>document.querySelector('#shapeLivePreview [data-layout-key="'+k+'"]');
         const mouse=f=>{sShapeRefreshLater=true;try{f();}finally{sShapeRefreshLater=false;}};
-        mouse(()=>{shapeLayoutSelect('feat:a');shapeLayoutScale('feat:a',-1);shapeLayoutScale('feat:a',-1);shapeLayoutTurn('feat:a');});
+        mouse(()=>{shapeLayoutScale('feat:a',-1);shapeLayoutScale('feat:a',-1);shapeLayoutTurn('feat:a');});
         const look=item('feat:a').getAttribute('transform'),early=builds;
         await frame();await frame();
         const place={early,builds,same:item('feat:a').getAttribute('transform')===look,rec:JSON.stringify(sDraft.drawingLayout['feat:a'])};
@@ -6005,10 +6018,34 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         hide.builds=builds;hide.ghost=item('feat:a').classList.contains('shape-dim-ghost');
         window.refreshShapeEditor=R;
         sEdit=null;sDraft=null;sLayoutEdit=null;sManufacturingSelected=null;render();
-        return {real,place,hide};
-      }, at.marker);
-    })(), {real:{marker:true,up:{queued:true,menus:0},menus:1,edit:'a:e',focus:'a:e',selected:null},
+        return {real,drag,place,hide};
+      }, real);
+    })(), {real:{marker:true,up:{queued:false,menus:1},menus:1,edit:'a:e',focus:'a:e',selected:null},drag:{up:{queued:true},moved:true,queued:false},
       place:{early:0,builds:1,same:true,rec:'{"scale":0.8,"turn":90}'},hide:{fade:'0.3',early:1,builds:2,ghost:true}});
+
+    /* Меню числа открывают и закрывают на готовом чертеже (shapeLayoutMenuQuick): выбор подписи меняет на нём только класс
+       active и само меню, поэтому разметка — та же, что после полной пересборки, у каждой подписи (и у следа скрытой); клик
+       мимо закрывает меню без render(). Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». */
+    eq('меню числа без пересборки чертежа: тот же DOM, что после пересборки, у каждой подписи; клик мимо — без render()', await t.p.evaluate(() => {
+      tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='48';sDraft.h='36';sDraft=normalizeShapeDef(sDraft);
+      const br=shapeDraftGeometry().vertices.find(v=>Math.abs(v.x-48)<1e-9&&Math.abs(v.y)<1e-9);
+      sDraft.features=[{id:'r1',type:'radius',vertexId:br.id,radius:'4'},{id:'w1',type:'cutout',x:'26',y:'18',width:'10',height:'10',cornerRadius:'0'}];
+      sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'mi-h',type:'hole',x:3,y:3,diameter:'1/2'}),shapeNormalizeManufacturingItem({id:'mi-g',type:'hinge',edge:'left',distance:10})];
+      sDraft=normalizeShapeDef(sDraft);sDraft.drawingLayout={'edge:A':{hide:true}};sWorkspaceTab='cutout';sView='production';sLayoutEdit=null;render();
+      const ser=n=>n.nodeType===3?n.nodeValue:n.nodeType!==1?'':'<'+n.nodeName+[...n.attributes].map(a=>a.name+'='+a.value).sort().join(' ')+'>'+[...n.childNodes].map(ser).join('')+'</>';
+      const snap=()=>ser(document.getElementById('shapeLivePreview'));
+      /* Пересборка «с нуля»: место меню она считает сама, а не берёт закреплённое быстрым путём. */
+      const full=()=>{SHAPE_LAYOUT_MENU_AT={};SHAPE_LAYOUT_MENU_SHEET={};refreshShapeEditor();return snap();};
+      let quick=0;const diff=[],Q=window.shapeLayoutMenuQuick;
+      window.shapeLayoutMenuQuick=function shapeLayoutMenuQuick(k,w){const r=Q(k,w);if(r)quick++;return r;};
+      const keys=[...new Set([...document.querySelectorAll('#shapeLivePreview [data-layout-key]')].map(e=>e.getAttribute('data-layout-key')))];
+      keys.forEach(k=>{shapeLayoutSelect(k);const a=snap();if(a!==full())diff.push(k);});
+      shapeLayoutSelect('edge:B');const before=renderCount;
+      document.querySelector('.shape-workspace-toolbar').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+      const closed={renders:renderCount-before,edit:sLayoutEdit,menus:document.querySelectorAll('#shapeLivePreview .shape-dim-menu').length,same:snap()===full()};
+      window.shapeLayoutMenuQuick=Q;sEdit=null;sDraft=null;sLayoutEdit=null;render();
+      return {many:keys.length>=20,quick:quick>=keys.length-4,diff,closed};
+    }), {many:true,quick:true,diff:[],closed:{renders:0,edit:null,menus:0,same:true}});
 
     eq('внутренний вырез получает размеры до центра, как отверстие', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';
