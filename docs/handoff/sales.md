@@ -67,8 +67,8 @@
   по центру внутри стекла; углы — по выбору (`drawingLayout['angle:<id>'].show`), касание дуги — 90.00. 6 и 9 — прямо
   (`shapeUpright`), ↻ — `turn`. Прямоугольник — W и H с четырёх сторон. Muntin — 90°, Prairie — `fromEdge` (счёт — Count by работы, цена — прайс → профиль → Works, 12.12), размеры —
   `shapeMbDimItem` (`shapeAnnLineItem`); сторона — `shapeInchEdgeDimItem` (09.12).
-- **Fabrication** (11.12): сторона — как ввели (`shapePinRef`); Center (`mid`) — посередине (`shapeCenterSync`), размер от
-  Left / Bottom; фурнитура — от углов без радиусов (`g.V`). Размеры — подписи `id:ось`, клик по числу — поле
+- **Fabrication**: сторона — как ввели (`shapePinRef`), Left / Right — от вертикальной кромки (`shapeRefSideEdge`);
+  Center — посередине, размер от Left / Bottom; фурнитура — от углов без радиусов (`g.V`). Размеры — подписи `id:ось`, клик по числу — поле
   (`SHAPE_LAYOUT_EDIT`, пишет при наборе, Esc — вернуть). Отверстие в масштабе, размеры до центра; Name | Sizes
   (`onDrawing`, `shapeHwCutSizes`); свой вырез 2D — поля чертежа. Палитра `SHAPE_EDGE_HEX`, размеры `--draw-dim`.
 - **2D sketch** (`shape/sketch-*`, `views/shape-sketch*`, 03–04.12) — фигура своим чертежом: контур хранится как DXF
