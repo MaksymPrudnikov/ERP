@@ -53,6 +53,19 @@ module.exports=async function({page,eq}){
   return {outer:cnt('FINISHED_OUTER'),inner:cnt('CUTOUTS'),holes:of('HOLES').map(e=>[e.t,e.g[40]]),minX:Math.min(...of('FINISHED_OUTER').flatMap(e=>e.t==='LINE'?[e.g[10],e.g[11]]:[])),
    clean:loops.every(l=>!l.poly&&l.gap<1e-8&&l.worst<=1/2048&&!l.tiny),noPoints:!/POLYLINE/.test(A.files.withCuts)};
  }),{outer:{line:5,arc:3,R:[2.15625,3.15625,4]},inner:{line:11,arc:7,R:[0.1875,0.375]},holes:[['CIRCLE',0.375]],minX:0,clean:true,noPoints:true});
+ /* План правок 15.12, A2 (заметки 88637, 88638): L 60 × 60 с выемкой 16 × 44 справа сверху. Радиус 1/2 на внутреннем угле
+    (V4) раньше давал «Invalid Shape: concave corner fillets require a hardware/CNC template». Теперь строится, вместе с
+    внешним (V5): обе дуги R 3 (F2 плана) — ARC в DXF, площадь та же (дуги равны и противоположны), петля чистая; R 10 внутри —
+    предупреждение. */
+ eq('A2: радиус во внутреннем угле L 60 × 60 — строится с внешним, в Finished DXF две дуги R 3, площадь та же; R 10 — предупреждение, не ошибка',await p.evaluate(()=>{
+  const L=f=>dxOpen('custom',d=>{d.polygon=[[0,0],[60,0],[60,16],[44,16],[44,60],[0,60]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));d.features=f;});
+  L([]);const a0=shapeDraftResult().area;
+  L([{id:'r1',type:'radius',vertexId:'PV4',radius:'3'},{id:'r2',type:'radius',vertexId:'PV3',radius:'3'}]);
+  const r=shapeDraftResult(),A=dxAll(),E=dxEnt(A.files.finished).filter(e=>e.layer==='FINISHED_OUTER'),loops=A.loops.filter(l=>A.files.finished.includes(l.s)).map(l=>dxLoop(l.P,l.s));
+  L([{id:'r1',type:'radius',vertexId:'PV4',radius:'10'}]);const big=shapeDraftResult();
+  return {valid:r.valid,area:Math.abs(r.area-a0)<1e-3,arcs:E.filter(e=>e.t==='ARC').map(e=>e.g[40]),clean:loops.every(l=>!l.poly&&l.gap<1e-8&&l.worst<=1/2048&&!l.tiny),
+   big:[big.valid,(big.warns||[]).some(w=>/inside radius is more than half/.test(w))]};
+ }),{valid:true,area:true,arcs:[3,3],clean:true,big:[true,true]});
  /* Стенд в малом: каждый вид фигуры (как есть, R 2 у всех вершин, окно R 1/2), каждый вид выреза в пяти местах, модели
     библиотеки CRL — все файлы. */
  eq('все виды фигур и вырезов, модели CRL: каждая петля DXF замкнута в CAD, точки ERP на прямых и дугах до 1/2048″, кусков меньше 1/256″ нет, «With cutouts» не отказывает; точками — только эллипс',await p.evaluate(()=>{

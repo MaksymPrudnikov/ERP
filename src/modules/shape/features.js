@@ -9,20 +9,22 @@
 function shapeRadiusMap(def){var out={};(def.features||[]).forEach(function(f){if(f.type==='radius'&&f.vertexId)out[f.vertexId]=Math.max(0,inch(f.radius));});return out;}
 function shapeApplyCornerRadii(topo,def){
   var V=topo.vertices||[],rmap=shapeRadiusMap(def),keys=Object.keys(rmap).filter(function(k){return rmap[k]>1e-9;});
-  if(!keys.length||V.length<3)return Object.assign({radiusErrors:[]},topo);
-  var orient=fabSignedArea(V.map(function(v){return [v.x,v.y];})),corners=[],errors=[],i;
+  if(!keys.length||V.length<3)return Object.assign({radiusErrors:[],radiusWarns:[]},topo);
+  var orient=fabSignedArea(V.map(function(v){return [v.x,v.y];})),corners=[],errors=[],warns=[],i;
   for(i=0;i<V.length;i++){
     var v=V[i],r=rmap[v.id]||0;if(!(r>0)){corners.push(null);continue;}
     var prev=V[(i-1+V.length)%V.length],next=V[(i+1)%V.length],u1=[prev.x-v.x,prev.y-v.y],u2=[next.x-v.x,next.y-v.y],l1=Math.hypot(u1[0],u1[1]),l2=Math.hypot(u2[0],u2[1]);
     if(l1<1e-8||l2<1e-8){errors.push('Radius '+v.id+': adjacent edge is degenerate.');corners.push(null);continue;}
     u1=[u1[0]/l1,u1[1]/l1];u2=[u2[0]/l2,u2[1]/l2];
     var cross=u1[0]*u2[1]-u1[1]*u2[0],convex=cross*orient<0;
-    if(!convex){errors.push('Radius '+v.id+': concave corner fillets require a hardware/CNC template.');corners.push(null);continue;}
     var dot=Math.max(-1,Math.min(1,u1[0]*u2[0]+u1[1]*u2[1])),theta=Math.acos(dot),tan=Math.tan(theta/2),sin=Math.sin(theta/2);
     if(theta<.02||Math.PI-theta<.02||Math.abs(tan)<1e-8||Math.abs(sin)<1e-8){errors.push('Radius '+v.id+': corner angle cannot be filleted.');corners.push(null);continue;}
     var tangent=r/tan;if(tangent>=l1-1e-7||tangent>=l2-1e-7){errors.push('Radius '+v.id+' does not fit adjacent edges.');corners.push(null);continue;}
+    if(!convex&&(r>l1/2+1e-7||r>l2/2+1e-7))warns.push('Radius '+v.id+': the inside radius is more than half of an adjacent edge.');
     var bis=[u1[0]+u2[0],u1[1]+u2[1]],bl=Math.hypot(bis[0],bis[1]);bis=[bis[0]/bl,bis[1]/bl];
-    corners.push({vertexId:v.id,r:r,t:tangent,prev:[v.x+u1[0]*tangent,v.y+u1[1]*tangent],next:[v.x+u2[0]*tangent,v.y+u2[1]*tangent],center:[v.x+bis[0]*(r/sin),v.y+bis[1]*(r/sin)],parentEdges:[prev.outEdge,v.outEdge]});
+    /* Внутренний (вогнутый) угол — то же скругление, что 2D sketch: центр на биссектрисе снаружи стекла, дуга
+       короткая (план правок 15.12, A2: раньше запрет «concave corner fillets require a hardware/CNC template»). */
+    corners.push({vertexId:v.id,r:r,t:tangent,concave:!convex,prev:[v.x+u1[0]*tangent,v.y+u1[1]*tangent],next:[v.x+u2[0]*tangent,v.y+u2[1]*tangent],center:[v.x+bis[0]*(r/sin),v.y+bis[1]*(r/sin)],parentEdges:[prev.outEdge,v.outEdge]});
   }
   for(i=0;i<V.length;i++){
     var a=corners[i],b=corners[(i+1)%V.length],L=Math.hypot(V[(i+1)%V.length].x-V[i].x,V[(i+1)%V.length].y-V[i].y);
@@ -30,7 +32,7 @@ function shapeApplyCornerRadii(topo,def){
        непрерывную полукруглую арку. Ошибка нужна только при пересечении. */
     if((a?a.t:0)+(b?b.t:0)>L+1e-7)errors.push('Corner radii overlap on edge '+(V[i].outEdge||('E'+(i+1)))+'.');
   }
-  if(errors.length)return Object.assign({radiusErrors:errors},topo);
+  if(errors.length)return Object.assign({radiusErrors:errors,radiusWarns:warns},topo);
   var points=[],ids=[],arcMeta={},dir=orient<0?-1:1;
   function same(a,b){return a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<1e-7;}
   function pushSegment(id,end){if(!points.length)points.push(end.slice());else if(!same(points[points.length-1],end)){ids.push(id);points.push(end.slice());}}
@@ -39,7 +41,8 @@ function shapeApplyCornerRadii(topo,def){
     var ni=(i+1)%V.length,edgeId=V[i].outEdge||('E'+(i+1)),end=corners[ni]?corners[ni].prev:[V[ni].x,V[ni].y];pushSegment(edgeId,end);
     var c=corners[ni];if(c){
       var a0=Math.atan2(c.prev[1]-c.center[1],c.prev[0]-c.center[0]),a1=Math.atan2(c.next[1]-c.center[1],c.next[0]-c.center[0]);
-      if(dir<0){while(a1>=a0)a1-=Math.PI*2;if(a0-a1>Math.PI)a1+=Math.PI*2;}else{while(a1<=a0)a1+=Math.PI*2;if(a1-a0>Math.PI)a1-=Math.PI*2;}
+      if(c.concave){while(a1-a0>Math.PI)a1-=Math.PI*2;while(a0-a1>Math.PI)a1+=Math.PI*2;}
+      else if(dir<0){while(a1>=a0)a1-=Math.PI*2;if(a0-a1>Math.PI)a1+=Math.PI*2;}else{while(a1<=a0)a1+=Math.PI*2;if(a1-a0>Math.PI)a1-=Math.PI*2;}
       var delta=a1-a0,n=Math.max(4,Math.min(64,Math.ceil(Math.abs(delta)*Math.max(5,c.r*10)))),rid='R:'+c.vertexId;arcMeta[rid]=c;
       for(var k=1;k<=n;k++){var ang=a0+delta*k/n;pushSegment(rid,[c.center[0]+c.r*Math.cos(ang),c.center[1]+c.r*Math.sin(ang)]);}
     }
@@ -47,7 +50,7 @@ function shapeApplyCornerRadii(topo,def){
   if(points.length>1&&same(points[0],points[points.length-1]))points.pop();
   while(ids.length<points.length)ids.push(ids[ids.length-1]||'EDGE');
   var edges=[];for(i=0;i<points.length;i++){var p1=points[i],p2=points[(i+1)%points.length],id=ids[i],meta=arcMeta[id];edges.push({id:id,segmentId:id+':'+i,type:meta?'arc-sample':'line',p1:p1,p2:p2,length:Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),parentEdges:meta?meta.parentEdges:null});}
-  return {vertices:V,points:points,pointEdgeIds:ids,edges:edges,analytic:topo.analytic,radiusErrors:[],radiusMeta:arcMeta};
+  return {vertices:V,points:points,pointEdgeIds:ids,edges:edges,analytic:topo.analytic,radiusErrors:[],radiusWarns:warns,radiusMeta:arcMeta};
 }
 
 function shapeEdgePath(geo,id){return (geo.edges||[]).filter(function(e){return e.id===id||e.segmentId===id;});}

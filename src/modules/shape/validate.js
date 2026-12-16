@@ -179,6 +179,7 @@ function shapeValidateComputed(def,geo,fg){
   if(pts.length>=3&&fabPolySelfIntersects(pts))errors.push('Finished contour self-intersects.');
   if(pts.length>=3&&Math.abs(fabSignedArea(pts))<1e-5)errors.push('Finished contour encloses no area.');
   (geo.radiusErrors||[]).forEach(function(e){errors.push(e);});
+  (geo.radiusWarns||[]).forEach(function(w){warns.push(w);});
   var vertexIds=Object.create(null),radiusTargets=Object.create(null);(geo.vertices||[]).forEach(function(v){vertexIds[v.id]=true;});
   (def.features||[]).filter(function(f){return f.type==='radius';}).forEach(function(f){
     if(!(inch(f.radius)>0))errors.push('Radius at '+(f.vertexId||'—')+': radius must be greater than zero.');
