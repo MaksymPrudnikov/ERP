@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fSElPXbQlg6tH12KYJ4naYcMQ0nN2HgkNPT2YS/8SpA=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+AhRJquvb4J84Y2KAsHf6eglb/8e247NxZ9Bd1n6y9c=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5191,7 +5191,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='6db5bda3c21a';
+var ERP_BUILD='6a5ce1947830';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -20695,8 +20695,13 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode){
     if(F.plan&&F.plan.dxf)shapeStepSpot(F,l.label,size,[[0,0],[30,0],[-30,0],[60,0],[-60,0],[0,30],[0,-30],[30,40],[-30,40],[60,-40],[-60,-40],[100,0],[-100,0]].map(function(v){return [cx+v[0],cy+v[1],0];}),function(p){cx=p[0];cy=p[1];});
     out+=shapeAnnItem(ann,kp+'step:lite'+l.index,shapeAnnText(cx,cy+5,l.label,{size:size,weight:700}),cx,cy,{vw:F.vw})+dims;
   });
-  var area=fabSignedArea(P);
-  step.edges.forEach(function(e){
+  var area=fabSignedArea(P),edges=step.edges;
+  /* Одна ступенька на всех рёбрах — одна подпись «STEP n» / «ALL SIDES» в две строки у верхнего ребра (план правок 15.12, A3). */
+  if(step.allSides){
+    var midY=function(e){var ys=[];ids.forEach(function(id,k){if(id===e.id)ys.push((P[k][1]+P[(k+1)%P.length][1])/2);});return ys.length?ys.reduce(function(a,b){return a+b;},0)/ys.length:Infinity;};
+    edges=[edges.reduce(function(a,b){return midY(b)<midY(a)-1e-6?b:a;})];
+  }
+  edges.forEach(function(e){
     var ks=[];ids.forEach(function(id,k){if(id===e.id)ks.push(k);});if(!ks.length)return;
     var seg=function(f){
       var k=ks[Math.floor(ks.length*f)],a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=area>0?-dy/len:dy/len,ny=area>0?dx/len:-dx/len,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,ang=Math.atan2(dy,dx)*180/Math.PI;
@@ -20706,14 +20711,18 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode){
     var arc=ks.length>2,g=seg(arc?.3:.5),dx=g.dx,dy=g.dy,len=g.len,nx=g.nx,ny=g.ny,mx=g.mx,my=g.my,ang=g.ang,d=((e.min||0)+e.step/2)*F.sc;
     /* Узкая ступенька: подпись не помещается между кромками и закрыла бы их —
        она на стекле, рядом с размером меньшего лайта (владелец, 03.12.2026). */
-    var t='STEP '+fmt(e.step);
-    /* Короткая кромка: рядом с размером лайта STEP не помещается — строкой глубже. */
-    if(e.step*F.sc<size+3){d=((e.min||0)+e.step)*F.sc+25;if(len*.44<(t.length+8)*size*.3+16)d+=size+8;else{mx-=dx*.22;my-=dy*.22;}}
+    /* ALL SIDES — второй строкой под STEP n: подпись короче и не тянется к краям (владелец, 16.12.2026). */
+    var t='STEP '+fmt(e.step),two=!!step.allSides,gap=two?size+4:0;
+    /* Строкой глубже размера лайта, по середине ребра — на каждом ребре в одном месте (A3; раньше на длинном ребре
+       подпись уезжала вдоль него, и на сторонах юнита стояла по-разному). */
+    if(e.step*F.sc<size+3+gap)d=((e.min||0)+e.step)*F.sc+25+size+8+(two?8:0);else d-=gap/2;
     var x=mx+nx*d,y=my+ny*d;
     if(F.plan&&F.plan.dxf)shapeStepSpot(F,t,size,[0,size+6,2*size+12].reduce(function(list,deep){
       return list.concat(arc?[.3,.7,.2,.8,.12,.88].map(function(f){var q=seg(f);return [q.mx+q.nx*(d+deep),q.my+q.ny*(d+deep),q.ang];}):[0,.12,-.12,.24,-.24,.36].map(function(k){return [x+nx*deep+dx*k,y+ny*deep+dy*k,ang];}));
     },[]),function(p){x=p[0];y=p[1];ang=p[2];});
-    out+=shapeAnnItem(ann,kp+'step:'+String(e.id).replace(/[^A-Za-z0-9_:.-]/g,'_'),shapeStepText(x,y,t,size,ang),x,y,{from:[mx,my],vw:F.vw});
+    var r=ang*Math.PI/180,x2=x-Math.sin(r)*gap,y2=y+Math.cos(r)*gap;
+    if(two&&F.plan&&F.plan.dxf)F.blocks=F.blocks.concat(shapeSlopeTurned(x2,y2,shapeSlopeWide('ALL SIDES',size),size+2,r));
+    out+=shapeAnnItem(ann,kp+'step:'+String(e.id).replace(/[^A-Za-z0-9_:.-]/g,'_'),shapeStepText(x,y,t,size,ang)+(two?shapeStepText(x2,y2,'ALL SIDES',size,ang):''),x,y,{from:[mx,my],vw:F.vw});
   });
   return out?'<g class="shape-step-layer" aria-label="Step unit">'+out+'</g>':'';
 }
@@ -37121,21 +37130,33 @@ function salesStepUnitQty(info,line,order,unit){
   if(unit==='in')return info.stepLength;
   return 1;
 }
-/* Подпись лайта в шапке листа: размер, больше / меньше, ступенька по рёбрам. */
+/* Подпись лайта в шапке листа: размер и ступенька по рёбрам (план правок
+   15.12, A3: строка короче). «smaller / larger» нет — меньший лайт и так
+   видно по цифрам. Ступенька одна на всех рёбрах — «step n all sides»;
+   разная — рёбра с одним числом вместе: «step A,C 1 1/16 · B 1/2». */
 function salesStepLiteText(info,index,names){
   var l=info&&info.step&&info.lites[index];if(!l)return '';
-  var biggest=info.lites[info.big],parts=[dimIn16(l.w)+' × '+dimIn16(l.h),l.area>=biggest.area-1e-6?'larger':'smaller'];
+  var parts=[dimIn16(l.w)+' × '+dimIn16(l.h)];
   if(!l.own&&info.edges.length){
-    var st=info.edges.map(function(e){var min=Math.min.apply(null,info.lites.map(function(x){return x.insets[e.id]||0;})),v=(l.insets[e.id]||0)-min;return v>1e-6?((names&&names[e.id])||e.id)+' '+shapeDrawingDim(v):'';}).filter(Boolean);
-    if(st.length)parts.push('step '+st.join(', '));
+    var groups=[],by={};
+    info.edges.forEach(function(e){
+      var min=Math.min.apply(null,info.lites.map(function(x){return x.insets[e.id]||0;})),v=(l.insets[e.id]||0)-min;if(!(v>1e-6))return;
+      var t=shapeDrawingDim(v);if(!by[t]){by[t]={v:t,names:[]};groups.push(by[t]);}by[t].names.push((names&&names[e.id])||e.id);
+    });
+    var all=salesStepUniqueIds(info.ids).length;
+    if(groups.length===1&&all>1&&groups[0].names.length===all)parts.push('step '+groups[0].v+' all sides');
+    else if(groups.length)parts.push('step '+groups.map(function(g){return g.names.join(',')+' '+g.v;}).join(' · '));
   }
   return parts.join(' · ');
 }
+function salesStepUniqueIds(ids){var seen={};return (ids||[]).filter(function(id){if(seen[id])return false;seen[id]=true;return true;});}
 /* Данные пунктира для чертежа юнита (modules/shape ничего не знает про
    заказы — получает готовые отступы по точкам контура). */
 function salesStepDrawingData(info,names){
   if(!info||!info.step)return null;
-  return {seal:SALES_STEP_SEALS[info.seal],lites:info.lites.filter(function(l){return !l.own&&!l.asShape;}).map(function(l){return {index:l.index,label:'Lite '+(l.index+1),perPoint:l.perPoint,points:l.points};}),
+  /* Одна ступенька на всех рёбрах — на чертеже одна подпись «STEP n» / «ALL SIDES» в две строки (A3). */
+  var all=salesStepUniqueIds(info.ids).length,allSides=all>1&&info.edges.length===all&&info.edges.every(function(e){return Math.abs(e.step-info.edges[0].step)<1e-6;});
+  return {seal:SALES_STEP_SEALS[info.seal],allSides:allSides,lites:info.lites.filter(function(l){return !l.own&&!l.asShape;}).map(function(l){return {index:l.index,label:'Lite '+(l.index+1),perPoint:l.perPoint,points:l.points};}),
     edges:info.edges.map(function(e){return {id:e.id,name:(names&&names[e.id])||e.id,step:e.step,min:Math.min.apply(null,info.lites.map(function(x){return x.insets[e.id]||0;}))};})};
 }
 
