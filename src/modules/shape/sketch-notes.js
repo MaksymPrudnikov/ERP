@@ -4,7 +4,7 @@
    IN : чертёж (shape/sketch-engine, shape/sketch-source), рамка листа F с
         планом мест (shape/slope-outs), подписи (shape/annotate)
    OUT: shapeSketchNotes, shapeSketchAngleKeys, shapeSketchNotePlan,
-        shapeSketchNotesSvg
+        shapeSketchNoteOut, shapeSketchNotesSvg
 
    Длины сторон, уходы, радиусы и габарит лист ставит сам. Здесь то, чего у
    него нет: размер между двумя точками, прямой ↕ ↔ размер косой стороны и
@@ -184,6 +184,13 @@ function shapeSketchNoteText(n,mm){
   var dx=Math.abs(n.p[0]-n.q[0]),dy=Math.abs(n.p[1]-n.q[1]),v=n.k==='dx'?dx:n.k==='dy'?dy:Math.hypot(dx,dy);
   return mm?shapeMmText(v):shapeDrawingDim(v);
 }
+/* Нормаль наружу у размера между точками: туда, куда линия уже отведена от точек, а у линии по самим точкам — от середины фигуры. */
+function shapeSketchNoteOut(s,F){
+  var vx=s.p[0]-s.a[0],vy=s.p[1]-s.a[1],d=Math.hypot(vx,vy);if(d>=.5)return [vx/d,vy/d];
+  var L=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1])||1,nx=-(s.b[1]-s.a[1])/L,ny=(s.b[0]-s.a[0])/L,box=shapeBoxPx(F),
+      cx=(box.left+box.right)/2-(s.a[0]+s.b[0])/2,cy=(box.top+box.bottom)/2-(s.a[1]+s.b[1])/2;
+  return cx*nx+cy*ny>0?[-nx,-ny]:[nx,ny];
+}
 function shapeSketchNotesSvg(notes,F,mo,mm){
   var kp=(mo&&mo.keyPrefix)||'',c=mm?'#111827':'#101828',mark=mm?'shapeMetricArrow':'shpArr',out='';
   (notes||[]).forEach(function(n){
@@ -192,9 +199,10 @@ function shapeSketchNotesSvg(notes,F,mo,mm){
         label=s.rot&&!shapeUpright(s.text,s.rot,0,0)?'<g transform="rotate('+f(s.rot)+' '+f(s.x)+' '+f(s.y)+')">'+text+'</g>':text,from=[(s.p[0]+s.q[0])/2,(s.p[1]+s.q[1])/2],hid=shapeAnnDimHidden(mo,key);
     if(hid){out+=shapeAnnItem(mo,hid,label,s.x,s.y);return;}
     var line='<line class="shape-sketch-note" x1="'+f(s.p[0])+'" y1="'+f(s.p[1])+'" x2="'+f(s.q[0])+'" y2="'+f(s.q[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';
+    /* Размер между точками: линия с числом двигается поперёк себя (B1, shapeAnnSlantLine). */
     if(n.k==='dist'){
-      var feet=[[s.a,s.p],[s.b,s.q]].map(function(w){return Math.hypot(w[0][0]-w[1][0],w[0][1]-w[1][1])<1?'':'<line x1="'+f(w[0][0])+'" y1="'+f(w[0][1])+'" x2="'+f(w[1][0])+'" y2="'+f(w[1][1])+'" stroke="#667085" stroke-width=".8"/>';}).join('');
-      out+=feet+line+shapeAnnItem(mo,key,label,s.x,s.y,{from:from});return;
+      var ln=function(v,w){return '<line class="shape-sketch-note" x1="'+f(v[0])+'" y1="'+f(v[1])+'" x2="'+f(w[0])+'" y2="'+f(w[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';};
+      out+=shapeAnnSlantLine(mo,key,s.a,s.b,shapeSketchNoteOut(s,F),Math.hypot(s.p[0]-s.a[0],s.p[1]-s.a[1]),ln,shapeAnnItem(mo,key,label,s.x,s.y,{from:from}),{gap:0,over:0,color:'#667085',width:.8}).svg;return;
     }
     var h=n.k==='dx',k=h?0:1,tail='';
     /* Короткий размер: число за концом — линия тянется под него. */

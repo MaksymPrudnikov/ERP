@@ -371,6 +371,16 @@ module.exports=async function({page,eq}){
   sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'c',type:'clamp',edge:'top',distance:16})];out.mark=[free,left()];sDraft.manufacturingItems=[];
   sDraft.drawingLayout={'edge:E:PV2':{dx:30,dy:0}};out.moved=lines(doc()).length;sDraft.drawingLayout={'edge:E:PV2':{hide:true}};out.hidden=lines(doc()).length;cancelShapeEdit();return out;
  }),{even:[true,2],off:true,side:true,other:[1,2,true],mark:[18,68],moved:2,hidden:1});
+ /* B1 плана 15.12.2026: «29 1/16 хочу выше» — линию размера косой стороны двигают поперёк стороны, число и выносные за ней. */
+ eq('B1: линия размера косой стороны домика двигается поперёк себя, число и выносные едут с ней, в меню линии − / +',await p.evaluate(()=>{
+  cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='50';sDraft.h='60';sDraft.thickness='10';setShapeType('custom');
+  sDraft.polygon=[[0,0],[0,40],[25,60],[50,40],[50,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
+  const one=lay=>{sDraft.drawingLayout=lay;const d=new DOMParser().parseFromString(shapeSheetSvg(shapeDraftResult(),false),'image/svg+xml'),g=d.querySelector('[data-layout-key="edge:E:PV2|line"]'),t=d.querySelector('text[data-edge-id="E:PV2"]');
+   return {tf:g?g.getAttribute('transform')||'':null,t:[+t.getAttribute('x'),+t.getAttribute('y')],f:[...d.querySelectorAll('.shape-slant-dimension .shape-dim-foot')].slice(0,2).map(l=>[+l.getAttribute('x2'),+l.getAttribute('y2')])};};
+  const a=one({}),b=one({'edge:E:PV2|line':{dx:-20,dy:-20}}),m=/translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(b.tf),sh=m?[+m[1],+m[2]]:[0,0],near=(p,q)=>Math.abs(p[0]-q[0]-sh[0])<.3&&Math.abs(p[1]-q[1]-sh[1])<.3;
+  const menu=shapeLayoutMenuSvg('edge:E:PV2|line',100,100,960,{out:[.6,-.8],noScale:true});cancelShapeEdit();
+  return {still:a.tf,across:!!m&&Math.abs(sh[0])>1&&Math.abs(sh[1])>1,num:near(b.t,a.t),feet:b.f.length===2&&near(b.f[0],a.f[0])&&near(b.f[1],a.f[1]),menu:/>−<\/text>/.test(menu)&&/>\+<\/text>/.test(menu)};
+ }),{still:'',across:true,num:true,feet:true,menu:true});
  eq('наконечник у всех размеров чертежа один: сплошной и одного размера — на экране, на печати, в мм и у 2D sketch (у сторон была серая галочка, её не видно)',await p.evaluate(()=>{
   const open=()=>{cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='33';sDraft.h='85';sDraft.thickness='10';},Q=[[0,0],[0,85],[27,85.125],[33,85.1875],[33,43.75],[27.25,43.5],[27,0]],bad=[];
   const look=(n,svg)=>{const d=new DOMParser().parseFromString(svg,'image/svg+xml'),M=[...d.querySelectorAll('marker')],used=new Set([...d.querySelectorAll('[marker-start]')].map(x=>x.getAttribute('marker-start').slice(5,-1)));

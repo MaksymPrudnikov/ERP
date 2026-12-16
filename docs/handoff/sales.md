@@ -63,10 +63,10 @@
   кромке Custom и Smart — `onEdge`; на скосе — вдоль кромки или ↔ ↕, `dims.<id>.e.by`.
 - **Чертёж цеха** (`shape/slope`, `shape/slope-outs`): малый уход нарисован шире, каждый — под своё число
   (`shapeSlopeNeed`; до 10 % фигуры и 16°), Smart — тоже; рез и размеры — по настоящим точкам. План листа стекла (2D sketch, DXF) — один на перерисовку (`shapeLiteFrame`).
-  Отвес и уровень — пунктиром снаружи, размер — от точки до точки, число не на линии и не на другом числе; подпись фурнитуры —
-  по центру внутри стекла; углы — по выбору (`drawingLayout['angle:<id>'].show`), касание дуги — 90.00. 6 и 9 — прямо
-  (`shapeUpright`), ↻ — `turn`. Прямоугольник — W и H с четырёх сторон. Сторона между радиусами — до угла (`shapeSharpEnds`; `to:'tangent'` — прямой участок). Muntin — 90°, Prairie — `fromEdge` (счёт — Count by работы, цена — прайс → профиль → Works), размеры —
-  `shapeMbDimItem` (`shapeAnnLineItem`); сторона — `shapeInchEdgeDimItem`.
+  Отвес и уровень — пунктир снаружи, размер — от точки до точки, число не на линиях и числах; подпись фурнитуры —
+  по центру внутри стекла; углы — по выбору (`drawingLayout['angle:<id>'].show`), касание дуги — 90.00; 6 и 9 прямо
+  (`shapeUpright`), ↻ — `turn`. Прямоугольник — W и H со всех сторон. Сторона между радиусами — до угла (`shapeSharpEnds`; `to:'tangent'` — прямой участок). Muntin — 90°, Prairie — `fromEdge` (счёт — Count by работы, цена — прайс → профиль → Works), размеры —
+  `shapeMbDimItem` (`shapeAnnLineItem`); сторона — `shapeInchEdgeDimItem`; косые — `shapeAnnSlantLine`.
 - **Fabrication**: сторона — как ввели (`shapePinRef`), Left / Right — от вертикальной кромки (`shapeRefSideEdge`),
   от косой — под прямым углом, ↔ или ↕ (`shapeRefDim`, `by`); Center — посередине, размер от Left / Bottom; фурнитура — от углов без радиусов (`g.V`). Размеры — подписи `id:ось`, клик по числу — поле
   (`SHAPE_LAYOUT_EDIT`, пишет при наборе, Esc — вернуть). Отверстие в масштабе, размеры до центра; Name | Sizes

@@ -8,7 +8,7 @@
    IN : фигура в редакторе и refreshShapeEditor, sShapeRefreshQueued — пересборка отложена до следующего кадра
         (view/sales/shape-ui); SHAPE_LAYOUT_EDIT — числа, которые можно ввести с чертежа, SHAPE_LAYOUT_MENU_AT,
         SHAPE_LAYOUT_TEXT, shapeLayoutTransform, shapeAnnAxisShift (modules/shape/annotate)
-   OUT: shapeLayoutSelect, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutReset,
+   OUT: shapeLayoutSelect, shapeLayoutLineStep, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutReset,
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
         shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
@@ -338,6 +338,10 @@ function shapeLayoutNudge(key,dx,dy){
   shapeLayoutSet(key,(+rec.dx||0)+m[0],(+rec.dy||0)+m[1]);
   sLayoutEdit={key:key};refreshShapeEditor();
 }
+
+/* − / + в меню линии размера: шаг SHAPE_LAYOUT_LINE_STEP точек от фигуры (+) или к ней (−); (nx, ny) — нормаль наружу (B1). */
+var SHAPE_LAYOUT_LINE_STEP=8;
+function shapeLayoutLineStep(key,sign,nx,ny){shapeLayoutNudge(key,sign*SHAPE_LAYOUT_LINE_STEP*(+nx||0),sign*SHAPE_LAYOUT_LINE_STEP*(+ny||0));}
 
 /* ---------- Скрытые подписи ---------- */
 /* Понятное имя скрытой подписи — её собственный текст с последнего чертежа. */

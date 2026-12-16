@@ -368,6 +368,16 @@ module.exports=async function({page,eq}){
   r.moved=await spot();return r;
  })(),{plans:1,auto:{dxBelow:false,distBelow:false},moved:{dxBelow:true,distBelow:true}});
 
+ /* B1 плана 15.12.2026: «84 7/8 вообще взять не могу» — размер Size между точками двигается поперёк себя. */
+ eq('B1: размер Size между точками на листе — линия с числом ходит только поперёк себя, выносные от точек до неё',await run(()=>{
+  shapeSketchClose();skOpen(skOwner());
+  const draw=()=>skSvg(shapeProdDxfDrawingSvg(true,false)),line=d=>[...d.querySelectorAll('[data-layout-key$="|line"]')].find(g=>/note:dist:/.test(g.getAttribute('data-layout-key'))),
+   feet=d=>[...d.querySelectorAll('.shape-sketch-notes .shape-dim-foot:not([data-foot-of])')].map(l=>l.getAttribute('x2')+','+l.getAttribute('y2')).join(' ');
+  const d0=draw(),g0=line(d0);if(!g0)return 'нет линии';const key=g0.getAttribute('data-layout-key'),f0=feet(d0);
+  sDraft.drawingLayout=Object.assign({},sDraft.drawingLayout,{[key]:{dx:0,dy:40}});const d1=draw(),g1=line(d1),f1=feet(d1);sDraft.drawingLayout={};
+  return {axis:g0.getAttribute('data-layout-axis'),moved:/translate/.test(g1.getAttribute('transform')||''),num:!!g1.querySelector('[data-layout-key="'+key.slice(0,-5)+'"]'),feet:f1.split(' ').length===2&&f1!==f0};
+ }),{axis:'n',moved:true,num:true,feet:true});
+
  eq('мм: уход со стрелкой (клавиша и набранная) и длина в скобках — мм; после in все числа окна в дюймах, в мм — до десятой, и заданные',await (async()=>{
   const rect=()=>run(()=>{shapeSketchClose();skOpen();const SK=ShapeSketch,s=SK.empty(),P=[[0,0],[1000.04/25.4,0],[1000.04/25.4,762.5/25.4],[0,762.5/25.4]].map(q=>SK.addPt(s,q[0],q[1]).id),E=P.map((id,i)=>SK.addSide(s,id,P[(i+1)%4]).id);[0,1,2,3].forEach(i=>SK.set(s,{k:'out',e:E[i],ax:i%2?'v':'h'},0));SK.set(s,{k:'len',e:E[0]},1000.04/25.4);SK.set(s,{k:'len',e:E[1]},762.5/25.4);s.u='mm';shapeSketchWin.app.set(s);});
   const type=async(c,keys)=>{const b=await (await p.$(`[data-sk="${c}"]`)).boundingBox();await p.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(60);await p.keyboard.press('ControlOrMeta+A');for(const k of keys){if(/^(Enter|ArrowRight)$/.test(k))await p.keyboard.press(k);else await p.keyboard.type(k);await p.waitForTimeout(40);}await p.waitForTimeout(90);};
