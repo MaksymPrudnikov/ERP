@@ -54,6 +54,12 @@ function shapeSlopeFree(Q,a,b,n,off){
    подписей сторон в shape/drawing). ctx — {def, result, mm, smart, clean, busy}. */
 function shapeSlopeEdges(points,ids,F,straight,ctx){
   var n=points.length,Q=points.map(function(p){return shapeAt(F,p);}),cw=fabSignedArea(points)<0,sides=shapeEdgeSides(ctx.def,F),lanes={},count={},lane={};
+  /* Прямая между радиусами — размер до угла, как на листе (shapeSharpEnds): sp, sq — концы в дюймах, sa, sb — на листе. */
+  var SS=shapeSharpSegs(points,ids),sharp=function(e){
+    var k=SS.at[e.i],s=SS.segs[k];if(!straight[e.i]||!s||!s.line||s.pts.length!==2||!shapeSharpWanted(ctx.def,e.id))return e;
+    var r=shapeSharpEnds(SS.segs,k);if(!(r.ext[0]||r.ext[1]))return e;
+    return Object.assign(e,{sp:r.p,sq:r.q,sa:shapeAt(F,r.p),sb:shapeAt(F,r.q)});
+  };
   var side=function(i){
     var a=Q[i],b=Q[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=(b[1]-a[1])/L*(cw?1:-1),ny=-(b[0]-a[0])/L*(cw?1:-1);
     return {nx:nx,ny:ny,key:Math.abs(nx)>Math.abs(ny)?(nx>0?'R':'L'):(ny>0?'B':'T')};
@@ -65,24 +71,24 @@ function shapeSlopeEdges(points,ids,F,straight,ctx){
     var e={i:i,id:String(ids[i]),p:p,q:points[k],a:a,b:b,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2,nx:s.nx,ny:s.ny,key:s.key,flat:flat,lane:lane[ids[i]],near:near,base:sides.base(s.key),
       ops:shapeEdgeOps(ctx.def,ids[i]).map(shapeOpText).join(' + '),side:flat?(s.ny>0?1:-1):(s.nx>0?1:-1)};
     e.dim=!!near&&straight[i]&&!(!ctx.smart&&lean&&F.px&&!shapeSlopeFree(Q,a,b,flat?[0,e.side]:[e.side,0],ctx.mm||ctx.lite?SHAPE_SLOPE_MM_ROW:e.base));
-    return e;
+    return sharp(e);
   });
 }
 /* Размер стороны на листе: линия, выносные, середина числа. У Smart-Shape цепочка
    стороны — от габарита листа (shapeAnnChains). full — сторона во всю фигуру: в мм
    её число — общий габарит. */
 function shapeSlopeDim(e,F,ctx){
-  var run=shapeNearAxisRun(e.p,e.q),full=(ctx.mm||ctx.lite)&&Math.abs(run-(e.flat?F.W:F.H))<1/1600,room=e.flat?0:shapeSlopeRoom(F,e.id),c=e.flat?1:0,
+  var A=e.sa||e.a,B=e.sb||e.b,run=shapeNearAxisRun(e.sp||e.p,e.sq||e.q),full=(ctx.mm||ctx.lite)&&Math.abs(run-(e.flat?F.W:F.H))<1/1600,room=e.flat?0:shapeSlopeRoom(F,e.id),c=e.flat?1:0,
       off=full?112:ctx.mm||ctx.lite?Math.max(ctx.clean?50:44,room,e.base-(F.px?0:8)):Math.max(18,Math.max(e.base,room)+e.lane*16),
-      from=e.side>0?Math.max(e.a[c],e.b[c]):Math.min(e.a[c],e.b[c]),at=from+e.side*off,
-      put=function(v,w){return e.flat?[v,w]:[w,v];},x1=e.a[1-c],x2=e.b[1-c],text=ctx.mm?'('+shapeMmText(run)+')':shapeDrawingDim(run),
+      from=e.side>0?Math.max(A[c],B[c]):Math.min(A[c],B[c]),at=from+e.side*off,
+      put=function(v,w){return e.flat?[v,w]:[w,v];},x1=A[1-c],x2=B[1-c],text=ctx.mm?'('+shapeMmText(run)+')':shapeDrawingDim(run),
       w=text.length*(ctx.mm?14.5:SHAPE_DIM_FONT)*.56+6,h=ctx.mm?28:14,lead=at+e.side*(ctx.mm?19:ctx.lite?13:14),mid=(x1+x2)/2;
   if(ctx.smart){
     /* Цепочка Smart-Shape: число левее или выше своей линии. */
     var bx=shapeBoxPx(F),C=shapeAnnChainOff(ctx.def,bx,F.outs,1);
     at=e.flat?(e.side>0?bx.bottom+C.B:bx.top-C.T):(e.side>0?bx.right+C.R:bx.left-C.L);lead=at-14;
   }
-  return {full:full,flat:e.flat,line:[put(x1,at),put(x2,at)],feet:ctx.smart?[]:[[e.a,put(x1,at+e.side*5)],[e.b,put(x2,at+e.side*5)]],at:mid,lead:lead,span:Math.abs(x2-x1),w:w,h:h,
+  return {full:full,flat:e.flat,line:[put(x1,at),put(x2,at)],feet:ctx.smart?[]:[[A,put(x1,at+e.side*5)],[B,put(x2,at+e.side*5)]],at:mid,lead:lead,span:Math.abs(x2-x1),w:w,h:h,
     box:function(d,ex){var v=mid+d,l=lead+e.side*(ex||0);return e.flat?{x:v-w/2,y:l-h/2,w:w,h:h,own:e.i}:{x:l-h/2,y:v-w/2,w:h,h:w,own:e.i};}};
 }
 /* Линии листа, которые число не закрывает: контур, размеры сторон с выносными. */
@@ -143,7 +149,7 @@ function shapeSlopePads(points,ids,F,ctx){
   E.forEach(function(e){
     if(!e.near)return;
     var room=e.flat?0:shapeSlopeRoom(F,e.id);
-    if(Math.abs(shapeNearAxisRun(e.p,e.q)-(e.flat?F.W:F.H))<1/1600){full[e.key]=true;if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],room-48);return;}
+    if(Math.abs(shapeNearAxisRun(e.sp||e.p,e.sq||e.q)-(e.flat?F.W:F.H))<1/1600){full[e.key]=true;if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],room-48);return;}
     if(!e.dim)return;
     var off=Math.max(row,room,e.base-(F.px?0:8));
     rows[e.key]=Math.max(rows[e.key],off);if(!e.flat)pushed[e.key]=Math.max(pushed[e.key],off-row);
@@ -298,7 +304,7 @@ function shapeSlopePlan(points,ids,F,fmt,geo,ctx){
    кромке или с её другой стороны, на стекле. Место — сдвиг от обычного. */
 function shapeSlopeNumSpot(e,F,ctx){
   var len=Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])||1,ux=(e.b[0]-e.a[0])/len,uy=(e.b[1]-e.a[1])/len,ang=Math.atan2(uy,ux),off=ctx.mm?(ctx.clean?23:15)+8:ctx.lite?23:20+e.lane*20,
-      w=ctx.mm?('('+shapeMmText(shapeNearAxisRun(e.p,e.q))+')').length*14.5*.56+4:(shapeDrawingDim(shapeNearAxisRun(e.p,e.q))+(e.ops?' '+e.ops:'')).length*SHAPE_DIM_FONT*.56+4,h=ctx.mm?28:15,own=F.blocks.filter(function(b){return b.own===e.i&&b.num;})[0],hit=null;
+      w=ctx.mm?('('+shapeMmText(shapeNearAxisRun(e.sp||e.p,e.sq||e.q))+')').length*14.5*.56+4:(shapeDrawingDim(shapeNearAxisRun(e.sp||e.p,e.sq||e.q))+(e.ops?' '+e.ops:'')).length*SHAPE_DIM_FONT*.56+4,h=ctx.mm?28:15,own=F.blocks.filter(function(b){return b.own===e.i&&b.num;})[0],hit=null;
   /* Повёрнутый текст растёт от базовой линии: его середина — в стороне от точки. */
   if(ang>Math.PI/2)ang-=Math.PI;if(ang<-Math.PI/2)ang+=Math.PI;
   var up=ctx.mm||ctx.lite?0:SHAPE_DIM_FONT*.35,cx=e.mx+e.nx*off+Math.sin(ang)*up,cy=e.my+e.ny*off-Math.cos(ang)*up,dist=(cx-e.mx)*e.nx+(cy-e.my)*e.ny;

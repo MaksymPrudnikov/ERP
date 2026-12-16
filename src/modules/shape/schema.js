@@ -323,6 +323,8 @@ function shapeNormalizeDrawingLayout(raw){
     if(a.show===true)rec.show=true;
     if(isFinite(off)&&off)rec.off=Math.max(-4,Math.min(8,off));
     var turn=((Math.round((+a.turn||0)/90)*90)%360+360)%360;if(turn)rec.turn=turn;
+    /* Сторона между радиусами — прямой участок, а не до угла (shapeSharpWanted, A4 плана 15.12.2026). */
+    if(a.to==='tangent')rec.to='tangent';
     if(Object.keys(rec).length)out[key]=rec;
   });
   return out;

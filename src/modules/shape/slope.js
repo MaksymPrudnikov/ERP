@@ -6,7 +6,8 @@
    OUT: место каждой точки на чертеже (shapeSlopeDisplay), поле сдвига для
         всего, что стоит на стекле (shapeSlopeField; через рамку чертежа —
         shapeAt, shapeInv, shapeBoxPx), прямой размер почти ровной кромки
-        (shapeNearAxis). Уходы — shape/slope-outs
+        (shapeNearAxis), сторона между радиусами до угла (shapeSharpEnds, shapeSharpSegs, shapeSharpWanted,
+        shapeSharpMenu — кнопки corner / straight). Уходы — shape/slope-outs
 
    Владелец, 02–03.12.2026: «самая важная проблема: на производственном чертеже
    не вижу скоса от слова совсем»; «мне нравится, что появились скосы и их
@@ -34,6 +35,56 @@ function shapeNearAxisOf(p1,p2,size){
 }
 /* Прямой ход такой кромки — число, которое меряют от точки до точки. */
 function shapeNearAxisRun(p1,p2){return Math.max(Math.abs(p2[0]-p1[0]),Math.abs(p2[1]-p1[1]));}
+/* Сторона до угла (A4 плана 15.12.2026: «так мерит заказчик и так проверяют в цеху»): у прямой кромки, которая уходит в
+   радиус, конец — точка, где она встретила бы прямую за радиусом, если радиус убрать. Так считает 2D sketch: L 60 × 60 с R2
+   и R3 — 40 · 44 · 20 · 16, а не 38 · 39 · 15 · 14. segs — кромки контура [{p, q, line}] в любом порядке (дуга — line
+   false), i — номер прямой. Ответ {p, q, ext: [у p, у q]} — продолжен ли конец. Нет прямой за радиусом, прямые почти
+   параллельны или угол дальше трёх хорд радиуса — конец как есть. */
+function shapeSharpEnds(segs,i){
+  var s=segs[i],end=[s.p,s.q],ext=[false,false],eps=1e-6;
+  var same=function(a,b){return Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;};
+  [0,1].forEach(function(k){
+    var at=end[k],arc=null,far=null,other=null;
+    segs.forEach(function(r,j){if(!arc&&j!==i&&!r.line){far=same(r.p,at)?r.q:same(r.q,at)?r.p:null;if(far)arc=r;}});
+    if(!arc)return;
+    segs.forEach(function(o,m){if(!other&&m!==i&&o!==arc&&o.line&&(same(o.p,far)||same(o.q,far)))other=o;});
+    var c=other&&fabLineIntersection(s.p,s.q,other.p,other.q);if(!c)return;
+    var dx=s.q[0]-s.p[0],dy=s.q[1]-s.p[1],along=((c[0]-at[0])*dx+(c[1]-at[1])*dy)*(k?1:-1),d=Math.hypot(c[0]-at[0],c[1]-at[1]);
+    if(d>eps&&along>0&&d<=3*Math.hypot(far[0]-at[0],far[1]-at[1])){end[k]=c;ext[k]=true;}
+  });
+  return {p:end[0],q:end[1],ext:ext};
+}
+/* Кромки для shapeSharpEnds из точек контура и id рёбер (у дуги точек много — одна кромка): segs и at — номер кромки у
+   отрезка i. Прямая, разбитая на куски (все точки на одной линии), остаётся прямой. */
+function shapeSharpSegs(points,ids){
+  var n=(points||[]).length,segs=[],at=[];
+  for(var i=0;i<n;i++){
+    var id=String(ids[i]),last=segs[segs.length-1];
+    if(last&&last.id===id){last.q=points[(i+1)%n];last.pts.push(points[(i+1)%n]);}
+    else segs.push({id:id,p:points[i],q:points[(i+1)%n],pts:[points[i],points[(i+1)%n]]});
+    at.push(segs.length-1);
+  }
+  if(segs.length>1&&segs[0].id===segs[segs.length-1].id){
+    var tail=segs.pop();segs[0].p=tail.p;segs[0].pts=tail.pts.slice(0,-1).concat(segs[0].pts);
+    at=at.map(function(k){return k===segs.length?0:k;});
+  }
+  segs.forEach(function(s){
+    var dx=s.q[0]-s.p[0],dy=s.q[1]-s.p[1],L=Math.hypot(dx,dy)||1;
+    s.line=s.pts.every(function(q){return Math.abs((q[0]-s.p[0])*dy-(q[1]-s.p[1])*dx)/L<1e-6;});
+  });
+  return {segs:segs,at:at};
+}
+/* Размер стороны — до угла, если в меню числа не выбрали tangent (drawingLayout['edge:<id>'].to). */
+function shapeSharpWanted(def,id){
+  var m=def&&def.drawingLayout,r=m&&m['edge:'+id];
+  return !(r&&r.to==='tangent');
+}
+/* Меню числа такой стороны: corner — до угла (по умолчанию), straight — прямой участок (shapeSetEdgeTo). can — сторона
+   уходит в радиус; нет — кнопок нет. */
+function shapeSharpMenu(key,id,can,on){
+  if(!can){if(SHAPE_LAYOUT_EDIT[key]&&SHAPE_LAYOUT_EDIT[key].sharp)delete SHAPE_LAYOUT_EDIT[key];return;}
+  SHAPE_LAYOUT_EDIT[key]={sharp:true,extra:[['corner',[shapeSetEdgeTo,String(id),''],54,on],['straight',[shapeSetEdgeTo,String(id),'tangent'],62,!on]]};
+}
 /* Уход кромки: сколько она отходит от отвеса ('v') или уровня ('h'). База —
    нижняя точка: отвес и уровень ведут от неё. Крутой наклон (больше 4%) виден
    сам, у него подписана длина. */

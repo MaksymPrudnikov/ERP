@@ -6108,6 +6108,31 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       up:{n:[24.875,14.25],v:'↕'},back:{n:[24.875,11.0625],dims:'null'},typed:{n:[24.875,12],grid:[0,0]},
       raked:{before:[12,7.75],taller:[12,7.75],back:[12,7.75],y:25}});
 
+    /* A4 плана 15.12.2026 (заметки 88639–88641): 2D sketch L 60 × 60 с R2, R3, R2 — в скетче 40 · 44 · 20 · 16 (до угла),
+       на чертеже было 38 · 39 · 15 · 14 (прямой участок). Лист меряет до угла, как скетч и цех; в меню числа — corner /
+       straight, straight — прямой участок, как было. Та же L без радиусов — те же числа, без кнопок. */
+    eq('A4: сторона между радиусами — до угла, как в 2D sketch; corner / straight в меню числа', await t.p.evaluate(() => {
+      tab='configurators';subtab='shape';openShapeNew('smart');render();shapeSketchOpen();
+      const k=ShapeSketch.empty(),Q=[[0,0],[60,0],[60,16],[40,16],[40,60],[0,60]].map(q=>ShapeSketch.addPt(k,q[0],q[1]).id);
+      Q.forEach((id,i)=>ShapeSketch.addSide(k,id,Q[(i+1)%Q.length]));k.V=k.V||{};k.V[Q[2]]={r:2};k.V[Q[3]]={r:3};k.V[Q[4]]={r:2};
+      const ok=window.confirm;window.confirm=()=>true;shapeSketchWin.app.set(k);document.querySelector("[data-sk='save']").click();window.confirm=ok;
+      sWorkspaceTab='design';render();
+      const nums=()=>[...document.querySelectorAll('#shapeLivePreview text.shape-metric-length')].map(x=>x.textContent.trim()).filter(x=>!/^R/.test(x)).join(' ');
+      const menu=key=>{const e=SHAPE_LAYOUT_EDIT[key];return e&&e.extra?e.extra.map(b=>b[0]+(b[3]?'*':'')).join(' '):null;};
+      const corner={nums:nums(),menu:menu('in:litedxf:edge:seg4'),ext:document.querySelectorAll('#shapeLivePreview .shape-sharp-ext').length>0};
+      shapeSetEdgeTo('seg4','tangent');const straight={nums:nums(),menu:menu('in:litedxf:edge:seg4'),kept:JSON.stringify(shapeNormalizeDrawingLayout(sDraft.drawingLayout))};
+      shapeSetEdgeTo('seg4','');const back={nums:nums(),layout:JSON.stringify(sDraft.drawingLayout)};
+      /* Та же L без радиусов: углы настоящие — те же числа, кнопок нет. */
+      openShapeNew('smart');render();shapeSketchOpen();
+      const k2=ShapeSketch.empty(),Q2=[[0,0],[60,0],[60,16],[40,16],[40,60],[0,60]].map(q=>ShapeSketch.addPt(k2,q[0],q[1]).id);
+      Q2.forEach((id,i)=>ShapeSketch.addSide(k2,id,Q2[(i+1)%Q2.length]));
+      window.confirm=()=>true;shapeSketchWin.app.set(k2);document.querySelector("[data-sk='save']").click();window.confirm=ok;render();
+      const plain={nums:nums(),menu:[...document.querySelectorAll('#shapeLivePreview [data-layout-key]')].map(e=>e.getAttribute('data-layout-key')).filter(x=>SHAPE_LAYOUT_EDIT[x]&&SHAPE_LAYOUT_EDIT[x].sharp).length};
+      sEdit=null;sDraft=null;render();
+      return {corner,straight,back,plain};
+    }), {corner:{nums:'16 20 44 40',menu:'corner* straight',ext:true},
+      straight:{nums:'16 15 44 40',menu:'corner straight*',kept:'{"edge:seg4":{"to":"tangent"}}'},back:{nums:'16 20 44 40',layout:'{}'},plain:{nums:'16 20 44 40',menu:0}});
+
     eq('внутренний вырез получает размеры до центра, как отверстие', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';
       sDraft.features=[newShapeFeature('cutout',shapeDraftGeometry())];

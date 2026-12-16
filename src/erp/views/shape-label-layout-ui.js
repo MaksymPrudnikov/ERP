@@ -12,7 +12,8 @@
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
         shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
-        без перерисовки (меню чертежа и карточка); shapeLayoutMenuQuick — меню числа открыть / закрыть без пересборки чертежа
+        без перерисовки (меню чертежа и карточка); shapeLayoutMenuQuick — меню числа открыть / закрыть без пересборки чертежа;
+        shapeSetEdgeTo — сторона между радиусами до угла или прямой участок (corner / straight в меню числа)
    ===================================================================== */
 
 /* ---------- Ручная раскладка подписей (владелец, 1 октября 2026) ----------
@@ -23,6 +24,15 @@
    Стрелки клавиатуры двигают выделенную подпись на 4, с Shift — на 16. */
 let sLayoutEdit=null,sLayoutDrag=null;
 var SHAPE_LAYOUT_GRID=4,SHAPE_LAYOUT_STICK=6,SHAPE_LAYOUT_MAX=1200;
+/* Сторона между радиусами: '' — до угла, 'tangent' — прямой участок (shapeSharpWanted, A4 плана 15.12.2026). Хранится в
+   drawingLayout['edge:<id>'].to — для всех листов фигуры. */
+function shapeSetEdgeTo(id,to){
+  if(!sDraft)return;
+  var m=shapeLayoutMap(),k='edge:'+id,r=m[k]||{};
+  if(to==='tangent')r.to='tangent';else delete r.to;
+  if(Object.keys(r).length)m[k]=r;else delete m[k];
+  render();
+}
 function shapeLayoutMap(){
   var m=sDraft.drawingLayout;
   if(!m||typeof m!=='object'||Array.isArray(m))sDraft.drawingLayout={};
