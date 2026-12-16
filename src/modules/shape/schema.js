@@ -4,7 +4,7 @@
    IN : сырое определение фигуры (из заказа, DXF, старого Smart-Shape);
         shape/model, shape/presets, shape/features
    OUT: normalizeShapeDef, shapeNormalizeSource, shapeIsDxfSource,
-        SHAPE_EDGE_OPS, shapeHoleCount, shapeNormalizeDrawStyle, метки поверхности — для всех shape/* и Sales
+        SHAPE_EDGE_OPS, shapeHoleCount, shapeHoleIsRow, shapeHoleIsTriple, shapeNormalizeDrawStyle, метки поверхности — для всех shape/* и Sales
    ===================================================================== */
 
 /* Лами-операции стоят в КОНЦЕ: индекс операции уходит в обработчик чекбокса и
@@ -173,7 +173,13 @@ function shapeIsDxfSource(def){return !!(def&&def.source&&def.source.kind==='dxf
    загрузке становился бы отверстием в нулевой точке. Проверка идёт по формату кода. */
 const SHAPE_MI_TYPE_RE=/^[a-z][a-z0-9_-]{0,23}$/;
 function shapeManufacturingItemType(v){var t=shapeTextValue(v,'').trim().toLowerCase();return SHAPE_MI_TYPE_RE.test(t)?t:'hole';}
-function shapeHoleCount(item){var n=item&&+item.count;return n===2||n===3?n:1;}
+/* Ряд отверстий (A5 плана 15.12, заметка 88697): row — N центров по оси с шагом spacing, как пара, только их больше.
+   Пара — тоже ряд из двух; тройка «Г» остаётся тройкой. */
+var SHAPE_HOLE_ROW_MAX=24;
+function shapeHoleIsRowRaw(item){return !!item&&item.row===true;}
+function shapeHoleCount(item){var n=item&&+item.count;if(shapeHoleIsRowRaw(item))return isFinite(n)?Math.max(2,Math.min(SHAPE_HOLE_ROW_MAX,Math.round(n))):2;return n===2||n===3?n:1;}
+function shapeHoleIsRow(item){return shapeHoleIsRowRaw(item)||shapeHoleCount(item)===2;}
+function shapeHoleIsTriple(item){return !shapeHoleIsRowRaw(item)&&shapeHoleCount(item)===3;}
 function shapeHoleAxis(item){return item&&item.axis==='vertical'?'vertical':'horizontal';}
 function shapeHoleSpacing(item){var p=fabParseDimStrict(item&&item.spacing);return p.ok?Math.round(p.v*16)/16:NaN;}
 function shapeHoleTripleVSpacing(item){var p=fabParseDimStrict(item&&item.verticalSpacing);return p.ok?Math.round(p.v*16)/16:NaN;}
@@ -181,7 +187,8 @@ function shapeHoleTripleHSpacing(item){var p=fabParseDimStrict(item&&item.horizo
 function shapeHoleTripleDirection(item){return item&&item.horizontalDirection==='left'?'left':'right';}
 function shapeHoleCenters(item){
   var x=+item.x||0,y=+item.y||0,count=shapeHoleCount(item),out=[[x,y]];if(count===1)return out;
-  if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing))spacing=0;out.push(shapeHoleAxis(item)==='vertical'?[x,y+spacing]:[x+spacing,y]);return out;}
+  if(shapeHoleIsRow(item)){var spacing=shapeHoleSpacing(item),v=shapeHoleAxis(item)==='vertical';if(!isFinite(spacing))spacing=0;
+    for(var i=1;i<count;i++)out.push(v?[x,y+spacing*i]:[x+spacing*i,y]);return out;}
   var vs=shapeHoleTripleVSpacing(item),hs=shapeHoleTripleHSpacing(item);if(!isFinite(vs))vs=0;if(!isFinite(hs))hs=0;
   out.push([x,y+vs]);out.push([x+(shapeHoleTripleDirection(item)==='left'?-hs:hs),y+vs]);return out;
 }
@@ -207,7 +214,7 @@ function shapeHoleOperation(item,diameter){
 }
 function shapeHoleRequirementParams(item,diameter){
   var count=shapeHoleCount(item),out={diameter:diameter,count:count,centers:shapeHoleCenters(item)};
-  if(count===2){out.spacing=shapeHoleSpacing(item);out.axis=shapeHoleAxis(item);}
+  if(shapeHoleIsRow(item)){out.spacing=shapeHoleSpacing(item);out.axis=shapeHoleAxis(item);if(shapeHoleIsRowRaw(item))out.row=true;}
   else if(count===3){out.verticalSpacing=shapeHoleTripleVSpacing(item);out.horizontalSpacing=shapeHoleTripleHSpacing(item);out.horizontalDirection=shapeHoleTripleDirection(item);}
   return out;
 }
@@ -229,7 +236,8 @@ function shapeNormalizeManufacturingItem(raw){
     if(fromFile)out.fromFile=true;
     out.hRef=raw.hRef==='right'||raw.hRef==='center'?raw.hRef:'left';out.vRef=raw.vRef==='top'||raw.vRef==='center'?raw.vRef:'bottom';
     var count=shapeHoleCount(raw);
-    if(count===2){var spacing=shapeHoleSpacing(raw);out.count=2;out.spacing=isFinite(spacing)&&spacing>0?spacing:2;out.axis=shapeHoleAxis(raw);}
+    if(shapeHoleIsRowRaw(raw)){var rs=shapeHoleSpacing(raw);out.count=count;out.row=true;out.spacing=isFinite(rs)&&rs>0?rs:2;out.axis=shapeHoleAxis(raw);}
+    else if(count===2){var spacing=shapeHoleSpacing(raw);out.count=2;out.spacing=isFinite(spacing)&&spacing>0?spacing:2;out.axis=shapeHoleAxis(raw);}
     else if(count===3){var vs=shapeHoleTripleVSpacing(raw),hs=shapeHoleTripleHSpacing(raw);out.count=3;out.verticalSpacing=isFinite(vs)&&vs>0?vs:2;out.horizontalSpacing=isFinite(hs)&&hs>0?hs:2;out.horizontalDirection=shapeHoleTripleDirection(raw);}
   }else{
     var edges=['left','right','bottom','top'],edge=edges.indexOf(raw.edge)>=0?raw.edge:'left',distance=shapeDxfCoord(raw.distance);

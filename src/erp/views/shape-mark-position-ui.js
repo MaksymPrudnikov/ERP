@@ -32,12 +32,12 @@ function shapeManufacturingItemTitle(type){
 }
 function shapeHoleName(item){
   var count=shapeHoleCount(item);
-  return count===3?'Hole Triple':count===2?'Hole Double':'Hole Single';
+  return shapeHoleIsTriple(item)?'Hole Triple':count>2?'Hole Row':count===2?'Hole Double':'Hole Single';
 }
 function shapeManufacturingShort(type,item){
   var count=shapeHoleCount(item);
   if(type!=='hole')return hardwareKindShort(type);
-  return count===3?'HOL3':count===2?'HOL2':'HOLE';
+  return shapeHoleIsTriple(item)?'HOL3':count>2?'HROW':count===2?'HOL2':'HOLE';
 }
 /* Модель, как её видит цех. Пусто = модель ещё не выбрана: это не ошибка
    расчёта, но по чертежу тогда непонятно, какой шаблон брать. */
@@ -457,7 +457,7 @@ function shapeHolePairProblem(item,g){
     if(d.ok&&value<d.v-1e-9)return name+' distance cannot be smaller than the hole diameter.';
     return '';
   }
-  var problem=count===2
+  var problem=shapeHoleIsRow(item)
     ?spacingProblem(shapeHoleSpacing(item),'Center-to-center')
     :spacingProblem(shapeHoleTripleVSpacing(item),'Vertical center-to-center')
       ||spacingProblem(shapeHoleTripleHSpacing(item),'Horizontal center-to-center');
@@ -476,10 +476,21 @@ function shapeHoleFirstSpacing(list){
 }
 function shapeSetHoleCount(id,count){
   var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole')return;
-  count=+count;
+  count=count==='row'?'row':+count;
   var g=shapeManufacturingGeometry(),next,problem;
   function drop(keys){keys.forEach(function(k){delete item[k];});}
-  if(count===2){
+  if(count==='row'){
+    /* Ряд (A5): число отверстий и шаг; не помещается рядом — пробуем столбиком. */
+    var n=Math.max(3,shapeHoleCount(item));
+    next=Object.assign({},item,{count:n,row:true,axis:shapeHoleAxis(item),
+      spacing:shapeHoleFirstSpacing([shapeHoleSpacing(item),shapeHoleTripleHSpacing(item),SHAPE_HOLE_DROP_SPACING])});
+    problem=shapeHolePairProblem(next,g);
+    if(problem&&next.axis==='horizontal'){next.axis='vertical';problem=shapeHolePairProblem(next,g);}
+    if(problem){alert(problem);render();return;}
+    item.count=n;item.row=true;item.spacing=next.spacing;item.axis=next.axis;
+    drop(['verticalSpacing','horizontalSpacing','horizontalDirection']);
+    shapePruneHoleInternalDimState(id,['c']);
+  }else if(count===2){
     next=Object.assign({},item,{count:2,axis:shapeHoleAxis(item),
       spacing:shapeHoleFirstSpacing([shapeHoleSpacing(item),shapeHoleTripleVSpacing(item),SHAPE_HOLE_DROP_SPACING])});
     problem=shapeHolePairProblem(next,g);
@@ -487,7 +498,7 @@ function shapeSetHoleCount(id,count){
     if(problem&&next.axis==='horizontal'){next.axis='vertical';problem=shapeHolePairProblem(next,g);}
     if(problem){alert(problem);render();return;}
     item.count=2;item.spacing=next.spacing;item.axis=next.axis;
-    drop(['verticalSpacing','horizontalSpacing','horizontalDirection']);
+    drop(['verticalSpacing','horizontalSpacing','horizontalDirection','row']);
     shapePruneHoleInternalDimState(id,['c']);
   }else if(count===3){
     next=Object.assign({},item,{count:3,
@@ -499,25 +510,35 @@ function shapeSetHoleCount(id,count){
     if(problem){alert(problem);render();return;}
     item.count=3;item.verticalSpacing=next.verticalSpacing;
     item.horizontalSpacing=next.horizontalSpacing;item.horizontalDirection=next.horizontalDirection;
-    drop(['spacing','axis']);
+    drop(['spacing','axis','row']);
     shapePruneHoleInternalDimState(id,['cv','ch']);
   }else{
-    drop(['count','spacing','axis','verticalSpacing','horizontalSpacing','horizontalDirection']);
+    drop(['count','row','spacing','axis','verticalSpacing','horizontalSpacing','horizontalDirection']);
     shapePruneHoleInternalDimState(id,[]);
   }
   render();
 }
 function shapeSetHoleSpacing(id,value){
   var item=shapeManufacturingItemById(id),p=fabParseDimStrict(value);
-  if(!item||item.type!=='hole'||shapeHoleCount(item)!==2)return;
+  if(!item||item.type!=='hole'||!shapeHoleIsRow(item))return;
   var spacing=p.ok?shapeSnapManufacturing16(p.v):NaN;
   var problem=shapeHolePairProblem(Object.assign({},item,{spacing:spacing}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}
   item.spacing=spacing;
   render();
 }
+/* Сколько отверстий в ряду (A5): от 2 до SHAPE_HOLE_ROW_MAX; все центры — на стекле. */
+function shapeSetHoleRowCount(id,value){
+  var item=shapeManufacturingItemById(id),n=Math.round(+value);
+  if(!item||item.type!=='hole'||!shapeHoleIsRow(item))return;
+  if(!isFinite(n)||n<2||n>SHAPE_HOLE_ROW_MAX){alert('A hole row has 2 to '+SHAPE_HOLE_ROW_MAX+' holes.');render();return;}
+  var problem=shapeHolePairProblem(Object.assign({},item,{count:n,row:true}),shapeManufacturingGeometry());
+  if(problem){alert(problem);render();return;}
+  item.count=n;item.row=true;
+  render();
+}
 function shapeSetHoleAxis(id,value){
-  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||shapeHoleCount(item)!==2)return;
+  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||!shapeHoleIsRow(item))return;
   var axis=value==='vertical'?'vertical':'horizontal';
   var problem=shapeHolePairProblem(Object.assign({},item,{axis:axis}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}
@@ -526,7 +547,7 @@ function shapeSetHoleAxis(id,value){
 }
 function shapeSetHoleTripleSpacing(id,axis,value){
   var item=shapeManufacturingItemById(id),p=fabParseDimStrict(value);
-  if(!item||item.type!=='hole'||shapeHoleCount(item)!==3)return;
+  if(!item||item.type!=='hole'||!shapeHoleIsTriple(item))return;
   var key=axis==='h'?'horizontalSpacing':'verticalSpacing',spacing=p.ok?shapeSnapManufacturing16(p.v):NaN;
   var problem=shapeHolePairProblem(Object.assign({},item,{[key]:spacing}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}
@@ -534,7 +555,7 @@ function shapeSetHoleTripleSpacing(id,axis,value){
   render();
 }
 function shapeSetHoleTripleDirection(id,value){
-  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||shapeHoleCount(item)!==3)return;
+  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||!shapeHoleIsTriple(item))return;
   var direction=value==='left'?'left':'right';
   var problem=shapeHolePairProblem(Object.assign({},item,{horizontalDirection:direction}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}

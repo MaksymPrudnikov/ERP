@@ -112,4 +112,17 @@ module.exports=async function({page,eq}){
   document.querySelector('[data-inv-size="'+cutSheetTrimKey(sh.sheetWIn,sh.sheetHIn)+'"] [data-inv-size-supply="'+sh.productCode+'"]').click();
   return {draft,tab,open:DB.glassSheet.find(x=>x.id===mdSheetEdit).productCode===sh.productCode};
  }),{draft:['new',true,true],tab:'masterdata',open:true});
+ /* E3 плана 15.12 (заметка 88664): Duplicate — новая карточка со всеми полями, ключ пустой, вес и толщина «проверьте»;
+    журнал пишет «Copy of …»; у копии нет своего склада (склад по id). */
+ eq('E3: Duplicate copies a spacer: size empty, weight kept and highlighted; the log says Copy of',await t.p.evaluate(()=>{
+  tab='masterdata';mdCatalogGo('spacerVariant');const sp=DB.spacerVariant.find(x=>x.weightG!=null)||DB.spacerVariant[0];
+  mdPeek='spacerVariant:'+sp.id;render();mdSyncBar();
+  const btn=[...document.querySelectorAll('[data-md-acts] button')].find(b=>b.textContent==='Duplicate');btn.click();
+  const form=[mdSpacerEdit,document.getElementById('md_spSize').value,document.getElementById('md_spWeight').value===(sp.weightG==null?'':String(sp.weightG)),document.getElementById('md_spSystem').value===sp.system];
+  const note=(document.querySelector('[data-md-copy]')||{}).textContent||'',lit=getComputedStyle(document.getElementById('md_spWeight')).backgroundColor!==getComputedStyle(document.getElementById('md_spLead')).backgroundColor;
+  document.getElementById('md_spSize').value='29/32';mdSpacerSave();
+  const made=DB.spacerVariant.find(x=>x.size==='29/32'&&x.system===sp.system),ev=DB.masterDataEvent[DB.masterDataEvent.length-1];
+  const out={form,note:/Copy of/.test(note),lit,made:!!made&&made.id!==sp.id&&made.weightG===sp.weightG,log:[ev.what,ev.now==='Copy of '+(sp.name||sp.code||sp.id)],other:mdCopy};
+  if(made)DB.spacerVariant=DB.spacerVariant.filter(x=>x!==made);touch();return out;
+ }),{form:['new','',true,true],note:true,lit:true,made:true,log:['Created',true],other:null});
 };
