@@ -4962,11 +4962,14 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const g=shapeManufacturingGeometry(),pos=shapeManufacturingHolePosition(sDraft.manufacturingItems[0],g);
       const T=shapeDrawnPreviewTransform(shapeDraftResult());
       const line=document.querySelector('.shape-mi-marker.hole .shape-mi-prod-dims line');
+      /* Начало линии на листе: от косой кромки размер — повёрнутой цепочкой (16.12.2026), x1 у неё в своих осях. */
+      const p=line.ownerSVGElement.createSVGPoint();p.x=+line.getAttribute('x1');p.y=+line.getAttribute('y1');
+      const s0=p.matrixTransform(line.ownerSVGElement.getScreenCTM().inverse().multiply(line.getScreenCTM())),foot=shapeAt(T,pos.hDim.foot);
       const out={contour:g.P.map(q=>[+q[0].toFixed(4),+q[1].toFixed(4)]),
         edgeAt14:+shapeRefDatums(g,3,14).left.toFixed(4),
         bboxWouldGive:shapeSnapManufacturing16(3-g.b.minX),
         h:pos.hDistance,v:pos.vDistance,
-        leaderStartsAtEdge:Math.abs(+line.getAttribute('x1')-T.X(pos.hDatum))<1.5,
+        leaderStartsAtEdge:Math.hypot(s0.x-foot[0],s0.y-foot[1])<1.5,
         card:(document.querySelector('.shape-mi-card.expanded input')||{}).value};
       sEdit=null;sDraft=null;render();return out;
     }), {contour:[[0,0],[4,22.4375],[59.125,22.4375],[59.125,0]],edgeAt14:2.4958,bboxWouldGive:3,
@@ -5051,8 +5054,10 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       sView='production';sWorkspaceTab='cutout';render();
       const T=shapeDrawnPreviewTransform(shapeDraftResult()),P=shapeManufacturingGeometry().P;
       const toEdge=function(x,y){var best=1e9;for(var i=0;i<P.length;i++){var a=[T.X(P[i][0]),T.Y(P[i][1])],b=[T.X(P[(i+1)%P.length][0]),T.Y(P[(i+1)%P.length][1])];best=Math.min(best,fabPointSegDistance([x,y],a,b));}return best;};
+      /* Начало линии на листе: от косой кромки размер — повёрнутой цепочкой (16.12.2026), x1 у неё в своих осях. */
       const starts=[...document.querySelectorAll('#shapeLivePreview .shape-mi-prod-dims')].map(function(gr){
-        var l=gr.querySelector('line');return toEdge(+l.getAttribute('x1'),+l.getAttribute('y1'));});
+        var l=gr.querySelector('line'),p=l.ownerSVGElement.createSVGPoint();p.x=+l.getAttribute('x1');p.y=+l.getAttribute('y1');
+        var q=p.matrixTransform(l.ownerSVGElement.getScreenCTM().inverse().multiply(l.getScreenCTM()));return toEdge(q.x,q.y);});
       const out={lines:starts.length,allOnContour:starts.every(function(d){return d<=1;})};
       sEdit=null;sDraft=null;render();return out;
     }), {lines:4,allOnContour:true});
@@ -6058,6 +6063,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       sDraft.source={kind:'dxf',fileName:'88669.dxf',fileSize:1,uploadedAt:'2026-12-16T00:00:00.000Z',note:'',preview:pv};
       const hole=(id,x,y,h)=>shapeNormalizeManufacturingItem({id,type:'hole',x,y,diameter:'1',hRef:h,vRef:'bottom'});
       sDraft.manufacturingItems=[hole('in',24.875,34.5625,'left'),hole('r',36.5625,44.0625,'right'),hole('l',41.375,50,'left'),hole('k',7.25,20.1875,'left')];
+      /* Bottom — по вертикали (↕): тест про Left / Right; «от кромки» — следующий тест. */
+      sDraft.dims={};['in','r','l','k'].forEach(id=>{sDraft.dims[id]={v:{by:'v'}};});
       sWorkspaceTab='cutout';sView='production';render();
       const shown=id=>{const p=shapeManufacturingHolePosition(sDraft.manufacturingItems.find(i=>i.id===id));return [p.hDistance,p.vDistance,p.hExt?p.hExt.map(v=>+v.toFixed(4)):null];};
       const refs={in:shown('in'),r:shown('r'),l:shown('l')},ext=document.querySelectorAll('#shapeLivePreview .shape-ref-ext').length;
@@ -6068,6 +6075,38 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       return {refs,ext,left34,bottom18,left41};
     }), {refs:{in:[24.875,14.25,null],r:[23.4375,14.25,[60,48.9375]],l:[41.375,16.25,[0,48]]},ext:2,
       left34:[34,14.25,null],bottom18:[34,18,null],left41:[41.375,18,[0,48]]});
+
+    /* Владелец 16.12.2026: «пусть будут все 3 опции — вертикаль, горизонтально, по кромке», «пусть базово будет от кромки».
+       88669 — тот же параллелограмм: у отверстия над косой нижней кромкой Bottom 11 1/16 под прямым углом к ней, ↔ 17 1/2,
+       ↕ 14 1/4. От прямой левой кромки выбора нет. Ввод числа и «метка держится за край» — по выбранному способу. */
+    eq('размер от косой кромки: от кромки по умолчанию, ↔ или ↕ — в меню числа; ввод и метка держатся за выбранное', await t.p.evaluate(() => {
+      const dxf=['0','SECTION','2','ENTITIES','0','LWPOLYLINE','8','0','90','4','70','1','10','0','20','0','10','60','20','48.9375','10','60','20','96.9375','10','0','20','48','0','ENDSEC','0','EOF'].join('\n');
+      tab='configurators';subtab='shape';openShapeNew('smart');
+      const pv=shapeParseFusionDxf(dxf).preview;sDraft.w=frac64(pv.width16/16);sDraft.h=frac64(pv.height16/16);
+      sDraft.source={kind:'dxf',fileName:'88669.dxf',fileSize:1,uploadedAt:'2026-12-16T00:00:00.000Z',note:'',preview:pv};
+      sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'in',type:'hole',x:24.875,y:34.5625,diameter:'1',hRef:'left',vRef:'bottom'})];
+      sDraft.features=[shapeNormalizeFeature({id:'st',type:'stamp',x:'30',y:'40'})];
+      sWorkspaceTab='cutout';sView='production';render();
+      const item=()=>sDraft.manufacturingItems[0],shown=()=>{const p=shapeManufacturingHolePosition(item());return [p.hDistance,p.vDistance];};
+      const on=k=>{const e=SHAPE_LAYOUT_EDIT[k];return e&&e.extra?e.extra.filter(b=>b[3]).map(b=>b[0]).join(''):null;};
+      const turned=()=>!!document.querySelector('#shapeLivePreview [data-mb-dim="in:v"] > g[transform*="rotate"]');
+      const sp=shapeStampPosition(sDraft.features[0],shapeManufacturingGeometry());
+      const edge={n:shown(),h:on('in:h'),v:on('in:v'),turned:turned(),stamp:[sp.hDistance,sp.vDistance,on('st:v')]};
+      shapeSetDimBy('in','h','v');const across={n:shown(),v:on('in:v'),turned:turned()};
+      shapeSetDimBy('in','v','v');const up={n:shown(),v:on('in:v')};
+      shapeSetDimBy('in','','v');const back={n:shown(),dims:JSON.stringify(sDraft.dims.in||null)};
+      shapeSetManufacturingHoleDistance('in','v','12');const typed={n:shown(),grid:[item().x*16%1,item().y*16%1]};
+      /* Raked 48 × 36 / 24: Top от косой кромки под прямым углом; стекло выросло до 48 — те же Left 12 и Top 7 3/4. */
+      openShapeNew('raked');sDraft.w='48';sDraft.h='36';Object.assign(sDraft.params,{shortHeight:'24',rakeSide:'top',shortSide:'right'});
+      sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'t',type:'hole',x:12,y:25,diameter:'1/2',hRef:'left',vRef:'top'})];
+      render();
+      const top=()=>{const p=shapeManufacturingHolePosition(sDraft.manufacturingItems[0],shapeManufacturingGeometry());return [p.hDistance,p.vDistance];};
+      const raked={before:top()};setShapeField('h','48');raked.taller=top();setShapeField('h','36');raked.back=top();raked.y=sDraft.manufacturingItems[0].y;
+      sEdit=null;sDraft=null;render();
+      return {edge,across,up,back,typed,raked};
+    }), {edge:{n:[24.875,11.0625],h:null,v:'edge',turned:true,stamp:[30,12.0625,'edge']},across:{n:[24.875,17.5],v:'↔',turned:false},
+      up:{n:[24.875,14.25],v:'↕'},back:{n:[24.875,11.0625],dims:'null'},typed:{n:[24.875,12],grid:[0,0]},
+      raked:{before:[12,7.75],taller:[12,7.75],back:[12,7.75],y:25}});
 
     eq('внутренний вырез получает размеры до центра, как отверстие', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';

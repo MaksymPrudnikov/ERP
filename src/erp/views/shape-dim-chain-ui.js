@@ -2,7 +2,8 @@
    erp/views/shape-dim-chain-ui · размерные линии чертежа: отверстия, фурнитура, вырез, штамп
    Одна размерная линия на все случаи (shapeDimChainSvg): стрелки с засечками, число вдоль, поперёк или прямо, выносные,
    поворот вдоль косой кромки. Пара размеров точки от двух кромок (shapePointDims), ряды размеров у отверстий на одной линии,
-   C-C пары и тройки. Меню у числа размера: − / + / ↻ / hide, у фурнитуры на скосе — вдоль кромки / ↔ / ↕. Старое оформление
+   C-C пары и тройки. Меню у числа размера: − / + / ↻ / hide, у фурнитуры на скосе — вдоль кромки / ↔ / ↕, у отверстия, окна и
+   штампа от косой кромки — от кромки / ↔ / ↕ (размер под прямым углом — повёрнутой цепочкой: shapePointSlantDim). Старое оформление
    (sDraft.dims, до v5.378) переносится в sDraft.drawingLayout при первой правке. Только чертёж: рез и цену не трогает.
    Вынесено из view/sales/shape-ui 15.12.2026 без смены поведения.
    IN : рамка чертежа T (modules/shape/drawing), подписи и их места (modules/shape/annotate: shapeAnnItem, shapeAnnLineItem);
@@ -77,7 +78,7 @@ function shapeDimMenuSvg(id,axis,cx,cy,by){
   var sid=String(id??''),sax=String(axis??'');
   var buttons=btns.map(function(b,i){
     var bx=x0+run;run+=w[i];
-    var call=b.by!=null?onActStop('click',shapeSetDimBy,sid,b.by):b.v==null?onActStop('click',b.a,sid,sax):onActStop('click',b.a,sid,sax,b.v);
+    var call=b.by!=null?onActStop('click',shapeSetDimBy,sid,b.by,sax):b.v==null?onActStop('click',b.a,sid,sax):onActStop('click',b.a,sid,sax,b.v);
     return `<g class='shape-dim-btn${b.by!=null&&b.by===by?' on':''}' ${call}><rect x='${bx}' y='${cy-h/2}' width='${w[i]}' height='${h}' rx='4'/>`
       +`<text x='${bx+w[i]/2}' y='${cy+4}' text-anchor='middle'>${b.t}</text></g>`;
   }).join('');
@@ -185,8 +186,9 @@ function shapeDimChainSvg(o){
     o=Object.assign({},o,{fabDims:o.id});
     SHAPE_LAYOUT_EDIT[fkey]=shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1});
     /* Фурнитура на скосе: «вдоль кромки / ↔ / ↕» (владелец 02.12.2026) — те же кнопки в меню числа. */
+    /* Отверстие, окно, штамп от косой кромки — те же три: от кромки, ↔, ↕ (владелец 16.12.2026). */
     if(o.by!=null)SHAPE_LAYOUT_EDIT[fkey].extra=[['edge',''],['↔','h'],['↕','v']].map(function(b){
-      return [b[0],[shapeSetDimBy,String(o.id),b[1]],b[0]==='edge'?40:26,b[1]===o.by];
+      return [b[0],[shapeSetDimBy,String(o.id),b[1],String(o.axis)],b[0]==='edge'?40:26,b[1]===o.by];
     });
   }
   var pos=o.pos+(free?0:o.dir*shapeDimChainShift(o));
@@ -325,11 +327,32 @@ function shapePointDims(o){
   if(lane){v.side=-toward;v.a=[x,o.v];}
   else if(span<vw+6){v.flat=true;if(room<vw+16)v.side=-toward;}
   else if(room<30)v.side=-toward;
-  return shapeDimChainSvg(h)+shapeDimChainSvg(v);
+  var pos=o.pos||{};
+  if(pos.hBy!=null)h.by=pos.hBy;
+  if(pos.vBy!=null)v.by=pos.vBy;
+  return (shapePointSlantDim(o,'h')||shapeDimChainSvg(h))+(shapePointSlantDim(o,'v')||shapeDimChainSvg(v));
+}
+/* Размер от косой кромки не по своей оси (shapeRefDim: под прямым углом к кромке, ↕ у Left / Right, ↔ у Bottom / Top) —
+   прямо от основания на кромке до точки; под прямым углом — повёрнутой цепочкой, как у фурнитуры на скосе. По своей оси
+   ('' у прямой кромки, ↔ у Left, ↕ у Bottom) — обычная пара shapePointDims. */
+function shapePointSlantDim(o,axis){
+  var pos=o.pos||{},dim=axis==='h'?pos.hDim:pos.vDim;
+  if(!dim||!dim.slant||dim.mode===axis)return '';
+  var F=shapeAt(o.T,dim.foot),X=o.at,trim=(o.trim||[0,0])[axis==='h'?0:1];
+  var c={id:o.id,axis:axis,text:axis==='h'?o.hText:o.vText,selected:o.selected,T:o.T,by:axis==='h'?pos.hBy:pos.vBy,trimB:trim};
+  if(dim.mode!=='n'){
+    var vert=dim.mode==='v';
+    return shapeDimChainSvg(Object.assign(c,{vertical:vert,a:F,b:X,pos:vert?X[0]:X[1],dir:-1,side:-1}));
+  }
+  var dx=X[0]-F[0],dy=X[1]-F[1],len=Math.hypot(dx,dy);if(!(len>1))return '';
+  var flip=dx<0||dx===0&&dy<0,from=flip?X:F,ang=Math.atan2(flip?-dy:dy,flip?-dx:dx)*180/Math.PI;
+  return shapeDimChainSvg(Object.assign(c,{vertical:false,a:[0,0],b:[len,0],pos:0,dir:-1,side:-1,trimA:flip?trim:0,trimB:flip?0:trim,
+    turn:{x:from[0],y:from[1],ang:ang}}));
 }
 function shapeHoleRows(T,g){
   var rows=shapeManufacturingItems().map(function(item){
     var pos=item.type==='hole'&&!shapeFabDimManual(item.id,'h')&&shapeManufacturingHolePosition(item,g);
+    if(pos&&pos.hDim.mode!=='h')return null;
     return pos&&{id:item.id,y:shapeAt(T,[item.x,item.y])[1],ref:pos.hRef+pos.vRef+pos.hDatum,d:pos.hDistance};
   }).filter(Boolean).sort(function(a,b){return a.d-b.d;}),out={};
   rows.forEach(function(r,i){
@@ -345,6 +368,7 @@ function shapeHoleLaneShift(lane,room){return lane?lane*28+(room<30?20:0):0;}
 function shapeHoleLanes(T,g){
   var rows=shapeManufacturingItems().map(function(item){
     var pos=item.type==='hole'&&!shapeFabDimManual(item.id,'v')&&shapeManufacturingHolePosition(item,g);
+    if(pos&&pos.vDim.mode!=='v')return null;
     return pos&&{id:item.id,x:shapeAt(T,[item.x,item.y])[0],ref:pos.vRef+pos.hRef,d:pos.vDistance};
   }).filter(Boolean).sort(function(a,b){return a.d-b.d;}),out={};
   rows.forEach(function(r,i){

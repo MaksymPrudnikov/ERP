@@ -1,8 +1,8 @@
 /* =====================================================================
    erp/views/shape-mark-dims-ui · размеры меток Fabrication: от какого края, Center, скрыть, сдвинуть, повернуть
    Фурнитура меряется вдоль кромки (от начала, от конца, Center или по прямой — Horizontal / Vertical), вырез и штамп — до
-   центра от ближней стороны. Center держится сам: стекло, окно или кромку поменяли — метка снова посередине
-   (shapeCenterSync, перед каждой отрисовкой). Выбор оператора — sDraft.dims[метка][ось]: ref, by, hide, off, turn. Здесь же
+   центра от ближней стороны; от косой кромки — под прямым углом, ↔ или ↕ (shapeSetDimBy с осью h / v). Center держится
+   сам: стекло, окно или кромку поменяли — метка снова посередине (shapeCenterSync, перед каждой отрисовкой). Выбор оператора — sDraft.dims[метка][ось]: ref, by, hide, off, turn. Здесь же
    свободное место для новой метки в центре стекла и для штампа у кромки. На рез и цену не влияет.
    Вынесено из view/sales/shape-ui 15.12.2026 без смены поведения.
    IN : фигура в редакторе (sDraft.dims, features, manufacturingItems); отсчёт и числа — shape-mark-position-ui; кромки
@@ -59,13 +59,7 @@ function shapePointRefs(id,g,x,y){
   var dat=shapeRefDatums(g,x,y);
   var hRef=shapeRefNorm('h',shapeDimRef(sDraft,id,'h','')||((x-dat.left)<=(dat.right-x)?'left':'right'));
   var vRef=shapeRefNorm('v',shapeDimRef(sDraft,id,'v','')||((y-dat.bottom)<=(dat.top-y)?'bottom':'top'));
-  return {hRef:hRef,vRef:vRef,hDistance:shapeRefDist(g,dat,'h',hRef,x),vDistance:shapeRefDist(g,dat,'v',vRef,y),
-    hDatum:shapeRefDatum(g,dat,'h',hRef),vDatum:shapeRefDatum(g,dat,'v',vRef),hExt:shapeRefExt(dat,hRef)};
-}
-/* Точка (x, y) после правки одной оси — вторая держит число, которое человек видел (shapeRefHold). */
-function shapePointHold(g,pos,axis,x,y){
-  var other=axis==='h'?'v':'h',oref=other==='h'?pos.hRef:pos.vRef,hold=other==='h'?pos.hDistance:pos.vDistance;
-  return other==='v'?[x,shapeRefHold(g,x,y,'v',oref,hold)]:[shapeRefHold(g,x,y,'h',oref,hold),y];
+  return shapeRefPosition(g,id,x,y,hRef,vRef);
 }
 /* Центр внутреннего выреза и расстояния до него — та же величина, что показывает отверстие. */
 function shapeCutoutCenterPosition(f,g){
@@ -98,11 +92,10 @@ function shapeSetCutoutCenter(i,axis,v){
   var pos=shapeCutoutCenterPosition(f,g);if(!pos)return;
   var ref0=axis==='h'?pos.hRef:pos.vRef,ref=shapeRefMeasure(axis,ref0),d=shapeSnapManufacturing16(parsed.v);
   if(!isFinite(d)||d<0){alert('The distance must be zero or greater.');render();return;}
-  var dat=shapeRefDatums(g,pos.center[0],pos.center[1]),cx=pos.center[0],cy=pos.center[1];
-  if(axis==='h')cx=shapeRefCoord(g,dat,'h',ref,d);else cy=shapeRefCoord(g,dat,'v',ref,d);
-  var c=shapePointHold(g,pos,axis,cx,cy);
-  if(axis==='h'||Math.abs(c[0]-pos.center[0])>1e-9)f.x=frac64(shapeSnapManufacturing16(c[0]-inch(f.width)/2));
-  if(axis==='v'||Math.abs(c[1]-pos.center[1])>1e-9)f.y=frac64(shapeSnapManufacturing16(c[1]-inch(f.height)/2));
+  var off=[inch(f.width)/2,inch(f.height)/2],q=shapeRefInput(g,pos,pos.center,axis,d,off);
+  if(!q){alert('The cutout center must stay inside the finished glass contour.');render();return;}
+  if(axis==='h'||Math.abs(q[0]+off[0]-pos.center[0])>1e-9)f.x=frac64(q[0]);
+  if(axis==='v'||Math.abs(q[1]+off[1]-pos.center[1])>1e-9)f.y=frac64(q[1]);
   if(ref0==='center')shapeDimEntry(f.id,axis).ref=ref;else shapePinRef(f.id,axis,ref);
   render();
 }
@@ -114,13 +107,10 @@ function shapeSetPointAnnotationDistance(index,axis,value,noun){
   var pos=shapeStampPosition(f,g),x=inch(f.x),y=inch(f.y);if(!pos)return;
   var ref0=axis==='h'?pos.hRef:pos.vRef,ref=shapeRefMeasure(axis,ref0),d=shapeSnapManufacturing16(parsed.v);
   if(!isFinite(d)||d<0){alert(noun+' position must be zero or greater.');render();return;}
-  var dat=shapeRefDatums(g,x,y);
-  if(axis==='h')x=shapeRefCoord(g,dat,'h',ref,d);
-  else if(axis==='v')y=shapeRefCoord(g,dat,'v',ref,d);
-  else return;
-  var kept=shapePointHold(g,pos,axis,x,y);x=kept[0];y=kept[1];
-  x=shapeSnapManufacturing16(x);y=shapeSnapManufacturing16(y);
-  if(!fabPointInPoly([x,y],g.P)){
+  if(axis!=='h'&&axis!=='v')return;
+  var q=shapeRefInput(g,pos,[x,y],axis,d);
+  if(q){x=q[0];y=q[1];}
+  if(!q||!fabPointInPoly([x,y],g.P)){
     alert('The '+noun.toLowerCase()+' center must stay inside the finished glass contour.');
     render();
     return;
@@ -273,10 +263,12 @@ function shapeSetDimRef(id,axis,ref){
   }
   render();
 }
-function shapeSetDimBy(id,by){
-  var rec=shapeDimEntry(id,'e');
+/* axis — у фурнитуры 'e', у отверстия, окна и штампа — 'h' / 'v' (размер от косой кромки, shapeRefBy). */
+function shapeSetDimBy(id,by,axis){
+  axis=axis||'e';
+  var rec=shapeDimEntry(id,axis);
   if(by)rec.by=String(by);else delete rec.by;
-  shapeDimPrune(id,'e');render();
+  shapeDimPrune(id,axis);render();
 }
 
 /* ---------- Center ---------- */

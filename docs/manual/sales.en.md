@@ -445,6 +445,14 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   the window or the edge changes, the item is centered again. Type another number and the reference becomes Left /
   Bottom with that number. A Center from versions 5.388–5.389 (a number from the middle) on opening the shape: if it sat
   exactly in the middle it stays Center, otherwise it becomes Left / Bottom in the same place.
+- **From a slanted edge** (16 Dec 2026): a hole, a window, a Stamp and a Sandblast are measured **from the edge — square
+  to it**, the way it is marked with a tape: on a parallelogram lying down, Left from the left slanted edge is 7 1/4,
+  16 1/2, 24 7/8… Click the number — the menu has **edge** (from the edge), **↔** (horizontally) and **↕** (vertically),
+  as for hinges on a slant; each size keeps its own choice, and it shows on the print. The number is typed the chosen
+  way, and the other number does not change; when the glass changes, the item keeps both numbers. A straight edge has no
+  choice — all three give the same number there.
+- **Left / Right on glass with a vertical edge** (16 Dec 2026): if the glass has a vertical edge on that side, Left / Right
+  is measured from it even when the item is above or below its end; the edge is carried on the drawing with a thin line.
 - **Holes in the Finished DXF** — in the **With cutouts** file: inside the glass as a circle on the HOLES layer, across
   an edge, a window or a cutout as part of the outline. The No / With cutouts choice also appears when the glass has
   holes only. A hole outside the glass or inside a window is not written; if it touches the glass, that part is; ERP says
