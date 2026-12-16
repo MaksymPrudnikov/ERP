@@ -224,7 +224,10 @@ function shapeSheetBusy(P){
   var g={P:P,b:fabEdgeBounds(P)},busy={marks:[],holes:[]};
   shapeManufacturingItems().forEach(function(item){
     if(item.type==='hole'){if(shapeManufacturingHolePosition(item,g))busy.holes=busy.holes.concat(shapeHoleCenters(item).map(function(c){return {at:c,d:inch(item.diameter)||.75};}));return;}
-    var pt=shapeManufacturingEdgePoint(item,g);if(pt)busy.marks.push([pt.x,pt.y]);
+    var pt=shapeManufacturingEdgePoint(item,g);if(!pt)return;var m=[pt.x,pt.y];
+    /* Зажим стоит на стекле (B4): его место — внутрь от кромки, in — куда. */
+    if(item.type==='clamp'&&!item.cutoutId&&pt.edge){var n=shapeMiInward(P,pt.x,pt.y,pt.edge.start,pt.edge.end,.25);if(n[0]||n[1])m.in=n;}
+    busy.marks.push(m);
   });
   /* Размеры меток, как они встанут: накладка проходит вхолостую и отдаёт их. */
   busy.dims=function(F,points){

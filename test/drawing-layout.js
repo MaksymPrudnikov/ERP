@@ -77,11 +77,11 @@ module.exports=async function({page,eq}){
   const onGlass=f=>pts.some(p=>Math.abs(p[0]-f[0])<.01&&Math.abs(p[1]-f[1])<.01);
   return {above:+w.getAttribute('y')<top,text:w.textContent,feet:feet.filter(onGlass).length,ends:feet.map(f=>f[0]).sort((a,b)=>a-b).map(x=>Math.round(x))[0]===Math.round(left)&&Math.round(feet.map(f=>f[0]).sort((a,b)=>b-a)[0])===Math.round(right)};
  }),{above:true,text:'1349.38',feet:2,ends:true});
- /* Углы в мм — по выбору, как на дюймовом листе (08.12.2026): у прямоугольника их нет. */
+ /* Углы в мм — по выбору, как на дюймовом листе (08.12.2026): у прямоугольника их нет. Косая кромка A — тоже линия (B1, 16.12.2026). */
  eq('mm: every label is a layout item with an mm key named by its edges; angles only by choice',await t.p.evaluate(()=>{
   const keys=[...dlMm(dlOwner()).querySelectorAll('.shape-layout-item')].map(g=>g.getAttribute('data-layout-key'));
   return {all:keys.every(k=>k.indexOf('mm:')===0),edges:keys.filter(k=>/^mm:edge:/.test(k)&&!/\|line$/.test(k)).sort(),angles:keys.filter(k=>k.indexOf('mm:angle:')===0).sort(),lines:keys.filter(k=>/\|line$/.test(k)).sort()};
- }),{all:true,edges:['mm:edge:A','mm:edge:B'],angles:[],lines:['mm:edge:B|line','mm:overall:height|line','mm:overall:width|line']});
+ }),{all:true,edges:['mm:edge:A','mm:edge:B'],angles:[],lines:['mm:edge:A|line','mm:edge:B|line','mm:overall:height|line','mm:overall:width|line']});
  eq('mm: the width line can be dragged to the far side; extensions follow it from the glass',await t.p.evaluate(()=>{
   const d=dlOwner();d.drawingLayout={'mm:overall:width|line':{dy:900}};
   const doc=dlMm(d),g=doc.querySelector('[data-layout-key="mm:overall:width|line"]'),line=g.querySelector('line[marker-start]');

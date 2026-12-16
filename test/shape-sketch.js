@@ -242,6 +242,27 @@ module.exports=async function({page,eq}){
   return [deg(mm('arch')),deg(mm('quarter')),rad(inch('arch')),rad(inch('pillow')).length,rad(inch('corner'))];
  }),[[4,2,'157.38°','157.38°'],[3,3],[['R 19 1/2',true]],4,[['R 6',true]]]);
 
+ /* План правок 15.12, B2 (заметка 88642): у вогнутой R 3 выноска шла ломаной вбок через стекло, стрелка мимо середины дуги. */
+ eq('B2: выноска радиуса — прямо по радиусу дуги, число на её конце, размерные линии не перечёркивает',await run(()=>{
+  const SK=ShapeSketch,s=SK.empty(),k=1-Math.SQRT1_2,Q=[[0,0],[60,0],[60,12],[58,14],[41,14],[38,17],[38,58],[36,60],[0,60]],P=Q.map(q=>SK.addPt(s,q[0],q[1]).id),h={2:-2*k,4:3*k,6:-2*k};
+  P.forEach((id,i)=>SK.addSide(s,id,P[(i+1)%P.length],h[i]!=null?{t:'arc',h:h[i]}:null));skOpen(s);
+  const g=skSvg(shapeProdDxfDrawingSvg(false,true)).querySelector('.shape-metric-radius[data-radius-mm="76.20"]'),l=g.querySelector('line'),t=g.querySelector('text'),v=(e,a)=>+e.getAttribute(a);
+  const a=Math.atan2(v(l,'y1')-v(l,'y2'),v(l,'x1')-v(l,'x2'))*180/Math.PI,b=Math.atan2(v(t,'y')-5-v(l,'y2'),v(t,'x')-v(l,'x2'))*180/Math.PI;
+  const r=((a+45)%180+180)%180;return [t.textContent.trim(),r<6||r>174,Math.abs(((a-b)+540)%360-180)<8];
+ }),['R 3',true,true]);
+
+ eq('B4: зажим на скошенной кромке — на стекле вплотную к кромке, длина кромки и размер положения его не задевают',await run(()=>{
+  const SK=ShapeSketch,s=SK.empty(),Q=[[0,0],[31.3125,0],[31.3125,21.875],[17.1875,45.3125],[0,21.875]],P=Q.map(q=>SK.addPt(s,q[0],q[1]).id);
+  P.forEach((id,i)=>SK.addSide(s,id,P[(i+1)%P.length]));skOpen(s);sDraft.manufacturingItems=[skMark({type:'clamp',edgeId:'seg4',distance:9,model:'SCU4'})];
+  const T=shapeProdDxfTransform(),a=shapeAt(T,[17.1875,45.3125]),b=shapeAt(T,[0,21.875]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const off=p=>((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/L,svg=skSvg(shapeProdDxfDrawingSvg(false,true));
+  /* Точка на кромке — первым translate, сдвиг внутрь — вторым: центр зажима — их сумма. */
+  const c=[...svg.querySelector('.shape-mi-marker.clamp g.shape-feature').getAttribute('transform').matchAll(/translate\(([-\d.]+) ([-\d.]+)\)/g)].reduce((p,m)=>[p[0]+ +m[1],p[1]+ +m[2]],[0,0]);
+  const inside=Math.sign(off(shapeAt(T,[15,15]))),d=off(c)*inside,v=(e,k)=>+e.getAttribute(k),n=[...svg.querySelectorAll('line.shape-sketch-note')].find(l=>Math.abs(off([v(l,'x1'),v(l,'y1')])-off([v(l,'x2'),v(l,'y2')]))<1&&Math.hypot(v(l,'x2')-v(l,'x1'),v(l,'y2')-v(l,'y1'))>L*.8);
+  const nd=n&&off([v(n,'x1'),v(n,'y1')])*inside,pos=[...svg.querySelectorAll('.shape-mi-marker.clamp text')].map(x=>x.textContent.trim());
+  return [Math.round(d),!!n&&(nd<0||nd>d+16),pos.includes('9'),pos.includes('SCU4')];
+ }),[13,true,true,true]);
+
  eq('лист цеха: катеты среза угла, отверстия одного ряда — разными строками, клемма на кромке выреза — размер у выреза, обработка не на числах',await run(()=>{
   skOpen(SKEX.corner());const legs=[...skSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('.shape-metric-length')].map(x=>x.textContent.trim()).filter(x=>/×/.test(x));
   skOpen(SKEX.rect());sDraft.manufacturingItems=[skMark({type:'hole',x:10,y:12,diameter:'1/2'}),skMark({type:'hole',x:30,y:12,diameter:'1/2'})];
@@ -367,6 +388,17 @@ module.exports=async function({page,eq}){
   await run(()=>{const s=shapeNormalizeSource(sDraft.source).sketch,P=s.P.map(q=>q.id);s.L={['dx|||'+P[4]+'|'+P[3]+'|']:{o:2,t:0,d:1},['dist|||'+P[0]+'|'+P[2]+'|']:{o:6,t:-8,d:1}};shapeSketchOpen();shapeSketchWin.app.set(s);document.querySelector("[data-sk='save']").click();});
   r.moved=await spot();return r;
  })(),{plans:1,auto:{dxBelow:false,distBelow:false},moved:{dxBelow:true,distBelow:true}});
+
+ /* B1 плана 15.12.2026: «84 7/8 вообще взять не могу» — размер Size между точками двигается поперёк себя. */
+ /* На листе есть и другие Size (по косым сторонам) со своими выносными: считаем только новые — две, у сдвинутого. */
+ eq('B1: размер Size между точками на листе — линия с числом ходит только поперёк себя, выносные от точек до неё',await run(()=>{
+  shapeSketchClose();skOpen(skOwner());
+  const draw=()=>skSvg(shapeProdDxfDrawingSvg(true,false)),line=d=>[...d.querySelectorAll('[data-layout-key$="|line"]')].find(g=>/note:dist:/.test(g.getAttribute('data-layout-key'))),
+   feet=d=>[...d.querySelectorAll('.shape-sketch-notes .shape-dim-foot:not([data-foot-of])')].map(l=>l.getAttribute('x2')+','+l.getAttribute('y2')).join(' ');
+  const d0=draw(),g0=line(d0);if(!g0)return 'нет линии';const key=g0.getAttribute('data-layout-key'),f0=feet(d0);
+  sDraft.drawingLayout=Object.assign({},sDraft.drawingLayout,{[key]:{dx:0,dy:40}});const d1=draw(),g1=line(d1),f1=feet(d1);sDraft.drawingLayout={};
+  return {axis:g0.getAttribute('data-layout-axis'),moved:/translate/.test(g1.getAttribute('transform')||''),num:!!g1.querySelector('[data-layout-key="'+key.slice(0,-5)+'"]'),feet:f1.split(' ').filter(x=>x&&f0.split(' ').indexOf(x)<0).length===2};
+ }),{axis:'n',moved:true,num:true,feet:true});
 
  eq('мм: уход со стрелкой (клавиша и набранная) и длина в скобках — мм; после in все числа окна в дюймах, в мм — до десятой, и заданные',await (async()=>{
   const rect=()=>run(()=>{shapeSketchClose();skOpen();const SK=ShapeSketch,s=SK.empty(),P=[[0,0],[1000.04/25.4,0],[1000.04/25.4,762.5/25.4],[0,762.5/25.4]].map(q=>SK.addPt(s,q[0],q[1]).id),E=P.map((id,i)=>SK.addSide(s,id,P[(i+1)%4]).id);[0,1,2,3].forEach(i=>SK.set(s,{k:'out',e:E[i],ax:i%2?'v':'h'},0));SK.set(s,{k:'len',e:E[0]},1000.04/25.4);SK.set(s,{k:'len',e:E[1]},762.5/25.4);s.u='mm';shapeSketchWin.app.set(s);});

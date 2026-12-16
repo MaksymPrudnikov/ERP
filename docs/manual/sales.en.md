@@ -394,6 +394,20 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   inside the right column; when inside the numbers would overlap (a narrow grid), the height column goes outside on the
   **left** — the ladder is on the right — and the overall size moves out. The gap from the edge to the bar is a black
   band, wider gap — wider band; no dashed line. Muntin numbers keep clear of the sizes of holes, cutouts and hardware.
+- **Slanted sizes** (16.12.2026, B1): the length of a slanted side (the line with arrows from end to end) and a 2D sketch
+  **Size** between two points (a diagonal) can also be dragged **by the line** — only across itself, the number and the
+  leaders go with it. That line's menu has **− +** (closer to the shape / further, 8-point step) and **Hide Reset**. The
+  place is kept in the revision.
+- **Radius leader** (16.12.2026, B2): on a 2D sketch / DXF sheet the R label of an arc stands on the straight line from the
+  arc centre through the middle of the arc, and its leader runs along that line to the arc. The leader does not cross dimension
+  lines; only when that line is taken does the label move aside.
+- **Angle number** (16.12.2026, B3): inside the angle when there is room; when the inside is taken (for example by hole
+  dimensions), right next to the corner outside it, with a short leader to the arc. It can be dragged like any label.
+- **Clamp** (16 Dec 2026, B4): the symbol sits on the glass, flush against its edge, not across it. The position
+  dimension still goes to the point on the edge; the edge length and labels keep clear of the symbol.
+- **Hole Ø label and C-C** (16 Dec 2026, B5): the Ø label keeps clear of the numbers of every hole dimension and, with no
+  room nearby, moves out on a leader. A C-C number that sat on an offset number moves to the other side of its line or
+  nearer its end; a C-C moved by hand stays where it is.
 - **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
   (left and right edge processing) — under its lower end, for a size above its line — above the number.
 - **The menu stays put** (11 Dec 2026): while the same label is selected, after **−**, **+**, **A+**, **↻**, **Hide** the

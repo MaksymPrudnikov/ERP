@@ -107,6 +107,8 @@ function shapeLayoutMenuSvg(key,cx,cy,vw,o){
   /* Кнопка меню: [подпись, [действие, аргументы…], ширина] — действие уходит в onActStop. Линия размера и уголок
      (noScale) не растут и не поворачиваются: линия меряет своё направление. */
   o=o||{};var k=String(key==null?'':key),ed=SHAPE_LAYOUT_EDIT[k],btn=(ed&&ed.nudge?[['−',[shapeFabDimNudge,k,-1],24],['+',[shapeFabDimNudge,k,1],24]]:[]).concat(o.noScale?[]:[['A−',[shapeLayoutScale,k,-1],28],['A+',[shapeLayoutScale,k,1],28],['↻',[shapeLayoutTurn,k],28]]).concat([o.hidden?['Show',[shapeLayoutShow,k],40]:['Hide',[shapeLayoutHide,k],40],['Reset',[shapeLayoutReset,k],44]]);
+  /* Линия, у которой известна сторона наружу (o.out — косая и линия ступеньки): − / + ведут её к фигуре и от неё (B1). */
+  if(o.out&&!(ed&&ed.nudge))btn=[['−',[shapeLayoutLineStep,k,-1,o.out[0],o.out[1]],24],['+',[shapeLayoutLineStep,k,1,o.out[0],o.out[1]],24]].concat(btn);
   /* Линия цепочки: −/+ по-прежнему двигают всю цепочку разом. */
   if(o.chainKey){var ck=String(o.chainKey);btn.push(['Chain −',[shapeNudgeMetricLabel,ck,-1],56],['Chain +',[shapeNudgeMetricLabel,ck,1],56]);}
   if(ed&&ed.extra)btn=btn.concat(ed.extra);
@@ -270,6 +272,22 @@ function shapeAnnLineItem(opts,key,body,a,b,pos,dir,chainKey,feet){
   if(opts.interactive)hit=dir==='h'?'<line class="shape-layout-hit" x1="'+a+'" y1="'+pos+'" x2="'+b+'" y2="'+pos+'" stroke="transparent" stroke-width="10"/>':'<line class="shape-layout-hit" x1="'+pos+'" y1="'+a+'" x2="'+pos+'" y2="'+b+'" stroke="transparent" stroke-width="10"/>';
   var cx=dir==='h'?(a+b)/2:pos,cy=dir==='h'?pos:(a+b)/2;
   return ext+shapeAnnItem(opts,lk,hit+body,cx,cy,{axis:dir==='h'?'y':'x',noScale:true,menuGap:dir==='h'?26:0,chainKey:chainKey,vw:opts.vw});
+}
+/* Косая линия размера (длина косой стороны, размер между точками 2D sketch) двигается мышью только поперёк себя, как линия
+   ↔ / ↕ (владелец, B1 плана 15.12.2026: «84 7/8 вообще взять не могу», «29 1/16 хочу выше»). Ключ — ключ числа + '|line',
+   сдвиг хранится в drawingLayout ревизии. a, b — измеряемые точки, n — единичная нормаль наружу, off — место линии по
+   умолчанию, line(p, q) — SVG самой линии, inner — что ездит вместе с ней (число), ext {gap, over, color, width} —
+   выносные: от a, b (с зазором gap) до линии там, где она стоит сейчас. Ответ {svg, off — где линия сейчас, mid — её середина}. */
+function shapeAnnSlantLine(opts,key,a,b,n,off,line,inner,ext){
+  var nx=Math.round(n[0]*1e4)/1e4,ny=Math.round(n[1]*1e4)/1e4,lk=key+'|line',
+      lo={axis:Math.abs(nx)<1e-9?'y':Math.abs(ny)<1e-9?'x':'n',nx:nx,ny:ny,out:[nx,ny],noScale:true,menuGap:Math.abs(nx)<1e-9?26:0,vw:opts&&opts.vw},
+      r=shapeLayoutRec(opts,lk),sh=shapeAnnAxisShift(lo,+r.dx||0,+r.dy||0),e=off+sh[0]*nx+sh[1]*ny,
+      at=function(w,d){return [Math.round((w[0]+nx*d)*10)/10,Math.round((w[1]+ny*d)*10)/10];},p=at(a,off),q=at(b,off),
+      feet=[a,b].map(function(w){var f=at(w,ext.gap),t=at(w,e+(e>=ext.gap?ext.over:-ext.over));
+        return Math.hypot(f[0]-t[0],f[1]-t[1])<1?'':'<line class="shape-dim-foot" x1="'+f[0]+'" y1="'+f[1]+'" x2="'+t[0]+'" y2="'+t[1]+'" stroke="'+ext.color+'" stroke-width="'+ext.width+'"/>';}).join(''),
+      hit=opts&&opts.interactive?'<line class="shape-layout-hit" x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="transparent" stroke-width="10"/>':'',
+      mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;
+  return {off:e,mid:[Math.round((mx+sh[0])*10)/10,Math.round((my+sh[1])*10)/10],svg:feet+shapeAnnItem(opts,key&&lk,hit+line(p,q)+(inner||''),mx,my,lo)};
 }
 function shapeAnnDimHidden(opts,key){return shapeLayoutHidden(opts,key)?key:shapeLayoutHidden(opts,key&&key+'|line')?key+'|line':'';}
 function shapeAnnDimH(x1,x2,y,label,opts,key,chainKey){

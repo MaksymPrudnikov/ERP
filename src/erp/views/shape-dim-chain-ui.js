@@ -381,22 +381,25 @@ function shapeHoleLanes(T,g){
    расстояние, поэтому выносные линии ей не нужны. Между центрами ничего нет,
    стрелки упираются точно в окружности. Сдвинуть линию с ряда, если она мешает,
    по-прежнему можно кнопками − / +. */
-function shapeHoleInternalDimsSvg(item,centerPx,T,selected,sideRight,sideTop){
+function shapeHoleInternalDimsSvg(item,centerPx,T,selected,sideRight,sideTop,alt){
+  /* alt (B5) — другое место числа C-C, когда на своём оно садилось на число отступа: flip — другая сторона линии, t — доля
+     линии, где стоит число (обычно середина). */
+  alt=alt||{};var fl=alt.flip?-1:1,at=function(p,q,k){return alt.t==null?null:p[k]+(q[k]-p[k])*alt.t;};
   var count=shapeHoleCount(item);if(count===1||centerPx.length<count)return '';
   /* C-C — от центра до центра (11.12.2026): круг без заливки, линия видна внутри. */
   var r=0;
   if(count===2){
-    var vertical=shapeHoleAxis(item)==='vertical',dir=vertical?(sideRight?-1:1):(sideTop?1:-1),a=centerPx[0],b=centerPx[1];
-    var pair=shapeDimChainSvg({id:item.id,axis:'c',vertical:vertical,a:a,b:b,pos:vertical?a[0]:a[1],dir:dir,side:dir,trimA:r,trimB:r,
+    var vertical=shapeHoleAxis(item)==='vertical',dir=fl*(vertical?(sideRight?-1:1):(sideTop?1:-1)),a=centerPx[0],b=centerPx[1];
+    var pair=shapeDimChainSvg({id:item.id,axis:'c',vertical:vertical,a:a,b:b,pos:vertical?a[0]:a[1],dir:dir,side:dir,trimA:r,trimB:r,mid:at(a,b,vertical?1:0),
       text:shapeDrawingDim16(shapeHoleSpacing(item)),selected:selected,T:T});
     return `<g class='shape-hole-pair-dim'>${pair}</g>`;
   }
   /* Цифра вертикального C-C уходит в сторону ОТ базовой кромки — там же по ряду
      отверстия идёт размер положения, и две цифры садились друг на друга. */
-  var lower=centerPx[0],upper=centerPx[1],third=centerPx[2],vDir=sideRight?-1:1,hDir=sideTop?1:-1;
-  var verticalDim=shapeDimChainSvg({id:item.id,axis:'cv',vertical:true,a:lower,b:upper,pos:lower[0],dir:vDir,side:vDir,trimA:r,trimB:r,
+  var lower=centerPx[0],upper=centerPx[1],third=centerPx[2],vDir=fl*(sideRight?-1:1),hDir=fl*(sideTop?1:-1);
+  var verticalDim=shapeDimChainSvg({id:item.id,axis:'cv',vertical:true,a:lower,b:upper,pos:lower[0],dir:vDir,side:vDir,trimA:r,trimB:r,mid:at(lower,upper,1),
     text:shapeDrawingDim16(shapeHoleTripleVSpacing(item)),selected:selected,T:T});
-  var horizontalDim=shapeDimChainSvg({id:item.id,axis:'ch',vertical:false,a:upper,b:third,pos:upper[1],dir:hDir,side:hDir,trimA:r,trimB:r,
+  var horizontalDim=shapeDimChainSvg({id:item.id,axis:'ch',vertical:false,a:upper,b:third,pos:upper[1],dir:hDir,side:hDir,trimA:r,trimB:r,mid:at(upper,third,0),
     text:shapeDrawingDim16(shapeHoleTripleHSpacing(item)),selected:selected,T:T});
   return `<g class='shape-hole-pair-dim'>${verticalDim}${horizontalDim}</g>`;
 }
