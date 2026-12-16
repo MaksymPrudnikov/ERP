@@ -256,7 +256,8 @@ module.exports=async function({page,eq}){
   P.forEach((id,i)=>SK.addSide(s,id,P[(i+1)%P.length]));skOpen(s);sDraft.manufacturingItems=[skMark({type:'clamp',edgeId:'seg4',distance:9,model:'SCU4'})];
   const T=shapeProdDxfTransform(),a=shapeAt(T,[17.1875,45.3125]),b=shapeAt(T,[0,21.875]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);
   const off=p=>((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/L,svg=skSvg(shapeProdDxfDrawingSvg(false,true));
-  const m=svg.querySelector('.shape-mi-marker.clamp g.shape-feature').getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/),c=[+m[1],+m[2]];
+  /* Точка на кромке — первым translate, сдвиг внутрь — вторым: центр зажима — их сумма. */
+  const c=[...svg.querySelector('.shape-mi-marker.clamp g.shape-feature').getAttribute('transform').matchAll(/translate\(([-\d.]+) ([-\d.]+)\)/g)].reduce((p,m)=>[p[0]+ +m[1],p[1]+ +m[2]],[0,0]);
   const inside=Math.sign(off(shapeAt(T,[15,15]))),d=off(c)*inside,v=(e,k)=>+e.getAttribute(k),n=[...svg.querySelectorAll('line.shape-sketch-note')].find(l=>Math.abs(off([v(l,'x1'),v(l,'y1')])-off([v(l,'x2'),v(l,'y2')]))<1&&Math.hypot(v(l,'x2')-v(l,'x1'),v(l,'y2')-v(l,'y1'))>L*.8);
   const nd=n&&off([v(n,'x1'),v(n,'y1')])*inside,pos=[...svg.querySelectorAll('.shape-mi-marker.clamp text')].map(x=>x.textContent.trim());
   return [Math.round(d),!!n&&(nd<0||nd>d+16),pos.includes('9'),pos.includes('SCU4')];
