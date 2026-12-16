@@ -1,47 +1,56 @@
 /* =====================================================================
    erp/views/shape-draw-settings-ui · шестерёнка «Drawing settings» в редакторе фигуры
-   План правок 15.12, D2 (решение владельца 15.12): иконка между Cutting Shape и Print
-   заменена шестерёнкой, в ней — настройки вида чертежа. Значения по умолчанию — в Data →
-   Company & print → Forms → Drawing (erp/documents/drawing-form); здесь — только то, что
-   у этого чертежа иначе, оно хранится в фигуре (def.drawingStyle) и идёт на печатный лист.
-   Пустое поле — как в Data. Metric detail (мм и углы на экране) переехал сюда же.
-   Hole Ø labels — подпись диаметра одна на размер (D3, shape-mark-drawing-ui) или у каждого; она видна и на экране.
-   Bold — весь текст листа жирный или обычный (класс dw-thin, как в Data).
-   IN : sDraft, drawStyle, DRAW_UNITS, DRAW_TEXT, DRAW_LINES, shapeMetricToggleButton
+   План правок 15.12, D2. Вид панели согласован с владельцем 16.12 (рисунок D2_шестерёнка_3_просто):
+   только переключатели, без «As Data»; выделено то, что действует сейчас. Значения по умолчанию —
+   в Data → Company & print → Forms → Drawing (erp/documents/drawing-form); здесь хранится только то,
+   что у этого чертежа иначе (def.drawingStyle), и оно идёт на печатный лист. Выбор, равный Data,
+   не хранится. Text size и Lines — множитель к Data (S ×0,8 · L ×1,25; Thin ×0,7 · Thick ×1,4).
+   Metric detail (мм и углы на экране) — здесь же.
+   IN : sDraft, drawStyle, shapeNormalizeDrawStyle, shapeMetricToggleButton
    OUT: shapeDrawSetButton — шестерёнка и панель; shapeDrawSetToggle, setShapeDrawStyle,
-        shapeDrawStyleReset — действия панели
+        shapeDrawPick, shapeDrawStyleReset — действия панели
    ===================================================================== */
 var sDrawSetOpen=false;
 function shapeDrawSetToggle(){sDrawSetOpen=!sDrawSetOpen;render();}
+var SHAPE_DRAW_PICKS=[
+  ['units','Units',[['in','in'],['mm','mm']]],
+  ['alt','Second units',[['','none'],['mm','mm'],['in','in']]],
+  ['bold','Text',[[true,'Bold'],[false,'Normal']]],
+  ['holeLabels','Hole Ø labels',[['group','One per size'],['each','Each hole']]],
+  ['textScale','Text size',[[.8,'S'],[1,'M'],[1.25,'L']]],
+  ['lineScale','Lines',[[.7,'Thin'],[1,'Normal'],[1.4,'Thick']]]
+];
+/* Дюймы с дробями и десятичные — один выбор «in». */
+function shapeDrawUnitFam(v){return v==='mm'?'mm':v&&v!=='none'?'in':'';}
+/* Что действует сейчас: своё у чертежа, иначе Data. */
+function shapeDrawNow(k){
+  var own=sDraft.drawingStyle||{},data=drawStyle();
+  if(k==='units'||k==='alt')return shapeDrawUnitFam(own[k]!=null?own[k]:data[k]);
+  if(k==='textScale'||k==='lineScale')return own[k]||1;
+  return own[k]!=null?own[k]:data[k];
+}
 /* Пустое значение или то же, что в Data, не хранится. */
 function setShapeDrawStyle(k,v){
-  var redraw=k==='holeLabels';
   var own=Object.assign({},sDraft.drawingStyle||{});
-  v=v==null?'':String(v).trim();
-  if(v==='')delete own[k];else own[k]=k==='bold'?v==='on':['units','alt','holeLabels'].indexOf(k)>=0?v:Number(v);
+  if(v===''||v==null)delete own[k];else own[k]=v;
   own=shapeNormalizeDrawStyle(own);
   if(own)sDraft.drawingStyle=own;else delete sDraft.drawingStyle;
-  if(redraw)render();
+  render();
+}
+function shapeDrawPick(k,v){
+  var data=drawStyle(),unit=k==='units'||k==='alt',
+      same=unit?shapeDrawUnitFam(data[k])===shapeDrawUnitFam(v):k==='textScale'||k==='lineScale'?v===1:data[k]===v;
+  setShapeDrawStyle(k,same?'':unit?(v==='in'?'in16':v||'none'):v);
 }
 function shapeDrawStyleReset(){delete sDraft.drawingStyle;render();}
 function shapeDrawSetPanel(metricOff){
-  var data=drawStyle(),own=sDraft.drawingStyle||{},unitName=function(v){var u=DRAW_UNITS.concat([['group','One per size'],['each','At every hole']]).find(function(x){return x[0]===v;});return u?u[1]:'None';};
-  var boldNow=own.bold==null?'':own.bold?'on':'off';
-  var opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+esc(l)+'</option>';};
-  var sel=function(k,list){var cur=own[k]==null?'':own[k];
-    return '<select data-draw-own="'+k+'" '+onAct('change',setShapeDrawStyle,k,EL_VALUE)+'>'+opt('','As Data · '+unitName(data[k]),cur)+list.map(function(u){return opt(u[0],u[1],cur);}).join('')+'</select>';};
-  var num=function(k,label,now){var d=data[k]||now;
-    return '<label><span>'+esc(label)+'</span><input inputmode="decimal" data-draw-own="'+k+'" placeholder="'+d+'" title="Empty — as Data ('+d+')" value="'+(own[k]==null?'':own[k])+'" '+onAct('change',setShapeDrawStyle,k,EL_VALUE)+'></label>';};
+  var row=function(p){var k=p[0],now=shapeDrawNow(k);
+    return '<div class="shape-draw-row"><span>'+esc(p[1])+'</span><div class="shape-draw-seg" data-draw-pick="'+k+'">'+p[2].map(function(o){
+      return '<button type="button" class="'+(now===o[0]?'on':'')+'" '+onAct('click',shapeDrawPick,k,o[0])+'>'+esc(o[1])+'</button>';}).join('')+'</div></div>';};
   return '<div class="shape-draw-panel" data-draw-panel'+(sDrawSetOpen?'':' hidden')+'>'+
     '<b>On screen</b>'+shapeMetricToggleButton(metricOff)+
-    '<b>Printed sheet · this drawing</b><small>Empty — as Data → Forms → Drawing</small>'+
-    '<label><span>Units</span>'+sel('units',DRAW_UNITS)+'</label>'+
-    '<label><span>Second units</span>'+sel('alt',[['none','None']].concat(DRAW_UNITS))+'</label>'+
-    '<label><span>Text</span><select data-draw-own="bold" '+onAct('change',setShapeDrawStyle,'bold',EL_VALUE)+'>'+opt('','As Data · '+(data.bold?'Bold':'Regular'),boldNow)+opt('on','Bold',boldNow)+opt('off','Regular',boldNow)+'</select></label>'+
-    '<label><span>Hole Ø labels</span>'+sel('holeLabels',[['group','One per size'],['each','At every hole']])+'</label>'+
-    '<i>Text size, px</i>'+DRAW_TEXT.map(function(t){return num(t[0],t[1],t[2]);}).join('')+
-    '<i>Line width, px</i>'+DRAW_LINES.map(function(t){return num(t[0],t[1],t[2]);}).join('')+
-    '<button type="button" class="shape-draw-reset" '+(sDraft.drawingStyle?'':'disabled ')+onAct('click',shapeDrawStyleReset)+'>Reset to Data</button></div>';
+    '<b>Printed sheet</b>'+SHAPE_DRAW_PICKS.map(row).join('')+
+    (sDraft.drawingStyle?'<button type="button" class="shape-draw-reset" '+onAct('click',shapeDrawStyleReset)+'>Reset</button>':'')+'</div>';
 }
 function shapeDrawSetButton(metricOff){
   var own=!!sDraft.drawingStyle;

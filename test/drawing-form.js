@@ -131,19 +131,22 @@ module.exports=async function({page,eq}){
  }),{run:true,key:true,stored:true,archived:{mm:false,land:false,co:'Old Glass Co'},back:{mm:true,land:true,co:'New Glass Co'}});
  /* План правок 15.12, D2: шестерёнка в редакторе фигуры вместо иконки мм. В ней Metric detail (экран) и вид печатного
     листа этого чертежа поверх Data: хранится в фигуре только поменянное, отпечаток ревизии тот же, Reset — снова как в Data. */
- eq('D2: шестерёнка — Metric detail внутри; Units mm у этого чертежа печатает мм при Data в дюймах; в фигуре только поменянное; Reset',await t.p.evaluate(()=>{
+ eq('D2: шестерёнка — переключатели без «As Data»; Units mm у этого чертежа печатает мм при Data в дюймах; L ×1,25, Thick ×1,4; в фигуре только поменянное; Reset',await t.p.evaluate(()=>{
   DB.formTemplate={};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';sDraft=normalizeShapeDef(sDraft);render();
   const nums=()=>{const r=shapeDraftResult();return [...dfDoc(salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false),'PRODUCTION DRAWING')).querySelectorAll('.sheet-field svg text')].map(e=>e.textContent).filter(x=>/\d/.test(x)).sort();};
   const fp0=shapeFingerprint(normalizeShapeDef(sDraft)),before=nums(),gear=document.querySelector('.shape-view-tabs .shape-draw-gear'),hidden0=document.querySelector('[data-draw-panel]').hidden;
   gear.click();const panel=document.querySelector('[data-draw-panel]'),inside=!!panel.querySelector('.shape-metric-toggle');
-  const u=panel.querySelector('[data-draw-own="units"]');u.value='mm';u.dispatchEvent(new Event('change'));
-  const n=panel.querySelector('[data-draw-own="dimSize"]');n.value='';n.dispatchEvent(new Event('change'));
+  const pick=(k,label)=>[...document.querySelectorAll('[data-draw-pick="'+k+'"] button')].find(x=>x.textContent===label).click();
+  const asData=document.querySelector('[data-draw-pick="units"] button.on').textContent,words=/As Data/.test(document.querySelector('[data-draw-panel]').textContent);
+  pick('units','mm');pick('textScale','M');
   const own=JSON.parse(JSON.stringify(normalizeShapeDef(sDraft).drawingStyle)),mm=nums(),fp1=shapeFingerprint(normalizeShapeDef(sDraft));
+  pick('textScale','L');const big=drawStyle(undefined,normalizeShapeDef(sDraft).drawingStyle).dimSize,ownL=normalizeShapeDef(sDraft).drawingStyle.textScale;
+  pick('textScale','M');pick('lineScale','Thick');const thick=drawStyle(undefined,normalizeShapeDef(sDraft).drawingStyle).edgeW;pick('lineScale','Normal');
   render();const lit=document.querySelector('.shape-draw-gear').classList.contains('own');
   shapeDrawStyleReset();const back=nums(),gone=normalizeShapeDef(sDraft).drawingStyle===undefined;
   sDrawSetOpen=false;cancelShapeEdit();
-  return {hidden0,inside,own,before,mm,sameFp:fp0===fp1,lit,back:back.join()===before.join(),gone};
- }),{hidden0:true,inside:true,own:{units:'mm'},before:['37','37','71','71'],mm:['1803.4','1803.4','939.8','939.8'],sameFp:true,lit:true,back:true,gone:true});
+  return {hidden0,inside,asData,words,own,big,ownL,thick,before,mm,sameFp:fp0===fp1,lit,back:back.join()===before.join(),gone};
+ }),{hidden0:true,inside:true,asData:'in',words:false,own:{units:'mm'},big:22.5,ownL:1.25,thick:2.7,before:['37','37','71','71'],mm:['1803.4','1803.4','939.8','939.8'],sameFp:true,lit:true,back:true,gone:true});
  eq('D2/D1: Bold — Data и шестерёнка (класс dw-thin на листе); размеры сервисов на экране мельче габарита и не жирные',await t.p.evaluate(()=>{
   DB.formTemplate={};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';
   sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'mi-h',type:'hole',x:5,y:6,diameter:'1/2'})];sDraft=normalizeShapeDef(sDraft);sWorkspaceTab='cutout';render();
@@ -151,7 +154,7 @@ module.exports=async function({page,eq}){
   const svg=document.querySelector('#shapeLivePreview svg'),cs=sel=>{const e=svg.querySelector(sel);const c=getComputedStyle(e);return [parseFloat(c.fontSize),c.fontWeight];};
   const dims=[cs('.shape-mi-prod-dims text')];
   const plain=root();dfSave({bold:false});const dataThin=root();
-  shapeDrawSetToggle();const b=document.querySelector('[data-draw-own="bold"]');b.value='on';b.dispatchEvent(new Event('change'));const ownBold=root();
+  shapeDrawSetToggle();[...document.querySelectorAll('[data-draw-pick="bold"] button')].find(x=>x.textContent==='Bold').click();const ownBold=root();
   sDrawSetOpen=false;cancelShapeEdit();DB.formTemplate={};
   return {plain,dataThin,ownBold,hole:dims[0]};
  }),{plain:'print-shape-sheet',dataThin:'print-shape-sheet dw-thin',ownBold:'print-shape-sheet',hole:[14,'400']});

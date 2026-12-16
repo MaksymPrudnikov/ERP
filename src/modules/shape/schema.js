@@ -314,13 +314,15 @@ const SHAPE_LAYOUT_OFF_MAX=1200,SHAPE_LAYOUT_SCALE_MIN=.6,SHAPE_LAYOUT_SCALE_MAX
 /* Вид печатного листа этого чертежа (шестерёнка, план правок 15.12, D2): только то, что
    поменяли против Data → Forms → Drawing. Пусто — не хранится, старые формы не меняются;
    в отпечаток ревизии не входит. alt 'none' — вторых единиц нет, хотя в Data они есть. */
-var SHAPE_DRAW_UNITS=['in16','in','mm'],SHAPE_DRAW_NUMS={dimSize:[6,40],noteSize:[6,40],labelSize:[6,40],serviceSize:[6,40],edgeW:[.2,12],lineW:[.2,12],featureW:[.2,12]};
+var SHAPE_DRAW_UNITS=['in16','in','mm'],SHAPE_DRAW_SCALES={textScale:[.8,1.25],lineScale:[.7,1.4]},SHAPE_DRAW_NUMS={dimSize:[6,40],noteSize:[6,40],labelSize:[6,40],serviceSize:[6,40],edgeW:[.2,12],lineW:[.2,12],featureW:[.2,12]};
 function shapeNormalizeDrawStyle(raw){
   var src=shapePlainObject(raw),out={};
   if(SHAPE_DRAW_UNITS.indexOf(src.units)>=0)out.units=src.units;
   if(src.alt==='none'||SHAPE_DRAW_UNITS.indexOf(src.alt)>=0)out.alt=src.alt;
   if(src.bold===true||src.bold===false)out.bold=src.bold;
   if(src.holeLabels==='group'||src.holeLabels==='each')out.holeLabels=src.holeLabels;
+  if(SHAPE_DRAW_SCALES.textScale.indexOf(src.textScale)>=0)out.textScale=src.textScale;
+  if(SHAPE_DRAW_SCALES.lineScale.indexOf(src.lineScale)>=0)out.lineScale=src.lineScale;
   Object.keys(SHAPE_DRAW_NUMS).forEach(function(k){
     var v=Number(src[k]),r=SHAPE_DRAW_NUMS[k];
     if(src[k]!==''&&src[k]!=null&&isFinite(v)&&v>0)out[k]=Math.round(Math.min(r[1],Math.max(r[0],v))*10)/10;

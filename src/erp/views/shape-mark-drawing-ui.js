@@ -12,7 +12,7 @@
         shapeAnnotationOverlaySvg, shapeStampMarkerSvg, shapeSandblastMarkerSvg — штамп и метки на теле; shapeMarkAt,
         shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной кромки; shapeMiInward — куда внутрь стекла от кромки;
         shapeSvgNumBoxes — места чисел в готовом SVG;
-        shapeHoleLabelPlan — одна подпись Ø на диаметр (D3)
+        shapeHoleLabelPlan, shapeHoleLegendSvg — одна подпись Ø на диаметр, строкой у центра стекла (D3)
    ===================================================================== */
 
 /* Размер от продолжения кромки — Left / Right от вертикальной (shapeRefSideEdge, A1 плана 15.12) или «от кромки» косой, когда
@@ -131,20 +131,54 @@ function shapeMiOnRadiusHTML(item,g){
   var p=[pt.x,pt.y];if(fabPointInPoly(p,g.P)||fabPointPolyDistance(p,g.P)<1/64)return '';
   return `<div class='validation-box warnbox compact-warning'><b>On the corner radius</b></div>`;
 }
-/* D3 (план правок 15.12): Ø одного диаметра подписан один раз. Самая частая группа — «8 × Ø 1/2» у первого отверстия,
-   у остальных подписи нет; другая группа из двух и больше — буква у каждого и «A: 2 × Ø 5/8» у первого; одиночное
-   отверстие — «Ø 5/8», как раньше. Hole labels → At every hole (Data или шестерёнка) — подпись у каждого, как было. */
+/* D3 (план правок 15.12; вид согласован с владельцем 16.12, рисунок D3_центр_4x1-2_2x3-4): Ø одного диаметра подписан
+   один раз — строкой по центру стекла, как STEP у юнита. Самая частая группа — «6 × Ø 1/2» без подписи у отверстий;
+   другая группа из двух и больше — буква у каждого отверстия и строка «A: 2 × Ø 3/4» под первой; одиночное отверстие —
+   «Ø 5/8» у самого отверстия, как раньше. Hole Ø labels → Each hole (Data или шестерёнка) — подпись у каждого, как было.
+   Возвращает {ids: id → {hide} | {letter}, legend: [{letter, n, dia}]}. */
 function shapeHoleLabelPlan(items){
-  var holes=items.filter(function(i){return i&&i.type==='hole';}),out={};
+  var holes=items.filter(function(i){return i&&i.type==='hole';}),out={ids:{},legend:[]};
   var style=typeof drawStyle==='function'?drawStyle(undefined,sDraft&&sDraft.drawingStyle):{};
   if(holes.length<2||style.holeLabels==='each')return out;
   var groups=[],by={};
   holes.forEach(function(h){var d=fabParseDimStrict(h.diameter),k=d.ok&&d.v>0?Math.round(d.v*64):'?';
-    if(!by[k]){by[k]={key:k,items:[],n:0};groups.push(by[k]);}by[k].items.push(h);by[k].n+=shapeHoleCount(h);});
-  var sorted=groups.slice().sort(function(a,b){return b.n-a.n;}),lettered=sorted.slice(1).filter(function(g){return g.n>1;});
-  sorted.forEach(function(g){var li=lettered.indexOf(g),letter=li<0?'':String.fromCharCode(65+li);
-    g.items.forEach(function(h,hi){out[h.id]={first:hi===0,n:g.n,letter:letter};});});
+    if(!by[k]){by[k]={key:k,dia:d.ok&&d.v>0?d.v:.75,items:[],n:0};groups.push(by[k]);}by[k].items.push(h);by[k].n+=shapeHoleCount(h);});
+  var sorted=groups.slice().sort(function(a,b){return b.n-a.n;}),main=sorted[0].n>1?sorted[0]:null,
+      lettered=sorted.slice(1).filter(function(g){return g.n>1;});
+  if(main){out.legend.push({letter:'',n:main.n,dia:main.dia});main.items.forEach(function(h){out.ids[h.id]={hide:true};});}
+  lettered.forEach(function(g,li){var letter=String.fromCharCode(65+li);
+    out.legend.push({letter:letter,n:g.n,dia:g.dia});g.items.forEach(function(h){out.ids[h.id]={letter:letter};});});
   return out;
+}
+/* Строки D3 — у центра стекла; занято (линия, число, отверстие, подпись) — ближайшее свободное место ниже или выше,
+   потом в сторону. Подпись двигается и прячется мышью, как любая подпись чертежа (ключ holes:legend). */
+function shapeHoleLegendSvg(plan,T,lay,svg,outline,placed){
+  if(!plan.legend.length||!outline.length)return '';
+  var SIZE=16,LH=SIZE+6,inch=T.metric||T.inchMark?'″':'',
+      lines=plan.legend.map(function(g){return (g.letter?g.letter+': ':'')+g.n+' × Ø '+shapeDrawingDim(g.dia)+inch;}),
+      w=Math.max.apply(null,lines.map(function(t){return shapeSlopeWide(t,SIZE);})),h=lines.length*LH,
+      xs=outline.map(function(p){return p[0];}),ys=outline.map(function(p){return p[1];}),
+      cx=(Math.min.apply(null,xs)+Math.max.apply(null,xs))/2,cy=(Math.min.apply(null,ys)+Math.max.apply(null,ys))/2,
+      segs=[],boxes=(placed||[]).slice();
+  String(svg).replace(/<line\b[^>]*>/g,function(m){var at=function(k){var r=m.match(new RegExp('\\b'+k+"=['\"]([-\\d.]+)"));return r?+r[1]:NaN;};
+    var q=[at('x1'),at('y1'),at('x2'),at('y2')];if(q.every(isFinite))segs.push(q);return m;});
+  String(svg).replace(/<circle\b[^>]*>/g,function(m){var at=function(k){var r=m.match(new RegExp('\\b'+k+"=['\"]([-\\d.]+)"));return r?+r[1]:NaN;};
+    var x=at('cx'),y=at('cy'),r=at('r');if([x,y,r].every(isFinite))boxes.push({x:x-r-3,y:y-r-3,w:2*r+6,h:2*r+6});return m;});
+  var clear=function(x,y){var box={x:x-w/2-4,y:y-h/2-3,w:w+8,h:h+6};
+    if(![[box.x,box.y],[box.x+box.w,box.y],[box.x,box.y+box.h],[box.x+box.w,box.y+box.h]].every(function(c){return fabPointInPoly(c,outline);}))return false;
+    /* Зазор 8 px: подпись, прижатая к размерной линии вплотную, читается как её число. */
+    var near={x:box.x-8,y:box.y-8,w:box.w+16,h:box.h+16};
+    return !segs.some(function(q){return shapeSlopeSegHit([q[0],q[1]],[q[2],q[3]],near);})&&!boxes.some(function(b){return shapeSlopeBoxHit(near,b,0);});};
+  var spot=[cx,cy];
+  [0,40,-40,80,-80,140,-140].some(function(dx){
+    for(var k=0;k<=Math.max(ys.length?Math.max.apply(null,ys)-cy:0,0);k+=8){
+      if(clear(cx+dx,cy+k)){spot=[cx+dx,cy+k];return true;}
+      if(k&&clear(cx+dx,cy-k)){spot=[cx+dx,cy-k];return true;}
+    }
+    return false;
+  });
+  var top=spot[1]-h/2+SIZE*.8,text=lines.map(function(t,i){return shapeAnnText(spot[0],top+i*LH,t,{size:SIZE,weight:700});}).join('');
+  return shapeAnnItem(lay,'holes:legend','<g class="shape-hole-legend">'+text+'</g>',spot[0],spot[1]);
 }
 function shapeManufacturingMarkersSvg(source,T){
   var items=shapeManufacturingItems();
@@ -266,7 +300,7 @@ function shapeManufacturingMarkersSvg(source,T){
   };
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
   var holePlan=shapeHoleLabelPlan(items);
-  return shapeDimArrowDefs()+items.map(function(item,i){
+  var markers=shapeDimArrowDefs()+items.map(function(item,i){
     var pt=item.type==='hole'?{x:item.x,y:item.y}:shapeManufacturingEdgePoint(item,g);if(!pt)return '';
     var AT=shapeMarkAt(T,pt),
         px=AT([pt.x,pt.y]),
@@ -313,8 +347,8 @@ function shapeManufacturingMarkersSvg(source,T){
       }
       placedLabels.push.apply(placedLabels,pairNums);
       var diameterText=(centerPx.length>1?centerPx.length+' × Ø ':'Ø ')+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':'');
-      var plan=holePlan[item.id];
-      if(plan&&plan.n>1)diameterText=plan.first?(plan.letter?plan.letter+': ':'')+plan.n+' × Ø '+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':''):plan.letter;
+      var plan=holePlan.ids[item.id];
+      if(plan)diameterText=plan.hide?'':plan.letter;
       var quads=(T.at||free||nums.length?[[1,1],[1,-1],[-1,1],[-1,-1],[1,1,2],[1,-1,2],[-1,1,2],[-1,-1,2],[1,.3,2],[1,-.3,2],[-1,.3,2],[-1,-.3,2]]:[[1,1]]).map(function(q){
         var qx=diamDirX*q[0],qy=diamDirY*q[1],dx=x+qx*(r+24*(q[2]||1)),dy=y+qy*22*(q[2]||1);
         return [dx+qx*4,dy+(qy<0?-5:13),qx<0?'end':'start',false,qx,qy,dx,dy];
@@ -411,6 +445,7 @@ function shapeManufacturingMarkersSvg(source,T){
     if(item.cut&&item.onDrawing==='sizes')labelTextSvg=shapeMiSizesSvg(item,g,T,AT,chosen,lay);
     return `<g class='shape-mi-marker ${esc(item.type)}${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${dimSvg}${mark}${labelTextSvg}</g>`;
   }).join('');
+  return markers+(T.plan||T.collect?'':shapeHoleLegendSvg(holePlan,T,lay,markers,outline,placedLabels));
 }
 /* B5: места чисел в готовом SVG размеров — прямые и повёрнутые на 90°, кегль листа 18 (моноширинный, 0.6 кегля на знак).
    Числа внутри повёрнутой группы (косой размер) пропускаем: их места здесь не вычислить. */
