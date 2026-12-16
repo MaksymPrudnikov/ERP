@@ -167,6 +167,8 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
   - Under the units — an example number in the chosen units.
   - **Text size** — dimensions (18), slope labels (16), edge work and radius, service labels and sizes (holes,
     hinges, clamps, cutouts); − and + or a number. **White under numbers** — the white patch under a number.
+    **Bold text** — untick it and all drawing text on the sheet is regular, not bold (16 Dec 2026). **Hole Ø labels** —
+    One per size (one label per diameter) or Each hole; the editor screen shows it too.
   - **Lines** — Thinner / As now / Bolder for all lines at once, then − and + for the glass edge, dimension lines and
     service marks (px).
   - **Colors** — As now or All black in one click; every element has its own color (any color, click it): edge,
@@ -176,7 +178,22 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
   accident"): editing Drawing or the company details does not change its sheet. Archived before this setting — the
   default look. Back in work (NCR) — today's look again.
 - The Metric detail button in the shape editor is its own detailed mm view (angles, hundredths): while it is on on a
-  computer, that computer prints drawings in it, as before. Off — prints follow Drawing.
+  computer, that computer prints drawings in it, as before. Off — prints follow Drawing. Since 16 Dec 2026 it is inside
+  the gear.
+- **The gear in the shape editor** (between Cutting Shape and Print, 16 Dec 2026): the printed sheet of **this** drawing —
+  switches for Units (in / mm), Second units, Text (Bold / Normal), Hole Ø labels (One per size / Each hole), Text size
+  (S / M / L: ×0.8 / as in Drawing / ×1.25) and Lines (Thin / Normal / Thick: ×0.7 / as in Drawing / ×1.4). The chosen
+  one is filled green; at first it is what Drawing has. A changed one is kept in the shape
+  itself and prints with it. The gear is lit when something is changed; **Reset** goes back to Drawing. Cutting,
+  DXF and price do not change.
+  - **Custom** — the fourth cell of Text size and Lines: a number, the ▲ ▼ arrows change it (text by 1 px, lines by
+    0.1 px), or type your own. In the main row it is the dimension text size / dimension line width; the other kinds
+    change in the same proportion.
+  - **By kind** — under the row: S / M / L / Custom for each kind (Numbers, Slope notes, Edge work, radius, Hole &
+    service labels; for lines — Glass edge, Dimension lines, Service marks). A kind's own value sits on top of the main
+    row, which then has nothing chosen and "—" in Custom. S / M / L of the main row clear the kinds' own values.
+- **Hole and hardware dimensions** are smaller than the overall size and regular weight (14 px instead of 18, 16 Dec
+  2026, note 88699), so the overall size reads first. Bigger — Text size → Service labels, sizes in Drawing or the gear.
 
 ## Dolly / Skid sheet
 

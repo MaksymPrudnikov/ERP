@@ -137,6 +137,7 @@
   "src/erp/views/sales-due-cal.js",
   "src/erp/views/sales-line-metrics-ui.js",
   "src/erp/views/sales-shape-ui.js",
+  "src/erp/views/shape-draw-settings-ui.js",
   "src/erp/views/shape-geometry-ui.js",
   "src/erp/views/shape-label-layout-ui.js",
   "src/erp/views/shape-mark-position-ui.js",

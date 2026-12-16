@@ -181,7 +181,7 @@
 .shape-mi-axis-card label{display:flex;flex-direction:column;gap:3px}.shape-mi-axis-card select,.shape-mi-axis-card input{width:100%;min-width:0;padding:6px 7px;font-size:10px;box-sizing:border-box}.shape-mi-axis-card small{color:var(--mut);font-size:8px;line-height:1.2}
 .shape-hole-library-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}.shape-hole-library-fields label{min-width:0}.shape-hole-library-fields select,.shape-hole-library-fields input{width:100%;box-sizing:border-box}
 .shape-cut-group .shape-mi-card-body small,.shape-cut-group-head>small{display:none}.shape-mi-toolbar>span{display:none}
-.shape-mi-prod-dims line{stroke:var(--draw-dim);stroke-width:1.15;fill:none}.shape-mi-prod-dims .shape-dim-tick{stroke:var(--draw-dim);stroke-width:1.15}.shape-mi-prod-dims text{fill:var(--draw-num)!important;paint-order:stroke!important;stroke:var(--line)!important;stroke-width:4px!important;stroke-linejoin:round!important;font:700 18px ui-monospace,monospace!important}.shape-mi-marker.hole .shape-mi-hole-leader{stroke:var(--text-3);stroke-width:1.15;fill:none}.shape-mi-marker.hole>text{paint-order:stroke;stroke:var(--line);stroke-width:4px;stroke-linejoin:round;font:700 11px ui-monospace,monospace}.shape-mi-marker.hole>circle{fill:var(--surface);stroke:var(--accent);stroke-width:1.6}
+.shape-mi-prod-dims line{stroke:var(--draw-dim);stroke-width:1.15;fill:none}.shape-mi-prod-dims .shape-dim-tick{stroke:var(--draw-dim);stroke-width:1.15}/* Размеры сервисов — «элемент» (план правок 15.12, D1, заметка 88699): мельче габарита и не жирные. */.shape-mi-prod-dims text{fill:var(--draw-num)!important;paint-order:stroke!important;stroke:var(--line)!important;stroke-width:3px!important;stroke-linejoin:round!important;font:400 14px ui-monospace,monospace!important}.shape-mi-marker.hole .shape-mi-hole-leader{stroke:var(--text-3);stroke-width:1.15;fill:none}.shape-mi-marker.hole>text{paint-order:stroke;stroke:var(--line);stroke-width:4px;stroke-linejoin:round;font:700 11px ui-monospace,monospace}.shape-mi-marker.hole>circle{fill:var(--surface);stroke:var(--accent);stroke-width:1.6}
 @media(max-width:720px){.shape-mi-hole-position-grid,.shape-mi-axis-card,.shape-hole-library-fields{grid-template-columns:1fr}}
 /* PR3 · Sales service / processing pricing. Geometry basis is always read-only. */
 .sales-price-charge{display:flex;flex-direction:column;min-width:0}.sales-price-charge b{font-size:10px}.sales-price-charge small{font-size:8px;color:var(--mut)}.sales-price-basis{font-family:ui-monospace,monospace}.sales-price-basis{color:var(--text)}
@@ -432,7 +432,7 @@ svg .shape-mi-marker line.shape-mi-corner-ext{stroke:var(--text-3)!important;str
    ложится поверх контура и размерных линий. */
 .shape-mi-marker text{font:700 18px ui-monospace,SFMono-Regular,Menlo,monospace;paint-order:stroke;stroke:var(--line);stroke-width:5px;stroke-linejoin:round}
 .shape-mi-marker.hole>text{font:700 14px ui-monospace,SFMono-Regular,Menlo,monospace;stroke-width:4px}
-.shape-mi-marker.hole .shape-mi-prod-dims text,.shape-mi-marker.hole .shape-hole-pair-dim text{font:700 18px ui-monospace,SFMono-Regular,Menlo,monospace!important;stroke-width:3px!important}.shape-hole-pair-dim line{fill:none;stroke:var(--draw-dim)!important;stroke-width:1.05!important}.shape-hole-pair-dim text{fill:var(--draw-num)!important}
+.shape-mi-marker.hole .shape-mi-prod-dims text,.shape-mi-marker.hole .shape-hole-pair-dim text{font:400 14px ui-monospace,SFMono-Regular,Menlo,monospace!important;stroke-width:3px!important}.shape-hole-pair-dim line{fill:none;stroke:var(--draw-dim)!important;stroke-width:1.05!important}.shape-hole-pair-dim text{fill:var(--draw-num)!important}
 .shape-mi-marker rect{stroke-width:2.2}
 .shape-mi-marker path,.shape-mi-marker line{stroke-width:1.8}
 .shape-mi-marker.hole>circle{stroke-width:2.2}
@@ -1021,3 +1021,22 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .md-colour input[type=color]::-webkit-color-swatch-wrapper{padding:0}.md-colour input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
 .md-colour input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
 .md-colour input:not([type=color]){height:39px}
+/* Шестерёнка Drawing settings (D2): кнопка в ряду вкладок, панель под ней. */
+.shape-draw-set{position:relative;flex:0 0 30px;display:flex}.shape-view-tabs .shape-draw-gear{flex:0 0 30px;width:30px;padding:5px;color:var(--text-2)}.shape-view-tabs .shape-draw-gear svg{display:block;width:17px;height:17px;margin:auto}.shape-view-tabs .shape-draw-gear.on,.shape-view-tabs .shape-draw-gear.own{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.shape-draw-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:5px;width:280px;padding:10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:9px;box-shadow:0 8px 24px rgba(16,24,40,.16);font-size:10px;text-align:left}.shape-draw-panel[hidden]{display:none}
+.shape-draw-panel>b{margin-top:4px;font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.shape-draw-row{display:flex;flex-direction:column;gap:3px}.shape-draw-row>span{color:var(--text)}
+.shape-draw-seg{display:flex;border:1px solid var(--line-strong);border-radius:7px;overflow:hidden;background:var(--surface-3)}
+.shape-view-tabs .shape-draw-seg button{flex:1;width:auto;border:0;border-left:1px solid var(--line-strong);border-radius:0;background:none;padding:5px 4px;font-size:10px;text-align:center;color:var(--text-2)}
+.shape-view-tabs .shape-draw-seg button:first-child{border-left:0}.shape-view-tabs .shape-draw-seg button.on{background:var(--accent);color:var(--on-solid);font-weight:700;box-shadow:none}
+.shape-view-tabs .shape-draw-panel>button{flex:none;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);font-size:10px;text-align:left}.shape-view-tabs .shape-draw-panel .shape-metric-toggle.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+.shape-view-tabs .shape-draw-panel>.shape-draw-reset{align-self:flex-end;width:auto;border:0;background:none;padding:2px 0;color:var(--accent);text-decoration:underline}
+/* Custom и By kind (D2, рисунок D2_шестерёнка_9): число со стрелками в самой ячейке, выбранное — сплошной --accent. */
+.shape-view-tabs .shape-draw-seg .shape-draw-num{flex:1;display:flex;align-items:center;gap:2px;min-width:0;padding:2px;border-left:1px solid var(--line-strong);background:var(--accent)}
+.shape-view-tabs .shape-draw-seg .shape-draw-num input{flex:1;min-width:0;width:100%;height:20px;border:0;border-radius:4px;padding:0 3px;background:var(--surface);font:inherit;font-weight:700;text-align:center;color:var(--text)}
+.shape-view-tabs .shape-draw-seg .shape-draw-num>span{display:flex;flex-direction:column}.shape-view-tabs .shape-draw-seg .shape-draw-num button{flex:none;width:14px;height:10px;padding:0;border:0;background:none;color:var(--on-solid);font-size:7px;line-height:10px}
+.shape-view-tabs .shape-draw-panel>.shape-draw-kind-toggle{align-self:flex-start;width:auto;border:0;background:none;padding:0;color:var(--accent);font-size:10px}
+.shape-draw-kinds{display:flex;flex-direction:column;gap:4px;padding-left:8px}.shape-draw-kind{display:grid;grid-template-columns:minmax(0,1fr) 168px;align-items:center;gap:6px}.shape-draw-kind>span{color:var(--text-2);font-size:9.5px}
+.shape-view-tabs .shape-draw-kind .shape-draw-seg button{padding:4px 2px;font-size:9px}
+/* Bold off (Data → Forms → Drawing или шестерёнка чертежа, D2): весь текст чертежа на листе — обычным. */
+.print-shape-sheet.dw-thin .sheet-field svg text{font-weight:400!important}

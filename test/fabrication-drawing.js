@@ -116,6 +116,19 @@ module.exports=async function({page,eq}){
    T.forEach((x,i)=>T.slice(i+1).forEach(y=>{if(x.b.left<y.b.right-1&&x.b.right>y.b.left+1&&x.b.top<y.b.bottom-1&&x.b.bottom>y.b.top+1)bad.push(x.t+' / '+y.t);}));
    return {texts:T.map(x=>x.t).sort(),bad};});
  })(),{texts:['12','3 × Ø 1/2','4 1/2','5 1/2','6'],bad:[]});
+ /* D3 (план правок 15.12): Ø одного диаметра подписан один раз; другая группа — буква A у каждого и «A: 2 × Ø 5/8»;
+    одиночное — «Ø 3/4», как было. Hole Ø labels → Each hole (шестерёнка) — у каждого, как раньше. */
+ eq('D3: подписи Ø сгруппированы строкой у центра стекла (не на отверстиях) — 5 × Ø 1/2, A: 2 × Ø 5/8 и A у отверстий, Ø 3/4; Each hole — у каждого',await (async()=>{
+  await open();
+  return p.evaluate(()=>{sDraft.w='60';sDraft.h='40';
+   const H=(id,x,y,d,o)=>shapeNormalizeManufacturingItem(Object.assign({id,type:'hole',x,y,diameter:d},o||{}));
+   sDraft.manufacturingItems=[H('h1',6,6,'1/2'),H('h2',54,6,'1/2'),H('h3',20,30,'1/2',{count:3,verticalSpacing:'4',horizontalSpacing:'8',horizontalDirection:'right'}),H('h4',40,15,'5/8'),H('h5',48,15,'5/8'),H('h6',30,20,'3/4')];render();
+   const labels=()=>[...document.querySelectorAll('#shapeLivePreview .shape-mi-marker.hole text, #shapeLivePreview .shape-hole-legend text')].map(x=>x.textContent.trim()).filter(t=>/Ø|^[A-Z]$/.test(t)).sort();
+   const group=labels(),leg=document.querySelector('#shapeLivePreview .shape-hole-legend'),box=leg&&leg.getBBox(),
+         inside=!!box&&box.width>0&&[...document.querySelectorAll('#shapeLivePreview .shape-mi-marker.hole circle')].every(c=>{const r=c.getBBox();return r.x+r.width<box.x||r.x>box.x+box.width||r.y+r.height<box.y||r.y>box.y+box.height;});
+   setShapeDrawStyle('holeLabels','each');const each=labels(),legEach=!!document.querySelector('#shapeLivePreview .shape-hole-legend');shapeDrawStyleReset();
+   return {group,clear:inside,each,legEach};});
+ })(),{group:['5 × Ø 1/2','A','A','A: 2 × Ø 5/8','Ø 3/4'],clear:true,each:['3 × Ø 1/2','Ø 1/2','Ø 1/2','Ø 3/4','Ø 5/8','Ø 5/8'],legEach:false});
  eq('Пачка 3 №3–№4: палитра кромок своя (A–D), размеры Fabrication — графит без красного, наконечник графит в единицах листа; чертёж — светлый лист и в тёмной теме',await (async()=>{
   await open();
   return p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),m=svg.querySelector('marker#shapeMiDimArrow');

@@ -20,7 +20,7 @@
    как сейчас: линии серые, текст чёрный (CSS листа). Лист книжный
    (владелец, 06.11.2026: «по умолчанию портрет, но настройка того и того
    вида нужна»). */
-const DRAW_STYLE_DEFAULT={paper:'portrait',size:100,units:'in16',alt:'',dimSize:18,noteSize:16,bg:true,
+const DRAW_STYLE_DEFAULT={paper:'portrait',size:100,units:'in16',alt:'',dimSize:18,noteSize:16,bg:true,bold:true,holeLabels:'group',
  edge:'',line:'',arrow:'',feature:'',text:'',label:'',ftext:'',altColor:'',edgeW:0,lineW:0,featureW:0,labelSize:0,serviceSize:0,
  showQty:true,showFinished:true,showMass:true,showLine:true,showNote:true,showScheme:true,showRoute:true,
  infoPlace:'top',routePlace:'bottom'};
@@ -113,16 +113,23 @@ function normalizeDrawingFrozen(){
  DB.drawingFrozen=out;
 }
 /* Вид — чистый: перечисления, цвета #rrggbb, числа в пределах. */
-function drawStyle(tpl){
- const s=Object.assign({},DRAW_STYLE_DEFAULT,(tpl||drawFormTpl()).style||{}),d=DRAW_STYLE_DEFAULT,o={};
+/* over — вид этого чертежа поверх Data (шестерёнка редактора, D2): только поменянное. */
+function drawStyle(tpl,over){
+ const own=over&&typeof shapeNormalizeDrawStyle==='function'?shapeNormalizeDrawStyle(over)||{}:{};
+ if(own.alt==='none')own.alt='';
+ const s=Object.assign({},DRAW_STYLE_DEFAULT,(tpl||drawFormTpl()).style||{},own),d=DRAW_STYLE_DEFAULT,o={};
  const units=v=>DRAW_UNITS.some(u=>u[0]===v)?v:'';
  const num=(v,lo,hi,def)=>{const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):def;};
  o.paper=s.paper==='landscape'?'landscape':'portrait';
  o.size=num(s.size,40,100,100);o.units=units(s.units)||'in16';o.alt=units(s.alt);if(o.alt===o.units)o.alt='';
  DRAW_SHOW.forEach(([k])=>{o[k]=s[k]!==false;});
  o.infoPlace=s.infoPlace==='bottom'?'bottom':'top';o.routePlace=s.routePlace==='top'?'top':'bottom';
- o.dimSize=num(s.dimSize,8,40,d.dimSize);o.noteSize=num(s.noteSize,8,40,d.noteSize);o.bg=s.bg!==false;
+ o.dimSize=num(s.dimSize,8,40,d.dimSize);o.noteSize=num(s.noteSize,8,40,d.noteSize);o.bg=s.bg!==false;o.bold=s.bold!==false;o.holeLabels=s.holeLabels==='each'?'each':'group';
  DRAW_LOOK.forEach(([k,,,w,z])=>{o[k]=/^#[0-9a-f]{6}$/i.test(s[k]||'')?String(s[k]).toLowerCase():'';if(w)o[w]=num(s[w],0,12,0);if(z)o[z]=num(s[z],0,40,0);});
+ /* Шестерёнка (D2, согласовано 16.12): Small/Large и Thin/Thick — множитель к тому, что стоит в Data (пусто в Data — обычный размер).
+    Своё число вида (By kind) множитель не трогает. */
+ const scale=(list,f)=>{if(f&&f!==1)list.forEach(([k,,def])=>{if(own[k]==null)o[k]=Math.round((o[k]||def)*f*10)/10;});};
+ scale(DRAW_TEXT,own.textScale);scale(DRAW_LINES,own.lineScale);
  return o;
 }
 /* Корень листа: классы и переменные только для изменённого — лист по
@@ -133,6 +140,7 @@ function drawSheetRootAttrs(st,tpl){
  if(tpl&&['head','foot'].some(k=>((tpl.parts[k]||{}).blocks||[]).some(b=>b.z<0)))vars.push('isolation:isolate');
  if(st.paper==='landscape')cls.push('dw-land');
  if(!st.bg)cls.push('dw-nobg');
+ if(st.bold===false)cls.push('dw-thin');
  DRAW_SHOW.forEach(([k,,c])=>{if(!st[k])cls.push(c);});
  if(st.infoPlace==='bottom')cls.push('dw-info-bottom');if(st.routePlace==='top')cls.push('dw-route-top');
  if(st.size<100)vars.push('--dw-size:'+st.size+'%');
@@ -145,8 +153,8 @@ function drawSheetRootAttrs(st,tpl){
 }
 /* Единицы и кегли чертежа — только на время отрисовки листа: экран
    редактора остаётся в дюймах 1/16 и при своих кеглях. */
-function drawWithStyle(fn){
- const st=drawStyle(),keep={p:DIM_PRINT,d:SHAPE_DIM_FONT,n:SHAPE_NOTE_FONT};
+function drawWithStyle(fn,over){
+ const st=drawStyle(undefined,over),keep={p:DIM_PRINT,d:SHAPE_DIM_FONT,n:SHAPE_NOTE_FONT};
  DIM_PRINT=st.units==='in16'&&!st.alt?null:{units:st.units,alt:st.alt};
  SHAPE_DIM_FONT=st.dimSize;SHAPE_NOTE_FONT=st.noteSize;
  try{return fn(st);}finally{DIM_PRINT=keep.p;SHAPE_DIM_FONT=keep.d;SHAPE_NOTE_FONT=keep.n;}
@@ -262,7 +270,9 @@ function drawFormStyleHTML(tpl){
    <label class="fm-dsub"><span>Second units, small gray</span>${sel('alt',st.alt,[['','None']].concat(DRAW_UNITS.filter(u=>u[0]!==st.units)))}</label>
    <div class="fm-dex" data-draw-example>Example: <b>${esc(ex)}</b>${ex2?`<span>${esc(ex2)}</span>`:''}</div></div>
   <div class="fm-dsec"><b>Text size</b>${DRAW_TEXT.map(([k,l,n])=>row(l,step(k,n,1,'px'),changed(k)?back(k):'')).join('')}
-   <label class="fm-check"><input type="checkbox" data-draw-bg ${st.bg?'checked':''} ${set('change','bg',EL_CHECKED)}><span>White under numbers</span></label></div>
+   <label class="fm-check"><input type="checkbox" data-draw-bg ${st.bg?'checked':''} ${set('change','bg',EL_CHECKED)}><span>White under numbers</span></label>
+   <label class="fm-check"><input type="checkbox" data-draw-bold ${st.bold?'checked':''} ${set('change','bold',EL_CHECKED)}><span>Bold text</span></label>
+   <div class="fm-dsub"><span>Hole Ø labels</span>${seg('holeLabels',st.holeLabels,[['group','One per size'],['each','Each hole']])}</div></div>
   <div class="fm-dsec"><b>Lines</b><div class="fm-seg" data-draw-lines>${DRAW_LINE_STEPS.map(([f,l])=>`<button type="button" class="${lines===f?'on':''}" ${onAct('click',formsStyleLines,f)}>${l}</button>`).join('')}</div>
    ${DRAW_LINES.map(([k,l,n])=>row(l,step(k,n,.2,'px'),changed(k)?back(k):'')).join('')}</div>
   <div class="fm-dsec"><b>Colors</b><div class="fm-seg" data-draw-colors><button type="button" class="${now?'on':''}" ${onAct('click',formsStyleColors,'')}>As now</button><button type="button" class="${black?'on':''}" ${onAct('click',formsStyleColors,'#000000')}>All black</button></div>

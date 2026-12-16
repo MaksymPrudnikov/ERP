@@ -329,7 +329,8 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var w=salesSheetWeight(line,order,stepLite?liteIndex:null),weight=salesSheetWeightText(w);
 
   /* Единицы листа — из настройки чертежа (Data → Forms → Drawing). */
-  var finished=drawWithStyle(function(){var u=dimPrintText;return stepLite?u(stepLite.w)+' × '+u(stepLite.h):ok?u(result.width)+' × '+u(result.height):'';});
+  var over=shape&&shape.drawingStyle;
+  var finished=drawWithStyle(function(){var u=dimPrintText;return stepLite?u(stepLite.w)+' × '+u(stepLite.h):ok?u(result.width)+' × '+u(result.height):'';},over);
   var size=finished?'Finished '+finished:'';
   var mass=[areaFt2?areaFt2.toFixed(2)+' sq ft':'',weight?weight:''].filter(Boolean).join(' · ');
   var lineText=salesSheetLineNumber(line);
@@ -348,7 +349,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var note=[line&&line.mark,line&&line.notes].filter(Boolean).join(' · ');
   /* Шапка и низ — из шаблона формы Drawing (erp/documents/drawing-form);
      по умолчанию это прежние строки листа. Поля листа — его же числа. */
-  var tpl=drawFormTpl(order),st=drawStyle(tpl),root=drawSheetRootAttrs(st,tpl),edit=drawFormPreview&&drawFormPreview.edit;
+  var tpl=drawFormTpl(order),st=drawStyle(tpl,over),root=drawSheetRootAttrs(st,tpl),edit=drawFormPreview&&drawFormPreview.edit;
   var fields=drawSheetLastFields={customer:order?salesCustomerDisplay(order.customerId):'',customerPo:order&&order.customerPo||'',order:order&&order.businessNumber||'',
     date:new Date().toISOString().slice(0,10),line:lineText,glass:t.name,spec:t.spec||'',qty:qty,finished:finished,mass:mass,note:note,tag:'',dueDate:order&&order.dueDate||''};
   /* Поля компании — общий набор бланков (formCompanyFields); у заказа из
