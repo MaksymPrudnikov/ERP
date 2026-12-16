@@ -358,6 +358,7 @@ svg.shape-mini.mirrored path{stroke:var(--warning);fill:color-mix(in srgb,var(--
 .shape-mi-prod-dims.active line:not(.shape-dim-hit){stroke:var(--violet)!important}
 .shape-mi-prod-dims.active text{fill:var(--violet)!important}
 .shape-dim-ghost{cursor:pointer}
+.shape-dim-ghost.hint circle{stroke:var(--warning);stroke-width:2.6;stroke-dasharray:none;fill:var(--warning-soft)}.shape-dim-ghost.hint text{fill:var(--warning)}
 /* Ручная раскладка подписей чертежа: подпись тянется мышью, выделенная
    подсвечена. На печать подсветка не попадает — там нет интерактивного слоя. */
 .shape-layout-item{cursor:move;touch-action:none}
