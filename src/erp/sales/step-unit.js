@@ -118,7 +118,7 @@ function salesStepUniqueIds(ids){var seen={};return (ids||[]).filter(function(id
    заказы — получает готовые отступы по точкам контура). */
 function salesStepDrawingData(info,names){
   if(!info||!info.step)return null;
-  /* Одна ступенька на всех рёбрах — на чертеже одна подпись «STEP n ALL SIDES» (A3). */
+  /* Одна ступенька на всех рёбрах — на чертеже одна подпись «STEP n» / «ALL SIDES» в две строки (A3). */
   var all=salesStepUniqueIds(info.ids).length,allSides=all>1&&info.edges.length===all&&info.edges.every(function(e){return Math.abs(e.step-info.edges[0].step)<1e-6;});
   return {seal:SALES_STEP_SEALS[info.seal],allSides:allSides,lites:info.lites.filter(function(l){return !l.own&&!l.asShape;}).map(function(l){return {index:l.index,label:'Lite '+(l.index+1),perPoint:l.perPoint,points:l.points};}),
     edges:info.edges.map(function(e){return {id:e.id,name:(names&&names[e.id])||e.id,step:e.step,min:Math.min.apply(null,info.lites.map(function(x){return x.insets[e.id]||0;}))};})};

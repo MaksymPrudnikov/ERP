@@ -517,7 +517,7 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode){
     out+=shapeAnnItem(ann,kp+'step:lite'+l.index,shapeAnnText(cx,cy+5,l.label,{size:size,weight:700}),cx,cy,{vw:F.vw})+dims;
   });
   var area=fabSignedArea(P),edges=step.edges;
-  /* Одна ступенька на всех рёбрах — одна подпись «STEP n ALL SIDES» у верхнего ребра (план правок 15.12, A3). */
+  /* Одна ступенька на всех рёбрах — одна подпись «STEP n» / «ALL SIDES» в две строки у верхнего ребра (план правок 15.12, A3). */
   if(step.allSides){
     var midY=function(e){var ys=[];ids.forEach(function(id,k){if(id===e.id)ys.push((P[k][1]+P[(k+1)%P.length][1])/2);});return ys.length?ys.reduce(function(a,b){return a+b;},0)/ys.length:Infinity;};
     edges=[edges.reduce(function(a,b){return midY(b)<midY(a)-1e-6?b:a;})];
@@ -532,15 +532,18 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode){
     var arc=ks.length>2,g=seg(arc?.3:.5),dx=g.dx,dy=g.dy,len=g.len,nx=g.nx,ny=g.ny,mx=g.mx,my=g.my,ang=g.ang,d=((e.min||0)+e.step/2)*F.sc;
     /* Узкая ступенька: подпись не помещается между кромками и закрыла бы их —
        она на стекле, рядом с размером меньшего лайта (владелец, 03.12.2026). */
-    var t='STEP '+fmt(e.step)+(step.allSides?' ALL SIDES':'');
+    /* ALL SIDES — второй строкой под STEP n: подпись короче и не тянется к краям (владелец, 16.12.2026). */
+    var t='STEP '+fmt(e.step),two=!!step.allSides,gap=two?size+4:0;
     /* Строкой глубже размера лайта, по середине ребра — на каждом ребре в одном месте (A3; раньше на длинном ребре
        подпись уезжала вдоль него, и на сторонах юнита стояла по-разному). */
-    if(e.step*F.sc<size+3)d=((e.min||0)+e.step)*F.sc+25+size+8;
+    if(e.step*F.sc<size+3+gap)d=((e.min||0)+e.step)*F.sc+25+size+8+(two?8:0);else d-=gap/2;
     var x=mx+nx*d,y=my+ny*d;
     if(F.plan&&F.plan.dxf)shapeStepSpot(F,t,size,[0,size+6,2*size+12].reduce(function(list,deep){
       return list.concat(arc?[.3,.7,.2,.8,.12,.88].map(function(f){var q=seg(f);return [q.mx+q.nx*(d+deep),q.my+q.ny*(d+deep),q.ang];}):[0,.12,-.12,.24,-.24,.36].map(function(k){return [x+nx*deep+dx*k,y+ny*deep+dy*k,ang];}));
     },[]),function(p){x=p[0];y=p[1];ang=p[2];});
-    out+=shapeAnnItem(ann,kp+'step:'+String(e.id).replace(/[^A-Za-z0-9_:.-]/g,'_'),shapeStepText(x,y,t,size,ang),x,y,{from:[mx,my],vw:F.vw});
+    var r=ang*Math.PI/180,x2=x-Math.sin(r)*gap,y2=y+Math.cos(r)*gap;
+    if(two&&F.plan&&F.plan.dxf)F.blocks=F.blocks.concat(shapeSlopeTurned(x2,y2,shapeSlopeWide('ALL SIDES',size),size+2,r));
+    out+=shapeAnnItem(ann,kp+'step:'+String(e.id).replace(/[^A-Za-z0-9_:.-]/g,'_'),shapeStepText(x,y,t,size,ang)+(two?shapeStepText(x2,y2,'ALL SIDES',size,ang):''),x,y,{from:[mx,my],vw:F.vw});
   });
   return out?'<g class="shape-step-layer" aria-label="Step unit">'+out+'</g>':'';
 }

@@ -289,7 +289,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   different inset on the arc and the walls are built. If it cannot be done — a refusal in words: «the inset cannot be kept along
   every edge.» (Dec 5, 2026).
 - **The step in the sheet header and on the drawing** (Dec 16, 2026): a lite shows its size and the step, no smaller / larger. One step
-  on every edge — `step 1 1/16 all sides` and one label `STEP 1 1/16 ALL SIDES`; different — edges with one value together
+  on every edge — `step 1 1/16 all sides` and one label `STEP 1 1/16` with `ALL SIDES` on a second line; different — edges with one value together
   (`step A,C 1 1/16 · B 1/2`), each STEP label at the middle of its edge.
 - **On the shop drawing:** an arc radius is a short arrow (`R 74`), with the chord (`R 55 1/2 · chord 36`) when no other size gives it; a cut
   corner is its length and legs `9 7/16 (8 × 5)`; holes of one row each have their own line from the edge; a clamp on a notch edge is measured at the notch.

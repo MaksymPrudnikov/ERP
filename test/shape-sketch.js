@@ -253,13 +253,13 @@ module.exports=async function({page,eq}){
   return [legs,pos.length,Math.abs(pos[0]-pos[1])>=20,Math.abs(q.pos-wall)<80,ops.length>0,hit];
  }),[['9 7/16 (8 × 5)'],2,true,true,true,0]);
 
- eq('ступенчатый юнит из 2D sketch: STEP и размер меньшего стекла не стоят друг на друге; ступенька везде одна — одна подпись ALL SIDES',await run(()=>{
+ eq('ступенчатый юнит из 2D sketch: STEP и размер меньшего стекла не стоят друг на друге; ступенька везде одна — одна подпись STEP / ALL SIDES',await run(()=>{
   const id=oqOrder(oqCustomer());salesOrderEdit(id);salesOrderConfigureShape(0);shapeSketchOpen();shapeSketchSave(SKEX.corner());shapeLiteGroups().forEach((g,i)=>setShapeLiteInsetFor(0,i,'1/2'));
   const svg=skSvg(shapeProdDxfDrawingSvg(false,true));document.body.appendChild(svg);const T=[...svg.querySelectorAll('.shape-step-layer text')].map(x=>({t:x.textContent.trim(),b:x.getBoundingClientRect()})),bad=[];
   T.forEach((x,i)=>T.slice(i+1).forEach(y=>{if(x.b.left<y.b.right-2&&x.b.right>y.b.left+2&&x.b.top<y.b.bottom-2&&x.b.bottom>y.b.top+2)bad.push(x.t+' / '+y.t);}));svg.remove();
-  /* Ступенька везде 1/2 — одна подпись STEP 1/2 ALL SIDES (A3, 16.12.2026), а не по одной у каждой стороны. */
-  return [T.filter(x=>/STEP/.test(x.t)).map(x=>x.t),bad];
- }),[['STEP 1/2 ALL SIDES'],[]]);
+  /* Ступенька везде 1/2 — одна подпись STEP 1/2 / ALL SIDES в две строки (A3, 16.12.2026), а не по одной у каждой стороны. */
+  return [T.filter(x=>/STEP|ALL SIDES/.test(x.t)).map(x=>x.t),bad];
+ }),[['STEP 1/2','ALL SIDES'],[]]);
 
  eq('угол 235.5 — тот же, что 124.5: сторону показывает мышь; после замыкания ничего не выбрано',await (async()=>{
   const r=[];for(const a of ['124.5','235.5']){
