@@ -176,7 +176,12 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
   accident"): editing Drawing or the company details does not change its sheet. Archived before this setting — the
   default look. Back in work (NCR) — today's look again.
 - The Metric detail button in the shape editor is its own detailed mm view (angles, hundredths): while it is on on a
-  computer, that computer prints drawings in it, as before. Off — prints follow Drawing.
+  computer, that computer prints drawings in it, as before. Off — prints follow Drawing. Since 16 Dec 2026 it is inside
+  the gear.
+- **The gear in the shape editor** (between Cutting Shape and Print, 16 Dec 2026): the printed sheet of **this** drawing —
+  Units, Second units, text sizes and line widths. An empty field follows Drawing; a changed one is kept in the shape
+  itself and prints with it. The gear is lit when something is changed; **Reset to Data** goes back to Drawing. Cutting,
+  DXF and price do not change.
 
 ## Dolly / Skid sheet
 

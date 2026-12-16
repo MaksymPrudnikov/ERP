@@ -1021,3 +1021,9 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .md-colour input[type=color]::-webkit-color-swatch-wrapper{padding:0}.md-colour input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
 .md-colour input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
 .md-colour input:not([type=color]){height:39px}
+/* Шестерёнка Drawing settings (D2): кнопка в ряду вкладок, панель под ней. */
+.shape-draw-set{position:relative;flex:0 0 30px;display:flex}.shape-view-tabs .shape-draw-gear{flex:0 0 30px;width:30px;padding:5px;color:var(--text-2)}.shape-view-tabs .shape-draw-gear svg{display:block;width:17px;height:17px;margin:auto}.shape-view-tabs .shape-draw-gear.on,.shape-view-tabs .shape-draw-gear.own{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.shape-draw-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:5px;width:250px;padding:10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:9px;box-shadow:0 8px 24px rgba(16,24,40,.16);font-size:10px;text-align:left}.shape-draw-panel[hidden]{display:none}
+.shape-draw-panel>b{margin-top:4px;font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}.shape-draw-panel>small{color:var(--mut);font-size:9px}.shape-draw-panel>i{font-style:normal;color:var(--text-2);margin-top:3px}
+.shape-draw-panel label{display:grid;grid-template-columns:1fr 92px;gap:6px;align-items:center}.shape-draw-panel select,.shape-draw-panel input{width:100%;min-width:0;padding:3px 5px;font-size:10px;box-sizing:border-box}
+.shape-view-tabs .shape-draw-panel button{flex:none;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);font-size:10px;text-align:left}.shape-view-tabs .shape-draw-panel .shape-metric-toggle.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}

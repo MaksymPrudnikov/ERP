@@ -129,5 +129,20 @@ module.exports=async function({page,eq}){
   await archiveReturn(id);await storageFlush();salesOrderEdit(id);const back=look();salesDraftDrop();
   return {run:run.ok!==false,key:/^D[0-9a-f]{16}$/.test(key||''),stored,archived,back};
  }),{run:true,key:true,stored:true,archived:{mm:false,land:false,co:'Old Glass Co'},back:{mm:true,land:true,co:'New Glass Co'}});
+ /* План правок 15.12, D2: шестерёнка в редакторе фигуры вместо иконки мм. В ней Metric detail (экран) и вид печатного
+    листа этого чертежа поверх Data: хранится в фигуре только поменянное, отпечаток ревизии тот же, Reset — снова как в Data. */
+ eq('D2: шестерёнка — Metric detail внутри; Units mm у этого чертежа печатает мм при Data в дюймах; в фигуре только поменянное; Reset',await t.p.evaluate(()=>{
+  DB.formTemplate={};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';sDraft=normalizeShapeDef(sDraft);render();
+  const nums=()=>{const r=shapeDraftResult();return [...dfDoc(salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false),'PRODUCTION DRAWING')).querySelectorAll('.sheet-field svg text')].map(e=>e.textContent).filter(x=>/\d/.test(x)).sort();};
+  const fp0=shapeFingerprint(normalizeShapeDef(sDraft)),before=nums(),gear=document.querySelector('.shape-view-tabs .shape-draw-gear'),hidden0=document.querySelector('[data-draw-panel]').hidden;
+  gear.click();const panel=document.querySelector('[data-draw-panel]'),inside=!!panel.querySelector('.shape-metric-toggle');
+  const u=panel.querySelector('[data-draw-own="units"]');u.value='mm';u.dispatchEvent(new Event('change'));
+  const n=panel.querySelector('[data-draw-own="dimSize"]');n.value='';n.dispatchEvent(new Event('change'));
+  const own=JSON.parse(JSON.stringify(normalizeShapeDef(sDraft).drawingStyle)),mm=nums(),fp1=shapeFingerprint(normalizeShapeDef(sDraft));
+  render();const lit=document.querySelector('.shape-draw-gear').classList.contains('own');
+  shapeDrawStyleReset();const back=nums(),gone=normalizeShapeDef(sDraft).drawingStyle===undefined;
+  sDrawSetOpen=false;cancelShapeEdit();
+  return {hidden0,inside,own,before,mm,sameFp:fp0===fp1,lit,back:back.join()===before.join(),gone};
+ }),{hidden0:true,inside:true,own:{units:'mm'},before:['37','37','71','71'],mm:['1803.4','1803.4','939.8','939.8'],sameFp:true,lit:true,back:true,gone:true});
  eq('Drawing form browser errors',t.errs,[]);await t.c.close();
 };

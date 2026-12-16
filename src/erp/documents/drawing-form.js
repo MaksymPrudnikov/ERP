@@ -113,8 +113,11 @@ function normalizeDrawingFrozen(){
  DB.drawingFrozen=out;
 }
 /* Вид — чистый: перечисления, цвета #rrggbb, числа в пределах. */
-function drawStyle(tpl){
- const s=Object.assign({},DRAW_STYLE_DEFAULT,(tpl||drawFormTpl()).style||{}),d=DRAW_STYLE_DEFAULT,o={};
+/* over — вид этого чертежа поверх Data (шестерёнка редактора, D2): только поменянное. */
+function drawStyle(tpl,over){
+ const own=over&&typeof shapeNormalizeDrawStyle==='function'?shapeNormalizeDrawStyle(over)||{}:{};
+ if(own.alt==='none')own.alt='';
+ const s=Object.assign({},DRAW_STYLE_DEFAULT,(tpl||drawFormTpl()).style||{},own),d=DRAW_STYLE_DEFAULT,o={};
  const units=v=>DRAW_UNITS.some(u=>u[0]===v)?v:'';
  const num=(v,lo,hi,def)=>{const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):def;};
  o.paper=s.paper==='landscape'?'landscape':'portrait';
@@ -145,8 +148,8 @@ function drawSheetRootAttrs(st,tpl){
 }
 /* Единицы и кегли чертежа — только на время отрисовки листа: экран
    редактора остаётся в дюймах 1/16 и при своих кеглях. */
-function drawWithStyle(fn){
- const st=drawStyle(),keep={p:DIM_PRINT,d:SHAPE_DIM_FONT,n:SHAPE_NOTE_FONT};
+function drawWithStyle(fn,over){
+ const st=drawStyle(undefined,over),keep={p:DIM_PRINT,d:SHAPE_DIM_FONT,n:SHAPE_NOTE_FONT};
  DIM_PRINT=st.units==='in16'&&!st.alt?null:{units:st.units,alt:st.alt};
  SHAPE_DIM_FONT=st.dimSize;SHAPE_NOTE_FONT=st.noteSize;
  try{return fn(st);}finally{DIM_PRINT=keep.p;SHAPE_DIM_FONT=keep.d;SHAPE_NOTE_FONT=keep.n;}

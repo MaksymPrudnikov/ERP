@@ -4,7 +4,7 @@
    IN : сырое определение фигуры (из заказа, DXF, старого Smart-Shape);
         shape/model, shape/presets, shape/features
    OUT: normalizeShapeDef, shapeNormalizeSource, shapeIsDxfSource,
-        SHAPE_EDGE_OPS, shapeHoleCount, метки поверхности — для всех shape/* и Sales
+        SHAPE_EDGE_OPS, shapeHoleCount, shapeNormalizeDrawStyle, метки поверхности — для всех shape/* и Sales
    ===================================================================== */
 
 /* Лами-операции стоят в КОНЦЕ: индекс операции уходит в обработчик чекбокса и
@@ -311,6 +311,20 @@ function shapeNormalizeDims(raw){
    дюймовом чертеже (сам по себе угол не ставится), turn — поворот подписи руками,
    90 / 180 / 270 (↻, владелец 07.12.2026). */
 const SHAPE_LAYOUT_OFF_MAX=1200,SHAPE_LAYOUT_SCALE_MIN=.6,SHAPE_LAYOUT_SCALE_MAX=2,SHAPE_LAYOUT_KEY_RE=/^[A-Za-z0-9_:.~|-]{1,120}$/;
+/* Вид печатного листа этого чертежа (шестерёнка, план правок 15.12, D2): только то, что
+   поменяли против Data → Forms → Drawing. Пусто — не хранится, старые формы не меняются;
+   в отпечаток ревизии не входит. alt 'none' — вторых единиц нет, хотя в Data они есть. */
+var SHAPE_DRAW_UNITS=['in16','in','mm'],SHAPE_DRAW_NUMS={dimSize:[6,40],noteSize:[6,40],labelSize:[6,40],serviceSize:[6,40],edgeW:[.2,12],lineW:[.2,12],featureW:[.2,12]};
+function shapeNormalizeDrawStyle(raw){
+  var src=shapePlainObject(raw),out={};
+  if(SHAPE_DRAW_UNITS.indexOf(src.units)>=0)out.units=src.units;
+  if(src.alt==='none'||SHAPE_DRAW_UNITS.indexOf(src.alt)>=0)out.alt=src.alt;
+  Object.keys(SHAPE_DRAW_NUMS).forEach(function(k){
+    var v=Number(src[k]),r=SHAPE_DRAW_NUMS[k];
+    if(src[k]!==''&&src[k]!=null&&isFinite(v)&&v>0)out[k]=Math.round(Math.min(r[1],Math.max(r[0],v))*10)/10;
+  });
+  return Object.keys(out).length?out:null;
+}
 function shapeNormalizeDrawingLayout(raw){
   var out={},src=shapePlainObject(raw);
   Object.keys(src).slice(0,500).forEach(function(key){
@@ -455,6 +469,7 @@ function normalizeShapeDef(s){
      по умолчанию и не хранится, поэтому старые формы не меняются. На рез не
      влияет — в отпечаток не входит. */
   if(SHAPE_STEP_SEALS.indexOf(s.stepSeal)>0)out.stepSeal=s.stepSeal;
+  var drawStyleOwn=shapeNormalizeDrawStyle(s.drawingStyle);if(drawStyleOwn)out.drawingStyle=drawStyleOwn;
   /* Clean cut — кромка без обработки (владелец, 26.11.2026): на ней не встаёт
      базовая кромка стекла (арис до 8 mm, полировка от 10 mm). Список id кромок;
      пустой не хранится — старые формы не меняются. */
