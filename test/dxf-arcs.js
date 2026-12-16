@@ -66,6 +66,13 @@ module.exports=async function({page,eq}){
   return {valid:r.valid,area:Math.abs(r.area-a0)<1e-3,arcs:E.filter(e=>e.t==='ARC').map(e=>e.g[40]),clean:loops.every(l=>!l.poly&&l.gap<1e-8&&l.worst<=1/2048&&!l.tiny),
    big:[big.valid,(big.warns||[]).some(w=>/inside radius is more than half/.test(w))]};
  }),{valid:true,area:true,arcs:[3,3],clean:true,big:[true,true]});
+ /* Владелец 16.12.2026: «радиус который ломает фигуру нам не нужен, просто не давать его». */
+ eq('A2: радиус, который ломает фигуру, не принимается — в поле прежнее число, окно с самым большим, который встаёт',await p.evaluate(()=>{
+  dxOpen('custom',d=>{d.polygon=[[0,0],[60,0],[60,16],[44,16],[44,60],[0,60]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));d.features=[{id:'r1',type:'radius',vertexId:'PV4',radius:'3'}];});
+  const got=[],old=window.alert,R=()=>sDraft.features[0].radius;window.alert=m=>got.push(m);
+  try{setShapeRadiusLive(0,'20');const live=R();setShapeRadius(0,'20');const typed=R();setShapeRadius(0,'10');return {live,typed,fits:R(),msg:got.join('|'),valid:shapeDraftResult().valid};}
+  finally{window.alert=old;}
+ }),{live:'3',typed:'3',fits:'10',msg:'R 20 does not fit corner PV4. The largest radius that fits is R 15 15/16.',valid:true});
  /* Стенд в малом: каждый вид фигуры (как есть, R 2 у всех вершин, окно R 1/2), каждый вид выреза в пяти местах, модели
     библиотеки CRL — все файлы. */
  eq('все виды фигур и вырезов, модели CRL: каждая петля DXF замкнута в CAD, точки ERP на прямых и дугах до 1/2048″, кусков меньше 1/256″ нет, «With cutouts» не отказывает; точками — только эллипс',await p.evaluate(()=>{

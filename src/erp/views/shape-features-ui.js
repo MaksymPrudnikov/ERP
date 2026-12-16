@@ -86,6 +86,7 @@ function addShapeFeature(type){
 }
 function setShapeFeature(i,k,v){if(sDraft.features[i])sDraft.features[i][k]=v;refreshShapeEditor();}
 function setShapeFeatureAndRender(i,k,v){var f=sDraft.features[i];
+if(f&&f.type==='radius'&&k==='vertexId'&&shapeRadiusRefuse(f,v,f.radius)){render();return;}
 if(f&&f.type==='radius'&&k==='vertexId'&&f.vertexId&&f.vertexId!==v)shapeForgetEdges(['R:'+f.vertexId]);
 if(f)f[k]=v;
 if(f&&f.type==='radius'&&k==='vertexId')shapeRadiusInheritAR(v);
@@ -145,7 +146,7 @@ function shapeFeatureFields(f,i,geo){
     return coverageField+sideField+shapeMarkTextSizeHTML(f,i)+
       bPlacement+shapeDimControlsHTML(f.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}]);
   }
-  if(f.type==='radius')return `<label>Physical vertex<select ${onAct('change',setShapeFeatureAndRender,i,'vertexId',EL_VALUE)}>${(geo.vertices||[]).map(function(v){return `<option value='${esc(v.id)}' ${v.id===f.vertexId?'selected':''}>${esc(v.id+' · '+v.label)}</option>`;}).join('')}</select></label>`+input('Radius','radius');
+  if(f.type==='radius')return `<label>Physical vertex<select ${onAct('change',setShapeFeatureAndRender,i,'vertexId',EL_VALUE)}>${(geo.vertices||[]).map(function(v){return `<option value='${esc(v.id)}' ${v.id===f.vertexId?'selected':''}>${esc(v.id+' · '+v.label)}</option>`;}).join('')}</select></label>`+`<label>Radius<input value='${esc(f.radius)}' ${onAct('input',setShapeRadiusLive,i,EL_VALUE)} ${onAct('change',setShapeRadius,i,EL_VALUE)}></label>`;
   if(f.type==='hardware')return input('Template / name','name')+`<label>Physical edge<select ${onAct('change',setShapeFeatureAndRender,i,'edgeId',EL_VALUE)}>${(function(names){return shapeEdgeGroups(geo).map(function(e){return `<option value='${esc(e.id)}' ${e.id===f.edgeId?'selected':''}>${esc((names[e.id]||e.id)+' · '+dimIn16(e.length))}</option>`;}).join('');})(shapeEdgeNames(geo))}</select></label>`+input('Distance along edge','distance')+input('Inset','inset')+input('Prep width','prepWidth')+input('Prep height','prepHeight')+input('Hole diameter','holeDia');
   return '';
 }

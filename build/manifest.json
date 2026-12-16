@@ -148,6 +148,7 @@
   "src/erp/views/shape-mark-drawing-ui.js",
   "src/erp/views/shape-mark-cards-ui.js",
   "src/erp/views/shape-features-ui.js",
+  "src/erp/views/shape-radius-fit-ui.js",
   "src/erp/views/shape-edge-matrix-ui.js",
   "src/erp/views/shape-presets-ui.js",
   "src/erp/views/shape-lites-ui.js",

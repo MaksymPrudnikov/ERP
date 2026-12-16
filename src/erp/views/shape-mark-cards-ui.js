@@ -96,6 +96,7 @@ function shapeRegisterLabelEdits(){
         refreshShapeEditor();
         return;
       }
+      if(shapeRadiusRefuse(f,f.vertexId,v)){refreshShapeEditor();return;}
       f.radius=v;
       render();
     }};
