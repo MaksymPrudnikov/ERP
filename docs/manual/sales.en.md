@@ -405,6 +405,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   dimensions), right next to the corner outside it, with a short leader to the arc. It can be dragged like any label.
 - **Clamp** (16 Dec 2026, B4): the symbol sits on the glass, flush against its edge, not across it. The position
   dimension still goes to the point on the edge; the edge length and labels keep clear of the symbol.
+- **Hole Ø label and C-C** (16 Dec 2026, B5): the Ø label keeps clear of the numbers of every hole dimension and, with no
+  room nearby, moves out on a leader. A C-C number that sat on an offset number moves to the other side of its line or
+  nearer its end; a C-C moved by hand stays where it is.
 - **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
   (left and right edge processing) — under its lower end, for a size above its line — above the number.
 - **The menu stays put** (11 Dec 2026): while the same label is selected, after **−**, **+**, **A+**, **↻**, **Hide** the

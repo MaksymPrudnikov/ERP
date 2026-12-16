@@ -10,7 +10,8 @@
         (shape-dim-chain-ui); вырез шаблона фурнитуры (views/shape-hw-lib-ui)
    OUT: shapeManufacturingMarkersSvg — фурнитура и отверстия; shapeCutoutDimsSvg — вырез; shapeAnnotationDimsSvg,
         shapeAnnotationOverlaySvg, shapeStampMarkerSvg, shapeSandblastMarkerSvg — штамп и метки на теле; shapeMarkAt,
-        shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной кромки; shapeMiInward — куда внутрь стекла от кромки
+        shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной кромки; shapeMiInward — куда внутрь стекла от кромки;
+        shapeSvgNumBoxes — места чисел в готовом SVG
    ===================================================================== */
 
 /* Размер от продолжения кромки — Left / Right от вертикальной (shapeRefSideEdge, A1 плана 15.12) или «от кромки» косой, когда
@@ -176,7 +177,7 @@ function shapeManufacturingMarkersSvg(source,T){
       (T.lines||[]).forEach(function(l){if(!l.glass&&shapeSlopeSegHit(l.p,l.q,box))cost+=50;});
       (T.blocks||[]).forEach(function(b){if(shapeSlopeBoxHit(box,b,1))cost+=b.mark?80:50;});
       placedLabels.forEach(function(p){if(shapeSlopeBoxHit(box,p,2))cost+=100;});
-      if(from)(T.blocks||[]).forEach(function(b){if(b.num&&shapeSlopeSegHit(from,[s[6],s[7]],{x:b.x-2,y:b.y-2,w:b.w+4,h:b.h+4}))cost+=40;});
+      if(from)(T.blocks||[]).concat(placedLabels).forEach(function(b){if(b.num&&shapeSlopeSegHit(from,[s[6],s[7]],{x:b.x-2,y:b.y-2,w:b.w+4,h:b.h+4}))cost+=40;});
       if(!best||cost<best.cost)best={cost:cost,s:s,box:box};
     });
     placedLabels.push(best.box);
@@ -220,7 +221,7 @@ function shapeManufacturingMarkersSvg(source,T){
     shapeSlopeAngles(T.P,FA,{def:{drawingLayout:lay.layout},result:shapeIsDxfSource(sDraft)?null:shapeDraftResult(),mm:!!T.metric});
     if(FA.blocks.length){free=angles=true;placedLabels=FA.blocks;}
   }
-  var outline=T.px||(free?T.P.map(function(p){return shapeAt(T,p);}):[]);
+  var outline=T.px||(T.P?T.P.map(function(p){return shapeAt(T,p);}):[]);
   items.forEach(function(item){
     if(!lanes[item.id]){
       if(item.type!=='hole'||T.plan||!free)return;
@@ -239,6 +240,14 @@ function shapeManufacturingMarkersSvg(source,T){
         lx=c[0]+s*shapeHoleLaneShift(lanes[item.id],Math.abs(c[0]-shapeAt(T,[pos.hDatum,item.y])[0]));
     placedLabels.push({x:lx-3,y:Math.min(c[1],v),w:6,h:Math.abs(c[1]-v)},{x:lx+s*19-9,y:(c[1]+v)/2-26,w:18,h:52});
   });
+  /* Размеры положения отверстия (выносная от продолженной кромки и пара до центра). B5: считаются заранее для всех отверстий —
+     подписи Ø обходят числа и своих, и чужих размеров. */
+  var holeDims=function(item){
+    var pos=shapeManufacturingHolePosition(item,g);if(!pos)return '';
+    var d=fabParseDimStrict(item.diameter),r=Math.max(4,(d.ok&&d.v>0?d.v:.75)*T.sc/2),gat=shapeAt(T,[item.x,item.y]);
+    return shapeRefExtSvg(T,pos)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
+  };
+  if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
   return shapeDimArrowDefs()+items.map(function(item,i){
     var pt=item.type==='hole'?{x:item.x,y:item.y}:shapeManufacturingEdgePoint(item,g);if(!pt)return '';
     var AT=shapeMarkAt(T,pt),
@@ -273,17 +282,26 @@ function shapeManufacturingMarkersSvg(source,T){
         var restY=centerPx.slice(1).reduce(function(s,c){return s+c[1];},0)/(centerPx.length-1);
         diamDirY=restY<y?1:-1;
       }
+      /* B5 (16.12.2026): сначала размеры, потом подпись Ø — она обходит их числа. C-C, севший на число отступа, уходит на другую
+         сторону своей линии или ближе к концу; сдвинутый руками C-C не трогаем. */
+      var dims=holeDims(item);
+      var nums=shapeSvgNumBoxes(dims),pairDim=shapeHoleInternalDimsSvg(item,centerPx,T,chosen,sideRight,sideTop),pairNums=shapeSvgNumBoxes(pairDim);
+      var clash=function(A,B){return A.some(function(a){return B.some(function(b){return shapeSlopeBoxHit(a,b,1);});});};
+      if(clash(pairNums,nums)&&!['c','cv','ch'].some(function(k){return shapeFabDimManual(item.id,k);})){
+        [{flip:true},{t:.25},{t:.75},{flip:true,t:.25},{flip:true,t:.75}].some(function(alt){
+          var other=shapeHoleInternalDimsSvg(item,centerPx,T,chosen,sideRight,sideTop,alt),on=shapeSvgNumBoxes(other);
+          if(clash(on,nums))return false;pairDim=other;pairNums=on;return true;
+        });
+      }
+      placedLabels.push.apply(placedLabels,pairNums);
       var diameterText=(centerPx.length>1?centerPx.length+' × Ø ':'Ø ')+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':'');
-      var quads=(T.at||free?[[1,1],[1,-1],[-1,1],[-1,-1],[1,1,2],[1,-1,2],[-1,1,2],[-1,-1,2],[1,.3,2],[1,-.3,2],[-1,.3,2],[-1,-.3,2]]:[[1,1]]).map(function(q){
+      var quads=(T.at||free||nums.length?[[1,1],[1,-1],[-1,1],[-1,-1],[1,1,2],[1,-1,2],[-1,1,2],[-1,-1,2],[1,.3,2],[1,-.3,2],[-1,.3,2],[-1,-.3,2]]:[[1,1]]).map(function(q){
         var qx=diamDirX*q[0],qy=diamDirY*q[1],dx=x+qx*(r+24*(q[2]||1)),dy=y+qy*22*(q[2]||1);
         return [dx+qx*4,dy+(qy<0?-5:13),qx<0?'end':'start',false,qx,qy,dx,dy];
       });
-      var diamSpot=labelSpot(quads,diameterText,free,[x,y]),diamX=diamSpot[6],diamY=diamSpot[7],diamAnchor=diamSpot[2];
+      var diamSpot=labelSpot(quads,diameterText,free||nums.length>0,[x,y]),diamX=diamSpot[6],diamY=diamSpot[7],diamAnchor=diamSpot[2];
       diamDirX=diamSpot[4];
       diamDirY=diamSpot[5];
-      var gat=shapeAt(T,[item.x,item.y]);
-      var dims=shapeRefExtSvg(T,pos)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:chosen,T:T});
-      var pairDim=shapeHoleInternalDimsSvg(item,centerPx,T,chosen,sideRight,sideTop);
       return `<g class='shape-mi-marker hole${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>
         ${dims}${pairDim}
         ${centerPx.map(function(c){var k=Math.min(7,Math.max(3,r*.55));return `<circle class='shape-feature' cx='${c[0]}' cy='${c[1]}' r='${r}'/><path class='shape-hole-center' d='M${c[0]-k} ${c[1]}H${c[0]+k}M${c[0]} ${c[1]-k}V${c[1]+k}'/>`;}).join('')}
@@ -372,6 +390,23 @@ function shapeManufacturingMarkersSvg(source,T){
     if(item.cut&&item.onDrawing==='sizes')labelTextSvg=shapeMiSizesSvg(item,g,T,AT,chosen,lay);
     return `<g class='shape-mi-marker ${esc(item.type)}${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${dimSvg}${mark}${labelTextSvg}</g>`;
   }).join('');
+}
+/* B5: места чисел в готовом SVG размеров — прямые и повёрнутые на 90°, кегль листа 18 (моноширинный, 0.6 кегля на знак).
+   Числа внутри повёрнутой группы (косой размер) пропускаем: их места здесь не вычислить. */
+function shapeSvgNumBoxes(svg){
+  var out=[];if(!svg||/<g[^>]*transform=['"](translate|rotate)/.test(svg))return out;
+  String(svg).replace(/<text\b([^>]*)>([^<]*)<\/text>/g,function(m,attr,txt){
+    var at=function(k){var r=attr.match(new RegExp('\\b'+k+"=['\"]([^'\"]*)['\"]"));return r?r[1]:'';},x=+at('x'),y=+at('y'),a=at('text-anchor')||'start',w=txt.trim().length*10.8;
+    if(!txt.trim()||!isFinite(x)||!isFinite(y))return m;
+    /* Середина числа и поворот: rotate(a cx cy) применяются справа налево (6 и 9 стоят прямо двумя поворотами). */
+    var c=[a==='middle'?x:a==='end'?x-w/2:x+w/2,y-5],turn=0,rs=[],re=/rotate\(([-\d.]+)[ ,]+([-\d.]+)[ ,]+([-\d.]+)\)/g,k;
+    while((k=re.exec(at('transform'))))rs.push(k.slice(1).map(Number));
+    rs.reverse().forEach(function(q){var t=q[0]*Math.PI/180,dx=c[0]-q[1],dy=c[1]-q[2];c=[q[1]+dx*Math.cos(t)-dy*Math.sin(t),q[2]+dx*Math.sin(t)+dy*Math.cos(t)];turn+=q[0];});
+    var up=Math.abs(((turn%180)+180)%180-90)<1;
+    out.push(up?{x:c[0]-9,y:c[1]-w/2,w:18,h:w,num:true}:{x:c[0]-w/2,y:c[1]-9,w:w,h:18,num:true});
+    return m;
+  });
+  return out;
 }
 /* Куда внутрь стекла от точки (x, y) на кромке e1 → e2 (всё в пикселях чертежа): единичная нормаль, которая смотрит в
    контур (d — шаг пробы, в тех же единицах). Не вышло понять (контура нет, кромка нулевая) — [0, 0], значок остаётся на кромке, как было. */

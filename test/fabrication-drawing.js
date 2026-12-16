@@ -109,6 +109,13 @@ module.exports=async function({page,eq}){
    const near=(a,b)=>Math.abs(a-b)<.6;
    return {r:Math.abs(+ci.getAttribute('r')-2.5*T.sc)<.6,fill:getComputedStyle(ci).fill,cross:!!mk.querySelector('.shape-hole-center'),toCenter:near(ends[0][2],c[0])||near(ends[0][0],c[0]),vToCenter:near(ends[1][3],c[1])||near(ends[1][1],c[1])};});
  })(),{r:true,fill:'none',cross:true,toCenter:true,vToCenter:true});
+ eq('B5: тройка отверстий у угла стекла 77 × 36 (88697) — числа 5 1/2, 4 1/2, 6, 12 и подпись 3 × Ø 1/2 не стоят друг на друге',await (async()=>{
+  await open();
+  return p.evaluate(()=>{sDraft.w='77';const it=sDraft.manufacturingItems.find(i=>i.id==='mi-h');Object.assign(it,{diameter:'1/2',x:5.5,y:4.5,count:3,verticalSpacing:'6',horizontalSpacing:'12',horizontalDirection:'right'});render();
+   const T=[...document.querySelectorAll('#shapeLivePreview .shape-mi-marker.hole text')].map(x=>({t:x.textContent.trim(),b:x.getBoundingClientRect()})).filter(x=>x.t&&x.b.width),bad=[];
+   T.forEach((x,i)=>T.slice(i+1).forEach(y=>{if(x.b.left<y.b.right-1&&x.b.right>y.b.left+1&&x.b.top<y.b.bottom-1&&x.b.bottom>y.b.top+1)bad.push(x.t+' / '+y.t);}));
+   return {texts:T.map(x=>x.t).sort(),bad};});
+ })(),{texts:['12','3 × Ø 1/2','4 1/2','5 1/2','6'],bad:[]});
  eq('Пачка 3 №3–№4: палитра кромок своя (A–D), размеры Fabrication — графит без красного, наконечник графит в единицах листа; чертёж — светлый лист и в тёмной теме',await (async()=>{
   await open();
   return p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),m=svg.querySelector('marker#shapeMiDimArrow');
