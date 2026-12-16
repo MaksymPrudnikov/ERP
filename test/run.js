@@ -4777,7 +4777,25 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const outside=edgeLabels.every(t=>{const e=contour.find(x=>x.getAttribute('stroke')===SHAPE_EDGE_HEX[t.dataset.edgeId]),mx=(+e.getAttribute('x1')+ +e.getAttribute('x2'))/2,my=(+e.getAttribute('y1')+ +e.getAttribute('y2'))/2,tx=+t.getAttribute('x'),ty=+t.getAttribute('y');return (tx-mx)*(mx-cx)+(ty-my)*(my-cy)>0;});
       const drawing={noInch:!svg.textContent.includes('″'),noInternalCodes:triple.labels.every(x=>!/[VH]|C-C/.test(x)),edgeLabels:edgeLabels.map(x=>x.textContent.trim()),outside};
       sEdit=null;sDraft=null;render();return {initial,changed,triple,drawing};
-    }), {initial:{title:'Hole Double',short:'HOL2',types:['Hole Single','Hole Double','Hole Triple'],axes:['Horizontal →','Vertical ↑'],circles:2,c2c:true,services:[['Hole 1/2″–1″',2]],diameterFont:'14px',positionFont:'14px',cControl:2,cMoved:true,controls:['Horizontal','Vertical','C-C'],helperVisible:false,toolbarHints:0},changed:{axis:'vertical',spacing:3.0625,centers:[[5,7],[5,10.0625]],circles:2,c2c:true},triple:{title:'Hole Triple',short:'HOL3',centers:[[5,7],[5,10.125],[2.75,10.125]],circles:3,labels:['3 1/8','2 1/4'],services:[['Hole 1/2″–1″',3]],controls:['Horizontal','Vertical','Vertical C-C','Horizontal C-C'],offsets:[2,-1],staleC:false},drawing:{noInch:true,noInternalCodes:true,edgeLabels:['40','20','40','20'],outside:true}});
+    }), {initial:{title:'Hole Double',short:'HOL2',types:['Hole Single','Hole Double','Hole Triple','Hole Row'],axes:['Horizontal →','Vertical ↑'],circles:2,c2c:true,services:[['Hole 1/2″–1″',2]],diameterFont:'14px',positionFont:'14px',cControl:2,cMoved:true,controls:['Horizontal','Vertical','C-C'],helperVisible:false,toolbarHints:0},changed:{axis:'vertical',spacing:3.0625,centers:[[5,7],[5,10.0625]],circles:2,c2c:true},triple:{title:'Hole Triple',short:'HOL3',centers:[[5,7],[5,10.125],[2.75,10.125]],circles:3,labels:['3 1/8','2 1/4'],services:[['Hole 1/2″–1″',3]],controls:['Horizontal','Vertical','Vertical C-C','Horizontal C-C'],offsets:[2,-1],staleC:false},drawing:{noInch:true,noInternalCodes:true,edgeLabels:['40','20','40','20'],outside:true}});
+    /* A5 плана 15.12 (заметка 88697): отверстия в ряд — Hole Row: сколько, направление, шаг; у тройки — подсказка.
+       Счёт услуг — по числу отверстий, на чертеже один размер «шагов × шаг». */
+    eq('A5: Hole Row — N отверстий в ряд, шаг, направление; услуга по числу; размер «5 × 2»; за стекло не выходит', await t.p.evaluate(() => {
+      tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='48';sDraft.h='36';
+      const item=shapeNormalizeManufacturingItem({id:'row-ui',type:'hole',x:4,y:5,diameter:'1/2',hRef:'left',vRef:'bottom',count:3,verticalSpacing:2,horizontalSpacing:2});
+      sDraft.manufacturingItems=[item];sWorkspaceTab='cutout';sManufacturingSelected=item.id;render();
+      const hint=/Hole Row/.test(document.querySelector('.shape-mi-card.expanded .shape-hole-row-hint').textContent);
+      shapeSetHoleCount(item.id,'row');const n=document.querySelector('[data-hole-row-count]');n.value='6';n.dispatchEvent(new Event('change',{bubbles:true}));
+      const it=sDraft.manufacturingItems[0],card=document.querySelector('.shape-mi-card.expanded');
+      const r={title:(card.querySelector('.shape-mi-card-toggle b')||{}).textContent||'',short:(card.querySelector('.shape-mi-kind')||{}).textContent||'',
+        centers:shapeHoleCenters(it).map(c=>c.join(',')).join(' '),circles:document.querySelectorAll('.shape-mi-marker.hole>circle').length,
+        services:shapeDerivedServices().rows.map(x=>x.qty),
+        cc:[...document.querySelectorAll('.shape-mi-marker.hole .shape-hole-pair-dim text')].map(x=>x.textContent.trim())};
+      let said='';const A=window.alert;window.alert=m=>{said=m;};shapeSetHoleRowCount(item.id,'30');r.big=[said,shapeHoleCount(sDraft.manufacturingItems[0])];window.alert=A;
+      shapeSetHoleAxis(item.id,'vertical');r.up=shapeHoleCenters(sDraft.manufacturingItems[0]).pop().join(',');
+      r.valid=ShapeModule.compute(normalizeShapeDef(sDraft)).valid;
+      sEdit=null;sDraft=null;sManufacturingSelected=null;render();return Object.assign({hint},r);
+    }), {hint:true,title:'Hole Row',short:'HROW',centers:'4,5 6,5 8,5 10,5 12,5 14,5',circles:6,services:[6],cc:['5 × 2'],big:['A hole row has 2 to 24 holes.',6],up:'4,15',valid:true});
     /* Заготовка при дропе. Владелец: «отступ 3 по горизонтали, у двойного между
        отверстиями 6, у тройного 6 по вертикали и 12 по горизонтали». Высота —
        по месту дропа, горизонталь — со стандартного отступа от ближнего края. */

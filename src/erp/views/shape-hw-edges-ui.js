@@ -249,7 +249,7 @@ function shapeStartManufacturingPlacement(type,holeCount){
 function shapeCancelManufacturingPlacement(){sManufacturingPlace=null;render();}
 function shapeMoveManufacturingItem(id){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item)return;
-  sManufacturingPlace={type:item.type,diameter:item.diameter||'',holeCount:shapeHoleCount(item),
+  sManufacturingPlace={type:item.type,diameter:item.diameter||'',holeCount:shapeHoleCount(item),row:item.row===true,
     spacing:shapeHoleSpacing(item),axis:shapeHoleAxis(item),
     verticalSpacing:shapeHoleTripleVSpacing(item),horizontalSpacing:shapeHoleTripleHSpacing(item),
     horizontalDirection:shapeHoleTripleDirection(item),moveId:id};

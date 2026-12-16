@@ -412,6 +412,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   centre, like the STEP label; if lines or holes take the centre, at the nearest free spot. Another diameter with two or
   more holes gets a letter A (B…) at each hole and "A: 2 × Ø 5/8" under the first line; a single hole keeps "Ø 3/4".
   Gear → Hole Ø labels → Each hole labels each one, as before.
+- **Hole Row** (16 Dec 2026, A5): the hole type **Hole Row** — how many holes (2–24), the direction and the step. The
+  sheet shows one dimension “steps × step” from the first centre to the last and the label “6 × Ø 1/2”; the service is
+  counted per hole, as for a pair and a triple. A Triple shows a hint: holes in a straight line — Hole Row.
 - **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
   (left and right edge processing) — under its lower end, for a size above its line — above the number.
 - **The menu stays put** (11 Dec 2026): while the same label is selected, after **−**, **+**, **A+**, **↻**, **Hide** the
