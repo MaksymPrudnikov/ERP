@@ -18,10 +18,11 @@
 /* Размер от продолжения кромки — Left / Right от вертикальной (shapeRefSideEdge, A1 плана 15.12) или «от кромки» косой, когда
    основание за её концом (shapeRefDim): тонкая выносная от конца кромки до начала размера, как в чертежах Fusion — видно,
    от какой кромки мерили. */
-function shapeRefExtSvg(T,pos){
+/* G1: выносная принадлежит своему размеру — скрыли размер (Hide, ключ id:h / id:v), ушла и она, на экране и на печати. */
+function shapeRefExtSvg(T,pos,id){
   if(!pos)return '';
-  return [pos.hDim,pos.vDim].map(function(d){
-    if(!d||!d.ext)return '';
+  return [pos.hDim,pos.vDim].map(function(d,i){
+    if(!d||!d.ext||(id!=null&&shapeFabDimHidden(id,i?'v':'h')))return '';
     var a=shapeAt(T,d.ext),b=shapeAt(T,d.foot);
     return `<line class='shape-dim-tick shape-ref-ext' x1='${a[0]}' y1='${a[1]}' x2='${b[0]}' y2='${b[1]}'/>`;
   }).join('');
@@ -99,7 +100,7 @@ function shapeMiSizesSvg(item,g,T,AT,selected,lay){
   /* Подпись — наружу от дуги и вбок (на 18 px): прямо наружу она садилась на размер ширины за вырезом. */
   var note=function(key,at,dir,text){var A=P(at[0],at[1]),D=P(at[0]+dir[0],at[1]+dir[1]),dx=D[0]-A[0],dy=D[1]-A[1],L=Math.hypot(dx,dy)||1,tx=A[0]+dx/L*24+(dx<0?-18:18),ty=A[1]+dy/L*24;
     /* Выноска от дуги к подписи — пока подпись на своём месте; отвели мышью — выноску ведёт сама подпись (как у Ø отверстия). */
-    var rec=shapeLayoutRec(lay,key),moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12;
+    var rec=shapeLayoutRec(lay,key),moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12||rec.hide===true;
     return (moved?'':`<line class='shape-mi-hole-leader' x1='${A[0]}' y1='${A[1]}' x2='${tx}' y2='${ty}'/>`)+
       shapeAnnItem(lay,key,`<text class='shape-mi-size-note' x='${tx}' y='${ty+5}' text-anchor='${dx<-.2*L?'end':dx>.2*L?'start':'middle'}'>${esc(text)}</text>`,tx,ty,{from:[Math.round(A[0]*10)/10,Math.round(A[1]*10)/10],inline:true});
       };
@@ -116,7 +117,7 @@ function shapeMiSizesSvg(item,g,T,AT,selected,lay){
           tx=upright?A[0]+s*10:Math.min(ends.x,A[0])-12,
           ty=upright?Math.max(ends.y,A[1])+30:A[1]+s*6,
           rec=shapeLayoutRec(lay,key),
-          moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12;
+          moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12||rec.hide===true;
       out+=(moved?'':`<line class='shape-mi-hole-leader' x1='${A[0]}' y1='${A[1]}' x2='${tx}' y2='${ty}'/>`)+shapeAnnItem(lay,key,`<text class='shape-mi-size-note' x='${tx}' y='${ty+5}' text-anchor='${upright&&s>0?'start':'end'}'>${esc(text)}</text>`,tx,ty,{from:[Math.round(A[0]*10)/10,Math.round(A[1]*10)/10],inline:true});
       return;
     }
@@ -296,7 +297,7 @@ function shapeManufacturingMarkersSvg(source,T){
   var holeDims=function(item){
     var pos=shapeManufacturingHolePosition(item,g);if(!pos)return '';
     var d=fabParseDimStrict(item.diameter),r=Math.max(4,(d.ok&&d.v>0?d.v:.75)*T.sc/2),gat=shapeAt(T,[item.x,item.y]);
-    return shapeRefExtSvg(T,pos)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
+    return shapeRefExtSvg(T,pos,item.id)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
   };
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
   /* Чертёж DXF (T.plan) строку D3 не ставит, своего контура в рамке нет — подписи Ø остаются у отверстий, как раньше. */
@@ -368,7 +369,8 @@ function shapeManufacturingMarkersSvg(source,T){
               rec=shapeLayoutRec(lay,key),mx=ax+(+rec.dx||0)-x,my=ay+(+rec.dy||0)-y,L=Math.hypot(mx,my)||1,moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12,
               from=moved?[Math.round((x+mx/L*r)*10)/10,Math.round((y+my/L*r)*10)/10]:[diamX,diamY];
           /* Выноска — от самой окружности (по диагонали r·√½): у отверстия в настоящем размере угол квадрата r × r висел в стороне. */
-          return (moved?'':`<line x1='${x+diamDirX*r*Math.SQRT1_2}' y1='${y+diamDirY*r*Math.SQRT1_2}' x2='${diamX}' y2='${diamY}' class='shape-mi-hole-leader'/>`)+
+          /* G1: подпись скрыта (Hide) — отвод уходит вместе с ней. */
+          return (moved||rec.hide===true?'':`<line x1='${x+diamDirX*r*Math.SQRT1_2}' y1='${y+diamDirY*r*Math.SQRT1_2}' x2='${diamX}' y2='${diamY}' class='shape-mi-hole-leader'/>`)+
             shapeAnnItem(lay,key,`<text x='${tx}' y='${by}' text-anchor='${diamAnchor}'>${esc(diameterText)}</text>`,ax,ay,{from:from,inline:true});
             })()}
       </g>`;
@@ -491,7 +493,7 @@ function shapeCutoutDimsSvg(T){
     var px=shapeAt(T,[cx,cy]),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id;
     var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
     var hRefX=shapeAt(T,[pos.hDatum,cy])[0],vRefY=shapeAt(T,[cx,pos.vDatum])[1];
-    return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos)+
+    return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
       `<circle class='shape-cut-center' cx='${x}' cy='${y}' r='3'/></g>`;
   }).join('');
@@ -528,7 +530,7 @@ function shapePointAnnotationDimsSvg(rows,T){
     var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
     var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
-    return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos)+
+    return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
       `</g>`;
   }).join('');

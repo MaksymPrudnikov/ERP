@@ -148,4 +148,16 @@ module.exports=async function({page,eq}){
     saved:normalizeShapeDef(JSON.parse(JSON.stringify(sDraft))).manufacturingItems.find(i=>i.id==='mi-g').onDrawing,
     tpl:[...document.querySelectorAll('[data-hw-template="mi-g"] .shape-hw-pic text')].map(t=>t.textContent).filter(t=>/^R /.test(t))};});
  })(),{before:true,on:'sizes',w:'6',d:'4 5/8',notes:['R 3'],saved:'sizes',tpl:['R 3']});
+ eq('G1: Hide у размера и подписи отверстия уносит и их линии — отвод подписи Ø и выносную от продолженной кромки, на печатном листе тоже',await p.evaluate(()=>{
+  cancelShapeEdit();tab='configurators';openShapeNew('parallelogram');sDraft.w='60';sDraft.h='36';sDraft.thickness='10';
+  const mk=(id,x,y,d)=>shapeNormalizeManufacturingItem({id,type:'hole',x,y,diameter:d,hRef:'left',vRef:'bottom'});
+  sDraft.manufacturingItems=[mk('h1',6,6,'1/2'),mk('h2',30,6,'3/4'),mk('h3',12,30,'1')];sDraft=normalizeShapeDef(sDraft);
+  const sheet=()=>{const s=shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true});return {leader:(s.match(/shape-mi-hole-leader/g)||[]).length,dia:(s.match(/>Ø [^<]*</g)||[]).length};};
+  const T=shapeDrawnPreviewTransform(shapeDraftResult()),pos={hDim:{ext:[0,6],foot:[-4,6]},vDim:{ext:[6,0],foot:[6,-4]}};
+  const ext=()=>(shapeRefExtSvg(T,pos,'h1').match(/shape-ref-ext/g)||[]).length;
+  const before={...sheet(),ext:ext()};
+  sDraft.drawingLayout={};['h1','h2','h3'].forEach(id=>{sDraft.drawingLayout[id+':h']={hide:true};sDraft.drawingLayout[id+':v']={hide:true};sDraft.drawingLayout['feat:'+id+':dia']={hide:true};});
+  const after={...sheet(),ext:ext(),holes:(shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true}).match(/class='shape-feature'/g)||[]).length};
+  cancelShapeEdit();return {before,after};
+ }),{before:{leader:3,dia:3,ext:2},after:{leader:0,dia:0,ext:0,holes:3}});
 };

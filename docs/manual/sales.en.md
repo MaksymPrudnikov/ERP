@@ -387,6 +387,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   the model name on the drawing; **Sizes** shows the cutout sizes: width along the edge, depth, the **R** of its arcs (for
   an own 2D cutout — read from the outline itself), **Ø** for a hole; for a patch — width, depth and Ø, for a clamp slot —
   the end Ø. The sizes drag and hide (Hide) like the others. An own cutout's template picture shows its arc R too.
+- **Hide on a hole offset or its Ø label** (owner, 16 Dec 2026) hides it whole: the number, the dimension line, the witness
+  line from an extended edge and the label leader — on screen and in print. The hole itself never hides: its mark, drilling,
+  ROUTE, DXF and price stay.
 - **Muntin sizes** (clear sizes, gap, the ladder) move like the other drawing dimensions (owner, 9 Dec 2026): **by the
   line** — the whole size moves across itself, leaders go back to its old place; **by the number** — along its line or
   straight away from it, one axis at a time, with a leader; never diagonally. The line and the number stay on the sheet.
