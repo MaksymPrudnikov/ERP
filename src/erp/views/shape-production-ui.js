@@ -14,7 +14,6 @@ let shapeProdExceptionsOpen=false,shapeProdSelectedEdgeId=null;
 function shapeProdGoSales(){tab='sales';subtab=null;render();}
 function shapeProdEdgeworkToggle(){sEdgeworkOpen=!sEdgeworkOpen;render();}
 function shapeProdExceptionsToggle(){shapeProdExceptionsOpen=!shapeProdExceptionsOpen;render();}
-function shapeProdThickness(v){sDraft.thickness=v;render();}
 function shapeProdResetUi(){
   shapeProdExceptionsOpen=false;shapeProdSelectedEdgeId=null;
   sEdgeworkOpen=false;sFeaturesOpen=false;sManufacturingOpen=false;
@@ -249,7 +248,8 @@ shapeAttachDxf=function(input){
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
     var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[]);
-    if(!sDraft.thickness)sDraft.thickness='6';sView='production';sSourceOpen=false;render();
+    /* E2: толщина только из Makeup строки — как у Smart; своего значения DXF не подставляет. */
+    sView='production';sSourceOpen=false;render();
     if(notes.length)alert((replaced?'DXF replaced. ':'DXF loaded. ')+notes.join(' '));
   };
   reader.readAsText(file);
@@ -408,7 +408,7 @@ function shapeProdDxfEdgeProcessing(){
   var groups=shapeProdDxfGroups(),selected=shapeProdSelectedDxfGroup(),th=shapeThicknessMm(sDraft),count=groups.reduce(function(n,g){return n+g.ops.length;},0);
   return `<div class='shape-subsection shape-accordion shape-prod-edge'>
     <button type='button' class='shape-accordion-head' ${onAct('click',shapeProdEdgeworkToggle)}><span><b>Edge processing</b><small>Shape-owned processing · finished ${shapeSourceName(sDraft)} → derived cutting allowance</small></span><span class='shape-accordion-state'>${count?count+' operations':'no processing'}<i>${sEdgeworkOpen?'−':'+'}</i></span></button>
-    ${sEdgeworkOpen?`<div class='shape-accordion-body'><div class='shape-prod-thickness'><label>Shape thickness<select ${onAct('change',shapeProdThickness,EL_VALUE)}>${[3,4,5,6,8,10,12,15,19].map(function(n){return `<option value='${n}' ${th===n?'selected':''}>${n} mm</option>`;}).join('')}</select></label><small>Standalone Shape cutting only. Sales Makeup supplies runtime thickness later.</small></div>
+    ${sEdgeworkOpen?`<div class='shape-accordion-body'>
       <div class='shape-prod-ar'><div class='shape-prod-ar-head'><b>AR · ALL AROUND</b><span>${groups.length} physical segments</span></div><div class='shape-prod-ar-actions'><button class='${shapeProdDxfUniform('Rough Arris')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'Rough Arris')}>AR · Arris</button><button class='${shapeProdDxfUniform('Flat Polish')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'Flat Polish')}>AR · Polish</button><button class='${shapeProdDxfUniform('CNC Shape Polish')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'CNC Shape Polish')}>AR · CNC</button><button data-ar-clean class='${shapeEdgesAllClean(groups.map(function(g){return g.id;}))?'on':''}' ${onAct('click',shapeProdClearDxfAR)}>AR · Clean cut</button></div>${shapeCleanCutNote(groups.map(function(g){return g.id;}))}</div>
       ${selected?`<div class='shape-prod-selected'><span>Selected</span><b>${esc(selected.id.toUpperCase())} · ${esc(dimIn16(selected.length))}</b><span>${selected.allowance==null?'BLOCKED':selected.allowance?'+'+esc(dimIn16(selected.allowance)):'0″'}</span></div>`:''}
       <div class='shape-prod-exceptions'><button type='button' ${onAct('click',shapeProdExceptionsToggle)}><span><b>Per-edge exceptions</b> · open only when a physical edge differs</span><i>${shapeProdExceptionsOpen?'−':'+'}</i></button>${shapeProdExceptionsOpen?`<div class='shape-prod-seg-head'><span>Edge</span><span>Processing</span><span>Allowance</span></div>${groups.map(function(edge){return `<div class='shape-prod-seg-row ${edge.id===shapeProdSelectedEdgeId?'on':''}' ${onAct('click',shapeProdSetDxfEdge,String(edge.id??''))}><div><b>${esc(edge.id.toUpperCase())}</b><small>${esc(dimIn16(edge.length))}</small></div><div class='shape-prod-opset'>${SHAPE_EDGE_OPS.map(function(type){var on=edge.ops.some(function(op){return op.type===type;});return `<label class='${on?'on':''}' ${onAct('click',actStop,EVENT)}><input type='checkbox' ${on?'checked':''} ${onAct('change',shapeProdToggleDxfOp,String(edge.id??''),String(type??''),EL_CHECKED)}><span>${esc(shapeEdgeOpShort(type))}</span></label>`;}).join('')}${shapeProdDxfParams(edge)}</div><div class='shape-prod-allow ${edge.allowance==null?'bad':''}'><b>${edge.allowance==null?'BLOCKED':edge.allowance?'+'+esc(dimIn16(edge.allowance)):'0″'}</b><small>${esc(edge.allowanceError||edge.ops.map(function(op){return op.type;}).join(' + ')||'No processing')}</small></div></div>`;}).join('')}`:''}</div>

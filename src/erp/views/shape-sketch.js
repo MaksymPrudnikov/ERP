@@ -54,7 +54,6 @@ function shapeSketchSave(sketch){
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
   sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
-  if(!sDraft.thickness)sDraft.thickness='6';
   sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
   shapeSketchClose();render();

@@ -198,6 +198,14 @@ module.exports=async function({page,eq}){
   twin:await dxReplace([[5,5]],[[5,5],[10,10]],[[10,10]])})),
   {gone:{file:'v2.dxf',holes:['5,5 Ø1/2'],said:'DXF replaced. Holes: 2 → 1.'},
    twin:{file:'v2.dxf',holes:['10,10 Ø1/2','5,5 Ø1/2'],said:'DXF replaced. Holes: 2 → 2.'}});
+ eq('E2: DXF thickness comes only from the Makeup, like Smart — no field and no 6 mm of its own',await t.p.evaluate(()=>{
+  const mk=(th,op)=>{const d=dxShape(dxArch());d.thickness=th;if(op){d.edgeOps={seg1:[{type:op}]};}return normalizeShapeDef(d);};
+  const run=d=>{const r=ShapeModule.compute(d);return [r.productionValid,r.productionErrors.join('|')];};
+  tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft=mk('','Flat Polish');sView='production';sEdgeworkOpen=true;render();
+  const field=!!document.querySelector('.shape-prod-edge select')&&/Shape thickness/.test(document.querySelector('.shape-prod-edge').textContent);
+  cancelShapeEdit();
+  return {plain:run(mk('','')),arris:run(mk('','Rough Arris')),polish:run(mk('','Flat Polish')),makeup:run(mk('6','Flat Polish')),field};
+ }),{plain:[true,''],arris:[true,''],polish:[false,'Glass thickness for edge-processing allowance must come from the selected Sales Makeup.'],makeup:[true,''],field:false});
  eq('dxf import has no browser errors',t.errs,[]);
  await t.c.close();
 };
