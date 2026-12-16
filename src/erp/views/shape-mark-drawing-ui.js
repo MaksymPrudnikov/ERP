@@ -10,15 +10,19 @@
         (shape-dim-chain-ui); вырез шаблона фурнитуры (views/shape-hw-lib-ui)
    OUT: shapeManufacturingMarkersSvg — фурнитура и отверстия; shapeCutoutDimsSvg — вырез; shapeAnnotationDimsSvg,
         shapeAnnotationOverlaySvg, shapeStampMarkerSvg, shapeSandblastMarkerSvg — штамп и метки на теле; shapeMarkAt,
-        shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной вертикальной кромки
+        shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной кромки
    ===================================================================== */
 
-/* Left / Right от продолженной вертикальной кромки (shapeRefSideEdge, A1 плана 15.12): тонкая выносная от её конца до начала
-   размера, как в чертежах Fusion — видно, от какой кромки мерили. */
-function shapeRefExtSvg(T,pos,y){
-  if(!pos||!pos.hExt)return '';
-  var a=shapeAt(T,pos.hExt),b=shapeAt(T,[pos.hDatum,y]);
-  return `<line class='shape-dim-tick shape-ref-ext' x1='${a[0]}' y1='${a[1]}' x2='${b[0]}' y2='${b[1]}'/>`;
+/* Размер от продолжения кромки — Left / Right от вертикальной (shapeRefSideEdge, A1 плана 15.12) или «от кромки» косой, когда
+   основание за её концом (shapeRefDim): тонкая выносная от конца кромки до начала размера, как в чертежах Fusion — видно,
+   от какой кромки мерили. */
+function shapeRefExtSvg(T,pos){
+  if(!pos)return '';
+  return [pos.hDim,pos.vDim].map(function(d){
+    if(!d||!d.ext)return '';
+    var a=shapeAt(T,d.ext),b=shapeAt(T,d.foot);
+    return `<line class='shape-dim-tick shape-ref-ext' x1='${a[0]}' y1='${a[1]}' x2='${b[0]}' y2='${b[1]}'/>`;
+  }).join('');
 }
 
 /* Место метки на чертеже: на краю выреза — вместе с вырезом. */
@@ -278,7 +282,7 @@ function shapeManufacturingMarkersSvg(source,T){
       diamDirX=diamSpot[4];
       diamDirY=diamSpot[5];
       var gat=shapeAt(T,[item.x,item.y]);
-      var dims=shapeRefExtSvg(T,pos,pt.y)+shapePointDims({id:item.id,at:[gat[0],gat[1]],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:chosen,T:T});
+      var dims=shapeRefExtSvg(T,pos)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:chosen,T:T});
       var pairDim=shapeHoleInternalDimsSvg(item,centerPx,T,chosen,sideRight,sideTop);
       return `<g class='shape-mi-marker hole${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>
         ${dims}${pairDim}
@@ -378,8 +382,8 @@ function shapeCutoutDimsSvg(T){
     var px=shapeAt(T,[cx,cy]),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id;
     var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
     var hRefX=shapeAt(T,[pos.hDatum,cy])[0],vRefY=shapeAt(T,[cx,pos.vDatum])[1];
-    return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,cy)+
-      shapePointDims({id:f.id,at:[x,y],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
+    return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos)+
+      shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
       `<circle class='shape-cut-center' cx='${x}' cy='${y}' r='3'/></g>`;
   }).join('');
 }
@@ -415,8 +419,8 @@ function shapePointAnnotationDimsSvg(rows,T){
     var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
     var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
-    return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,pos.point[1])+
-      shapePointDims({id:f.id,at:[x,y],h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
+    return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos)+
+      shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
       `</g>`;
   }).join('');
 }
