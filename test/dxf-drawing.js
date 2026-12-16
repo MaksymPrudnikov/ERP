@@ -86,4 +86,14 @@ module.exports=async function({page,eq}){
   await t.p.evaluate(()=>shapeStartManufacturingPlacement('clamp'));c=await at();await t.p.mouse.click(c[0],c[1]);
   return t.p.evaluate(picked=>({picked,items:sDraft.manufacturingItems.map(i=>[i.type,i.edgeId,Math.abs(i.distance-40)<=.5])}),picked);
  })(),{picked:'seg2',items:[['clamp','seg2',true]]});
+ /* E1 плана 15.12 (заметка 88645): колонка Allowance в Per-edge exceptions видна без уменьшения экрана —
+    кнопки обработки переносятся, таблица не шире своей панели. */
+ eq('E1: Per-edge exceptions при 1440 — Allowance каждой кромки внутри панели, кнопки переносятся',await (async()=>{
+  await t.p.setViewportSize({width:1440,height:900});
+  return t.p.evaluate(()=>{dxTri();sView='production';sEdgeworkOpen=true;shapeProdExceptionsOpen=true;render();
+   const box=document.querySelector('.shape-prod-exceptions').getBoundingClientRect(),head=[...document.querySelectorAll('.shape-prod-seg-head span')].pop().getBoundingClientRect();
+   const allow=[...document.querySelectorAll('.shape-prod-seg-row .shape-prod-allow')].map(x=>x.getBoundingClientRect());
+   const inside=r=>r.width>0&&r.left>=box.left-.5&&r.right<=box.right+.5;
+   const r={rows:allow.length,head:inside(head),allow:allow.every(inside)};shapeProdExceptionsOpen=false;sEdgeworkOpen=false;render();return r;});
+ })(),{rows:3,head:true,allow:true});
 };
