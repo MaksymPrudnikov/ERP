@@ -242,6 +242,15 @@ module.exports=async function({page,eq}){
   return [deg(mm('arch')),deg(mm('quarter')),rad(inch('arch')),rad(inch('pillow')).length,rad(inch('corner'))];
  }),[[4,2,'157.38°','157.38°'],[3,3],[['R 19 1/2',true]],4,[['R 6',true]]]);
 
+ /* План правок 15.12, B2 (заметка 88642): у вогнутой R 3 выноска шла ломаной вбок через стекло, стрелка мимо середины дуги. */
+ eq('B2: выноска радиуса — прямо по радиусу дуги, число на её конце, размерные линии не перечёркивает',await run(()=>{
+  const SK=ShapeSketch,s=SK.empty(),k=1-Math.SQRT1_2,Q=[[0,0],[60,0],[60,12],[58,14],[41,14],[38,17],[38,58],[36,60],[0,60]],P=Q.map(q=>SK.addPt(s,q[0],q[1]).id),h={2:-2*k,4:3*k,6:-2*k};
+  P.forEach((id,i)=>SK.addSide(s,id,P[(i+1)%P.length],h[i]!=null?{t:'arc',h:h[i]}:null));skOpen(s);
+  const g=skSvg(shapeProdDxfDrawingSvg(false,true)).querySelector('.shape-metric-radius[data-radius-mm="76.20"]'),l=g.querySelector('line'),t=g.querySelector('text'),v=(e,a)=>+e.getAttribute(a);
+  const a=Math.atan2(v(l,'y1')-v(l,'y2'),v(l,'x1')-v(l,'x2'))*180/Math.PI,b=Math.atan2(v(t,'y')-5-v(l,'y2'),v(t,'x')-v(l,'x2'))*180/Math.PI;
+  const r=((a+45)%180+180)%180;return [t.textContent.trim(),r<6||r>174,Math.abs(((a-b)+540)%360-180)<8];
+ }),['R 3',true,true]);
+
  eq('лист цеха: катеты среза угла, отверстия одного ряда — разными строками, клемма на кромке выреза — размер у выреза, обработка не на числах',await run(()=>{
   skOpen(SKEX.corner());const legs=[...skSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('.shape-metric-length')].map(x=>x.textContent.trim()).filter(x=>/×/.test(x));
   skOpen(SKEX.rect());sDraft.manufacturingItems=[skMark({type:'hole',x:10,y:12,diameter:'1/2'}),skMark({type:'hole',x:30,y:12,diameter:'1/2'})];

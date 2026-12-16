@@ -369,13 +369,18 @@ function shapeSlopeRadii(E,F,ctx){
         seen=[F.W,F.H].concat(E.filter(function(x){return x.near&&groups[x.id].length<8;}).map(function(x){return shapeNearAxisRun(x.p,x.q);})).some(function(z){return Math.abs(z-chord)<1/32;}),
         text='R '+f(fit.r)+(touch||seen?'':' · chord '+f(chord)),w=text.length*14*.56+4,small=rd<90&&!fabPointInPoly([M[0]+m.nx*3,M[1]+m.ny*3],E.map(function(e){return e.a;})),hit=null,
         out=[1,-1].map(function(s){return small?s:-s;});
-    out.some(function(s){return [30,46,64,86,112,150].some(function(d){return [0,24,-24,52,-52,90,-90].some(function(k){
+    /* Сначала — на прямой из центра дуги через её середину (B2, заметка 88642: у вогнутой R 3 выноска шла ломаной вбок),
+       с той стороны, где место есть; вбок от этой прямой — только если на ней всё занято. */
+    var spot=function(ks){return out.some(function(s){return [30,46,64,86,112,150].some(function(d){return ks.some(function(k){
       var ux=m.nx*s,uy=m.ny*s,x=M[0]+ux*(d+Math.abs(ux)*w/2)-uy*k,y=M[1]+uy*(d+Math.abs(uy)*9)+ux*k,box={x:x-w/2,y:y-9,w:w,h:18};
       if(box.x<4||box.x+w>F.vw-4||box.y<4||box.y+18>F.vh-4||!shapeSlopeClear(F,box))return false;
-      var ax=Math.abs(M[0]-x)-w/2,ay=Math.abs(M[1]-y)-9,from=ax>ay?[x+Math.sign(M[0]-x)*(w/2+3),y]:[x,y+Math.sign(M[1]-y)*11];
+      var ax=Math.abs(M[0]-x)-w/2,ay=Math.abs(M[1]-y)-9,from=!k?[M[0]+ux*(d-3),M[1]+uy*(d-3)]:ax>ay?[x+Math.sign(M[0]-x)*(w/2+3),y]:[x,y+Math.sign(M[1]-y)*11];
       if(F.blocks.some(function(b){return shapeSlopeSegHit(from,[M[0]+(from[0]-M[0])*.2,M[1]+(from[1]-M[1])*.2],b);}))return false;
+      /* Выноска по радиусу не перечёркивает размерные линии. */
+      if(!k&&F.lines.some(function(l){return l.dim&&fabSegCross(from,[M[0]+(from[0]-M[0])*.1,M[1]+(from[1]-M[1])*.1],l.p,l.q);}))return false;
       hit={x:x,y:y,from:from,to:M,text:text};F.blocks.push(box);F.lines.push({p:from,q:M});return true;
-    });});});
+    });});});};
+    spot([0])||spot([24,-24,52,-52,90,-90]);
     if(!hit){var ix=-m.nx,iy=-m.ny;hit={x:M[0]+ix*(40+Math.abs(ix)*w/2),y:M[1]+iy*49,from:[M[0]+ix*30,M[1]+iy*30],to:M,text:text};}
     F.plan.arc[id]=hit;
   });

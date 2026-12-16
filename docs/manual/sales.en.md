@@ -398,6 +398,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   **Size** between two points (a diagonal) can also be dragged **by the line** — only across itself, the number and the
   leaders go with it. That line's menu has **− +** (closer to the shape / further, 8-point step) and **Hide Reset**. The
   place is kept in the revision.
+- **Radius leader** (16.12.2026, B2): on a 2D sketch / DXF sheet the R label of an arc stands on the straight line from the
+  arc centre through the middle of the arc, and its leader runs along that line to the arc. The leader does not cross dimension
+  lines; only when that line is taken does the label move aside.
 - **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
   (left and right edge processing) — under its lower end, for a size above its line — above the number.
 - **The menu stays put** (11 Dec 2026): while the same label is selected, after **−**, **+**, **A+**, **↻**, **Hide** the
