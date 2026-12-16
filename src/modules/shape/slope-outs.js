@@ -186,7 +186,10 @@ function shapeSlopeBlocks(E,F,ctx){
       at(e.mx+e.nx*22,e.my+e.ny*22,e.flat?70:34,e.flat?34:70,e.i);if(e.near)boxes[boxes.length-1].num=true;
     }
   });
-  (busy.marks||[]).forEach(function(p){var c=shapeAt(F,p);boxes.push({x:c[0]-16,y:c[1]-16,w:32,h:32,mark:true});});
+  (busy.marks||[]).forEach(function(p){var c=shapeAt(F,p);
+    /* Зажим — внутри стекла у кромки (B4): место занято там, где он нарисован. */
+    if(p.in){var q=shapeAt(F,[p[0]+p.in[0],p[1]+p.in[1]]),L=Math.hypot(q[0]-c[0],q[1]-c[1])||1;c=[c[0]+(q[0]-c[0])/L*13,c[1]+(q[1]-c[1])/L*13];}
+    boxes.push({x:c[0]-16,y:c[1]-16,w:32,h:32,mark:true});});
   (F.dims||[]).forEach(function(o){shapeSlopeChainBoxes(o).forEach(function(x){boxes.push(Object.assign(x,{own:shapeSlopeChainKey(o),num:true}));});});
   (busy.holes||[]).forEach(function(h){var c=shapeAt(F,h.at),d=Math.max(8,Math.min(28,h.d*F.sc))+2;at(c[0],c[1],d,d);});
   boxes=boxes.concat(F.bars||[]);

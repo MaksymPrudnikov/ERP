@@ -251,6 +251,17 @@ module.exports=async function({page,eq}){
   const r=((a+45)%180+180)%180;return [t.textContent.trim(),r<6||r>174,Math.abs(((a-b)+540)%360-180)<8];
  }),['R 3',true,true]);
 
+ eq('B4: зажим на скошенной кромке — на стекле вплотную к кромке, длина кромки и размер положения его не задевают',await run(()=>{
+  const SK=ShapeSketch,s=SK.empty(),Q=[[0,0],[31.3125,0],[31.3125,21.875],[17.1875,45.3125],[0,21.875]],P=Q.map(q=>SK.addPt(s,q[0],q[1]).id);
+  P.forEach((id,i)=>SK.addSide(s,id,P[(i+1)%P.length]));skOpen(s);sDraft.manufacturingItems=[skMark({type:'clamp',edgeId:'seg4',distance:9,model:'SCU4'})];
+  const T=shapeProdDxfTransform(),a=shapeAt(T,[17.1875,45.3125]),b=shapeAt(T,[0,21.875]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const off=p=>((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/L,svg=skSvg(shapeProdDxfDrawingSvg(false,true));
+  const m=svg.querySelector('.shape-mi-marker.clamp g.shape-feature').getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/),c=[+m[1],+m[2]];
+  const inside=Math.sign(off(shapeAt(T,[15,15]))),d=off(c)*inside,v=(e,k)=>+e.getAttribute(k),n=[...svg.querySelectorAll('line.shape-sketch-note')].find(l=>Math.abs(off([v(l,'x1'),v(l,'y1')])-off([v(l,'x2'),v(l,'y2')]))<1&&Math.hypot(v(l,'x2')-v(l,'x1'),v(l,'y2')-v(l,'y1'))>L*.8);
+  const nd=n&&off([v(n,'x1'),v(n,'y1')])*inside,pos=[...svg.querySelectorAll('.shape-mi-marker.clamp text')].map(x=>x.textContent.trim());
+  return [Math.round(d),!!n&&(nd<0||nd>d+16),pos.includes('9'),pos.includes('SCU4')];
+ }),[13,true,true,true]);
+
  eq('лист цеха: катеты среза угла, отверстия одного ряда — разными строками, клемма на кромке выреза — размер у выреза, обработка не на числах',await run(()=>{
   skOpen(SKEX.corner());const legs=[...skSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('.shape-metric-length')].map(x=>x.textContent.trim()).filter(x=>/×/.test(x));
   skOpen(SKEX.rect());sDraft.manufacturingItems=[skMark({type:'hole',x:10,y:12,diameter:'1/2'}),skMark({type:'hole',x:30,y:12,diameter:'1/2'})];

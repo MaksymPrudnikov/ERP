@@ -403,6 +403,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   lines; only when that line is taken does the label move aside.
 - **Angle number** (16.12.2026, B3): inside the angle when there is room; when the inside is taken (for example by hole
   dimensions), right next to the corner outside it, with a short leader to the arc. It can be dragged like any label.
+- **Clamp** (16 Dec 2026, B4): the symbol sits on the glass, flush against its edge, not across it. The position
+  dimension still goes to the point on the edge; the edge length and labels keep clear of the symbol.
 - **A label menu and a size panel** are always on top of the sheet and never on the number itself: for a vertical label
   (left and right edge processing) — under its lower end, for a size above its line — above the number.
 - **The menu stays put** (11 Dec 2026): while the same label is selected, after **−**, **+**, **A+**, **↻**, **Hide** the

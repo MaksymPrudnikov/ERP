@@ -10,7 +10,7 @@
         (shape-dim-chain-ui); вырез шаблона фурнитуры (views/shape-hw-lib-ui)
    OUT: shapeManufacturingMarkersSvg — фурнитура и отверстия; shapeCutoutDimsSvg — вырез; shapeAnnotationDimsSvg,
         shapeAnnotationOverlaySvg, shapeStampMarkerSvg, shapeSandblastMarkerSvg — штамп и метки на теле; shapeMarkAt,
-        shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной кромки
+        shapeMiOnRadiusHTML; shapeRefExtSvg — выносная от продолженной кромки; shapeMiInward — куда внутрь стекла от кромки
    ===================================================================== */
 
 /* Размер от продолжения кромки — Left / Right от вертикальной (shapeRefSideEdge, A1 плана 15.12) или «от кромки» косой, когда
@@ -299,13 +299,18 @@ function shapeManufacturingMarkersSvg(source,T){
             })()}
       </g>`;
     }
-    var e=pt.edge,e1=AT(e.start),e2=AT(e.end),ex1=e1[0],ey1=e1[1],ex2=e2[0],ey2=e2[1],ang=Math.atan2(ey2-ey1,ex2-ex1)*180/Math.PI,mark;
+    var e=pt.edge,e1=AT(e.start),e2=AT(e.end),ex1=e1[0],ey1=e1[1],ex2=e2[0],ey2=e2[1],ang=Math.atan2(ey2-ey1,ex2-ex1)*180/Math.PI,mark,sx=x,sy=y;
     /* Свой значок нарисован только у зажима: у него другая посадка. Остальная
        фурнитура, включая виды, добавленные владельцем, берёт общий значок —
        что именно стоит, говорит подпись с кодом вида и именем модели. */
     /* Модель с вырезом — сам вырез на стекле (shape/hw-cutout), рез от него не меняется; без чисел — значок, как было. */
     if(item.cut)mark=shapeHwItemCutSvg(item,T,pt,AT);
-    else if(item.type==='clamp')mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
+    else if(item.type==='clamp'){
+      /* B4 (16.12.2026): зажим стоит на стекле, прижат к кромке, а не поперёк неё; размер — по-прежнему до точки на кромке. */
+      var inw=item.cutoutId?[0,0]:shapeMiInward(outline.length?outline:(T.P||[]).map(function(p){return shapeAt(T,p);}),x,y,e1,e2),cx0=x+inw[0]*13,cy0=y+inw[1]*13;
+      mark=`<g class='shape-feature' transform='translate(${cx0} ${cy0}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
+      if(inw[0]||inw[1]){sx=cx0;sy=cy0;placedLabels.push({x:cx0-15,y:cy0-15,w:30,h:30});}
+    }
     else mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/><circle cx='-7' cy='0' r='2.4'/><circle cx='7' cy='0' r='2.4'/></g>`;
     var edge=e.edge||item.edge,by=shapeMiBy(item,e),
       /* Кромка выреза стоит не по габариту: размер — у неё самой, а не у края листа (04.12.2026). */
@@ -348,17 +353,17 @@ function shapeManufacturingMarkersSvg(source,T){
         chain.pos=by==='h'?(chain.dir>0?box.bottom:box.top)+chain.dir*bgap:(chain.dir>0?box.right:box.left)+chain.dir*bgap;
       }else Object.assign(chain,{a:[0,0],b:[run,0],pos:out*(42+band*CORRIDOR),dir:out,side:out,turn:{x:lx,y:ly,ang:tang}});
       dimSvg=shapeDimChainSvg(chain);
-      labelTextSvg=markLabel(item,label,labelSpot(markSpots(x,y,Math.sin(tr)*out,-Math.cos(tr)*out,label),label,angles),x,y);
+      labelTextSvg=markLabel(item,label,labelSpot(markSpots(sx,sy,Math.sin(tr)*out,-Math.cos(tr)*out,label),label,angles),x,y);
     }else if(edge==='left'||edge==='right'){
       var dimX=edge==='left'?edgeAt('left')-(34+band*CORRIDOR):edgeAt('right')+(34+band*CORRIDOR);
       dimSvg=shapeDimChainSvg({id:item.id,axis:'e',vertical:true,a:origin,b:[x,y],pos:dimX,dir:edge==='left'?-1:1,side:edge==='left'?-1:1,text:shapeDrawingDim16(shown),selected:chosen,T:T});
       if(dimSvg)dimSvg=shapeMiCornerExtSvg(item,g,fromEnd?e.end:e.start,true,dimX+(edge==='left'?-6:6),AT)+dimSvg;
-      labelTextSvg=markLabel(item,label,labelSpot(markSpots(x,y,edge==='left'?1:-1,0,label),label,angles),x,y);
+      labelTextSvg=markLabel(item,label,labelSpot(markSpots(sx,sy,edge==='left'?1:-1,0,label),label,angles),x,y);
     } else {
       var dimY=edge==='top'?edgeAt('top')-(30+band*CORRIDOR):edgeAt('bottom')+(30+band*CORRIDOR);
       dimSvg=shapeDimChainSvg({id:item.id,axis:'e',vertical:false,a:origin,b:[x,y],pos:dimY,dir:edge==='top'?-1:1,side:edge==='top'?-1:1,text:shapeDrawingDim16(shown),selected:chosen,T:T});
       if(dimSvg)dimSvg=shapeMiCornerExtSvg(item,g,fromEnd?e.end:e.start,false,dimY+(edge==='top'?-6:6),AT)+dimSvg;
-      labelTextSvg=markLabel(item,label,labelSpot(markSpots(x,y,0,edge==='top'?1:-1,label),label,angles),x,y);
+      labelTextSvg=markLabel(item,label,labelSpot(markSpots(sx,sy,0,edge==='top'?1:-1,label),label,angles),x,y);
     }
     /* Угловой вырез в самом углу — размера до центра нет: у патча снизу был «0», справа — второй раз высота стекла (владелец
        10.12.2026). Сдвинут по Distance — размер есть. */
@@ -367,6 +372,16 @@ function shapeManufacturingMarkersSvg(source,T){
     if(item.cut&&item.onDrawing==='sizes')labelTextSvg=shapeMiSizesSvg(item,g,T,AT,chosen,lay);
     return `<g class='shape-mi-marker ${esc(item.type)}${selected}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${dimSvg}${mark}${labelTextSvg}</g>`;
   }).join('');
+}
+/* Куда внутрь стекла от точки (x, y) на кромке e1 → e2 (всё в пикселях чертежа): единичная нормаль, которая смотрит в
+   контур (d — шаг пробы, в тех же единицах). Не вышло понять (контура нет, кромка нулевая) — [0, 0], значок остаётся на кромке, как было. */
+function shapeMiInward(outline,x,y,e1,e2,d){
+  var dx=e2[0]-e1[0],dy=e2[1]-e1[1],L=Math.hypot(dx,dy);d=d||6;
+  if(!L||!outline||outline.length<3)return [0,0];
+  var n=[-dy/L,dx/L];
+  if(fabPointInPoly([x+n[0]*d,y+n[1]*d],outline))return n;
+  if(fabPointInPoly([x-n[0]*d,y-n[1]*d],outline))return [-n[0],-n[1]];
+  return [0,0];
 }
 /* Размеры внутреннего выреза — до его ЦЕНТРА, ровно как у отверстия: владелец
    разбирал их рядом и просил одинаковую привязку. Рисуются здесь, а не в модуле
