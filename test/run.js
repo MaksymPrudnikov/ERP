@@ -6047,6 +6047,28 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       return {many:keys.length>=20,quick:quick>=keys.length-4,diff,closed};
     }), {many:true,quick:true,diff:[],closed:{renders:0,edit:null,menus:0,same:true}});
 
+    /* A1 плана 15.12 (заметки 88668, 88669): параллелограмм 60 × 96 15/16, скос 50.80°. Отверстие ниже правой или выше
+       левой вертикальной кромки: луч на его уровне упирался в скос, и Right / Left шли от скоса (17 7/16 вместо 23 7/16,
+       38 15/16 вместо 41 3/8). Теперь — от вертикальной кромки, продолженной, с выносной от её конца. Где кромка прямо
+       напротив — как было. Ввод Left не двигает Bottom (над скосом он меряется до кромки под отверстием) и наоборот. */
+    eq('A1: Left / Right отверстия — от вертикальной кромки, продолженной; ввод одного числа не двигает другое', await t.p.evaluate(() => {
+      const dxf=['0','SECTION','2','ENTITIES','0','LWPOLYLINE','8','0','90','4','70','1','10','0','20','0','10','60','20','48.9375','10','60','20','96.9375','10','0','20','48','0','ENDSEC','0','EOF'].join('\n');
+      tab='configurators';subtab='shape';openShapeNew('smart');
+      const pv=shapeParseFusionDxf(dxf).preview;sDraft.w=frac64(pv.width16/16);sDraft.h=frac64(pv.height16/16);
+      sDraft.source={kind:'dxf',fileName:'88669.dxf',fileSize:1,uploadedAt:'2026-12-16T00:00:00.000Z',note:'',preview:pv};
+      const hole=(id,x,y,h)=>shapeNormalizeManufacturingItem({id,type:'hole',x,y,diameter:'1',hRef:h,vRef:'bottom'});
+      sDraft.manufacturingItems=[hole('in',24.875,34.5625,'left'),hole('r',36.5625,44.0625,'right'),hole('l',41.375,50,'left'),hole('k',7.25,20.1875,'left')];
+      sWorkspaceTab='cutout';sView='production';render();
+      const shown=id=>{const p=shapeManufacturingHolePosition(sDraft.manufacturingItems.find(i=>i.id===id));return [p.hDistance,p.vDistance,p.hExt?p.hExt.map(v=>+v.toFixed(4)):null];};
+      const refs={in:shown('in'),r:shown('r'),l:shown('l')},ext=document.querySelectorAll('#shapeLivePreview .shape-ref-ext').length;
+      shapeSetManufacturingHoleDistance('k','h','34');const left34=shown('k');
+      shapeSetManufacturingHoleDistance('k','v','18');const bottom18=shown('k');
+      shapeSetManufacturingHoleDistance('k','h','41 3/8');const left41=shown('k');
+      sEdit=null;sDraft=null;render();
+      return {refs,ext,left34,bottom18,left41};
+    }), {refs:{in:[24.875,14.25,null],r:[23.4375,14.25,[60,48.9375]],l:[41.375,16.25,[0,48]]},ext:2,
+      left34:[34,14.25,null],bottom18:[34,18,null],left41:[41.375,18,[0,48]]});
+
     eq('внутренний вырез получает размеры до центра, как отверстие', await t.p.evaluate(() => {
       tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='20';sDraft.h='40';sView='production';
       sDraft.features=[newShapeFeature('cutout',shapeDraftGeometry())];

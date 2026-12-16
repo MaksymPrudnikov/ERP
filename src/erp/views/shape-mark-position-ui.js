@@ -7,7 +7,8 @@
    IN : фигура в редакторе (sDraft.manufacturingItems, features, dims; shapeDraftResult — view/sales/shape-ui); справочник
         фурнитуры (erp/masterdata/hardware); кромки для фурнитуры (shapeMiEdgeDefs, shapeMiShownDistance…)
    OUT: shapeManufacturingItems, shapeManufacturingGeometry, shapeFrac16, shapeDrawingDim16, shapeMarkDrawingLabel — метки и
-        их подписи; shapeRef…, shapePinRef — отсчёт; shapeGeometryEdit — одна дверь для правки размеров фигуры;
+        их подписи; shapeRef…, shapePinRef — отсчёт (Left / Right — от вертикальной кромки, продолженной: shapeRefSideEdge;
+        второе число держится при вводе первого: shapeRefHold); shapeGeometryEdit — одна дверь для правки размеров фигуры;
         shapeManufacturingHolePosition, shapeSetManufacturingHole…, shapeSetHole… — отверстия; shapeAfterRenderFocus — курсор
         в карточке или поле меню после отрисовки
    ===================================================================== */
@@ -89,9 +90,50 @@ function shapeManufacturingGeometry(){
    габаритного прямоугольника, который у скошенной детали стоит на дальнем углу. */
 function shapeRefDatums(g,x,y){
   var b=(g&&g.b)||{minX:0,maxX:0,minY:0,maxY:0},P=(g&&g.P)||[],p=[x,y];
-  var left=fabAxisEdgeCoord(P,p,'h','left'),right=fabAxisEdgeCoord(P,p,'h','right');
+  var left=shapeRefSideEdge(P,p,'left'),right=shapeRefSideEdge(P,p,'right');
   var bottom=fabAxisEdgeCoord(P,p,'v','bottom'),top=fabAxisEdgeCoord(P,p,'v','top');
-  return {left:left==null?b.minX:left,right:right==null?b.maxX:right,bottom:bottom==null?b.minY:bottom,top:top==null?b.maxY:top};
+  return {left:left.x==null?b.minX:left.x,right:right.x==null?b.maxX:right.x,bottom:bottom==null?b.minY:bottom,top:top==null?b.maxY:top,
+    leftExt:left.ext,rightExt:right.ext};
+}
+/* Left / Right от кромки, а не от того, во что упёрся луч (владелец 15.12.2026, заметки 88668 и 88669: «Right 23 7/16
+   отсчитано от соседнего отверстия», «Left 41 3/8 ломается»). Отверстие ниже правой или выше левой вертикальной кромки
+   параллелограмма: луч на его уровне упирается в скос, и размер шёл от скоса. Теперь: луч упёрся в вертикальную кромку —
+   как было; в косую, а с этой стороны у стекла есть вертикальная кромка — от неё, продолженной (ближайшей по высоте),
+   ext — её конец, от которого на чертеже тянется выносная. Вертикальной с этой стороны нет — как было: от косой кромки
+   на уровне точки («под углом пока не трогаем», 16.12.2026). Сторона короче 1/4″ кромкой не считается. */
+function shapeRefSideEdge(P,p,side){
+  var hit=fabAxisEdgeCoord(P,p,'h',side),left=side==='left',best=null,eps=1e-6;
+  for(var i=0,n=(P||[]).length;i<n;i++){
+    var a=P[i],c=P[(i+1)%n];if(Math.abs(a[0]-c[0])>eps||Math.abs(a[1]-c[1])<.25)continue;
+    var lo=Math.min(a[1],c[1]),hi=Math.max(a[1],c[1]),sx=(a[0]+c[0])/2;
+    if(left?sx>p[0]+eps:sx<p[0]-eps)continue;
+    if(hit!=null&&Math.abs(sx-hit)<eps&&p[1]>=lo-eps&&p[1]<=hi+eps)return {x:hit,ext:null};
+    var gap=p[1]<lo?lo-p[1]:p[1]>hi?p[1]-hi:0;
+    if(!best||gap<best.gap-eps||(Math.abs(gap-best.gap)<=eps&&(left?sx<best.x:sx>best.x)))best={x:sx,gap:gap,end:[sx,p[1]<lo?lo:p[1]>hi?hi:p[1]]};
+  }
+  if(!best)return {x:hit,ext:null};
+  return {x:best.x,ext:best.gap>eps?best.end:null};
+}
+/* Ввели одно из двух чисел — второе остаётся тем, что человек видел. Над скосом Bottom меряется до кромки под точкой, и сдвиг
+   по Left сдвигал бы и Bottom (88669: ввели Bottom 14 1/4, после Left стало 12 3/8 — проверка 16.12.2026). axis — ось, чьё
+   число d от ref держим; (x, y) — точка после правки другой оси, может быть и вне стекла: кромку снизу / сверху берём на
+   ближнем к ней отрезке вертикали внутри стекла (shapeRefSpan). Center держит сам себя (shapeCenterSync). */
+function shapeRefHold(g,x,y,axis,ref,d){
+  if(ref==='center')return axis==='h'?x:y;
+  ref=shapeRefMeasure(axis,ref);
+  if(axis==='h')return shapeRefCoord(g,shapeRefDatums(g,x,y),'h',ref,d);
+  var s=shapeRefSpan(g.P,x,y);if(!s)return y;
+  return ref==='top'?s.hi-d:s.lo+d;
+}
+function shapeRefSpan(P,x,y){
+  var c=[],best=null;
+  for(var i=0,n=(P||[]).length;i<n;i++){
+    var a=P[i],b=P[(i+1)%n];if((a[0]>x)===(b[0]>x))continue;
+    c.push(a[1]+(x-a[0])/(b[0]-a[0])*(b[1]-a[1]));
+  }
+  c.sort(function(p,q){return p-q;});
+  for(var k=0;k+1<c.length;k+=2){var lo=c[k],hi=c[k+1],gap=y<lo?lo-y:y>hi?y-hi:0;if(!best||gap<best.gap)best={lo:lo,hi:hi,gap:gap};}
+  return best;
 }
 /* Отсчёт от стороны или Center (владелец 11.12.2026: «везде есть лево, право, верх, низ, но нет по центру стекла»; второй заход
    того же дня: «опция центр должна располагать по центру стекла, и размеры идут от края — верха или низа»; «посередине» и «от
@@ -306,8 +348,10 @@ function shapeManufacturingHolePosition(item,g){
     hDistance:shapeRefDist(g,dat,'h',hRef,item.x),vDistance:shapeRefDist(g,dat,'v',vRef,item.y),
     left:shapeSnapManufacturing16(item.x-dat.left),right:shapeSnapManufacturing16(dat.right-item.x),
     bottom:shapeSnapManufacturing16(item.y-dat.bottom),top:shapeSnapManufacturing16(dat.top-item.y),
-    hDatum:shapeRefDatum(g,dat,'h',hRef),vDatum:shapeRefDatum(g,dat,'v',vRef)};
+    hDatum:shapeRefDatum(g,dat,'h',hRef),vDatum:shapeRefDatum(g,dat,'v',vRef),hExt:shapeRefExt(dat,hRef)};
 }
+/* Конец продолженной вертикальной кромки для выносной на чертеже (shapeRefSideEdge) — или null. */
+function shapeRefExt(dat,hRef){return (shapeRefMeasure('h',hRef)==='right'?dat.rightExt:dat.leftExt)||null;}
 function shapeSetManufacturingHoleReference(id,axis,ref){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type!=='hole')return;
   if(ref==='center'&&(axis==='h'||axis==='v')){
@@ -334,9 +378,11 @@ function shapeSetManufacturingHoleDistance(id,axis,v){
   var ref=shapeRefMeasure(axis,shapeRefNorm(axis,axis==='h'?item.hRef:item.vRef)),d=shapeSnapManufacturing16(parsed.v);
   if(!isFinite(d)||d<0){alert('Hole position must be zero or greater.');render();return;}
   var x=item.x,y=item.y,dat=shapeRefDatums(g,item.x,item.y);
+  var other=axis==='h'?'v':'h',oref=shapeRefNorm(other,other==='h'?item.hRef:item.vRef),hold=shapeRefDist(g,dat,other,oref,other==='h'?item.x:item.y);
   if(axis==='h')x=shapeRefCoord(g,dat,'h',ref,d);
   else if(axis==='v')y=shapeRefCoord(g,dat,'v',ref,d);
   else return;
+  if(other==='v')y=shapeRefHold(g,x,y,'v',oref,hold);else x=shapeRefHold(g,x,y,'h',oref,hold);
   x=shapeSnapManufacturing16(x);y=shapeSnapManufacturing16(y);
   var moved=Object.assign({},item,{x:x,y:y}),problem=shapeHolePairProblem(moved,g);
   if(!fabPointInPoly([x,y],g.P)||problem){
