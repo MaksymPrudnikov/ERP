@@ -299,7 +299,8 @@ function shapeManufacturingMarkersSvg(source,T){
     return shapeRefExtSvg(T,pos)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
   };
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
-  var holePlan=shapeHoleLabelPlan(items);
+  /* Нет контура в рамке чертежа (DXF) — строку D3 поставить негде: подписи Ø остаются у отверстий, как раньше. */
+  var holePlan=outline.length?shapeHoleLabelPlan(items):{ids:{},legend:[]};
   var markers=shapeDimArrowDefs()+items.map(function(item,i){
     var pt=item.type==='hole'?{x:item.x,y:item.y}:shapeManufacturingEdgePoint(item,g);if(!pt)return '';
     var AT=shapeMarkAt(T,pt),

@@ -136,7 +136,7 @@ module.exports=async function({page,eq}){
   return {exact:[b.maxX,b.maxY],sold:[pv.width16,pv.height16],line:[s.w,s.h],cut:ShapeModule.dxfProductionResult(s).valid,savedOtherWay:ShapeModule.dxfProductionResult(other).valid,
    reallyWrong:ShapeModule.dxfProductionResult(wrong).reason};
  }),{exact:[27.78125,64.40625],sold:[445,1031],line:['27 13/16','64 7/16'],cut:true,savedOtherWay:true,reallyWrong:'DXF preview dimensions do not match its contour.'});
- eq('many holes: drawing without dimensions, one Ø line; requirements and route with the count; few holes: one «3 × Ø» label (D3)',await t.p.evaluate(async()=>{
+ eq('many holes: drawing without dimensions, one Ø line; requirements and route with the count; few holes: Ø at each hole (DXF has no glass outline for the D3 line)',await t.p.evaluate(async()=>{
   const was=window.alert;window.alert=()=>{};
   const load=async(circles)=>{tab='configurators';subtab='shape';render();openShapeNew('rectangle');sDraft.thickness='6';
    const text=dxDoc(dxLw([[0,0],[60,0],[60,30],[0,30]])+circles.map(c=>dxCircle(c,c[2]||0.25)).join(''));shapeAttachDxf({files:[new File([text],'h.dxf',{type:'application/dxf'})],value:'x'});
@@ -150,7 +150,7 @@ module.exports=async function({page,eq}){
   const mixed=(await load([[3,3,.3125],[12,3,.3125],[24,3],[36,3],[45,3],[3,27],[24,27],[45,27],[12,27,.3125],[36,27,.3125]])).legend;
   window.alert=was;return {many,few,mixed};
  }),{many:{holes:8,legend:['Ø 1/2″ × 8'],perHole:0,group:[],label:false,req:['DRILLING Drill Hole Ø 1/2 × 8'],route:'8 × HOLE Ø 1/2',dims:0},
-  few:{holes:3,legend:[],perHole:0,group:['3 × Ø 1/2'],label:false,req:['DRILLING Drill Hole Ø 1/2 × 3'],route:'3 × HOLE Ø 1/2',dims:0},
+  few:{holes:3,legend:[],perHole:3,group:[],label:false,req:['DRILLING Drill Hole Ø 1/2 × 3'],route:'3 × HOLE Ø 1/2',dims:0},
   mixed:['Ø 1/2″ × 6','Ø 5/8″ × 4']});
  eq('constructor: 8 holes keep their dimensions, one «8 × Ø» label (D3), requirements are one line with the count',await t.p.evaluate(()=>{
   tab='configurators';subtab='shape';render();openShapeNew('rectangle');sDraft.w='48';sDraft.h='30';sDraft.thickness='6';
