@@ -128,7 +128,7 @@ module.exports=async function({page,eq}){
          inside=!!box&&box.width>0&&[...document.querySelectorAll('#shapeLivePreview .shape-mi-marker.hole circle')].every(c=>{const r=c.getBBox();return r.x+r.width<box.x||r.x>box.x+box.width||r.y+r.height<box.y||r.y>box.y+box.height;});
    setShapeDrawStyle('holeLabels','each');const each=labels(),legEach=!!document.querySelector('#shapeLivePreview .shape-hole-legend');shapeDrawStyleReset();
    return {group,clear:inside,each,legEach};});
- })(),{group:['5 × Ø 1/2','A','A','A: 2 × Ø 5/8','Ø 3/4'],clear:true,legEach:false,each:['3 × Ø 1/2','Ø 1/2','Ø 1/2','Ø 3/4','Ø 5/8','Ø 5/8']});
+ })(),{group:['5 × Ø 1/2','A','A','A: 2 × Ø 5/8','Ø 3/4'],clear:true,each:['3 × Ø 1/2','Ø 1/2','Ø 1/2','Ø 3/4','Ø 5/8','Ø 5/8'],legEach:false});
  eq('Пачка 3 №3–№4: палитра кромок своя (A–D), размеры Fabrication — графит без красного, наконечник графит в единицах листа; чертёж — светлый лист и в тёмной теме',await (async()=>{
   await open();
   return p.evaluate(()=>{const svg=document.querySelector('#shapeLivePreview svg'),m=svg.querySelector('marker#shapeMiDimArrow');
