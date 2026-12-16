@@ -36,6 +36,9 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
   open section or **All catalog** (the whole catalog with a Type column). **+ New** creates in the open section.
 - **Clicking a row** (not a field or a button) opens a preview on the right: what is missing, the main fields, the last
   change, **Open** — the card.
+- **Duplicate** (16 Dec 2026, E3) — in the header for the selected row (except recipes and allowances): a new card with
+  all the fields of that row. The code (for a spacer, Nominal size) is empty and filled in; the fields to check (for a
+  spacer, Actual thickness and Weight) are highlighted. The copy has no stock. Change log shows Created, “Copy of …”.
 - **A card** — tabs on the left, an orange dot on a tab where something is missing. Save reads the fields of all tabs.
   Leaving for another tab or list with unsaved edits asks “Discard unsaved changes?”.
 

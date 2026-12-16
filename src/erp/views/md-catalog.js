@@ -75,7 +75,7 @@ function mdCatalogFilterRows(rows){
 function mdCatalogScope(all){mdCatalogAll=!!all;mdCatalogLimit=0;render();document.getElementById('mdCatalogSearch')?.focus();}
 /* + New при поиске и пустой выдаче — в открытом разделе (P4-R3). */
 function mdCatalogNew(node){
- mdCatalogGo(node);
+ mdCopy=null;mdCatalogGo(node);
  ({glassProduct:mdGlassNew,glassSheet:mdSheetNew,spacerVariant:mdSpacerNew,hardwareModel:mdHwModelNew,surroundRecipe:mdRecipeNew,edgeAllowance:()=>mdAllowanceAdd('')}[node]||mdCatNew)();
 }
 function mdCatalogSearchChange(el){
@@ -84,7 +84,7 @@ function mdCatalogSearchChange(el){
 }
 /* Открыть карточку строки: узел дерева, затем форма своего списка. */
 function mdCatalogOpen(t,id){
- mdCatalogGo(t);
+ mdCopy=null;mdCatalogGo(t);
  if(t==='glassProduct')mdGlassEdit(id);else if(t==='spacerVariant')mdSpacerEditRow(id);else if(t==='glassSheet')mdSheetEditRow(id);
  else if(t==='hardwareModel')mdHwModelEditRow(id);else if(t==='surroundRecipe')mdRecipeShow(id);else if(t!=='edgeAllowance')mdCatEditRow(id);
 }
@@ -160,7 +160,7 @@ function viewMdCatalog(pills){
   <nav class="card md-tree" aria-label="Catalog">${tree}<div class="md-tree-foot mut small">${stocked} kept in stock · ${orphans} supply rows without a product</div></nav>
   <div class="card sales-list-card md-catalog-main">
    ${open?pills:`<div class="sales-toolbar md-bar"><span data-md-acts></span><span class="sales-toolbar-sp"></span>${scope}</div>${pills.replace(/<\/div>$/,`<span class="sales-toolbar-sp"></span><div class="md-catalog-health" data-md-health${node==='spacerVariant'?' data-spacer-health':''} title="${esc(q&&mdCatalogAll?'Search':label)}">${health}</div></div>`)}`}
-   <div class="md-catalog-body" ${onAct('click',mdCatalogRowClick,EVENT)}>${body}</div>
+   <div class="md-catalog-body" ${onAct('click',mdCatalogRowClick,EVENT)}>${open?mdCopyBanner():''}${body}</div>
   </div>${peek}</div>${mdPeek?`<style>[data-md-row="${esc(mdPeek).replace(/"/g,'')}"]>td{background:var(--accent-soft)}</style>`:''}`;
 }
 /* Кнопки отмеченной строки — в шапку: те же кнопки строки (Edit, Discontinue,
@@ -177,5 +177,37 @@ function mdSyncBar(){
  const lab=document.createElement('b');lab.className='oq-sel';lab.textContent='1 selected';bar.appendChild(lab);
  add(t==='surroundRecipe'?'Open recipe':'Open',()=>mdCatalogOpen(t,id));
  add(mdPreview?'Hide preview':'Preview',()=>{mdPreview=!mdPreview;render();});
+ if(MD_COPY[t])add('Duplicate',()=>mdCatalogDuplicate(t,id));
  btns.forEach(x=>add(x.textContent.trim()==='×'?'Delete':x.textContent.trim(),()=>x.click(),x.classList.contains('dl')?'sl-delete-quiet':'',x.disabled));
 }
+/* Duplicate (E3 плана 15.12, заметка 88664): новая карточка со всеми полями
+   отмеченной строки — отличаются обычно вес и ширина. Код (ключ строки) пустой
+   и обязателен; поля «проверьте» подсвечены; журнал пишет «Copy of …».
+   Склад и движения идут по id — у копии своего склада нет. */
+const MD_COPY={
+ glassProduct:{form:()=>mdEdit,draft:()=>mdDraft,set:d=>{mdDraft=d;},clear:['id','code','shortName'],fill:['md_code'],check:['md_thick'],say:['Code','Thickness']},
+ glassSheet:{form:()=>mdSheetEdit,draft:()=>mdSheetDraft,set:d=>{mdSheetDraft=d;},clear:['id','productCode'],fill:['md_sheetCode'],check:[],say:['Glass']},
+ spacerVariant:{form:()=>mdSpacerEdit,draft:()=>mdSpacerDraft,set:d=>{mdSpacerDraft=d;},clear:['id','code','name','size'],fill:['md_spSize'],check:['md_spWeight','md_spMm'],say:['Nominal size','Actual thickness (General) and Weight (Measurements)']},
+ hardwareModel:{form:()=>mdHwModelEdit,draft:()=>mdHwModelDraft,set:d=>{mdHwModelDraft=d;},clear:['id','supplierCode'],fill:['md_hwModelCode'],check:['md_hwModelName'],say:['Supplier code','Name']},
+ cat:{form:()=>mdCatEdit,draft:()=>mdCatDraft,set:d=>{mdCatDraft=d;},clear:['id','code'],fill:['md_catCode'],check:[],say:['Code']}
+};
+['gasProduct','sealantProduct','interlayerProduct','fritProduct','spandrelProduct','spandrelColour','muntinBar','stockItem','serviceRate','heatTreatment','iguPart'].forEach(t=>{MD_COPY[t]=MD_COPY.cat;});
+let mdCopy=null;
+function mdCatalogDuplicate(t,id){
+ const how=MD_COPY[t];if(!how)return;
+ mdCatalogGo(t);
+ const src=(how===MD_COPY.cat?mdCatRows():DB[t]||[]).find(x=>x.id===id);if(!src)return;
+ mdCatalogNew(t);
+ const copy=JSON.parse(JSON.stringify(src));how.clear.forEach(k=>{copy[k]='';});delete copy.createdAt;
+ how.set(copy);mdCopy={tbl:t,name:mdLogRowName(src,id,t),draft:copy};render();
+}
+/* Копия ещё открыта как новая карточка — плашка сверху и подсветка полей. */
+function mdCopyOpen(){const how=mdCopy&&MD_COPY[mdCopy.tbl];return how&&how.form()==='new'&&how.draft()===mdCopy.draft?how:null;}
+function mdCopyBanner(){
+ const how=mdCopyOpen();if(!how)return '';
+ const sel=(ids,css)=>ids.length?ids.map(x=>'#'+x).join(',')+'{'+css+'}':'';
+ return `<div class="note md-copy-note" data-md-copy>Copy of ${esc(mdCopy.name)}. Fill in ${esc(how.say[0])}${how.say[1]?' and check '+esc(how.say[1]):''}, then save.</div>
+  <style>${sel(how.fill,'outline:2px solid var(--warning);outline-offset:1px')}${sel(how.check,'background:var(--warning-soft)')}</style>`;
+}
+/* Журнал: созданная из копии строка — «Copy of …» (md-log). */
+function mdCopyNote(tbl){if(!mdCopy||mdCopy.tbl!==tbl)return '';const n='Copy of '+mdCopy.name;mdCopy=null;return n;}

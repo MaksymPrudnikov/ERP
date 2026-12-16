@@ -100,7 +100,7 @@ function mdLogCapture(changes){
   /* Таблицы, которой в базе ещё нет, — засев, а не правка. */
   if(!MD_LOG_TABLES[c.tbl]||!storageBase.has(c.tbl))return;
   mdLogPairs(c).forEach(([id,a,b])=>{
-   if(!a&&b){push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Created');n++;}
+   if(!a&&b){push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Created','','',typeof mdCopyNote==='function'?mdCopyNote(c.tbl):'');n++;}
    else if(a&&!b){push(c.tbl,id,mdLogRowName(a,id,c.tbl),'Deleted');const keep=mdLogKeep(c.tbl,a);if(keep)DB.masterDataEvent[DB.masterDataEvent.length-1].data=keep;n++;return;}
    else if(a&&b)mdLogFields(a,b).forEach(([k,x,y])=>{if(c.tbl==='priceList'&&k==='rows')return;push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
    if(c.tbl==='priceList'&&b)mdLogPriceRows(a,b).forEach(([k,x,y])=>{push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
