@@ -514,12 +514,15 @@ function shapeAngleSpot(opts,b,mid,r,gap,w,span){
     var c=Math.cos(t),s=Math.sin(t),n=i?-1:1,d=r+6+Math.abs(c)*w/2+Math.abs(s)*8+k*14,o=Math.abs(s)*w/2+Math.abs(c)*8+6;
     spots.push([b[0]+c*d-s*o*n,b[1]+s*d+c*o*n]);
   });});
-  var near=spots.length;spots.push(at(4),at(5));
+  /* Внутри не встало — рядом снаружи, за вершиной по той же биссектрисе (B3, заметки 88666, 88667: 50.80° уходило
+     за размеры с длинной выноской). */
+  var near=spots.length;[0,1,2].forEach(function(k){var d=Math.abs(x)*w/2+Math.abs(y)*8+12+k*16;spots.push([b[0]-x*d,b[1]-y*d]);});spots.push(at(4),at(5));
   [sx,-sx].forEach(function(side){[12,40,70,100].forEach(function(gap){[0,1,2,3,4].forEach(function(k){spots.push([b[0]+side*(w/2+gap),b[1]+(y<0?-1:1)*(16+k*18)]);});});});
   spots.push(at(6),at(8));
   /* Число ушло от вершины — тонкая выноска к её дуге, мимо других чисел. */
   var arc=[b[0]+x*r,b[1]+y*r],lead=function(p){return [p[0]+(p[0]>b[0]?-1:1)*(w/2+2),p[1]];},
-      fit=function(G){return spots.filter(function(p,i){return shapeSlopeClear(G,{x:p[0]-w/2,y:p[1]-8,w:w,h:16})&&(i<near||!F.blocks.some(function(c){return shapeSlopeSegHit(arc,lead(p),c);}));})[0];},
+      cross=function(p){return F.lines.some(function(l){return l.dim&&fabSegCross(arc,lead(p),l.p,l.q);});},
+      fit=function(G){return spots.filter(function(p,i){return shapeSlopeClear(G,{x:p[0]-w/2,y:p[1]-8,w:w,h:16})&&(i<near||!F.blocks.some(function(c){return shapeSlopeSegHit(arc,lead(p),c);})&&(G!==F||!cross(p)));})[0];},
       hit=fit(F)||fit({lines:F.lines.filter(function(l){return !l.arc;}),blocks:F.blocks})||at(0);
   if(spots.indexOf(hit)>=near){hit.lead=lead(hit);F.lines.push({p:arc,q:hit.lead});}
   F.plan.angle.push({b:b,spot:hit});F.blocks.push({x:hit[0]-w/2,y:hit[1]-8,w:w,h:16});

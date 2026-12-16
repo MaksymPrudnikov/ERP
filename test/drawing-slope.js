@@ -104,6 +104,14 @@ module.exports=async function({page,eq}){
   return {first,shown,kept,stays,off,mm,mmSpots,rect,dxf,dxfOn:slSvg(shapeProdDxfDrawingSvg(false,true)).querySelectorAll('.shape-angle-arc').length};
  }),{first:[6,0],shown:[1,1,'269.67°'],kept:'{"angle:PV4":{"show":true},"angle:PV5":{"show":true}}',stays:{show:true},off:['{}',0,6,false],mm:0,mmSpots:6,rect:0,dxf:[6,0],dxfOn:1});
 
+ /* План правок 15.12, B3 (заметки 88666, 88667): у острого угла 50.80° внутри место заняли размеры отверстия — число уходило
+    за размеры с длинной выноской. Теперь — рядом снаружи, за вершиной. */
+ eq('B3: острый угол занят размерами отверстия — 50.80° рядом с вершиной, а не за размерами',await run(()=>{
+  slOpen('custom',s=>{slCustom([[0,0],[60,48.9375],[60,96.9375],[0,48]])(s);s.manufacturingItems=[slMark({type:'hole',x:7.25,y:14.25,diameter:'1'})];s.drawingLayout={'angle:PV1':{show:true}};});
+  const r=shapeDraftResult(),d=slPrint(r),T=shapeDrawnPreviewTransform(r),v=T.P.map(p=>shapeAt(T,p)).reduce((a,q)=>q[1]>a[1]?q:a),t=d.querySelector('.shape-angle-label text');
+  return [t.textContent,Math.hypot(+t.getAttribute('x')-v[0],+t.getAttribute('y')-5-v[1])<45];
+ }),['50.80°',true]);
+
  eq('подпись ухода двигается (с тонкой выноской), скрывается и возвращается, как любая; в мм — свой ключ; размер почти ровной кромки в мм прямо, а длина вдоль скоса — рядом, если её сотые другие',await run(()=>{
   slOpen('custom',slCustom(slDoor));const key='out:E:PV3',outs=()=>[...slPrint().querySelectorAll('.shape-slope-out text')].map(x=>x.textContent);
   const leads=()=>slPrint().querySelectorAll('.shape-layout-leader').length,lead=[leads()];
