@@ -158,7 +158,8 @@ function shapeManufacturingMarkersSvg(source,T){
         if(!(box.x+box.w<p.x||p.x+p.w<box.x||box.y+box.h<p.y||p.y+p.h<box.y)){clash=p;break;}
       }
       if(!clash)break;
-      box.y=clash.y-box.h-2;
+      /* Зажим на стекле (B4): подпись под ним уходит ниже него, а не через него наверх, за кромку. */
+      box.y=clash.mark&&box.y+box.h/2>clash.y+clash.h/2?clash.y+clash.h+2:clash.y-box.h-2;
     }
     placedLabels.push(box);
     return box.y+LABEL_H+2;
@@ -326,8 +327,8 @@ function shapeManufacturingMarkersSvg(source,T){
     else if(item.type==='clamp'){
       /* B4 (16.12.2026): зажим стоит на стекле, прижат к кромке, а не поперёк неё; размер — по-прежнему до точки на кромке. */
       var inw=item.cutoutId?[0,0]:shapeMiInward(outline.length?outline:(T.P||[]).map(function(p){return shapeAt(T,p);}),x,y,e1,e2),cx0=x+inw[0]*13,cy0=y+inw[1]*13;
-      mark=`<g class='shape-feature' transform='translate(${cx0} ${cy0}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
-      if(inw[0]||inw[1]){sx=cx0;sy=cy0;placedLabels.push({x:cx0-15,y:cy0-15,w:30,h:30});}
+      mark=`<g class='shape-feature' transform='translate(${x} ${y}) translate(${inw[0]*13} ${inw[1]*13}) rotate(${ang})'><rect x='-13' y='-13' width='26' height='26' rx='3'/><path d='M -5 -10 V 10 M 5 -10 V 10'/></g>`;
+      if(inw[0]||inw[1]){sx=cx0;sy=cy0;placedLabels.push({x:cx0-15,y:cy0-15,w:30,h:30,mark:true});}
     }
     else mark=`<g class='shape-feature' transform='translate(${x} ${y}) rotate(${ang})'><rect x='-16' y='-10' width='32' height='20' rx='3'/><line x1='0' y1='-10' x2='0' y2='10'/><circle cx='-7' cy='0' r='2.4'/><circle cx='7' cy='0' r='2.4'/></g>`;
     var edge=e.edge||item.edge,by=shapeMiBy(item,e),
@@ -394,8 +395,10 @@ function shapeManufacturingMarkersSvg(source,T){
 /* B5: места чисел в готовом SVG размеров — прямые и повёрнутые на 90°, кегль листа 18 (моноширинный, 0.6 кегля на знак).
    Числа внутри повёрнутой группы (косой размер) пропускаем: их места здесь не вычислить. */
 function shapeSvgNumBoxes(svg){
+  /* Меню выбранной линии (− / + / Hide, поле ввода) — не числа: иначе полная пересборка ставит подписи иначе, чем быстрый путь меню. */
+  svg=String(svg||'').replace(/<g class=['"]shape-dim-btn[^>]*>[\s\S]*?<\/g>/g,'').replace(/<foreignObject[\s\S]*?<\/foreignObject>/g,'');
   var out=[];if(!svg||/<g[^>]*transform=['"](translate|rotate)/.test(svg))return out;
-  String(svg).replace(/<text\b([^>]*)>([^<]*)<\/text>/g,function(m,attr,txt){
+  svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g,function(m,attr,txt){
     var at=function(k){var r=attr.match(new RegExp('\\b'+k+"=['\"]([^'\"]*)['\"]"));return r?r[1]:'';},x=+at('x'),y=+at('y'),a=at('text-anchor')||'start',w=txt.trim().length*10.8;
     if(!txt.trim()||!isFinite(x)||!isFinite(y))return m;
     /* Середина числа и поворот: rotate(a cx cy) применяются справа налево (6 и 9 стоят прямо двумя поворотами). */

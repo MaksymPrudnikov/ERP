@@ -389,13 +389,14 @@ module.exports=async function({page,eq}){
  })(),{plans:1,auto:{dxBelow:false,distBelow:false},moved:{dxBelow:true,distBelow:true}});
 
  /* B1 плана 15.12.2026: «84 7/8 вообще взять не могу» — размер Size между точками двигается поперёк себя. */
+ /* На листе есть и другие Size (по косым сторонам) со своими выносными: считаем только новые — две, у сдвинутого. */
  eq('B1: размер Size между точками на листе — линия с числом ходит только поперёк себя, выносные от точек до неё',await run(()=>{
   shapeSketchClose();skOpen(skOwner());
   const draw=()=>skSvg(shapeProdDxfDrawingSvg(true,false)),line=d=>[...d.querySelectorAll('[data-layout-key$="|line"]')].find(g=>/note:dist:/.test(g.getAttribute('data-layout-key'))),
    feet=d=>[...d.querySelectorAll('.shape-sketch-notes .shape-dim-foot:not([data-foot-of])')].map(l=>l.getAttribute('x2')+','+l.getAttribute('y2')).join(' ');
   const d0=draw(),g0=line(d0);if(!g0)return 'нет линии';const key=g0.getAttribute('data-layout-key'),f0=feet(d0);
   sDraft.drawingLayout=Object.assign({},sDraft.drawingLayout,{[key]:{dx:0,dy:40}});const d1=draw(),g1=line(d1),f1=feet(d1);sDraft.drawingLayout={};
-  return {axis:g0.getAttribute('data-layout-axis'),moved:/translate/.test(g1.getAttribute('transform')||''),num:!!g1.querySelector('[data-layout-key="'+key.slice(0,-5)+'"]'),feet:f1.split(' ').length===2&&f1!==f0};
+  return {axis:g0.getAttribute('data-layout-axis'),moved:/translate/.test(g1.getAttribute('transform')||''),num:!!g1.querySelector('[data-layout-key="'+key.slice(0,-5)+'"]'),feet:f1.split(' ').filter(x=>x&&f0.split(' ').indexOf(x)<0).length===2};
  }),{axis:'n',moved:true,num:true,feet:true});
 
  eq('мм: уход со стрелкой (клавиша и набранная) и длина в скобках — мм; после in все числа окна в дюймах, в мм — до десятой, и заданные',await (async()=>{
