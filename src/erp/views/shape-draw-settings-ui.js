@@ -5,6 +5,7 @@
    Company & print → Forms → Drawing (erp/documents/drawing-form); здесь — только то, что
    у этого чертежа иначе, оно хранится в фигуре (def.drawingStyle) и идёт на печатный лист.
    Пустое поле — как в Data. Metric detail (мм и углы на экране) переехал сюда же.
+   Bold — весь текст листа жирный или обычный (класс dw-thin, как в Data).
    IN : sDraft, drawStyle, DRAW_UNITS, DRAW_TEXT, DRAW_LINES, shapeMetricToggleButton
    OUT: shapeDrawSetButton — шестерёнка и панель; shapeDrawSetToggle, setShapeDrawStyle,
         shapeDrawStyleReset — действия панели
@@ -15,13 +16,14 @@ function shapeDrawSetToggle(){sDrawSetOpen=!sDrawSetOpen;render();}
 function setShapeDrawStyle(k,v){
   var own=Object.assign({},sDraft.drawingStyle||{});
   v=v==null?'':String(v).trim();
-  if(v==='')delete own[k];else own[k]=k==='units'||k==='alt'?v:Number(v);
+  if(v==='')delete own[k];else own[k]=k==='units'||k==='alt'?v:k==='bold'?v==='on':Number(v);
   own=shapeNormalizeDrawStyle(own);
   if(own)sDraft.drawingStyle=own;else delete sDraft.drawingStyle;
 }
 function shapeDrawStyleReset(){delete sDraft.drawingStyle;render();}
 function shapeDrawSetPanel(metricOff){
   var data=drawStyle(),own=sDraft.drawingStyle||{},unitName=function(v){var u=DRAW_UNITS.find(function(x){return x[0]===v;});return u?u[1]:'None';};
+  var boldNow=own.bold==null?'':own.bold?'on':'off';
   var opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+esc(l)+'</option>';};
   var sel=function(k,list){var cur=own[k]==null?'':own[k];
     return '<select data-draw-own="'+k+'" '+onAct('change',setShapeDrawStyle,k,EL_VALUE)+'>'+opt('','As Data · '+unitName(data[k]),cur)+list.map(function(u){return opt(u[0],u[1],cur);}).join('')+'</select>';};
@@ -32,6 +34,7 @@ function shapeDrawSetPanel(metricOff){
     '<b>Printed sheet · this drawing</b><small>Empty — as Data → Forms → Drawing</small>'+
     '<label><span>Units</span>'+sel('units',DRAW_UNITS)+'</label>'+
     '<label><span>Second units</span>'+sel('alt',[['none','None']].concat(DRAW_UNITS))+'</label>'+
+    '<label><span>Text</span><select data-draw-own="bold" '+onAct('change',setShapeDrawStyle,'bold',EL_VALUE)+'>'+opt('','As Data · '+(data.bold?'Bold':'Regular'),boldNow)+opt('on','Bold',boldNow)+opt('off','Regular',boldNow)+'</select></label>'+
     '<i>Text size, px</i>'+DRAW_TEXT.map(function(t){return num(t[0],t[1],t[2]);}).join('')+
     '<i>Line width, px</i>'+DRAW_LINES.map(function(t){return num(t[0],t[1],t[2]);}).join('')+
     '<button type="button" class="shape-draw-reset" '+(sDraft.drawingStyle?'':'disabled ')+onAct('click',shapeDrawStyleReset)+'>Reset to Data</button></div>';

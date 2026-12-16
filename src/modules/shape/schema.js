@@ -319,6 +319,7 @@ function shapeNormalizeDrawStyle(raw){
   var src=shapePlainObject(raw),out={};
   if(SHAPE_DRAW_UNITS.indexOf(src.units)>=0)out.units=src.units;
   if(src.alt==='none'||SHAPE_DRAW_UNITS.indexOf(src.alt)>=0)out.alt=src.alt;
+  if(src.bold===true||src.bold===false)out.bold=src.bold;
   Object.keys(SHAPE_DRAW_NUMS).forEach(function(k){
     var v=Number(src[k]),r=SHAPE_DRAW_NUMS[k];
     if(src[k]!==''&&src[k]!=null&&isFinite(v)&&v>0)out[k]=Math.round(Math.min(r[1],Math.max(r[0],v))*10)/10;

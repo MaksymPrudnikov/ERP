@@ -144,5 +144,16 @@ module.exports=async function({page,eq}){
   sDrawSetOpen=false;cancelShapeEdit();
   return {hidden0,inside,own,before,mm,sameFp:fp0===fp1,lit,back:back.join()===before.join(),gone};
  }),{hidden0:true,inside:true,own:{units:'mm'},before:['37','37','71','71'],mm:['1803.4','1803.4','939.8','939.8'],sameFp:true,lit:true,back:true,gone:true});
+ eq('D2/D1: Bold — Data и шестерёнка (класс dw-thin на листе); размеры сервисов на экране мельче габарита и не жирные',await t.p.evaluate(()=>{
+  DB.formTemplate={};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';
+  sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'mi-h',type:'hole',x:5,y:6,diameter:'1/2'})];sDraft=normalizeShapeDef(sDraft);sWorkspaceTab='cutout';render();
+  const root=()=>{const r=shapeDraftResult();return dfDoc(salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false),'PRODUCTION DRAWING')).querySelector('.print-shape-sheet').className;};
+  const svg=document.querySelector('#shapeLivePreview svg'),cs=sel=>{const e=svg.querySelector(sel);const c=getComputedStyle(e);return [parseFloat(c.fontSize),c.fontWeight];};
+  const dims=[cs('.shape-mi-prod-dims text')];
+  const plain=root();dfSave({bold:false});const dataThin=root();
+  shapeDrawSetToggle();const b=document.querySelector('[data-draw-own="bold"]');b.value='on';b.dispatchEvent(new Event('change'));const ownBold=root();
+  sDrawSetOpen=false;cancelShapeEdit();DB.formTemplate={};
+  return {plain,dataThin,ownBold,hole:dims[0]};
+ }),{plain:'print-shape-sheet',dataThin:'print-shape-sheet dw-thin',ownBold:'print-shape-sheet',hole:[14,'400']});
  eq('Drawing form browser errors',t.errs,[]);await t.c.close();
 };
