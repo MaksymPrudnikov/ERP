@@ -212,7 +212,7 @@ shapeAttachDxf=function(input){
   reader.onload=function(){
     var parsed=shapeParseFusionDxf(String(reader.result||''));
     if(!parsed.ok){input.value='';alert(parsed.error||'DXF file could not be parsed.');render();return;}
-    var oldTopology=shapeIsDxfSource(sDraft)?ShapeModule.dxfTopologyFingerprint(sDraft):'',newTopology=ShapeModule.dxfTopologyFingerprint(parsed.preview),geometryChanged=!oldTopology||oldTopology!==newTopology;
+    var oldLay=shapeIsDxfSource(sDraft)?shapeNormalizeSource(sDraft.source).lay:null,oldTopology=shapeIsDxfSource(sDraft)?ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(shapeNormalizeSource(sDraft.source))):'',newTopology=ShapeModule.dxfTopologyFingerprint(parsed.preview),geometryChanged=!oldTopology||oldTopology!==newTopology;
     /* Круги внутри стекла — отверстия этой фигуры (владелец, 16.10): ставим
        их как обычный Hole, без обработки и без условий, центр и диаметр —
        точно из файла (дробь, только если диаметр ровно кратен 1/64″). Тот
@@ -245,9 +245,11 @@ shapeAttachDxf=function(input){
     }
     var items=shapeManufacturingItems();
     fresh.forEach(function(item){items.push(item);});
+    /* Новый контур ложится на кромку сам (Auto); Replace того же контура — как было (shape-lay-edge-ui). */
+    var layMsg=shapeLayAdopt(sDraft,geometryChanged?'auto':oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0);
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
-    var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[]);
+    var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[],layMsg?[layMsg]:[]);
     /* E2: толщина только из Makeup строки — как у Smart; своего значения DXF не подставляет. */
     sView='production';sSourceOpen=false;render();
     if(notes.length)alert((replaced?'DXF replaced. ':'DXF loaded. ')+notes.join(' '));
@@ -284,7 +286,7 @@ function shapeProdDxfFileRow(){
 }
 function shapeProdMasterFields(){
   var external=shapeIsDxfSource(sDraft),common=`<div><label>Name *</label><input value='${esc(sDraft.name||'')}' ${onAct('input',shapeDraftName,EL_VALUE)}></div><div><label>Shape type</label><select ${onAct('change',shapeProdChooseType,EL_VALUE)}>${shapeProdTypeOptions()}</select>${external?'':shapeProdDxfFileRow()}</div>`;
-  if(external)return `<div class='grid shape-master-fields shape-prod-master'>${common}<div><label>Width</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.width16||0)/16))}'></div><div><label>Height</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.height16||0)/16))}'></div></div>${shapeProdDxfFileRow()}`;
+  if(external)return `<div class='grid shape-master-fields shape-prod-master'>${common}<div><label>Width</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.width16||0)/16))}'></div><div><label>Height</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.height16||0)/16))}'></div></div>${shapeProdDxfFileRow()}${shapeLayRowHTML()}`;
   return `<div class='grid shape-master-fields shape-prod-master'>${common}${shapeMasterSizeFields()}</div>`;
 }
 
@@ -557,7 +559,7 @@ function shapeProdDxfDrawExtra(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return null;
   var source=shapeNormalizeSource(sDraft.source),pts=source.preview.points||[];if(pts.length<3)return null;
   var line=sEdgeLite==null?shapeBridgeLine():null,step=line?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
-  return {lite:{points:pts,stepped:!!(step&&step.step),notes:source.sketch?shapeSketchNotes(source.sketch):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
+  return {lite:{points:pts,stepped:!!(step&&step.step),notes:source.sketch?shapeLayNotes(shapeSketchNotes(source.sketch),source):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
 }
 /* Чертёж нужен и тогда, когда рез заблокирован (например, кромка без
    правила припуска): готовая форма от этого не меняется. */

@@ -4,6 +4,8 @@
    IN : фигура в редакторе (sDraft), окно чертежа (view/shape-sketch-ui),
         контур и перенос кромок (shape/sketch-source)
    OUT: shapeSketchOpen, shapeSketchClose, shapeSketchFileRow, shapeSketchHere
+   Отверстия чертежа (Hole) идут в фигуру отверстиями из файла; фигура ложится
+   на кромку (view/shape-lay-edge-ui, владелец 17.12.2026).
 
    Новый чертёж пустой (владелец, 03.12.2026: «зашёл строить новую фигуру, мне
    нужна пустота»). Save кладёт контур туда же, где
@@ -47,17 +49,23 @@ function shapeSketchOpen(){
 function shapeSketchSave(sketch){
   var made=shapeSketchPreview(sketch);if(!made.ok){alert(made.error);return;}
   var own=shapeIsSketch(sDraft),old=own?shapeNormalizeSource(sDraft.source):null,now={kind:'dxf',fileName:SHAPE_SKETCH_NAME,preview:made.preview};
-  var same=own&&ShapeModule.dxfTopologyFingerprint(old)===ShapeModule.dxfTopologyFingerprint(now),lost=0;
+  /* Сравнение — с контуром как нарисовано: фигура могла лечь на кромку (shape-lay-edge-ui). */
+  var same=own&&ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(old))===ShapeModule.dxfTopologyFingerprint(now),lost=0;
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
+  /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
+  var keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0;
   if(!own)shapeProdClearGeometryBoundData();
   else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
   sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
+  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge);
   sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
   shapeSketchClose();render();
-  if(lost)alert(lost+(lost>1?' edge settings or hardware marks were':' edge setting or hardware mark was')+' on a removed side and cleared.');
+  var notes=[];if(lost)notes.push(lost+(lost>1?' edge settings or hardware marks were':' edge setting or hardware mark was')+' on a removed side and cleared.');
+  if(outside)notes.push(outside+(outside>1?' holes are':' hole is')+' outside the glass and not added.');if(layMsg)notes.push(layMsg);
+  if(notes.length)alert(notes.join(' '));
 }
 /* Угол, включённый в чертеже, стоит и на чертеже цеха; выключенный уходит. */
 function shapeSketchAngles(old,sketch,keys){

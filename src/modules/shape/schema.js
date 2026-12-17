@@ -158,6 +158,8 @@ function shapeNormalizeSource(raw){
     out.preview=shapeNormalizeDxfPreview(raw.preview);
     var sketch=raw.sketch?shapeNormalizeSketch(raw.sketch):null;
     if(sketch){out.sketch=sketch;out.keys=(Array.isArray(raw.keys)?raw.keys:[]).map(function(k){return shapeTextValue(k,'').slice(0,24);});}
+    /* Фигура, положенная кромкой на X (shape/lay-edge). Пишется только когда есть. */
+    var lay=raw.lay&&out.preview&&Array.isArray(out.preview.points)?shapeLayNormalize(raw.lay,out.preview.points.length):null;if(lay)out.lay=lay;
   }
   return out;
 }
@@ -231,9 +233,10 @@ function shapeNormalizeManufacturingItem(raw){
     /* Отверстие из DXF стоит ТОЧНО там, где в файле (владелец, 16.10:
        загрузка DXF идентична файлу; у ламината отверстия плит должны
        совпасть). Поставленное руками — по сетке 1/16″, как раньше. */
-    var fromFile=raw.fromFile===true;
-    out.x=fromFile?x:Math.round(x*16)/16;out.y=fromFile?y:Math.round(y*16)/16;out.diameter=shapeTextValue(raw.diameter,'1/2');
-    if(fromFile)out.fromFile=true;
+    var fromFile=raw.fromFile===true,exact=!fromFile&&raw.exact===true;
+    /* exact — отверстие, повёрнутое вместе с фигурой (shape/lay-edge): стоит там, где было на стекле, не по сетке. */
+    out.x=fromFile||exact?x:Math.round(x*16)/16;out.y=fromFile||exact?y:Math.round(y*16)/16;out.diameter=shapeTextValue(raw.diameter,'1/2');
+    if(fromFile)out.fromFile=true;if(exact)out.exact=true;
     var pickRef=function(v){return typeof v==='string'&&/^[ec]\d+$/.test(v);};
     out.hRef=raw.hRef==='right'||raw.hRef==='center'||pickRef(raw.hRef)?raw.hRef:'left';out.vRef=raw.vRef==='top'||raw.vRef==='center'||pickRef(raw.vRef)?raw.vRef:'bottom';
     var count=shapeHoleCount(raw);

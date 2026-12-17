@@ -25,6 +25,9 @@ function shapeNormalizeSketch(raw){
   if(raw.L&&typeof raw.L==='object')out.L=JSON.parse(JSON.stringify(raw.L));
   if(raw.X===1)out.X=1;
   if(raw.u==='mm')out.u='mm';
+  /* Отверстия чертежа (инструмент Hole, 17.12.2026): центр в координатах чертежа и Ø в дюймах. */
+  var holes=(Array.isArray(raw.H)?raw.H:[]).filter(function(h){return h&&shapeSketchId(h.id)&&isFinite(+h.x)&&isFinite(+h.y)&&+h.d>0&&+h.d<100;}).slice(0,200).map(function(h){return {id:String(h.id),x:+h.x,y:+h.y,d:+h.d};});
+  if(holes.length)out.H=holes;
   var angles=shapePlainObject(raw.A);if(Object.keys(angles).length)out.A=JSON.parse(JSON.stringify(angles));
   var pts={},sides={};
   out.P=out.P.filter(function(p){if(!p||!shapeSketchId(p.id)||!isFinite(+p.x)||!isFinite(+p.y)||pts[p.id])return false;return pts[p.id]=true;});
