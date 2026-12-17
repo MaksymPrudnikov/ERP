@@ -259,10 +259,10 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   Paste Excel: every number of the window (table, labels, bottom line) is in the units chosen, set and calculated alike; mm to a tenth.
   The shape is kept exact, the order line is in inches; angles are always degrees. In mm «5 →» and «(900)» are millimetres too.
   **Clear** — start again. **Save** — the outline becomes the shape of the line, **Cancel** — as it was (asks if something changed).
-  When a PC window is narrowed down to a phone, the sketch window closes as by Cancel. Open it again with **Edit** in the «2D» row.
+  When a PC window is narrowed down to a phone, the sketch window closes as by Cancel. Open it again with **Edit** in the «2D sketch» row.
 - **Tools** (the letter is the key): **Line** L, **Arc** A, **Spline** S, **Rectangle** R, **Offset** O (a parallel line at a
   distance), **Parallel** P, **Trim** T (cut off a piece), **Extend** E (run to the next line), **Break** B (a kink), **Radius** F,
-  **Chamfer** C, **Mirror** M, **Size** D (any size between points and lines), **Lock** K, **Undo / Redo** Ctrl Z / Ctrl Y,
+  **Chamfer** C, **Hole**, **Mirror** M, **Size** D (any size between points and lines, and the place of a hole), **Lock** K, **Undo / Redo** Ctrl Z / Ctrl Y,
   **Fit** Z. All keys — the **Keys** button or «?». Right click on a line, a point or a number — a menu. A notch is Rectangle (or
   Offset) and Trim. **A line:** click the first point and the window opens at once — Length, Angle, Out; the mouse shows
   the direction, type 56 1/8, Tab is the next field, Enter puts the line and the window opens at the new point. A second click (or
@@ -270,6 +270,20 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   outline (lines or a spline) leaves nothing selected. A
   rectangle: Width, Tab, Height, Enter. The window stands at the point, off the line; the line follows the mouse smoothly, without a
   number it is put on 1/16″. When all sides are deleted the tool is **Line** again and a click starts a new figure.
+- **As in Fusion** (18.12.2026; the line window with the size and the out stays ours — it is handier): near the **middle** of a
+  straight side the mouse shows △ and the point lands exactly there; a line end put on the middle stays in the middle when the side
+  changes (a grey △ at the point; right click on the point — **Not in the middle**). **Radius** and **Chamfer**: point at a corner and
+  the round or the cut shows at once, a click puts the last number with the field next to it — change it and Enter. **Offset** of a
+  side of a closed outline starts on **Whole outline**; **One line** is the other button.
+- **Holes.** **Hole** — a click: a point of the outline, the middle of a side, where two lines cross, or the grid; Ø in the little
+  window. A hole can go on an empty sheet, before the lines. Its place — with **Size** (D), as in Fusion: click the hole, click a side,
+  a corner, the middle of a side or another hole (either order), click where the number goes — the field opens, Enter. To a side the
+  size is always at 90°, a slanted one too; to a point — ↔ if the number is above or below, ↕ if left or right, otherwise straight.
+  Two sizes hold a hole — it turns green; fewer — orange. A hole measured from another one follows it. An extra size (a third one, a
+  second one the same way, a loop) is a **reference**: grey in brackets, it does not move the hole. The sizes are always shown, a
+  number drags with the mouse, a click opens the field, empty or Delete removes the size. On the left the **Holes** list: Ø, the
+  numbers (edit them there), × at a size and at a hole, **Copy** — copies by a step. Select takes a hole (Ø, Copy, Remove hole), so do
+  the box and Select all; Delete removes it. A sketch hole goes to the CNC: only Ø on the sheet, the Finished DXF carries the exact place.
 - **The table of sides.** Length; **Out / slope** — «1/4 →» (the arrow — which way, top/bottom/left/right — at which end), plumb and
   level — straight; **⇄** — the other way; an angle «2.5°» works instead of an out. Angle — with the previous side. A black number is
   set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. Enter and Tab go to the next cell. The small
@@ -306,6 +320,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   60 × 60 with R2 and R3: 40 · 44 · 20 · 16, not 38 · 39 · 15 · 14. Click the number — the menu has **corner** (to the corner)
   and **straight** (the straight part only); each side keeps its own choice. The same for a DXF.
 - A hinge or clamp on a slanted segment has **Measure**: along the edge, ↔ or ↕ (an arc — along).
+- **Orientation** (a shape from 2D sketch or DXF): **As drawn** — as it was drawn, **Auto · smallest** — an edge down on X so that
+  the cut is smaller (it turns only if the cut gets at least 5 % smaller; a new shape starts on Auto), **Pick edge** — click the edge on
+  the drawing. The chosen mode is filled. The glass turns as a whole: holes and marks on the edges stay where they are on the glass.
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
   deleted line takes its marks away, and the system says how many.
 - Switching another shape type to 2D sketch clears its processing, holes and hardware (it asks first).

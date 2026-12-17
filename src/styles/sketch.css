@@ -132,3 +132,5 @@ body.sk-open .shell{visibility:hidden}
 .sk .hd .rf{font-weight:600;min-width:92px}
 .sk .hd input{width:88px;margin-left:auto}
 .sk .hd.bad{color:var(--bad)}
+.sk .hd.ref{color:var(--text-3)}
+.sk .hd .rv{margin-left:auto;width:88px;padding:4px 8px;font-variant-numeric:tabular-nums}

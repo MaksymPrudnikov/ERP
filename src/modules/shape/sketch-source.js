@@ -16,8 +16,8 @@ const SHAPE_SKETCH_NAME='2D sketch';
 function shapeIsSketch(def){return !!(shapeIsDxfSource(def)&&def.source.sketch);}
 function shapeSourceName(def){return shapeIsSketch(def)?SHAPE_SKETCH_NAME:'DXF';}
 function shapeSketchNum(v){var n=+v;return isFinite(n)?n:0;}
-/* Размеры места отверстия (shape/sketch-holes): не больше двух, только известные поля. */
-function shapeSketchHoleDims(raw){return (Array.isArray(raw)?raw:[]).filter(function(d){return d&&/^[ephmc]$/.test(d.t)&&/^[nxysa]$/.test(d.w)&&(d.t==='c'||shapeSketchId(d.r))&&isFinite(+d.v)&&+d.v>=0&&+d.v<1e5&&(d.w!=='a'||shapeSketchId(d.a));}).slice(0,2).map(function(d){var o={t:d.t,r:d.t==='c'?'':String(d.r),w:d.w,v:+d.v,g:+d.g<0?-1:1};if(d.w==='a')o.a=String(d.a);return o;});}
+/* Размеры места отверстия (shape/sketch-holes): не больше двух (справочных — до шести), только известные поля. */
+function shapeSketchHoleDims(raw,max){return (Array.isArray(raw)?raw:[]).filter(function(d){return d&&/^[ephmc]$/.test(d.t)&&/^[nxysa]$/.test(d.w)&&(d.t==='c'||shapeSketchId(d.r))&&isFinite(+d.v)&&+d.v>=0&&+d.v<1e5&&(d.w!=='a'||shapeSketchId(d.a));}).slice(0,max||2).map(function(d){var o={t:d.t,r:d.t==='c'?'':String(d.r),w:d.w,v:+d.v,g:+d.g<0?-1:1};if(d.w==='a')o.a=String(d.a);return o;});}
 function shapeSketchId(v){return /^[a-z]\d{1,6}$/.test(String(v))?String(v):'';}
 /* Чертёж из базы или файла: только известные поля, битые ссылки уходят. */
 function shapeNormalizeSketch(raw){
@@ -28,7 +28,7 @@ function shapeNormalizeSketch(raw){
   if(raw.X===1)out.X=1;
   if(raw.u==='mm')out.u='mm';
   /* Отверстия чертежа (инструмент Hole, 17.12.2026): центр в координатах чертежа и Ø в дюймах. */
-  var holes=(Array.isArray(raw.H)?raw.H:[]).filter(function(h){return h&&shapeSketchId(h.id)&&isFinite(+h.x)&&isFinite(+h.y)&&+h.d>0&&+h.d<100;}).slice(0,200).map(function(h){var o={id:String(h.id),x:+h.x,y:+h.y,d:+h.d},ds=shapeSketchHoleDims(h.dims);if(ds.length)o.dims=ds;return o;});
+  var holes=(Array.isArray(raw.H)?raw.H:[]).filter(function(h){return h&&shapeSketchId(h.id)&&isFinite(+h.x)&&isFinite(+h.y)&&+h.d>0&&+h.d<100;}).slice(0,200).map(function(h){var o={id:String(h.id),x:+h.x,y:+h.y,d:+h.d},ds=shapeSketchHoleDims(h.dims),rs=shapeSketchHoleDims((Array.isArray(h.refs)?h.refs:[]).map(function(d){return Object.assign({v:0},d);}),6).map(function(d){delete d.v;delete d.g;return d;});if(ds.length)o.dims=ds;if(rs.length)o.refs=rs;return o;});
   if(holes.length)out.H=holes;
   var angles=shapePlainObject(raw.A);if(Object.keys(angles).length)out.A=JSON.parse(JSON.stringify(angles));
   var pts={},sides={};

@@ -2,10 +2,11 @@
    view/shape-sketch-holes-ui
    Список Holes слева в 2D sketch и размеры отверстия на холсте (17.12.2026).
    IN : c — {S, X(x), Y(y), num(sideId), fr(v) число в единицах окна, esc, sel id
-        выбранного отверстия, pick — идёт выбор стороны или точки}
-   OUT: shapeSketchHolesList(c) — html списка; shapeSketchHoleDimsSvg(c) — линии
-        размеров выбранного отверстия; shapeSketchHolePickSvg(c) — середины сторон
-        и центр, пока выбирают, к чему мерить; shapeSketchHoleRefText(c, d).
+        выбранного отверстия}
+   OUT: shapeSketchHolesList(c) — html списка; shapeSketchHoleDimEnds(S, d, h) — концы
+        линии размера для холста (размеры рисует окно, как размеры сторон, 18.12.2026);
+        shapeSketchHoleRefText(c, d).
+   Размер ставят инструментом D на холсте (как во Fusion), в списке — числа, × и справочные серым.
    ===================================================================== */
 function shapeSketchHoleNo(c,id){return (c.S.H||[]).findIndex(function(h){return h.id===id;})+1;}
 function shapeSketchHoleRefText(c,d){
@@ -24,17 +25,11 @@ function shapeSketchHolesList(c){
     var rows=ds.map(function(d,k){
       if(shapeHoleBad(c.S,d))return '<div class="hd bad"><span>'+c.esc(d.t==='e'||d.t==='m'?'Side deleted':'Point deleted')+' · tap Size</span><button class="ic x" data-hx="'+h.id+':'+k+'" title="Remove size">×</button></div>';
       return '<div class="hd"><span class="rf">'+c.esc(shapeSketchHoleRefText(c,d))+'</span><span class="mut">'+c.esc(shapeSketchHoleHowText(c,d))+'</span><input data-hv="'+h.id+':'+k+'" value="'+c.esc(c.fr(d.v))+'" autocomplete="off"><button class="ic x" data-hx="'+h.id+':'+k+'" title="Remove size">×</button></div>';}).join('');
-    if(ds.length<2||good<ds.length)rows+='<div class="hd"><button type="button" class="lnk" data-ha="'+h.id+'">+ Size</button></div>';
+    rows+=shapeHoleRefs(h).map(function(d,k){var v=shapeHoleMeasure(c.S,d,h);if(!isFinite(v))return '';return '<div class="hd ref"><span class="rf">'+c.esc(shapeSketchHoleRefText(c,d))+'</span><span class="mut">'+c.esc(shapeSketchHoleHowText(c,d))+'</span><span class="rv">('+c.esc(c.fr(Math.abs(v)))+')</span><button class="ic x" data-hrx="'+h.id+':'+k+'" title="Remove size">×</button></div>';}).join('');
     return '<div class="hl'+(on?' on':'')+'" data-hs="'+h.id+'"><div class="sk-row"><span class="hn '+(good===2?'ok':'wn')+'">H'+(i+1)+'</span><span class="mut">Ø</span><input class="dia" data-hdia="'+h.id+'" value="'+c.esc(c.fr(h.d))+'" autocomplete="off"><span class="'+(good===2?'ok':'wn')+'">'+good+' / 2</span><button type="button" class="lnk" data-hc="'+h.id+'">Copy</button><button class="ic x" data-hr="'+h.id+'" title="Remove hole">×</button></div>'+rows+'</div>';
   }).join('');}
-/* Конец линии размера: точка на стороне по ходу размера, или точка, от которой меряют. */
-function shapeSketchHoleFoot(S,d,h){var k=shapeHoleCon(S,d);if(!k)return null;if(k.Q)return k.Q;
-  var m=k.a.x*h.x+k.a.y*h.y-k.c0,den=k.a.x*k.k.x+k.a.y*k.k.y;if(Math.abs(den)<1e-12)return null;return {x:h.x-k.k.x*m/den,y:h.y-k.k.y*m/den};}
-function shapeSketchHoleDimsSvg(c){var h=shapeHoleById(c.S,c.sel);if(!h)return '';
-  return shapeHoleDims(h).map(function(d){var f=shapeSketchHoleFoot(c.S,d,h);if(!f)return '';
-    var x1=c.X(h.x),y1=c.Y(h.y),x2=c.X(f.x),y2=c.Y(f.y),t=c.esc(c.fr(d.v)),w=8+t.length*6.6;
-    return '<g data-hole-dim="1"><path d="M'+x1.toFixed(1)+' '+y1.toFixed(1)+'L'+x2.toFixed(1)+' '+y2.toFixed(1)+'" stroke="var(--warn)" stroke-width="1.4" stroke-dasharray="4 3"/><rect x="'+((x1+x2)/2-w/2).toFixed(1)+'" y="'+((y1+y2)/2-9).toFixed(1)+'" width="'+w.toFixed(1)+'" height="17" rx="4" fill="var(--surface)" stroke="var(--warn)" stroke-width=".7"/><text x="'+((x1+x2)/2).toFixed(1)+'" y="'+((y1+y2)/2+4).toFixed(1)+'" font-size="11" text-anchor="middle" fill="var(--warn)">'+t+'</text></g>';}).join('');}
-function shapeSketchHolePickSvg(c){var g='';
-  (c.S.E||[]).forEach(function(e){var l=shapeHoleLine(c.S,e.id);if(!l)return;var x=c.X((l.A.x+l.B.x)/2),y=c.Y((l.A.y+l.B.y)/2);g+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="var(--accent)"/>';});
-  var o=shapeHoleCentre(c.S);if(o){var x=c.X(o.x),y=c.Y(o.y);g+='<path d="M'+(x-7).toFixed(1)+' '+y.toFixed(1)+'H'+(x+7).toFixed(1)+'M'+x.toFixed(1)+' '+(y-7).toFixed(1)+'V'+(y+7).toFixed(1)+'" stroke="var(--accent)" stroke-width="2"/>';}
-  return g;}
+/* Концы линии размера на холсте: a — центр отверстия, b — точка на стороне по ходу размера (или сама точка, от которой меряют,
+   по прямой), q — от чего меряют (выносная линия идёт от неё до конца размера). null — ссылки нет. */
+function shapeSketchHoleDimEnds(S,d,h){var k=shapeHoleCon(S,d);if(!k)return null;var a={x:h.x,y:h.y};if(k.Q)return {a:a,b:k.Q,q:k.Q};
+  var m=k.a.x*h.x+k.a.y*h.y-k.c0,den=k.a.x*k.k.x+k.a.y*k.k.y;if(Math.abs(den)<1e-12)return null;var b={x:h.x-k.k.x*m/den,y:h.y-k.k.y*m/den};
+  return {a:a,b:b,q:d.t==='e'?b:shapeHoleRefPt(S,d)||b};}

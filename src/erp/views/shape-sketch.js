@@ -76,5 +76,5 @@ function shapeSketchAngles(old,sketch,keys){
   if(Object.keys(layout).length||sDraft.drawingLayout)sDraft.drawingLayout=layout;
 }
 function shapeSketchFileRow(){
-  return `<div class='shape-prod-source-line'><span>2D</span><b class='shape-dxf-name'>${esc(SHAPE_SKETCH_NAME)}</b><span class='sp'></span>${shapeSketchHere()?`<button type='button' ${onAct('click',shapeSketchOpen)}>Edit</button>`:''}<button type='button' ${onAct('click',removeShapeDxf)}>Remove</button><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}></div>`;
+  return `<div class='shape-prod-source-line'><span class='shape-src-nm'>${esc(SHAPE_SKETCH_NAME)}</span><span class='sp'></span>${shapeSketchHere()?`<button type='button' ${onAct('click',shapeSketchOpen)}>Edit</button>`:''}<button type='button' ${onAct('click',removeShapeDxf)}>Remove</button><input id='shape_prod_dxf_pick' type='file' accept='.dxf,application/dxf' hidden ${onAct('change',shapeAttachDxf,EL)}></div>`;
 }
