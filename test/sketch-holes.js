@@ -1,0 +1,77 @@
+/* Место отверстия в 2D sketch: «бросил примерно, потом размер» (владелец 17.12.2026: «я просто бросаю отверстие
+   приблизительно а потом через дистанцию выставляю… 4 от этого края или 4 от этого поинта»; «4 не параллельно а 4 под
+   углом 90»; «давай попробуем так»). Два размера задают отверстие; к стороне — 90°, ↔, ↕; к точке — угол, другое
+   отверстие, середина стороны, центр; от отверстия — зависимые едут за ним; копия шагом — свои отверстия. */
+module.exports=async function({page,eq}){
+ console.log('sketch holes');const t=await page(undefined,{width:1500,height:950}),p=t.p;
+ await p.evaluate(()=>{
+  /* рейлинг с косыми сторонами: стороны 1–4 = e5..e8, углы p1..p4 */
+  window.shMk=(A)=>{const SK=ShapeSketch,S=SK.empty(),P=(A||[[0,0],[7.2,19.2],[33.6,33.6],[26.4,14.4]]).map(q=>SK.addPt(S,q[0],q[1]).id);
+   P.forEach((id,i)=>SK.addSide(S,id,P[(i+1)%P.length]));S.H=[];return S;};
+  window.shPerp=(S,e,h)=>{const l=shapeHoleLine(S,e),n={x:-l.u.y,y:l.u.x};return Math.abs(n.x*(h.x-l.A.x)+n.y*(h.y-l.A.y));};
+  window.shR=v=>Math.round(v*1e4)/1e4;
+  window.shDim=(S,h,ref,v)=>{const r=shapeHoleDimAdd(S,h,ref);if(r.err)return r.err;r.dim.v=v;shapeHolesSolve(S);return '';};
+ });
+
+ eq('к косой стороне: 4 под 90° — ровно 4 по перпендикуляру; 4 по ↔ — 4 по X (под 90° меньше); второй размер к другой стороне',await p.evaluate(()=>{
+  const S=shMk(),h={id:'h20',x:10,y:8,d:.5};S.H.push(h);
+  const a=[shDim(S,h,{t:'e',r:'e8',w:'n'},4),shDim(S,h,{t:'e',r:'e5',w:'n'},5.5)],n=[shR(shPerp(S,'e8',h)),shR(shPerp(S,'e5',h))];
+  const S2=shMk(),g={id:'h20',x:10,y:8,d:.5};S2.H.push(g);shDim(S2,g,{t:'e',r:'e8',w:'x'},4);shDim(S2,g,{t:'e',r:'e5',w:'n'},5.5);
+  const l=shapeHoleLine(S2,'e8'),xs=l.A.x+(g.y-l.A.y)*(l.B.x-l.A.x)/(l.B.y-l.A.y);
+  const S3=shMk(),k={id:'h20',x:10,y:8,d:.5};S3.H.push(k);shDim(S3,k,{t:'e',r:'e8',w:'y'},3);shDim(S3,k,{t:'e',r:'e5',w:'n'},5.5);
+  const m=shapeHoleLine(S3,'e8'),ys=m.A.y+(k.x-m.A.x)*(m.B.y-m.A.y)/(m.B.x-m.A.x);
+  return {err:a.join(''),perp:n,axisX:shR(Math.abs(g.x-xs)),perpX:shR(shPerp(S2,'e8',g))<4,axisY:shR(Math.abs(k.y-ys)),ok:shapeSketchHoleOk({S},h)};
+ }),{err:'',perp:[4,5.5],axisX:4,perpX:true,axisY:3,ok:true});
+
+ eq('к точке: от угла вдоль стороны 9 и 4 под 90°; по прямой от угла; от середины стороны и от центра по ↔ ↕',await p.evaluate(()=>{
+  const S=shMk(),h={id:'h20',x:9,y:8,d:.5};S.H.push(h);shDim(S,h,{t:'e',r:'e8',w:'n'},4);const e1=shDim(S,h,{t:'p',r:'p1',w:'a',a:'e8'},9);
+  const l=shapeHoleLine(S,'e8'),along=shR(Math.abs(l.u.x*h.x+l.u.y*h.y));
+  const S2=shMk(),g={id:'h20',x:9,y:8,d:.5};S2.H.push(g);shDim(S2,g,{t:'e',r:'e8',w:'n'},4);shDim(S2,g,{t:'p',r:'p1',w:'s'},10);
+  const S3=shMk(),k={id:'h20',x:15,y:15,d:.5};S3.H.push(k);shDim(S3,k,{t:'c',r:'',w:'x'},0);shDim(S3,k,{t:'m',r:'e6',w:'y'},2);
+  const c=shapeHoleCentre(S3),mid=shapeHoleRefPt(S3,{t:'m',r:'e6'});
+  return {e1,along,perp:shR(shPerp(S,'e8',h)),straight:shR(Math.hypot(g.x,g.y)),centreX:shR(k.x-c.x),midY:shR(Math.abs(k.y-mid.y))};
+ }),{e1:'',along:9,perp:4,straight:10,centreX:0,midY:2});
+
+ eq('от другого отверстия: H2 едет за H1; по кругу (H1 от H2) нельзя; третий размер и два размера в одну сторону — отказ',await p.evaluate(()=>{
+  const S=shMk(),h1={id:'h20',x:10,y:8,d:.5},h2={id:'h21',x:20,y:13,d:.5};S.H.push(h1,h2);
+  shDim(S,h1,{t:'e',r:'e8',w:'n'},4);shDim(S,h1,{t:'e',r:'e5',w:'n'},5.5);shDim(S,h2,{t:'h',r:'h20',w:'x'},10);shDim(S,h2,{t:'h',r:'h20',w:'y'},5);
+  const before=[shR(h2.x-h1.x),shR(h2.y-h1.y)];shapeHoleDims(h1)[1].v=7;shapeHolesSolve(S);const after=[shR(h2.x-h1.x),shR(h2.y-h1.y)],moved=shR(shPerp(S,'e5',h1));
+  const loop=shapeHoleDimAdd(S,h1,{t:'h',r:'h21',w:'x'}).err,third=shapeHoleDimAdd(S,h2,{t:'e',r:'e5',w:'n'}).err;
+  const S2=shMk(),g={id:'h20',x:10,y:8,d:.5};S2.H.push(g);shDim(S2,g,{t:'e',r:'e8',w:'n'},4);const same=shapeHoleDimAdd(S2,g,{t:'e',r:'e6',w:'n'}).err;
+  return {before,after,moved,loop,third,same};
+ }),{before:[10,5],after:[10,5],moved:7,loop:'That hole is measured from this one',third:'This hole has 2 sizes, remove one first',same:'Both sizes go the same way, pick another side or direction'});
+
+ eq('копия шагом 10 вдоль стороны 4, ещё 3: свои отверстия, каждое 4 под 90° и C-C 10 от соседа; H1 сдвинули — копии за ним',await p.evaluate(()=>{
+  const S=shMk(),h={id:'h20',x:9,y:8,d:.5};S.H.push(h);shDim(S,h,{t:'e',r:'e8',w:'n'},4);shDim(S,h,{t:'p',r:'p1',w:'a',a:'e8'},6);let n=30;
+  const r=shapeHoleCopies(S,h,-10,3,{w:'a',a:'e8'},()=>'h'+(n++));S.H=S.H.concat(r.holes);shapeHolesSolve(S);
+  const cc=S.H.slice(1).map((q,i)=>shR(Math.hypot(q.x-S.H[i].x,q.y-S.H[i].y))),perp=S.H.map(q=>shR(shPerp(S,'e8',q)));
+  shapeHoleDims(h)[1].v=8;shapeHolesSolve(S);const l=shapeHoleLine(S,'e8'),al=S.H.map(q=>shR(Math.abs(l.u.x*q.x+l.u.y*q.y)));
+  return {ids:S.H.map(q=>q.id).join(),cc,perp,al,ok:S.H.every(q=>shapeSketchHoleOk({S},q))};
+ }),{ids:'h20,h30,h31,h32',cc:[10,10,10],perp:[4,4,4,4],al:[8,18,28,38],ok:true});
+
+ eq('положили на кромку (стекло повернули целиком): размеры к сторонам и углам те же; сторону удалили — размер плохой, отверстие стоит; размеры сохраняются',await p.evaluate(()=>{
+  const A=[[0,0],[7.2,19.2],[33.6,33.6],[26.4,14.4]],t=-Math.atan2(19.2,7.2),R=A.map(q=>[q[0]*Math.cos(t)-q[1]*Math.sin(t),q[0]*Math.sin(t)+q[1]*Math.cos(t)]);
+  const one=P=>{const S=shMk(P),h={id:'h20',x:P[0][0]+P[3][0]*.3,y:P[0][1]+P[3][1]*.3+1,d:.5};S.H.push(h);shDim(S,h,{t:'e',r:'e8',w:'n'},4);shDim(S,h,{t:'p',r:'p1',w:'s'},9);
+   return {S,h,sig:[shR(shPerp(S,'e8',h)),shR(shPerp(S,'e5',h)),shR(shPerp(S,'e6',h)),shR(shPerp(S,'e7',h))]};};
+  const a=one(A),b=one(R);
+  const S=a.S,h=a.h,at=[h.x,h.y].join();S.E=S.E.filter(e=>e.id!=='e8');shapeHolesSolve(S);
+  const kept=shapeNormalizeSketch(JSON.parse(JSON.stringify(Object.assign({},b.S)))).H[0].dims;
+  return {same:JSON.stringify(a.sig)===JSON.stringify(b.sig),bad:shapeHoleDims(h).map(d=>shapeHoleBad(S,d)),stays:[h.x,h.y].join()===at,ok:shapeSketchHoleOk({S},h),kept:kept.map(d=>d.t+d.w+d.v).join()};
+ }),{same:true,bad:[true,false],stays:true,ok:false,kept:'en4,ps9'});
+
+ eq('2D sketch: тап по отверстию → Size → тап по стороне → число; список Holes: 2 / 2, правка числа двигает отверстие, × убирает размер',await (async()=>{
+  const run=(f,a)=>p.evaluate(f,a);
+  await run(()=>{cancelShapeEdit();tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';render();shapeSketchOpen();
+   const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[40,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));
+   S.H=[{id:'h1',x:10,y:10,d:.5}];shapeSketchWin.app.set(S);});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),tap=async(x,y)=>{const q=await run(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]);await p.mouse.click(b.x+q[0],b.y+q[1],{delay:20});await p.waitForTimeout(60);};
+  const size=async(x,y,v)=>{const at=await run(()=>{const h=shapeSketchWin.app.sketch().H[0];return [h.x,h.y];});await tap(at[0],at[1]);await p.click('.sk .pop [data-a="dim"]');await p.waitForTimeout(40);await tap(x,y);await p.fill('.sk [data-sk="q-hv"]',v);await p.keyboard.press('Enter');await p.waitForTimeout(60);};
+  await p.click('.sk [data-t="sel"]');await size(30,0,'6');await size(0,22,'7');
+  const r={};r.at=await run(()=>shapeSketchWin.app.sketch().H.map(h=>h.x+','+h.y).join());
+  r.list=await run(()=>[...document.querySelectorAll('.sk [data-sk="holes"] .hl')].map(e=>e.querySelector('.sk-row span:nth-of-type(3)').textContent).join());
+  await p.fill('.sk [data-hv="h1:0"]','5');await p.keyboard.press('Enter');await p.waitForTimeout(60);r.edit=await run(()=>shapeSketchWin.app.sketch().H[0].y);
+  await p.click('.sk [data-hx="h1:1"]');await p.waitForTimeout(60);r.left=await run(()=>shapeSketchWin.app.sketch().H[0].dims.length);
+  await run(()=>shapeSketchClose());return r;
+ })(),{at:'7,6',list:'2 / 2',edit:5,left:1});
+ await t.close();
+};
