@@ -5,8 +5,8 @@
    «если это радиус, то почему в нём столько точек? точка должна быть по началу радиуса и по концу, которые стыкуют прямые
    линии»).
    IN : петля точек в дюймах (координаты файла), слой; известные окружности — вырезы фурнитуры и скругления окон, их числа
-        точные (hints: {cx, cy, r})
-   OUT: shapeDxfFold (петля → прямые и дуги или null), shapeDxfContour (текст DXF петли: LINE / ARC / CIRCLE, не
+        точные (hints: {cx, cy, r}; у известной окружности прогиб хорды не ограничен — дуга пишется её числами)
+   OUT: shapeDxfFold (петля → прямые и дуги или null), shapeDxfCornerHints (окружности скруглений углов), shapeDxfContour (текст DXF петли: LINE / ARC / CIRCLE, не
         сложилось — POLYLINE точками, как раньше), shapeDxfLowLeft (ноль файла — нижний левый угол самой фигуры)
    Решения (10.12.2026, проверка 582 случаев: все виды фигур, вырезы, модели CRL, DXF, 185 фигур 2D sketch):
    · дуга — только если её внутренние точки лежат на одной окружности до 0,000005″, концы (точка пересечения на хорде) — до
@@ -39,7 +39,7 @@ function shapeDxfArcRun(S,C,tol){
   var dir=0,sum=0;
   for(var k=0;k<S.length;k++){
     if(shapeDxfArcOff(S[k],C)>tol)return 0;if(!k)continue;
-    var a=S[k-1],b=S[k],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(C.r-Math.sqrt(Math.max(0,C.r*C.r-L*L/4))>SHAPE_DXF_ARC_CHORD)return 0;
+    var a=S[k-1],b=S[k],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!C.exact&&C.r-Math.sqrt(Math.max(0,C.r*C.r-L*L/4))>SHAPE_DXF_ARC_CHORD)return 0;
     var t=shapeDxfArcWrap(shapeDxfArcAng(C,b)-shapeDxfArcAng(C,a));if(Math.abs(t)<1e-12)return 0;
     var s=t>0?1:-1;if(dir&&s!==dir)return 0;dir=s;sum+=t;
   }
@@ -62,7 +62,7 @@ function shapeDxfArcDist(q,p){
 /* Петля точек → [{type:'line', x0,y0,x1,y1} | {type:'arc', cx,cy,r, ccw, a0,a1 (радианы), x0,y0,x1,y1} | {type:'circle'}]
    или null, если честно сложить нельзя (эллипс, сплайн, точка дальше 1/2048″). */
 function shapeDxfFold(Pin,hints){
-  var SAG=SHAPE_DXF_ARC_SAG,TIGHT=SHAPE_DXF_ARC_TIGHT,H=(hints||[]).filter(function(h){return h&&h.r>0&&isFinite(h.cx)&&isFinite(h.cy);});
+  var SAG=SHAPE_DXF_ARC_SAG,TIGHT=SHAPE_DXF_ARC_TIGHT,H=(hints||[]).filter(function(h){return h&&h.r>0&&isFinite(h.cx)&&isFinite(h.cy);}).map(function(h){return {cx:h.cx,cy:h.cy,r:h.r,exact:true};});
   var Q=[];(Pin||[]).forEach(function(p){var x=+p[0],y=+p[1],l=Q[Q.length-1];if(isFinite(x)&&isFinite(y)&&(!l||Math.hypot(x-l[0],y-l[1])>1e-7))Q.push([x,y]);});
   while(Q.length>3&&Math.hypot(Q[0][0]-Q[Q.length-1][0],Q[0][1]-Q[Q.length-1][1])<=1e-7)Q.pop();
   var n=Q.length,i,k;if(n<3)return null;
@@ -155,8 +155,8 @@ function shapeDxfFold(Pin,hints){
 }
 /* Нижний левый угол петли по самой фигуре: у дуги — её крайняя точка, а не ближняя точка выборки (у овала она недотягивала
    на 0.000122″ — и все числа файла выходили 17.999878 вместо 18). Не сложилась — по точкам, как раньше. */
-function shapeDxfLowLeft(P){
-  var F=shapeDxfFold(P),x=Infinity,y=Infinity,see=function(q){x=Math.min(x,q[0]);y=Math.min(y,q[1]);};
+function shapeDxfLowLeft(P,hints){
+  var F=shapeDxfFold(P,hints),x=Infinity,y=Infinity,see=function(q){x=Math.min(x,q[0]);y=Math.min(y,q[1]);};
   if(!F){(P||[]).forEach(see);return [x,y];}
   F.forEach(function(p){
     if(p.type==='circle'){see([p.cx-p.r,p.cy-p.r]);return;}
@@ -169,6 +169,14 @@ function shapeDxfLowLeft(P){
 /* Число в файл: до 10 знаков без хвостовых нулей (4, 0.1875, 23.3339470...). */
 function shapeDxfArcNum(v){var s=(+v).toFixed(10).replace(/0+$/,'').replace(/\.$/,'');return s==='-0'?'0':s;}
 function shapeDxfArcDeg(a){var d=(a*180/Math.PI)%360;if(d<0)d+=360;return shapeDxfArcNum(d);}
+/* Скругления углов фигуры (radiusMeta) — их окружности точно, для готового контура. Доделка 10.12 (#541, владелец
+   17.12.2026): R 1/2 и R 1 шли 8 и 16 прямыми — точки скругления редкие, прогиб хорды больше 1/1024″; с точной окружностью —
+   одна ARC. Контур реза (с припуском) — без них: его дуга не окружность скругления, файл реза не меняется. */
+function shapeDxfCornerHints(result){
+  var M=(result&&result.geometry&&result.geometry.radiusMeta)||{},out=[];
+  Object.keys(M).forEach(function(k){var c=M[k];if(!c||!c.center)return;var cx=+c.center[0],cy=+c.center[1],r=+c.r;if(r>0&&isFinite(cx+cy+r))out.push({cx:cx,cy:cy,r:r});});
+  return out;
+}
 /* Петля в DXF: прямые и дуги, не сложилась — POLYLINE точками, как раньше. */
 function shapeDxfContour(P,layer,hints){
   var F=shapeDxfFold(P,hints);if(!F)return shapeDxfPolyline(P,layer);

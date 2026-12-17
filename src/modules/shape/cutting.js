@@ -343,7 +343,7 @@ function shapeDxfShift(P,d){return (P||[]).map(function(q){return [q[0]-d[0],q[1
 function shapeDxfFinishedOrigin(result){
   var c=result&&result.cutting,P=(c&&c.finishedPoints&&c.finishedPoints.length)?c.finishedPoints:((result&&result.points)||[]);
   if(!P.length)return [0,0];
-  return shapeDxfLowLeft(P);
+  return shapeDxfLowLeft(P,shapeDxfCornerHints(result));
 }
 /* Зона раскроя: прямоугольник контура реза плюс бордер с тех сторон, где он
    стоит. Бордер меряется по прямой, под 90°, а не параллельно скосу. */
@@ -364,7 +364,7 @@ function shapeFinishedDxf(result,hw){
   var P=(c&&c.finishedPoints)||(result&&result.points);
   if(!P||!P.length)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
-  var hints=shapeDxfShiftHints((hw&&hw.circles||[]).concat(shapeDxfWindowHints(fg.cutouts)),d);
+  var hints=shapeDxfShiftHints((hw&&hw.circles||[]).concat(shapeDxfWindowHints(fg.cutouts),shapeDxfCornerHints(result)),d);
   ((hw&&hw.outer&&hw.outer.length)?hw.outer:[P]).forEach(function(L){o+=shapeDxfContour(shapeDxfShift(L,d),'FINISHED_OUTER',hints);});
   /* Окна вместе с пазами меток на их сторонах — уже готовые петли hw.inner; отдельные окна тогда не пишутся второй раз. */
   (hw&&hw.inner||[]).forEach(function(L){o+=shapeDxfContour(shapeDxfShift(L,d),'CUTOUTS',hints);});
@@ -392,7 +392,7 @@ function shapeCheckDxf(result){
   var c=result&&result.cutting;
   if(!c||!c.valid)return null;
   var d=shapeDxfFinishedOrigin(result),fg=(result&&result.featureGeometry)||{},o=shapeDxfOpen();
-  o+=shapeDxfContour(shapeDxfShift(c.finishedPoints,d),'FINISHED_OUTER');
+  o+=shapeDxfContour(shapeDxfShift(c.finishedPoints,d),'FINISHED_OUTER',shapeDxfShiftHints(shapeDxfCornerHints(result),d));
   o+=shapeDxfContour(shapeDxfShift(c.points,d),'CUT_OUTER');
   var zone=shapeBorderZoneRect(c);
   if(zone)o+=shapeDxfContour(shapeDxfShift(zone,d),'SAFETY_BORDER');
