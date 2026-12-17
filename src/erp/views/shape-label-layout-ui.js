@@ -9,7 +9,7 @@
         (view/sales/shape-ui); SHAPE_LAYOUT_EDIT — числа, которые можно ввести с чертежа, SHAPE_LAYOUT_MENU_AT,
         SHAPE_LAYOUT_TEXT, shapeLayoutTransform, shapeAnnAxisShift (modules/shape/annotate)
    OUT: shapeLayoutSelect, shapeLayoutLineStep, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutShowAll, shapeLayoutHint, shapeLayoutReset,
-        shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
+        shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown, shapeLayoutNearestLine, shapeLayoutSegDist — действия с чертежа и ближайшая линия под мышью; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
         shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
         без перерисовки (меню чертежа и карточка); shapeLayoutMenuQuick — меню числа открыть / закрыть без пересборки чертежа;
@@ -415,8 +415,38 @@ function shapeLayoutNumberAt(ev,el){
   var hit=document.elementsFromPoint(ev.clientX,ev.clientY).map(function(n){
     return n.closest&&n.tagName.toLowerCase()==='text'?n.closest('[data-layout-key]'):null;
   }).find(function(n){return n&&!isLine(n)&&n.ownerSVGElement===el.ownerSVGElement;});
-  return hit||el;
+  return hit||shapeLayoutNearestLine(ev,el)||el;
 }
+/* Расстояние от точки p до отрезка a–b. */
+function shapeLayoutSegDist(p,a,b){
+  var vx=b[0]-a[0],vy=b[1]-a[1],l=vx*vx+vy*vy,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*vx+(p[1]-a[1])*vy)/l)):0;
+  return Math.hypot(p[0]-a[0]-t*vx,p[1]-a[1]-t*vy);
+}
+/* Размеры стоят тесно (G2 плана 15.12, полоса 7 × 57: столбец 10 3/4 / 10 11/16 у лесенки): полоса ловли шире, и под мышью
+   их бывает несколько. Берётся та линия, что ближе всего к мыши, а не та, что нарисована последней. */
+function shapeLayoutNearestLine(ev,el){
+  if(!document.elementsFromPoint)return null;
+  var best=null,bd=Infinity,p=[ev.clientX,ev.clientY];
+  document.elementsFromPoint(ev.clientX,ev.clientY).forEach(function(n){
+    if(!n.classList||!n.classList.contains('shape-layout-hit')||!n.getScreenCTM)return;
+    var item=n.closest('[data-layout-key]'),m=n.getScreenCTM();
+    if(!item||!/\|line$/.test(item.getAttribute('data-layout-key')||'')||(el&&item.ownerSVGElement!==el.ownerSVGElement)||!m)return;
+    var at=function(x,y){return [m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f];};
+    var g=function(k){return +n.getAttribute(k)||0;};
+    var d=shapeLayoutSegDist(p,at(g('x1'),g('y1')),at(g('x2'),g('y2')));
+    if(d<bd){bd=d;best=item;}
+  });
+  return best;
+}
+/* Подсветка под мышью — у той же ближайшей линии, что возьмёт нажатие. */
+function shapeLayoutHover(ev){
+  if(sLayoutDrag||typeof document==='undefined')return;
+  var t=ev.target,box=t&&t.closest&&t.closest('#shapeLivePreview');
+  var near=box&&t.closest('.shape-layout-hit')?shapeLayoutNearestLine(ev,null):null;
+  document.querySelectorAll('#shapeLivePreview .shape-layout-item.near').forEach(function(n){if(n!==near)n.classList.remove('near');});
+  if(near)near.classList.add('near');
+}
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('pointermove',shapeLayoutHover);
 function shapeLayoutPointerDown(ev,el){
   if(!sDraft||ev.button>0)return;
   /* Меню числа лежит внутри его линии размера: нажатие на A− / A+ / Hide /

@@ -114,5 +114,24 @@ module.exports=async function({page,eq}){
   const net=await p.evaluate(()=>/net area/i.test(document.querySelector('#shapeEditorRoot').textContent));await p.evaluate(()=>{sMetricDetail=false;});
   return {inch,mm,arrows1x1:one.arrows,net};
  })(),{inch:{off:[],onTitle:0,arrows:true,head:false},mm:{off:[],onTitle:0,arrows:true,head:false},arrows1x1:true,net:true});
+ /* G2 + G3 плана 15.12 (полоса 7 × 57 с лесенкой): столбец размеров в свету тянут внутрь стекла — выносные идут от кромки до
+    линии там, где она стоит сейчас, и не торчат за левую кромку; серых линий от старого места нет. Полоса ловли линии раскладки
+    широкая (14 px), из нескольких линий под мышью берётся ближайшая. */
+ eq('G2 + G3: столбец раскладки внутри стекла — выносные внутри; полоса ловли 14 px; ближайшая линия',await p.evaluate(()=>{
+  tab='configurators';openShapeNew('rectangle');sDraft.manufacturingItems=[];sDraft.w='3';sDraft.h='57';
+  sDraft.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:0,horizontalBars:4});sDraft=normalizeShapeDef(sDraft);
+  const feet=()=>{const d=new DOMParser().parseFromString(shapeDrawnProductionSvg(shapeDraftResult(),false,{sheet:true}),'image/svg+xml');
+   return {f:[...d.querySelectorAll('.shape-dim-foot[data-foot-of="mb:ch1"]')].map(l=>[+l.getAttribute('x1'),+l.getAttribute('x2')]),
+    grey:d.querySelectorAll('[data-mb-dim="mb:ch1"] .shape-layout-leader').length};};
+  const out=feet(),left=out.f[0][0]+6,line=out.f[0][1];
+  sDraft.drawingLayout=Object.assign({},sDraft.drawingLayout,{'mb:ch1|line':{dx:Math.round(left-line+14)}});
+  const inside=feet();
+  sView='production';render();
+  const hit=document.querySelector('#shapeLivePreview [data-layout-key="mb:ch1|line"] .shape-layout-hit');
+  const r={out:{n:out.f.length,outward:out.f.every(f=>f[1]<f[0]&&f[0]<left)},
+   inside:{n:inside.f.length,inGlass:inside.f.every(f=>Math.min(f[0],f[1])>=left-.01&&f[1]>f[0]),grey:inside.grey},
+   hit:hit?getComputedStyle(hit).strokeWidth:'',seg:[shapeLayoutSegDist([5,5],[0,0],[10,0]),shapeLayoutSegDist([15,0],[0,0],[10,0])]};
+  sDraft.drawingLayout={};cancelShapeEdit();return r;
+ }),{out:{n:2,outward:true},inside:{n:2,inGlass:true,grey:0},hit:'14px',seg:[5,5]});
  await p.evaluate(()=>{cancelShapeEdit();});
 };

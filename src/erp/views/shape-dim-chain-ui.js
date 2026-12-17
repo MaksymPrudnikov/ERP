@@ -123,7 +123,7 @@ function shapeMbAdopt(key){
   SHAPE_MB_SEEN[id]=null;
 }
 /* c = {lines — линия размера с засечками, a, b — её концы вдоль, pos — место поперёк, dir 'h' / 'v', text {svg, x, y} — число и
-   его середина, from — точка линии для выноски}. */
+   его середина, from — точка линии для выноски, feet — выносные до линии там, где она сейчас (shapeDimWitness)}. */
 function shapeMbDimItem(o,key,c){
   var lg=shapeMbLegacy(key,o.axis,o.dir,o.fabDims,o.vertical!=null?!!o.vertical:undefined);
   var m=(sDraft&&sDraft.drawingLayout)||{},lk=key+'|line',t=c.text||{svg:'',x:0,y:0},layout={},vw=o.T&&o.T.vw,vh=o.T&&o.T.vh;
@@ -155,7 +155,7 @@ function shapeMbDimItem(o,key,c){
     return wrap(shapeAnnItem(opts,hid,label,t.x,t.y),'shape-mb-hidden');
   }
   var number=shapeAnnItem(opts,key,label,t.x,t.y,{from:c.from,axis:'dim',vw:opts.vw,shift:c.dir==='h'?[0,ly]:[lx,0]});
-  return wrap(shapeAnnLineItem(opts,key,c.lines+number,c.a,c.b,c.pos,c.dir));
+  return wrap(shapeAnnLineItem(opts,key,c.lines+number,c.a,c.b,c.pos,c.dir,null,c.feet));
 }
 /* o = {id, axis, a:[x,y], b:[x,y], pos, dir, text, side, selected}
    axis 'h' — линия горизонтальна на y=pos, 'v' и 'e' — вертикальна на x=pos.
@@ -167,6 +167,10 @@ function shapeMbDimItem(o,key,c){
    прямо: короткий размер, где ему иначе стоять на кромке (shapePointDims).
    На листе в мм размеры фурнитуры остаются в дюймах — число со знаком ″.
    witness — выносные от a и b до цепочки; by — панель с выбором «вдоль / ↔ / ↕». */
+/* Выносные размера, который тянут мышью (G3 плана 15.12, полоса 7 × 57: столбец размеров увели внутрь стекла, а выносные
+   остались торчать за левой кромкой). Они не едут вместе с линией, а идут от измеряемой точки (зазор 6 px) до того места, где
+   линия стоит СЕЙЧАС — как у косых в B1. Линия внутри стекла — и выносные внутри. */
+function shapeDimWitness(o){return o.witness?{pts:[o.a,o.b],gap:6,over:0,cls:'shape-dim-tick'}:null;}
 function shapeDimChainShift(o){return shapeDimOffset(sDraft,o.id,o.axis)*SHAPE_DIM_STEP;}
 function shapeDimChainSvg(o){
   /* Направление приходит ЯВНО, а не из ключа оси. Ключ `e` у фурнитуры говорит
@@ -254,10 +258,7 @@ function shapeDimChainSvg(o){
     /* Панель — за числом, не на нём: над числом над линией, под числом под линией (аудит 08.12.2026: размер отверстия). */
     menuX=mid;menuY=side>0?ty+22:ty-31;
     if(free){
-      var hwit=o.witness?[o.a,o.b].map(function(p){
-        return `<line class='shape-dim-tick' x1='${p[0]}' y1='${p[1]+o.dir*6}' x2='${p[0]}' y2='${pos}'/>`;
-      }).join(''):'';
-      return shapeMbDimItem(o,fkey,{lines:hwit+hLines,a:ax,b:bx,pos:pos,dir:'h',text:tc,from:[mid,pos]});
+      return shapeMbDimItem(o,fkey,{lines:hLines,a:ax,b:bx,pos:pos,dir:'h',text:tc,from:[mid,pos],feet:shapeDimWitness(o)});
     }
   }else{
     var midY=(o.mid!=null?o.mid:(o.a[1]+o.b[1])/2)+spot.d,tx=pos+(side>0?19:-19);
@@ -278,10 +279,7 @@ function shapeDimChainSvg(o){
     menuX=(spot.flat?flatX:tx)+(side>0?46:-46);
     menuY=midY+(spot.flat?6:tw/2)+24;
     if(free){
-      var wit=o.witness?[o.a,o.b].map(function(p){
-        return `<line class='shape-dim-tick' x1='${p[0]+o.dir*6}' y1='${p[1]}' x2='${pos}' y2='${p[1]}'/>`;
-      }).join(''):'';
-      return shapeMbDimItem(o,fkey,{lines:wit+vLines,a:ay,b:by,pos:pos,dir:'v',text:tc,from:[pos,midY]});
+      return shapeMbDimItem(o,fkey,{lines:vLines,a:ay,b:by,pos:pos,dir:'v',text:tc,from:[pos,midY],feet:shapeDimWitness(o)});
     }
   }
   /* Панель с выбором шире обычной: у прямого размера она встаёт мимо числа. */
