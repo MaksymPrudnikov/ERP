@@ -73,5 +73,4 @@ module.exports=async function({page,eq}){
   await p.click('.sk [data-hx="h1:1"]');await p.waitForTimeout(60);r.left=await run(()=>shapeSketchWin.app.sketch().H[0].dims.length);
   await run(()=>shapeSketchClose());return r;
  })(),{at:'7,6',list:'2 / 2',edit:5,left:1});
- await t.close();
 };
