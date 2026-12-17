@@ -315,9 +315,11 @@ function shapeValidateDxfProduction(def,edges){
   Object.keys(def.edgeOps||{}).forEach(function(id){
     if(!ids[id]){errors.push('Edge processing references missing edge '+id+'.');return;}
     var v=shapeValidateEdgeOperations(shapeEdgeOps(def,id),id);if(!v.ok)errors.push(v.reason);
-    if(isFinite(th)&&shapeEdgeAllowanceOverride(def,id)==null)shapeEdgeOps(def,id).forEach(function(op){var r=shapeProductionAllowanceRule(op,th);if(!r.ok)errors.push('Edge '+id+': '+r.reason);});
+    if(th>0&&shapeEdgeAllowanceOverride(def,id)==null)shapeEdgeOps(def,id).forEach(function(op){var r=shapeProductionAllowanceRule(op,th);if(!r.ok)errors.push('Edge '+id+': '+r.reason);});
   });
-  if(!isFinite(th)||!(th>0))errors.push('Shape thickness must be a positive number.');
+  /* E2: толщина приходит из Makeup строки, как у Smart; без неё стоп только там, где кромке нужен припуск. */
+  var needTh=Object.keys(def.edgeOps||{}).some(function(id){return shapeEdgeAllowanceOverride(def,id)==null&&shapeEdgeOps(def,id).some(function(op){var t=op&&op.type||op;return t==='Flat Polish'||t==='Beveling'||t==='Mitering'||shapeIsLamiOnlyOp(t);});});
+  if(needTh&&!(th>0))errors.push('Glass thickness for edge-processing allowance must come from the selected Sales Makeup.');
   (def.manufacturingItems||[]).forEach(function(item){
     if(item.type==='hole'){
       var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=shapeHoleIsTriple(item)?'Hole Triple ':count>2?'Hole Row ':count===2?'Hole Double ':'Hole ';

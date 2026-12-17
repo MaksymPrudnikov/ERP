@@ -32,8 +32,20 @@ module.exports=async function({page,eq}){
   d.drawingLayout={[key]:{hide:true},'op:A':{hide:true}};const print=dlDoc(d,{sheet:true}),screen=dlDoc(d);
   const old=sDraft;sDraft=d;const list=shapeLayoutHiddenHTML();sDraft=old;
   return {fewerLines:dlLines(print).split('|').length===before.split('|').length-1,noFp:![...print.querySelectorAll('text')].some(x=>x.textContent==='FP'),
-   ghosts:screen.querySelectorAll('.shape-layout-ghost').length,printUi:print.querySelectorAll('.shape-layout-ghost,.shape-layout-menu,[data-on-pointerdown]').length,show:(list.match(/Show /g)||[]).length};
- }),{fewerLines:true,noFp:true,ghosts:2,printUi:0,show:2});
+   ghosts:screen.querySelectorAll('.shape-layout-ghost').length,printUi:print.querySelectorAll('.shape-layout-ghost,.shape-layout-menu,[data-on-pointerdown]').length,show:(list.match(/data-layout-show='/g)||[]).length,all:/data-layout-show-all/.test(list)};
+ }),{fewerLines:true,noFp:true,ghosts:2,printUi:0,show:2,all:true});
+ /* B6 плана 15.12 (заметка 88690): одинаковые «Show 11 1/16» — наведение подсвечивает свой кружок на чертеже; Show all. */
+ eq('B6: hovering Show lights its ghost on the drawing; Show all brings every hidden one back',await t.p.evaluate(()=>{
+  tab='configurators';subtab='shape';openShapeNew('rectangle');sDraft.w='48';sDraft.h='36';render();
+  const keys=[...document.querySelectorAll('#shapeLivePreview .shape-layout-item[data-layout-key]')].map(g=>g.getAttribute('data-layout-key')).filter(k=>!k.endsWith('|line')&&!/^mm:|^angle/.test(k)).slice(0,2);
+  sDraft.drawingLayout={[keys[0]]:{hide:true},[keys[1]]:{hide:true}};render();
+  const btn=document.querySelector('[data-layout-show="'+CSS.escape(keys[1])+'"]'),ghost=()=>document.querySelector('#shapeLivePreview .shape-layout-ghost[data-layout-key="'+CSS.escape(keys[1])+'"]');
+  btn.dispatchEvent(new MouseEvent('mouseenter'));const lit=ghost().classList.contains('hint'),other=document.querySelector('#shapeLivePreview .shape-layout-ghost[data-layout-key="'+CSS.escape(keys[0])+'"]').classList.contains('hint');
+  btn.dispatchEvent(new MouseEvent('mouseleave'));const off=!ghost().classList.contains('hint');
+  document.querySelector('[data-layout-show-all]').click();
+  const r={keys:keys.length,lit,other,off,left:Object.values(sDraft.drawingLayout||{}).filter(x=>x&&x.hide).length,ghosts:document.querySelectorAll('#shapeLivePreview .shape-layout-ghost').length};
+  sEdit=null;sDraft=null;render();return r;
+ }),{keys:2,lit:true,other:false,off:true,left:0,ghosts:0});
  eq('selected label shows A− A+ ↻ Hide Reset only in the editor',await t.p.evaluate(()=>{
   const d=dlDef(),screen=dlDoc(d,{annotation:{interactive:true,layoutSelected:'op:A'}}),print=dlDoc(d,{sheet:true,annotation:{layoutSelected:'op:A'}});
   return {menu:[...screen.querySelectorAll('.shape-layout-menu text')].map(x=>x.textContent),print:print.querySelectorAll('.shape-layout-menu').length};

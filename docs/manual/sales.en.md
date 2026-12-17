@@ -340,6 +340,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - The **Production Drawing** of a DXF shape is the same drawing as for a regular shape: the length of every edge of
   the file, overall size and where the apex sits — both parts, left and right of it. Edge processing is
   labelled inside the contour; a click on an edge selects it in Edge processing. **Print / PDF** prints this drawing.
+- A DXF shape takes the glass thickness only from the line's **Makeup**, like Smart and the other shapes (owner, 16 Dec 2026). It
+  has no thickness field of its own in Edge processing. Until the line has glass, polish, bevel and mitering give no cut — the
+  message asks to pick the glass in the Makeup.
 - The **mm** button (next to the tabs) works for DXF too: sizes in mm, inches in grey, angles.
 - The **stamp** is text only, no frame, on screen and on paper. Drag it with the mouse right on the drawing (DXF and regular shapes); on
   release the place is written to 1/16″, outside the glass the stamp is not dropped. A new stamp sits at the lower
@@ -421,6 +424,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   same button is under the mouse — a second click lands where the first did; **Show** takes the place of **Hide**. The
   **Hidden** strip above the drawing does not move it. A number follows one axis for the whole drag, without jumps; at the
   sheet edge a line or a number stops at once — release it and it stays right there.
+- **The Hidden strip** (16 Dec 2026, B6): hover a **Show …** button and the circle of that hidden size lights up on the
+  drawing; **Show all** brings every hidden one back at once. **Per-edge exceptions** for a DXF: the processing buttons
+  wrap and the **Allowance** column is visible without zooming the window out (E1).
 - **Fabrication sizes** (hole, hinge, clamp, patch, window, Stamp, Sandblast) work like the other drawing sizes: **by the
   line** — the whole size moves across itself (it catches next to the line, the cursor is a cross), **by the number** —
   along its line or straight away from it. **Click the

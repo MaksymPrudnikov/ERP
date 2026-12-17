@@ -8,7 +8,7 @@
    IN : фигура в редакторе и refreshShapeEditor, sShapeRefreshQueued — пересборка отложена до следующего кадра
         (view/sales/shape-ui); SHAPE_LAYOUT_EDIT — числа, которые можно ввести с чертежа, SHAPE_LAYOUT_MENU_AT,
         SHAPE_LAYOUT_TEXT, shapeLayoutTransform, shapeAnnAxisShift (modules/shape/annotate)
-   OUT: shapeLayoutSelect, shapeLayoutLineStep, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutReset,
+   OUT: shapeLayoutSelect, shapeLayoutLineStep, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutShowAll, shapeLayoutHint, shapeLayoutReset,
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
         shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
@@ -305,12 +305,28 @@ function shapeAnglesForget(id){
 }
 /* Записи «скрыто» нет — число спрятал размер Size из 2D sketch (повтор, shapeLiteSheetSvg): «показать» запоминается,
    иначе лист спрячет его снова. */
-function shapeLayoutShow(key){
-  if(!sDraft)return;
+function shapeLayoutUnhide(key){
   var rec=shapeLayoutEntry(key);
   if(shapeAngleByChoice(key)||rec.hide!==true)rec.show=true;
   delete rec.hide;
-  shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();
+  shapeLayoutPrune(key);
+}
+function shapeLayoutShow(key){
+  if(!sDraft)return;
+  shapeLayoutUnhide(key);sLayoutEdit={key:key};refreshShapeEditor();
+}
+/* B6 плана 15.12 (заметка 88690): Show all — все скрытые из этого списка разом. */
+function shapeLayoutShowAll(keys){
+  if(!sDraft||!Array.isArray(keys))return;
+  keys.forEach(function(k){shapeLayoutUnhide(String(k));});
+  sLayoutEdit=null;refreshShapeEditor();
+}
+/* Наведение на «Show …» подсвечивает кружок скрытого размера на чертеже — видно, какая кнопка к какому. */
+function shapeLayoutHint(key,on){
+  if(typeof document==='undefined')return;
+  document.querySelectorAll('#shapeLivePreview [data-layout-key]').forEach(function(el){
+    if(el.getAttribute('data-layout-key')===key)el.classList.toggle('hint',!!on);
+  });
 }
 function shapeLayoutReset(key){
   if(!sDraft)return;
@@ -357,9 +373,11 @@ function shapeLayoutHiddenHTML(only){
   });
   if(!keys.length)return '';
   var buttons=keys.map(function(k){
-    return `<button type='button' ${onAct('click',shapeLayoutShow,String(k??''))}>Show ${esc(shapeLayoutKeyText(k))}</button>`;
+    var key=String(k??'');
+    return `<button type='button' data-layout-show='${esc(key)}' ${onAct('click',shapeLayoutShow,key)} ${onAct('mouseenter',shapeLayoutHint,key,true)} ${onAct('mouseleave',shapeLayoutHint,key,false)} ${onAct('focus',shapeLayoutHint,key,true)} ${onAct('blur',shapeLayoutHint,key,false)}>Show ${esc(shapeLayoutKeyText(k))}</button>`;
   }).join('');
-  return `<div class='shape-hidden-angles shape-hidden-layout'><span>Hidden</span>${buttons}</div>`;
+  var all=keys.length>1?`<button type='button' class='shape-hidden-all' data-layout-show-all ${onAct('click',shapeLayoutShowAll,keys)}>Show all</button>`:'';
+  return `<div class='shape-hidden-angles shape-hidden-layout'><span>Hidden</span>${all}${buttons}</div>`;
 }
 
 /* ---------- Мышь: подпись и линия размера ---------- */
