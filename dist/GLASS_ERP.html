@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 261 модулей, 30 стиля.
+  Состав сборки: 263 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-T5MT6adtlFRGIcu1hGwpuPduNptnkpfPxu/Wd9mV9nw=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ETW8dEKUJg/ipCgl2P9VlyZelAQYWU+Ws0JqY+U+wOQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5209,6 +5209,18 @@ body.sk-open .shell{visibility:hidden}
  .sk [data-sk="R"]{height:80vh;flex:none}
  .sk table{min-width:430px}
 }
+.sk .pop .ar.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.sk .pop .hw{flex-wrap:wrap}
+.sk [data-sk="holes"]:empty{display:none}
+.sk .hl{border-top:1px solid var(--line-soft);padding:6px 2px}
+.sk .hl.on{background:var(--accent-soft);border-radius:8px}
+.sk .hl .dia{width:64px}
+.sk .hl input{border:1px solid var(--line-strong);border-radius:7px;padding:4px 7px;background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.sk .hn{display:inline-flex;min-width:26px;height:20px;padding:0 5px;border-radius:10px;border:1.5px solid;align-items:center;justify-content:center;font-size:10.5px;font-weight:700}
+.sk .hd{display:flex;gap:8px;align-items:center;margin:4px 0 0 34px}
+.sk .hd .rf{font-weight:600;min-width:92px}
+.sk .hd input{width:88px;margin-left:auto}
+.sk .hd.bad{color:var(--bad)}
 
 </style>
 </head>
@@ -5235,7 +5247,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='5cdb79665c70';
+var ERP_BUILD='e09d822f3b6c';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -22791,6 +22803,8 @@ const SHAPE_SKETCH_NAME='2D sketch';
 function shapeIsSketch(def){return !!(shapeIsDxfSource(def)&&def.source.sketch);}
 function shapeSourceName(def){return shapeIsSketch(def)?SHAPE_SKETCH_NAME:'DXF';}
 function shapeSketchNum(v){var n=+v;return isFinite(n)?n:0;}
+/* Размеры места отверстия (shape/sketch-holes): не больше двух, только известные поля. */
+function shapeSketchHoleDims(raw){return (Array.isArray(raw)?raw:[]).filter(function(d){return d&&/^[ephmc]$/.test(d.t)&&/^[nxysa]$/.test(d.w)&&(d.t==='c'||shapeSketchId(d.r))&&isFinite(+d.v)&&+d.v>=0&&+d.v<1e5&&(d.w!=='a'||shapeSketchId(d.a));}).slice(0,2).map(function(d){var o={t:d.t,r:d.t==='c'?'':String(d.r),w:d.w,v:+d.v,g:+d.g<0?-1:1};if(d.w==='a')o.a=String(d.a);return o;});}
 function shapeSketchId(v){return /^[a-z]\d{1,6}$/.test(String(v))?String(v):'';}
 /* Чертёж из базы или файла: только известные поля, битые ссылки уходят. */
 function shapeNormalizeSketch(raw){
@@ -22801,7 +22815,7 @@ function shapeNormalizeSketch(raw){
   if(raw.X===1)out.X=1;
   if(raw.u==='mm')out.u='mm';
   /* Отверстия чертежа (инструмент Hole, 17.12.2026): центр в координатах чертежа и Ø в дюймах. */
-  var holes=(Array.isArray(raw.H)?raw.H:[]).filter(function(h){return h&&shapeSketchId(h.id)&&isFinite(+h.x)&&isFinite(+h.y)&&+h.d>0&&+h.d<100;}).slice(0,200).map(function(h){return {id:String(h.id),x:+h.x,y:+h.y,d:+h.d};});
+  var holes=(Array.isArray(raw.H)?raw.H:[]).filter(function(h){return h&&shapeSketchId(h.id)&&isFinite(+h.x)&&isFinite(+h.y)&&+h.d>0&&+h.d<100;}).slice(0,200).map(function(h){var o={id:String(h.id),x:+h.x,y:+h.y,d:+h.d},ds=shapeSketchHoleDims(h.dims);if(ds.length)o.dims=ds;return o;});
   if(holes.length)out.H=holes;
   var angles=shapePlainObject(raw.A);if(Object.keys(angles).length)out.A=JSON.parse(JSON.stringify(angles));
   var pts={},sides={};
@@ -23109,6 +23123,98 @@ function shapeSketchNotesSvg(notes,F,mo,mm){
   });
   return out?'<g class="shape-sketch-notes">'+out+'</g>':'';
 }
+
+/* ==== src/modules/shape/sketch-holes.js ==== */
+/* =====================================================================
+   shape/sketch-holes
+   Место отверстия в 2D sketch: «бросил примерно, потом размер», как во Fusion
+   (17.12.2026, «Давай попробуем так»). У отверстия до двух размеров; каждый
+   идёт к стороне, углу, другому отверстию, середине стороны или центру стекла.
+   IN : чертёж s (P, E, H), движок ShapeSketch (только для центра стекла)
+   OUT: shapeHoleDims(h) — размеры отверстия; shapeHoleMeasure — число сейчас;
+        shapeHoleDimAdd — новый размер (или текст отказа); shapeHolesSolve —
+        ставит отверстия по размерам, отверстие от отверстия — по порядку;
+        shapeHoleCopies — копии шагом, каждая своё отверстие.
+   Размер: {t:'e' сторона|'p' угол|'h' отверстие|'m' середина стороны|'c' центр,
+   r: id, w:'n' под 90°|'x' ↔|'y' ↕|'s' по прямой|'a' вдоль стороны a, v ≥ 0, g ±1}.
+   Ссылка пропала (сторону удалили) — размер «плохой»: отверстие стоит, где было.
+   ===================================================================== */
+function shapeHoleDims(h){return Array.isArray(h&&h.dims)?h.dims:[];}
+function shapeHoleLine(s,id){var e=(s.E||[]).filter(function(q){return q.id===id;})[0];if(!e||e.t!=='line')return null;
+  var A=ShapeSketch.pt(s,e.a),B=ShapeSketch.pt(s,e.b);if(!A||!B)return null;var L=Math.hypot(B.x-A.x,B.y-A.y);if(L<1e-9)return null;
+  return {A:A,B:B,u:{x:(B.x-A.x)/L,y:(B.y-A.y)/L}};}
+function shapeHoleCentre(s){var C=ShapeSketch.contour(s),P=C&&C.pts;if(!P||P.length<3)return null;var a=0,x=0,y=0;
+  for(var i=0;i<P.length;i++){var p=P[i],q=P[(i+1)%P.length],c=p[0]*q[1]-q[0]*p[1];a+=c;x+=(p[0]+q[0])*c;y+=(p[1]+q[1])*c;}
+  return Math.abs(a)<1e-12?null:{x:x/(3*a),y:y/(3*a)};}
+/* точка, от которой меряют (для стороны — null) */
+function shapeHoleRefPt(s,d){
+  if(d.t==='p'){var p=ShapeSketch.pt(s,d.r);return p?{x:p.x,y:p.y}:null;}
+  if(d.t==='h'){var h=(s.H||[]).filter(function(q){return q.id===d.r;})[0];return h?{x:h.x,y:h.y}:null;}
+  if(d.t==='m'){var l=shapeHoleLine(s,d.r);return l?{x:(l.A.x+l.B.x)/2,y:(l.A.y+l.B.y)/2}:null;}
+  if(d.t==='c')return shapeHoleCentre(s);return null;}
+/* условие: прямая a·P=c0+g·v и куда двигать (k), или круг вокруг Q */
+function shapeHoleCon(s,d){
+  if(d.t==='e'){var l=shapeHoleLine(s,d.r);if(!l)return null;var A=l.A,B=l.B;
+    if(d.w==='n'){var n={x:-l.u.y,y:l.u.x};return {a:n,c0:n.x*A.x+n.y*A.y,k:n};}
+    if(d.w==='x'){if(Math.abs(B.y-A.y)<1e-9)return null;var kx=(B.x-A.x)/(B.y-A.y);return {a:{x:1,y:-kx},c0:A.x-A.y*kx,k:{x:1,y:0}};}
+    if(d.w==='y'){if(Math.abs(B.x-A.x)<1e-9)return null;var ky=(B.y-A.y)/(B.x-A.x);return {a:{x:-ky,y:1},c0:A.y-A.x*ky,k:{x:0,y:1}};}
+    return null;}
+  var Q=shapeHoleRefPt(s,d);if(!Q)return null;
+  if(d.w==='x')return {a:{x:1,y:0},c0:Q.x,k:{x:1,y:0}};
+  if(d.w==='y')return {a:{x:0,y:1},c0:Q.y,k:{x:0,y:1}};
+  if(d.w==='a'){var la=shapeHoleLine(s,d.a);if(!la)return null;return {a:la.u,c0:la.u.x*Q.x+la.u.y*Q.y,k:la.u};}
+  if(d.w==='s')return {Q:Q};return null;}
+/* число от ссылки до точки P, со знаком стороны */
+function shapeHoleMeasure(s,d,P){var c=shapeHoleCon(s,d);if(!c)return NaN;
+  return c.Q?Math.hypot(P.x-c.Q.x,P.y-c.Q.y):c.a.x*P.x+c.a.y*P.y-c.c0;}
+function shapeHoleBad(s,d){return !shapeHoleCon(s,d);}
+function shapeHoleById(s,id){return (s.H||[]).filter(function(q){return q.id===id;})[0]||null;}
+function shapeHoleNeeds(s,h,id,seen){seen=seen||{};if(!h||seen[h.id])return false;seen[h.id]=1;
+  return shapeHoleDims(h).some(function(d){return d.t==='h'&&(d.r===id||shapeHoleNeeds(s,shapeHoleById(s,d.r),id,seen));});}
+/* Новый размер к отверстию h от его места сейчас: отверстие не двигается. */
+function shapeHoleDimAdd(s,h,ref){
+  var d={t:ref.t,r:ref.r||'',w:ref.w,v:0,g:1};if(ref.a)d.a=ref.a;
+  if(d.t==='h'&&(d.r===h.id||shapeHoleNeeds(s,shapeHoleById(s,d.r),h.id)))return {err:'That hole is measured from this one'};
+  var c=shapeHoleCon(s,d);if(!c)return {err:d.t==='e'?'Pick a straight side':'Pick another point'};
+  var ds=shapeHoleDims(h),bad=ds.filter(function(q){return shapeHoleBad(s,q);});
+  if(ds.length>=2&&!bad.length)return {err:'This hole has 2 sizes, remove one first'};
+  var keep=ds.filter(function(q){return bad.indexOf(q)<0||q!==bad[0];}).slice(0,1);if(ds.length<2)keep=ds.slice();
+  if(c.a&&keep.some(function(q){var o=shapeHoleCon(s,q);return o&&o.a&&Math.abs(o.a.x*c.a.y-o.a.y*c.a.x)<1e-6*Math.hypot(o.a.x,o.a.y)*Math.hypot(c.a.x,c.a.y);}))
+    return {err:'Both sizes go the same way, pick another side or direction'};
+  var m=shapeHoleMeasure(s,d,h);d.v=Math.abs(m);d.g=m<0?-1:1;h.dims=keep.concat([d]);return {dim:d};}
+function shapeHoleCross(a1,c1,a2,c2){var den=a1.x*a2.y-a1.y*a2.x;if(Math.abs(den)<1e-12)return null;return {x:(c1*a2.y-c2*a1.y)/den,y:(a1.x*c2-a2.x*c1)/den};}
+function shapeHoleLineCircle(c,Q,r,P){var a=c.a,n=Math.hypot(a.x,a.y),dd=(c.c-(a.x*Q.x+a.y*Q.y))/n,u={x:a.x/n,y:a.y/n},t={x:-u.y,y:u.x};
+  if(Math.abs(dd)>r+1e-9)return null;var h=Math.sqrt(Math.max(0,r*r-dd*dd)),b={x:Q.x+u.x*dd,y:Q.y+u.y*dd},p1={x:b.x+t.x*h,y:b.y+t.y*h},p2={x:b.x-t.x*h,y:b.y-t.y*h};
+  return Math.hypot(p1.x-P.x,p1.y-P.y)<=Math.hypot(p2.x-P.x,p2.y-P.y)?p1:p2;}
+function shapeHoleCircles(Q1,r1,Q2,r2,P){var dx=Q2.x-Q1.x,dy=Q2.y-Q1.y,D=Math.hypot(dx,dy);if(D<1e-9||D>r1+r2+1e-9||D<Math.abs(r1-r2)-1e-9)return null;
+  var a=(r1*r1-r2*r2+D*D)/(2*D),h=Math.sqrt(Math.max(0,r1*r1-a*a)),b={x:Q1.x+dx*a/D,y:Q1.y+dy*a/D},p1={x:b.x-dy*h/D,y:b.y+dx*h/D},p2={x:b.x+dy*h/D,y:b.y-dx*h/D};
+  return Math.hypot(p1.x-P.x,p1.y-P.y)<=Math.hypot(p2.x-P.x,p2.y-P.y)?p1:p2;}
+function shapeHolePlace(s,h){
+  var C=shapeHoleDims(h).map(function(d){var c=shapeHoleCon(s,d);if(c&&c.a)c.c=c.c0+d.g*d.v;if(c&&c.Q)c.r=d.v;return c;}).filter(Boolean),P={x:h.x,y:h.y},q=null;
+  var L=C.filter(function(c){return c.a;}),R=C.filter(function(c){return c.Q;});
+  if(L.length===2)q=shapeHoleCross(L[0].a,L[0].c,L[1].a,L[1].c);
+  else if(L.length===1&&R.length===1)q=shapeHoleLineCircle(L[0],R[0].Q,R[0].r,P);
+  else if(R.length===2)q=shapeHoleCircles(R[0].Q,R[0].r,R[1].Q,R[1].r,P);
+  if(!q&&L.length){var c=L[0],t=(c.c-(c.a.x*P.x+c.a.y*P.y))/(c.a.x*c.k.x+c.a.y*c.k.y);q={x:P.x+c.k.x*t,y:P.y+c.k.y*t};}
+  else if(!q&&R.length){var o=R[0],z=Math.hypot(P.x-o.Q.x,P.y-o.Q.y)||1,ux=z>1e-9?(P.x-o.Q.x)/z:1,uy=z>1e-9?(P.y-o.Q.y)/z:0;q={x:o.Q.x+ux*o.r,y:o.Q.y+uy*o.r};}
+  if(q&&isFinite(q.x)&&isFinite(q.y)){h.x=+q.x.toFixed(6);h.y=+q.y.toFixed(6);}}
+/* Все отверстия по размерам: сначала те, что не мерят от других отверстий. */
+function shapeHolesSolve(s){var H=s.H||[],done={},left=H.slice(),n=0;
+  while(left.length&&n++<=H.length){left=left.filter(function(h){
+    if(shapeHoleDims(h).some(function(d){return d.t==='h'&&!done[d.r]&&shapeHoleById(s,d.r);}))return true;
+    shapeHolePlace(s,h);done[h.id]=1;return false;});}
+  return s;}
+/* Копии шагом: dir {w:'a', a: сторона} | {w:'x'} | {w:'y'}; step со знаком. */
+function shapeHoleCopies(s,h,step,count,dir,newId){
+  var D=dir.w==='x'?{x:1,y:0}:dir.w==='y'?{x:0,y:1}:(shapeHoleLine(s,dir.a)||{}).u;if(!D||!(count>=1&&count<=50)||!(Math.abs(step)>=1/64))return {err:'Nothing to copy'};
+  var across=shapeHoleDims(h).filter(function(d){var c=shapeHoleCon(s,d);return c&&c.a&&Math.abs(c.a.x*D.x+c.a.y*D.y)<1e-9*Math.hypot(c.a.x,c.a.y);})[0];
+  var out=[],prev=h;
+  for(var k=1;k<=count;k++){var n={id:newId(),x:+(prev.x+D.x*step).toFixed(6),y:+(prev.y+D.y*step).toFixed(6),d:h.d,dims:[]};
+    var along={t:'h',r:prev.id,w:dir.w==='a'?'a':dir.w,v:Math.abs(step),g:step<0?-1:1};if(dir.a)along.a=dir.a;
+    var keep=across?JSON.parse(JSON.stringify(across)):dir.w==='a'?{t:'e',r:dir.a,w:'n',v:0,g:1}:{t:'h',r:prev.id,w:dir.w==='x'?'y':'x',v:0,g:1};
+    if(keep.t==='e'){var m=shapeHoleMeasure(s,keep,n);keep.v=Math.abs(m);keep.g=m<0?-1:1;}
+    n.dims=[keep,along];out.push(n);prev=n;}
+  return {holes:out};}
 
 /* ==== src/modules/shape/lay-edge.js ==== */
 /* =====================================================================
@@ -48041,9 +48147,12 @@ function shapeLayBest(def,from){
     try{var r=ShapeModule.compute(d);f=r&&r.productionCutting&&r.productionCutting.footprint;}catch(e){f=null;}
     var b=fabEdgeBounds(P);return {c:c,f:f&&f.width>0&&f.height>0?f.width*f.height:0,b:(b.maxX-b.minX)*(b.maxY-b.minY)};
   }),useF=all.every(function(x){return x.f>0;}),best=null,first=null;
+  /* Равные по площади (у параллелограмма две длинные кромки) — меньший поворот от того, как нарисовано, при равном — против часовой.
+     Иначе выбор зависел от того, с какой точки начат контур, и одна и та же фигура ложилась то так, то наоборот. */
+  var turn=function(m){var t=Math.atan2(m.s,m.c);return Math.abs(t)+(t<-1e-9?1e-6:0);};
   all.forEach(function(x){
-    var a=useF?x.f:x.b,c=x.c;
-    if(!best||a<best.a-1e-9)best={a:a,edge:c.edge,m:c.m};
+    var a=useF?x.f:x.b,c=x.c,tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
+    if(!best||(!tie&&a<best.a)||(tie&&turn(c.m)<turn(best.m)-1e-9))best={a:a,edge:c.edge,m:c.m};
     if(!c.edge&&!first)first={a:a,edge:0,m:c.m};
   });
   /* Поворот только с настоящим выигрышем (≥ 5 % площади реза): дверь или прямоугольник с кромкой чуть не по оси не крутим. */
@@ -51003,6 +51112,48 @@ function shapeHwItemCutSvg(item,T,pt,AT){
   return shapeHwCutSvgOnGlass(item.cut,{x:P0[0],y:P0[1],tx:(Pt[0]-P0[0])/sc,ty:(Pt[1]-P0[1])/sc,nx:(Pn[0]-P0[0])/sc,ny:(Pn[1]-P0[1])/sc,sc:sc,sw:1.1,off:o.off,clipD:ring(T.P)+wins.map(ring).join('')});
 }
 
+/* ==== src/erp/views/shape-sketch-holes-ui.js ==== */
+/* =====================================================================
+   view/shape-sketch-holes-ui
+   Список Holes слева в 2D sketch и размеры отверстия на холсте (17.12.2026).
+   IN : c — {S, X(x), Y(y), num(sideId), fr(v) число в единицах окна, esc, sel id
+        выбранного отверстия, pick — идёт выбор стороны или точки}
+   OUT: shapeSketchHolesList(c) — html списка; shapeSketchHoleDimsSvg(c) — линии
+        размеров выбранного отверстия; shapeSketchHolePickSvg(c) — середины сторон
+        и центр, пока выбирают, к чему мерить; shapeSketchHoleRefText(c, d).
+   ===================================================================== */
+function shapeSketchHoleNo(c,id){return (c.S.H||[]).findIndex(function(h){return h.id===id;})+1;}
+function shapeSketchHoleRefText(c,d){
+  if(d.t==='e')return 'side '+c.num(d.r);
+  if(d.t==='m')return 'middle of side '+c.num(d.r);
+  if(d.t==='h')return 'H'+shapeSketchHoleNo(c,d.r);
+  if(d.t==='c')return 'centre';
+  var es=(c.S.E||[]).filter(function(e){return !e.c&&(e.a===d.r||e.b===d.r);}).map(function(e){return c.num(e.id);}).filter(Boolean);
+  return 'corner '+(es.length?es.join('·'):'');}
+function shapeSketchHoleHowText(c,d){return d.w==='n'?'90°':d.w==='x'?'↔':d.w==='y'?'↕':d.w==='s'?'straight':'along side '+c.num(d.a);}
+function shapeSketchHoleOk(c,h){var ds=shapeHoleDims(h);return ds.length===2&&!ds.some(function(d){return shapeHoleBad(c.S,d);});}
+function shapeSketchHolesList(c){
+  var H=c.S.H||[];if(!H.length)return '';
+  return '<div class="sk-row sk-head"><b>Holes</b><span class="mut">2 sizes fix a hole</span></div>'+H.map(function(h,i){
+    var ds=shapeHoleDims(h),good=ds.filter(function(d){return !shapeHoleBad(c.S,d);}).length,on=c.sel===h.id;
+    var rows=ds.map(function(d,k){
+      if(shapeHoleBad(c.S,d))return '<div class="hd bad"><span>'+c.esc(d.t==='e'||d.t==='m'?'Side deleted':'Point deleted')+' · tap Size</span><button class="ic x" data-hx="'+h.id+':'+k+'" title="Remove size">×</button></div>';
+      return '<div class="hd"><span class="rf">'+c.esc(shapeSketchHoleRefText(c,d))+'</span><span class="mut">'+c.esc(shapeSketchHoleHowText(c,d))+'</span><input data-hv="'+h.id+':'+k+'" value="'+c.esc(c.fr(d.v))+'" autocomplete="off"><button class="ic x" data-hx="'+h.id+':'+k+'" title="Remove size">×</button></div>';}).join('');
+    if(ds.length<2||good<ds.length)rows+='<div class="hd"><button type="button" class="lnk" data-ha="'+h.id+'">+ Size</button></div>';
+    return '<div class="hl'+(on?' on':'')+'" data-hs="'+h.id+'"><div class="sk-row"><span class="hn '+(good===2?'ok':'wn')+'">H'+(i+1)+'</span><span class="mut">Ø</span><input class="dia" data-hdia="'+h.id+'" value="'+c.esc(c.fr(h.d))+'" autocomplete="off"><span class="'+(good===2?'ok':'wn')+'">'+good+' / 2</span><button type="button" class="lnk" data-hc="'+h.id+'">Copy</button><button class="ic x" data-hr="'+h.id+'" title="Remove hole">×</button></div>'+rows+'</div>';
+  }).join('');}
+/* Конец линии размера: точка на стороне по ходу размера, или точка, от которой меряют. */
+function shapeSketchHoleFoot(S,d,h){var k=shapeHoleCon(S,d);if(!k)return null;if(k.Q)return k.Q;
+  var m=k.a.x*h.x+k.a.y*h.y-k.c0,den=k.a.x*k.k.x+k.a.y*k.k.y;if(Math.abs(den)<1e-12)return null;return {x:h.x-k.k.x*m/den,y:h.y-k.k.y*m/den};}
+function shapeSketchHoleDimsSvg(c){var h=shapeHoleById(c.S,c.sel);if(!h)return '';
+  return shapeHoleDims(h).map(function(d){var f=shapeSketchHoleFoot(c.S,d,h);if(!f)return '';
+    var x1=c.X(h.x),y1=c.Y(h.y),x2=c.X(f.x),y2=c.Y(f.y),t=c.esc(c.fr(d.v)),w=8+t.length*6.6;
+    return '<g data-hole-dim="1"><path d="M'+x1.toFixed(1)+' '+y1.toFixed(1)+'L'+x2.toFixed(1)+' '+y2.toFixed(1)+'" stroke="var(--warn)" stroke-width="1.4" stroke-dasharray="4 3"/><rect x="'+((x1+x2)/2-w/2).toFixed(1)+'" y="'+((y1+y2)/2-9).toFixed(1)+'" width="'+w.toFixed(1)+'" height="17" rx="4" fill="var(--surface)" stroke="var(--warn)" stroke-width=".7"/><text x="'+((x1+x2)/2).toFixed(1)+'" y="'+((y1+y2)/2+4).toFixed(1)+'" font-size="11" text-anchor="middle" fill="var(--warn)">'+t+'</text></g>';}).join('');}
+function shapeSketchHolePickSvg(c){var g='';
+  (c.S.E||[]).forEach(function(e){var l=shapeHoleLine(c.S,e.id);if(!l)return;var x=c.X((l.A.x+l.B.x)/2),y=c.Y((l.A.y+l.B.y)/2);g+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="var(--accent)"/>';});
+  var o=shapeHoleCentre(c.S);if(o){var x=c.X(o.x),y=c.Y(o.y);g+='<path d="M'+(x-7).toFixed(1)+' '+y.toFixed(1)+'H'+(x+7).toFixed(1)+'M'+x.toFixed(1)+' '+(y-7).toFixed(1)+'V'+(y+7).toFixed(1)+'" stroke="var(--accent)" stroke-width="2"/>';}
+  return g;}
+
 /* ==== src/erp/views/shape-sketch-ui.js ==== */
 /* =====================================================================
    view/shape-sketch-ui
@@ -51032,6 +51183,7 @@ function shapeSketchFrame(title){
   <div class='sk-row sk-head'><h1>${esc(title)}</h1><span class='sk-row'><span class='stk-seg sk-units' data-sk='units' title='Units'><button type='button' data-sk='u-in'>in</button><button type='button' data-sk='u-mm'>mm</button></span><button type='button' class='sk-btn' data-sk='clr'>Clear</button><button type='button' class='sk-btn' data-sk='cancel'>Cancel</button><button type='button' class='sk-btn pri' data-sk='save'>Save</button></span></div>
   <div><div class='sk-row sk-head'><b>Sides</b><span class='sk-row'><span class='mut'>(grey) calculated · <span class='opnk'>~ not set</span></span><button type='button' class='lnk' data-sk='all'>Select all</button></span></div><div class='sk-scroll'><table data-sk='tbl'></table></div></div>
   <div data-sk='extra'></div>
+  <div data-sk='holes'></div>
  </div>
  <div class='sk-pane' data-sk='R'>
   <div class='tb' data-sk='tb'></div>
@@ -51082,7 +51234,7 @@ function shapeSketchMount(root,opts){
  var I={eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',sel:'<path d="M5 3l6 16 2.3-6.2L19 11z"/>',line:'<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.8"/><circle cx="19" cy="5" r="1.8"/>',arc:'<path d="M4 17A11 11 0 0 1 20 17"/><circle cx="4" cy="17" r="1.8"/><circle cx="20" cy="17" r="1.8"/>',spl:'<path d="M4 17c4-14 8 6 16-10"/><circle cx="4" cy="17" r="1.8"/><circle cx="20" cy="7" r="1.8"/><circle cx="11.5" cy="11.5" r="1.6"/>',rect:'<path d="M4 6h16v12H4z"/>',off:'<path d="M4 20V6h14"/><path d="M9 20V11h9" stroke-dasharray="3 2.4"/>',trim:'<path d="M4 4l16 16M20 4L4 20" opacity=".35"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8 16L17 4M16 16L7 4"/>',ext:'<path d="M3 12h8"/><path d="M11 12h7" stroke-dasharray="2.5 2.5"/><path d="M16 9l3 3-3 3"/><path d="M21 4v16"/>',par:'<path d="M4 18L14 4M10 20L20 6"/>',split:'<path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/>',rad:'<path d="M5 20V11a6 6 0 0 1 6-6h9"/>',cham:'<path d="M5 20V11l6-6h9"/>',hole:'<circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',dim:'<path d="M4 6v12M20 6v12M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>',mir:'<path d="M12 3v18M9 7L4 17h5zM15 7l5 10h-5z"/>',un:'<path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10"/>',re:'<path d="M15 7l5 5-5 5M20 12H10a5 5 0 0 0 0 10"/>',fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',del:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',open:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
  /* id, name, key, hint */
  var TOOLS=[['sel','Select','V'],0,['line','Line','L'],['arc','Arc','A'],['spl','Spline','S'],['rect','Rectangle','R'],0,['off','Offset','O'],['par','Parallel','P'],['trim','Trim','T'],['ext','Extend','E'],['split','Break','B'],['rad','Radius','F'],['cham','Chamfer','C'],['hole','Hole',''],['mir!','Mirror','M'],0,['dim','Size','D'],['lock!','Lock','K'],['del!','Delete','⌫'],0,['un!','Undo',''],['re!','Redo',''],['fit!','Fit','Z']];
- var WHAT={sel:'pick, move, join',line:'straight side',arc:'curved side',spl:'wavy edge by points',rect:'width × height',off:'parallel line at a distance',trim:'cut off a piece',ext:'run to the next line',par:'same direction',split:'make a kink in a side',rad:'round a corner',cham:'cut a corner',hole:'tap a point or where two lines cross','mir!':'flip left / right',dim:'add a size','lock!':'keeps place and size','del!':'what is selected','fit!':'whole figure'};
+ var WHAT={sel:'pick, move, join',line:'straight side',arc:'curved side',spl:'wavy edge by points',rect:'width × height',off:'parallel line at a distance',trim:'cut off a piece',ext:'run to the next line',par:'same direction',split:'make a kink in a side',rad:'round a corner',cham:'cut a corner',hole:'tap a point or where two lines cross, tap a hole to change or remove it','mir!':'flip left / right',dim:'add a size','lock!':'keeps place and size','del!':'what is selected','fit!':'whole figure'};
  var KEYS=[['V','Select'],['L','Line'],['A','Arc'],['S','Spline'],['R','Rectangle'],['O','Offset'],['P','Parallel'],['T','Trim'],['E','Extend'],['B','Break'],['F','Radius'],['C','Chamfer'],['M','Mirror'],['D','Size'],['K','Lock / unlock'],['J','Join selected'],['X','Helper line'],['H','Straight: level, plumb'],['Delete','Delete selected'],['Ctrl A','Select all'],['Ctrl Z','Undo'],['Ctrl Y','Redo'],['Esc','Stop, clear'],['Enter','Last tool again'],['Z','Fit'],['Shift','No snap'],['Arrows','Out direction'],['Right click','Menu'],['Space drag','Pan'],['Wheel','Zoom'],['?','Keys']];
  function svgI(k){return '<svg viewBox="0 0 24 24">'+I[k]+'</svg>';}
  function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
@@ -51353,7 +51505,10 @@ function shapeSketchMount(root,opts){
  function delIds(ids){
   if(!ids.length)return toast('Nothing selected');
   var lk=ids.filter(function(i){var e=side(i);return e&&e.lock;}),lp=SK.lockedPts(S);ids=ids.filter(function(i){return lk.indexOf(i)<0&&!(pt(i)&&lp[i]);});if(!ids.length)return toast('Locked');if(lk.length)toast('Locked sides stay');
-  push();ids.forEach(function(i){if(side(i))SK.dropSide(S,i);});ids.forEach(function(i){if(pt(i))SK.dropPt(S,i);});sel={};closePop();render();}
+  push();ids.forEach(function(i){if(side(i))SK.dropSide(S,i);});ids.forEach(function(i){if(pt(i))SK.dropPt(S,i);});
+  /* без линий стекла нет: отверстия уходят вместе с ним, иначе их нечем выбрать */
+  if(!S.E.length&&(S.H||[]).length){S.H=[];toast('Holes removed with the lines');}
+  sel={};closePop();render();}
  /* ---- bar for what is selected ---- */
  function selbar(){
   var ids=selIds().filter(function(i){return side(i)||pt(i);}),b=$('sb');if(!ids.length||draw||tool!=='sel'){b.hidden=true;return;}
@@ -51583,8 +51738,9 @@ function shapeSketchMount(root,opts){
   shapeSketchPatch($('st'),h);
   $('u-in').classList.toggle('on',!mmOn());$('u-mm').classList.toggle('on',mmOn());
  }
+ function holesList(){shapeSketchPatch($('holes'),shapeSketchHolesList(hc()));}
  function tools(){shapeSketchPatch($('tb'),TOOLS.map(function(t){if(!t)return '<div class="sep"></div>';var k=t[0].replace('!',''),dis=(k==='un'&&!hist.length)||(k==='re'&&!fut.length)||((k==='del'||k==='lock')&&!selIds().length);return '<button class="t '+(tool===k?'on':'')+'" data-t="'+t[0]+'" '+(dis?'disabled':'')+' title="'+t[1]+(t[2]?' ('+t[2]+')':'')+(WHAT[t[0]]?' · '+WHAT[t[0]]:'')+'">'+svgI(k)+t[1]+(t[2]&&t[2]!=='⌫'?'<span class="k">'+t[2]+'</span>':'')+'</button>';}).join(''));$('ex20').checked=ex20;}
- function render(){KC={};KB=null;if(!S.E.length&&tool==='sel')tool='line';pass={};tools();table();paint();status();selbar();pass=null;}
+ function render(){KC={};KB=null;shapeHolesSolve(S);if(!S.E.length&&tool==='sel')tool='line';pass={};tools();table();holesList();paint();status();selbar();pass=null;}
  $('kb').addEventListener('click',keysPane);
  $('tb').addEventListener('click',function(ev){var b=ev.target.closest('[data-t]');if(b){b.blur();act(b.dataset.t);}});
  $('ex20').addEventListener('change',function(){ex20=this.checked;fit();render();this.blur();});
@@ -51777,9 +51933,14 @@ function shapeSketchMount(root,opts){
  /* ---- arc / rectangle popovers ---- */
 
  /* ---- holes (17.12.2026): S.H — центры в координатах чертежа, Ø в дюймах; в фигуру — отверстиями из файла ---- */
- var holeD=.5;
- function holesSvg(){return (S.H||[]).map(function(h){var x=X(h.x),y=Y(h.y),r=Math.max(3,h.d/2*view.s);
-  return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="var(--surface)" stroke="var(--text)" stroke-width="1.6"/><path d="M'+(x-r-4).toFixed(1)+' '+y.toFixed(1)+'H'+(x+r+4).toFixed(1)+'M'+x.toFixed(1)+' '+(y-r-4).toFixed(1)+'V'+(y+r+4).toFixed(1)+'" stroke="var(--text-3)"/><text x="'+(x+r+5).toFixed(1)+'" y="'+(y-r-3).toFixed(1)+'" font-size="11" fill="var(--text-3)">Ø '+esc(fracU(h.d))+'</text>';}).join('');}
+ var holeD=.5,selHole=null,dimFor=null;
+ /* Стекло — замкнутый контур в координатах чертежа; пока контур не замкнут, null. */
+ function glassPts(){var C=SK.contour(S);return C&&C.pts&&C.pts.length>2?C.pts:null;}
+ function holeOut(h,G){return !!G&&!pip([h.x,h.y],G);}
+ function holeDrop(h){push();S.H=(S.H||[]).filter(function(o){return o!==h;});(S.H||[]).forEach(function(o){if(o.dims)o.dims=o.dims.filter(function(d){return !(d.t==='h'&&d.r===h.id);});});if(selHole===h.id)selHole=null;dimFor=null;closePop();render();}
+ function hc(){return {S:S,X:X,Y:Y,num:numOf,fr:function(v){return numU(v,1);},esc:esc,sel:dimFor||selHole};}
+ function holesSvg(){var G=glassPts(),c=hc();return (S.H||[]).map(function(h){var x=X(h.x),y=Y(h.y),r=Math.max(3,h.d/2*view.s),bad=holeOut(h,G),col=bad?'var(--bad)':shapeSketchHoleOk(c,h)?'var(--ok)':'var(--warn)';
+  return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="var(--surface)" stroke="'+col+'" stroke-width="'+(c.sel===h.id?2.6:1.6)+'"/><path d="M'+(x-r-4).toFixed(1)+' '+y.toFixed(1)+'H'+(x+r+4).toFixed(1)+'M'+x.toFixed(1)+' '+(y-r-4).toFixed(1)+'V'+(y+r+4).toFixed(1)+'" stroke="var(--text-3)"/><text x="'+(x+r+5).toFixed(1)+'" y="'+(y-r-3).toFixed(1)+'" font-size="11" fill="var(--text-3)">H'+shapeSketchHoleNo(c,h.id)+' · Ø '+esc(fracU(h.d))+'</text>';}).join('')+shapeSketchHoleDimsSvg(c)+(dimFor?shapeSketchHolePickSvg(c):'');}
  function holeAt(m){var best=null;(S.H||[]).forEach(function(h){var z=Math.hypot(X(h.x)-m[0],Y(h.y)-m[1]);if(z<Math.max(10,h.d/2*view.s)&&(!best||z<best.z))best={h:h,z:z};});return best&&best.h;}
  /* точка контура, потом пересечение двух прямых (вспомогательные Offset тоже), потом сетка */
  function holeSnap(m){
@@ -51793,14 +51954,55 @@ function shapeSketchMount(root,opts){
   if(best)return best;var w=world(m);return {x:nice(w.x),y:nice(w.y)};
  }
  function holeClick(m){
-  var old=holeAt(m),h=old;push();
-  if(!h){var q=holeSnap(m);if(!S.H)S.H=[];h={id:'h'+(S.n++),x:q.x,y:q.y,d:holeD};S.H.push(h);}
-  smallPop('<div class="r"><span>Ø</span><input data-sk="q-hd" autocomplete="off" value="'+esc(numU(h.d,1))+'"></div>'+(old?'<div class="r"><button type="button" class="sk-btn" data-a="del">Remove hole</button></div>':''),
+  var old=holeAt(m),h=old;
+  if(!h){var q=holeSnap(m);if(holeOut(q,glassPts()))return toast('Put the hole inside the glass');push();if(!S.H)S.H=[];h={id:'h'+(S.n++),x:q.x,y:q.y,d:holeD};S.H.push(h);toast('Hole: Size sets it from a side or a point');}
+  else push();
+  smallPop('<div class="r"><span>Ø</span><input data-sk="q-hd" autocomplete="off" value="'+esc(numU(h.d,1))+'"></div>'+(old?'<div class="r"><button type="button" class="sk-btn" data-a="dim">Size</button><button type="button" class="sk-btn" data-a="copy">Copy</button></div><div class="r"><button type="button" class="sk-btn" data-a="del">Remove hole</button></div>':''),
    function(){var v=val('q-hd');if(v>0&&v<100){h.d=v;holeD=v;paint();}},function(){closePop();render();});
   var el=pop;el.style.left=(m[0]+16)+'px';el.style.top=(m[1]+12)+'px';keepIn(el);
-  var del=el.querySelector('[data-a="del"]');if(del)del.addEventListener('click',function(){S.H=(S.H||[]).filter(function(o){return o!==h;});closePop();render();});
-  render();
+  var del=el.querySelector('[data-a="del"]');if(del)del.addEventListener('click',function(){holeDrop(h);});
+  var dd=el.querySelector('[data-a="dim"]');if(dd)dd.addEventListener('click',function(){holeSize(h);});
+  var dc=el.querySelector('[data-a="copy"]');if(dc)dc.addEventListener('click',function(){holeCopyPop(h,m);});
+  selHole=h.id;render();
  }
+ /* размер места отверстия: тап по стороне или точке, потом число (shape/sketch-holes) */
+ function holeSize(h){closePop();selHole=h.id;dimFor=h.id;toast('Tap a side or a point: corner, hole, middle of a side, centre');render();}
+ function holePick(m){var h=shapeHoleById(S,dimFor);if(!h){dimFor=null;return render();}
+  var o=shapeHoleCentre(S),ref=null,hp=hitPt(m,11),ho=holeAt(m),near=function(q){return q&&Math.hypot(X(q.x)-m[0],Y(q.y)-m[1])<10;};
+  if(hp)ref={t:'p',r:hp.p};else if(ho&&ho!==h)ref={t:'h',r:ho.id};else if(near(o))ref={t:'c',r:''};
+  else{S.E.forEach(function(e){var l=shapeHoleLine(S,e.id);if(!ref&&l&&near({x:(l.A.x+l.B.x)/2,y:(l.A.y+l.B.y)/2}))ref={t:'m',r:e.id};});
+   if(!ref){var hs=hitSide(m,8);if(hs&&shapeHoleLine(S,hs.e))ref={t:'e',r:hs.e};else if(hs)return toast('Pick a straight side');}}
+  if(!ref){dimFor=null;return render();}
+  dimFor=null;holeSizePop(h,ref,m);}
+ function holeWays(ref){var ls=ref.t==='p'?S.E.filter(function(e){return (e.a===ref.r||e.b===ref.r)&&shapeHoleLine(S,e.id);}).map(function(e){return e.id;}):ref.t==='m'?[ref.r]:[];
+  if(ref.t==='e')return [{w:'n'},{w:'x'},{w:'y'}];return ls.map(function(a){return {w:'a',a:a};}).concat([{w:'x'},{w:'y'},{w:'s'}]);}
+ function holeSizePop(h,ref,m){var W=holeWays(ref),cur=0,c=hc(),txt=function(w){return shapeSketchHoleHowText(c,w);};
+  var show=function(){var d=Object.assign({},ref,W[cur]),v=shapeHoleMeasure(S,d,h),i=$('q-hv');if(i&&isFinite(v)){i.value=numU(Math.abs(v),1);i.select();}pop.querySelectorAll('[data-hw]').forEach(function(b){b.classList.toggle('on',+b.dataset.hw===cur);});};
+  smallPop('<div class="r"><b>H'+shapeSketchHoleNo(c,h.id)+' → '+esc(shapeSketchHoleRefText(c,Object.assign({w:'n'},ref)))+'</b></div><div class="r"><span>Size</span><input data-sk="q-hv" autocomplete="off"></div><div class="r hw">'+W.map(function(w,i){return '<button type="button" class="ar" data-hw="'+i+'">'+esc(txt(w))+'</button>';}).join('')+'</div>',function(){},function(){
+   var v=val('q-hv');if(!(v>=0))return complain($('q-hv'),'Not a size');push();var r=shapeHoleDimAdd(S,h,Object.assign({},ref,W[cur]));if(r.err){hist.pop();return toast(r.err);}r.dim.v=v;closePop();selHole=h.id;render();});
+  var el=pop;el.style.left=(m[0]+16)+'px';el.style.top=(m[1]+12)+'px';keepIn(el);
+  el.addEventListener('click',function(ev){var b=ev.target.closest('[data-hw]');if(!b)return;cur=+b.dataset.hw;show();$('q-hv').focus();});
+  setTimeout(show,0);render();}
+ function holeCopyPop(h,m){var c=hc(),ls=shapeHoleDims(h).map(function(d){return d.t==='e'||d.t==='m'?d.r:d.w==='a'?d.a:null;}).filter(function(a,i,A){return a&&shapeHoleLine(S,a)&&A.indexOf(a)===i;}),W=ls.map(function(a){return {w:'a',a:a};}).concat([{w:'x'},{w:'y'}]),cur=0;
+  smallPop('<div class="r"><span>Step</span><input data-sk="q-cs" autocomplete="off"></div><div class="r"><span>Copies</span><input data-sk="q-cn" autocomplete="off" value="1"></div><div class="r hw">'+W.map(function(w,i){return '<button type="button" class="ar'+(i?'':' on')+'" data-hw="'+i+'">'+esc(shapeSketchHoleHowText(c,w))+'</button>';}).join('')+'</div>',function(){},function(){
+   var st=val('q-cs'),n=Math.round(+$('q-cn').value);if(!(Math.abs(st)>=1/64))return complain($('q-cs'),'Not a size');if(!(n>=1&&n<=50))return complain($('q-cn'),'1 – 50');
+   var G=glassPts(),n0=S.n,mk=function(v){S.n=n0;return shapeHoleCopies(S,h,v,n,W[cur],function(){return 'h'+(S.n++);});},out=function(r){return !r.holes||r.holes.some(function(q){return holeOut(q,G);});},r=mk(st);
+   if(r.err)return toast(r.err);if(out(r)){r=mk(-st);if(out(r)){S.n=n0;return complain($('q-cs'),'Copies go outside the glass');}}
+   push();S.H=(S.H||[]).concat(r.holes);closePop();selHole=r.holes[r.holes.length-1].id;render();});
+  var el=pop;el.style.left=(m[0]+16)+'px';el.style.top=(m[1]+12)+'px';keepIn(el);
+  el.addEventListener('click',function(ev){var b=ev.target.closest('[data-hw]');if(!b)return;cur=+b.dataset.hw;el.querySelectorAll('[data-hw]').forEach(function(q){q.classList.toggle('on',q===b);});$('q-cs').focus();});
+  render();}
+ /* список Holes слева */
+ $('holes').addEventListener('click',function(ev){var b=ev.target.closest('[data-hx],[data-hr],[data-ha],[data-hc],[data-hs]');if(!b)return;
+  if(b.dataset.hx){var p=b.dataset.hx.split(':'),h=shapeHoleById(S,p[0]);if(!h)return;push();h.dims=shapeHoleDims(h).filter(function(d,k){return k!==+p[1];});selHole=h.id;return render();}
+  if(b.dataset.hr){var hr=shapeHoleById(S,b.dataset.hr);if(hr)holeDrop(hr);return;}
+  if(b.dataset.ha){var ha=shapeHoleById(S,b.dataset.ha);if(ha)holeSize(ha);return;}
+  if(b.dataset.hc){var hh=shapeHoleById(S,b.dataset.hc);if(hh)holeCopyPop(hh,[X(hh.x),Y(hh.y)]);return;}
+  if(ev.target.closest('input'))return;selHole=b.dataset.hs;render();});
+ $('holes').addEventListener('change',function(ev){var i=ev.target.closest('input');if(!i)return;var v=parseU(i.value);
+  if(i.dataset.hdia){var h=shapeHoleById(S,i.dataset.hdia);if(!(v>0&&v<100))return complain(i,'Not a size');push();h.d=v;holeD=v;return render();}
+  var p=(i.dataset.hv||'').split(':'),hv=shapeHoleById(S,p[0]),d=hv&&shapeHoleDims(hv)[+p[1]];if(!d)return;if(!(v>=0))return complain(i,'Not a size');push();d.v=v;selHole=hv.id;render();});
+ $('holes').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.closest('input')){ev.preventDefault();ev.target.blur();}ev.stopPropagation();});
  function smallPop(html,onInput,onEnter){closePop();var el=document.createElement('div');el.className='pop live';el.innerHTML=html;$('cv').appendChild(el);pop=el;el.addEventListener('input',onInput);el.addEventListener('keydown',function(ev){if(popKey(ev))return;if(ev.key==='Enter'){ev.preventDefault();if(badField(el))return;onEnter();}else if(ev.key==='Escape')stopDraw();ev.stopPropagation();});setTimeout(function(){var i=el.querySelector('input');if(i&&pop===el){i.focus();i.select();}},0);keepIn(el);}
  function arcCalc(){var a=startPt(),b=draw.end,c=Math.hypot(b.x-a.x,b.y-a.y)||1,ri=val('q-rise'),ra=val('q-rad'),w=draw.mw||{x:(a.x+b.x)/2,y:(a.y+b.y)/2+1},h=((w.x-a.x)*-(b.y-a.y)+(w.y-a.y)*(b.x-a.x))/c,sg=h<0?-1:1;
   if(!isNaN(ri))h=sg*Math.abs(ri);else if(!isNaN(ra)){var R=Math.max(Math.abs(ra),c/2);h=sg*(R-Math.sqrt(R*R-c*c/4));}else h=sg*nice(Math.abs(h));
@@ -51888,8 +52090,9 @@ function shapeSketchMount(root,opts){
  }
  /* ---- right click ---- */
  function menu(m){
-  var h=hit(m),it=[];if(!h)return;
-  if(h.l&&h.l.par){it.push(['Not parallel','',function(){unPar(h.l.par.e,h.l.par.f);}]);}
+  var h=hit(m),it=[],ho=!(h&&(h.p||h.l))&&holeAt(m);if(!h&&!ho)return;
+  if(ho){it.push(['Change Ø','',function(){holeClick(m);}],['Remove hole','Del',function(){holeDrop(ho);}]);}
+  else if(h.l&&h.l.par){it.push(['Not parallel','',function(){unPar(h.l.par.e,h.l.par.f);}]);}
   else if(h.l){var l=h.l;it.push(['Change size','',function(){editLabel(l);}]);if(!l.ang&&l.d&&(l.d.k==='len'||l.d.k==='run')&&SK.same(l.d,lenKey(side(l.d.e)))&&!side(l.d.e).lock)modes(side(l.d.e)).forEach(function(q){var e=side(l.d.e);if(q!==(e.m||''))it.push([MN[q],'',function(){setMode(e,q);}]);});if(!l.ang&&l.d&&isRef(l.d))it.push(['Hide','',function(){hideRef(l.d);}]);if(S.L&&S.L[l.key])it.push(['Put back','',function(){push();delete S.L[l.key];render();}]);if(l.ang)it.push(['Hide angle','',function(){setAng([l.c.w],false);}]);var key=l.ang?l.c.key:l.d;if(key&&SK.find(S,key))it.push(['Make calculated','',function(){drop(key);}]);}
   else if(h.p){only(h.p);it.push(['Radius','F',function(){tool='rad';cornerPop(h.p);tool='sel';}],['Chamfer','C',function(){tool='cham';cornerPop(h.p);tool='sel';}],['Delete','Del',function(){delIds([h.p]);}]);}
   else if(h.e){var e=side(h.e),ids=sel[h.e]?selIds():[h.e];if(!sel[h.e])only(h.e);it.push([e.lock?'Unlock':'Lock','K',function(){lock(ids);}],['Offset','O',function(){tool='off';sel={};startOffset(m);}]);if(e.t==='line'&&!e.lock)it.push(['Break here','B',function(){push();var mp=SK.split(S,h.e,h.t);if(mp)only(mp.id);render();}]);if(e.t!=='line'&&!e.lock)it.push(['Make straight','H',function(){straight([e.id]);}]);if(e.t==='line'&&!e.lock){var tl=incOf(e),mk2=function(x,key){if(!(dimOf({k:'out',e:e.id,ax:x})&&Math.abs(SK.measure(S,{k:'out',e:e.id,ax:x}))<1e-9))it.push([x==='h'?'Make level':'Make plumb',key,function(){straight([e.id],x);}]);};var nx=SK.axis(S,e);mk2(nx,'H');if(tl>=30&&tl<=60)mk2(nx==='h'?'v':'h','');}if(e.t==='line'&&!e.lock&&!slanted(e)){var oe=endOf(e,SK.axis(S,e)),op={top:'bottom',bottom:'top',left:'right',right:'left'}[oe];it.push(['Out at the '+op,'',function(){push();SK.turn(S,e.id);render();}]);}if(e.t!=='spl'&&!e.lock)modes(e).forEach(function(q){if(q!==(e.m||''))it.push(['Size: '+MN[q].toLowerCase(),'',function(){setMode(e,q);}]);});if(e.t==='line'&&!e.lock){it.push(['Extend','E',function(){push();var xr=SK.extend(S,h.e,h.t);if(!xr){back();toast('No line ahead');}fitIf();render();}],['Parallel to…','P',function(){sel={};tool='par';lastTool='par';dimPick=[h.e];render();}]);parsOf(h.e).forEach(function(d){var o=d.e===h.e?d.f:d.e;it.push(['Not parallel to '+(numOf(o)||'line'),'',function(){unPar(d.e,d.f);}]);});}it.push([e.c?'Outline line':'Helper line','X',function(){helper(ids);}],['Delete','Del',function(){delIds(ids);}]);}
@@ -51903,6 +52106,7 @@ function shapeSketchMount(root,opts){
  svg.addEventListener('pointerdown',function(ev){
   moveNow();var m=pos(ev);mouse=m;if(document.activeElement&&document.activeElement.closest('[data-sk="tbl"],[data-sk="sb"]'))document.activeElement.blur();
   if(ev.button===1||ev.button===2||ev.altKey||space){drag={pan:m,x:view.x,y:view.y,rc:ev.button===2,ev:m};svg.setPointerCapture(ev.pointerId);return;}
+  if(dimFor&&!draw){ev.preventDefault();return holePick(m);}
   if(draw){ev.preventDefault();
    if(draw.kind==='line'&&draw.parPick){var hp=hitSide(m,10);if(!hp||side(hp.e).t!=='line')return toast('Click a straight line');draw.parPick=false;draw.parTo=hp.e;if($('q-ang'))$('q-ang').value='';if($('q-out'))$('q-out').value='';draw.mouse=snap(basePt(),draw.at?pen():m,false);calc();render();return;}
    if(draw.kind==='line'){
@@ -51930,6 +52134,7 @@ function shapeSketchMount(root,opts){
   if(tool==='split'){if(h&&h.e){if(side(h.e).lock)return toast('Locked');push();var mp=SK.split(S,h.e,h.t);if(!mp){hist.pop();toast('Straight lines only');}else{only(mp.id);tool='sel';}}return render();}
   if(tool==='rad'||tool==='cham'){if(h&&h.p){ev.preventDefault();cornerPop(h.p);}return;}
   if(tool==='dim'&&!(h&&h.l)){ev.preventDefault();return dimClick(h,m);}
+  if(tool==='sel'&&!(h&&(h.p||h.l))&&holeAt(m)){ev.preventDefault();return holeClick(m);}
   if(h&&h.l&&h.l.par){sel={};sel[h.l.par.e]=1;sel[h.l.par.f]=1;return render();}
   if(h&&h.l){ev.preventDefault();drag={lab:h.l,m:m,keep:JSON.stringify(S),from:Object.assign({},place(h.l.key))};svg.setPointerCapture(ev.pointerId);return;}
   var add=ev.shiftKey||ev.metaKey||ev.ctrlKey,id=h?(h.p||h.e):null;
@@ -52014,8 +52219,8 @@ function shapeSketchMount(root,opts){
   if(cmd&&ev.code==='KeyA'&&!inp){ev.preventDefault();return selAll();}
   if(inp||cmd)return;
   if(ev.code==='Space'){ev.preventDefault();space=true;return;}
-  if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();sel={};closePop();tool='sel';return render();}
-  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l&&!under.l.corner)return forget(under.l);return delIds(selIds());}
+  if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();dimFor=null;sel={};closePop();tool='sel';return render();}
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l&&!under.l.corner)return forget(under.l);var hu=!selIds().length&&mouse&&!(under&&under.p)&&holeAt(mouse);if(hu)return holeDrop(hu);return delIds(selIds());}
   if(ev.key==='Enter'){if(draw&&draw.kind==='spl')return endSpline(false);if(ev.target.tagName!=='BUTTON'){return act(lastTool);}return;}
   if(ev.key==='?'||(ev.code==='Slash'&&ev.shiftKey))return keysPane();
   if(ev.code==='KeyJ')return doJoin();if(ev.code==='KeyX')return helper(selIds());if(ev.code==='KeyH')return straight(selIds());if(ev.code==='KeyY')return;
