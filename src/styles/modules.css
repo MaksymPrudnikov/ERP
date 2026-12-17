@@ -386,6 +386,11 @@ svg:hover>.shape-angle-spot,svg:hover .shape-metric-layer>.shape-angle-spot{opac
    оставалась сама линия 2 px. Полоса — 12 px, курсор — крестик. У раскладки (mb:) цепочки стоят тесно рядом с габаритом —
    там широкая полоса перехватывала бы соседнюю линию; она остаётся как была. */
 svg .shape-mi-prod-dims:not([data-mb-dim^="mb:"]):not([data-mb-dim^="mm:mb:"]) line.shape-layout-hit,svg .shape-mi-prod-dims:not([data-mb-dim^="mb:"]):not([data-mb-dim^="mm:mb:"]) line.shape-dim-hit{stroke:transparent!important;stroke-width:12px!important}
+/* G2 плана 15.12: у раскладки полоса тоже широкая — соседнюю линию больше не перехватывает, нажатие и подсветка берут
+   ближайшую к мыши (shapeLayoutNearestLine). Подсветка линии — только у ближайшей, а не у всех под мышью. */
+svg .shape-mi-prod-dims[data-mb-dim^="mb:"] line.shape-layout-hit,svg .shape-mi-prod-dims[data-mb-dim^="mm:mb:"] line.shape-layout-hit{stroke:transparent!important;stroke-width:14px!important}
+.shape-layout-item[data-layout-key$="|line"]:hover:not(.near){filter:none}
+.shape-layout-item[data-layout-key$="|line"].near{filter:drop-shadow(0 0 1.5px rgba(21,112,239,.8)) drop-shadow(0 0 1px rgba(21,112,239,.6))}
 .shape-layout-item .shape-dim-hit,.shape-mi-prod-dims .shape-layout-item{cursor:move}
 .shape-dim-btn{cursor:pointer}
 /* «On the drawing: Name | Sizes» в карточке метки и подписи R / Ø у выреза на чертеже. */

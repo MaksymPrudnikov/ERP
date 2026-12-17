@@ -261,10 +261,13 @@ function shapeAnnLineItem(opts,key,body,a,b,pos,dir,chainKey,feet){
   if(feet)ext=feet.pts.map(function(f){
     var to=pos+off,c=dir==='h'?1:0;
     if(Array.isArray(f[0]))f=f.reduce(function(best,p){return Math.abs(p[c]-to)<Math.abs(best[c]-to)?p:best;});
-    var from=f[c],end=to+(to>=from?1:-1)*feet.over;
-    var tag='<line class="shape-dim-foot" data-foot-of="'+shapeXml(key)+'" ';
-    return dir==='h'?tag+'x1="'+f[0]+'" y1="'+from+'" x2="'+f[0]+'" y2="'+end+'" stroke="'+feet.color+'" stroke-width="'+feet.width+'"/>'
-      :tag+'x1="'+from+'" y1="'+f[1]+'" x2="'+end+'" y2="'+f[1]+'" stroke="'+feet.color+'" stroke-width="'+feet.width+'"/>';
+    /* gap — зазор у точки; cls — класс вместо своего цвета (выносные размера раскладки и Fabrication, G3 плана 15.12). */
+    var sg=to>=f[c]?1:-1,from=f[c]+sg*(+feet.gap||0),end=to+sg*(+feet.over||0);
+    if(feet.gap!=null&&(Math.abs(end-from)<1||sg*(end-from)<0))return '';
+    var paint=feet.cls?'':' stroke="'+feet.color+'" stroke-width="'+feet.width+'"';
+    var tag='<line class="shape-dim-foot'+(feet.cls?' '+feet.cls:'')+'" data-foot-of="'+shapeXml(key)+'" ';
+    return dir==='h'?tag+'x1="'+f[0]+'" y1="'+from+'" x2="'+f[0]+'" y2="'+end+'"'+paint+'/>'
+      :tag+'x1="'+from+'" y1="'+f[1]+'" x2="'+end+'" y2="'+f[1]+'"'+paint+'/>';
   }).join('');
   else if(off){var ref='#98a2b3';ext=dir==='h'
     ?'<line class="shape-layout-leader" x1="'+a+'" y1="'+pos+'" x2="'+a+'" y2="'+(pos+off)+'" stroke="'+ref+'" stroke-width=".8"/><line class="shape-layout-leader" x1="'+b+'" y1="'+pos+'" x2="'+b+'" y2="'+(pos+off)+'" stroke="'+ref+'" stroke-width=".8"/>'
