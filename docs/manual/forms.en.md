@@ -159,20 +159,23 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
   header) and ticks for what to show: Qty, Finished size, sq ft · kg, LINE, NOTE, Makeup scheme, Route. They are not
   dragged with the mouse: the drawing always takes the rest of the sheet.
 - **Drawing** — click the drawing or the part in the list to open the drawing look on the right:
-  - **Paper** — Portrait (default) or Landscape: the print dialog opens this way on every computer.
-  - **Units** — inches in 1/16 fractions (as before), decimal inches (hundredths) or mm (tenths: 844.6).
-    **Second units** — a second smaller gray label next to the number: "844.6 (33 1/4″)". The Finished line uses these
-    units too. The route (CUT …) stays in inches — the sticker prints the same route.
-  - **Drawing size** — 75 %, 90 % or Fill (all the room, as before).
-  - Under the units — an example number in the chosen units.
-  - **Text size** — dimensions (18), slope labels (16), edge work and radius, service labels and sizes (holes,
-    hinges, clamps, cutouts); − and + or a number. **White under numbers** — the white patch under a number.
-    **Bold text** — untick it and all drawing text on the sheet is regular, not bold (16 Dec 2026). **Hole Ø labels** —
-    One per size (one label per diameter) or Each hole; the editor screen shows it too.
-  - **Lines** — Thinner / As now / Bolder for all lines at once, then − and + for the glass edge, dimension lines and
-    service marks (px).
-  - **Colors** — As now or All black in one click; every element has its own color (any color, click it): edge,
-    dimension lines, arrows, service marks, numbers, edge work, service labels, second units. × — as now.
+  - Two blocks (17 Dec 2026). **Print style** — how every printed drawing looks. **Default for new drawings** — what a
+    new drawing starts with; the gear in the shape editor changes it on one drawing, and its Reset returns here.
+  - **Print style · Paper** — Portrait (default) or Landscape: the print dialog opens this way on every computer.
+  - **Print style · Drawing size** — 75 %, 90 % or Fill (all the room, as before).
+  - **Print style · Text size, px** — a table: rows are dimensions (18), slope labels (16), edge work and radius, service
+    labels and sizes (holes, hinges, clamps, cutouts); columns S, M, L. Every cell is a number. M is the usual size; an
+    empty S or L follows M (S = M × 0.8, L = M × 1.25). The gear's S / M / L take these numbers.
+    **White under numbers** — the white patch under a number.
+  - **Print style · Lines, px** — the same table for the glass edge, dimension lines and service marks: Thin, Normal,
+    Thick (empty Thin = Normal × 0.7, Thick = Normal × 1.4). The gear's Thin / Normal / Thick take these numbers.
+  - **Print style · Colors** — As now or All black in one click; every element has its own color (any color, click it):
+    edge, dimension lines, arrows, service marks, numbers, edge work, service labels, second units. × — as now.
+  - **Default for new drawings · Units** — inches in 1/16 fractions (as before), decimal inches (hundredths) or mm
+    (tenths: 844.6). **Second units** — a second smaller gray label under the number. The Finished line uses these
+    units too. The route (CUT …) stays in inches — the sticker prints the same route. Under the units — an example.
+  - **Default for new drawings · Bold text** — untick it and all drawing text is regular, not bold. **Hole Ø labels** —
+    One per size (one label per diameter) or Each hole.
   - Empty or × — as now (lines gray, text black).
 - **An archived order prints with the look of the day it went to the archive** (owner: "so nothing changes by
   accident"): editing Drawing or the company details does not change its sheet. Archived before this setting — the

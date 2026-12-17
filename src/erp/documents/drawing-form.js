@@ -22,6 +22,7 @@
    вида нужна»). */
 const DRAW_STYLE_DEFAULT={paper:'portrait',size:100,units:'in16',alt:'',dimSize:18,noteSize:16,bg:true,bold:true,holeLabels:'group',
  edge:'',line:'',arrow:'',feature:'',text:'',label:'',ftext:'',altColor:'',edgeW:0,lineW:0,featureW:0,labelSize:0,serviceSize:0,
+ dimSizeS:0,dimSizeL:0,noteSizeS:0,noteSizeL:0,labelSizeS:0,labelSizeL:0,serviceSizeS:0,serviceSizeL:0,edgeWS:0,edgeWL:0,lineWS:0,lineWL:0,featureWS:0,featureWL:0,
  showQty:true,showFinished:true,showMass:true,showLine:true,showNote:true,showScheme:true,showRoute:true,
  infoPlace:'top',routePlace:'bottom'};
 /* Что показывать в частях, которые рисует программа (галочки Info / Route):
@@ -126,9 +127,10 @@ function drawStyle(tpl,over){
  o.infoPlace=s.infoPlace==='bottom'?'bottom':'top';o.routePlace=s.routePlace==='top'?'top':'bottom';
  o.dimSize=num(s.dimSize,8,40,d.dimSize);o.noteSize=num(s.noteSize,8,40,d.noteSize);o.bg=s.bg!==false;o.bold=s.bold!==false;o.holeLabels=s.holeLabels==='each'?'each':'group';
  DRAW_LOOK.forEach(([k,,,w,z])=>{o[k]=/^#[0-9a-f]{6}$/i.test(s[k]||'')?String(s[k]).toLowerCase():'';if(w)o[w]=num(s[w],0,12,0);if(z)o[z]=num(s[z],0,40,0);});
- /* Шестерёнка (D2, согласовано 16.12): Small/Large и Thin/Thick — множитель к тому, что стоит в Data (пусто в Data — обычный размер).
-    Своё число вида (By kind) множитель не трогает. */
- const scale=(list,f)=>{if(f&&f!==1)list.forEach(([k,,def])=>{if(own[k]==null)o[k]=Math.round((o[k]||def)*f*10)/10;});};
+ DRAW_TEXT.concat(DRAW_LINES).forEach(([k])=>{const hi=DRAW_LINES.some(x=>x[0]===k)?12:40;o[k+'S']=num(s[k+'S'],0,hi,0);o[k+'L']=num(s[k+'L'],0,hi,0);});
+ /* Шестерёнка (D2, согласовано 16.12): S / L и Thin / Thick берут числа из таблицы S / M / L в Data (владелец 17.12.2026: «Таблица»);
+    пустая ячейка — M × прежний множитель. Custom — множитель к M. Своё число вида (By kind) не трогается. */
+ const scale=(list,f)=>{if(f&&f!==1)list.forEach(([k,,def])=>{if(own[k]==null)o[k]=drawSmlPx(o,k,def,f);});};
  scale(DRAW_TEXT,own.textScale);scale(DRAW_LINES,own.lineScale);
  return o;
 }
@@ -245,49 +247,53 @@ function drawFormSheetHTML(tpl,id,view){
  return '<div class="print-sheet gf-light">'+h+'</div>';
 }
 /* Правая панель части Drawing (владелец, 06.11.2026: «интерфейс максимально
-   дружелюбным»): группы Paper / Units / Text / Lines / Colors, у чисел − и +,
-   быстрые наборы для всех линий и цветов, пример единиц. Сейчас (пусто) —
-   прежний вид. */
+   дружелюбным»): с 17.12.2026 два блока — Print style и Default for new
+   drawings (см. drawFormStyleHTML). Сейчас (пусто) — прежний вид. */
 const DRAW_TEXT=[['dimSize','Numbers',18],['noteSize','Slope notes',16],['labelSize','Edge work, radius',12],['serviceSize','Service labels, sizes',14]];
 const DRAW_LINES=[['edgeW','Glass edge',1.9],['lineW','Dimension lines',1],['featureW','Service marks',1.5]];
-const DRAW_LINE_STEPS=[[.7,'Thinner'],[0,'As now'],[1.5,'Bolder']];
+/* S / M / L текста и Thin / Normal / Thick линий: множители, которыми заполняются пустые ячейки S и L таблицы. */
+const DRAW_SML_TEXT=[.8,1.25],DRAW_SML_LINES=[.7,1.4];
+/* Число вида для выбора f шестерёнки: S или L — ячейка таблицы (пусто — M × множитель), 1 — M, иное (Custom) — M × f. */
+function drawSmlPx(st,k,def,f){
+ const line=DRAW_LINES.some(x=>x[0]===k),m=st[k]||def,sml=line?DRAW_SML_LINES:DRAW_SML_TEXT,r=v=>Math.round(v*10)/10;
+ if(f===sml[0])return st[k+'S']||r(m*f);
+ if(f===sml[1])return st[k+'L']||r(m*f);
+ return f&&f!==1?r(m*f):m;
+}
+/* Два блока (владелец 17.12.2026: «Drawing отвечает за визуализацию печати, шестерёнка — за подготовку чертежа»):
+   Print style — бумага, таблицы S / M / L текста и линий в px (каждая ячейка своя, пустая S или L = M × множитель), цвета;
+   Default for new drawings — единицы, второе значение, Bold, подписи Ø. Шестерёнка берёт числа отсюда, её Reset возвращает сюда. */
 function drawFormStyleHTML(tpl){
  const st=drawStyle(tpl),set=(type,k,v)=>onAct(type,formsStyle,String(k),v);
  const seg=(k,cur,list,raw)=>`<div class="fm-seg">${list.map(([v,l])=>`<button type="button" class="${String(cur)===String(v)?'on':''}" ${set('click',k,raw?v:String(v))}>${l}</button>`).join('')}</div>`;
  const sel=(k,cur,list)=>`<select class="fm-in" data-draw-${k} ${set('change',k,EL_VALUE)}>${list.map(([v,l])=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`).join('')}</select>`;
- /* Число с − и +: пусто — как сейчас, первое нажатие идёт от прежнего значения. */
- const step=(k,now,d,unit)=>{const v=st[k];return `<span class="fm-step" data-draw-step="${k}"><button type="button" title="Less" ${onAct('click',formsStyleStep,String(k),-d,now)}>−</button><input class="fm-in" inputmode="decimal" placeholder="${now}" title="Empty — as now" value="${v||''}" ${onAct('change',formsStyleNum,String(k),EL_VALUE)}><button type="button" title="More" ${onAct('click',formsStyleStep,String(k),d,now)}>+</button><i>${unit}</i></span>`;};
  const row=(label,ctl,reset)=>`<div class="fm-drow"><span>${label}</span>${ctl}${reset||'<i></i>'}</div>`;
- const back=k=>`<button type="button" class="fm-dreset" title="As now" ${set('click',k,k==='dimSize'?18:k==='noteSize'?16:0)}>×</button>`;
- const changed=k=>k==='dimSize'?st[k]!==18:k==='noteSize'?st[k]!==16:st[k]>0;
- const lines=DRAW_LINES.every(([k])=>!st[k])?0:(DRAW_LINE_STEPS.find(([f])=>f&&DRAW_LINES.every(([k,,now])=>st[k]===Math.round(now*f*10)/10))||[-1])[0];
+ const cell=(k,def,f,key)=>`<input class="fm-in" inputmode="decimal" data-draw-cell="${key}" value="${drawSmlPx(st,k,def,f)}" ${onAct('change',formsStyleNum,key,EL_VALUE)}>`;
+ const table=(name,list,sml,heads)=>`<div class="fm-dtable" data-draw-table="${name}"><span></span>${heads.map(h=>`<b>${h}</b>`).join('')}
+   ${list.map(([k,l,def])=>`<span>${l}</span>${cell(k,def,sml[0],k+'S')}${cell(k,def,1,k)}${cell(k,def,sml[1],k+'L')}`).join('')}</div>`;
  const black=DRAW_LOOK.every(([k])=>k==='altColor'||st[k]==='#000000'),now=DRAW_LOOK.every(([k])=>!st[k]);
  const ex=dimUnitText(33.25,st.units,false),ex2=st.alt?' ('+dimUnitText(33.25,st.alt,true)+')':'';
  return `<div class="fm-h">Part · Drawing</div>
-  <div class="fm-dsec"><b>Paper</b>${seg('paper',st.paper,[['portrait','▯ Portrait'],['landscape','▭ Landscape']])}</div>
+  <div class="fm-dblock" data-draw-block="print"><div class="fm-dbh">Print style<span>How every printed drawing looks</span></div>
+  <div class="fm-dsec"><b>Paper</b>${seg('paper',st.paper,[['portrait','Portrait'],['landscape','Landscape']])}</div>
   <div class="fm-dsec"><b>Drawing size</b>${seg('size',st.size,[[75,'75%'],[90,'90%'],[100,'Fill']],true)}</div>
+  <div class="fm-dsec"><b>Text size, px</b>${table('text',DRAW_TEXT,DRAW_SML_TEXT,['S','M','L'])}
+   <label class="fm-check"><input type="checkbox" data-draw-bg ${st.bg?'checked':''} ${set('change','bg',EL_CHECKED)}><span>White under numbers</span></label></div>
+  <div class="fm-dsec"><b>Lines, px</b>${table('lines',DRAW_LINES,DRAW_SML_LINES,['Thin','Normal','Thick'])}</div>
+  <div class="fm-dsec"><b>Colors</b><div class="fm-seg" data-draw-colors><button type="button" class="${now?'on':''}" ${onAct('click',formsStyleColors,'')}>As now</button><button type="button" class="${black?'on':''}" ${onAct('click',formsStyleColors,'#000000')}>All black</button></div>
+   ${DRAW_LOOK.map(([k,label,was])=>row(label,`<input type="color" class="fm-in fm-color" data-draw-color="${k}" value="${st[k]||was}" title="Pick a color" ${set('change',k,EL_VALUE)}>`,st[k]?`<button type="button" class="fm-dreset" title="As now" ${set('click',k,'')}>×</button>`:'')).join('')}</div>
+  <p class="fm-note">M and Normal are the gear's middle choice. S, L, Thin and Thick in the gear take these numbers. Empty cell: S and L follow M.</p></div>
+  <div class="fm-dblock" data-draw-block="new"><div class="fm-dbh">Default for new drawings<span>The gear can change it on one drawing. Reset in the gear returns here.</span></div>
   <div class="fm-dsec"><b>Units</b>${sel('units',st.units,DRAW_UNITS)}
    <label class="fm-dsub"><span>Second units, small gray</span>${sel('alt',st.alt,[['','None']].concat(DRAW_UNITS.filter(u=>u[0]!==st.units)))}</label>
    <div class="fm-dex" data-draw-example>Example: <b>${esc(ex)}</b>${ex2?`<span>${esc(ex2)}</span>`:''}</div></div>
-  <div class="fm-dsec"><b>Text size</b>${DRAW_TEXT.map(([k,l,n])=>row(l,step(k,n,1,'px'),changed(k)?back(k):'')).join('')}
-   <label class="fm-check"><input type="checkbox" data-draw-bg ${st.bg?'checked':''} ${set('change','bg',EL_CHECKED)}><span>White under numbers</span></label>
-   <label class="fm-check"><input type="checkbox" data-draw-bold ${st.bold?'checked':''} ${set('change','bold',EL_CHECKED)}><span>Bold text</span></label>
-   <div class="fm-dsub"><span>Hole Ø labels</span>${seg('holeLabels',st.holeLabels,[['group','One per size'],['each','Each hole']])}</div></div>
-  <div class="fm-dsec"><b>Lines</b><div class="fm-seg" data-draw-lines>${DRAW_LINE_STEPS.map(([f,l])=>`<button type="button" class="${lines===f?'on':''}" ${onAct('click',formsStyleLines,f)}>${l}</button>`).join('')}</div>
-   ${DRAW_LINES.map(([k,l,n])=>row(l,step(k,n,.2,'px'),changed(k)?back(k):'')).join('')}</div>
-  <div class="fm-dsec"><b>Colors</b><div class="fm-seg" data-draw-colors><button type="button" class="${now?'on':''}" ${onAct('click',formsStyleColors,'')}>As now</button><button type="button" class="${black?'on':''}" ${onAct('click',formsStyleColors,'#000000')}>All black</button></div>
-   ${DRAW_LOOK.map(([k,label,was])=>row(label,`<input type="color" class="fm-in fm-color" data-draw-color="${k}" value="${st[k]||was}" title="Pick a color" ${set('change',k,EL_VALUE)}>`,st[k]?`<button type="button" class="fm-dreset" title="As now" ${set('click',k,'')}>×</button>`:'')).join('')}</div>
+  <div class="fm-dsec"><label class="fm-check"><input type="checkbox" data-draw-bold ${st.bold?'checked':''} ${set('change','bold',EL_CHECKED)}><span>Bold text</span></label>
+   <div class="fm-dsub"><span>Hole Ø labels</span>${seg('holeLabels',st.holeLabels,[['group','One per size'],['each','Each hole']])}</div></div></div>
   <p class="fm-note">The sheet shows every change at once. Save — all prints.</p>`;
 }
-function formsStyleNum(k,v){formsStyle(k,Number(v)||0);}
+/* Ячейка таблицы: пусто или 0 — снова по умолчанию (M — прежний размер, S и L — от M). */
+function formsStyleNum(k,v){const n=Number(String(v).replace(',','.'));formsStyle(k,Number.isFinite(n)&&n>0?n:(DRAW_STYLE_DEFAULT[k]||0));}
 function formsStyle(k,v){const def=formsDef(formsState().form).def().style||{};formsEdit(t=>{t.style=Object.assign({},def,t.style,{[k]:v});});}
-/* − / +: от сохранённого или прежнего значения, шаг 1 px у текста, 0.2 px у линий. */
-function formsStyleStep(k,d,now){
- const st=drawStyle(formsDraft().tpl),line=DRAW_LINES.some(x=>x[0]===k),lo=line?.2:6,hi=line?12:40;
- formsStyle(k,Math.min(hi,Math.max(lo,Math.round(((st[k]||now)+d)*10)/10)));
-}
-/* Все линии сразу: тоньше, как сейчас, толще — от прежних толщин. */
-function formsStyleLines(f){formsEdit(t=>{t.style=Object.assign({},DRAW_STYLE_DEFAULT,t.style);DRAW_LINES.forEach(([k,,now])=>{t.style[k]=f?Math.round(now*f*10)/10:0;});});}
 function formsStyleColors(c){formsEdit(t=>{t.style=Object.assign({},DRAW_STYLE_DEFAULT,t.style);DRAW_LOOK.forEach(([k])=>{t.style[k]=c&&k!=='altColor'?c:'';});});}
 /* ------------------------ Слои и наложения ------------------------- */
 /* Слой блока шапки и низа: To back / Back / Forward / To front — среди

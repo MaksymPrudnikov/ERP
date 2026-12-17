@@ -56,7 +56,9 @@ function shapeDrawGroup(g){return SHAPE_DRAW_SIZES.filter(function(x){return x.k
 function shapeDrawRound(G,v){return G.step<1?Math.round(v*10)/10:Math.round(v);}
 /* Число вида в Data (пусто — обычное) и на этом чертеже сейчас. */
 function shapeDrawBase(kind){var d=drawStyle();return d[kind[0]]||kind[2];}
-function shapeDrawNowNum(G,kind){var own=sDraft.drawingStyle||{};return own[kind[0]]!=null?own[kind[0]]:shapeDrawRound(G,shapeDrawBase(kind)*(own[G.k]||1));}
+/* S / L и Thin / Thick — числа таблицы S / M / L в Data (17.12.2026), Custom — M × множитель. */
+function shapeDrawPickNum(G,kind,f){return shapeDrawRound(G,drawSmlPx(drawStyle(),kind[0],kind[2],f));}
+function shapeDrawNowNum(G,kind){var own=sDraft.drawingStyle||{};return own[kind[0]]!=null?own[kind[0]]:shapeDrawPickNum(G,kind,own[G.k]||1);}
 /* S / M / L всей строки: свои числа видов этой строки снимаются. */
 function shapeDrawScale(g,f){
   var G=shapeDrawGroup(g),own=Object.assign({},sDraft.drawingStyle||{});
@@ -64,10 +66,10 @@ function shapeDrawScale(g,f){
   if(f===1)delete own[g];else own[g]=f;
   sDraft.drawingStyle=own;setShapeDrawStyle(g,own[g]);
 }
-/* S / M / L одного вида: число = Data × множитель; совпало с общей строкой — не хранится. */
+/* S / M / L одного вида: число из таблицы Data; совпало с общей строкой — не хранится. */
 function shapeDrawKindPick(g,k,f){
-  var G=shapeDrawGroup(g),kind=G.kinds.filter(function(x){return x[0]===k;})[0],own=sDraft.drawingStyle||{},v=shapeDrawRound(G,shapeDrawBase(kind)*f);
-  sDrawCustom[k]=false;setShapeDrawStyle(k,v===shapeDrawRound(G,shapeDrawBase(kind)*(own[g]||1))?'':v);
+  var G=shapeDrawGroup(g),kind=G.kinds.filter(function(x){return x[0]===k;})[0],own=sDraft.drawingStyle||{},v=shapeDrawPickNum(G,kind,f);
+  sDrawCustom[k]=false;setShapeDrawStyle(k,v===shapeDrawPickNum(G,kind,own[g]||1)?'':v);
 }
 function shapeDrawCustomOn(x){sDrawCustom[x]=true;render();}
 /* Число в Custom: у общей строки — число главного вида, из него множитель для всех видов строки. */
@@ -78,7 +80,7 @@ function shapeDrawCustomSet(x,v){
     own=Object.assign({},own);G.kinds.forEach(function(kind){delete own[kind[0]];});sDraft.drawingStyle=own;return setShapeDrawStyle(x,sc===1?'':sc);}
   SHAPE_DRAW_SIZES.forEach(function(g){g.kinds.forEach(function(kind){
     if(kind[0]!==x)return;var val=shapeDrawRound(g,Math.min(g.hi,Math.max(g.lo,n)));
-    setShapeDrawStyle(x,val===shapeDrawRound(g,shapeDrawBase(kind)*(own[g.k]||1))?'':val);});});
+    setShapeDrawStyle(x,val===shapeDrawPickNum(g,kind,own[g.k]||1)?'':val);});});
 }
 function shapeDrawCustomStep(x,dir){
   var G=shapeDrawGroup(x);
@@ -101,7 +103,7 @@ function shapeDrawSizeRows(G){
     return '<button type="button" class="'+(!mine&&!cust&&p[0]===sc?'on':'')+'" '+onAct('click',shapeDrawScale,G.k,p[0])+'>'+esc(p[1])+'</button>';}).join('')+
     shapeDrawCustomCell(G.k,cust,shapeDrawNowNum(G,main),mine?'—':'Custom')+'</div>';
   var kinds=open?'<div class="shape-draw-kinds" data-draw-kinds="'+G.k+'">'+G.kinds.map(function(kind){
-    var v=shapeDrawNowNum(G,kind),b=shapeDrawBase(kind),hit=G.picks.filter(function(p){return shapeDrawRound(G,b*p[0])===v;})[0],c=sDrawCustom[kind[0]]||!hit;
+    var v=shapeDrawNowNum(G,kind),hit=G.picks.filter(function(p){return shapeDrawPickNum(G,kind,p[0])===v;})[0],c=sDrawCustom[kind[0]]||!hit;
     return '<div class="shape-draw-kind"><span>'+esc(kind[1])+'</span><div class="shape-draw-seg" data-draw-pick="'+kind[0]+'">'+G.picks.map(function(p){
       return '<button type="button" class="'+(!c&&hit===p?'on':'')+'" '+onAct('click',shapeDrawKindPick,G.k,kind[0],p[0])+'>'+esc(p[1])+'</button>';}).join('')+
       shapeDrawCustomCell(kind[0],c,v,'Custom')+'</div></div>';}).join('')+'</div>':'';
