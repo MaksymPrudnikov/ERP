@@ -559,7 +559,7 @@ function shapeProdDxfDrawExtra(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return null;
   var source=shapeNormalizeSource(sDraft.source),pts=source.preview.points||[];if(pts.length<3)return null;
   var line=sEdgeLite==null?shapeBridgeLine():null,step=line?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
-  return {lite:{points:pts,stepped:!!(step&&step.step),notes:source.sketch?shapeSketchNotes(source.sketch):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
+  return {lite:{points:pts,stepped:!!(step&&step.step),notes:source.sketch?shapeLayNotes(shapeSketchNotes(source.sketch),source):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
 }
 /* Чертёж нужен и тогда, когда рез заблокирован (например, кромка без
    правила припуска): готовая форма от этого не меняется. */

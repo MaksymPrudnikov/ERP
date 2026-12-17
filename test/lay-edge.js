@@ -44,14 +44,15 @@ module.exports=async function({page,eq}){
   return {rect,refused:!x.ok&&/can’t turn/.test(x.msg),same:leDiff(d.source.preview.points,P)===0,noLay:!d.source.lay};
  }),{rect:true,refused:true,same:true,noLay:true});
 
- eq('Hole в 2D sketch: отверстие вне стекла не ставится; ложится на кромку, отверстия на месте, на листе только Ø; повторный Save — то же',await p.evaluate(()=>{
+ eq('Hole в 2D sketch: отверстие вне стекла не ставится; ложится на кромку, отверстия на месте, на листе только Ø, размеры чертежа на углах повёрнутого стекла; повторный Save — то же',await p.evaluate(()=>{
   const said=[];window.alert=m=>said.push(m);cancelShapeEdit();tab='configurators';openShapeNew('rectangle');
   const SK=ShapeSketch,S=SK.empty(),A=leA.map(q=>[q[0]+5,q[1]+3]),ids=A.map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));
   S.H=[{id:'h90',x:15,y:15,d:.5},{id:'h91',x:20,y:20,d:.5},{id:'h92',x:100,y:100,d:.5}];
   shapeSketchSave(SK.clone(S));const L=sDraft.source.lay,H=sDraft.manufacturingItems.filter(o=>o.type==='hole');
   const at=H.map(o=>shapeLayUnmap(L,[o.x,o.y]).map(v=>Math.round(v*256)/256).join(',')).sort();
   const dimsHidden=H.every(o=>shapeDimHidden(sDraft,o.id,'h')&&shapeDimHidden(sDraft,o.id,'v'));
+  const P=sDraft.source.preview.points,N=shapeProdDxfDrawExtra().lite.notes,notes=N.length>0&&N.every(n=>[n.p,n.q].every(z=>P.some(q=>Math.hypot(q[0]-z[0],q[1]-z[1])<1/256)));
   shapeSketchSave(SK.clone(S));const H2=sDraft.manufacturingItems.filter(o=>o.type==='hole').map(o=>o.id+' '+o.x+' '+o.y).sort(),H1=H.map(o=>o.id+' '+o.x+' '+o.y).sort();
-  return {outside:said.some(m=>/1 hole is outside/.test(m)),mode:L.mode,size:sDraft.w+' × '+sDraft.h,at,file:H.every(o=>o.fromFile&&/^mi-sk-/.test(o.id)),dimsHidden,again:H2.join()===H1.join()};
- }),{outside:true,mode:'auto',size:'45 9/16 × 13 7/16',at:['10,12','15,17'],file:true,dimsHidden:true,again:true});
+  return {outside:said.some(m=>/1 hole is outside/.test(m)),mode:L.mode,size:sDraft.w+' × '+sDraft.h,at,file:H.every(o=>o.fromFile&&/^mi-sk-/.test(o.id)),dimsHidden,notes,again:H2.join()===H1.join()};
+ }),{outside:true,mode:'auto',size:'45 9/16 × 13 7/16',at:['10,12','15,17'],file:true,dimsHidden:true,notes:true,again:true});
 };

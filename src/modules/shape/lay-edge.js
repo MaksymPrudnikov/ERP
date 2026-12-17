@@ -9,7 +9,7 @@
         segments превью, shapeDxfCoord, shapeHoleCenters (shape/schema)
    OUT: SHAPE_LAY_MODES, shapeLayNormalize, shapeLayMap, shapeLayUnmap,
         shapeLayIdentity, shapeLayEdges, shapeLayMatrix, shapeLayPoints,
-        shapeLaySame, shapeLayNearEdges, shapeLayDrawnPreview
+        shapeLaySame, shapeLayNearEdges, shapeLayDrawnPreview, shapeLayNotes
 
    source.lay = {mode, edge, from, c, s, dx, dy}: from — контур как нарисовано
    (тот же порядок точек), точка превью = R·from + (dx, dy). Нет lay — фигура
@@ -85,4 +85,11 @@ function shapeLayNearEdges(P,segments,p){
 function shapeLayDrawnPreview(src){
   var pv=src&&src.preview;if(!pv)return null;
   return src.lay?Object.assign({},pv,{points:src.lay.from.map(function(p){return p.slice();})}):pv;
+}
+/* Размеры чертежа (shapeSketchNotes) — в координатах как нарисовано; на повёрнутой фигуре едут вместе с ней.
+   Размер по X или Y клиента (dx, dy) после поворота уже не по оси: остаётся, только если это сама линия между точками. */
+function shapeLayNotes(notes,src){
+  var L=src&&src.lay;if(!L||shapeLaySame(L,shapeLayIdentity()))return notes||[];
+  return (notes||[]).filter(function(n){if(n.k==='dist')return true;var i=n.k==='dx'?1:0;return Math.abs(n.p[i]-n.q[i])<1/128;})
+    .map(function(n){return Object.assign({},n,{k:'dist',p:shapeLayMap(L,n.p),q:shapeLayMap(L,n.q)});});
 }
