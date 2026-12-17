@@ -17,7 +17,7 @@ module.exports=async function({page,eq}){
   window.faAt=(x,y)=>{const T=shapeDrawnPreviewTransform(shapeDraftResult()),s=document.querySelector('#shapeLivePreview svg'),q=shapeAt(T,[x,y]),a=s.createSVGPoint();a.x=q[0];a.y=q[1];const w=a.matrixTransform(s.getScreenCTM());return [w.x,w.y];};
  });
 
- eq('число на чертеже: «20» у центра окна 4 × 4 — после «2» чертёж и поле на месте (красное), после «0» центр 20; R 60 не влезает — красное, Enter — сказать почему и оставить R 5',await (async()=>{
+ eq('число на чертеже: «20» у центра окна 4 × 4 — после «2» чертёж и поле на месте (красное), после «0» центр 20; R 60 не влезает — красное, Enter — окно называет самый большой радиус для угла (A2) и оставляет R 5',await (async()=>{
   await p.evaluate(()=>{faOpen();addShapeFeature('cutout');render();window.said=[];window.alert=m=>said.push(String(m));});
   const id=await p.evaluate(()=>sDraft.features.find(f=>f.type==='cutout').id),val=()=>p.evaluate(()=>{const f=sDraft.features.find(f=>f.type==='cutout');return inch(f.y)+inch(f.height)/2;});
   await press(...(await p.evaluate(i=>faNum(i+':v'),id)));const box=p.locator('input[data-layout-edit]');await box.fill('');await p.keyboard.type('2',{delay:60});
@@ -25,7 +25,7 @@ module.exports=async function({page,eq}){
   await p.evaluate(()=>{faOpen(()=>{sDraft.features=[{id:'r1',type:'radius',vertexId:shapeDraftGeometry().vertices[0].id,radius:'5'}];});said.length=0;});
   const key=await p.evaluate(()=>'radius:R:'+sDraft.features[0].vertexId);await press(...(await p.evaluate(k=>faNum(k),key)));const rb=p.locator('input[data-layout-edit]');await rb.fill('');await p.keyboard.type('60',{delay:60});
   const r=[await p.evaluate(()=>faOk()),await rb.evaluate(n=>n.classList.contains('bad'))];await p.keyboard.press('Enter');await p.waitForTimeout(150);
-  return {one,two,r,after:await p.evaluate(()=>[faOk(),sDraft.features[0].radius==='5'||sDraft.features[0].radius==='6',/^This number does not fit: /.test(said[0]||'')])};
+  return {one,two,r,after:await p.evaluate(()=>[faOk(),sDraft.features[0].radius==='5'||sDraft.features[0].radius==='6',/^R 60 does not fit corner \S+\. The largest radius that fits is R /.test(said[0])&&said.length===1])};
  })(),{one:[true,true],two:[true,false,20],r:[true,true],after:[true,true,true]});
 
  eq('клик по числу под чужой линией размера берёт число; R, введённый на чертеже, — сразу в открытой карточке',await (async()=>{
