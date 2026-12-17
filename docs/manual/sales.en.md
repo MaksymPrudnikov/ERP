@@ -473,6 +473,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - Where to measure from is **Reference** on the card: one end of the edge, the other, or **Center** — exactly in the
   middle of the edge (the cutout side), the size measured from its start (from the bottom on the left and right edges).
   The same for an own 2D model.
+- **A radius on an inside corner** (Radius corner, Dec 16, 2026): set like on an outside corner (a notch, an L) — the same arc
+  on the drawing and in the DXF. A radius more than half of a neighbour edge is a warning, not an error. A radius the shape
+  cannot be built with is not taken on any corner: the field keeps the old number, and a message gives the largest radius for that corner.
 - **A corner with a radius** (Radius corner): hinges and clamps are measured from the glass corner without the radius —
   from the very bottom (top, side); the radius does not move them. On the drawing the neighbour edge is carried to that
   corner and on to the size with a thin dashed line. A hinge placed on the radius itself (closer to the corner than the

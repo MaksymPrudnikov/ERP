@@ -463,10 +463,10 @@ module.exports=async function({page,eq}){
 
  /* Радиус на выступающем углу у выреза (владелец, 03.12.2026: «согласен, нужно исправить»). */
  const z=await page(undefined,{width:1400,height:900});
- eq('радиус у выреза справа сверху, на любом выступающем углу: режущий габарит остаётся 48 × 60; внутренний угол — как был, нельзя',await z.p.evaluate(()=>{
+ eq('радиус у выреза справа сверху, на любом выступающем углу: режущий габарит остаётся 48 × 60; внутренний угол V4 (A2, 16.12.2026) — тоже строится, габарит тот же',await z.p.evaluate(()=>{
   tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';setShapeCorner('tr','single');setShapeExtra('E','14');setShapeExtra('F','10');setShapeC('46');
   const ids=ShapeModule.compute(sDraft).geometry.vertices.map(v=>v.id),cut=(set,rad)=>{sDraft.features=set.map((v,i)=>({id:'f'+i,type:'radius',vertexId:v,radius:String(rad)}));const r=ShapeModule.compute(sDraft);return r.valid?r.cutting.width.toFixed(3)+' × '+r.cutting.height.toFixed(3):'no';};
   return ids.map(v=>v+' '+cut([v],1)+' · '+cut([v],2)).concat(cut(['V3','V5'],2),cut(ids.filter(v=>v!=='V4'),1.5));
- }).catch(e=>e.message),['BL','TL','V3'].map(v=>v+' 48.000 × 60.000 · 48.000 × 60.000').concat('V4 no · no',['V5','BR'].map(v=>v+' 48.000 × 60.000 · 48.000 × 60.000'),'48.000 × 60.000','48.000 × 60.000'));
+ }).catch(e=>e.message),['BL','TL','V3','V4','V5','BR'].map(v=>v+' 48.000 × 60.000 · 48.000 × 60.000').concat('48.000 × 60.000','48.000 × 60.000'));
  await z.c.close();
 };
