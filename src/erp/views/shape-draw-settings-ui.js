@@ -3,7 +3,7 @@
    План правок 15.12, D2. Вид панели согласован с владельцем 16.12 (рисунок D2_шестерёнка_3_просто):
    только переключатели, без «As Data»; выделено то, что действует сейчас. Значения по умолчанию —
    в Data → Company & print → Forms → Drawing (erp/documents/drawing-form); здесь хранится только то,
-   что у этого чертежа иначе (def.drawingStyle), и оно идёт на печатный лист. Выбор, равный Data,
+   что у этого чертежа иначе (def.drawingStyle), и оно идёт на экран (shape-screen-style-ui) и на лист. Выбор, равный Data,
    не хранится. Text size и Lines — множитель к Data (S ×0,8 · L ×1,25; Thin ×0,7 · Thick ×1,4).
    Custom (рисунок D2_шестерёнка_9, согласован 16.12): в ячейке число, стрелки ▲▼ — текст шагом 1 px,
    линии шагом 0,1 px; у общей строки это числа размеров / размерных линий, у строк By kind — свой вид.
@@ -114,7 +114,7 @@ function shapeDrawSetPanel(metricOff){
       return '<button type="button" class="'+(now===o[0]?'on':'')+'" '+onAct('click',shapeDrawPick,k,o[0])+'>'+esc(o[1])+'</button>';}).join('')+'</div></div>';};
   return '<div class="shape-draw-panel" data-draw-panel'+(sDrawSetOpen?'':' hidden')+'>'+
     '<b>On screen</b>'+shapeMetricToggleButton(metricOff)+
-    '<b>Printed sheet</b>'+SHAPE_DRAW_PICKS.map(row).join('')+SHAPE_DRAW_SIZES.map(shapeDrawSizeRows).join('')+
+    '<b>Drawing · screen and print</b>'+SHAPE_DRAW_PICKS.map(row).join('')+SHAPE_DRAW_SIZES.map(shapeDrawSizeRows).join('')+
     (sDraft.drawingStyle?'<button type="button" class="shape-draw-reset" '+onAct('click',shapeDrawStyleReset)+'>Reset</button>':'')+'</div>';
 }
 function shapeDrawSetButton(metricOff){

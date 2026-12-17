@@ -131,6 +131,8 @@ function shapeRegisterLabelEdits(){
       render();
     }};
   });
+  /* Радиус и вырез — в единицах чертежа (экран в мм — поле в мм); Ø отверстия остаётся в дюймах, как на листе. */
+  if(typeof shapeEditUnits==='function')Object.keys(SHAPE_LAYOUT_EDIT).forEach(function(k){if(/^(radius:R:|cut:)/.test(k))shapeEditUnits(SHAPE_LAYOUT_EDIT[k]);});
 }
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
 function shapeSetManufacturingModel(id,value){

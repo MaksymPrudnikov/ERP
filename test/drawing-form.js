@@ -32,7 +32,7 @@ module.exports=async function({page,eq}){
   dfSave({units:'mm',alt:'in16'});const h=dfSheet(o),alt=dfDoc(h).querySelector('.shape-alt-units');
   return {mm,dec,both:[[...dfDoc(h).querySelectorAll('.shape-alt-units')].map(a=>a.parentNode.textContent).sort(),alt.getAttribute('font-size'),dfDoc(h).querySelector('.sheet-size').textContent],screen:[shapeDrawingDim(30.25),shapeAnnDim(3.25),DIM_PRINT]};
  }),{mm:{nums:['1803.4','1803.4','939.8','939.8'],fin:'Finished 939.8 mm × 1803.4 mm'},dec:['37.00','37.00','71.00','71.00'],
-  both:[['1803.4 (71″)','1803.4 (71″)','939.8 (37″)','939.8 (37″)'],'80%','Finished 939.8 mm (37″) × 1803.4 mm (71″)'],screen:['30 1/4','3-1/4',null]});
+  both:[['1803.4(71″)','1803.4(71″)','939.8(37″)','939.8(37″)'],'80%','Finished 939.8 mm (37″) × 1803.4 mm (71″)'],screen:['30 1/4','3-1/4',null]});
  eq('Drawing form: look — colors, line widths and service label size only for what was changed; size, no white under numbers, landscape paper',await t.p.evaluate(()=>{
   const o=dfOrder();dfSave({edge:'#b42318',line:'#2563eb',edgeW:3,size:75,bg:false,paper:'landscape',text:'red;}x',serviceSize:20});
   printSheetPrepare([dfSheet(o)],'',salesSheetFitDrawing);const host=document.getElementById('printSheetHost'),root=host.querySelector('.print-shape-sheet');

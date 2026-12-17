@@ -60,10 +60,16 @@ function dimPrintText(v){
   var main=dimUnitText(v,p.units||'in16',true);
   return p.alt&&p.alt!==p.units?main+' ('+dimUnitText(v,p.alt,true)+')':main;
 }
-/* Вторые единицы в готовом SVG — серой подписью меньшим кеглем. Маркер в
-   атрибуте (подсказка, data-) просто становится пробелом. */
+/* Вторые единицы в готовом SVG — серой подписью меньшим кеглем, строкой под
+   числом (владелец, 17.12.2026: «одно под другим», как в Metric detail). Пара
+   стоит на месте прежнего числа: число поднимается на полстроки, вторые
+   единицы — на полстроки ниже. У подписи без x (или с tspan внутри) — как
+   раньше, в скобках рядом. Маркер в атрибуте (подсказка, data-) просто
+   становится пробелом. */
 function dimPrintAltSvg(svg){
-  return String(svg).replace(/⁣([^<"⁣]*)(?=<)/g,'<tspan class="shape-alt-units" font-size="80%"> $1</tspan>').replace(/⁣/g,' ');
+  return String(svg).replace(/(<text\b[^>]*?\sx=["']([-\d.e]+)["'][^>]*>)([^<]*)⁣([^<"⁣]*)(?=<\/text>)/g,function(m,open,x,main,alt){
+    return open+'<tspan dy="-0.5em">'+main+'</tspan><tspan class="shape-alt-units" x="'+x+'" dy="1.05em" font-size="80%">'+alt+'</tspan>';
+  }).replace(/⁣([^<"⁣]*)(?=<)/g,'<tspan class="shape-alt-units" font-size="80%"> $1</tspan>').replace(/⁣/g,' ');
 }
 function fabParseDimStrict(v){
   if(typeof v==='number')return isFinite(v)?{ok:true,v:v}:{ok:false,v:0};

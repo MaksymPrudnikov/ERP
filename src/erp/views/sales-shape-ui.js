@@ -304,6 +304,8 @@ function shapeDxfPreviewSvg(source,includeMarks,still){
   </svg>`;
 }
 function shapeDrawnProductionSvg(result,interactive,extra){
+  /* Экран — с настройкой шестерёнки и Data, как лист (shape-screen-style-ui, владелец 17.12.2026). */
+  if(interactive&&typeof shapeScreenStyleOn==='function'&&shapeScreenStyleOn(extra))return shapeScreenStyledSvg(result,extra);
   if(interactive)shapeRegisterLabelEdits();
   /* extra — режим печатного листа: он несёт свою шапку и свою подпись, поэтому
      чертёж рисуется без заголовка и в чёрно-белом варианте. */
@@ -395,9 +397,15 @@ function shapeMenusOnTop(){
     var x=s.inverse().multiply(a),g=document.createElementNS('http://www.w3.org/2000/svg','g'),b=m.getBBox?m.getBBox():{x:0,y:0,width:0,height:0},
         cx=b.x+b.width/2,cy=b.y+b.height/2,px=x.a*cx+x.c*cy+x.e,py=x.b*cx+x.d*cy+x.f,k=m.getAttribute('data-menu-key');
     if(k!=null){var pin=SHAPE_LAYOUT_MENU_SHEET[k];if(pin){px=pin[0];py=pin[1];}else{SHAPE_LAYOUT_MENU_SHEET={};SHAPE_LAYOUT_MENU_SHEET[k]=[px,py];}}
+    /* Меню целиком на листе: у цепочки на скосе край проверялся в повёрнутых осях, и у левой кромки поле числа уходило за
+       лист (владелец, 17.12.2026). Прижать внутрь со всех сторон — и запомненное место тоже. */
+    var vb=svg.viewBox&&svg.viewBox.baseVal;
+    if(vb&&vb.width>0&&vb.height>0){px=shapeMenuClamp(px,b.width,vb.x,vb.width);py=shapeMenuClamp(py,b.height,vb.y,vb.height);}
     g.setAttribute('data-menu-top','');g.setAttribute('transform','translate('+(px-cx)+' '+(py-cy)+')');svg.appendChild(g);g.appendChild(m);
   });
 }
+/* Середина меню шириной w — внутри [lo, lo + span] с отступом 4; меню шире листа — по середине листа. */
+function shapeMenuClamp(c,w,lo,span){var h=w/2+4;return span<2*h?lo+span/2:Math.max(lo+h,Math.min(lo+span-h,c));}
 /* ---------- Действие мышью на чертеже: отклик сразу, пересборка — следом ----------
    Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». Пересборка чертежа занимает целый кадр (на слабом ПК —
    сотни мс), и пока она идёт, экран стоит: ни нажатия, ни ответа. Поэтому отпускание мыши и клик на чертеже
