@@ -2437,7 +2437,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       const keys=Object.keys(sDraft.source).sort(),json=JSON.stringify(sDraft),rawName=!!document.querySelector('.shape-dxf-name [data-raw]'),svg=!!document.querySelector('#shapeLivePreview svg[aria-label="Production Drawing"]');
       const before={kind:sDraft.source.kind,name:sDraft.source.fileName,keys:keys,previewKeys:Object.keys(sDraft.source.preview).sort(),rawBodyLeaked:json.includes('$INSUNITS')||json.includes('LWPOLYLINE'),rawName:rawName,svg:svg,width16:sDraft.source.preview.width16,height16:sDraft.source.preview.height16};
       removeShapeDxf();before.removed=sDraft.source;return before;
-    }), {kind:'dxf',name:'Fusion деталь 01.dxf',keys:['fileName','fileSize','kind','note','preview','uploadedAt'],previewKeys:['height16','points','segments','units','width16'],rawBodyLeaked:false,rawName:true,svg:true,width16:391,height16:1295,removed:{kind:'drawn',fileName:'',fileSize:0,uploadedAt:'',note:''}});
+    }), {kind:'dxf',name:'Fusion деталь 01.dxf',keys:['fileName','fileSize','kind','lay','note','preview','uploadedAt'],previewKeys:['height16','points','segments','units','width16'],rawBodyLeaked:false,rawName:true,svg:true,width16:391,height16:1295,removed:{kind:'drawn',fileName:'',fileSize:0,uploadedAt:'',note:''}});
     await dxfUi.c.close();
 
     const dxfSales = await page();

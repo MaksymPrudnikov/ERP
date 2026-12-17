@@ -26,12 +26,16 @@ function shapeLaySize(P){var b=fabEdgeBounds(P);return {width16:Math.round((b.ma
 /* Auto: прямоугольник реза с бордером меньше всего. Равные — как нарисовано, потом длинная кромка. */
 function shapeLayBest(def,from){
   var cands=[{edge:0,m:shapeLayIdentity()}].concat(shapeLayEdges(from,def.source.preview.segments).filter(function(e){return e.len>=.5;}).slice(0,8).map(function(e){return {edge:e.i,m:shapeLayMatrix(from,e.i)};}));
-  var best=null,first=null;
-  cands.forEach(function(c){
-    var P=shapeLayPoints(from,c.m),d=JSON.parse(JSON.stringify(def)),a,f=null;
+  /* Мера одна для всех: рез (footprint), если он посчитан у каждого варианта, иначе габарит контура. */
+  var all=cands.map(function(c){
+    var P=shapeLayPoints(from,c.m),d=JSON.parse(JSON.stringify(def)),f=null;
     d.source.preview=Object.assign({},d.source.preview,{points:P},shapeLaySize(P));delete d.source.lay;
+    d.w=frac64(d.source.preview.width16/16);d.h=frac64(d.source.preview.height16/16);
     try{var r=ShapeModule.compute(d);f=r&&r.productionCutting&&r.productionCutting.footprint;}catch(e){f=null;}
-    var b=fabEdgeBounds(P);a=f&&f.width>0&&f.height>0?f.width*f.height:(b.maxX-b.minX)*(b.maxY-b.minY);
+    var b=fabEdgeBounds(P);return {c:c,f:f&&f.width>0&&f.height>0?f.width*f.height:0,b:(b.maxX-b.minX)*(b.maxY-b.minY)};
+  }),useF=all.every(function(x){return x.f>0;}),best=null,first=null;
+  all.forEach(function(x){
+    var a=useF?x.f:x.b,c=x.c;
     if(!best||a<best.a-1e-9)best={a:a,edge:c.edge,m:c.m};
     if(!c.edge&&!first)first={a:a,edge:0,m:c.m};
   });
