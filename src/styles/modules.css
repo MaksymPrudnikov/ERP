@@ -1056,3 +1056,8 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-view-tabs .shape-draw-kind .shape-draw-seg button{padding:4px 2px;font-size:9px}
 /* Bold off (Data → Forms → Drawing или шестерёнка чертежа, D2): весь текст чертежа на листе — обычным. */
 .print-shape-sheet.dw-thin .sheet-field svg text{font-weight:400!important}
+/* Pick у отсчёта отверстия (shape-ref-pick-ui) */
+.shape-ref-pick-row{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.shape-ref-pick,.shape-ref-by{display:inline-flex;align-items:center;gap:4px}.shape-ref-pick small{color:var(--mut);font-size:9px}.shape-ref-pick-row button.on{background:var(--success);border-color:var(--success);color:var(--on-solid)}
+.shape-ref-pick-edge{stroke:var(--success);stroke-width:7;stroke-opacity:.35;stroke-linecap:round;pointer-events:none}.shape-ref-pick-corner{fill:var(--surface);stroke:var(--success);stroke-width:2;pointer-events:none}
+/* Пока идёт выбор, тап идёт самому чертежу: подписи, размеры и метки его не перехватывают. */
+.shape-drawn-production-interactive.ref-picking *{pointer-events:none}
