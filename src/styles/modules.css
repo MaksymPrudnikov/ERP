@@ -1061,3 +1061,5 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-ref-pick-edge{stroke:var(--success);stroke-width:7;stroke-opacity:.35;stroke-linecap:round;pointer-events:none}.shape-ref-pick-corner{fill:var(--surface);stroke:var(--success);stroke-width:2;pointer-events:none}
 /* Пока идёт выбор, тап идёт самому чертежу: подписи, размеры и метки его не перехватывают. */
 .shape-drawn-production-interactive.ref-picking *{pointer-events:none}
+/* Orientation фигуры из DXF и 2D sketch (shape-lay-edge-ui) */
+.shape-lay-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.shape-lay-row>span:first-child{color:var(--mut);font-size:11px}.shape-lay-seg{display:inline-flex;gap:4px}.shape-lay-row small{color:var(--mut);font-size:10px}
