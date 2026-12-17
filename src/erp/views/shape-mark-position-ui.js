@@ -149,6 +149,8 @@ function shapeRefSlanted(s){
    ↔ ('h') или ↕ ('v'). d — число, плюс — внутрь стекла; foot — основание размера на линии кромки; ext — конец кромки,
    если основание на её продолжении (на чертеже — тонкая выносная от него). */
 function shapeRefDim(g,dat,axis,ref,by,p){
+  /* Отсчёт от кромки или угла, выбранных на чертеже (shape-ref-pick-ui). Нет такой у фигуры — от Left / Bottom. */
+  if(shapeRefIsPick(ref)){var pk=shapeRefPickDim(g,axis,ref,by,p);if(pk)return pk;ref='center';}
   ref=shapeRefMeasure(axis,ref);
   var into=ref==='left'||ref==='bottom'?1:-1,k=axis==='h'?0:1,s=dat.seg&&dat.seg[ref];
   if(shapeRefSlanted(s)){
@@ -166,7 +168,8 @@ function shapeRefPosition(g,id,x,y,hRef,vRef){
   var dat=shapeRefDatums(g,x,y),p=[x,y],hBy=shapeRefBy(id,'h'),vBy=shapeRefBy(id,'v');
   var hd=shapeRefDim(g,dat,'h',hRef,hBy,p),vd=shapeRefDim(g,dat,'v',vRef,vBy,p);
   return {hRef:hRef,vRef:vRef,hDistance:shapeSnapManufacturing16(hd.d),vDistance:shapeSnapManufacturing16(vd.d),
-    hDatum:hd.foot[0],vDatum:vd.foot[1],hExt:hd.ext,hDim:hd,vDim:vd,hBy:hd.slant?hBy:null,vBy:vd.slant?vBy:null};
+    hDatum:hd.foot[0],vDatum:vd.foot[1],hExt:hd.ext,hDim:hd,vDim:vd,hBy:hd.slant?hBy:null,vBy:vd.slant?vBy:null,
+    hSide:hd.side||shapeRefMeasure('h',hRef),vSide:vd.side||shapeRefMeasure('v',vRef)};
 }
 /* Точка метки по двум её числам — так, как их видит человек (shapeRefDim). A — {ref, by, d}; у Center — fix, координата,
    которую держим (по умолчанию — середина габарита). Одна дверь для ввода числа (второе остаётся тем, что видели: над скосом
@@ -224,7 +227,7 @@ function shapeRefInput(g,pos,c,axis,d,off){
    (shapeCenterSync). Размер у него обычный — от левой кромки / от низа (shapeRefMeasure), без знака ℄ и минуса. Остальные —
    от кромки на линии точки (shapeRefDatums), как было. Одна дверь для окна, отверстия, штампа, Sandblast и привязок. */
 function shapeRefNorm(axis,ref){
-  if(ref==='center')return 'center';
+  if(ref==='center'||shapeRefIsPick(ref))return ref;
   if(axis==='h')return ref==='right'?'right':'left';
   return ref==='top'?'top':'bottom';
 }
@@ -241,10 +244,12 @@ function shapeRefOptionsHTML(axis,cur){
   var list=axis==='h'
     ?[['left','Left'],['center','Center'],['right','Right']]
     :[['bottom','Bottom'],['center','Center'],['top','Top']];
-  return list.map(function(o){return `<option value='${o[0]}' ${cur===o[0]?'selected':''}>${o[1]}</option>`;}).join('');
+  var picked=shapeRefIsPick(cur)?`<option value='${cur}' selected>${esc(shapeRefPickLabel(cur))}</option>`:'';
+  return picked+list.map(function(o){return `<option value='${o[0]}' ${cur===o[0]?'selected':''}>${o[1]}</option>`;}).join('');
 }
 function shapeRefHint(axis,ref){
   if(ref==='center')return 'centered · from the '+(axis==='h'?'left':'bottom')+' edge · 1/16″';
+  if(shapeRefIsPick(ref))return 'from the '+shapeRefPickLabel(ref).toLowerCase()+' · 1/16″';
   return 'from the '+ref+' edge · 1/16″';
 }
 /* Число ввели — отсчёт, который человек видел, записывается: иначе после ввода ERP сам брал ближнюю сторону и «20 снизу»
@@ -425,8 +430,8 @@ function shapeSetManufacturingHoleReference(id,axis,ref){
     }
     item.x=q.x;item.y=q.y;
   }
-  if(axis==='h'&&(ref==='left'||ref==='right'||ref==='center'))item.hRef=ref;
-  if(axis==='v'&&(ref==='bottom'||ref==='top'||ref==='center'))item.vRef=ref;
+  if(axis==='h'&&(ref==='left'||ref==='right'||ref==='center'||shapeRefIsPick(ref)))item.hRef=ref;
+  if(axis==='v'&&(ref==='bottom'||ref==='top'||ref==='center'||shapeRefIsPick(ref)))item.vRef=ref;
   render();
 }
 function shapeSetManufacturingHoleDistance(id,axis,v){

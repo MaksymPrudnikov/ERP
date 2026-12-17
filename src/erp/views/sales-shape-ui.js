@@ -248,6 +248,7 @@ function shapeDrawnPreviewTransform(result,extra){
   F.P=P;F.lite=!!(extra&&extra.lite);F.unit=!F.lite||extra.lite.index==='dxf';return F;
 }
 function shapePlaceManufacturingFromEvent(ev,svg){
+  if(sRefPick)return shapeRefPickFromEvent(ev,svg);
   if(!sManufacturingPlace)return;
   var external=shapeIsDxfSource(sDraft),r=shapeDraftResult(),T=external?(typeof shapeProdDxfTransform==='function'?shapeProdDxfTransform():shapeDxfPreviewTransform(sDraft.source)):shapeDrawnPreviewTransform(r);if(!T)return;
   if(ev.target&&ev.target.closest&&ev.target.closest('.frit-pattern-sample'))return;
@@ -338,9 +339,9 @@ function shapeDrawnProductionBody(svg,T,interactive){
   /* Бары — в камере юнита: на листе одного стекла их нет. */
   /* Размерам раскладки стрелка нужна и без меток и вырезов (владелец, 09.12.2026: «нет штампа — нет стрелочек»). */
   var bars=T.lite&&!T.unit?'':shapeMuntinBarsSvg(T);
-  var extra=bars+marks+((dims||bars)&&!marks?shapeDimArrowDefs():'')+dims;
+  var extra=bars+marks+((dims||bars)&&!marks?shapeDimArrowDefs():'')+dims+(interactive?shapeRefPickOverlaySvg(T):'');
   if(extra)svg=svg.replace('</svg>',extra+'</svg>');
-  if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace?' placing':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
+  if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace||sRefPick?' placing':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
   return svg;
 }
 function shapePreviewMarkup(r){

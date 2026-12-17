@@ -147,6 +147,7 @@
   "src/erp/views/shape-dim-chain-ui.js",
   "src/erp/views/shape-mark-drawing-ui.js",
   "src/erp/views/shape-mark-cards-ui.js",
+  "src/erp/views/shape-ref-pick-ui.js",
   "src/erp/views/shape-features-ui.js",
   "src/erp/views/shape-radius-fit-ui.js",
   "src/erp/views/shape-edge-matrix-ui.js",

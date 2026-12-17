@@ -280,7 +280,7 @@ function shapeManufacturingMarkersSvg(source,T){
       var p0=shapeManufacturingHolePosition(item,g),c0=p0&&shapeAt(T,[item.x,item.y]);if(!p0)return;
       var h0=shapeAt(T,[p0.hDatum,item.y])[0],
           v0=shapeAt(T,[item.x,p0.vDatum])[1],
-          s0=p0.hRef==='right'&&Math.abs(h0-c0[0])>=30||p0.hRef!=='right'&&Math.abs(h0-c0[0])<30?1:-1;
+          s0=(p0.hSide||p0.hRef)==='right'&&Math.abs(h0-c0[0])>=30||(p0.hSide||p0.hRef)!=='right'&&Math.abs(h0-c0[0])<30?1:-1;
       placedLabels.push({x:c0[0]+s0*19-9,y:(c0[1]+v0)/2-22,w:18,h:44});
       return;
     }
@@ -288,7 +288,7 @@ function shapeManufacturingMarkersSvg(source,T){
     var pos=shapeManufacturingHolePosition(item,g),
         c=shapeAt(T,[item.x,item.y]),
         v=shapeAt(T,[item.x,pos.vDatum])[1],
-        s=pos.hRef==='right'?-1:1,
+        s=(pos.hSide||pos.hRef)==='right'?-1:1,
         lx=c[0]+s*shapeHoleLaneShift(lanes[item.id],Math.abs(c[0]-shapeAt(T,[pos.hDatum,item.y])[0]));
     placedLabels.push({x:lx-3,y:Math.min(c[1],v),w:6,h:Math.abs(c[1]-v)},{x:lx+s*19-9,y:(c[1]+v)/2-26,w:18,h:52});
   });
@@ -297,7 +297,7 @@ function shapeManufacturingMarkersSvg(source,T){
   var holeDims=function(item){
     var pos=shapeManufacturingHolePosition(item,g);if(!pos)return '';
     var d=fabParseDimStrict(item.diameter),r=Math.max(4,(d.ok&&d.v>0?d.v:.75)*T.sc/2),gat=shapeAt(T,[item.x,item.y]);
-    return shapeRefExtSvg(T,pos,item.id)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
+    return shapeRefExtSvg(T,pos,item.id)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:(pos.hSide||pos.hRef)==='right',top:(pos.vSide||pos.vRef)==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
   };
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
   /* Чертёж DXF (T.plan) строку D3 не ставит, своего контура в рамке нет — подписи Ø остаются у отверстий, как раньше. */
@@ -327,7 +327,7 @@ function shapeManufacturingMarkersSvg(source,T){
       if(!pos)return '';
       /* Выноска начинается ОТ ТОЙ ЖЕ кромки, по которой посчитана цифра. */
       var hRefX=shapeAt(T,[pos.hDatum,pt.y])[0],vRefY=shapeAt(T,[pt.x,pos.vDatum])[1];
-      var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+      var sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
       var diamDirX=sideRight?-1:1,diamDirY=sideTop?-1:1;
       /* У пары и тройки внутренние C-C занимают промежуток МЕЖДУ центрами, и
          выноска диаметра ложилась прямо на размерную линию. Уводим её в сторону
@@ -491,7 +491,7 @@ function shapeCutoutDimsSvg(T){
     if(!isFinite(cx)||!isFinite(cy))return '';
     var pos=shapeCutoutCenterPosition(f,{P:T.P,b:T.b});if(!pos)return '';
     var px=shapeAt(T,[cx,cy]),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id;
-    var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+    var sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
     var hRefX=shapeAt(T,[pos.hDatum,cy])[0],vRefY=shapeAt(T,[cx,pos.vDatum])[1];
     return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
@@ -527,7 +527,7 @@ function shapePointAnnotationDimsSvg(rows,T){
   if(!rows.length)return '';
   return rows.map(function(row,i){
     var f=row.f,pos=shapeStampPosition(f,{P:T.P,b:T.b});if(!pos)return '';
-    var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+    var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
     var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
     return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
