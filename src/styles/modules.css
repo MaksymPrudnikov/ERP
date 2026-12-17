@@ -737,6 +737,16 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .print-shape-sheet .sheet-field svg :is(.shape-feature-text,.shape-mi-marker text){fill:var(--dw-ftext,var(--dw-text,var(--text)))!important}
 .print-shape-sheet .sheet-field svg .shape-alt-units{fill:var(--dw-alt,var(--text-3))!important}
 .print-shape-sheet .sheet-field svg .shape-inch-reference{fill:var(--inverse)!important}
+/* Экран редактора — с настройкой шестерёнки и Data (shape-screen-style-ui, владелец 17.12.2026): толщины, кегли подписей,
+   Bold и подложка — как на листе; цвета экрана свои. Полосы ловли, меню и след скрытого размера не трогаются. */
+.shape-drawn-production-interactive.dw-w-line :is(line,path,polyline,polygon,circle,ellipse):not(.shape-edge,.shape-sheet-glass,.shape-dim-hit,.shape-layout-hit,.shape-prod-edge-hit,.shape-feature,.shape-feature *,.shape-dim-menu *,.shape-dim-ghost *){stroke-width:var(--dw-line-w)!important}
+.shape-drawn-production-interactive.dw-w-edge :is(.shape-edge,.shape-sheet-glass){stroke-width:var(--dw-edge-w)!important}
+.shape-drawn-production-interactive.dw-w-feature :is(.shape-feature,.shape-feature *):not(text,tspan){stroke-width:var(--dw-feature-w)!important}
+.shape-drawn-production-interactive.dw-fs-label :is(.shape-edge-label-outside,.shape-radius-callout text){font-size:var(--dw-label-fs)!important}
+.shape-drawn-production-interactive.dw-fs-ftext :is(.shape-feature-text,.shape-mi-marker text){font-size:var(--dw-ftext-fs)!important}
+.shape-drawn-production-interactive.dw-thin text:not(.shape-dim-menu *){font-weight:400!important}
+.shape-drawn-production-interactive.dw-nobg .shape-ann-bg{display:none}
+.shape-drawn-production-interactive .shape-alt-units{fill:var(--text-3)}
 .sheet-route{flex:0 0 auto;border-top:1px solid var(--text-3);padding-top:3px}
 .sheet-route-t{font-size:7.5px;letter-spacing:.11em;color:var(--text-2);font-weight:600;margin-bottom:2px}
 /* Маршрут таблицей: он тут только для сверки с чертежом — настоящий путь

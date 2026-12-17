@@ -188,7 +188,7 @@ function shapeDimChainSvg(o){
   var fkey=free?(shapeMbMm(o.T)?'mm:':'')+o.id+(fab?':'+o.axis:''):'',hidden=!free&&shapeDimHidden(sDraft,o.id,o.axis);
   if(fab){
     o=Object.assign({},o,{fabDims:o.id});
-    SHAPE_LAYOUT_EDIT[fkey]=shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1});
+    SHAPE_LAYOUT_EDIT[fkey]=shapeEditUnits(shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1}));
     /* Фурнитура на скосе: «вдоль кромки / ↔ / ↕» (владелец 02.12.2026) — те же кнопки в меню числа. */
     /* Отверстие, окно, штамп от косой кромки — те же три: от кромки, ↔, ↕ (владелец 16.12.2026). */
     if(o.by!=null)SHAPE_LAYOUT_EDIT[fkey].extra=[['edge',''],['↔','h'],['↕','v']].map(function(b){
