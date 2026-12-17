@@ -59,18 +59,22 @@ module.exports=async function({page,eq}){
   const printed=[...dfDoc(dfSheet(o)).querySelectorAll('.sheet-field svg text')].some(e=>e.textContent==='939.8');
   return {parts,add,live,hits,panel,liveMm,dirty,saved:DB.formTemplate.drawing.style.units,printed,sample:s.sample.startsWith(o.id+'|')};
  }),{parts:['Header','Info','Drawing','Route','Footer'],add:['+ Text','+ Field','+ Picture'],live:true,hits:['head|customer','head|po','head|order','foot|tag','foot|date'],panel:true,liveMm:true,dirty:true,saved:'mm',printed:true,sample:true});
- eq('Drawing form: Lines — Thinner / As now / Bolder for all lines, − and + per line; Colors — All black; the ruler and guides on the sheet',await t.p.evaluate(()=>{
+ eq('Drawing form: two blocks — Print style with S / M / L tables (empty S and L follow M, every cell editable, the gear takes them) and Default for new drawings; Colors — All black; the ruler and guides on the sheet',await t.p.evaluate(()=>{
   dfOrder();dfOpen();formsSelect('drawing','');const btn=(sel,txt)=>[...document.querySelectorAll(sel+' button')].find(b=>b.textContent===txt);
-  btn('[data-draw-lines]','Bolder').click();const st=()=>drawStyle(formsDraft().tpl),bold=['edgeW','lineW','featureW'].map(k=>st()[k]);
-  const on=btn('[data-draw-lines]','Bolder').classList.contains('on');
-  document.querySelector('[data-draw-step="edgeW"] button[title="Less"]').click();const less=st().edgeW;
-  document.querySelector('[data-draw-step="dimSize"] button[title="More"]').click();const dim=st().dimSize;
+  const cell=k=>document.querySelector(`[data-draw-cell="${k}"]`),put=(k,v)=>{const e=cell(k);e.value=v;e.dispatchEvent(new Event('change'));};
+  const st=()=>drawStyle(formsDraft().tpl),blocks=[...document.querySelectorAll('[data-draw-block]')].map(e=>e.dataset.drawBlock);
+  const first=['dimSizeS','dimSize','dimSizeL','edgeWS','edgeW','edgeWL'].map(k=>cell(k).value),steps=!!document.querySelector('[data-draw-lines],[data-draw-step]');
+  put('dimSize','20');const follow=cell('dimSizeS').value;
+  put('edgeWL','3');put('dimSizeS','13');
+  const gear=[drawStyle(formsDraft().tpl,{lineScale:1.4}).edgeW,drawStyle(formsDraft().tpl,{textScale:.8}).dimSize,drawStyle(formsDraft().tpl,{textScale:1.25}).dimSize,drawStyle(formsDraft().tpl,{lineScale:.7}).edgeW];
+  put('dimSizeS','');const back=[cell('dimSizeS').value,st().dimSizeS];put('dimSize','');const mBack=st().dimSize;
+  const newBlock=!!document.querySelector('[data-draw-block="new"] [data-draw-units]')&&!!document.querySelector('[data-draw-block="new"] [data-draw-bold]');
   btn('[data-draw-colors]','All black').click();const black=[st().edge,st().text,st().altColor];
-  btn('[data-draw-lines]','As now').click();
+  put('edgeWL','');
   const sheet=document.querySelector('[data-forms-stage] .print-shape-sheet');
-  return {bold,on,less,dim,black,now:['edgeW','lineW','featureW'].map(k=>st()[k]),cls:sheet.className,ruler:!!document.querySelector('.fm-dsheet .fm-ruler.x')&&!!document.querySelector('.fm-dsheet [data-forms-ruler="y"]'),
+  return {blocks,first,steps,follow,gear,back,mBack,newBlock,black,cls:sheet.className,ruler:!!document.querySelector('.fm-dsheet .fm-ruler.x')&&!!document.querySelector('.fm-dsheet [data-forms-ruler="y"]'),
    margins:document.querySelectorAll('.fm-dsheet [data-forms-margin]').length,example:document.querySelector('[data-draw-example]').textContent};
- }),{bold:[2.8,1.5,2.3],on:true,less:2.6,dim:19,black:['#000000','#000000',''],now:[0,0,0],cls:'print-shape-sheet',ruler:true,margins:0,example:'Example: 33 1/4'});
+ }),{blocks:['print','new'],first:['14.4','18','22.5','1.3','1.9','2.7'],steps:false,follow:'16',gear:[3,13,25,1.3],back:['16',0],mBack:18,newBlock:true,black:['#000000','#000000',''],cls:'print-shape-sheet',ruler:true,margins:0,example:'Example: 33 1/4'});
  eq('Drawing form: blocks that overlap — marked on the sheet with a note, Save still works; Layer — To back puts the block under the drawing, To front over everything',await t.p.evaluate(async()=>{
   dfOrder();dfOpen();formsEdit(t=>{t.parts.head.blocks.push({id:'over',type:'text',text:'OVERLAPPING NOTE',place:'free',x:30,y:0,size:12,bold:true});});
   await new Promise(r=>setTimeout(r,50));
