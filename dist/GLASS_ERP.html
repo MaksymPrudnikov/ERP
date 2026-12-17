@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 258 модулей, 30 стиля.
+  Состав сборки: 259 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6oYljxMcXYK97TNSDU0N2UXeEkIoIFoGwBmCOAQe6iY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XsXFNb2Bw4LdZkvKQS8+ubuALz7gcjQcsmieiEXGG+I=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -1413,6 +1413,11 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-view-tabs .shape-draw-kind .shape-draw-seg button{padding:4px 2px;font-size:9px}
 /* Bold off (Data → Forms → Drawing или шестерёнка чертежа, D2): весь текст чертежа на листе — обычным. */
 .print-shape-sheet.dw-thin .sheet-field svg text{font-weight:400!important}
+/* Pick у отсчёта отверстия (shape-ref-pick-ui) */
+.shape-ref-pick-row{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.shape-ref-pick,.shape-ref-by{display:inline-flex;align-items:center;gap:4px}.shape-ref-pick small{color:var(--mut);font-size:9px}.shape-ref-pick-row button.on{background:var(--success);border-color:var(--success);color:var(--on-solid)}
+.shape-ref-pick-edge{stroke:var(--success);stroke-width:7;stroke-opacity:.35;stroke-linecap:round;pointer-events:none}.shape-ref-pick-corner{fill:var(--surface);stroke:var(--success);stroke-width:2;pointer-events:none}
+/* Пока идёт выбор, тап идёт самому чертежу: подписи, размеры и метки его не перехватывают. */
+.shape-drawn-production-interactive.ref-picking *{pointer-events:none}
 
 /* ---- src/styles/service-sets.css ---- */
 /* =====================================================================
@@ -5228,7 +5233,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='bd6fffe71ca7';
+var ERP_BUILD='589835ded418';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16612,7 +16617,8 @@ function shapeNormalizeManufacturingItem(raw){
     var fromFile=raw.fromFile===true;
     out.x=fromFile?x:Math.round(x*16)/16;out.y=fromFile?y:Math.round(y*16)/16;out.diameter=shapeTextValue(raw.diameter,'1/2');
     if(fromFile)out.fromFile=true;
-    out.hRef=raw.hRef==='right'||raw.hRef==='center'?raw.hRef:'left';out.vRef=raw.vRef==='top'||raw.vRef==='center'?raw.vRef:'bottom';
+    var pickRef=function(v){return typeof v==='string'&&/^[ec]\d+$/.test(v);};
+    out.hRef=raw.hRef==='right'||raw.hRef==='center'||pickRef(raw.hRef)?raw.hRef:'left';out.vRef=raw.vRef==='top'||raw.vRef==='center'||pickRef(raw.vRef)?raw.vRef:'bottom';
     var count=shapeHoleCount(raw);
     if(shapeHoleIsRowRaw(raw)){var rs=shapeHoleSpacing(raw);out.count=count;out.row=true;out.spacing=isFinite(rs)&&rs>0?rs:2;out.axis=shapeHoleAxis(raw);}
     else if(count===2){var spacing=shapeHoleSpacing(raw);out.count=2;out.spacing=isFinite(spacing)&&spacing>0?spacing:2;out.axis=shapeHoleAxis(raw);}
@@ -43981,6 +43987,7 @@ function shapeDrawnPreviewTransform(result,extra){
   F.P=P;F.lite=!!(extra&&extra.lite);F.unit=!F.lite||extra.lite.index==='dxf';return F;
 }
 function shapePlaceManufacturingFromEvent(ev,svg){
+  if(sRefPick)return shapeRefPickFromEvent(ev,svg);
   if(!sManufacturingPlace)return;
   var external=shapeIsDxfSource(sDraft),r=shapeDraftResult(),T=external?(typeof shapeProdDxfTransform==='function'?shapeProdDxfTransform():shapeDxfPreviewTransform(sDraft.source)):shapeDrawnPreviewTransform(r);if(!T)return;
   if(ev.target&&ev.target.closest&&ev.target.closest('.frit-pattern-sample'))return;
@@ -44071,9 +44078,9 @@ function shapeDrawnProductionBody(svg,T,interactive){
   /* Бары — в камере юнита: на листе одного стекла их нет. */
   /* Размерам раскладки стрелка нужна и без меток и вырезов (владелец, 09.12.2026: «нет штампа — нет стрелочек»). */
   var bars=T.lite&&!T.unit?'':shapeMuntinBarsSvg(T);
-  var extra=bars+marks+((dims||bars)&&!marks?shapeDimArrowDefs():'')+dims;
+  var extra=bars+marks+((dims||bars)&&!marks?shapeDimArrowDefs():'')+dims+(interactive?shapeRefPickOverlaySvg(T):'');
   if(extra)svg=svg.replace('</svg>',extra+'</svg>');
-  if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace?' placing':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
+  if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace||sRefPick?' placing':'')+(sRefPick?' ref-picking':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
   return svg;
 }
 function shapePreviewMarkup(r){
@@ -45390,6 +45397,8 @@ function shapeRefSlanted(s){
    ↔ ('h') или ↕ ('v'). d — число, плюс — внутрь стекла; foot — основание размера на линии кромки; ext — конец кромки,
    если основание на её продолжении (на чертеже — тонкая выносная от него). */
 function shapeRefDim(g,dat,axis,ref,by,p){
+  /* Отсчёт от кромки или угла, выбранных на чертеже (shape-ref-pick-ui). Нет такой у фигуры — от Left / Bottom. */
+  if(shapeRefIsPick(ref)){var pk=shapeRefPickDim(g,axis,ref,by,p);if(pk)return pk;ref='center';}
   ref=shapeRefMeasure(axis,ref);
   var into=ref==='left'||ref==='bottom'?1:-1,k=axis==='h'?0:1,s=dat.seg&&dat.seg[ref];
   if(shapeRefSlanted(s)){
@@ -45407,7 +45416,8 @@ function shapeRefPosition(g,id,x,y,hRef,vRef){
   var dat=shapeRefDatums(g,x,y),p=[x,y],hBy=shapeRefBy(id,'h'),vBy=shapeRefBy(id,'v');
   var hd=shapeRefDim(g,dat,'h',hRef,hBy,p),vd=shapeRefDim(g,dat,'v',vRef,vBy,p);
   return {hRef:hRef,vRef:vRef,hDistance:shapeSnapManufacturing16(hd.d),vDistance:shapeSnapManufacturing16(vd.d),
-    hDatum:hd.foot[0],vDatum:vd.foot[1],hExt:hd.ext,hDim:hd,vDim:vd,hBy:hd.slant?hBy:null,vBy:vd.slant?vBy:null};
+    hDatum:hd.foot[0],vDatum:vd.foot[1],hExt:hd.ext,hDim:hd,vDim:vd,hBy:hd.slant?hBy:null,vBy:vd.slant?vBy:null,
+    hSide:hd.side||shapeRefMeasure('h',hRef),vSide:vd.side||shapeRefMeasure('v',vRef)};
 }
 /* Точка метки по двум её числам — так, как их видит человек (shapeRefDim). A — {ref, by, d}; у Center — fix, координата,
    которую держим (по умолчанию — середина габарита). Одна дверь для ввода числа (второе остаётся тем, что видели: над скосом
@@ -45465,7 +45475,7 @@ function shapeRefInput(g,pos,c,axis,d,off){
    (shapeCenterSync). Размер у него обычный — от левой кромки / от низа (shapeRefMeasure), без знака ℄ и минуса. Остальные —
    от кромки на линии точки (shapeRefDatums), как было. Одна дверь для окна, отверстия, штампа, Sandblast и привязок. */
 function shapeRefNorm(axis,ref){
-  if(ref==='center')return 'center';
+  if(ref==='center'||shapeRefIsPick(ref))return ref;
   if(axis==='h')return ref==='right'?'right':'left';
   return ref==='top'?'top':'bottom';
 }
@@ -45482,10 +45492,12 @@ function shapeRefOptionsHTML(axis,cur){
   var list=axis==='h'
     ?[['left','Left'],['center','Center'],['right','Right']]
     :[['bottom','Bottom'],['center','Center'],['top','Top']];
-  return list.map(function(o){return `<option value='${o[0]}' ${cur===o[0]?'selected':''}>${o[1]}</option>`;}).join('');
+  var picked=shapeRefIsPick(cur)?`<option value='${cur}' selected>${esc(shapeRefPickLabel(cur))}</option>`:'';
+  return picked+list.map(function(o){return `<option value='${o[0]}' ${cur===o[0]?'selected':''}>${o[1]}</option>`;}).join('');
 }
 function shapeRefHint(axis,ref){
   if(ref==='center')return 'centered · from the '+(axis==='h'?'left':'bottom')+' edge · 1/16″';
+  if(shapeRefIsPick(ref))return 'from the '+shapeRefPickLabel(ref).toLowerCase()+' · 1/16″';
   return 'from the '+ref+' edge · 1/16″';
 }
 /* Число ввели — отсчёт, который человек видел, записывается: иначе после ввода ERP сам брал ближнюю сторону и «20 снизу»
@@ -45666,8 +45678,8 @@ function shapeSetManufacturingHoleReference(id,axis,ref){
     }
     item.x=q.x;item.y=q.y;
   }
-  if(axis==='h'&&(ref==='left'||ref==='right'||ref==='center'))item.hRef=ref;
-  if(axis==='v'&&(ref==='bottom'||ref==='top'||ref==='center'))item.vRef=ref;
+  if(axis==='h'&&(ref==='left'||ref==='right'||ref==='center'||shapeRefIsPick(ref)))item.hRef=ref;
+  if(axis==='v'&&(ref==='bottom'||ref==='top'||ref==='center'||shapeRefIsPick(ref)))item.vRef=ref;
   render();
 }
 function shapeSetManufacturingHoleDistance(id,axis,v){
@@ -47162,7 +47174,7 @@ function shapeManufacturingMarkersSvg(source,T){
       var p0=shapeManufacturingHolePosition(item,g),c0=p0&&shapeAt(T,[item.x,item.y]);if(!p0)return;
       var h0=shapeAt(T,[p0.hDatum,item.y])[0],
           v0=shapeAt(T,[item.x,p0.vDatum])[1],
-          s0=p0.hRef==='right'&&Math.abs(h0-c0[0])>=30||p0.hRef!=='right'&&Math.abs(h0-c0[0])<30?1:-1;
+          s0=(p0.hSide||p0.hRef)==='right'&&Math.abs(h0-c0[0])>=30||(p0.hSide||p0.hRef)!=='right'&&Math.abs(h0-c0[0])<30?1:-1;
       placedLabels.push({x:c0[0]+s0*19-9,y:(c0[1]+v0)/2-22,w:18,h:44});
       return;
     }
@@ -47170,7 +47182,7 @@ function shapeManufacturingMarkersSvg(source,T){
     var pos=shapeManufacturingHolePosition(item,g),
         c=shapeAt(T,[item.x,item.y]),
         v=shapeAt(T,[item.x,pos.vDatum])[1],
-        s=pos.hRef==='right'?-1:1,
+        s=(pos.hSide||pos.hRef)==='right'?-1:1,
         lx=c[0]+s*shapeHoleLaneShift(lanes[item.id],Math.abs(c[0]-shapeAt(T,[pos.hDatum,item.y])[0]));
     placedLabels.push({x:lx-3,y:Math.min(c[1],v),w:6,h:Math.abs(c[1]-v)},{x:lx+s*19-9,y:(c[1]+v)/2-26,w:18,h:52});
   });
@@ -47179,7 +47191,7 @@ function shapeManufacturingMarkersSvg(source,T){
   var holeDims=function(item){
     var pos=shapeManufacturingHolePosition(item,g);if(!pos)return '';
     var d=fabParseDimStrict(item.diameter),r=Math.max(4,(d.ok&&d.v>0?d.v:.75)*T.sc/2),gat=shapeAt(T,[item.x,item.y]);
-    return shapeRefExtSvg(T,pos,item.id)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
+    return shapeRefExtSvg(T,pos,item.id)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:(pos.hSide||pos.hRef)==='right',top:(pos.vSide||pos.vRef)==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
   };
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
   /* Чертёж DXF (T.plan) строку D3 не ставит, своего контура в рамке нет — подписи Ø остаются у отверстий, как раньше. */
@@ -47209,7 +47221,7 @@ function shapeManufacturingMarkersSvg(source,T){
       if(!pos)return '';
       /* Выноска начинается ОТ ТОЙ ЖЕ кромки, по которой посчитана цифра. */
       var hRefX=shapeAt(T,[pos.hDatum,pt.y])[0],vRefY=shapeAt(T,[pt.x,pos.vDatum])[1];
-      var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+      var sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
       var diamDirX=sideRight?-1:1,diamDirY=sideTop?-1:1;
       /* У пары и тройки внутренние C-C занимают промежуток МЕЖДУ центрами, и
          выноска диаметра ложилась прямо на размерную линию. Уводим её в сторону
@@ -47373,7 +47385,7 @@ function shapeCutoutDimsSvg(T){
     if(!isFinite(cx)||!isFinite(cy))return '';
     var pos=shapeCutoutCenterPosition(f,{P:T.P,b:T.b});if(!pos)return '';
     var px=shapeAt(T,[cx,cy]),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id;
-    var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+    var sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
     var hRefX=shapeAt(T,[pos.hDatum,cy])[0],vRefY=shapeAt(T,[cx,pos.vDatum])[1];
     return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
@@ -47409,7 +47421,7 @@ function shapePointAnnotationDimsSvg(rows,T){
   if(!rows.length)return '';
   return rows.map(function(row,i){
     var f=row.f,pos=shapeStampPosition(f,{P:T.P,b:T.b});if(!pos)return '';
-    var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
+    var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
     var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
     return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
@@ -47474,7 +47486,7 @@ function shapeNotchCardsHTML(){
     return `<div class='shape-notch-row'><span class='shape-mi-kind notch'>NOTCH</span><b>${esc(n.label)}</b><span>${esc(String(n.mode))}${n.pieces>1?' · ×'+n.pieces:''}</span><select ${onAct('change',setShapeNotchMethod,String(n.k??''),EL_VALUE)}><option value='hand' ${n.method==='hand'?'selected':''}>Hand notch</option><option value='cnc' ${n.method==='cnc'?'selected':''}>CNC notch</option></select></div>`;
   }).join('')}</div>`;
 }
-function shapeManufacturingEdgeLabel(edge){return edge==='center'?'Center':edge==='left'?'Left':edge==='right'?'Right':edge==='top'?'Top':'Bottom';
+function shapeManufacturingEdgeLabel(edge){return shapeRefIsPick(edge)?shapeRefPickLabel(edge):edge==='center'?'Center':edge==='left'?'Left':edge==='right'?'Right':edge==='top'?'Top':'Bottom';
 }
 /* ---------- Модель фурнитуры ----------
    Владелец: «у него есть заготовленные шаблоны петель, он видит например
@@ -47725,8 +47737,8 @@ function shapeMarksBodyHTML(){
           pair=shapeHoleIsRow(item)?(count>2?' · '+count+' in a row':'')+' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):shapeHoleIsTriple(item)?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
       summary=`<span data-raw>${esc('Ø '+(d&&d.ok?dimIn16(d.v):item.diameter)+pair+' · '+shapeManufacturingEdgeLabel(pos.hRef)+' '+shapeDim16(pos.hDistance)+' · '+shapeManufacturingEdgeLabel(pos.vRef)+' '+shapeDim16(pos.vDistance))}</span>`;
       fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'>
-        <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input data-mi-main value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}><small>${shapeRefHint('h',pos.hRef)}</small></label></div>
-        <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}><small>${shapeRefHint('v',pos.vRef)}</small></label></div>
+        <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input data-mi-main value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}><small>${shapeRefHint('h',pos.hRef)}</small></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'h',pos)}</div></div>
+        <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}><small>${shapeRefHint('v',pos.vRef)}</small></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'v',pos)}</div></div>
       </div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(shapeHoleIsRow(item)?[{key:'c',label:'C-C'}]:shapeHoleIsTriple(item)?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
     }else{
       /* Навигация у фурнитуры теперь та же, что у отверстия: сначала край, затем
@@ -47763,6 +47775,127 @@ function shapeMarksBodyHTML(){
   }).join(''):(shapeStampFeatures().length||shapeSurfaceMarkFeatures().length?'':'<div class="empty compact">No items yet</div>')}</div>`;
   body+=shapeMarkListsHTML(list+shapeNotchCardsHTML(),g);
   return body;
+}
+
+/* ==== src/erp/views/shape-ref-pick-ui.js ==== */
+/* ============================================================
+   erp/views/shape-ref-pick-ui · отсчёт отверстия от кромки или угла, выбранных на чертеже (Pick)
+   Владелец 17.12.2026, чертёж цеха #3: «есть вариант чтобы измерять от края фигуры тоже», про макет «Pick на
+   чертеже» — «4 великолепная идея», «Да, делай». Кнопка Pick у Horizontal / Vertical reference; тап по кромке или углу
+   стекла записывает отсчёт: 'eN' — кромка от угла N к N+1, 'cN' — угол N. Углы — без радиусов (g.V), у DXF — точки контура.
+   Само отверстие не двигается, меняются только числа. Рез, DXF и цена не меняются.
+   IN : sDraft, shapeManufacturingGeometry, shapeRefSlanted, shapeAt, shapeSetDimBy, shapeManufacturingItems
+   OUT: sRefPick, shapeRefIsPick, shapeRefPickDim, shapeRefPickLabel, shapeRefPickHTML, shapeRefPickFromEvent, shapeRefPickOverlaySvg
+   ============================================================ */
+let sRefPick=null;
+function shapeRefIsPick(ref){return typeof ref==='string'&&/^[ec]\d+$/.test(ref);}
+function shapeRefPickPts(g){return g&&g.V&&g.V.length>=3?g.V:(g&&g.P)||[];}
+/* +1 — контур против часовой: внутренность стекла слева от направления кромки. */
+function shapeRefPickOrient(Q){
+  var s=0;for(var i=0,n=Q.length;i<n;i++){var a=Q[i],b=Q[(i+1)%n];s+=a[0]*b[1]-b[0]*a[1];}
+  return s<0?-1:1;
+}
+function shapeRefPickTarget(g,ref){
+  var Q=shapeRefPickPts(g),i=+String(ref).slice(1);
+  if(!shapeRefIsPick(ref)||!(i>=0&&i<Q.length))return null;
+  return ref[0]==='c'?{kind:'c',i:i,c:Q[i],Q:Q}:{kind:'e',i:i,seg:[Q[i],Q[(i+1)%Q.length]],Q:Q};
+}
+/* Кромка вдоль оси размера не даёт числа (от нижней кромки не меряют по горизонтали). */
+function shapeRefPickFits(t,axis){
+  if(!t)return false;if(t.kind==='c')return true;
+  var dx=Math.abs(t.seg[1][0]-t.seg[0][0]),dy=Math.abs(t.seg[1][1]-t.seg[0][1]);
+  return shapeRefSlanted(t.seg)||(axis==='h'?dy>dx:dx>dy);
+}
+/* Как shapeRefDim, только от выбранной кромки или угла. d — плюс внутрь стекла; side — сторона, куда смотрит размер
+   на чертеже. null — такого отсчёта у этой фигуры нет: тогда меряется от Left / Bottom. */
+function shapeRefPickDim(g,axis,ref,by,p){
+  var t=shapeRefPickTarget(g,ref);if(!shapeRefPickFits(t,axis))return null;
+  var k=axis==='h'?0:1,lo=axis==='h'?'left':'bottom',hi=axis==='h'?'right':'top',into;
+  if(t.kind==='c'){
+    var c=t.c,n=t.Q.length,pa=t.Q[(t.i+n-1)%n],pb=t.Q[(t.i+1)%n];
+    var la=Math.hypot(pa[0]-c[0],pa[1]-c[1])||1,lb=Math.hypot(pb[0]-c[0],pb[1]-c[1])||1;
+    var w=(pa[k]-c[k])/la+(pb[k]-c[k])/lb;
+    if(Math.abs(w)<1e-6){var b=g.b||fabEdgeBounds(t.Q);w=(axis==='h'?(b.minX+b.maxX):(b.minY+b.maxY))/2-c[k];}
+    into=w<0?-1:1;
+    return {d:into*(p[k]-c[k]),foot:k?[p[0],c[1]]:[c[0],p[1]],ext:c.slice(),mode:axis,slant:false,side:into>0?lo:hi};
+  }
+  var a=t.seg[0],e=t.seg[1],dx=e[0]-a[0],dy=e[1]-a[1],o=shapeRefPickOrient(t.Q),nk=o*(k?dx:-dy);
+  into=nk<0?-1:1;
+  var cross=o*(dx*(p[1]-a[1])-dy*(p[0]-a[0])),sg=cross<0?-1:1;
+  if(shapeRefSlanted(t.seg)){
+    var mode=by==='h'||by==='v'?by:'n';
+    var u=mode==='n'?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy):mode==='h'?(p[1]-a[1])/dy:(p[0]-a[0])/dx;
+    var foot=[a[0]+u*dx,a[1]+u*dy];
+    return {d:sg*Math.hypot(p[0]-foot[0],p[1]-foot[1]),foot:foot,ext:u<0?a.slice():u>1?e.slice():null,mode:mode,slant:true,side:into>0?lo:hi};
+  }
+  var line=k?(a[1]+e[1])/2:(a[0]+e[0])/2,s=k?(p[0]-a[0])/(dx||1e-30):(p[1]-a[1])/(dy||1e-30);
+  return {d:into*(p[k]-line),foot:k?[p[0],line]:[line,p[1]],ext:s<0?a.slice():s>1?e.slice():null,mode:axis,slant:false,side:into>0?lo:hi};
+}
+/* Подпись отсчёта: «Left slant», «Right edge», «Corner ↙ bottom-left». */
+function shapeRefPickLabel(ref,g){
+  g=g||shapeManufacturingGeometry();var t=g&&shapeRefPickTarget(g,ref);if(!t)return 'Picked';
+  var b=g.b||fabEdgeBounds(t.Q),cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2;
+  if(t.kind==='c'){
+    var l=t.c[0]<=cx,lo=t.c[1]<=cy;
+    return 'Corner '+(lo?(l?'↙':'↘'):(l?'↖':'↗'))+' '+(lo?'bottom':'top')+'-'+(l?'left':'right');
+  }
+  var a=t.seg[0],e=t.seg[1],dx=e[0]-a[0],dy=e[1]-a[1],o=shapeRefPickOrient(t.Q),nx=-o*-dy,ny=-o*dx;
+  var side=Math.abs(nx)>=Math.abs(ny)?(nx<0?'Left':'Right'):(ny<0?'Bottom':'Top');
+  return side+(shapeRefSlanted(t.seg)?' slant':' edge');
+}
+
+/* ---------- Карточка ---------- */
+function shapeRefPickStart(id,axis){
+  if(sRefPick&&sRefPick.id===id&&sRefPick.axis===axis)sRefPick=null;
+  else{sRefPick={id:id,axis:axis};sManufacturingPlace=null;sManufacturingSelected=id;}
+  render();
+}
+/* Кнопка Pick и под ней, у косой кромки, — как мерить: 90° к кромке, ↔ или ↕ (тот же выбор, что в меню числа, #577). */
+function shapeRefPickHTML(id,axis,pos){
+  var on=!!(sRefPick&&sRefPick.id===id&&sRefPick.axis===axis),by=pos&&pos[axis+'By'];
+  var chips=by==null?'':`<span class='shape-ref-by'>${[['','90° to edge'],['h','↔'],['v','↕']].map(function(o){
+    return `<button type='button' class='sm${by===o[0]?' on':''}' ${onAct('click',shapeSetDimBy,id,o[0],axis)}>${o[1]}</button>`;}).join('')}</span>`;
+  return `<span class='shape-ref-pick'><button type='button' class='sm${on?' on':''}' ${onAct('click',shapeRefPickStart,id,axis)}>${on?'Cancel':'Pick'}</button>${on?`<small>Tap an edge or a corner of the glass</small>`:''}</span>${chips}`;
+}
+
+/* ---------- Чертёж ---------- */
+function shapeRefPickTransform(){
+  var external=shapeIsDxfSource(sDraft);
+  return external?(typeof shapeProdDxfTransform==='function'?shapeProdDxfTransform():shapeDxfPreviewTransform(sDraft.source)):shapeDrawnPreviewTransform(shapeDraftResult());
+}
+/* Ближний угол, потом ближняя кромка — в пределах tol единиц чертежа от тапа. */
+function shapeRefPickHit(g,T,pt,tol){
+  var Q=shapeRefPickPts(g),best=null,n=Q.length;
+  for(var i=0;i<n;i++){var s=shapeAt(T,Q[i]),d=Math.hypot(s[0]-pt[0],s[1]-pt[1]);if(d<=tol&&(!best||d<best.d))best={ref:'c'+i,d:d};}
+  if(best)return best.ref;
+  for(var j=0;j<n;j++){
+    var a=shapeAt(T,Q[j]),b=shapeAt(T,Q[(j+1)%n]),vx=b[0]-a[0],vy=b[1]-a[1],L=vx*vx+vy*vy||1e-30;
+    var u=Math.max(0,Math.min(1,((pt[0]-a[0])*vx+(pt[1]-a[1])*vy)/L)),dd=Math.hypot(a[0]+u*vx-pt[0],a[1]+u*vy-pt[1]);
+    if(dd<=tol&&(!best||dd<best.d))best={ref:'e'+j,d:dd};
+  }
+  return best&&best.ref;
+}
+function shapeRefPickFromEvent(ev,svg){
+  var pick=sRefPick,item=pick&&shapeManufacturingItems().find(function(x){return x.id===pick.id;});
+  if(!item||item.type!=='hole'){sRefPick=null;render();return;}
+  var g=shapeManufacturingGeometry(),T=shapeRefPickTransform(),M=svg.getScreenCTM();if(!g||!T||!M)return;
+  var pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;pt=pt.matrixTransform(M.inverse());
+  var vb=svg.viewBox&&svg.viewBox.baseVal,tol=Math.max(8,.03*Math.max(vb&&vb.width||0,vb&&vb.height||0));
+  var ref=shapeRefPickHit(g,T,[pt.x,pt.y],tol);if(!ref)return;
+  if(!shapeRefPickFits(shapeRefPickTarget(g,ref),pick.axis)){
+    alert(pick.axis==='h'?'This edge runs across. Pick a side edge, a slant or a corner.':'This edge runs up and down. Pick a bottom or top edge, a slant or a corner.');
+    return;
+  }
+  if(pick.axis==='h')item.hRef=ref;else item.vRef=ref;
+  sRefPick=null;render();
+}
+/* Подсветка кромок и углов, пока идёт выбор. */
+function shapeRefPickOverlaySvg(T){
+  var g=shapeManufacturingGeometry();if(!sRefPick||!g||!T)return '';
+  var Q=shapeRefPickPts(g),n=Q.length,out='';
+  for(var j=0;j<n;j++){var a=shapeAt(T,Q[j]),b=shapeAt(T,Q[(j+1)%n]);out+=`<line class='shape-ref-pick-edge' x1='${a[0]}' y1='${a[1]}' x2='${b[0]}' y2='${b[1]}'/>`;}
+  if(n<=60)for(var i=0;i<n;i++){var c=shapeAt(T,Q[i]);out+=`<circle class='shape-ref-pick-corner' cx='${c[0]}' cy='${c[1]}' r='5'/>`;}
+  return `<g class='shape-ref-pick-layer'>${out}</g>`;
 }
 
 /* ==== src/erp/views/shape-features-ui.js ==== */
@@ -50067,7 +50200,7 @@ shapeMarksBodyHTML=function(){
       var d=fabParseDimStrict(item.diameter),pos=shapeManufacturingHolePosition(item,shapeManufacturingGeometry())||{hRef:'left',vRef:'bottom',hDistance:0,vDistance:0},count=shapeHoleCount(item);
       var pair=shapeHoleIsRow(item)?(count>2?' · '+count+' in a row':'')+' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):shapeHoleIsTriple(item)?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
       summary='Ø '+(d&&d.ok?dimIn16(d.v):item.diameter)+pair+' · '+shapeManufacturingEdgeLabel(pos.hRef)+' '+shapeDim16(pos.hDistance)+' · '+shapeManufacturingEdgeLabel(pos.vRef)+' '+shapeDim16(pos.vDistance);
-      fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'><div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}></label></div><div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}></label></div></div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(count===2?[{key:'c',label:'C-C'}]:count===3?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
+      fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'><div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'h',pos)}</div></div><div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'v',pos)}</div></div></div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(count===2?[{key:'c',label:'C-C'}]:count===3?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
     }else{
       var edge=shapeProdDxfEdgeById(item.edgeId),len=edge?edge.length:0,me=shapeProdDxfMiEdge(edge),by=me?shapeMiBy(item,me):'',run=me?shapeMiRun(item,me):1,max=edge?shapeDim16(len*run):'—';
       var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,len,run);
