@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 257 модулей, 30 стиля.
+  Состав сборки: 258 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mDL6n7jzq409dQhtfPLV81ugIAP8xk06nv0dRQxvkIs=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6oYljxMcXYK97TNSDU0N2UXeEkIoIFoGwBmCOAQe6iY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5228,7 +5228,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='9bf0687d71fc';
+var ERP_BUILD='bd6fffe71ca7';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16945,20 +16945,22 @@ function shapeParamSpecsFor(type){
 function shapeRadiusMap(def){var out={};(def.features||[]).forEach(function(f){if(f.type==='radius'&&f.vertexId)out[f.vertexId]=Math.max(0,inch(f.radius));});return out;}
 function shapeApplyCornerRadii(topo,def){
   var V=topo.vertices||[],rmap=shapeRadiusMap(def),keys=Object.keys(rmap).filter(function(k){return rmap[k]>1e-9;});
-  if(!keys.length||V.length<3)return Object.assign({radiusErrors:[]},topo);
-  var orient=fabSignedArea(V.map(function(v){return [v.x,v.y];})),corners=[],errors=[],i;
+  if(!keys.length||V.length<3)return Object.assign({radiusErrors:[],radiusWarns:[]},topo);
+  var orient=fabSignedArea(V.map(function(v){return [v.x,v.y];})),corners=[],errors=[],warns=[],i;
   for(i=0;i<V.length;i++){
     var v=V[i],r=rmap[v.id]||0;if(!(r>0)){corners.push(null);continue;}
     var prev=V[(i-1+V.length)%V.length],next=V[(i+1)%V.length],u1=[prev.x-v.x,prev.y-v.y],u2=[next.x-v.x,next.y-v.y],l1=Math.hypot(u1[0],u1[1]),l2=Math.hypot(u2[0],u2[1]);
     if(l1<1e-8||l2<1e-8){errors.push('Radius '+v.id+': adjacent edge is degenerate.');corners.push(null);continue;}
     u1=[u1[0]/l1,u1[1]/l1];u2=[u2[0]/l2,u2[1]/l2];
     var cross=u1[0]*u2[1]-u1[1]*u2[0],convex=cross*orient<0;
-    if(!convex){errors.push('Radius '+v.id+': concave corner fillets require a hardware/CNC template.');corners.push(null);continue;}
     var dot=Math.max(-1,Math.min(1,u1[0]*u2[0]+u1[1]*u2[1])),theta=Math.acos(dot),tan=Math.tan(theta/2),sin=Math.sin(theta/2);
     if(theta<.02||Math.PI-theta<.02||Math.abs(tan)<1e-8||Math.abs(sin)<1e-8){errors.push('Radius '+v.id+': corner angle cannot be filleted.');corners.push(null);continue;}
     var tangent=r/tan;if(tangent>=l1-1e-7||tangent>=l2-1e-7){errors.push('Radius '+v.id+' does not fit adjacent edges.');corners.push(null);continue;}
+    if(!convex&&(r>l1/2+1e-7||r>l2/2+1e-7))warns.push('Radius '+v.id+': the inside radius is more than half of an adjacent edge.');
     var bis=[u1[0]+u2[0],u1[1]+u2[1]],bl=Math.hypot(bis[0],bis[1]);bis=[bis[0]/bl,bis[1]/bl];
-    corners.push({vertexId:v.id,r:r,t:tangent,prev:[v.x+u1[0]*tangent,v.y+u1[1]*tangent],next:[v.x+u2[0]*tangent,v.y+u2[1]*tangent],center:[v.x+bis[0]*(r/sin),v.y+bis[1]*(r/sin)],parentEdges:[prev.outEdge,v.outEdge]});
+    /* Внутренний (вогнутый) угол — то же скругление, что 2D sketch: центр на биссектрисе снаружи стекла, дуга
+       короткая (план правок 15.12, A2: раньше запрет «concave corner fillets require a hardware/CNC template»). */
+    corners.push({vertexId:v.id,r:r,t:tangent,concave:!convex,prev:[v.x+u1[0]*tangent,v.y+u1[1]*tangent],next:[v.x+u2[0]*tangent,v.y+u2[1]*tangent],center:[v.x+bis[0]*(r/sin),v.y+bis[1]*(r/sin)],parentEdges:[prev.outEdge,v.outEdge]});
   }
   for(i=0;i<V.length;i++){
     var a=corners[i],b=corners[(i+1)%V.length],L=Math.hypot(V[(i+1)%V.length].x-V[i].x,V[(i+1)%V.length].y-V[i].y);
@@ -16966,7 +16968,7 @@ function shapeApplyCornerRadii(topo,def){
        непрерывную полукруглую арку. Ошибка нужна только при пересечении. */
     if((a?a.t:0)+(b?b.t:0)>L+1e-7)errors.push('Corner radii overlap on edge '+(V[i].outEdge||('E'+(i+1)))+'.');
   }
-  if(errors.length)return Object.assign({radiusErrors:errors},topo);
+  if(errors.length)return Object.assign({radiusErrors:errors,radiusWarns:warns},topo);
   var points=[],ids=[],arcMeta={},dir=orient<0?-1:1;
   function same(a,b){return a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<1e-7;}
   function pushSegment(id,end){if(!points.length)points.push(end.slice());else if(!same(points[points.length-1],end)){ids.push(id);points.push(end.slice());}}
@@ -16975,7 +16977,8 @@ function shapeApplyCornerRadii(topo,def){
     var ni=(i+1)%V.length,edgeId=V[i].outEdge||('E'+(i+1)),end=corners[ni]?corners[ni].prev:[V[ni].x,V[ni].y];pushSegment(edgeId,end);
     var c=corners[ni];if(c){
       var a0=Math.atan2(c.prev[1]-c.center[1],c.prev[0]-c.center[0]),a1=Math.atan2(c.next[1]-c.center[1],c.next[0]-c.center[0]);
-      if(dir<0){while(a1>=a0)a1-=Math.PI*2;if(a0-a1>Math.PI)a1+=Math.PI*2;}else{while(a1<=a0)a1+=Math.PI*2;if(a1-a0>Math.PI)a1-=Math.PI*2;}
+      if(c.concave){while(a1-a0>Math.PI)a1-=Math.PI*2;while(a0-a1>Math.PI)a1+=Math.PI*2;}
+      else if(dir<0){while(a1>=a0)a1-=Math.PI*2;if(a0-a1>Math.PI)a1+=Math.PI*2;}else{while(a1<=a0)a1+=Math.PI*2;if(a1-a0>Math.PI)a1-=Math.PI*2;}
       var delta=a1-a0,n=Math.max(4,Math.min(64,Math.ceil(Math.abs(delta)*Math.max(5,c.r*10)))),rid='R:'+c.vertexId;arcMeta[rid]=c;
       for(var k=1;k<=n;k++){var ang=a0+delta*k/n;pushSegment(rid,[c.center[0]+c.r*Math.cos(ang),c.center[1]+c.r*Math.sin(ang)]);}
     }
@@ -16983,7 +16986,7 @@ function shapeApplyCornerRadii(topo,def){
   if(points.length>1&&same(points[0],points[points.length-1]))points.pop();
   while(ids.length<points.length)ids.push(ids[ids.length-1]||'EDGE');
   var edges=[];for(i=0;i<points.length;i++){var p1=points[i],p2=points[(i+1)%points.length],id=ids[i],meta=arcMeta[id];edges.push({id:id,segmentId:id+':'+i,type:meta?'arc-sample':'line',p1:p1,p2:p2,length:Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),parentEdges:meta?meta.parentEdges:null});}
-  return {vertices:V,points:points,pointEdgeIds:ids,edges:edges,analytic:topo.analytic,radiusErrors:[],radiusMeta:arcMeta};
+  return {vertices:V,points:points,pointEdgeIds:ids,edges:edges,analytic:topo.analytic,radiusErrors:[],radiusWarns:warns,radiusMeta:arcMeta};
 }
 
 function shapeEdgePath(geo,id){return (geo.edges||[]).filter(function(e){return e.id===id||e.segmentId===id;});}
@@ -17495,6 +17498,7 @@ function shapeValidateComputed(def,geo,fg){
   if(pts.length>=3&&fabPolySelfIntersects(pts))errors.push('Finished contour self-intersects.');
   if(pts.length>=3&&Math.abs(fabSignedArea(pts))<1e-5)errors.push('Finished contour encloses no area.');
   (geo.radiusErrors||[]).forEach(function(e){errors.push(e);});
+  (geo.radiusWarns||[]).forEach(function(w){warns.push(w);});
   var vertexIds=Object.create(null),radiusTargets=Object.create(null);(geo.vertices||[]).forEach(function(v){vertexIds[v.id]=true;});
   (def.features||[]).filter(function(f){return f.type==='radius';}).forEach(function(f){
     if(!(inch(f.radius)>0))errors.push('Radius at '+(f.vertexId||'—')+': radius must be greater than zero.');
@@ -17627,11 +17631,11 @@ function shapeGeometry(S){
     var smartEdges=smartVertices.map(function(v,i){var n=smartVertices[(i+1)%smartVertices.length];return {id:v.outEdge,segmentId:v.outEdge+':'+i,type:'line',p1:[v.x,v.y],p2:[n.x,n.y],startVertexId:v.id,endVertexId:n.id,length:Math.hypot(n.x-v.x,n.y-v.y)};});
     var rounded=shapeApplyCornerRadii({vertices:smartVertices,points:sq.pts,pointEdgeIds:smartEdges.map(function(e){return e.id;}),edges:smartEdges},S.shape.definition||{features:S.shape.features||[]});
     var smartPoints=rounded.points||sq.pts,sb=fabEdgeBounds(smartPoints);
-    return {ok:true,W:W,H:H,pts:smartPoints,points:smartPoints,pointEdgeIds:rounded.pointEdgeIds||[],edges:rounded.edges||smartEdges,vertices:smartVertices,radiusErrors:rounded.radiusErrors||[],radiusMeta:rounded.radiusMeta||{},type:kind,minX:sb.minX,maxX:sb.maxX,minY:sb.minY,maxY:sb.maxY,bboxW:sb.maxX-sb.minX,bboxH:sb.maxY-sb.minY,sidePaths:sq.sides,smartSegs:sq.segs,smartBase:sq.base,warns:sv.warns};
+    return {ok:true,W:W,H:H,pts:smartPoints,points:smartPoints,pointEdgeIds:rounded.pointEdgeIds||[],edges:rounded.edges||smartEdges,vertices:smartVertices,radiusErrors:rounded.radiusErrors||[],radiusWarns:rounded.radiusWarns||[],radiusMeta:rounded.radiusMeta||{},type:kind,minX:sb.minX,maxX:sb.maxX,minY:sb.minY,maxY:sb.maxY,bboxW:sb.maxX-sb.minX,bboxH:sb.maxY-sb.minY,sidePaths:sq.sides,smartSegs:sq.segs,smartBase:sq.base,warns:sv.warns};
   }
   var topo=shapePresetTopology(S),rounded=shapeApplyCornerRadii(topo,S.shape.definition||{features:S.shape.features||[]}),pts=rounded.points||[];
   if(pts.length<3)return {ok:false,error:'Shape outline could not be built.',W:W,H:H,pts:[],type:kind};
-  var b=fabEdgeBounds(pts);return {ok:true,W:W,H:H,pts:pts,points:pts,pointEdgeIds:rounded.pointEdgeIds||[],edges:rounded.edges||[],vertices:rounded.vertices||[],analytic:rounded.analytic,type:kind,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,bboxW:b.maxX-b.minX,bboxH:b.maxY-b.minY,warns:[],radiusErrors:rounded.radiusErrors||[],radiusMeta:rounded.radiusMeta||{}};
+  var b=fabEdgeBounds(pts);return {ok:true,W:W,H:H,pts:pts,points:pts,pointEdgeIds:rounded.pointEdgeIds||[],edges:rounded.edges||[],vertices:rounded.vertices||[],analytic:rounded.analytic,type:kind,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,bboxW:b.maxX-b.minX,bboxH:b.maxY-b.minY,warns:[],radiusErrors:rounded.radiusErrors||[],radiusWarns:rounded.radiusWarns||[],radiusMeta:rounded.radiusMeta||{}};
 }
 function fabOutlinePoints(S,G){return (G&&G.pts&&G.pts.length)?G.pts.slice():[[0,0],[inch(S.w),0],[inch(S.w),inch(S.h)],[0,inch(S.h)]];}
 
@@ -47519,6 +47523,7 @@ function shapeRegisterLabelEdits(){
         refreshShapeEditor();
         return;
       }
+      if(shapeRadiusRefuse(f,f.vertexId,v)){refreshShapeEditor();return;}
       f.radius=v;
       render();
     }};
@@ -47849,6 +47854,7 @@ function addShapeFeature(type){
 }
 function setShapeFeature(i,k,v){if(sDraft.features[i])sDraft.features[i][k]=v;refreshShapeEditor();}
 function setShapeFeatureAndRender(i,k,v){var f=sDraft.features[i];
+if(f&&f.type==='radius'&&k==='vertexId'&&shapeRadiusRefuse(f,v,f.radius)){render();return;}
 if(f&&f.type==='radius'&&k==='vertexId'&&f.vertexId&&f.vertexId!==v)shapeForgetEdges(['R:'+f.vertexId]);
 if(f)f[k]=v;
 if(f&&f.type==='radius'&&k==='vertexId')shapeRadiusInheritAR(v);
@@ -47908,7 +47914,7 @@ function shapeFeatureFields(f,i,geo){
     return coverageField+sideField+shapeMarkTextSizeHTML(f,i)+
       bPlacement+shapeDimControlsHTML(f.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}]);
   }
-  if(f.type==='radius')return `<label>Physical vertex<select ${onAct('change',setShapeFeatureAndRender,i,'vertexId',EL_VALUE)}>${(geo.vertices||[]).map(function(v){return `<option value='${esc(v.id)}' ${v.id===f.vertexId?'selected':''}>${esc(v.id+' · '+v.label)}</option>`;}).join('')}</select></label>`+input('Radius','radius');
+  if(f.type==='radius')return `<label>Physical vertex<select ${onAct('change',setShapeFeatureAndRender,i,'vertexId',EL_VALUE)}>${(geo.vertices||[]).map(function(v){return `<option value='${esc(v.id)}' ${v.id===f.vertexId?'selected':''}>${esc(v.id+' · '+v.label)}</option>`;}).join('')}</select></label>`+`<label>Radius<input value='${esc(f.radius)}' ${onAct('input',setShapeRadiusLive,i,EL_VALUE)} ${onAct('change',setShapeRadius,i,EL_VALUE)}></label>`;
   if(f.type==='hardware')return input('Template / name','name')+`<label>Physical edge<select ${onAct('change',setShapeFeatureAndRender,i,'edgeId',EL_VALUE)}>${(function(names){return shapeEdgeGroups(geo).map(function(e){return `<option value='${esc(e.id)}' ${e.id===f.edgeId?'selected':''}>${esc((names[e.id]||e.id)+' · '+dimIn16(e.length))}</option>`;}).join('');})(shapeEdgeNames(geo))}</select></label>`+input('Distance along edge','distance')+input('Inset','inset')+input('Prep width','prepWidth')+input('Prep height','prepHeight')+input('Hole diameter','holeDia');
   return '';
 }
@@ -47964,6 +47970,44 @@ function shapeCutoutEditor(geo,workspace){
   return `<div class='shape-subsection shape-accordion shape-cutout'><button type='button' class='shape-accordion-head' ${onAct('click',toggleShapeSection,'cutout')}><span><b>Fabrication</b><small>Hole · hardware · stamp · sandblast · cutout · radius corner</small></span><span class='shape-accordion-state'>${total?esc(total+(total===1?' item':' items')):'no items'}<i>${sManufacturingOpen?'−':'+'}</i></span></button>${sManufacturingOpen?`<div class='shape-accordion-body'>
     ${body}</div>`:''}</div>`;
 }
+
+/* ==== src/erp/views/shape-radius-fit-ui.js ==== */
+/* =====================================================================
+   erp/views/shape-radius-fit-ui · радиус, который ломает фигуру, не принимается
+   Владелец 16.12.2026 (план правок 15.12, A2): «радиус который ломает фигуру нам не нужен, просто не давать его».
+   Радиус угла проверяется до того, как встанет в фигуру: с ним фигура не строится, а без него строится — значение не
+   принимается, остаётся прежнее, а при вводе (Enter, уход из поля, число на чертеже, смена вершины) — окно с самым
+   большим радиусом, который в этот угол встаёт. Фигура, сломанная чем-то другим, ввод не держит: виноват не радиус.
+   IN : sDraft (фигура в редакторе), ShapeModule.compute, normalizeShapeDef, fabParseDimStrict, shapeDrawingDim
+   OUT: shapeRadiusBreaks, shapeRadiusMaxFit, shapeRadiusRefuse — проверка; setShapeRadius, setShapeRadiusLive — поле Radius
+   ===================================================================== */
+/* Фигура с радиусом v у вершины vertexId вместо f; null — без радиуса f. */
+function shapeRadiusTrial(f,vertexId,v){
+  var d=JSON.parse(JSON.stringify(sDraft));
+  d.features=(d.features||[]).filter(function(x){return !(x&&x.id===f.id);});
+  if(v!=null)d.features.push(Object.assign({},f,{vertexId:vertexId,radius:String(v)}));
+  try{return ShapeModule.compute(normalizeShapeDef(d)).valid;}catch(e){return false;}
+}
+function shapeRadiusBreaks(f,vertexId,v){
+  var r=fabParseDimStrict(String(v));if(!r.ok||!(r.v>0)||!f||!vertexId)return false;
+  return !shapeRadiusTrial(f,vertexId,v)&&shapeRadiusTrial(f,vertexId,null);
+}
+/* Самый большой радиус, который встаёт в угол, с точностью 1/16″; 0 — угол радиуса не принимает. */
+function shapeRadiusMaxFit(f,vertexId){
+  var lo=0,hi=4096;
+  while(hi-lo>1){var mid=(lo+hi)>>1;if(shapeRadiusTrial(f,vertexId,mid/16))lo=mid;else hi=mid;}
+  return lo/16;
+}
+function shapeRadiusRefuse(f,vertexId,v){
+  if(!shapeRadiusBreaks(f,vertexId,v))return false;
+  var m=shapeRadiusMaxFit(f,vertexId);
+  alert(m>0?'R '+String(v).trim()+' does not fit corner '+vertexId+'. The largest radius that fits is R '+shapeDrawingDim(m)+'.':'Corner '+vertexId+' cannot take a radius.');
+  return true;
+}
+/* Поле Radius: пока набирают — встаёт только радиус, который не ломает фигуру; Enter или уход из поля с таким, который
+   ломает, — окно, и в поле возвращается прежнее число. */
+function setShapeRadiusLive(i,v){var f=sDraft.features[i];if(!f||shapeRadiusBreaks(f,f.vertexId,v))return;f.radius=v;refreshShapeEditor();}
+function setShapeRadius(i,v){var f=sDraft.features[i];if(!f)return;if(!shapeRadiusRefuse(f,f.vertexId,v))f.radius=v;render();}
 
 /* ==== src/erp/views/shape-edge-matrix-ui.js ==== */
 /* =====================================================================
