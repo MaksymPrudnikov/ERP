@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 256 модулей, 30 стиля.
+  Состав сборки: 257 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pKgg59r1hPAfukVJd/KcSI36TTfbHr0tl9puSnLKNVo=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mDL6n7jzq409dQhtfPLV81ugIAP8xk06nv0dRQxvkIs=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -1094,6 +1094,16 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .print-shape-sheet .sheet-field svg :is(.shape-feature-text,.shape-mi-marker text){fill:var(--dw-ftext,var(--dw-text,var(--text)))!important}
 .print-shape-sheet .sheet-field svg .shape-alt-units{fill:var(--dw-alt,var(--text-3))!important}
 .print-shape-sheet .sheet-field svg .shape-inch-reference{fill:var(--inverse)!important}
+/* Экран редактора — с настройкой шестерёнки и Data (shape-screen-style-ui, владелец 17.12.2026): толщины, кегли подписей,
+   Bold и подложка — как на листе; цвета экрана свои. Полосы ловли, меню и след скрытого размера не трогаются. */
+.shape-drawn-production-interactive.dw-w-line :is(line,path,polyline,polygon,circle,ellipse):not(.shape-edge,.shape-sheet-glass,.shape-dim-hit,.shape-layout-hit,.shape-prod-edge-hit,.shape-feature,.shape-feature *,.shape-dim-menu *,.shape-dim-ghost *){stroke-width:var(--dw-line-w)!important}
+.shape-drawn-production-interactive.dw-w-edge :is(.shape-edge,.shape-sheet-glass){stroke-width:var(--dw-edge-w)!important}
+.shape-drawn-production-interactive.dw-w-feature :is(.shape-feature,.shape-feature *):not(text,tspan){stroke-width:var(--dw-feature-w)!important}
+.shape-drawn-production-interactive.dw-fs-label :is(.shape-edge-label-outside,.shape-radius-callout text){font-size:var(--dw-label-fs)!important}
+.shape-drawn-production-interactive.dw-fs-ftext :is(.shape-feature-text,.shape-mi-marker text){font-size:var(--dw-ftext-fs)!important}
+.shape-drawn-production-interactive.dw-thin text:not(.shape-dim-menu *){font-weight:400!important}
+.shape-drawn-production-interactive.dw-nobg .shape-ann-bg{display:none}
+.shape-drawn-production-interactive .shape-alt-units{fill:var(--text-3)}
 .sheet-route{flex:0 0 auto;border-top:1px solid var(--text-3);padding-top:3px}
 .sheet-route-t{font-size:7.5px;letter-spacing:.11em;color:var(--text-2);font-weight:600;margin-bottom:2px}
 /* Маршрут таблицей: он тут только для сверки с чертежом — настоящий путь
@@ -2698,11 +2708,13 @@ textarea.fm-in{resize:vertical}
 .fm-drow{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:6px;align-items:center;font-size:12.5px}
 .fm-drow .fm-color{width:26px;height:26px;padding:2px;box-sizing:border-box;cursor:pointer}
 .fm-dreset{border:0;background:none;padding:0;color:var(--text-3);cursor:pointer;font-size:14px}
-.fm-step{display:inline-grid;grid-template-columns:26px 48px 26px 18px;align-items:center}
-.fm-step button{height:26px;padding:0;border:1px solid var(--line-strong);background:var(--surface);font-size:15px;line-height:1;cursor:pointer}
-.fm-step button:first-child{border-radius:7px 0 0 7px}.fm-step button:nth-of-type(2){border-radius:0 7px 7px 0}
-.fm-step input{height:26px;border-radius:0;border-left:0;border-right:0;text-align:center;padding:0 2px;box-sizing:border-box}
-.fm-step i{font-style:normal;font-size:10.5px;color:var(--text-3);padding-left:3px}
+/* Data → Forms → Drawing: два блока и таблицы S / M / L (17.12.2026). */
+.fm-dblock{border:1px solid var(--line-soft);border-radius:10px;padding:2px 10px 8px;margin-top:8px}
+.fm-dbh{display:grid;gap:2px;padding:8px 0 4px;font-size:13px;font-weight:650}
+.fm-dbh span{font-size:11.5px;font-weight:400;color:var(--text-3)}
+.fm-dtable{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,52px);gap:4px 5px;align-items:center;font-size:12.5px}
+.fm-dtable>b{font-size:11px;font-weight:600;color:var(--text-3);text-align:center}
+.fm-dtable input{height:26px;text-align:center;padding:0 2px;box-sizing:border-box;width:100%}
 /* Наложение блоков на листе чертежа: видно, но сохранить можно. */
 .fm-dsheet [data-forms-overlap]{outline:1.5px dashed var(--warning)!important}
 .fm-doverlap{align-self:stretch;background:var(--warning-soft);color:var(--warning);border-radius:8px;padding:6px 10px;font-size:12.5px}
@@ -5216,7 +5228,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='93f2d0bfb6f2';
+var ERP_BUILD='9bf0687d71fc';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -15396,10 +15408,16 @@ function dimPrintText(v){
   var main=dimUnitText(v,p.units||'in16',true);
   return p.alt&&p.alt!==p.units?main+' ('+dimUnitText(v,p.alt,true)+')':main;
 }
-/* Вторые единицы в готовом SVG — серой подписью меньшим кеглем. Маркер в
-   атрибуте (подсказка, data-) просто становится пробелом. */
+/* Вторые единицы в готовом SVG — серой подписью меньшим кеглем, строкой под
+   числом (владелец, 17.12.2026: «одно под другим», как в Metric detail). Пара
+   стоит на месте прежнего числа: число поднимается на полстроки, вторые
+   единицы — на полстроки ниже. У подписи без x (или с tspan внутри) — как
+   раньше, в скобках рядом. Маркер в атрибуте (подсказка, data-) просто
+   становится пробелом. */
 function dimPrintAltSvg(svg){
-  return String(svg).replace(/⁣([^<"⁣]*)(?=<)/g,'<tspan class="shape-alt-units" font-size="80%"> $1</tspan>').replace(/⁣/g,' ');
+  return String(svg).replace(/(<text\b[^>]*?\sx=["']([-\d.e]+)["'][^>]*>)([^<]*)⁣([^<"⁣]*)(?=<\/text>)/g,function(m,open,x,main,alt){
+    return open+'<tspan dy="-0.5em">'+main+'</tspan><tspan class="shape-alt-units" x="'+x+'" dy="1.05em" font-size="80%">'+alt+'</tspan>';
+  }).replace(/⁣([^<"⁣]*)(?=<)/g,'<tspan class="shape-alt-units" font-size="80%"> $1</tspan>').replace(/⁣/g,' ');
 }
 function fabParseDimStrict(v){
   if(typeof v==='number')return isFinite(v)?{ok:true,v:v}:{ok:false,v:0};
@@ -41787,6 +41805,7 @@ function docFormFinSample(kind,id){
    вида нужна»). */
 const DRAW_STYLE_DEFAULT={paper:'portrait',size:100,units:'in16',alt:'',dimSize:18,noteSize:16,bg:true,bold:true,holeLabels:'group',
  edge:'',line:'',arrow:'',feature:'',text:'',label:'',ftext:'',altColor:'',edgeW:0,lineW:0,featureW:0,labelSize:0,serviceSize:0,
+ dimSizeS:0,dimSizeL:0,noteSizeS:0,noteSizeL:0,labelSizeS:0,labelSizeL:0,serviceSizeS:0,serviceSizeL:0,edgeWS:0,edgeWL:0,lineWS:0,lineWL:0,featureWS:0,featureWL:0,
  showQty:true,showFinished:true,showMass:true,showLine:true,showNote:true,showScheme:true,showRoute:true,
  infoPlace:'top',routePlace:'bottom'};
 /* Что показывать в частях, которые рисует программа (галочки Info / Route):
@@ -41891,9 +41910,10 @@ function drawStyle(tpl,over){
  o.infoPlace=s.infoPlace==='bottom'?'bottom':'top';o.routePlace=s.routePlace==='top'?'top':'bottom';
  o.dimSize=num(s.dimSize,8,40,d.dimSize);o.noteSize=num(s.noteSize,8,40,d.noteSize);o.bg=s.bg!==false;o.bold=s.bold!==false;o.holeLabels=s.holeLabels==='each'?'each':'group';
  DRAW_LOOK.forEach(([k,,,w,z])=>{o[k]=/^#[0-9a-f]{6}$/i.test(s[k]||'')?String(s[k]).toLowerCase():'';if(w)o[w]=num(s[w],0,12,0);if(z)o[z]=num(s[z],0,40,0);});
- /* Шестерёнка (D2, согласовано 16.12): Small/Large и Thin/Thick — множитель к тому, что стоит в Data (пусто в Data — обычный размер).
-    Своё число вида (By kind) множитель не трогает. */
- const scale=(list,f)=>{if(f&&f!==1)list.forEach(([k,,def])=>{if(own[k]==null)o[k]=Math.round((o[k]||def)*f*10)/10;});};
+ DRAW_TEXT.concat(DRAW_LINES).forEach(([k])=>{const hi=DRAW_LINES.some(x=>x[0]===k)?12:40;o[k+'S']=num(s[k+'S'],0,hi,0);o[k+'L']=num(s[k+'L'],0,hi,0);});
+ /* Шестерёнка (D2, согласовано 16.12): S / L и Thin / Thick берут числа из таблицы S / M / L в Data (владелец 17.12.2026: «Таблица»);
+    пустая ячейка — M × прежний множитель. Custom — множитель к M. Своё число вида (By kind) не трогается. */
+ const scale=(list,f)=>{if(f&&f!==1)list.forEach(([k,,def])=>{if(own[k]==null)o[k]=drawSmlPx(o,k,def,f);});};
  scale(DRAW_TEXT,own.textScale);scale(DRAW_LINES,own.lineScale);
  return o;
 }
@@ -42010,49 +42030,53 @@ function drawFormSheetHTML(tpl,id,view){
  return '<div class="print-sheet gf-light">'+h+'</div>';
 }
 /* Правая панель части Drawing (владелец, 06.11.2026: «интерфейс максимально
-   дружелюбным»): группы Paper / Units / Text / Lines / Colors, у чисел − и +,
-   быстрые наборы для всех линий и цветов, пример единиц. Сейчас (пусто) —
-   прежний вид. */
+   дружелюбным»): с 17.12.2026 два блока — Print style и Default for new
+   drawings (см. drawFormStyleHTML). Сейчас (пусто) — прежний вид. */
 const DRAW_TEXT=[['dimSize','Numbers',18],['noteSize','Slope notes',16],['labelSize','Edge work, radius',12],['serviceSize','Service labels, sizes',14]];
 const DRAW_LINES=[['edgeW','Glass edge',1.9],['lineW','Dimension lines',1],['featureW','Service marks',1.5]];
-const DRAW_LINE_STEPS=[[.7,'Thinner'],[0,'As now'],[1.5,'Bolder']];
+/* S / M / L текста и Thin / Normal / Thick линий: множители, которыми заполняются пустые ячейки S и L таблицы. */
+const DRAW_SML_TEXT=[.8,1.25],DRAW_SML_LINES=[.7,1.4];
+/* Число вида для выбора f шестерёнки: S или L — ячейка таблицы (пусто — M × множитель), 1 — M, иное (Custom) — M × f. */
+function drawSmlPx(st,k,def,f){
+ const line=DRAW_LINES.some(x=>x[0]===k),m=st[k]||def,sml=line?DRAW_SML_LINES:DRAW_SML_TEXT,r=v=>Math.round(v*10)/10;
+ if(f===sml[0])return st[k+'S']||r(m*f);
+ if(f===sml[1])return st[k+'L']||r(m*f);
+ return f&&f!==1?r(m*f):m;
+}
+/* Два блока (владелец 17.12.2026: «Drawing отвечает за визуализацию печати, шестерёнка — за подготовку чертежа»):
+   Print style — бумага, таблицы S / M / L текста и линий в px (каждая ячейка своя, пустая S или L = M × множитель), цвета;
+   Default for new drawings — единицы, второе значение, Bold, подписи Ø. Шестерёнка берёт числа отсюда, её Reset возвращает сюда. */
 function drawFormStyleHTML(tpl){
  const st=drawStyle(tpl),set=(type,k,v)=>onAct(type,formsStyle,String(k),v);
  const seg=(k,cur,list,raw)=>`<div class="fm-seg">${list.map(([v,l])=>`<button type="button" class="${String(cur)===String(v)?'on':''}" ${set('click',k,raw?v:String(v))}>${l}</button>`).join('')}</div>`;
  const sel=(k,cur,list)=>`<select class="fm-in" data-draw-${k} ${set('change',k,EL_VALUE)}>${list.map(([v,l])=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`).join('')}</select>`;
- /* Число с − и +: пусто — как сейчас, первое нажатие идёт от прежнего значения. */
- const step=(k,now,d,unit)=>{const v=st[k];return `<span class="fm-step" data-draw-step="${k}"><button type="button" title="Less" ${onAct('click',formsStyleStep,String(k),-d,now)}>−</button><input class="fm-in" inputmode="decimal" placeholder="${now}" title="Empty — as now" value="${v||''}" ${onAct('change',formsStyleNum,String(k),EL_VALUE)}><button type="button" title="More" ${onAct('click',formsStyleStep,String(k),d,now)}>+</button><i>${unit}</i></span>`;};
  const row=(label,ctl,reset)=>`<div class="fm-drow"><span>${label}</span>${ctl}${reset||'<i></i>'}</div>`;
- const back=k=>`<button type="button" class="fm-dreset" title="As now" ${set('click',k,k==='dimSize'?18:k==='noteSize'?16:0)}>×</button>`;
- const changed=k=>k==='dimSize'?st[k]!==18:k==='noteSize'?st[k]!==16:st[k]>0;
- const lines=DRAW_LINES.every(([k])=>!st[k])?0:(DRAW_LINE_STEPS.find(([f])=>f&&DRAW_LINES.every(([k,,now])=>st[k]===Math.round(now*f*10)/10))||[-1])[0];
+ const cell=(k,def,f,key)=>`<input class="fm-in" inputmode="decimal" data-draw-cell="${key}" value="${drawSmlPx(st,k,def,f)}" ${onAct('change',formsStyleNum,key,EL_VALUE)}>`;
+ const table=(name,list,sml,heads)=>`<div class="fm-dtable" data-draw-table="${name}"><span></span>${heads.map(h=>`<b>${h}</b>`).join('')}
+   ${list.map(([k,l,def])=>`<span>${l}</span>${cell(k,def,sml[0],k+'S')}${cell(k,def,1,k)}${cell(k,def,sml[1],k+'L')}`).join('')}</div>`;
  const black=DRAW_LOOK.every(([k])=>k==='altColor'||st[k]==='#000000'),now=DRAW_LOOK.every(([k])=>!st[k]);
  const ex=dimUnitText(33.25,st.units,false),ex2=st.alt?' ('+dimUnitText(33.25,st.alt,true)+')':'';
  return `<div class="fm-h">Part · Drawing</div>
-  <div class="fm-dsec"><b>Paper</b>${seg('paper',st.paper,[['portrait','▯ Portrait'],['landscape','▭ Landscape']])}</div>
+  <div class="fm-dblock" data-draw-block="print"><div class="fm-dbh">Print style<span>How every printed drawing looks</span></div>
+  <div class="fm-dsec"><b>Paper</b>${seg('paper',st.paper,[['portrait','Portrait'],['landscape','Landscape']])}</div>
   <div class="fm-dsec"><b>Drawing size</b>${seg('size',st.size,[[75,'75%'],[90,'90%'],[100,'Fill']],true)}</div>
+  <div class="fm-dsec"><b>Text size, px</b>${table('text',DRAW_TEXT,DRAW_SML_TEXT,['S','M','L'])}
+   <label class="fm-check"><input type="checkbox" data-draw-bg ${st.bg?'checked':''} ${set('change','bg',EL_CHECKED)}><span>White under numbers</span></label></div>
+  <div class="fm-dsec"><b>Lines, px</b>${table('lines',DRAW_LINES,DRAW_SML_LINES,['Thin','Normal','Thick'])}</div>
+  <div class="fm-dsec"><b>Colors</b><div class="fm-seg" data-draw-colors><button type="button" class="${now?'on':''}" ${onAct('click',formsStyleColors,'')}>As now</button><button type="button" class="${black?'on':''}" ${onAct('click',formsStyleColors,'#000000')}>All black</button></div>
+   ${DRAW_LOOK.map(([k,label,was])=>row(label,`<input type="color" class="fm-in fm-color" data-draw-color="${k}" value="${st[k]||was}" title="Pick a color" ${set('change',k,EL_VALUE)}>`,st[k]?`<button type="button" class="fm-dreset" title="As now" ${set('click',k,'')}>×</button>`:'')).join('')}</div>
+  <p class="fm-note">M and Normal are the gear's middle choice. S, L, Thin and Thick in the gear take these numbers. Empty cell: S and L follow M.</p></div>
+  <div class="fm-dblock" data-draw-block="new"><div class="fm-dbh">Default for new drawings<span>The gear can change it on one drawing. Reset in the gear returns here.</span></div>
   <div class="fm-dsec"><b>Units</b>${sel('units',st.units,DRAW_UNITS)}
    <label class="fm-dsub"><span>Second units, small gray</span>${sel('alt',st.alt,[['','None']].concat(DRAW_UNITS.filter(u=>u[0]!==st.units)))}</label>
    <div class="fm-dex" data-draw-example>Example: <b>${esc(ex)}</b>${ex2?`<span>${esc(ex2)}</span>`:''}</div></div>
-  <div class="fm-dsec"><b>Text size</b>${DRAW_TEXT.map(([k,l,n])=>row(l,step(k,n,1,'px'),changed(k)?back(k):'')).join('')}
-   <label class="fm-check"><input type="checkbox" data-draw-bg ${st.bg?'checked':''} ${set('change','bg',EL_CHECKED)}><span>White under numbers</span></label>
-   <label class="fm-check"><input type="checkbox" data-draw-bold ${st.bold?'checked':''} ${set('change','bold',EL_CHECKED)}><span>Bold text</span></label>
-   <div class="fm-dsub"><span>Hole Ø labels</span>${seg('holeLabels',st.holeLabels,[['group','One per size'],['each','Each hole']])}</div></div>
-  <div class="fm-dsec"><b>Lines</b><div class="fm-seg" data-draw-lines>${DRAW_LINE_STEPS.map(([f,l])=>`<button type="button" class="${lines===f?'on':''}" ${onAct('click',formsStyleLines,f)}>${l}</button>`).join('')}</div>
-   ${DRAW_LINES.map(([k,l,n])=>row(l,step(k,n,.2,'px'),changed(k)?back(k):'')).join('')}</div>
-  <div class="fm-dsec"><b>Colors</b><div class="fm-seg" data-draw-colors><button type="button" class="${now?'on':''}" ${onAct('click',formsStyleColors,'')}>As now</button><button type="button" class="${black?'on':''}" ${onAct('click',formsStyleColors,'#000000')}>All black</button></div>
-   ${DRAW_LOOK.map(([k,label,was])=>row(label,`<input type="color" class="fm-in fm-color" data-draw-color="${k}" value="${st[k]||was}" title="Pick a color" ${set('change',k,EL_VALUE)}>`,st[k]?`<button type="button" class="fm-dreset" title="As now" ${set('click',k,'')}>×</button>`:'')).join('')}</div>
+  <div class="fm-dsec"><label class="fm-check"><input type="checkbox" data-draw-bold ${st.bold?'checked':''} ${set('change','bold',EL_CHECKED)}><span>Bold text</span></label>
+   <div class="fm-dsub"><span>Hole Ø labels</span>${seg('holeLabels',st.holeLabels,[['group','One per size'],['each','Each hole']])}</div></div></div>
   <p class="fm-note">The sheet shows every change at once. Save — all prints.</p>`;
 }
-function formsStyleNum(k,v){formsStyle(k,Number(v)||0);}
+/* Ячейка таблицы: пусто или 0 — снова по умолчанию (M — прежний размер, S и L — от M). */
+function formsStyleNum(k,v){const n=Number(String(v).replace(',','.'));formsStyle(k,Number.isFinite(n)&&n>0?n:(DRAW_STYLE_DEFAULT[k]||0));}
 function formsStyle(k,v){const def=formsDef(formsState().form).def().style||{};formsEdit(t=>{t.style=Object.assign({},def,t.style,{[k]:v});});}
-/* − / +: от сохранённого или прежнего значения, шаг 1 px у текста, 0.2 px у линий. */
-function formsStyleStep(k,d,now){
- const st=drawStyle(formsDraft().tpl),line=DRAW_LINES.some(x=>x[0]===k),lo=line?.2:6,hi=line?12:40;
- formsStyle(k,Math.min(hi,Math.max(lo,Math.round(((st[k]||now)+d)*10)/10)));
-}
-/* Все линии сразу: тоньше, как сейчас, толще — от прежних толщин. */
-function formsStyleLines(f){formsEdit(t=>{t.style=Object.assign({},DRAW_STYLE_DEFAULT,t.style);DRAW_LINES.forEach(([k,,now])=>{t.style[k]=f?Math.round(now*f*10)/10:0;});});}
 function formsStyleColors(c){formsEdit(t=>{t.style=Object.assign({},DRAW_STYLE_DEFAULT,t.style);DRAW_LOOK.forEach(([k])=>{t.style[k]=c&&k!=='altColor'?c:'';});});}
 /* ------------------------ Слои и наложения ------------------------- */
 /* Слой блока шапки и низа: To back / Back / Forward / To front — среди
@@ -44009,6 +44033,8 @@ function shapeDxfPreviewSvg(source,includeMarks,still){
   </svg>`;
 }
 function shapeDrawnProductionSvg(result,interactive,extra){
+  /* Экран — с настройкой шестерёнки и Data, как лист (shape-screen-style-ui, владелец 17.12.2026). */
+  if(interactive&&typeof shapeScreenStyleOn==='function'&&shapeScreenStyleOn(extra))return shapeScreenStyledSvg(result,extra);
   if(interactive)shapeRegisterLabelEdits();
   /* extra — режим печатного листа: он несёт свою шапку и свою подпись, поэтому
      чертёж рисуется без заголовка и в чёрно-белом варианте. */
@@ -44100,9 +44126,15 @@ function shapeMenusOnTop(){
     var x=s.inverse().multiply(a),g=document.createElementNS('http://www.w3.org/2000/svg','g'),b=m.getBBox?m.getBBox():{x:0,y:0,width:0,height:0},
         cx=b.x+b.width/2,cy=b.y+b.height/2,px=x.a*cx+x.c*cy+x.e,py=x.b*cx+x.d*cy+x.f,k=m.getAttribute('data-menu-key');
     if(k!=null){var pin=SHAPE_LAYOUT_MENU_SHEET[k];if(pin){px=pin[0];py=pin[1];}else{SHAPE_LAYOUT_MENU_SHEET={};SHAPE_LAYOUT_MENU_SHEET[k]=[px,py];}}
+    /* Меню целиком на листе: у цепочки на скосе край проверялся в повёрнутых осях, и у левой кромки поле числа уходило за
+       лист (владелец, 17.12.2026). Прижать внутрь со всех сторон — и запомненное место тоже. */
+    var vb=svg.viewBox&&svg.viewBox.baseVal;
+    if(vb&&vb.width>0&&vb.height>0){px=shapeMenuClamp(px,b.width,vb.x,vb.width);py=shapeMenuClamp(py,b.height,vb.y,vb.height);}
     g.setAttribute('data-menu-top','');g.setAttribute('transform','translate('+(px-cx)+' '+(py-cy)+')');svg.appendChild(g);g.appendChild(m);
   });
 }
+/* Середина меню шириной w — внутри [lo, lo + span] с отступом 4; меню шире листа — по середине листа. */
+function shapeMenuClamp(c,w,lo,span){var h=w/2+4;return span<2*h?lo+span/2:Math.max(lo+h,Math.min(lo+span-h,c));}
 /* ---------- Действие мышью на чертеже: отклик сразу, пересборка — следом ----------
    Владелец 15.12.2026: «кликнул, выбрал, двинул — и ничего не жду». Пересборка чертежа занимает целый кадр (на слабом ПК —
    сотни мс), и пока она идёт, экран стоит: ни нажатия, ни ответа. Поэтому отпускание мыши и клик на чертеже
@@ -44366,7 +44398,7 @@ function delShape(i){var s=DB.shapeDef[i];if(typeof salesShapeHasReferences==='f
    План правок 15.12, D2. Вид панели согласован с владельцем 16.12 (рисунок D2_шестерёнка_3_просто):
    только переключатели, без «As Data»; выделено то, что действует сейчас. Значения по умолчанию —
    в Data → Company & print → Forms → Drawing (erp/documents/drawing-form); здесь хранится только то,
-   что у этого чертежа иначе (def.drawingStyle), и оно идёт на печатный лист. Выбор, равный Data,
+   что у этого чертежа иначе (def.drawingStyle), и оно идёт на экран (shape-screen-style-ui) и на лист. Выбор, равный Data,
    не хранится. Text size и Lines — множитель к Data (S ×0,8 · L ×1,25; Thin ×0,7 · Thick ×1,4).
    Custom (рисунок D2_шестерёнка_9, согласован 16.12): в ячейке число, стрелки ▲▼ — текст шагом 1 px,
    линии шагом 0,1 px; у общей строки это числа размеров / размерных линий, у строк By kind — свой вид.
@@ -44419,7 +44451,9 @@ function shapeDrawGroup(g){return SHAPE_DRAW_SIZES.filter(function(x){return x.k
 function shapeDrawRound(G,v){return G.step<1?Math.round(v*10)/10:Math.round(v);}
 /* Число вида в Data (пусто — обычное) и на этом чертеже сейчас. */
 function shapeDrawBase(kind){var d=drawStyle();return d[kind[0]]||kind[2];}
-function shapeDrawNowNum(G,kind){var own=sDraft.drawingStyle||{};return own[kind[0]]!=null?own[kind[0]]:shapeDrawRound(G,shapeDrawBase(kind)*(own[G.k]||1));}
+/* S / L и Thin / Thick — числа таблицы S / M / L в Data (17.12.2026), Custom — M × множитель. */
+function shapeDrawPickNum(G,kind,f){return shapeDrawRound(G,drawSmlPx(drawStyle(),kind[0],kind[2],f));}
+function shapeDrawNowNum(G,kind){var own=sDraft.drawingStyle||{};return own[kind[0]]!=null?own[kind[0]]:shapeDrawPickNum(G,kind,own[G.k]||1);}
 /* S / M / L всей строки: свои числа видов этой строки снимаются. */
 function shapeDrawScale(g,f){
   var G=shapeDrawGroup(g),own=Object.assign({},sDraft.drawingStyle||{});
@@ -44427,10 +44461,10 @@ function shapeDrawScale(g,f){
   if(f===1)delete own[g];else own[g]=f;
   sDraft.drawingStyle=own;setShapeDrawStyle(g,own[g]);
 }
-/* S / M / L одного вида: число = Data × множитель; совпало с общей строкой — не хранится. */
+/* S / M / L одного вида: число из таблицы Data; совпало с общей строкой — не хранится. */
 function shapeDrawKindPick(g,k,f){
-  var G=shapeDrawGroup(g),kind=G.kinds.filter(function(x){return x[0]===k;})[0],own=sDraft.drawingStyle||{},v=shapeDrawRound(G,shapeDrawBase(kind)*f);
-  sDrawCustom[k]=false;setShapeDrawStyle(k,v===shapeDrawRound(G,shapeDrawBase(kind)*(own[g]||1))?'':v);
+  var G=shapeDrawGroup(g),kind=G.kinds.filter(function(x){return x[0]===k;})[0],own=sDraft.drawingStyle||{},v=shapeDrawPickNum(G,kind,f);
+  sDrawCustom[k]=false;setShapeDrawStyle(k,v===shapeDrawPickNum(G,kind,own[g]||1)?'':v);
 }
 function shapeDrawCustomOn(x){sDrawCustom[x]=true;render();}
 /* Число в Custom: у общей строки — число главного вида, из него множитель для всех видов строки. */
@@ -44441,7 +44475,7 @@ function shapeDrawCustomSet(x,v){
     own=Object.assign({},own);G.kinds.forEach(function(kind){delete own[kind[0]];});sDraft.drawingStyle=own;return setShapeDrawStyle(x,sc===1?'':sc);}
   SHAPE_DRAW_SIZES.forEach(function(g){g.kinds.forEach(function(kind){
     if(kind[0]!==x)return;var val=shapeDrawRound(g,Math.min(g.hi,Math.max(g.lo,n)));
-    setShapeDrawStyle(x,val===shapeDrawRound(g,shapeDrawBase(kind)*(own[g.k]||1))?'':val);});});
+    setShapeDrawStyle(x,val===shapeDrawPickNum(g,kind,own[g.k]||1)?'':val);});});
 }
 function shapeDrawCustomStep(x,dir){
   var G=shapeDrawGroup(x);
@@ -44464,7 +44498,7 @@ function shapeDrawSizeRows(G){
     return '<button type="button" class="'+(!mine&&!cust&&p[0]===sc?'on':'')+'" '+onAct('click',shapeDrawScale,G.k,p[0])+'>'+esc(p[1])+'</button>';}).join('')+
     shapeDrawCustomCell(G.k,cust,shapeDrawNowNum(G,main),mine?'—':'Custom')+'</div>';
   var kinds=open?'<div class="shape-draw-kinds" data-draw-kinds="'+G.k+'">'+G.kinds.map(function(kind){
-    var v=shapeDrawNowNum(G,kind),b=shapeDrawBase(kind),hit=G.picks.filter(function(p){return shapeDrawRound(G,b*p[0])===v;})[0],c=sDrawCustom[kind[0]]||!hit;
+    var v=shapeDrawNowNum(G,kind),hit=G.picks.filter(function(p){return shapeDrawPickNum(G,kind,p[0])===v;})[0],c=sDrawCustom[kind[0]]||!hit;
     return '<div class="shape-draw-kind"><span>'+esc(kind[1])+'</span><div class="shape-draw-seg" data-draw-pick="'+kind[0]+'">'+G.picks.map(function(p){
       return '<button type="button" class="'+(!c&&hit===p?'on':'')+'" '+onAct('click',shapeDrawKindPick,G.k,kind[0],p[0])+'>'+esc(p[1])+'</button>';}).join('')+
       shapeDrawCustomCell(kind[0],c,v,'Custom')+'</div></div>';}).join('')+'</div>':'';
@@ -44477,7 +44511,7 @@ function shapeDrawSetPanel(metricOff){
       return '<button type="button" class="'+(now===o[0]?'on':'')+'" '+onAct('click',shapeDrawPick,k,o[0])+'>'+esc(o[1])+'</button>';}).join('')+'</div></div>';};
   return '<div class="shape-draw-panel" data-draw-panel'+(sDrawSetOpen?'':' hidden')+'>'+
     '<b>On screen</b>'+shapeMetricToggleButton(metricOff)+
-    '<b>Printed sheet</b>'+SHAPE_DRAW_PICKS.map(row).join('')+SHAPE_DRAW_SIZES.map(shapeDrawSizeRows).join('')+
+    '<b>Drawing · screen and print</b>'+SHAPE_DRAW_PICKS.map(row).join('')+SHAPE_DRAW_SIZES.map(shapeDrawSizeRows).join('')+
     (sDraft.drawingStyle?'<button type="button" class="shape-draw-reset" '+onAct('click',shapeDrawStyleReset)+'>Reset</button>':'')+'</div>';
 }
 function shapeDrawSetButton(metricOff){
@@ -44486,6 +44520,59 @@ function shapeDrawSetButton(metricOff){
     ' title="Drawing settings" aria-label="Drawing settings" aria-expanded="'+sDrawSetOpen+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>'+
     shapeDrawSetPanel(metricOff)+'</span>';
+}
+
+/* ==== src/erp/views/shape-screen-style-ui.js ==== */
+/* =====================================================================
+   erp/views/shape-screen-style-ui · чертёж на экране — с настройкой шестерёнки
+   Владелец, 17.12.2026: «то что изменения в шестеренке не видно до печати —
+   это не имеет смысла: я не могу управлять и двигать». Экран редактора рисует
+   теми же единицами, кеглями, толщинами и Bold, что и печатный лист
+   (Data → Forms → Drawing + шестерёнка этого чертежа, drawStyle). Цвета на
+   экране свои: ими редактор показывает выбор и наведение. Metric detail
+   (мм и углы) остаётся своим видом, как был.
+   Поле числа в меню размера — в единицах чертежа: в мм показывает мм и
+   набранное читает как мм; внутри фигура по-прежнему в дюймах.
+   IN : drawWithStyle, dimPrintAltSvg, dimUnitText, fabParseDimStrict,
+        shapeDrawnProductionSvg, sMetricDetail
+   OUT: shapeScreenStyleOn, shapeScreenStyledSvg — экранный чертёж;
+        shapeEditUnits — поле числа в единицах чертежа
+   ===================================================================== */
+var SHAPE_SCREEN_UNITS='in16',sShapeScreenStyling=false;
+/* Экран, не лист (extra.sheet), не Metric detail и не повторный вход. */
+function shapeScreenStyleOn(extra){
+  return typeof drawWithStyle==='function'&&!sShapeScreenStyling&&!sMetricDetail&&!(extra&&extra.sheet);
+}
+function shapeScreenStyledSvg(result,extra){
+  sShapeScreenStyling=true;
+  try{
+    return drawWithStyle(function(st){
+      SHAPE_SCREEN_UNITS=st.units||'in16';
+      var svg=dimPrintAltSvg(shapeDrawnProductionSvg(result,true,extra)),a=shapeScreenStyleAttrs(st);
+      if(a.cls)svg=svg.replace('class="shape-drawn-production-interactive','class="shape-drawn-production-interactive'+a.cls);
+      return a.style?svg.replace('<svg ','<svg style="'+a.style+'" '):svg;
+    },result&&result.definition&&result.definition.drawingStyle);
+  }finally{sShapeScreenStyling=false;SHAPE_SCREEN_UNITS='in16';}
+}
+/* Те же классы dw-* и переменные, что у листа (drawSheetRootAttrs), — без цвета, бумаги и частей листа. */
+function shapeScreenStyleAttrs(st){
+  var cls=[],vars=[];
+  if(st.bold===false)cls.push('dw-thin');
+  if(!st.bg)cls.push('dw-nobg');
+  [['edge','edgeW'],['line','lineW'],['feature','featureW']].forEach(function(w){if(st[w[1]]>0){cls.push('dw-w-'+w[0]);vars.push('--dw-'+w[0]+'-w:'+st[w[1]]+'px');}});
+  [['label','labelSize'],['ftext','serviceSize']].forEach(function(z){if(st[z[1]]>0){cls.push('dw-fs-'+z[0]);vars.push('--dw-'+z[0]+'-fs:'+st[z[1]]+'px');}});
+  return {cls:cls.length?' '+cls.join(' '):'',style:vars.join(';')};
+}
+/* Поле числа (SHAPE_LAYOUT_EDIT) в единицах чертежа. Единицы берутся на момент отрисовки поля; «W x H» выреза — каждое
+   число отдельно. Из мм в дюймы — до 1/10000″, дальше фигура считает как обычно. */
+function shapeEditUnits(ed){
+  var u=SHAPE_SCREEN_UNITS;if(!ed||!ed.apply||ed.units||u==='in16')return ed;
+  var each=function(t,fn){return String(t==null?'':t).split(/(\s*[x×X*]\s*)/).map(function(p,i){return i%2||!String(p).trim()?p:fn(String(p).trim());}).join('');};
+  var show=function(p){var r=fabParseDimStrict(p);return r.ok?dimUnitText(r.v,u,false):p;};
+  var read=function(p){var n=Number(p.replace(',','.'));return u==='mm'&&isFinite(n)?String(Math.round(n/25.4*10000)/10000):p;};
+  var apply=ed.apply;
+  ed.value=each(ed.value,show);ed.apply=function(t){return apply(each(t,read));};ed.units=u;
+  return ed;
 }
 
 /* ==== src/erp/views/shape-geometry-ui.js ==== */
@@ -46573,7 +46660,7 @@ function shapeDimChainSvg(o){
   var fkey=free?(shapeMbMm(o.T)?'mm:':'')+o.id+(fab?':'+o.axis:''):'',hidden=!free&&shapeDimHidden(sDraft,o.id,o.axis);
   if(fab){
     o=Object.assign({},o,{fabDims:o.id});
-    SHAPE_LAYOUT_EDIT[fkey]=shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1});
+    SHAPE_LAYOUT_EDIT[fkey]=shapeEditUnits(shapeFabDimEdit(o.id,o.axis,{vertical:vertical,dir:o.dir||1}));
     /* Фурнитура на скосе: «вдоль кромки / ↔ / ↕» (владелец 02.12.2026) — те же кнопки в меню числа. */
     /* Отверстие, окно, штамп от косой кромки — те же три: от кромки, ↔, ↕ (владелец 16.12.2026). */
     if(o.by!=null)SHAPE_LAYOUT_EDIT[fkey].extra=[['edge',''],['↔','h'],['↕','v']].map(function(b){
@@ -47467,6 +47554,8 @@ function shapeRegisterLabelEdits(){
       render();
     }};
   });
+  /* Радиус и вырез — в единицах чертежа (экран в мм — поле в мм); Ø отверстия остаётся в дюймах, как на листе. */
+  if(typeof shapeEditUnits==='function')Object.keys(SHAPE_LAYOUT_EDIT).forEach(function(k){if(/^(radius:R:|cut:)/.test(k))shapeEditUnits(SHAPE_LAYOUT_EDIT[k]);});
 }
 function shapeManufacturingItemById(id){return shapeManufacturingItems().find(function(x){return x.id===id;})||null;}
 function shapeSetManufacturingModel(id,value){
