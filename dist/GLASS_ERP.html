@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tsuSPqb4eTla/GsY/hjenC8ZOUG8ZSDwWAeGmZBqp0o=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0tj3fyo9Eiu3HMY/iHuGEi+jeUXIrRp9bcSLJgA9fRg=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -715,6 +715,7 @@ svg.shape-mini.mirrored path{stroke:var(--warning);fill:color-mix(in srgb,var(--
 .shape-mi-prod-dims.active line:not(.shape-dim-hit){stroke:var(--violet)!important}
 .shape-mi-prod-dims.active text{fill:var(--violet)!important}
 .shape-dim-ghost{cursor:pointer}
+.shape-dim-ghost.hint circle{stroke:var(--warning);stroke-width:2.6;stroke-dasharray:none;fill:var(--warning-soft)}.shape-dim-ghost.hint text{fill:var(--warning)}
 /* Ручная раскладка подписей чертежа: подпись тянется мышью, выделенная
    подсвечена. На печать подсветка не попадает — там нет интерактивного слоя. */
 .shape-layout-item{cursor:move;touch-action:none}
@@ -1413,11 +1414,11 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 
 
 /* ---------- Shape Edge processing ---------- */
-.shape-prod-edge .shape-accordion-body{padding-top:9px}.shape-prod-thickness{display:flex;align-items:end;gap:10px;margin-bottom:9px;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}.shape-prod-thickness label{width:170px;margin:0}.shape-prod-thickness select{margin-top:3px;padding:6px}.shape-prod-thickness small{color:var(--mut);font-size:9px;line-height:1.35;padding-bottom:4px}
+.shape-prod-edge .shape-accordion-body{padding-top:9px}
 .shape-prod-ar{margin-bottom:8px;padding:8px 9px;border:1px solid var(--warning-line);border-radius:8px;background:var(--warning-soft)}.shape-prod-ar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.shape-prod-ar-head b{font-size:9.5px;color:var(--warning)}.shape-prod-ar-head span{font-size:8.5px;color:var(--text-2)}.shape-prod-ar-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.shape-prod-ar-actions button{padding:5px 6px;font-size:9px;background:var(--surface)}.shape-prod-ar-actions button.on{background:var(--blue2);border-color:var(--accent-line);color:var(--accent);font-weight:700}
 .shape-prod-selected{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);font-size:9px}.shape-prod-selected>span:first-child{color:var(--mut);text-transform:uppercase;letter-spacing:.05em}.shape-prod-selected>b{font:10px ui-monospace,monospace}.shape-prod-selected>span:last-child{margin-left:auto;font:700 10px ui-monospace,monospace;color:var(--warning)}
 .shape-prod-exceptions{border:1px solid var(--line);border-radius:8px;overflow:hidden}.shape-prod-exceptions>button{width:100%;display:flex;align-items:center;justify-content:space-between;border:0;border-radius:0;padding:7px 9px;background:var(--surface-2);text-align:left;font-size:9.5px}.shape-prod-exceptions>button i{font-style:normal;font-size:13px;color:var(--mut)}
-.shape-prod-seg-head,.shape-prod-seg-row{display:grid;grid-template-columns:120px minmax(360px,1fr) 155px;align-items:start}.shape-prod-seg-head{padding:5px 8px;background:var(--surface-3);color:var(--mut);font-size:8px;text-transform:uppercase;letter-spacing:.04em}.shape-prod-seg-row{border-top:1px solid var(--line2);padding:7px 8px;cursor:pointer;background:var(--surface)}.shape-prod-seg-row:hover,.shape-prod-seg-row.on{background:var(--surface)}.shape-prod-seg-row>div:first-child b{display:block;font:10px ui-monospace,monospace;color:var(--accent)}.shape-prod-seg-row>div:first-child small{display:block;margin-top:2px;color:var(--mut);font:8px ui-monospace,monospace}
+.shape-prod-seg-head,.shape-prod-seg-row{display:grid;grid-template-columns:minmax(56px,90px) minmax(0,1fr) minmax(72px,120px);column-gap:8px;align-items:start}.shape-prod-allow small{overflow-wrap:anywhere}.shape-prod-seg-head{padding:5px 8px;background:var(--surface-3);color:var(--mut);font-size:8px;text-transform:uppercase;letter-spacing:.04em}.shape-prod-seg-row{border-top:1px solid var(--line2);padding:7px 8px;cursor:pointer;background:var(--surface)}.shape-prod-seg-row:hover,.shape-prod-seg-row.on{background:var(--surface)}.shape-prod-seg-row>div:first-child b{display:block;font:10px ui-monospace,monospace;color:var(--accent)}.shape-prod-seg-row>div:first-child small{display:block;margin-top:2px;color:var(--mut);font:8px ui-monospace,monospace}
 .shape-prod-opset{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap}.shape-prod-opset>label{display:inline-flex;align-items:center;margin:0;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text-2);font-size:8.5px;cursor:pointer}.shape-prod-opset>label input{display:none}.shape-prod-opset>label.on{background:var(--blue2);border-color:var(--accent-line);color:var(--accent);font-weight:700}.shape-prod-op-params{flex-basis:100%;display:grid;grid-template-columns:repeat(2,minmax(110px,1fr));gap:5px;margin-top:3px;padding:6px;border:1px solid var(--line2);border-radius:7px;background:var(--surface-2)}.shape-prod-op-params label{margin:0;font-size:8px}.shape-prod-op-params input,.shape-prod-op-params select{margin-top:2px;padding:5px;font-size:9px}
 .shape-prod-allow{text-align:right}.shape-prod-allow b{display:block;font:700 10px ui-monospace,monospace;color:var(--warning)}.shape-prod-allow small{display:block;margin-top:2px;color:var(--mut);font-size:8px}.shape-prod-allow.bad b{color:var(--red)}
 
@@ -5210,7 +5211,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='3c4a29ab1e43';
+var ERP_BUILD='2ec29a32090e';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16358,7 +16359,7 @@ function shapePresetTopology(S){
    IN : сырое определение фигуры (из заказа, DXF, старого Smart-Shape);
         shape/model, shape/presets, shape/features
    OUT: normalizeShapeDef, shapeNormalizeSource, shapeIsDxfSource,
-        SHAPE_EDGE_OPS, shapeHoleCount, shapeNormalizeDrawStyle, метки поверхности — для всех shape/* и Sales
+        SHAPE_EDGE_OPS, shapeHoleCount, shapeHoleIsRow, shapeHoleIsTriple, shapeNormalizeDrawStyle, метки поверхности — для всех shape/* и Sales
    ===================================================================== */
 
 /* Лами-операции стоят в КОНЦЕ: индекс операции уходит в обработчик чекбокса и
@@ -16527,7 +16528,13 @@ function shapeIsDxfSource(def){return !!(def&&def.source&&def.source.kind==='dxf
    загрузке становился бы отверстием в нулевой точке. Проверка идёт по формату кода. */
 const SHAPE_MI_TYPE_RE=/^[a-z][a-z0-9_-]{0,23}$/;
 function shapeManufacturingItemType(v){var t=shapeTextValue(v,'').trim().toLowerCase();return SHAPE_MI_TYPE_RE.test(t)?t:'hole';}
-function shapeHoleCount(item){var n=item&&+item.count;return n===2||n===3?n:1;}
+/* Ряд отверстий (A5 плана 15.12, заметка 88697): row — N центров по оси с шагом spacing, как пара, только их больше.
+   Пара — тоже ряд из двух; тройка «Г» остаётся тройкой. */
+var SHAPE_HOLE_ROW_MAX=24;
+function shapeHoleIsRowRaw(item){return !!item&&item.row===true;}
+function shapeHoleCount(item){var n=item&&+item.count;if(shapeHoleIsRowRaw(item))return isFinite(n)?Math.max(2,Math.min(SHAPE_HOLE_ROW_MAX,Math.round(n))):2;return n===2||n===3?n:1;}
+function shapeHoleIsRow(item){return shapeHoleIsRowRaw(item)||shapeHoleCount(item)===2;}
+function shapeHoleIsTriple(item){return !shapeHoleIsRowRaw(item)&&shapeHoleCount(item)===3;}
 function shapeHoleAxis(item){return item&&item.axis==='vertical'?'vertical':'horizontal';}
 function shapeHoleSpacing(item){var p=fabParseDimStrict(item&&item.spacing);return p.ok?Math.round(p.v*16)/16:NaN;}
 function shapeHoleTripleVSpacing(item){var p=fabParseDimStrict(item&&item.verticalSpacing);return p.ok?Math.round(p.v*16)/16:NaN;}
@@ -16535,7 +16542,8 @@ function shapeHoleTripleHSpacing(item){var p=fabParseDimStrict(item&&item.horizo
 function shapeHoleTripleDirection(item){return item&&item.horizontalDirection==='left'?'left':'right';}
 function shapeHoleCenters(item){
   var x=+item.x||0,y=+item.y||0,count=shapeHoleCount(item),out=[[x,y]];if(count===1)return out;
-  if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing))spacing=0;out.push(shapeHoleAxis(item)==='vertical'?[x,y+spacing]:[x+spacing,y]);return out;}
+  if(shapeHoleIsRow(item)){var spacing=shapeHoleSpacing(item),v=shapeHoleAxis(item)==='vertical';if(!isFinite(spacing))spacing=0;
+    for(var i=1;i<count;i++)out.push(v?[x,y+spacing*i]:[x+spacing*i,y]);return out;}
   var vs=shapeHoleTripleVSpacing(item),hs=shapeHoleTripleHSpacing(item);if(!isFinite(vs))vs=0;if(!isFinite(hs))hs=0;
   out.push([x,y+vs]);out.push([x+(shapeHoleTripleDirection(item)==='left'?-hs:hs),y+vs]);return out;
 }
@@ -16561,7 +16569,7 @@ function shapeHoleOperation(item,diameter){
 }
 function shapeHoleRequirementParams(item,diameter){
   var count=shapeHoleCount(item),out={diameter:diameter,count:count,centers:shapeHoleCenters(item)};
-  if(count===2){out.spacing=shapeHoleSpacing(item);out.axis=shapeHoleAxis(item);}
+  if(shapeHoleIsRow(item)){out.spacing=shapeHoleSpacing(item);out.axis=shapeHoleAxis(item);if(shapeHoleIsRowRaw(item))out.row=true;}
   else if(count===3){out.verticalSpacing=shapeHoleTripleVSpacing(item);out.horizontalSpacing=shapeHoleTripleHSpacing(item);out.horizontalDirection=shapeHoleTripleDirection(item);}
   return out;
 }
@@ -16583,7 +16591,8 @@ function shapeNormalizeManufacturingItem(raw){
     if(fromFile)out.fromFile=true;
     out.hRef=raw.hRef==='right'||raw.hRef==='center'?raw.hRef:'left';out.vRef=raw.vRef==='top'||raw.vRef==='center'?raw.vRef:'bottom';
     var count=shapeHoleCount(raw);
-    if(count===2){var spacing=shapeHoleSpacing(raw);out.count=2;out.spacing=isFinite(spacing)&&spacing>0?spacing:2;out.axis=shapeHoleAxis(raw);}
+    if(shapeHoleIsRowRaw(raw)){var rs=shapeHoleSpacing(raw);out.count=count;out.row=true;out.spacing=isFinite(rs)&&rs>0?rs:2;out.axis=shapeHoleAxis(raw);}
+    else if(count===2){var spacing=shapeHoleSpacing(raw);out.count=2;out.spacing=isFinite(spacing)&&spacing>0?spacing:2;out.axis=shapeHoleAxis(raw);}
     else if(count===3){var vs=shapeHoleTripleVSpacing(raw),hs=shapeHoleTripleHSpacing(raw);out.count=3;out.verticalSpacing=isFinite(vs)&&vs>0?vs:2;out.horizontalSpacing=isFinite(hs)&&hs>0?hs:2;out.horizontalDirection=shapeHoleTripleDirection(raw);}
   }else{
     var edges=['left','right','bottom','top'],edge=edges.indexOf(raw.edge)>=0?raw.edge:'left',distance=shapeDxfCoord(raw.distance);
@@ -17528,8 +17537,8 @@ function shapeValidateComputed(def,geo,fg){
   var all=[];(def.manufacturingItems||[]).forEach(function(item){var d=item.type==='hole'?fabParseDimStrict(item.diameter):null;if(d&&d.ok&&d.v>0)shapeHoleCenters(item).forEach(function(c){all.push({id:item.id,c:c,r:d.v/2});});});
   all.forEach(function(a,i){all.slice(i+1).forEach(function(b){if(a.id!==b.id&&Math.hypot(a.c[0]-b.c[0],a.c[1]-b.c[1])<a.r+b.r-1e-6)warns.push('Holes at '+dimIn16(a.c[0])+', '+dimIn16(a.c[1])+' and '+dimIn16(b.c[0])+', '+dimIn16(b.c[1])+' overlap.');});});
   (def.manufacturingItems||[]).filter(function(item){return item.type==='hole'&&shapeHoleCount(item)>1;}).forEach(function(item){
-    var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=count===3?'Hole Triple ':'Hole Double ';
-    if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-eps)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
+    var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=shapeHoleIsTriple(item)?'Hole Triple ':count>2?'Hole Row ':'Hole Double ';
+    if(shapeHoleIsRow(item)){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-eps)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
     else{var vs=shapeHoleTripleVSpacing(item),hs=shapeHoleTripleHSpacing(item);if(!isFinite(vs)||!(vs>0))errors.push(name+item.id+': vertical center-to-center distance must be greater than zero.');else if(d.ok&&vs<d.v-eps)errors.push(name+item.id+': vertical center-to-center distance cannot be smaller than the diameter.');if(!isFinite(hs)||!(hs>0))errors.push(name+item.id+': horizontal center-to-center distance must be greater than zero.');else if(d.ok&&hs<d.v-eps)errors.push(name+item.id+': horizontal center-to-center distance cannot be smaller than the diameter.');}
     if(!centers.every(function(c){return strictlyInside(c);}))errors.push(name+item.id+': all centers must stay inside the finished contour.');
   });
@@ -21749,15 +21758,17 @@ function shapeValidateDxfProduction(def,edges){
   Object.keys(def.edgeOps||{}).forEach(function(id){
     if(!ids[id]){errors.push('Edge processing references missing edge '+id+'.');return;}
     var v=shapeValidateEdgeOperations(shapeEdgeOps(def,id),id);if(!v.ok)errors.push(v.reason);
-    if(isFinite(th)&&shapeEdgeAllowanceOverride(def,id)==null)shapeEdgeOps(def,id).forEach(function(op){var r=shapeProductionAllowanceRule(op,th);if(!r.ok)errors.push('Edge '+id+': '+r.reason);});
+    if(th>0&&shapeEdgeAllowanceOverride(def,id)==null)shapeEdgeOps(def,id).forEach(function(op){var r=shapeProductionAllowanceRule(op,th);if(!r.ok)errors.push('Edge '+id+': '+r.reason);});
   });
-  if(!isFinite(th)||!(th>0))errors.push('Shape thickness must be a positive number.');
+  /* E2: толщина приходит из Makeup строки, как у Smart; без неё стоп только там, где кромке нужен припуск. */
+  var needTh=Object.keys(def.edgeOps||{}).some(function(id){return shapeEdgeAllowanceOverride(def,id)==null&&shapeEdgeOps(def,id).some(function(op){var t=op&&op.type||op;return t==='Flat Polish'||t==='Beveling'||t==='Mitering'||shapeIsLamiOnlyOp(t);});});
+  if(needTh&&!(th>0))errors.push('Glass thickness for edge-processing allowance must come from the selected Sales Makeup.');
   (def.manufacturingItems||[]).forEach(function(item){
     if(item.type==='hole'){
-      var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=count===3?'Hole Triple ':count===2?'Hole Double ':'Hole ';
+      var d=fabParseDimStrict(item.diameter),count=shapeHoleCount(item),centers=shapeHoleCenters(item),name=shapeHoleIsTriple(item)?'Hole Triple ':count>2?'Hole Row ':count===2?'Hole Double ':'Hole ';
       if(!d.ok||!(d.v>0))errors.push('Hole '+item.id+': diameter must be greater than zero.');
-      if(count===2){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-1e-8)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
-      else if(count===3){var vs=shapeHoleTripleVSpacing(item),hs=shapeHoleTripleHSpacing(item);if(!isFinite(vs)||!(vs>0))errors.push(name+item.id+': vertical center-to-center distance must be greater than zero.');else if(d.ok&&vs<d.v-1e-8)errors.push(name+item.id+': vertical center-to-center distance cannot be smaller than the diameter.');if(!isFinite(hs)||!(hs>0))errors.push(name+item.id+': horizontal center-to-center distance must be greater than zero.');else if(d.ok&&hs<d.v-1e-8)errors.push(name+item.id+': horizontal center-to-center distance cannot be smaller than the diameter.');}
+      if(count>1&&shapeHoleIsRow(item)){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-1e-8)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
+      else if(shapeHoleIsTriple(item)){var vs=shapeHoleTripleVSpacing(item),hs=shapeHoleTripleHSpacing(item);if(!isFinite(vs)||!(vs>0))errors.push(name+item.id+': vertical center-to-center distance must be greater than zero.');else if(d.ok&&vs<d.v-1e-8)errors.push(name+item.id+': vertical center-to-center distance cannot be smaller than the diameter.');if(!isFinite(hs)||!(hs>0))errors.push(name+item.id+': horizontal center-to-center distance must be greater than zero.');else if(d.ok&&hs<d.v-1e-8)errors.push(name+item.id+': horizontal center-to-center distance cannot be smaller than the diameter.');}
       if(!centers.every(function(c){return fabPointInPoly(c,points);}))errors.push(name+item.id+': '+(count>1?'all centers must':'center must')+' stay inside the finished contour.');
       return;
     }
@@ -29780,7 +29791,7 @@ function mdLogCapture(changes){
   /* Таблицы, которой в базе ещё нет, — засев, а не правка. */
   if(!MD_LOG_TABLES[c.tbl]||!storageBase.has(c.tbl))return;
   mdLogPairs(c).forEach(([id,a,b])=>{
-   if(!a&&b){push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Created');n++;}
+   if(!a&&b){push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Created','','',typeof mdCopyNote==='function'?mdCopyNote(c.tbl):'');n++;}
    else if(a&&!b){push(c.tbl,id,mdLogRowName(a,id,c.tbl),'Deleted');const keep=mdLogKeep(c.tbl,a);if(keep)DB.masterDataEvent[DB.masterDataEvent.length-1].data=keep;n++;return;}
    else if(a&&b)mdLogFields(a,b).forEach(([k,x,y])=>{if(c.tbl==='priceList'&&k==='rows')return;push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
    if(c.tbl==='priceList'&&b)mdLogPriceRows(a,b).forEach(([k,x,y])=>{push(c.tbl,id,mdLogRowName(b,id,c.tbl),'Edited',k,x,y);n++;});
@@ -43949,7 +43960,9 @@ function shapePlaceManufacturingFromEvent(ev,svg){
       var inset=shapeSnapManufacturing16(data.hRef==='right'?dropDat.right-SHAPE_HOLE_DROP_INSET:dropDat.left+SHAPE_HOLE_DROP_INSET);
       if(fabPointInPoly([inset,data.y],T.P))data.x=inset;
     }
-    if(+sManufacturingPlace.holeCount===2){data.count=2;data.spacing=isFinite(+sManufacturingPlace.spacing)?+sManufacturingPlace.spacing:SHAPE_HOLE_DROP_SPACING;data.axis=sManufacturingPlace.axis==='vertical'?'vertical':'horizontal';var pairProblem=shapeHolePairProblem(data,g);if(pairProblem&&data.axis==='horizontal'){data.axis='vertical';pairProblem=shapeHolePairProblem(data,g);}if(pairProblem){alert(pairProblem);return;}}
+    /* Ряд (A5): при переносе все центры должны остаться на стекле. */
+    if(sManufacturingPlace.row){data.count=+sManufacturingPlace.holeCount;data.row=true;data.spacing=+sManufacturingPlace.spacing;data.axis=sManufacturingPlace.axis==='vertical'?'vertical':'horizontal';var rowProblem=shapeHolePairProblem(data,g);if(rowProblem){alert(rowProblem);return;}}
+    else if(+sManufacturingPlace.holeCount===2){data.count=2;data.spacing=isFinite(+sManufacturingPlace.spacing)?+sManufacturingPlace.spacing:SHAPE_HOLE_DROP_SPACING;data.axis=sManufacturingPlace.axis==='vertical'?'vertical':'horizontal';var pairProblem=shapeHolePairProblem(data,g);if(pairProblem&&data.axis==='horizontal'){data.axis='vertical';pairProblem=shapeHolePairProblem(data,g);}if(pairProblem){alert(pairProblem);return;}}
     else if(+sManufacturingPlace.holeCount===3){data.count=3;data.verticalSpacing=isFinite(+sManufacturingPlace.verticalSpacing)?+sManufacturingPlace.verticalSpacing:SHAPE_HOLE_DROP_VSPACING;data.horizontalSpacing=isFinite(+sManufacturingPlace.horizontalSpacing)?+sManufacturingPlace.horizontalSpacing:SHAPE_HOLE_DROP_HSPACING;data.horizontalDirection=sManufacturingPlace.horizontalDirection==='left'?'left':'right';var tripleProblem=shapeHolePairProblem(data,g);if(tripleProblem&&data.horizontalDirection==='right'){data.horizontalDirection='left';tripleProblem=shapeHolePairProblem(data,g);}if(tripleProblem){alert(tripleProblem);return;}}
   }else{
     var snap=shapeNearestManufacturingEdge(x,y,g);if(!snap){alert('No valid glass edge is available for this item.');return;}
@@ -44553,7 +44566,7 @@ function setShapeExtraOut(id,k,v){
    IN : фигура в редакторе и refreshShapeEditor, sShapeRefreshQueued — пересборка отложена до следующего кадра
         (view/sales/shape-ui); SHAPE_LAYOUT_EDIT — числа, которые можно ввести с чертежа, SHAPE_LAYOUT_MENU_AT,
         SHAPE_LAYOUT_TEXT, shapeLayoutTransform, shapeAnnAxisShift (modules/shape/annotate)
-   OUT: shapeLayoutSelect, shapeLayoutLineStep, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutReset,
+   OUT: shapeLayoutSelect, shapeLayoutLineStep, shapeLayoutScale, shapeLayoutTurn, shapeLayoutHide, shapeLayoutShow, shapeLayoutShowAll, shapeLayoutHint, shapeLayoutReset,
         shapeLayoutEdit…, shapeLayoutMenuPress, shapeLayoutPointerDown — действия с чертежа; shapeLayoutEntry, shapeLayoutSet,
         shapeLayoutPrune, shapeLayoutAdoptLegacy — запись места; shapeLayoutHiddenHTML — список скрытых; shapeAnglesForget;
         shapeStampPointerDown — штамп; sLayoutEdit — выделенная подпись; shapeFabDimShift — сдвиг линии размера Fabrication
@@ -44850,12 +44863,28 @@ function shapeAnglesForget(id){
 }
 /* Записи «скрыто» нет — число спрятал размер Size из 2D sketch (повтор, shapeLiteSheetSvg): «показать» запоминается,
    иначе лист спрячет его снова. */
-function shapeLayoutShow(key){
-  if(!sDraft)return;
+function shapeLayoutUnhide(key){
   var rec=shapeLayoutEntry(key);
   if(shapeAngleByChoice(key)||rec.hide!==true)rec.show=true;
   delete rec.hide;
-  shapeLayoutPrune(key);sLayoutEdit={key:key};refreshShapeEditor();
+  shapeLayoutPrune(key);
+}
+function shapeLayoutShow(key){
+  if(!sDraft)return;
+  shapeLayoutUnhide(key);sLayoutEdit={key:key};refreshShapeEditor();
+}
+/* B6 плана 15.12 (заметка 88690): Show all — все скрытые из этого списка разом. */
+function shapeLayoutShowAll(keys){
+  if(!sDraft||!Array.isArray(keys))return;
+  keys.forEach(function(k){shapeLayoutUnhide(String(k));});
+  sLayoutEdit=null;refreshShapeEditor();
+}
+/* Наведение на «Show …» подсвечивает кружок скрытого размера на чертеже — видно, какая кнопка к какому. */
+function shapeLayoutHint(key,on){
+  if(typeof document==='undefined')return;
+  document.querySelectorAll('#shapeLivePreview [data-layout-key]').forEach(function(el){
+    if(el.getAttribute('data-layout-key')===key)el.classList.toggle('hint',!!on);
+  });
 }
 function shapeLayoutReset(key){
   if(!sDraft)return;
@@ -44902,9 +44931,11 @@ function shapeLayoutHiddenHTML(only){
   });
   if(!keys.length)return '';
   var buttons=keys.map(function(k){
-    return `<button type='button' ${onAct('click',shapeLayoutShow,String(k??''))}>Show ${esc(shapeLayoutKeyText(k))}</button>`;
+    var key=String(k??'');
+    return `<button type='button' data-layout-show='${esc(key)}' ${onAct('click',shapeLayoutShow,key)} ${onAct('mouseenter',shapeLayoutHint,key,true)} ${onAct('mouseleave',shapeLayoutHint,key,false)} ${onAct('focus',shapeLayoutHint,key,true)} ${onAct('blur',shapeLayoutHint,key,false)}>Show ${esc(shapeLayoutKeyText(k))}</button>`;
   }).join('');
-  return `<div class='shape-hidden-angles shape-hidden-layout'><span>Hidden</span>${buttons}</div>`;
+  var all=keys.length>1?`<button type='button' class='shape-hidden-all' data-layout-show-all ${onAct('click',shapeLayoutShowAll,keys)}>Show all</button>`:'';
+  return `<div class='shape-hidden-angles shape-hidden-layout'><span>Hidden</span>${all}${buttons}</div>`;
 }
 
 /* ---------- Мышь: подпись и линия размера ---------- */
@@ -45105,12 +45136,12 @@ function shapeManufacturingItemTitle(type){
 }
 function shapeHoleName(item){
   var count=shapeHoleCount(item);
-  return count===3?'Hole Triple':count===2?'Hole Double':'Hole Single';
+  return shapeHoleIsTriple(item)?'Hole Triple':count>2?'Hole Row':count===2?'Hole Double':'Hole Single';
 }
 function shapeManufacturingShort(type,item){
   var count=shapeHoleCount(item);
   if(type!=='hole')return hardwareKindShort(type);
-  return count===3?'HOL3':count===2?'HOL2':'HOLE';
+  return shapeHoleIsTriple(item)?'HOL3':count>2?'HROW':count===2?'HOL2':'HOLE';
 }
 /* Модель, как её видит цех. Пусто = модель ещё не выбрана: это не ошибка
    расчёта, но по чертежу тогда непонятно, какой шаблон брать. */
@@ -45530,7 +45561,7 @@ function shapeHolePairProblem(item,g){
     if(d.ok&&value<d.v-1e-9)return name+' distance cannot be smaller than the hole diameter.';
     return '';
   }
-  var problem=count===2
+  var problem=shapeHoleIsRow(item)
     ?spacingProblem(shapeHoleSpacing(item),'Center-to-center')
     :spacingProblem(shapeHoleTripleVSpacing(item),'Vertical center-to-center')
       ||spacingProblem(shapeHoleTripleHSpacing(item),'Horizontal center-to-center');
@@ -45549,10 +45580,21 @@ function shapeHoleFirstSpacing(list){
 }
 function shapeSetHoleCount(id,count){
   var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole')return;
-  count=+count;
+  count=count==='row'?'row':+count;
   var g=shapeManufacturingGeometry(),next,problem;
   function drop(keys){keys.forEach(function(k){delete item[k];});}
-  if(count===2){
+  if(count==='row'){
+    /* Ряд (A5): число отверстий и шаг; не помещается рядом — пробуем столбиком. */
+    var n=Math.max(3,shapeHoleCount(item));
+    next=Object.assign({},item,{count:n,row:true,axis:shapeHoleAxis(item),
+      spacing:shapeHoleFirstSpacing([shapeHoleSpacing(item),shapeHoleTripleHSpacing(item),SHAPE_HOLE_DROP_SPACING])});
+    problem=shapeHolePairProblem(next,g);
+    if(problem&&next.axis==='horizontal'){next.axis='vertical';problem=shapeHolePairProblem(next,g);}
+    if(problem){alert(problem);render();return;}
+    item.count=n;item.row=true;item.spacing=next.spacing;item.axis=next.axis;
+    drop(['verticalSpacing','horizontalSpacing','horizontalDirection']);
+    shapePruneHoleInternalDimState(id,['c']);
+  }else if(count===2){
     next=Object.assign({},item,{count:2,axis:shapeHoleAxis(item),
       spacing:shapeHoleFirstSpacing([shapeHoleSpacing(item),shapeHoleTripleVSpacing(item),SHAPE_HOLE_DROP_SPACING])});
     problem=shapeHolePairProblem(next,g);
@@ -45560,7 +45602,7 @@ function shapeSetHoleCount(id,count){
     if(problem&&next.axis==='horizontal'){next.axis='vertical';problem=shapeHolePairProblem(next,g);}
     if(problem){alert(problem);render();return;}
     item.count=2;item.spacing=next.spacing;item.axis=next.axis;
-    drop(['verticalSpacing','horizontalSpacing','horizontalDirection']);
+    drop(['verticalSpacing','horizontalSpacing','horizontalDirection','row']);
     shapePruneHoleInternalDimState(id,['c']);
   }else if(count===3){
     next=Object.assign({},item,{count:3,
@@ -45572,25 +45614,35 @@ function shapeSetHoleCount(id,count){
     if(problem){alert(problem);render();return;}
     item.count=3;item.verticalSpacing=next.verticalSpacing;
     item.horizontalSpacing=next.horizontalSpacing;item.horizontalDirection=next.horizontalDirection;
-    drop(['spacing','axis']);
+    drop(['spacing','axis','row']);
     shapePruneHoleInternalDimState(id,['cv','ch']);
   }else{
-    drop(['count','spacing','axis','verticalSpacing','horizontalSpacing','horizontalDirection']);
+    drop(['count','row','spacing','axis','verticalSpacing','horizontalSpacing','horizontalDirection']);
     shapePruneHoleInternalDimState(id,[]);
   }
   render();
 }
 function shapeSetHoleSpacing(id,value){
   var item=shapeManufacturingItemById(id),p=fabParseDimStrict(value);
-  if(!item||item.type!=='hole'||shapeHoleCount(item)!==2)return;
+  if(!item||item.type!=='hole'||!shapeHoleIsRow(item))return;
   var spacing=p.ok?shapeSnapManufacturing16(p.v):NaN;
   var problem=shapeHolePairProblem(Object.assign({},item,{spacing:spacing}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}
   item.spacing=spacing;
   render();
 }
+/* Сколько отверстий в ряду (A5): от 2 до SHAPE_HOLE_ROW_MAX; все центры — на стекле. */
+function shapeSetHoleRowCount(id,value){
+  var item=shapeManufacturingItemById(id),n=Math.round(+value);
+  if(!item||item.type!=='hole'||!shapeHoleIsRow(item))return;
+  if(!isFinite(n)||n<2||n>SHAPE_HOLE_ROW_MAX){alert('A hole row has 2 to '+SHAPE_HOLE_ROW_MAX+' holes.');render();return;}
+  var problem=shapeHolePairProblem(Object.assign({},item,{count:n,row:true}),shapeManufacturingGeometry());
+  if(problem){alert(problem);render();return;}
+  item.count=n;item.row=true;
+  render();
+}
 function shapeSetHoleAxis(id,value){
-  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||shapeHoleCount(item)!==2)return;
+  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||!shapeHoleIsRow(item))return;
   var axis=value==='vertical'?'vertical':'horizontal';
   var problem=shapeHolePairProblem(Object.assign({},item,{axis:axis}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}
@@ -45599,7 +45651,7 @@ function shapeSetHoleAxis(id,value){
 }
 function shapeSetHoleTripleSpacing(id,axis,value){
   var item=shapeManufacturingItemById(id),p=fabParseDimStrict(value);
-  if(!item||item.type!=='hole'||shapeHoleCount(item)!==3)return;
+  if(!item||item.type!=='hole'||!shapeHoleIsTriple(item))return;
   var key=axis==='h'?'horizontalSpacing':'verticalSpacing',spacing=p.ok?shapeSnapManufacturing16(p.v):NaN;
   var problem=shapeHolePairProblem(Object.assign({},item,{[key]:spacing}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}
@@ -45607,7 +45659,7 @@ function shapeSetHoleTripleSpacing(id,axis,value){
   render();
 }
 function shapeSetHoleTripleDirection(id,value){
-  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||shapeHoleCount(item)!==3)return;
+  var item=shapeManufacturingItemById(id);if(!item||item.type!=='hole'||!shapeHoleIsTriple(item))return;
   var direction=value==='left'?'left':'right';
   var problem=shapeHolePairProblem(Object.assign({},item,{horizontalDirection:direction}),shapeManufacturingGeometry());
   if(problem){alert(problem);render();return;}
@@ -46261,7 +46313,7 @@ function shapeStartManufacturingPlacement(type,holeCount){
 function shapeCancelManufacturingPlacement(){sManufacturingPlace=null;render();}
 function shapeMoveManufacturingItem(id){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item)return;
-  sManufacturingPlace={type:item.type,diameter:item.diameter||'',holeCount:shapeHoleCount(item),
+  sManufacturingPlace={type:item.type,diameter:item.diameter||'',holeCount:shapeHoleCount(item),row:item.row===true,
     spacing:shapeHoleSpacing(item),axis:shapeHoleAxis(item),
     verticalSpacing:shapeHoleTripleVSpacing(item),horizontalSpacing:shapeHoleTripleHSpacing(item),
     horizontalDirection:shapeHoleTripleDirection(item),moveId:id};
@@ -46675,10 +46727,11 @@ function shapeHoleInternalDimsSvg(item,centerPx,T,selected,sideRight,sideTop,alt
   var count=shapeHoleCount(item);if(count===1||centerPx.length<count)return '';
   /* C-C — от центра до центра (11.12.2026): круг без заливки, линия видна внутри. */
   var r=0;
-  if(count===2){
-    var vertical=shapeHoleAxis(item)==='vertical',dir=fl*(vertical?(sideRight?-1:1):(sideTop?1:-1)),a=centerPx[0],b=centerPx[1];
+  if(shapeHoleIsRow(item)){
+    /* Ряд (A5): один размер от первого центра до последнего, число — «шагов × шаг», как пишут в цеху (4 × 2). */
+    var vertical=shapeHoleAxis(item)==='vertical',dir=fl*(vertical?(sideRight?-1:1):(sideTop?1:-1)),a=centerPx[0],b=centerPx[count-1];
     var pair=shapeDimChainSvg({id:item.id,axis:'c',vertical:vertical,a:a,b:b,pos:vertical?a[0]:a[1],dir:dir,side:dir,trimA:r,trimB:r,mid:at(a,b,vertical?1:0),
-      text:shapeDrawingDim16(shapeHoleSpacing(item)),selected:selected,T:T});
+      text:(count>2?(count-1)+' × ':'')+shapeDrawingDim16(shapeHoleSpacing(item)),selected:selected,T:T});
     return `<g class='shape-hole-pair-dim'>${pair}</g>`;
   }
   /* Цифра вертикального C-C уходит в сторону ОТ базовой кромки — там же по ряду
@@ -46712,10 +46765,11 @@ function shapeHoleInternalDimsSvg(item,centerPx,T,selected,sideRight,sideTop,alt
 /* Размер от продолжения кромки — Left / Right от вертикальной (shapeRefSideEdge, A1 плана 15.12) или «от кромки» косой, когда
    основание за её концом (shapeRefDim): тонкая выносная от конца кромки до начала размера, как в чертежах Fusion — видно,
    от какой кромки мерили. */
-function shapeRefExtSvg(T,pos){
+/* G1: выносная принадлежит своему размеру — скрыли размер (Hide, ключ id:h / id:v), ушла и она, на экране и на печати. */
+function shapeRefExtSvg(T,pos,id){
   if(!pos)return '';
-  return [pos.hDim,pos.vDim].map(function(d){
-    if(!d||!d.ext)return '';
+  return [pos.hDim,pos.vDim].map(function(d,i){
+    if(!d||!d.ext||(id!=null&&shapeFabDimHidden(id,i?'v':'h')))return '';
     var a=shapeAt(T,d.ext),b=shapeAt(T,d.foot);
     return `<line class='shape-dim-tick shape-ref-ext' x1='${a[0]}' y1='${a[1]}' x2='${b[0]}' y2='${b[1]}'/>`;
   }).join('');
@@ -46793,7 +46847,7 @@ function shapeMiSizesSvg(item,g,T,AT,selected,lay){
   /* Подпись — наружу от дуги и вбок (на 18 px): прямо наружу она садилась на размер ширины за вырезом. */
   var note=function(key,at,dir,text){var A=P(at[0],at[1]),D=P(at[0]+dir[0],at[1]+dir[1]),dx=D[0]-A[0],dy=D[1]-A[1],L=Math.hypot(dx,dy)||1,tx=A[0]+dx/L*24+(dx<0?-18:18),ty=A[1]+dy/L*24;
     /* Выноска от дуги к подписи — пока подпись на своём месте; отвели мышью — выноску ведёт сама подпись (как у Ø отверстия). */
-    var rec=shapeLayoutRec(lay,key),moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12;
+    var rec=shapeLayoutRec(lay,key),moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12||rec.hide===true;
     return (moved?'':`<line class='shape-mi-hole-leader' x1='${A[0]}' y1='${A[1]}' x2='${tx}' y2='${ty}'/>`)+
       shapeAnnItem(lay,key,`<text class='shape-mi-size-note' x='${tx}' y='${ty+5}' text-anchor='${dx<-.2*L?'end':dx>.2*L?'start':'middle'}'>${esc(text)}</text>`,tx,ty,{from:[Math.round(A[0]*10)/10,Math.round(A[1]*10)/10],inline:true});
       };
@@ -46810,7 +46864,7 @@ function shapeMiSizesSvg(item,g,T,AT,selected,lay){
           tx=upright?A[0]+s*10:Math.min(ends.x,A[0])-12,
           ty=upright?Math.max(ends.y,A[1])+30:A[1]+s*6,
           rec=shapeLayoutRec(lay,key),
-          moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12;
+          moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12||rec.hide===true;
       out+=(moved?'':`<line class='shape-mi-hole-leader' x1='${A[0]}' y1='${A[1]}' x2='${tx}' y2='${ty}'/>`)+shapeAnnItem(lay,key,`<text class='shape-mi-size-note' x='${tx}' y='${ty+5}' text-anchor='${upright&&s>0?'start':'end'}'>${esc(text)}</text>`,tx,ty,{from:[Math.round(A[0]*10)/10,Math.round(A[1]*10)/10],inline:true});
       return;
     }
@@ -46990,7 +47044,7 @@ function shapeManufacturingMarkersSvg(source,T){
   var holeDims=function(item){
     var pos=shapeManufacturingHolePosition(item,g);if(!pos)return '';
     var d=fabParseDimStrict(item.diameter),r=Math.max(4,(d.ok&&d.v>0?d.v:.75)*T.sc/2),gat=shapeAt(T,[item.x,item.y]);
-    return shapeRefExtSvg(T,pos)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
+    return shapeRefExtSvg(T,pos,item.id)+shapePointDims({id:item.id,at:[gat[0],gat[1]],pos:pos,h:shapeAt(T,[pos.hDatum,item.y])[0],v:shapeAt(T,[item.x,pos.vDatum])[1],right:pos.hRef==='right',top:pos.vRef==='top',hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),rad:r,lane:lanes[item.id],row:hrows[item.id],selected:item.id===sManufacturingSelected,T:T});
   };
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
   /* Чертёж DXF (T.plan) строку D3 не ставит, своего контура в рамке нет — подписи Ø остаются у отверстий, как раньше. */
@@ -47062,7 +47116,8 @@ function shapeManufacturingMarkersSvg(source,T){
               rec=shapeLayoutRec(lay,key),mx=ax+(+rec.dx||0)-x,my=ay+(+rec.dy||0)-y,L=Math.hypot(mx,my)||1,moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12,
               from=moved?[Math.round((x+mx/L*r)*10)/10,Math.round((y+my/L*r)*10)/10]:[diamX,diamY];
           /* Выноска — от самой окружности (по диагонали r·√½): у отверстия в настоящем размере угол квадрата r × r висел в стороне. */
-          return (moved?'':`<line x1='${x+diamDirX*r*Math.SQRT1_2}' y1='${y+diamDirY*r*Math.SQRT1_2}' x2='${diamX}' y2='${diamY}' class='shape-mi-hole-leader'/>`)+
+          /* G1: подпись скрыта (Hide) — отвод уходит вместе с ней. */
+          return (moved||rec.hide===true?'':`<line x1='${x+diamDirX*r*Math.SQRT1_2}' y1='${y+diamDirY*r*Math.SQRT1_2}' x2='${diamX}' y2='${diamY}' class='shape-mi-hole-leader'/>`)+
             shapeAnnItem(lay,key,`<text x='${tx}' y='${by}' text-anchor='${diamAnchor}'>${esc(diameterText)}</text>`,ax,ay,{from:from,inline:true});
             })()}
       </g>`;
@@ -47185,7 +47240,7 @@ function shapeCutoutDimsSvg(T){
     var px=shapeAt(T,[cx,cy]),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id;
     var sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
     var hRefX=shapeAt(T,[pos.hDatum,cy])[0],vRefY=shapeAt(T,[cx,pos.vDatum])[1];
-    return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos)+
+    return `<g class='shape-cut-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),half:inch(f.width)*T.sc/2,selected:chosen,T:T})+
       `<circle class='shape-cut-center' cx='${x}' cy='${y}' r='3'/></g>`;
   }).join('');
@@ -47222,7 +47277,7 @@ function shapePointAnnotationDimsSvg(rows,T){
     var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=pos.hRef==='right',sideTop=pos.vRef==='top';
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
     var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
-    return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos)+
+    return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
       `</g>`;
   }).join('');
@@ -47509,16 +47564,18 @@ function shapeMarkListsHTML(items,g){
   return sMarksTop==='stamp'?stamp+items+surface:sMarksTop==='surface'?surface+items+stamp:items+stamp+surface;
 }
 function shapeHolePairFieldsHTML(item){
-  var count=shapeHoleCount(item),
-      fields=`<label>Hole type<select ${onAct('change',shapeSetHoleCount,String(item.id??''),EL_VALUE)}><option value='1' ${count===1?'selected':''}>Hole Single</option><option value='2' ${count===2?'selected':''}>Hole Double</option><option value='3' ${count===3?'selected':''}>Hole Triple</option></select></label>`;
-  if(count===2)fields+=`<label>Pair direction<select ${onAct('change',shapeSetHoleAxis,String(item.id??''),EL_VALUE)}><option value='horizontal' ${shapeHoleAxis(item)==='horizontal'?'selected':''}>Horizontal →</option><option value='vertical' ${shapeHoleAxis(item)==='vertical'?'selected':''}>Vertical ↑</option></select></label><label>Center-to-center distance<input id='mi_s_${esc(item.id)}' value='${esc(shapeFrac16(shapeHoleSpacing(item)))}' ${onAct('change',shapeSetHoleSpacing,String(item.id??''),EL_VALUE)}></label>`;
-  else if(count===3)fields+=`<label>Third hole side<select ${onAct('change',shapeSetHoleTripleDirection,String(item.id??''),EL_VALUE)}><option value='right' ${shapeHoleTripleDirection(item)==='right'?'selected':''}>Right →</option><option value='left' ${shapeHoleTripleDirection(item)==='left'?'selected':''}>Left ←</option></select></label><label>Vertical C-C<input id='mi_sv_${esc(item.id)}' value='${esc(shapeFrac16(shapeHoleTripleVSpacing(item)))}' ${onAct('change',shapeSetHoleTripleSpacing,String(item.id??''),'v',EL_VALUE)}></label><label>Horizontal C-C<input id='mi_sh_${esc(item.id)}' value='${esc(shapeFrac16(shapeHoleTripleHSpacing(item)))}' ${onAct('change',shapeSetHoleTripleSpacing,String(item.id??''),'h',EL_VALUE)}></label>`;
+  var count=shapeHoleCount(item),row=!!item.row,triple=shapeHoleIsTriple(item),
+      fields=`<label>Hole type<select ${onAct('change',shapeSetHoleCount,String(item.id??''),EL_VALUE)}><option value='1' ${count===1?'selected':''}>Hole Single</option><option value='2' ${count===2&&!row?'selected':''}>Hole Double</option><option value='3' ${triple?'selected':''}>Hole Triple</option><option value='row' ${row?'selected':''}>Hole Row</option></select></label>`;
+  /* Ряд (A5): сколько отверстий, направление и шаг — как у пары. */
+  if(row)fields+=`<label>Holes in row<input type='number' min='2' max='${SHAPE_HOLE_ROW_MAX}' step='1' data-hole-row-count value='${count}' ${onAct('change',shapeSetHoleRowCount,String(item.id??''),EL_VALUE)}></label>`;
+  if(shapeHoleIsRow(item))fields+=`<label>${row?'Row direction':'Pair direction'}<select ${onAct('change',shapeSetHoleAxis,String(item.id??''),EL_VALUE)}><option value='horizontal' ${shapeHoleAxis(item)==='horizontal'?'selected':''}>Horizontal →</option><option value='vertical' ${shapeHoleAxis(item)==='vertical'?'selected':''}>Vertical ↑</option></select></label><label>Center-to-center distance<input id='mi_s_${esc(item.id)}' value='${esc(shapeFrac16(shapeHoleSpacing(item)))}' ${onAct('change',shapeSetHoleSpacing,String(item.id??''),EL_VALUE)}></label>`;
+  else if(triple)fields+=`<label>Third hole side<select ${onAct('change',shapeSetHoleTripleDirection,String(item.id??''),EL_VALUE)}><option value='right' ${shapeHoleTripleDirection(item)==='right'?'selected':''}>Right →</option><option value='left' ${shapeHoleTripleDirection(item)==='left'?'selected':''}>Left ←</option></select></label><label>Vertical C-C<input id='mi_sv_${esc(item.id)}' value='${esc(shapeFrac16(shapeHoleTripleVSpacing(item)))}' ${onAct('change',shapeSetHoleTripleSpacing,String(item.id??''),'v',EL_VALUE)}></label><label>Horizontal C-C<input id='mi_sh_${esc(item.id)}' value='${esc(shapeFrac16(shapeHoleTripleHSpacing(item)))}' ${onAct('change',shapeSetHoleTripleSpacing,String(item.id??''),'h',EL_VALUE)}></label><small class='shape-hole-row-hint'>Holes in a straight line — Hole Row.</small>`;
   return `<div class='shape-hole-library-fields'>${fields}</div>`;
 }
 function shapeMarksBodyHTML(){
   var items=shapeManufacturingItems(),placing=sManufacturingPlace;
   var body=shapeMarksToolbarHTML('Hole, Stamp and Sandblast use Left/Right plus Bottom/Top references on a 1/16″ grid. Hardware binds to an edge.');
-  if(placing)body+=`<div class='shape-mi-place'><b><span>${placing.moveId?'Move':'Add'}</span>: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass, then set Left/Right and Top/Bottom exactly.':'Click near the required edge.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
+  if(placing)body+=`<div class='shape-mi-place'><b><span>${placing.moveId?'Move':'Add'}</span>: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount,row:placing.row})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass, then set Left/Right and Top/Bottom exactly.':'Click near the required edge.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
   var g=shapeManufacturingGeometry(),defs=shapeManufacturingEdgeDefs(g);
   /* Новый айтем — первым и открыт (владелец 11.12.2026: «чтобы новый айтем был наверху и был полностью готов к
      взаимодействию, а не нужно было скролить»). Только показ: порядок в данных держит ряды размеров на чертеже. */
@@ -47527,12 +47584,12 @@ function shapeMarksBodyHTML(){
     if(item.type==='hole'){
       var pos=shapeManufacturingHolePosition(item,g)||{hRef:'left',vRef:'bottom',hDistance:0,vDistance:0};
       var count=shapeHoleCount(item),
-          pair=count===2?' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):count===3?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
+          pair=shapeHoleIsRow(item)?(count>2?' · '+count+' in a row':'')+' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):shapeHoleIsTriple(item)?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
       summary=`<span data-raw>${esc('Ø '+(d&&d.ok?dimIn16(d.v):item.diameter)+pair+' · '+shapeManufacturingEdgeLabel(pos.hRef)+' '+shapeDim16(pos.hDistance)+' · '+shapeManufacturingEdgeLabel(pos.vRef)+' '+shapeDim16(pos.vDistance))}</span>`;
       fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'>
         <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input data-mi-main value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}><small>${shapeRefHint('h',pos.hRef)}</small></label></div>
         <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}><small>${shapeRefHint('v',pos.vRef)}</small></label></div>
-      </div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(count===2?[{key:'c',label:'C-C'}]:count===3?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
+      </div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(shapeHoleIsRow(item)?[{key:'c',label:'C-C'}]:shapeHoleIsTriple(item)?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
     }else{
       /* Навигация у фурнитуры теперь та же, что у отверстия: сначала край, затем
          привязка и расстояние ДО ЦЕНТРА. Раньше край всегда мерился от низа или
@@ -49334,7 +49391,6 @@ let shapeProdExceptionsOpen=false,shapeProdSelectedEdgeId=null;
 function shapeProdGoSales(){tab='sales';subtab=null;render();}
 function shapeProdEdgeworkToggle(){sEdgeworkOpen=!sEdgeworkOpen;render();}
 function shapeProdExceptionsToggle(){shapeProdExceptionsOpen=!shapeProdExceptionsOpen;render();}
-function shapeProdThickness(v){sDraft.thickness=v;render();}
 function shapeProdResetUi(){
   shapeProdExceptionsOpen=false;shapeProdSelectedEdgeId=null;
   sEdgeworkOpen=false;sFeaturesOpen=false;sManufacturingOpen=false;
@@ -49569,7 +49625,8 @@ shapeAttachDxf=function(input){
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
     var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[]);
-    if(!sDraft.thickness)sDraft.thickness='6';sView='production';sSourceOpen=false;render();
+    /* E2: толщина только из Makeup строки — как у Smart; своего значения DXF не подставляет. */
+    sView='production';sSourceOpen=false;render();
     if(notes.length)alert((replaced?'DXF replaced. ':'DXF loaded. ')+notes.join(' '));
   };
   reader.readAsText(file);
@@ -49728,7 +49785,7 @@ function shapeProdDxfEdgeProcessing(){
   var groups=shapeProdDxfGroups(),selected=shapeProdSelectedDxfGroup(),th=shapeThicknessMm(sDraft),count=groups.reduce(function(n,g){return n+g.ops.length;},0);
   return `<div class='shape-subsection shape-accordion shape-prod-edge'>
     <button type='button' class='shape-accordion-head' ${onAct('click',shapeProdEdgeworkToggle)}><span><b>Edge processing</b><small>Shape-owned processing · finished ${shapeSourceName(sDraft)} → derived cutting allowance</small></span><span class='shape-accordion-state'>${count?count+' operations':'no processing'}<i>${sEdgeworkOpen?'−':'+'}</i></span></button>
-    ${sEdgeworkOpen?`<div class='shape-accordion-body'><div class='shape-prod-thickness'><label>Shape thickness<select ${onAct('change',shapeProdThickness,EL_VALUE)}>${[3,4,5,6,8,10,12,15,19].map(function(n){return `<option value='${n}' ${th===n?'selected':''}>${n} mm</option>`;}).join('')}</select></label><small>Standalone Shape cutting only. Sales Makeup supplies runtime thickness later.</small></div>
+    ${sEdgeworkOpen?`<div class='shape-accordion-body'>
       <div class='shape-prod-ar'><div class='shape-prod-ar-head'><b>AR · ALL AROUND</b><span>${groups.length} physical segments</span></div><div class='shape-prod-ar-actions'><button class='${shapeProdDxfUniform('Rough Arris')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'Rough Arris')}>AR · Arris</button><button class='${shapeProdDxfUniform('Flat Polish')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'Flat Polish')}>AR · Polish</button><button class='${shapeProdDxfUniform('CNC Shape Polish')?'on':''}' ${onAct('click',shapeProdApplyDxfAR,'CNC Shape Polish')}>AR · CNC</button><button data-ar-clean class='${shapeEdgesAllClean(groups.map(function(g){return g.id;}))?'on':''}' ${onAct('click',shapeProdClearDxfAR)}>AR · Clean cut</button></div>${shapeCleanCutNote(groups.map(function(g){return g.id;}))}</div>
       ${selected?`<div class='shape-prod-selected'><span>Selected</span><b>${esc(selected.id.toUpperCase())} · ${esc(dimIn16(selected.length))}</b><span>${selected.allowance==null?'BLOCKED':selected.allowance?'+'+esc(dimIn16(selected.allowance)):'0″'}</span></div>`:''}
       <div class='shape-prod-exceptions'><button type='button' ${onAct('click',shapeProdExceptionsToggle)}><span><b>Per-edge exceptions</b> · open only when a physical edge differs</span><i>${shapeProdExceptionsOpen?'−':'+'}</i></button>${shapeProdExceptionsOpen?`<div class='shape-prod-seg-head'><span>Edge</span><span>Processing</span><span>Allowance</span></div>${groups.map(function(edge){return `<div class='shape-prod-seg-row ${edge.id===shapeProdSelectedEdgeId?'on':''}' ${onAct('click',shapeProdSetDxfEdge,String(edge.id??''))}><div><b>${esc(edge.id.toUpperCase())}</b><small>${esc(dimIn16(edge.length))}</small></div><div class='shape-prod-opset'>${SHAPE_EDGE_OPS.map(function(type){var on=edge.ops.some(function(op){return op.type===type;});return `<label class='${on?'on':''}' ${onAct('click',actStop,EVENT)}><input type='checkbox' ${on?'checked':''} ${onAct('change',shapeProdToggleDxfOp,String(edge.id??''),String(type??''),EL_CHECKED)}><span>${esc(shapeEdgeOpShort(type))}</span></label>`;}).join('')}${shapeProdDxfParams(edge)}</div><div class='shape-prod-allow ${edge.allowance==null?'bad':''}'><b>${edge.allowance==null?'BLOCKED':edge.allowance?'+'+esc(dimIn16(edge.allowance)):'0″'}</b><small>${esc(edge.allowanceError||edge.ops.map(function(op){return op.type;}).join(' + ')||'No processing')}</small></div></div>`;}).join('')}`:''}</div>
@@ -49825,13 +49882,13 @@ shapeMarksBodyHTML=function(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return __shapeProdMarksBody();
   var items=shapeManufacturingItems(),placing=sManufacturingPlace,edges=ShapeModule.dxfEdges(sDraft);
   var body=shapeMarksToolbarHTML('Hardware binds to an exact physical SEG. Hole keeps coordinate references.');
-  if(placing)body+=`<div class='shape-mi-place'><b>${placing.moveId?'Move':'Add'}: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass.':'Click near the exact DXF segment.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
+  if(placing)body+=`<div class='shape-mi-place'><b>${placing.moveId?'Move':'Add'}: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount,row:placing.row})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass.':'Click near the exact DXF segment.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
   /* Новый — первым и открыт, как у обычной формы (11.12.2026); только показ. */
   var list=`<div class='shape-mi-list'>${items.length?items.slice().reverse().map(function(item){
     var expanded=item.id===sManufacturingSelected,summary='',fields='';
     if(item.type==='hole'){
       var d=fabParseDimStrict(item.diameter),pos=shapeManufacturingHolePosition(item,shapeManufacturingGeometry())||{hRef:'left',vRef:'bottom',hDistance:0,vDistance:0},count=shapeHoleCount(item);
-      var pair=count===2?' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):count===3?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
+      var pair=shapeHoleIsRow(item)?(count>2?' · '+count+' in a row':'')+' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):shapeHoleIsTriple(item)?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
       summary='Ø '+(d&&d.ok?dimIn16(d.v):item.diameter)+pair+' · '+shapeManufacturingEdgeLabel(pos.hRef)+' '+shapeDim16(pos.hDistance)+' · '+shapeManufacturingEdgeLabel(pos.vRef)+' '+shapeDim16(pos.vDistance);
       fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'><div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}></label></div><div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}></label></div></div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(count===2?[{key:'c',label:'C-C'}]:count===3?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
     }else{
@@ -51448,7 +51505,6 @@ function shapeSketchSave(sketch){
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
   sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
-  if(!sDraft.thickness)sDraft.thickness='6';
   sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
   shapeSketchClose();render();
@@ -52964,7 +53020,7 @@ function mdCatalogFilterRows(rows){
 function mdCatalogScope(all){mdCatalogAll=!!all;mdCatalogLimit=0;render();document.getElementById('mdCatalogSearch')?.focus();}
 /* + New при поиске и пустой выдаче — в открытом разделе (P4-R3). */
 function mdCatalogNew(node){
- mdCatalogGo(node);
+ mdCopy=null;mdCatalogGo(node);
  ({glassProduct:mdGlassNew,glassSheet:mdSheetNew,spacerVariant:mdSpacerNew,hardwareModel:mdHwModelNew,surroundRecipe:mdRecipeNew,edgeAllowance:()=>mdAllowanceAdd('')}[node]||mdCatNew)();
 }
 function mdCatalogSearchChange(el){
@@ -52973,7 +53029,7 @@ function mdCatalogSearchChange(el){
 }
 /* Открыть карточку строки: узел дерева, затем форма своего списка. */
 function mdCatalogOpen(t,id){
- mdCatalogGo(t);
+ mdCopy=null;mdCatalogGo(t);
  if(t==='glassProduct')mdGlassEdit(id);else if(t==='spacerVariant')mdSpacerEditRow(id);else if(t==='glassSheet')mdSheetEditRow(id);
  else if(t==='hardwareModel')mdHwModelEditRow(id);else if(t==='surroundRecipe')mdRecipeShow(id);else if(t!=='edgeAllowance')mdCatEditRow(id);
 }
@@ -53049,7 +53105,7 @@ function viewMdCatalog(pills){
   <nav class="card md-tree" aria-label="Catalog">${tree}<div class="md-tree-foot mut small">${stocked} kept in stock · ${orphans} supply rows without a product</div></nav>
   <div class="card sales-list-card md-catalog-main">
    ${open?pills:`<div class="sales-toolbar md-bar"><span data-md-acts></span><span class="sales-toolbar-sp"></span>${scope}</div>${pills.replace(/<\/div>$/,`<span class="sales-toolbar-sp"></span><div class="md-catalog-health" data-md-health${node==='spacerVariant'?' data-spacer-health':''} title="${esc(q&&mdCatalogAll?'Search':label)}">${health}</div></div>`)}`}
-   <div class="md-catalog-body" ${onAct('click',mdCatalogRowClick,EVENT)}>${body}</div>
+   <div class="md-catalog-body" ${onAct('click',mdCatalogRowClick,EVENT)}>${open?mdCopyBanner():''}${body}</div>
   </div>${peek}</div>${mdPeek?`<style>[data-md-row="${esc(mdPeek).replace(/"/g,'')}"]>td{background:var(--accent-soft)}</style>`:''}`;
 }
 /* Кнопки отмеченной строки — в шапку: те же кнопки строки (Edit, Discontinue,
@@ -53066,8 +53122,40 @@ function mdSyncBar(){
  const lab=document.createElement('b');lab.className='oq-sel';lab.textContent='1 selected';bar.appendChild(lab);
  add(t==='surroundRecipe'?'Open recipe':'Open',()=>mdCatalogOpen(t,id));
  add(mdPreview?'Hide preview':'Preview',()=>{mdPreview=!mdPreview;render();});
+ if(MD_COPY[t])add('Duplicate',()=>mdCatalogDuplicate(t,id));
  btns.forEach(x=>add(x.textContent.trim()==='×'?'Delete':x.textContent.trim(),()=>x.click(),x.classList.contains('dl')?'sl-delete-quiet':'',x.disabled));
 }
+/* Duplicate (E3 плана 15.12, заметка 88664): новая карточка со всеми полями
+   отмеченной строки — отличаются обычно вес и ширина. Код (ключ строки) пустой
+   и обязателен; поля «проверьте» подсвечены; журнал пишет «Copy of …».
+   Склад и движения идут по id — у копии своего склада нет. */
+const MD_COPY={
+ glassProduct:{form:()=>mdEdit,draft:()=>mdDraft,set:d=>{mdDraft=d;},clear:['id','code','shortName'],fill:['md_code'],check:['md_thick'],say:['Code','Thickness']},
+ glassSheet:{form:()=>mdSheetEdit,draft:()=>mdSheetDraft,set:d=>{mdSheetDraft=d;},clear:['id','productCode'],fill:['md_sheetCode'],check:[],say:['Glass']},
+ spacerVariant:{form:()=>mdSpacerEdit,draft:()=>mdSpacerDraft,set:d=>{mdSpacerDraft=d;},clear:['id','code','name','size'],fill:['md_spSize'],check:['md_spWeight','md_spMm'],say:['Nominal size','Actual thickness (General) and Weight (Measurements)']},
+ hardwareModel:{form:()=>mdHwModelEdit,draft:()=>mdHwModelDraft,set:d=>{mdHwModelDraft=d;},clear:['id','supplierCode'],fill:['md_hwModelCode'],check:['md_hwModelName'],say:['Supplier code','Name']},
+ cat:{form:()=>mdCatEdit,draft:()=>mdCatDraft,set:d=>{mdCatDraft=d;},clear:['id','code'],fill:['md_catCode'],check:[],say:['Code']}
+};
+['gasProduct','sealantProduct','interlayerProduct','fritProduct','spandrelProduct','spandrelColour','muntinBar','stockItem','serviceRate','heatTreatment','iguPart'].forEach(t=>{MD_COPY[t]=MD_COPY.cat;});
+let mdCopy=null;
+function mdCatalogDuplicate(t,id){
+ const how=MD_COPY[t];if(!how)return;
+ mdCatalogGo(t);
+ const src=(how===MD_COPY.cat?mdCatRows():DB[t]||[]).find(x=>x.id===id);if(!src)return;
+ mdCatalogNew(t);
+ const copy=JSON.parse(JSON.stringify(src));how.clear.forEach(k=>{copy[k]='';});delete copy.createdAt;
+ how.set(copy);mdCopy={tbl:t,name:mdLogRowName(src,id,t),draft:copy};render();
+}
+/* Копия ещё открыта как новая карточка — плашка сверху и подсветка полей. */
+function mdCopyOpen(){const how=mdCopy&&MD_COPY[mdCopy.tbl];return how&&how.form()==='new'&&how.draft()===mdCopy.draft?how:null;}
+function mdCopyBanner(){
+ const how=mdCopyOpen();if(!how)return '';
+ const sel=(ids,css)=>ids.length?ids.map(x=>'#'+x).join(',')+'{'+css+'}':'';
+ return `<div class="note md-copy-note" data-md-copy>Copy of ${esc(mdCopy.name)}. Fill in ${esc(how.say[0])}${how.say[1]?' and check '+esc(how.say[1]):''}, then save.</div>
+  <style>${sel(how.fill,'outline:2px solid var(--warning);outline-offset:1px')}${sel(how.check,'background:var(--warning-soft)')}</style>`;
+}
+/* Журнал: созданная из копии строка — «Copy of …» (md-log). */
+function mdCopyNote(tbl){if(!mdCopy||mdCopy.tbl!==tbl)return '';const n='Copy of '+mdCopy.name;mdCopy=null;return n;}
 
 /* ==== src/erp/views/md-mail-templates.js ==== */
 /* ============================================================================
