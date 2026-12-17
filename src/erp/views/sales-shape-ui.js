@@ -341,7 +341,7 @@ function shapeDrawnProductionBody(svg,T,interactive){
   var bars=T.lite&&!T.unit?'':shapeMuntinBarsSvg(T);
   var extra=bars+marks+((dims||bars)&&!marks?shapeDimArrowDefs():'')+dims+(interactive?shapeRefPickOverlaySvg(T):'');
   if(extra)svg=svg.replace('</svg>',extra+'</svg>');
-  if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace||sRefPick?' placing':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
+  if(interactive)svg=svg.replace('<svg ','<svg class="shape-drawn-production-interactive'+(sManufacturingPlace||sRefPick?' placing':'')+(sRefPick?' ref-picking':'')+'" '+onAct('click',shapePlaceManufacturingFromEvent,EVENT,EL)+' '+onAct('pointerdown',shapeStampPointerDown,EVENT,EL)+' ');
   return svg;
 }
 function shapePreviewMarkup(r){
