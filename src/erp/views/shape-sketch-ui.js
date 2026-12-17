@@ -26,6 +26,7 @@ function shapeSketchFrame(title){
   <div class='sk-row sk-head'><h1>${esc(title)}</h1><span class='sk-row'><span class='stk-seg sk-units' data-sk='units' title='Units'><button type='button' data-sk='u-in'>in</button><button type='button' data-sk='u-mm'>mm</button></span><button type='button' class='sk-btn' data-sk='clr'>Clear</button><button type='button' class='sk-btn' data-sk='cancel'>Cancel</button><button type='button' class='sk-btn pri' data-sk='save'>Save</button></span></div>
   <div><div class='sk-row sk-head'><b>Sides</b><span class='sk-row'><span class='mut'>(grey) calculated · <span class='opnk'>~ not set</span></span><button type='button' class='lnk' data-sk='all'>Select all</button></span></div><div class='sk-scroll'><table data-sk='tbl'></table></div></div>
   <div data-sk='extra'></div>
+  <div data-sk='holes'></div>
  </div>
  <div class='sk-pane' data-sk='R'>
   <div class='tb' data-sk='tb'></div>
@@ -76,7 +77,7 @@ function shapeSketchMount(root,opts){
  var I={eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',sel:'<path d="M5 3l6 16 2.3-6.2L19 11z"/>',line:'<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.8"/><circle cx="19" cy="5" r="1.8"/>',arc:'<path d="M4 17A11 11 0 0 1 20 17"/><circle cx="4" cy="17" r="1.8"/><circle cx="20" cy="17" r="1.8"/>',spl:'<path d="M4 17c4-14 8 6 16-10"/><circle cx="4" cy="17" r="1.8"/><circle cx="20" cy="7" r="1.8"/><circle cx="11.5" cy="11.5" r="1.6"/>',rect:'<path d="M4 6h16v12H4z"/>',off:'<path d="M4 20V6h14"/><path d="M9 20V11h9" stroke-dasharray="3 2.4"/>',trim:'<path d="M4 4l16 16M20 4L4 20" opacity=".35"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8 16L17 4M16 16L7 4"/>',ext:'<path d="M3 12h8"/><path d="M11 12h7" stroke-dasharray="2.5 2.5"/><path d="M16 9l3 3-3 3"/><path d="M21 4v16"/>',par:'<path d="M4 18L14 4M10 20L20 6"/>',split:'<path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/>',rad:'<path d="M5 20V11a6 6 0 0 1 6-6h9"/>',cham:'<path d="M5 20V11l6-6h9"/>',hole:'<circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',dim:'<path d="M4 6v12M20 6v12M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>',mir:'<path d="M12 3v18M9 7L4 17h5zM15 7l5 10h-5z"/>',un:'<path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10"/>',re:'<path d="M15 7l5 5-5 5M20 12H10a5 5 0 0 0 0 10"/>',fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',del:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',open:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
  /* id, name, key, hint */
  var TOOLS=[['sel','Select','V'],0,['line','Line','L'],['arc','Arc','A'],['spl','Spline','S'],['rect','Rectangle','R'],0,['off','Offset','O'],['par','Parallel','P'],['trim','Trim','T'],['ext','Extend','E'],['split','Break','B'],['rad','Radius','F'],['cham','Chamfer','C'],['hole','Hole',''],['mir!','Mirror','M'],0,['dim','Size','D'],['lock!','Lock','K'],['del!','Delete','⌫'],0,['un!','Undo',''],['re!','Redo',''],['fit!','Fit','Z']];
- var WHAT={sel:'pick, move, join',line:'straight side',arc:'curved side',spl:'wavy edge by points',rect:'width × height',off:'parallel line at a distance',trim:'cut off a piece',ext:'run to the next line',par:'same direction',split:'make a kink in a side',rad:'round a corner',cham:'cut a corner',hole:'tap a point or where two lines cross','mir!':'flip left / right',dim:'add a size','lock!':'keeps place and size','del!':'what is selected','fit!':'whole figure'};
+ var WHAT={sel:'pick, move, join',line:'straight side',arc:'curved side',spl:'wavy edge by points',rect:'width × height',off:'parallel line at a distance',trim:'cut off a piece',ext:'run to the next line',par:'same direction',split:'make a kink in a side',rad:'round a corner',cham:'cut a corner',hole:'tap a point or where two lines cross, tap a hole to change or remove it','mir!':'flip left / right',dim:'add a size','lock!':'keeps place and size','del!':'what is selected','fit!':'whole figure'};
  var KEYS=[['V','Select'],['L','Line'],['A','Arc'],['S','Spline'],['R','Rectangle'],['O','Offset'],['P','Parallel'],['T','Trim'],['E','Extend'],['B','Break'],['F','Radius'],['C','Chamfer'],['M','Mirror'],['D','Size'],['K','Lock / unlock'],['J','Join selected'],['X','Helper line'],['H','Straight: level, plumb'],['Delete','Delete selected'],['Ctrl A','Select all'],['Ctrl Z','Undo'],['Ctrl Y','Redo'],['Esc','Stop, clear'],['Enter','Last tool again'],['Z','Fit'],['Shift','No snap'],['Arrows','Out direction'],['Right click','Menu'],['Space drag','Pan'],['Wheel','Zoom'],['?','Keys']];
  function svgI(k){return '<svg viewBox="0 0 24 24">'+I[k]+'</svg>';}
  function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
@@ -347,7 +348,10 @@ function shapeSketchMount(root,opts){
  function delIds(ids){
   if(!ids.length)return toast('Nothing selected');
   var lk=ids.filter(function(i){var e=side(i);return e&&e.lock;}),lp=SK.lockedPts(S);ids=ids.filter(function(i){return lk.indexOf(i)<0&&!(pt(i)&&lp[i]);});if(!ids.length)return toast('Locked');if(lk.length)toast('Locked sides stay');
-  push();ids.forEach(function(i){if(side(i))SK.dropSide(S,i);});ids.forEach(function(i){if(pt(i))SK.dropPt(S,i);});sel={};closePop();render();}
+  push();ids.forEach(function(i){if(side(i))SK.dropSide(S,i);});ids.forEach(function(i){if(pt(i))SK.dropPt(S,i);});
+  /* без линий стекла нет: отверстия уходят вместе с ним, иначе их нечем выбрать */
+  if(!S.E.length&&(S.H||[]).length){S.H=[];toast('Holes removed with the lines');}
+  sel={};closePop();render();}
  /* ---- bar for what is selected ---- */
  function selbar(){
   var ids=selIds().filter(function(i){return side(i)||pt(i);}),b=$('sb');if(!ids.length||draw||tool!=='sel'){b.hidden=true;return;}
@@ -577,8 +581,9 @@ function shapeSketchMount(root,opts){
   shapeSketchPatch($('st'),h);
   $('u-in').classList.toggle('on',!mmOn());$('u-mm').classList.toggle('on',mmOn());
  }
+ function holesList(){shapeSketchPatch($('holes'),shapeSketchHolesList(hc()));}
  function tools(){shapeSketchPatch($('tb'),TOOLS.map(function(t){if(!t)return '<div class="sep"></div>';var k=t[0].replace('!',''),dis=(k==='un'&&!hist.length)||(k==='re'&&!fut.length)||((k==='del'||k==='lock')&&!selIds().length);return '<button class="t '+(tool===k?'on':'')+'" data-t="'+t[0]+'" '+(dis?'disabled':'')+' title="'+t[1]+(t[2]?' ('+t[2]+')':'')+(WHAT[t[0]]?' · '+WHAT[t[0]]:'')+'">'+svgI(k)+t[1]+(t[2]&&t[2]!=='⌫'?'<span class="k">'+t[2]+'</span>':'')+'</button>';}).join(''));$('ex20').checked=ex20;}
- function render(){KC={};KB=null;if(!S.E.length&&tool==='sel')tool='line';pass={};tools();table();paint();status();selbar();pass=null;}
+ function render(){KC={};KB=null;shapeHolesSolve(S);if(!S.E.length&&tool==='sel')tool='line';pass={};tools();table();holesList();paint();status();selbar();pass=null;}
  $('kb').addEventListener('click',keysPane);
  $('tb').addEventListener('click',function(ev){var b=ev.target.closest('[data-t]');if(b){b.blur();act(b.dataset.t);}});
  $('ex20').addEventListener('change',function(){ex20=this.checked;fit();render();this.blur();});
@@ -771,9 +776,14 @@ function shapeSketchMount(root,opts){
  /* ---- arc / rectangle popovers ---- */
 
  /* ---- holes (17.12.2026): S.H — центры в координатах чертежа, Ø в дюймах; в фигуру — отверстиями из файла ---- */
- var holeD=.5;
- function holesSvg(){return (S.H||[]).map(function(h){var x=X(h.x),y=Y(h.y),r=Math.max(3,h.d/2*view.s);
-  return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="var(--surface)" stroke="var(--text)" stroke-width="1.6"/><path d="M'+(x-r-4).toFixed(1)+' '+y.toFixed(1)+'H'+(x+r+4).toFixed(1)+'M'+x.toFixed(1)+' '+(y-r-4).toFixed(1)+'V'+(y+r+4).toFixed(1)+'" stroke="var(--text-3)"/><text x="'+(x+r+5).toFixed(1)+'" y="'+(y-r-3).toFixed(1)+'" font-size="11" fill="var(--text-3)">Ø '+esc(fracU(h.d))+'</text>';}).join('');}
+ var holeD=.5,selHole=null,dimFor=null;
+ /* Стекло — замкнутый контур в координатах чертежа; пока контур не замкнут, null. */
+ function glassPts(){var C=SK.contour(S);return C&&C.pts&&C.pts.length>2?C.pts:null;}
+ function holeOut(h,G){return !!G&&!pip([h.x,h.y],G);}
+ function holeDrop(h){push();S.H=(S.H||[]).filter(function(o){return o!==h;});(S.H||[]).forEach(function(o){if(o.dims)o.dims=o.dims.filter(function(d){return !(d.t==='h'&&d.r===h.id);});});if(selHole===h.id)selHole=null;dimFor=null;closePop();render();}
+ function hc(){return {S:S,X:X,Y:Y,num:numOf,fr:function(v){return numU(v,1);},esc:esc,sel:dimFor||selHole};}
+ function holesSvg(){var G=glassPts(),c=hc();return (S.H||[]).map(function(h){var x=X(h.x),y=Y(h.y),r=Math.max(3,h.d/2*view.s),bad=holeOut(h,G),col=bad?'var(--bad)':shapeSketchHoleOk(c,h)?'var(--ok)':'var(--warn)';
+  return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="var(--surface)" stroke="'+col+'" stroke-width="'+(c.sel===h.id?2.6:1.6)+'"/><path d="M'+(x-r-4).toFixed(1)+' '+y.toFixed(1)+'H'+(x+r+4).toFixed(1)+'M'+x.toFixed(1)+' '+(y-r-4).toFixed(1)+'V'+(y+r+4).toFixed(1)+'" stroke="var(--text-3)"/><text x="'+(x+r+5).toFixed(1)+'" y="'+(y-r-3).toFixed(1)+'" font-size="11" fill="var(--text-3)">H'+shapeSketchHoleNo(c,h.id)+' · Ø '+esc(fracU(h.d))+'</text>';}).join('')+shapeSketchHoleDimsSvg(c)+(dimFor?shapeSketchHolePickSvg(c):'');}
  function holeAt(m){var best=null;(S.H||[]).forEach(function(h){var z=Math.hypot(X(h.x)-m[0],Y(h.y)-m[1]);if(z<Math.max(10,h.d/2*view.s)&&(!best||z<best.z))best={h:h,z:z};});return best&&best.h;}
  /* точка контура, потом пересечение двух прямых (вспомогательные Offset тоже), потом сетка */
  function holeSnap(m){
@@ -787,14 +797,55 @@ function shapeSketchMount(root,opts){
   if(best)return best;var w=world(m);return {x:nice(w.x),y:nice(w.y)};
  }
  function holeClick(m){
-  var old=holeAt(m),h=old;push();
-  if(!h){var q=holeSnap(m);if(!S.H)S.H=[];h={id:'h'+(S.n++),x:q.x,y:q.y,d:holeD};S.H.push(h);}
-  smallPop('<div class="r"><span>Ø</span><input data-sk="q-hd" autocomplete="off" value="'+esc(numU(h.d,1))+'"></div>'+(old?'<div class="r"><button type="button" class="sk-btn" data-a="del">Remove hole</button></div>':''),
+  var old=holeAt(m),h=old;
+  if(!h){var q=holeSnap(m);if(holeOut(q,glassPts()))return toast('Put the hole inside the glass');push();if(!S.H)S.H=[];h={id:'h'+(S.n++),x:q.x,y:q.y,d:holeD};S.H.push(h);toast('Hole: Size sets it from a side or a point');}
+  else push();
+  smallPop('<div class="r"><span>Ø</span><input data-sk="q-hd" autocomplete="off" value="'+esc(numU(h.d,1))+'"></div>'+(old?'<div class="r"><button type="button" class="sk-btn" data-a="dim">Size</button><button type="button" class="sk-btn" data-a="copy">Copy</button></div><div class="r"><button type="button" class="sk-btn" data-a="del">Remove hole</button></div>':''),
    function(){var v=val('q-hd');if(v>0&&v<100){h.d=v;holeD=v;paint();}},function(){closePop();render();});
   var el=pop;el.style.left=(m[0]+16)+'px';el.style.top=(m[1]+12)+'px';keepIn(el);
-  var del=el.querySelector('[data-a="del"]');if(del)del.addEventListener('click',function(){S.H=(S.H||[]).filter(function(o){return o!==h;});closePop();render();});
-  render();
+  var del=el.querySelector('[data-a="del"]');if(del)del.addEventListener('click',function(){holeDrop(h);});
+  var dd=el.querySelector('[data-a="dim"]');if(dd)dd.addEventListener('click',function(){holeSize(h);});
+  var dc=el.querySelector('[data-a="copy"]');if(dc)dc.addEventListener('click',function(){holeCopyPop(h,m);});
+  selHole=h.id;render();
  }
+ /* размер места отверстия: тап по стороне или точке, потом число (shape/sketch-holes) */
+ function holeSize(h){closePop();selHole=h.id;dimFor=h.id;toast('Tap a side or a point: corner, hole, middle of a side, centre');render();}
+ function holePick(m){var h=shapeHoleById(S,dimFor);if(!h){dimFor=null;return render();}
+  var o=shapeHoleCentre(S),ref=null,hp=hitPt(m,11),ho=holeAt(m),near=function(q){return q&&Math.hypot(X(q.x)-m[0],Y(q.y)-m[1])<10;};
+  if(hp)ref={t:'p',r:hp.p};else if(ho&&ho!==h)ref={t:'h',r:ho.id};else if(near(o))ref={t:'c',r:''};
+  else{S.E.forEach(function(e){var l=shapeHoleLine(S,e.id);if(!ref&&l&&near({x:(l.A.x+l.B.x)/2,y:(l.A.y+l.B.y)/2}))ref={t:'m',r:e.id};});
+   if(!ref){var hs=hitSide(m,8);if(hs&&shapeHoleLine(S,hs.e))ref={t:'e',r:hs.e};else if(hs)return toast('Pick a straight side');}}
+  if(!ref){dimFor=null;return render();}
+  dimFor=null;holeSizePop(h,ref,m);}
+ function holeWays(ref){var ls=ref.t==='p'?S.E.filter(function(e){return (e.a===ref.r||e.b===ref.r)&&shapeHoleLine(S,e.id);}).map(function(e){return e.id;}):ref.t==='m'?[ref.r]:[];
+  if(ref.t==='e')return [{w:'n'},{w:'x'},{w:'y'}];return ls.map(function(a){return {w:'a',a:a};}).concat([{w:'x'},{w:'y'},{w:'s'}]);}
+ function holeSizePop(h,ref,m){var W=holeWays(ref),cur=0,c=hc(),txt=function(w){return shapeSketchHoleHowText(c,w);};
+  var show=function(){var d=Object.assign({},ref,W[cur]),v=shapeHoleMeasure(S,d,h),i=$('q-hv');if(i&&isFinite(v)){i.value=numU(Math.abs(v),1);i.select();}pop.querySelectorAll('[data-hw]').forEach(function(b){b.classList.toggle('on',+b.dataset.hw===cur);});};
+  smallPop('<div class="r"><b>H'+shapeSketchHoleNo(c,h.id)+' → '+esc(shapeSketchHoleRefText(c,Object.assign({w:'n'},ref)))+'</b></div><div class="r"><span>Size</span><input data-sk="q-hv" autocomplete="off"></div><div class="r hw">'+W.map(function(w,i){return '<button type="button" class="ar" data-hw="'+i+'">'+esc(txt(w))+'</button>';}).join('')+'</div>',function(){},function(){
+   var v=val('q-hv');if(!(v>=0))return complain($('q-hv'),'Not a size');push();var r=shapeHoleDimAdd(S,h,Object.assign({},ref,W[cur]));if(r.err){hist.pop();return toast(r.err);}r.dim.v=v;closePop();selHole=h.id;render();});
+  var el=pop;el.style.left=(m[0]+16)+'px';el.style.top=(m[1]+12)+'px';keepIn(el);
+  el.addEventListener('click',function(ev){var b=ev.target.closest('[data-hw]');if(!b)return;cur=+b.dataset.hw;show();$('q-hv').focus();});
+  setTimeout(show,0);render();}
+ function holeCopyPop(h,m){var c=hc(),ls=shapeHoleDims(h).map(function(d){return d.t==='e'||d.t==='m'?d.r:d.w==='a'?d.a:null;}).filter(function(a,i,A){return a&&shapeHoleLine(S,a)&&A.indexOf(a)===i;}),W=ls.map(function(a){return {w:'a',a:a};}).concat([{w:'x'},{w:'y'}]),cur=0;
+  smallPop('<div class="r"><span>Step</span><input data-sk="q-cs" autocomplete="off"></div><div class="r"><span>Copies</span><input data-sk="q-cn" autocomplete="off" value="1"></div><div class="r hw">'+W.map(function(w,i){return '<button type="button" class="ar'+(i?'':' on')+'" data-hw="'+i+'">'+esc(shapeSketchHoleHowText(c,w))+'</button>';}).join('')+'</div>',function(){},function(){
+   var st=val('q-cs'),n=Math.round(+$('q-cn').value);if(!(Math.abs(st)>=1/64))return complain($('q-cs'),'Not a size');if(!(n>=1&&n<=50))return complain($('q-cn'),'1 – 50');
+   var G=glassPts(),n0=S.n,mk=function(v){S.n=n0;return shapeHoleCopies(S,h,v,n,W[cur],function(){return 'h'+(S.n++);});},out=function(r){return !r.holes||r.holes.some(function(q){return holeOut(q,G);});},r=mk(st);
+   if(r.err)return toast(r.err);if(out(r)){r=mk(-st);if(out(r)){S.n=n0;return complain($('q-cs'),'Copies go outside the glass');}}
+   push();S.H=(S.H||[]).concat(r.holes);closePop();selHole=r.holes[r.holes.length-1].id;render();});
+  var el=pop;el.style.left=(m[0]+16)+'px';el.style.top=(m[1]+12)+'px';keepIn(el);
+  el.addEventListener('click',function(ev){var b=ev.target.closest('[data-hw]');if(!b)return;cur=+b.dataset.hw;el.querySelectorAll('[data-hw]').forEach(function(q){q.classList.toggle('on',q===b);});$('q-cs').focus();});
+  render();}
+ /* список Holes слева */
+ $('holes').addEventListener('click',function(ev){var b=ev.target.closest('[data-hx],[data-hr],[data-ha],[data-hc],[data-hs]');if(!b)return;
+  if(b.dataset.hx){var p=b.dataset.hx.split(':'),h=shapeHoleById(S,p[0]);if(!h)return;push();h.dims=shapeHoleDims(h).filter(function(d,k){return k!==+p[1];});selHole=h.id;return render();}
+  if(b.dataset.hr){var hr=shapeHoleById(S,b.dataset.hr);if(hr)holeDrop(hr);return;}
+  if(b.dataset.ha){var ha=shapeHoleById(S,b.dataset.ha);if(ha)holeSize(ha);return;}
+  if(b.dataset.hc){var hh=shapeHoleById(S,b.dataset.hc);if(hh)holeCopyPop(hh,[X(hh.x),Y(hh.y)]);return;}
+  if(ev.target.closest('input'))return;selHole=b.dataset.hs;render();});
+ $('holes').addEventListener('change',function(ev){var i=ev.target.closest('input');if(!i)return;var v=parseU(i.value);
+  if(i.dataset.hdia){var h=shapeHoleById(S,i.dataset.hdia);if(!(v>0&&v<100))return complain(i,'Not a size');push();h.d=v;holeD=v;return render();}
+  var p=(i.dataset.hv||'').split(':'),hv=shapeHoleById(S,p[0]),d=hv&&shapeHoleDims(hv)[+p[1]];if(!d)return;if(!(v>=0))return complain(i,'Not a size');push();d.v=v;selHole=hv.id;render();});
+ $('holes').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.closest('input')){ev.preventDefault();ev.target.blur();}ev.stopPropagation();});
  function smallPop(html,onInput,onEnter){closePop();var el=document.createElement('div');el.className='pop live';el.innerHTML=html;$('cv').appendChild(el);pop=el;el.addEventListener('input',onInput);el.addEventListener('keydown',function(ev){if(popKey(ev))return;if(ev.key==='Enter'){ev.preventDefault();if(badField(el))return;onEnter();}else if(ev.key==='Escape')stopDraw();ev.stopPropagation();});setTimeout(function(){var i=el.querySelector('input');if(i&&pop===el){i.focus();i.select();}},0);keepIn(el);}
  function arcCalc(){var a=startPt(),b=draw.end,c=Math.hypot(b.x-a.x,b.y-a.y)||1,ri=val('q-rise'),ra=val('q-rad'),w=draw.mw||{x:(a.x+b.x)/2,y:(a.y+b.y)/2+1},h=((w.x-a.x)*-(b.y-a.y)+(w.y-a.y)*(b.x-a.x))/c,sg=h<0?-1:1;
   if(!isNaN(ri))h=sg*Math.abs(ri);else if(!isNaN(ra)){var R=Math.max(Math.abs(ra),c/2);h=sg*(R-Math.sqrt(R*R-c*c/4));}else h=sg*nice(Math.abs(h));
@@ -882,8 +933,9 @@ function shapeSketchMount(root,opts){
  }
  /* ---- right click ---- */
  function menu(m){
-  var h=hit(m),it=[];if(!h)return;
-  if(h.l&&h.l.par){it.push(['Not parallel','',function(){unPar(h.l.par.e,h.l.par.f);}]);}
+  var h=hit(m),it=[],ho=!(h&&(h.p||h.l))&&holeAt(m);if(!h&&!ho)return;
+  if(ho){it.push(['Change Ø','',function(){holeClick(m);}],['Remove hole','Del',function(){holeDrop(ho);}]);}
+  else if(h.l&&h.l.par){it.push(['Not parallel','',function(){unPar(h.l.par.e,h.l.par.f);}]);}
   else if(h.l){var l=h.l;it.push(['Change size','',function(){editLabel(l);}]);if(!l.ang&&l.d&&(l.d.k==='len'||l.d.k==='run')&&SK.same(l.d,lenKey(side(l.d.e)))&&!side(l.d.e).lock)modes(side(l.d.e)).forEach(function(q){var e=side(l.d.e);if(q!==(e.m||''))it.push([MN[q],'',function(){setMode(e,q);}]);});if(!l.ang&&l.d&&isRef(l.d))it.push(['Hide','',function(){hideRef(l.d);}]);if(S.L&&S.L[l.key])it.push(['Put back','',function(){push();delete S.L[l.key];render();}]);if(l.ang)it.push(['Hide angle','',function(){setAng([l.c.w],false);}]);var key=l.ang?l.c.key:l.d;if(key&&SK.find(S,key))it.push(['Make calculated','',function(){drop(key);}]);}
   else if(h.p){only(h.p);it.push(['Radius','F',function(){tool='rad';cornerPop(h.p);tool='sel';}],['Chamfer','C',function(){tool='cham';cornerPop(h.p);tool='sel';}],['Delete','Del',function(){delIds([h.p]);}]);}
   else if(h.e){var e=side(h.e),ids=sel[h.e]?selIds():[h.e];if(!sel[h.e])only(h.e);it.push([e.lock?'Unlock':'Lock','K',function(){lock(ids);}],['Offset','O',function(){tool='off';sel={};startOffset(m);}]);if(e.t==='line'&&!e.lock)it.push(['Break here','B',function(){push();var mp=SK.split(S,h.e,h.t);if(mp)only(mp.id);render();}]);if(e.t!=='line'&&!e.lock)it.push(['Make straight','H',function(){straight([e.id]);}]);if(e.t==='line'&&!e.lock){var tl=incOf(e),mk2=function(x,key){if(!(dimOf({k:'out',e:e.id,ax:x})&&Math.abs(SK.measure(S,{k:'out',e:e.id,ax:x}))<1e-9))it.push([x==='h'?'Make level':'Make plumb',key,function(){straight([e.id],x);}]);};var nx=SK.axis(S,e);mk2(nx,'H');if(tl>=30&&tl<=60)mk2(nx==='h'?'v':'h','');}if(e.t==='line'&&!e.lock&&!slanted(e)){var oe=endOf(e,SK.axis(S,e)),op={top:'bottom',bottom:'top',left:'right',right:'left'}[oe];it.push(['Out at the '+op,'',function(){push();SK.turn(S,e.id);render();}]);}if(e.t!=='spl'&&!e.lock)modes(e).forEach(function(q){if(q!==(e.m||''))it.push(['Size: '+MN[q].toLowerCase(),'',function(){setMode(e,q);}]);});if(e.t==='line'&&!e.lock){it.push(['Extend','E',function(){push();var xr=SK.extend(S,h.e,h.t);if(!xr){back();toast('No line ahead');}fitIf();render();}],['Parallel to…','P',function(){sel={};tool='par';lastTool='par';dimPick=[h.e];render();}]);parsOf(h.e).forEach(function(d){var o=d.e===h.e?d.f:d.e;it.push(['Not parallel to '+(numOf(o)||'line'),'',function(){unPar(d.e,d.f);}]);});}it.push([e.c?'Outline line':'Helper line','X',function(){helper(ids);}],['Delete','Del',function(){delIds(ids);}]);}
@@ -897,6 +949,7 @@ function shapeSketchMount(root,opts){
  svg.addEventListener('pointerdown',function(ev){
   moveNow();var m=pos(ev);mouse=m;if(document.activeElement&&document.activeElement.closest('[data-sk="tbl"],[data-sk="sb"]'))document.activeElement.blur();
   if(ev.button===1||ev.button===2||ev.altKey||space){drag={pan:m,x:view.x,y:view.y,rc:ev.button===2,ev:m};svg.setPointerCapture(ev.pointerId);return;}
+  if(dimFor&&!draw){ev.preventDefault();return holePick(m);}
   if(draw){ev.preventDefault();
    if(draw.kind==='line'&&draw.parPick){var hp=hitSide(m,10);if(!hp||side(hp.e).t!=='line')return toast('Click a straight line');draw.parPick=false;draw.parTo=hp.e;if($('q-ang'))$('q-ang').value='';if($('q-out'))$('q-out').value='';draw.mouse=snap(basePt(),draw.at?pen():m,false);calc();render();return;}
    if(draw.kind==='line'){
@@ -924,6 +977,7 @@ function shapeSketchMount(root,opts){
   if(tool==='split'){if(h&&h.e){if(side(h.e).lock)return toast('Locked');push();var mp=SK.split(S,h.e,h.t);if(!mp){hist.pop();toast('Straight lines only');}else{only(mp.id);tool='sel';}}return render();}
   if(tool==='rad'||tool==='cham'){if(h&&h.p){ev.preventDefault();cornerPop(h.p);}return;}
   if(tool==='dim'&&!(h&&h.l)){ev.preventDefault();return dimClick(h,m);}
+  if(tool==='sel'&&!(h&&(h.p||h.l))&&holeAt(m)){ev.preventDefault();return holeClick(m);}
   if(h&&h.l&&h.l.par){sel={};sel[h.l.par.e]=1;sel[h.l.par.f]=1;return render();}
   if(h&&h.l){ev.preventDefault();drag={lab:h.l,m:m,keep:JSON.stringify(S),from:Object.assign({},place(h.l.key))};svg.setPointerCapture(ev.pointerId);return;}
   var add=ev.shiftKey||ev.metaKey||ev.ctrlKey,id=h?(h.p||h.e):null;
@@ -1008,8 +1062,8 @@ function shapeSketchMount(root,opts){
   if(cmd&&ev.code==='KeyA'&&!inp){ev.preventDefault();return selAll();}
   if(inp||cmd)return;
   if(ev.code==='Space'){ev.preventDefault();space=true;return;}
-  if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();sel={};closePop();tool='sel';return render();}
-  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l&&!under.l.corner)return forget(under.l);return delIds(selIds());}
+  if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();dimFor=null;sel={};closePop();tool='sel';return render();}
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l&&!under.l.corner)return forget(under.l);var hu=!selIds().length&&mouse&&!(under&&under.p)&&holeAt(mouse);if(hu)return holeDrop(hu);return delIds(selIds());}
   if(ev.key==='Enter'){if(draw&&draw.kind==='spl')return endSpline(false);if(ev.target.tagName!=='BUTTON'){return act(lastTool);}return;}
   if(ev.key==='?'||(ev.code==='Slash'&&ev.shiftKey))return keysPane();
   if(ev.code==='KeyJ')return doJoin();if(ev.code==='KeyX')return helper(selIds());if(ev.code==='KeyH')return straight(selIds());if(ev.code==='KeyY')return;

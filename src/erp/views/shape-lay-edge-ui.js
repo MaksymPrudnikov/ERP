@@ -34,9 +34,12 @@ function shapeLayBest(def,from){
     try{var r=ShapeModule.compute(d);f=r&&r.productionCutting&&r.productionCutting.footprint;}catch(e){f=null;}
     var b=fabEdgeBounds(P);return {c:c,f:f&&f.width>0&&f.height>0?f.width*f.height:0,b:(b.maxX-b.minX)*(b.maxY-b.minY)};
   }),useF=all.every(function(x){return x.f>0;}),best=null,first=null;
+  /* Равные по площади (у параллелограмма две длинные кромки) — меньший поворот от того, как нарисовано, при равном — против часовой.
+     Иначе выбор зависел от того, с какой точки начат контур, и одна и та же фигура ложилась то так, то наоборот. */
+  var turn=function(m){var t=Math.atan2(m.s,m.c);return Math.abs(t)+(t<-1e-9?1e-6:0);};
   all.forEach(function(x){
-    var a=useF?x.f:x.b,c=x.c;
-    if(!best||a<best.a-1e-9)best={a:a,edge:c.edge,m:c.m};
+    var a=useF?x.f:x.b,c=x.c,tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
+    if(!best||(!tie&&a<best.a)||(tie&&turn(c.m)<turn(best.m)-1e-9))best={a:a,edge:c.edge,m:c.m};
     if(!c.edge&&!first)first={a:a,edge:0,m:c.m};
   });
   /* Поворот только с настоящим выигрышем (≥ 5 % площади реза): дверь или прямоугольник с кромкой чуть не по оси не крутим. */

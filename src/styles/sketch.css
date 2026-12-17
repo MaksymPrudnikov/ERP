@@ -120,3 +120,15 @@ body.sk-open .shell{visibility:hidden}
  .sk [data-sk="R"]{height:80vh;flex:none}
  .sk table{min-width:430px}
 }
+.sk .pop .ar.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.sk .pop .hw{flex-wrap:wrap}
+.sk [data-sk="holes"]:empty{display:none}
+.sk .hl{border-top:1px solid var(--line-soft);padding:6px 2px}
+.sk .hl.on{background:var(--accent-soft);border-radius:8px}
+.sk .hl .dia{width:64px}
+.sk .hl input{border:1px solid var(--line-strong);border-radius:7px;padding:4px 7px;background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.sk .hn{display:inline-flex;min-width:26px;height:20px;padding:0 5px;border-radius:10px;border:1.5px solid;align-items:center;justify-content:center;font-size:10.5px;font-weight:700}
+.sk .hd{display:flex;gap:8px;align-items:center;margin:4px 0 0 34px}
+.sk .hd .rf{font-weight:600;min-width:92px}
+.sk .hd input{width:88px;margin-left:auto}
+.sk .hd.bad{color:var(--bad)}

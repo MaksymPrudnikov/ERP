@@ -55,4 +55,33 @@ module.exports=async function({page,eq}){
   shapeSketchSave(SK.clone(S));const H2=sDraft.manufacturingItems.filter(o=>o.type==='hole').map(o=>o.id+' '+o.x+' '+o.y).sort(),H1=H.map(o=>o.id+' '+o.x+' '+o.y).sort();
   return {outside:said.some(m=>/1 hole is outside/.test(m)),mode:L.mode,size:sDraft.w+' × '+sDraft.h,at,file:H.every(o=>o.fromFile&&/^mi-sk-/.test(o.id)),dimsHidden,notes,again:H2.join()===H1.join()};
  }),{outside:true,mode:'auto',size:'45 9/16 × 13 7/16',at:['10,12','15,17'],file:true,dimsHidden:true,notes:true,again:true});
+
+ eq('Auto не зависит от того, с какой точки и под каким углом нарисовано: две равные кромки — меньший поворот, стекло и отверстие там же',await p.evaluate(()=>{
+  const turnBy=(A,g)=>{const t=g*Math.PI/180,c=Math.cos(t),s=Math.sin(t);return A.map(q=>[q[0]*c-q[1]*s,q[0]*s+q[1]*c]);},hole=[14,16],out=[];
+  const one=(A,g)=>{const B=turnBy(A,g),h=turnBy([hole],g)[0],mx=Math.min(...B.map(q=>q[0])),my=Math.min(...B.map(q=>q[1])),P=B.map(q=>[q[0]-mx,q[1]-my]);
+   cancelShapeEdit();tab='configurators';openShapeNew('rectangle');const d=sDraft,w=Math.max(...P.map(q=>q[0])),ht=Math.max(...P.map(q=>q[1]));
+   d.source={kind:'dxf',fileName:'rail.dxf',fileSize:1000,uploadedAt:'2026-12-17T12:00:00.000Z',note:'',preview:{units:'in',points:P,width16:Math.round(w*16),height16:Math.round(ht*16)}};
+   d.manufacturingItems=[{id:'mi-a',type:'hole',x:+(h[0]-mx).toFixed(6),y:+(h[1]-my).toFixed(6),diameter:'1/2',fromFile:true}];sDraft=normalizeShapeDef(d);
+   shapeLaySet(sDraft,'auto',0);const L=sDraft.source.lay,H=sDraft.manufacturingItems[0],Q=sDraft.source.preview.points.map(q=>q.map(v=>Math.round(v*16)/16).join(',')).sort().join(' ');
+   return {mode:L.mode,turn:Math.round((Math.atan2(L.s,L.c)*180/Math.PI+g)*10)/10,at:[H.x,H.y].map(v=>Math.round(v*16)/16).join(','),Q};};
+  [0,1,2,3].forEach(k=>out.push(one(leA.slice(k).concat(leA.slice(0,k)),0)));out.push(one(leA.slice().reverse(),0));[15,-15,30,-30,45,-45].forEach(g=>out.push(one(leA,g)));
+  return {modes:[...new Set(out.map(o=>o.mode))].join(),turns:[...new Set(out.map(o=>o.turn))].join(),at:[...new Set(out.map(o=>o.at))].length,outline:[...new Set(out.map(o=>o.Q))].length};
+ }),{modes:'auto',turns:'-28.6',at:1,outline:1});
+
+ eq('Hole в 2D sketch: Select берёт отверстие (Ø, Remove hole), Delete под мышью убирает; новое вне стекла не ставится, старое вне стекла красное; удалили все линии — отверстий нет',await (async()=>{
+  const run=(f,a)=>p.evaluate(f,a),H=()=>run(()=>shapeSketchWin.app.sketch().H.map(h=>h.id).join()),tap=async(x,y)=>{const q=await run(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]);await p.mouse.click(b.x+q[0],b.y+q[1],{delay:60});await p.waitForTimeout(80);return q;},tool=async t=>{await p.click(`.sk [data-sk="tb"] [data-t="${t}"]`);await p.waitForTimeout(60);};
+  await run(()=>{cancelShapeEdit();tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';render();shapeSketchOpen();
+   const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[40,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));
+   S.H=[{id:'h1',x:10,y:10,d:.5},{id:'h2',x:46,y:10,d:.5}];shapeSketchWin.app.set(S);});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),r={};
+  r.red=await run(()=>[...document.querySelectorAll('.sk [data-sk="svg"] circle[fill="var(--surface)"]')].filter(c=>c.getAttribute('stroke')==='var(--bad)').length);
+  await tool('sel');await tap(46,10);r.pop=await run(()=>!!document.querySelector('.sk .pop [data-sk="q-hd"]')&&!!document.querySelector('.sk .pop [data-a="del"]'));
+  await p.click('.sk .pop [data-a="del"]');await p.waitForTimeout(60);r.removed=await H();
+  const q=await run(()=>{const v=shapeSketchWin.app.view();return [v.x+10*v.s,v.y-10*v.s];});await p.mouse.move(b.x+q[0],b.y+q[1]);await p.waitForTimeout(60);await p.keyboard.press('Delete');await p.waitForTimeout(60);r.deleted=await H();
+  await tool('hole');await tap(46,10);r.outside=[await H(),await run(()=>(document.querySelector('[data-sk="toast"]')||{}).textContent||'')];
+  await tap(20,15);r.inside=await run(()=>shapeSketchWin.app.sketch().H.map(h=>h.x+','+h.y).join());await p.keyboard.press('Escape');
+  await tool('sel');await p.mouse.move(b.x+5,b.y+5);await p.mouse.down();await p.mouse.move(b.x+b.width-5,b.y+b.height-5,{steps:6});await p.mouse.up();await p.waitForTimeout(60);
+  await p.keyboard.press('Delete');await p.waitForTimeout(80);r.cleared=await run(()=>{const s=shapeSketchWin.app.sketch();return s.E.length+' '+(s.H||[]).length;});
+  await run(()=>shapeSketchClose());return r;
+ })(),{red:1,pop:true,removed:'h1',deleted:'',outside:['','Put the hole inside the glass'],inside:'20,15',cleared:'0 0'});
 };
