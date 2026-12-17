@@ -107,4 +107,16 @@ module.exports=async function({page,eq}){
    oval:O.filter(e=>e.t==='ARC').map(e=>e.g[10]).sort((a,b)=>a-b),circle48};
  }),{raked:'ok',side:[true,true],ownKeep:true,ownArc:[1.5],oval:[18,30],circle48:{finished:'CIRCLE 24',cutting:'CIRCLE',check:'CIRCLE CIRCLE'}});
 
+ /* Доделка 10.12 (владелец 17.12.2026: «радиусы должны быть не линиями а арчами»): скругление угла фигуры — одна ARC его
+    числами при любом R (было: R 1/2 — 8 прямых, R 1 — 16, точки скругления редкие для сборщика дуг). Рез не меняется:
+    контур с припуском — не окружность скругления, его файл пишется как раньше. */
+ eq('скругления углов R 1/16, R 1/2, R 1, R 1 1/4: в Finished и проверочном — 4 прямые и 4 дуги ровно этих радиусов, петля чистая; файл реза — как раньше (R 1/16 и R 1 1/4 дугой, R 1/2 и R 1 прямыми)',await p.evaluate(()=>{
+  dxOpen('rectangle',d=>{d.w='50';d.h='60';});const V=shapeDraftGeometry().vertices,R=['1/16','1/2','1','1 1/4'];
+  dxOpen('rectangle',d=>{d.w='50';d.h='60';d.features=V.map((v,i)=>({id:'r'+i,type:'radius',vertexId:v.id,radius:R[i]}));});
+  const A=dxAll(),fin=dxEnt(A.files.finished),chk=dxEnt(A.files.check).filter(e=>e.layer==='FINISHED_OUTER'),cut=dxEnt(A.files.cutting);
+  const kind=E=>({line:E.filter(e=>e.t==='LINE').length,arc:E.filter(e=>e.t==='ARC').map(e=>e.g[40]).sort((a,b)=>a-b)});
+  const loop=A.loops.find(l=>l.layer==='FINISHED_OUTER'),c=dxLoop(loop.P,loop.s);
+  return {fin:kind(fin),chk:kind(chk),clean:!c.poly&&c.gap<1e-8&&c.worst<=1/2048&&!c.tiny,cutArcs:kind(cut).arc};
+ }),{fin:{line:4,arc:[0.0625,0.5,1,1.25]},chk:{line:4,arc:[0.0625,0.5,1,1.25]},clean:true,cutArcs:[0.0625,1.25]});
+
 };
