@@ -39,4 +39,33 @@ module.exports=async function({page,eq}){
   saved:'e0 c0',
   h44:'e0 | Left slant | 4 |  | c0 | Corner ↙ bottom-left | 6 7/8 | 9 | 6.875',
   layerGone:true});
+
+ /* Отсчёт хранится номером кромки или угла, а номера меняются вместе с контуром. */
+ const say=()=>p.evaluate(()=>{const it=sDraft.manufacturingItems.find(o=>o.id==='mi-p'),q=shapeManufacturingHolePosition(it),n=window.__said.length;window.__said=[];
+  return [it.hRef+' '+shapeFrac16(q.hDistance),it.vRef+' '+shapeFrac16(q.vDistance),shapeFrac16(it.x)+','+shapeFrac16(it.y),n].join(' | ');});
+ eq('правка 2D sketch: Pick остаётся на своей кромке и своём углу, когда номера сдвинулись, — и у повёрнутой фигуры; кромки нет — Left / Bottom, то же место и сообщение',await (async()=>{
+  const out={};await p.evaluate(()=>{window.__said=[];cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.thickness='6';const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[50,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);
+   ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));shapeSketchSave(S);shapeLaySet(sDraft,'drawn',0);
+   sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'mi-p',type:'hole',diameter:'1/2',x:20,y:10,hRef:'e1',vRef:'c3'})];render();window.__said=[];
+   /* сторону 1 разделили точкой: стороны и углы после неё — на номер дальше */
+   window.rpSplit=(k,x,y)=>{const S=SK.clone(sDraft.source.sketch),e=S.E[k],b=e.b,q=SK.addPt(S,x,y).id;e.b=q;SK.addSide(S,q,b);shapeSketchSave(S);};
+   window.rpSwap=k=>{const S=SK.clone(sDraft.source.sketch),e=S.E[k];S.E=S.E.filter(o=>o!==e);SK.addSide(S,e.a,e.b);shapeSketchSave(S);};});
+  out.start=await say();await p.evaluate(()=>rpSplit(0,20,-2));out.split=await say();
+  out.turned=await p.evaluate(()=>{const key=ref=>{const s=sDraft.source.preview.segments.findIndex(g=>g.at===+ref.slice(1));return sDraft.source.keys[s];},it=()=>sDraft.manufacturingItems.find(o=>o.id==='mi-p');
+   shapeLaySet(sDraft,'edge',3);it().hRef='e1';it().vRef='c0';const was=[key('e1'),key('e0')],P=JSON.stringify(shapeLayUnmap(sDraft.source.lay,[it().x,it().y]).map(v=>+v.toFixed(3)));rpSplit(4,25,-1.4);
+   const o=sDraft.source.lay,near=JSON.stringify(shapeLayUnmap(o,[it().x,it().y]).map(v=>+v.toFixed(3)))===P,r=[key(it().hRef)===was[0],it().vRef[0]==='c'&&key('e'+it().vRef.slice(1))===was[1],near,window.__said.length];window.__said=[];return r;});
+  await p.evaluate(()=>{shapeLaySet(sDraft,'drawn',0);const it=sDraft.manufacturingItems.find(o=>o.id==='mi-p'),s=sDraft.source.preview.segments,k=sDraft.source.keys.indexOf(sDraft.source.sketch.E[1].id);it.hRef='e'+s[k].at;it.vRef='bottom';window.rpAt=[it.x,it.y];rpSwap(1);});
+  out.gone=await p.evaluate(()=>{const it=sDraft.manufacturingItems.find(o=>o.id==='mi-p'),r=[it.hRef,it.vRef,Math.hypot(it.x-rpAt[0],it.y-rpAt[1])<1e-6,window.__said.join('|')];window.__said=[];return r;});
+  return out;
+ })(),{start:'e1 22 1/8 | c3 20 | 20,10 | 0',split:'e2 22 1/8 | c4 20 | 20,12 | 0',turned:[true,true,true,0],gone:['left','bottom',true,'1 hole size was measured from a removed edge or corner. It now goes from Left or Bottom.']});
+ eq('Custom: точку убрали — номера Pick сдвинулись за своими кромками; убрали саму кромку или добавили точку на неё — Left / Bottom, то же место, сообщение; старый номер без кромки подписан Left',await (async()=>{
+  const out={},set=(h,v)=>p.evaluate(([h,v])=>{window.__said=[];cancelShapeEdit();tab='configurators';openShapeNew('custom');sDraft.thickness='6';sDraft.polygon=[[0,0],[20,-3],[40,0],[50,30],[0,30]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));shapeCustomApplyResolved();
+   sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'mi-p',type:'hole',diameter:'1/2',x:20,y:13,hRef:h,vRef:v})];render();window.__said=[];},[h,v]);
+  await set('e2','c4');out.start=await say();await p.evaluate(()=>removePolygonVertex(1));out.before=await say();
+  await set('e2','c4');await p.evaluate(()=>removePolygonVertex(3));out.edge=await say();
+  await set('e2','c4');await p.evaluate(()=>addPolygonVertex());out.added=await say();
+  await set('e4','bottom');await p.evaluate(()=>addPolygonVertex());out.last=await say();
+  await set('e9','c9');out.stale=await p.evaluate(()=>{const q=shapeManufacturingHolePosition(sDraft.manufacturingItems[0]);return [shapeManufacturingEdgeLabel(q.hRef),shapeFrac16(q.hDistance),shapeManufacturingEdgeLabel(q.vRef),shapeFrac16(q.vDistance)].join(' ');});
+  return out;
+ })(),{start:'e2 23 1/16 | c4 17 | 20,13 | 0',before:'e1 23 1/16 | c3 17 | 20,13 | 0',edge:'left 20 | c3 17 | 20,13 | 1',added:'e2 23 1/16 | c4 17 | 20,13 | 0',last:'left 18 1/8 | bottom 15 13/16 | 20,13 | 1',stale:'Left 20 Bottom 15 13/16'});
 };

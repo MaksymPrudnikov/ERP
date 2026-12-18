@@ -8,7 +8,7 @@
    Где точно повернуть нельзя (модификаторы, метки не на кромке DXF) — фигура не поворачивается, причина в сообщении.
    Новая фигура — Auto; поворот только при выигрыше ≥ 5 % площади реза.
    IN : sDraft, shape/lay-edge, ShapeModule.compute, shapeHoleCenters, shapeManufacturingGeometry,
-        shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
+        shapeRefDatums (view/shape-mark-position-ui), shapeRefIsPick, shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
    OUT: shapeNotchCutSet, shapeNotchCutHTML (рез выреза в углу), shapeLayChords, sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
         shapeLaySketchKeep, shapeLaySketchHoles
    ===================================================================== */
@@ -89,8 +89,23 @@ function shapeLayMoveHoles(def,old,nw,P){
   }));
   return true;
 }
-/* Положить фигуру: mode drawn | auto | edge. Отверстия едут только при настоящем повороте. */
-function shapeLaySet(def,mode,edge){
+/* Поворот заберёт то, что поставил человек: ряд, пару или тройку (станут одиночными) или отсчёт не от ближней стороны (Center,
+   Pick, дальний край) — после поворота мерят от ближних кромок. Left / Bottom у отверстия из файла — не выбор, а начальное. */
+function shapeLayTurnLoses(def){
+  var pre=def.source.preview,g={P:pre.points,b:fabEdgeBounds(pre.points)};
+  return (def.manufacturingItems||[]).some(function(o){
+    if(o.type!=='hole')return false;if(shapeHoleCount(o)>1)return true;
+    var near=shapeLayNearEdges(pre.points,pre.segments,[o.x,o.y]),d=shapeRefDatums(g,o.x,o.y);
+    var chosen=function(ref,edge,lo,hi,gapLo,gapHi){
+      if(ref==='center')return true;if(shapeRefIsPick(ref))return ref!=='e'+edge;
+      return ref===hi?o.fromFile===true||gapHi>gapLo+1/16:o.fromFile!==true&&gapLo>gapHi+1/16;
+    };
+    return chosen(o.hRef||'left',near.h,'left','right',o.x-d.left,d.right-o.x)||chosen(o.vRef||'bottom',near.v,'bottom','top',o.y-d.bottom,d.top-o.y);
+  });
+}
+/* Положить фигуру: mode drawn | auto | edge. Отверстия едут только при настоящем повороте. ask — вопрос, если поворот заберёт
+   поставленное человеком (shapeLayTurnLoses): «нет» — фигура остаётся как лежала. */
+function shapeLaySet(def,mode,edge,ask){
   var src=def&&def.source;if(!shapeIsDxfSource(def)||!src.preview||(src.preview.points||[]).length<3)return {ok:false,msg:''};
   var from=shapeLayFrom(def),old=shapeLayNow(def),pick;
   if(mode==='drawn')pick={edge:0,m:shapeLayIdentity()};
@@ -102,6 +117,7 @@ function shapeLaySet(def,mode,edge){
   if(changed){
     var why=changed?shapeLayRefuse(def):'';
     if(why)return {ok:false,msg:'This shape has '+why+'. They can’t turn with the glass exactly yet, so the shape stays as it is. Lay the shape on an edge before adding them.'};
+    if(ask&&shapeLayTurnLoses(def)&&!confirm(ask))return {ok:true,changed:false};
     if(!shapeLayMoveHoles(def,old,pick.m,P))return {ok:false,msg:'Too many holes to turn the shape.'};
   }
   if(changed){src.preview=Object.assign({},src.preview,{points:P},shapeLaySize(P));def.w=frac64(src.preview.width16/16);def.h=frac64(src.preview.height16/16);}
@@ -123,8 +139,8 @@ function shapeLayAdopt(def,mode,edge){
 function shapeNotchCutSet(v){
   if(!sDraft)return;
   if(v==='chord')sDraft.notchCut='chord';else delete sDraft.notchCut;
-  if(shapeLayModeOf(sDraft)==='auto')shapeLaySet(sDraft,'auto',0);
-  render();
+  var r=shapeLayModeOf(sDraft)==='auto'?shapeLaySet(sDraft,'auto',0,'Turn the shape for the smaller cut? Hole rows become single holes, and sizes go from the nearest edges.'):null;
+  render();if(r&&!r.ok&&r.msg)alert(r.msg);
 }
 function shapeNotchCutHTML(cut){
   if(sView!=='cutting'||!cut||!cut.cornerNotch||!sDraft)return '';
@@ -176,7 +192,8 @@ function shapeLaySketchKeep(old){
   shapeManufacturingItems().forEach(function(it){
     if(it.type!=='hole'||it.fromFile)return;
     if(!turned){out.push({whole:JSON.parse(JSON.stringify(it)),o:o});return;}
-    shapeHoleCenters(it).forEach(function(c){var q=shapeLayUnmap(m,c);out.push({x:q[0]+o[0],y:q[1]+o[1],diameter:it.diameter,note:it.note||''});});
+    /* Одиночное — под своим id: за ним идут выбранные кромки (shapeRefPickFollow). */
+    var C=shapeHoleCenters(it);C.forEach(function(c){var q=shapeLayUnmap(m,c);out.push({id:C.length===1?it.id:'',x:q[0]+o[0],y:q[1]+o[1],diameter:it.diameter,note:it.note||''});});
   });
   return out;
 }
@@ -190,7 +207,7 @@ function shapeLaySketchHoles(sketch,made,keep){
     list.push({id:id,type:'hole',x:p[0],y:p[1],diameter:shapeLayDia(h.d),fromFile:true});if(!had[id])shapeLayHideDims(sDraft,id,{h:true,v:true});});
   (keep||[]).forEach(function(h){
     if(h.whole){var w=h.whole;w.x=shapeDxfCoord(+w.x+h.o[0]-o[0]);w.y=shapeDxfCoord(+w.y+h.o[1]-o[1]);list.push(w);return;}
-    var p=at(h.x,h.y);list.push({type:'hole',x:p[0],y:p[1],diameter:h.diameter,note:h.note,exact:true});});
+    var p=at(h.x,h.y);list.push({id:h.id,type:'hole',x:p[0],y:p[1],diameter:h.diameter,note:h.note,exact:true});});
   var ids={};list.forEach(function(h){ids[h.id]=true;});
   if(sDraft.dims)Object.keys(had).forEach(function(id){if(!ids[id]&&/^mi-sk-/.test(id))delete sDraft.dims[id];});
   sDraft.manufacturingItems=shapeManufacturingItems().filter(function(it){return it.type!=='hole';}).concat(list.map(function(h){if(!h.id)h.id=shapeNewEntityId('mi-');return shapeNormalizeManufacturingItem(h);}));

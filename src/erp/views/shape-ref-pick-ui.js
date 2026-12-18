@@ -4,8 +4,11 @@
    чертеже» — «4 великолепная идея», «Да, делай». Кнопка Pick у Horizontal / Vertical reference; тап по кромке или углу
    стекла записывает отсчёт: 'eN' — кромка от угла N к N+1, 'cN' — угол N. Углы — без радиусов (g.V), у DXF — точки контура.
    Само отверстие не двигается, меняются только числа. Рез, DXF и цена не меняются.
-   IN : sDraft, shapeManufacturingGeometry, shapeRefSlanted, shapeAt, shapeSetDimBy, shapeManufacturingItems
-   OUT: sRefPick, shapeRefIsPick, shapeRefPickDim, shapeRefPickLabel, shapeRefPickHTML, shapeRefPickFromEvent, shapeRefPickOverlaySvg
+   Контур поменяли (Save 2D sketch, точка Custom) — номера переводятся за своей кромкой и своим углом; кромки или угла больше
+   нет — отсчёт от Left / Bottom, место то же, с сообщением (shapeRefPickMark до правки, shapeRefPickFollow после).
+   IN : sDraft, shapeManufacturingGeometry, shapeDraftGeometry, shapeRefSlanted, shapeAt, shapeSetDimBy, shapeManufacturingItems
+   OUT: sRefPick, shapeRefIsPick, shapeRefPickLive, shapeRefPickDim, shapeRefPickLabel, shapeRefPickMark, shapeRefPickFollow, shapeRefPickLost,
+        shapeRefPickHTML, shapeRefPickFromEvent, shapeRefPickOverlaySvg
    ============================================================ */
 let sRefPick=null;
 function shapeRefIsPick(ref){return typeof ref==='string'&&/^[ec]\d+$/.test(ref);}
@@ -26,6 +29,8 @@ function shapeRefPickFits(t,axis){
   var dx=Math.abs(t.seg[1][0]-t.seg[0][0]),dy=Math.abs(t.seg[1][1]-t.seg[0][1]);
   return shapeRefSlanted(t.seg)||(axis==='h'?dy>dx:dx>dy);
 }
+/* Отсчёт, который у фигуры есть: выбранной кромки нет или она не даёт числа по этой оси — Left / Bottom. */
+function shapeRefPickLive(g,axis,ref){return shapeRefIsPick(ref)&&!shapeRefPickFits(shapeRefPickTarget(g,ref),axis)?shapeRefMeasure(axis,'center'):ref;}
 /* Как shapeRefDim, только от выбранной кромки или угла. d — плюс внутрь стекла; side — сторона, куда смотрит размер
    на чертеже. null — такого отсчёта у этой фигуры нет: тогда меряется от Left / Bottom. */
 function shapeRefPickDim(g,axis,ref,by,p){
@@ -63,6 +68,48 @@ function shapeRefPickLabel(ref,g){
   var side=Math.abs(nx)>=Math.abs(ny)?(nx<0?'Left':'Right'):(ny<0?'Bottom':'Top');
   return side+(shapeRefSlanted(t.seg)?' slant':' edge');
 }
+
+/* ---------- Контур поменяли ---------- */
+/* Имена кромок и углов по номерам: e[N] и c[N]. У 2D sketch — линии чертежа (source.keys), угол — пара соседних линий, точка на
+   дуге — её место на этой дуге; у Custom — точки, между которыми идёт кромка. Имя то же — кромка та же. */
+function shapeRefPickNames(){
+  var e=[],c=[];
+  if(shapeIsDxfSource(sDraft)){
+    var S=sDraft.source,seg=S.preview.segments||[],K=S.keys||[],n=(S.preview.points||[]).length;
+    if(K.length!==seg.length)return {e:e,c:c};
+    seg.forEach(function(s,k){
+      var end=k+1<seg.length?seg[k+1].at:n,m=end-s.at,prev=K[(k+K.length-1)%K.length];
+      for(var j=0;j<m;j++){var on=K[k]+'#'+j+'/'+m;e[s.at+j]=on;c[s.at+j]=j?on:[prev,K[k]].sort().join('|');}
+    });
+    return {e:e,c:c};
+  }
+  var V=(shapeDraftGeometry().vertices||[]).map(function(v){return String(v.id);});
+  V.forEach(function(id,i){c[i]=id;e[i]=id+'>'+V[(i+1)%V.length];});
+  return {e:e,c:c};
+}
+/* До правки контура: у каждого отверстия — имена его выбранных кромок и углов. */
+function shapeRefPickMark(){
+  var names=shapeRefPickNames(),out={};
+  shapeManufacturingItems().forEach(function(o){
+    if(o.type==='hole')['hRef','vRef'].forEach(function(k){if(shapeRefIsPick(o[k]))(out[o.id]=out[o.id]||{})[k]={kind:o[k][0],name:names[o[k][0]][+o[k].slice(1)]||''};});
+  });
+  return out;
+}
+/* После правки: те же кромки под новыми номерами. Возвращает, сколько отсчётов ушло на Left / Bottom. */
+function shapeRefPickFollow(mark){
+  var names=shapeRefPickNames(),g=shapeManufacturingGeometry(),lost=0;
+  shapeManufacturingItems().forEach(function(o){
+    var was=mark[o.id];if(!was)return;
+    Object.keys(was).forEach(function(k){
+      var i=was[k].name?names[was[k].kind].indexOf(was[k].name):-1,axis=k==='hRef'?'h':'v',ref=i<0?'':was[k].kind+i;
+      if(ref&&g&&shapeRefPickLive(g,axis,ref)!==ref)ref='';
+      if(!ref)lost++;
+      o[k]=ref||shapeRefMeasure(axis,'center');
+    });
+  });
+  return lost;
+}
+function shapeRefPickLost(n){return n===1?'1 hole size was measured from a removed edge or corner. It now goes from Left or Bottom.':n+' hole sizes were measured from removed edges or corners. They now go from Left or Bottom.';}
 
 /* ---------- Карточка ---------- */
 function shapeRefPickStart(id,axis){

@@ -140,6 +140,12 @@ module.exports=async function({page,eq,ok}){
   storageLastAction=123;storageActionAt=performance.now()-31000;storageActionNow=false;afterRender();
   return {same:same>=31000,later:storageLastAction,shown:/Last action/.test(document.getElementById('storageStatus').textContent)};
  }),{same:true,later:null,shown:false});
+ eq('Last action: клик без перерисовки не попадает в цифру позже — ни от строки состояния, ни от перерисовки после ввода; ответ с задержкой — его время',await t.p.evaluate(async()=>{
+  const wait=ms=>new Promise(r=>setTimeout(r,ms)),r={};tab='sales';render();const d=document.createElement('input');document.body.appendChild(d);
+  d.click();await wait(150);const own=storageLastAction;await wait(350);afterRender();r.status=storageLastAction===own;
+  d.click();await wait(150);const n=storageLastAction;await wait(350);d.dispatchEvent(new KeyboardEvent('keydown',{key:'a',bubbles:true}));d.dispatchEvent(new Event('input',{bubbles:true}));render();await wait(100);r.typed=storageLastAction===n;
+  d.click();await wait(400);render();await wait(100);r.late=storageLastAction>=400;d.remove();return r;
+ }),{status:true,typed:true,late:true});
  /* Владелец, 18.12.2026: «1114 мс, а мгновенно», «50 мс, а как будто замораживает отклик». */
  eq('Last action: до кадра на экране — с раскладкой после render; клик без перерисовки — свой кадр; чужая запись следом цифру не меняет',await t.p.evaluate(async()=>{
   const wait=ms=>new Promise(r=>setTimeout(r,ms)),txt=()=>(document.querySelector('[data-last-action]')||{}).textContent||'',r={};tab='sales';render();

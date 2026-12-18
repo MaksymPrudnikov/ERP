@@ -293,7 +293,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   numbers (edit them there), × at a size and at a hole, **Copy** — copies by a step. Select takes a hole (Ø, Copy, Remove hole), so do
   the box and Select all; Delete removes it. The shop drawing shows Ø and the sizes you placed in the window, in the same
   spots (references stay out); with Orientation they turn together with the glass. A hole without sizes shows only Ø. The
-  Finished DXF carries the exact place.
+  Finished DXF carries the exact place. Move or delete the hole on its Fabrication card and the sizes from the window leave the
+  sheet (also for the holes measured from it), the usual position sizes take their place; put it back or save the sketch again
+  and the window sizes return.
 - **The table of sides.** Length; **Out / slope** — «1/4 →» (the arrow — which way, top/bottom/left/right — at which end), plumb and
   level — straight; **⇄** — the other way; an angle «2.5°» works instead of an out. Angle — with the previous side. A black number is
   set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. Enter and Tab go to the next cell. The small
@@ -333,6 +335,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Orientation** (a shape from 2D sketch or DXF): **As drawn** — as it was drawn, **Auto · smallest** — an edge down on X so that
   the cut is smaller (it turns only if the cut gets at least 2 % smaller, 5 % for an edge almost on the axis, up to 2°; holes do not matter; a new shape starts on Auto; with Point to point the cut side across a notch can go down on X too), **Pick edge** — click the edge on
   the drawing. The chosen mode is filled. The glass turns as a whole: holes and marks on the edges stay where they are on the glass.
+  If you change NOTCH and Auto wants to turn a shape with a hole row, pair or triple or with a reference chosen by hand, the ERP
+  asks first: after the turn they become single holes measured from the nearest edges. Cancel — the new cut, the shape stays.
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
   deleted line takes its marks away, and the system says how many.
 - Switching another shape type to 2D sketch clears its processing, holes and hardware (it asks first).
@@ -520,6 +524,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   the window or the edge changes, the item is centered again. Type another number and the reference becomes Left /
   Bottom with that number. A Center from versions 5.388–5.389 (a number from the middle) on opening the shape: if it sat
   exactly in the middle it stays Center, otherwise it becomes Left / Bottom in the same place.
+- **Pick** at the Horizontal / Vertical reference of a hole — tap an edge or a corner of the glass: the size goes from it, the
+  hole does not move. Editing the 2D sketch or the points of a Custom shape keeps the reference on its own edge or corner. If that
+  edge or corner is removed, the size goes from Left / Bottom, the hole stays, and the ERP says how many holes it was.
 - **From a slanted edge** (16 Dec 2026): a hole, a window, a Stamp and a Sandblast are measured **from the edge — square
   to it**, the way it is marked with a tape: on a parallelogram lying down, Left from the left slanted edge is 7 1/4,
   16 1/2, 24 7/8… Click the number — the menu has **edge** (from the edge), **↔** (horizontally) and **↕** (vertically),

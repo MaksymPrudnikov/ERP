@@ -50,10 +50,12 @@ let storageTest=false;
    (проверка Codex 22.10.2026).
    До картинки на экране, а не до конца расчёта (владелец 18.12.2026: «на виндовсе 50 мс показывает, но как будто замораживает
    отклик»): после render браузер ещё раскладывает и рисует. Клик без полной перерисовки (чертёж, меню) — по своему кадру: раньше
-   он ждал чужой перерисовки, и «1114 мс» стояло у мгновенного действия. Выбор в списке и правка поля считаются от выбора (change). */
-let storageActionAt=0,storageLastAction=null,storageActionNow=false;
+   он ждал чужой перерисовки, и «1114 мс» стояло у мгновенного действия. Выбор в списке и правка поля считаются от выбора (change).
+   Клик без перерисовки закрывает следующее действие человека (нажатие, клавиша, ввод): перерисовка после него — не ответ на
+   тот клик. Строка состояния обновилась сама (afterRender без render: синхронизация) — тоже не ответ. */
+let storageActionAt=0,storageLastAction=null,storageActionNow=false,storageActionDraw=0;
 function storageActionStart(){
- const at=storageActionAt=performance.now();storageActionNow=true;setTimeout(()=>{storageActionNow=false;},0);
+ const at=storageActionAt=performance.now();storageActionNow=true;storageActionDraw=renderCount;setTimeout(()=>{storageActionNow=false;},0);
  storageActionFrame(at,()=>storageActionAt===at);
 }
 /* Кадр показан: сообщение из requestAnimationFrame приходит после раскладки и рисования. Вкладка не видна — кадров нет. */
@@ -62,6 +64,8 @@ function storageActionFrame(at,ok){
  requestAnimationFrame(()=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();if(!ok())return;
   storageLastAction=Math.round(performance.now()-at);const el=document.querySelector('[data-last-action]');if(el)el.textContent='Last action '+storageLastAction+' ms';};c.port2.postMessage(0);});
 }
+function storageActionOver(){if(!storageActionNow)storageActionAt=0;}
+['pointerdown','keydown','input'].forEach(t=>document.addEventListener(t,storageActionOver,true));
 document.addEventListener('click',storageActionStart,true);
 document.addEventListener('change',storageActionStart,true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter')storageActionStart();},true);
@@ -475,7 +479,7 @@ function storageAlertHTML(){
 function afterRender(){
  if(typeof shapeMenusOnTop==='function')shapeMenusOnTop();
  if(typeof shapeAfterRenderFocus==='function')shapeAfterRenderFocus();
- if(storageActionAt){const at=storageActionAt,ms=performance.now()-at;storageActionAt=0;storageLastAction=storageActionNow||ms<30000?Math.round(ms):null;if(storageLastAction!=null)storageActionFrame(at,()=>!storageActionAt);}
+ if(storageActionAt&&renderCount!==storageActionDraw){const at=storageActionAt,ms=performance.now()-at;storageActionAt=0;storageLastAction=storageActionNow||ms<30000?Math.round(ms):null;if(storageLastAction!=null)storageActionFrame(at,()=>!storageActionAt);}
  const host=document.getElementById('storageStatus');if(host)host.innerHTML=storageStatusHTML();
  const alertBar=document.getElementById('storageAlert');if(alertBar){const h=storageAlertHTML();alertBar.innerHTML=h;alertBar.hidden=!h;}
  const chip=document.getElementById('testChip');if(chip)chip.hidden=!storageTest;

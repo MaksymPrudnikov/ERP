@@ -150,7 +150,7 @@ function shapeRefSlanted(s){
    если основание на её продолжении (на чертеже — тонкая выносная от него). */
 function shapeRefDim(g,dat,axis,ref,by,p){
   /* Отсчёт от кромки или угла, выбранных на чертеже (shape-ref-pick-ui). Нет такой у фигуры — от Left / Bottom. */
-  if(shapeRefIsPick(ref)){var pk=shapeRefPickDim(g,axis,ref,by,p);if(pk)return pk;ref='center';}
+  if(shapeRefIsPick(ref)){var pk=shapeRefPickDim(g,axis,ref,by,p);if(pk)return pk;ref=shapeRefMeasure(axis,'center');}
   ref=shapeRefMeasure(axis,ref);
   var into=ref==='left'||ref==='bottom'?1:-1,k=axis==='h'?0:1,s=dat.seg&&dat.seg[ref];
   if(shapeRefSlanted(s)){
@@ -414,7 +414,7 @@ function shapeHoleGroupShift(item){
 }
 function shapeManufacturingHolePosition(item,g){
   g=g||shapeManufacturingGeometry();if(!g||!item||item.type!=='hole')return null;
-  return shapeRefPosition(g,item.id,item.x,item.y,shapeRefNorm('h',item.hRef),shapeRefNorm('v',item.vRef));
+  return shapeRefPosition(g,item.id,item.x,item.y,shapeRefPickLive(g,'h',shapeRefNorm('h',item.hRef)),shapeRefPickLive(g,'v',shapeRefNorm('v',item.vRef)));
 }
 function shapeSetManufacturingHoleReference(id,axis,ref){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type!=='hole')return;

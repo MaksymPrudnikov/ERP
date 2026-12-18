@@ -153,4 +153,17 @@ module.exports=async function({page,eq}){
   const e=shapeLayEdges(shapeLayFrom(sDraft),sDraft.source.preview.segments)[0];shapeLaySet(sDraft,'edge',e.i);r.longest=ncAt();
   ncMk([[0,0],[50,.125],[49.375,15.5],[28.5,24.625],[0,15]]);r.slope=[shapeLayOf(sDraft).s,ncAt()];cancelShapeEdit();return r;
  }),{plainchord:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',plainrect:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',holeschord:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',holesrect:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',longest:'64 1/16 × 34 1/16 / 66 1/16 × 35 1/16',slope:[0,'50 × 24 5/8 / 51 × 26 5/8']});
+
+ eq('вид реза при Auto: поворот разбил бы ряд отверстий или сбросил выбранный отсчёт — сначала вопрос, «нет» — рез сменился, фигура и отверстия на месте; терять нечего — без вопроса; повернуть нельзя — причина в сообщении',await p.evaluate(()=>{
+  const r={},ask=window.confirm,hole=o=>shapeNormalizeManufacturingItem(Object.assign({id:'mi-n',type:'hole',diameter:'1/2',exact:true},o));
+  const go=(yes,items,extra)=>{ncMk(ncZ,[7,4]);const L=sDraft.source.lay,at=q=>{const c=shapeLayMap(L,q);return {x:c[0],y:c[1]};};sDraft.manufacturingItems=items(at).map(hole);if(extra)extra();
+   let q=[],said=[];window.confirm=m=>{q.push(m);return yes;};window.alert=m=>said.push(m);const s0=L.s,c0=sDraft.manufacturingItems.map(o=>[o.x,o.y,o.hRef,o.count].join()).join(';');shapeNotchCutSet('');const L2=sDraft.source.lay;
+   const out=[q.length,sDraft.notchCut===undefined,Math.abs(L2.s-s0)>1e-9?'turned':'stays',sDraft.manufacturingItems.filter(o=>o.type==='hole').map(shapeHoleCount).join(),sDraft.manufacturingItems.map(o=>[o.x,o.y,o.hRef,o.count].join()).join(';')===c0,said.length];go.q=q[0]||go.q;go.said=said[0]||go.said;return out;};
+  const row=at=>[Object.assign({count:3,row:true,spacing:2,axis:'horizontal'},at([12,6]))],near=at=>{const c=at([12,6]),n=shapeLayNearEdges(sDraft.source.preview.points,sDraft.source.preview.segments,[c.x,c.y]);return [Object.assign({hRef:'e'+n.h,vRef:'e'+n.v},c)];};
+  r.rowNo=go(false,row);r.rowYes=go(true,row);r.picked=go(false,at=>[Object.assign({hRef:'c5',vRef:'bottom'},at([12,6]))]);r.center=go(false,at=>[Object.assign({hRef:'center'},at([12,6]))]);
+  r.near=go(false,near);r.none=go(false,()=>[]);r.refuse=go(false,()=>[],()=>{sDraft.features=[{type:'cutout',id:'f1',x:'10',y:'5',width:'2',height:'2'}];});
+  r.ask=go.q;r.said=go.said;window.confirm=ask;window.alert=()=>{};cancelShapeEdit();return r;
+ }),{rowNo:[1,true,'stays','3',true,0],rowYes:[1,true,'turned','1,1,1',false,0],picked:[1,true,'stays','1',true,0],center:[1,true,'stays','1',true,0],near:[0,true,'turned','1',false,0],none:[0,true,'turned','',true,0],refuse:[0,true,'stays','',true,1],
+  ask:'Turn the shape for the smaller cut? Hole rows become single holes, and sizes go from the nearest edges.',
+  said:'This shape has geometry modifiers. They can’t turn with the glass exactly yet, so the shape stays as it is. Lay the shape on an edge before adding them.'});
 };
