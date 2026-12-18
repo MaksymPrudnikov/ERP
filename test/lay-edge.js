@@ -111,7 +111,7 @@ module.exports=async function({page,eq}){
   /* Smart и пресеты — прямоугольник; сменили 2D sketch на форму из списка — тоже; новый контур из DXF — от вершины до вершины */
   const was=window.confirm;window.confirm=()=>true;setShapeType('smart');r.type=sDraft.notchCut===undefined;window.confirm=was;r.fresh=['smart','notch-left','custom','rectangle'].every(t=>newShapeDef(t).notchCut===undefined);
   return r;
- }),{auto:['chord','auto','58 × 24 11/16 / 60 × 26 11/16',true],edge:['59 1/2 × 26 13/16 / 61 1/2 × 28 13/16',true],old:[true,'59 1/2 × 39 15/16 / 61 1/2 × 41 15/16',true,true],oldAuto:'48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',
+ }),{auto:['chord','auto','58 × 24 11/16 / 60 × 25 11/16',true],edge:['59 1/2 × 26 13/16 / 61 1/2 × 28 13/16',true],old:[true,'59 1/2 × 39 15/16 / 61 1/2 × 41 15/16',true,true],oldAuto:'48 1/2 × 34 7/16 / 49 1/2 × 34 7/16',
   L:['37 × 71 / 38 × 71',true],Lrect:['37 × 71 / 37 × 71',true],type:true,fresh:true});
 
  eq('тот же рез в строке заказа: размер реза и площадь к оплате — по выбору у фигуры; готовый контур не меняется',await p.evaluate(()=>{
@@ -131,6 +131,26 @@ module.exports=async function({page,eq}){
   await p.evaluate(()=>{cancelShapeEdit();openShapeNew('smart');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';setShapeCorner('tr','single');setShapeC('41');setShapeExtra('E','30');setShapeExtra('F','15');render();setShapeView('cutting');});
   r.smart=[await sw(),await p.evaluate(()=>ncAt()),await spot()===at];await p.click('.shape-notch-cut button:nth-child(1)');r.smartP2p=await p.evaluate(()=>ncAt());
   await p.evaluate(()=>cancelShapeEdit());return r;
- })(),{z:'Point to point* | Rectangle',production:'',rect:['Point to point | Rectangle*','48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',true],back:['Point to point* | Rectangle','58 × 24 11/16 / 60 × 26 11/16'],none:'',
+ })(),{z:'Point to point* | Rectangle',production:'',rect:['Point to point | Rectangle*','48 1/2 × 34 7/16 / 49 1/2 × 34 7/16',true],back:['Point to point* | Rectangle','58 × 24 11/16 / 60 × 25 11/16'],none:'',
   smart:['Point to point | Rectangle*','37 × 71 / 37 × 71',true],smartP2p:'37 × 71 / 38 × 71'});
+
+ /* Владелец, 18.12.2026: «если я положил фигуру вниз, значит у неё там 0, зачем бордер внизу?» */
+ eq('бордер: где фигура лежит прямой кромкой — 0, если косому краю его даёт другая сторона угла; у дуги, вершины, пологого края (подъём меньше бордера) и введённого руками остаётся',await p.evaluate(()=>{
+  const pad=(P,o={},types={})=>{const f=shapeBorderFootprint(P,shapeSafetyBorderPlan(Object.assign({thickness:'6'},o),P,P.map((_,i)=>'e'+i),types)),q=f.pad;return 'L'+q.left+' R'+q.right+' T'+q.top+' B'+q.bottom;};
+  const slope=y=>[[0,0],[20,0],[40,y],[44,30],[0,30]];
+  return {rail:pad([[0,0],[54.625,0],[62.3125,23.0625],[54.9375,24.75],[8.3125,24.75]]),steep:pad(slope(3)),low:pad(slope(.25)),mm10:pad(slope(1.25),{thickness:'10'}),
+   typed:pad(slope(3),{safetyBorderEdges:{e1:'1'}}),flat:pad(slope(3),{safetyBorderEdges:{e0:'2'}}),arc:pad(slope(3),{},{e1:'arc'}),
+   rake:pad([[0,0],[40,0],[40,60],[0,54]]),triangle:pad([[0,0],[40,0],[15,30]]),trapezoid:pad([[0,0],[40,0],[34,30],[6,30]]),L:pad([[0,0],[24,0],[24,20],[14,36],[0,36]]),clockwise:pad(slope(3).reverse())};
+ }),{rail:'L1 R1 T0 B0',steep:'L0 R1 T0 B0',low:'L0 R1 T0 B1',mm10:'L0 R1.5 T0 B1.5',typed:'L0 R1 T0 B1',flat:'L0 R1 T0 B2',arc:'L0 R1 T0 B1',
+  rake:'L0 R0 T1 B0',triangle:'L1 R1 T1 B0',trapezoid:'L1 R1 T0 B0',L:'L0 R1 T0 B0',clockwise:'L0 R1 T0 B0'});
+
+ /* Его же фигура: «добавил отверстия, и теперь автомат ложит её иначе, хотя фигура не изменилась» — примерка с отверстиями вне стекла не считала рез. */
+ eq('Auto с отверстиями кладёт фигуру так же, как без них, — на кромку с меньшим резом; выигрыша 2 % достаточно, а уклон 1/8″ на 50″ не крутится',await p.evaluate(()=>{
+  const A=[[0,0],[12.3125,0],[40.125,7.9375],[40.125,15.5],[45.375,15.5],[45.375,23.6875],[53.0625,23.6875],[53.0625,42.75],[38.875,42.75],[0,29.375]],r={};
+  [['plain',[]],['holes',[[2,22],[43.0625,35.5]]]].forEach(([k,H])=>['chord',''].forEach(v=>{
+   cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.thickness='6';const SK=ShapeSketch,S=SK.empty(),ids=A.map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%ids.length]));
+   S.H=H.map((h,i)=>({id:'h'+(i+90),x:h[0],y:h[1],d:1,dims:[]}));shapeSketchSave(S);if(!v)delete sDraft.notchCut;shapeLaySet(sDraft,'auto',0);r[k+(v||'rect')]=ncAt();}));
+  const e=shapeLayEdges(shapeLayFrom(sDraft),sDraft.source.preview.segments)[0];shapeLaySet(sDraft,'edge',e.i);r.longest=ncAt();
+  ncMk([[0,0],[50,.125],[49.375,15.5],[28.5,24.625],[0,15]]);r.slope=[shapeLayOf(sDraft).s,ncAt()];cancelShapeEdit();return r;
+ }),{plainchord:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',plainrect:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',holeschord:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',holesrect:'62 3/4 × 33 13/16 / 64 3/4 × 34 13/16',longest:'64 1/16 × 34 1/16 / 66 1/16 × 35 1/16',slope:[0,'50 × 24 5/8 / 51 × 26 5/8']});
 };

@@ -81,7 +81,7 @@
   Как во Fusion (18.12; окно скоса — наше): **отверстие** (`sketch.H`) — и до линий, размер — D: отверстие → сторона (90°),
   угол, середина, отверстие → число, лишний — справочный (`refs`, `shape/sketch-holes`); цвет — как у линий; на листе Ø и
   эти размеры (`sketch-notes`). Середина прямой — △; Radius/Chamfer: 0, Trim — убрать; Offset — весь контур.
-  **Orientation** DXF и 2D (`source.lay`): As drawn / Auto / Pick edge; Auto — меньший рез, выигрыш ≥ 5 %. Рез выреза
+  **Orientation** DXF и 2D (`source.lay`): As drawn / Auto / Pick edge; Auto — меньший рез, выигрыш ≥ 2 %. Рез выреза
   в углу — `notchCut`: 'chord' у новых DXF и 2D.
 - **Inset лайта** (`shape/cutting`, 05.12): каждая точка лайта не ближе своего отступа к каждой кромке — по всему отрезку
   (`shapeInsetKeeps`); иначе контур из годных кусков (шапка модуля), не собрался — «the inset cannot be kept along every edge.».
@@ -98,7 +98,7 @@
   Measurements «Weight» (kg / lb) за штуку, без неё — «… weight not included» (01.12). Строка Total под Order Lines.
 - **Количества работ — в строке при Save** (`line.measure`, 27.10): Save считает по фигуре правленую строку, прочие держит
   до Update prices (14.12); отпечаток `salesMeasureSig`
-  с меткой `SALES_MEASURE_RULES` (`inches-3`, 05.12); сменили правило — сменить метку: старые строки в простое
+  с меткой `SALES_MEASURE_RULES` (`inches-4`, 18.12); сменили правило — сменить метку: старые строки в простое
   пишутся заново, как при Save, суммы те же (`salesMeasureRefreshAuto`; сторожа `line-measure`, `measure-refresh`).
 - **Большой заказ** (от 100 строк) сохраняется в фоне с процентом, заказ read-only, «Saved» — после записи (28–29.10).
   Количество > 2000 — вопрос при Save.

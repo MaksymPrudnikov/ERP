@@ -28,7 +28,7 @@
 const SALES_MEASURE_SKIP=new Set(['measure','qty','chargePricing','priceManual','batchedAt','cutStartedAt','batchNo','batchManaged',
  'onHold','holdReason','holdAt','heldUnits','cancelledUnits','shipQueue','mark','notes','weightExtras']);
 let salesMeasureOff=0;
-const SALES_MEASURE_RULES='inches-3';
+const SALES_MEASURE_RULES='inches-4';
 /* Два независимых 32-битных хеша — 16 знаков. */
 function salesMeasureHash(s){
  let a=2166136261,b=5381;
@@ -62,7 +62,8 @@ function salesMeasureSig(line,order){
  const by=((line.chargePricing||{})['MUNTIN:section']||{}).by;if(by)parts.push('muntin:'+by);
  /* Метка правил количеств: сменили правило — сменить метку, и записанные раньше строки считаются заново
     (тест «сторож метки» в test/line-measure.js). inches-2 — дюймы кромки как в Spiel (02.11.2026);
-    inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026). */
+    inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026);
+    inches-4 — бордера нет на стороне, где фигура лежит прямой кромкой (18.12.2026). */
  parts.push(SALES_MEASURE_RULES);
  return salesMeasureHash(JSON.stringify(parts));
 }

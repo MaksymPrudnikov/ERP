@@ -239,9 +239,10 @@ function cutShapeClip(a,b,x0,y0,x1,y1){
 /* How far along the arc, from its start, the score begins when the start
    lies on a side (`sides`: [axis, side, inward] from cutShapeScoreChains).
    Perfect Cut ends an arc on the footprint shrunk by 1.001 mm, as it does a
-   line (RC14, RC21, L50, L59 of 25.09.2026). An arc that meets the side
-   nearly along it would lose centimetres that way, so beyond 5 mm it stops
-   1.001 mm along the arc instead. */
+   line (RC14, RC21, L50, L59 of 25.09.2026), also when the arc runs into the
+   side nearly along it: the owner's set of 18.12.2026 (R 2″, 3″ and 4″) loses
+   11–14 mm there and never runs beside the through cut. An arc that never
+   gets past the frame stops 1.001 mm along the arc. */
 function cutShapeArcTrim(p,sides){
  const len=Math.abs(p.sweep)*Math.PI/180*p.r,a0=Math.atan2(p.y0-p.cy,p.x0-p.cx),dir=Math.sign(p.sweep);
  let cut=0;
@@ -256,7 +257,7 @@ function cutShapeArcTrim(p,sides){
     if(d<=len&&(best===null||d<best))best=d;
    }
   }
-  cut=Math.max(cut,best!==null&&best<=5000?best:CUT_SHAPE_INSET);
+  cut=Math.max(cut,best!==null?best:CUT_SHAPE_INSET);
  }
  return cut;
 }

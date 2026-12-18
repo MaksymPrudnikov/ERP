@@ -221,6 +221,9 @@ sheet.
 - The border lies on a side of the bounding box (left, right, top, bottom) from the farthest point of the angled
   edge, at 90°. An end of an angled edge that reaches a side of the bounding box pushes that side too: a triangle's
   apex gives a border on top (25 Nov 2026).
+- Where the shape **lies on a straight edge** there is no border if the other side of the same corner already gives it to
+  the angled edge (18 Dec 2026): a trapezoid, a rail, the 53 1/16 × 42 3/4 shape on its 41 1/8 edge — 0 at the bottom. It stays
+  for an arc, for an edge that rises less than the border (1″ on 6 mm) and for a number typed into the edge field.
 - The same border gives the cutting rectangle for billing ("Shape area" above): an edit here changes both the
   layout and the billed shape area.
 - Next to it — **Cutting allowance** (CNC stock per side): the piece is larger than finished by the edge removal; it
@@ -328,7 +331,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   and **straight** (the straight part only); each side keeps its own choice. The same for a DXF.
 - A hinge or clamp on a slanted segment has **Measure**: along the edge, ↔ or ↕ (an arc — along).
 - **Orientation** (a shape from 2D sketch or DXF): **As drawn** — as it was drawn, **Auto · smallest** — an edge down on X so that
-  the cut is smaller (it turns only if the cut gets at least 5 % smaller; a new shape starts on Auto; with Point to point the cut side across a notch can go down on X too), **Pick edge** — click the edge on
+  the cut is smaller (it turns only if the cut gets at least 2 % smaller, 5 % for an edge almost on the axis, up to 2°; holes do not matter; a new shape starts on Auto; with Point to point the cut side across a notch can go down on X too), **Pick edge** — click the edge on
   the drawing. The chosen mode is filled. The glass turns as a whole: holes and marks on the edges stay where they are on the glass.
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
   deleted line takes its marks away, and the system says how many.

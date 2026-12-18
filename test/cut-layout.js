@@ -1581,6 +1581,15 @@ module.exports=async function({page,eq,ok}){
   return {error:'',records:db.length,arc:/ D CR$/.test(db[0]||''),start:onFrame(v[0],0.002),end:onFrame(end[0],0.02)};
  }),{error:'',records:1,arc:true,start:true,end:true});
 
+ /* Скругление, подходящее к стороне вдоль неё: набор владельца 18.12.2026 (S07 — 30 × 36, 10 мм, без бордера). Числа — из [DB2504]
+    Perfect Cut: у R 3″ дуга кончается в 1,001 мм от обеих сторон, а не бежит ещё 11 мм вдоль прямого реза. */
+ eq('Shape: скругление у края без бордера кончается на рамке 1,001 мм, как у Perfect Cut',await t.p.evaluate(()=>{
+  const arc=(cx,cy,r,a0,a1)=>Array.from({length:121},(_,i)=>{const a=(a0+(a1-a0)*i/120)*Math.PI/180;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];});
+  const s=cutShapeScoreChains({id:'S07',footprint:{x:0,y:0,w:36,h:30},contour:[[0,0],[36,0],...arc(33,27,3,0,90),[0,30]]});if(s.error)return s.error;
+  const c=s.chains.flat(),a=c[0],mm=v=>+(v/1000).toFixed(2);
+  return {records:c.length,ends:[[a.x0,a.y0],[a.x1,a.y1]].map(q=>q.map(mm).join(' ')).sort(),sweep:Math.abs(a.sweep).toFixed(1),r:mm(a.r)};
+ }),{records:1,ends:['850.51 761','913.4 698.11'],sweep:'71.4',r:76.2});
+
  /* Аудит по набору 25.09.2026: у десятиугольника со скруглением 2 мм все
     точки сидят в углах, на одной окружности — проверка по одним точкам
     выдавала круг. Прямая, бравшая точки в 0,1 мм, съедала скругление; у

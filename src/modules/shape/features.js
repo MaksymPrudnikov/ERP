@@ -266,8 +266,10 @@ function shapeSafetyBorderPlan(def,pts,ids,edgeTypes){
     if(e.value>max)max=e.value;
     return e;
   });
-  for(i=0;i<n;i++)segValues[i]=byId[String(ids[i]!=null?ids[i]:i)].value;
-  return {edges:list,segValues:segValues,base:base,autoValue:shapeBorderStep(auto),
+  /* autoLine — прямая кромка с бордером от программы, не введённым руками. */
+  var autoLine=new Array(n);
+  for(i=0;i<n;i++){id=String(ids[i]!=null?ids[i]:i);segValues[i]=byId[id].value;autoLine[i]=byId[id].state==='AUTO'&&(!edgeTypes[id]||edgeTypes[id]==='line');}
+  return {edges:list,segValues:segValues,autoLine:autoLine,base:base,autoValue:shapeBorderStep(auto),
     baseState:baseOver?'OVERRIDE':'AUTO',
     state:list.some(function(e){return e.state==='OVERRIDE';})||baseOver?'OVERRIDE':'AUTO',
     value:max,applies:max>0,
@@ -280,7 +282,8 @@ function shapeSafetyBorderPlan(def,pts,ids,edgeTypes){
 function shapeBorderFootprint(points,plan){
   var b=fabEdgeBounds(points),w=b.maxX-b.minX,h=b.maxY-b.minY;
   if(!plan||!plan.applies)return {width:shapeBorderStep(w),height:shapeBorderStep(h),sides:[]};
-  var cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2,n=points.length,sides={left:0,right:0,top:0,bottom:0},i,v,key;
+  var cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2,n=points.length,sides={left:0,right:0,top:0,bottom:0},asks=[],tips={},i,v,key;
+  var turn=points.reduce(function(s,p,j){var q=points[(j+1)%n];return s+p[0]*q[1]-q[0]*p[1];},0)>0?1:-1;
   for(i=0;i<n;i++){
     v=(plan.segValues||[])[i]||0;if(!(v>0))continue;
     var a=points[i],c=points[(i+1)%n],mx=(a[0]+c[0])/2,my=(a[1]+c[1])/2;
@@ -288,6 +291,9 @@ function shapeBorderFootprint(points,plan){
     if(Math.abs(c[1]-a[1])>=Math.abs(c[0]-a[0])-SHAPE_BORDER_FLAT)key=mx>=cx?'right':'left';
     else key=my>=cy?'top':'bottom';
     if(v>sides[key])sides[key]=v;
+    var ex=c[0]-a[0],ey=c[1]-a[1],flat=key==='top'||key==='bottom';
+    asks.push({side:key,v:v,other:flat?(turn*ey>0?'right':'left'):(turn*ex<0?'top':'bottom'),
+      auto:!!(plan.autoLine&&plan.autoLine[i])&&shapeEdgeNeedsBorder(null,a,c),rise:Math.abs(flat?ey:ex)});
     /* Конец скошенной кромки на стороне габарита отодвигает и эту сторону,
        если кромка уходит за неё: у треугольника вершина — это верх, хотя обе
        боковые кромки по направлению «левая» и «правая» (владелец, 25.11.2026:
@@ -299,7 +305,7 @@ function shapeBorderFootprint(points,plan){
     [[a,a[0]-c[0],a[1]-c[1],points[(i-1+n)%n]],[c,c[0]-a[0],c[1]-a[1],points[(i+2)%n]]].forEach(function(e){
       var p=e[0],dx=e[1],dy=e[2],q=e[3],on=function(k,val){return Math.abs(p[k]-val)<SHAPE_BORDER_FLAT;},
           along=function(k,val){return Math.abs(q[k]-val)<SHAPE_BORDER_FLAT;},
-          hit=function(side){if(v>sides[side])sides[side]=v;};
+          hit=function(side){tips[side]=true;if(v>sides[side])sides[side]=v;};
       if(on(0,b.minX)&&dx<0&&!along(0,b.minX))hit('left');
       if(on(0,b.maxX)&&dx>0&&!along(0,b.maxX))hit('right');
       if(on(1,b.minY)&&dy<0&&!along(1,b.minY))hit('bottom');
@@ -324,6 +330,17 @@ function shapeBorderFootprint(points,plan){
     }
   }
   Object.keys(straight).forEach(function(side){if(straight[side]!=null)sides[side]=straight[side];});
+  /* Фигура ЛЕЖИТ на стороне прямой кромкой — там 0 (владелец, 18.12.2026: «если я положил фигуру вниз, значит у неё там 0, зачем
+     бордер внизу?»), если каждому косому краю, который просил бордер сюда, его даёт другая сторона того же угла. Остаётся: у дуги,
+     у введённого руками, у вершины на этой стороне и у края, который поднимается меньше бордера, — такую полоску не отломить.
+     Первой убирается сторона, которая экономит больше листа. */
+  var at={left:[0,b.minX],right:[0,b.maxX],bottom:[1,b.minY],top:[1,b.maxY]},saves=function(side){return Math.round((at[side][0]?w:h)*256);};
+  ['bottom','top','left','right'].filter(function(side){
+    var k=at[side][0],val=at[side][1];
+    return sides[side]>0&&!tips[side]&&points.some(function(p,j){var q=points[(j+1)%n];return Math.abs(p[k]-val)<eps&&Math.abs(q[k]-val)<eps&&Math.abs(p[1-k]-q[1-k])>eps;});
+  }).sort(function(x,y){return saves(y)-saves(x);}).forEach(function(side){
+    if(asks.every(function(e){return e.side!==side||e.auto&&sides[e.other]>=e.v&&e.rise>=e.v-eps;}))sides[side]=0;
+  });
   /* pad — отступ по каждой стороне габарита. Бордер меряется по прямой, под
      90°, а не параллельно скосу: стол режет прямыми и зазор до соседней
      детали тоже прямой. Скошенная кромка отодвигает границу от САМОЙ ДАЛЬНЕЙ

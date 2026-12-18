@@ -41,20 +41,24 @@ function shapeLayBest(def,from){
   var all=cands.map(function(c){
     var P=shapeLayPoints(from,c.m),d=JSON.parse(JSON.stringify(def)),f=null;
     d.source.preview=Object.assign({},d.source.preview,{points:P},shapeLaySize(P));delete d.source.lay;
+    /* Отверстия резу не нужны, а на примерке они остались бы на старом месте, вне стекла: рез не считался, и Auto мерил без бордера. */
+    d.manufacturingItems=[];
     d.w=frac64(d.source.preview.width16/16);d.h=frac64(d.source.preview.height16/16);
     try{var r=ShapeModule.compute(d);f=r&&r.productionCutting&&r.productionCutting.footprint;}catch(e){f=null;}
     var b=fabEdgeBounds(P);return {c:c,f:f&&f.width>0&&f.height>0?f.width*f.height:0,b:(b.maxX-b.minX)*(b.maxY-b.minY)};
-  }),useF=all.every(function(x){return x.f>0;}),best=null,first=null;
+  }),useF=all.every(function(x){return x.f>0;}),best=null,was=useF?all[0].f:all[0].b;
   /* Равные по площади (у параллелограмма две длинные кромки) — меньший поворот от того, как нарисовано, при равном — против часовой.
      Иначе выбор зависел от того, с какой точки начат контур, и одна и та же фигура ложилась то так, то наоборот. */
   var turn=function(m){var t=Math.atan2(m.s,m.c);return Math.abs(t)+(t<-1e-9?1e-6:0);};
-  all.forEach(function(x){
-    var a=useF?x.f:x.b,c=x.c,tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
+  /* Поворот — только с настоящим выигрышем: рез меньше хотя бы на 2 %, а у кромки почти по оси (до 2°: уклон пола, заваленный бок) — на 5 %,
+     иначе уклон 1/8″ уезжал бы на чертеже с низа на бок. */
+  var near=function(m){var d=Math.abs(Math.atan2(m.s,m.c)*180/Math.PI)%90;return Math.min(d,90-d)<2;};
+  all.forEach(function(x,k){
+    var a=useF?x.f:x.b,c=x.c;if(k&&a>was*(near(c.m)?.95:.98))return;
+    var tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
     if(!best||(!tie&&a<best.a)||(tie&&turn(c.m)<turn(best.m)-1e-9))best={a:a,edge:c.edge,m:c.m};
-    if(!c.edge&&!first)first={a:a,edge:0,m:c.m};
   });
-  /* Поворот только с настоящим выигрышем (≥ 5 % площади реза): дверь или прямоугольник с кромкой чуть не по оси не крутим. */
-  return best&&first&&best.a>first.a*.95?first:best;
+  return best;
 }
 /* Скрыть размеры положения отверстия (виден только Ø): h и v — как кнопка Hide у размера. */
 function shapeLayHideDims(def,id,hide){
