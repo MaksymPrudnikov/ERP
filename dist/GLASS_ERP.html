@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hvbI3xG+XpaJglS/IQTDDLoacsam2J5/ofbSgQ/qmWc=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-emFs3II09RKtpQKsWrIamF1rAguVjwUSpHTiNvpQaIU=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5262,7 +5262,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='8cd2295d242d';
+var ERP_BUILD='18dae0e6e223';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -15384,10 +15384,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
    core/dim  ·  v4.5-port
    Разбор и печать дюймовых размеров (общее для Shape и Muntin).
    IN : строка "48", "48 1/2", "48-1/2", число
-   OUT: число дюймов / строка вида 48 1/2″
+   OUT: число дюймов / строка вида 48 1/2″; numText(v,min,max) — число с запятыми тысяч, от min до max знаков после точки
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
    ===================================================================== */
 
+/* То же, что toLocaleString('en-US', …), но форматтер заводится один раз на набор знаков: таблица Sheets на 1516 строк тратила
+   на запись чисел 0,46 с из клика (процессор ×2, 18.12.2026). */
+const NUM_TEXT=new Map();
+function numText(v,min,max){
+  var k=min+'|'+max,f=NUM_TEXT.get(k);
+  if(!f)NUM_TEXT.set(k,f=new Intl.NumberFormat('en-US',{minimumFractionDigits:min,maximumFractionDigits:max}));
+  return f.format(v);
+}
 /* ИСПРАВЛЕНО (авг 2026). Раньше inch() имел СВОЙ разбор, более слабый, чем
    fabParseDimStrict: "48-1/2" превращалось в 48 (дробь молча терялась), а "12abc"
    в 12. При этом сторона C читалась строгим парсером — то есть Width/Height и C
@@ -36654,7 +36662,7 @@ function salesBridgeOnShapeSaved(id){
   if(!line.liteShapes)line.liteShapes={};
   line.liteShapes[String(salesBridge.liteIndex)]=normalizeShapeRef({id:s.id,revision:s.revision||0});
  }
- else if(line&&s)salesSyncLineFromShape(line,s);salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touch();render();return true;}
+ else if(line&&s)salesSyncLineFromShape(line,s);salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touchScope({shapeDef:[id]});render();return true;}
 /* Строка без геометрии больше не существует: сброс формы возвращает простой
    прямоугольник по её же Width × Height, а не пустоту. */
 function salesUnlinkShape(i){if(salesLockedLineGuard(soDraft.lines[i]))return;
@@ -44743,7 +44751,7 @@ function saveShape(){
   var saved=r.definition||normalizeShapeDef(sDraft);saved.name=sDraft.name;saved.revision=prior?(prior.revision||0)+1:1;saved.status='draft';muntinSnap(saved.muntin);
   /* Чертёж Recut пишется одной записью вместе с Recut и батчем (erp/quality/recut). */
   if(typeof salesBridgeSaveRecut==='function'&&salesBridgeSaveRecut(saved,e))return;
-  if(sEdit==='new')DB.shapeDef.push(saved);else DB.shapeDef[sEdit]=saved;var savedId=saved.id;touch();
+  if(sEdit==='new')DB.shapeDef.push(saved);else DB.shapeDef[sEdit]=saved;var savedId=saved.id;touchScope({shapeDef:[savedId]});
   if(typeof salesBridgeOnShapeSaved==='function'&&salesBridgeOnShapeSaved(savedId))return;
   sEdit=null;sDraft=null;render();
 }
@@ -53595,7 +53603,7 @@ function shippingListColumns(){return [{k:'number',label:'Packing slip',type:'te
 /* Площадь, вес, стекло и баланс заказов PS — колонки списка Shipments (владелец, 03.11.2026). */
 function shippingListExtra(s){
  const orders=[...new Set(s.items.map(i=>i.orderId))].map(salesRecord).filter(Boolean);let area=0;
- s.items.forEach(i=>{const o=salesRecord(i.orderId),l=o&&(o.lines||[]).find(x=>x.id===i.lineId);if(l)area+=salesLineAreaFt2(l);});
+ s.items.forEach(i=>{const o=salesRecord(i.orderId),l=o&&(o.lines||[]).find(x=>x.id===i.lineId);if(l)area+=readLine('shipArea',l,o,()=>salesLineAreaFt2(l));});
  const bal=orders.map(o=>finOrderBalance(o).balance).filter(v=>v!=null);
  return {area:Math.round(area*10)/10,kg:Math.round(deliveryLoad(s).kg*10)/10,glass:[...new Set(orders.map(o=>salesListGlass(o,true)).join(' · ').split(/\s*·\s*/).filter(Boolean))].join(' · '),balance:bal.length?finMoney(bal.reduce((n,v)=>n+v,0)):null};
 }
@@ -56953,7 +56961,7 @@ let finTab='accounts',finEdit=null,finDraft=null,finApply=null;
    «Order 76006», свежей квитанции не видно, и назад — вручную). */
 let finBack=null;
 
-function finFmt(v){return v==null||!Number.isFinite(+v)?'—':(v<0?'−$':'$')+Math.abs(+v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function finFmt(v){return v==null||!Number.isFinite(+v)?'—':(v<0?'−$':'$')+numText(Math.abs(+v),2,2);}
 function finCustomerName(c){return c?(c.displayName||c.legalName||c.code):'—';}
 function finSetTab(t){if(!finCanLeave())return;finTab=['accounts','schedule','receipts'].includes(t)?t:'accounts';finEdit=null;finDraft=null;finAction=null;finAccountId='';render();}
 function viewFinance(){return finWorkspaceHTML();}
@@ -57607,8 +57615,8 @@ function finListTable(infos,cell,rowAttrs,noun,empty,names){
  const p=salesListLoadPrefs(),rows=salesListRows(infos),cols=salesListColumns();
  if(finSel&&!rows.some(r=>r.o.id===finSel))finSel='';
  finListActs=new Map(rows.map(r=>[r.o.id,r.acts||[]]));
- const body=rows.map(r=>{const on=finSel===r.o.id;return `<tr ${rowAttrs(r)}${on?' data-fin-sel':''} ${onAct('contextmenu',finListContext,EVENT,String(r.o.id??''))}><td class="sl-check" ${onAct('click',actStop,EVENT)}><input type="checkbox" aria-label="Select ${esc(String(r.memo.number||r.memo.customer||r.o.id))}" ${on?'checked':''} ${onAct('change',finSelect,String(r.o.id??''),EL_CHECKED)}></td>${cols.map(c=>cell(r,c)).join('')}<td></td></tr>`;}).join('');
- const cw=salesListCwTable(cols.map(c=>c.k),[44],20,{due:130,terms:150,days:110,balance:110,outstanding:110,limit:110,state:130,status:110,kind:100,number:120,qb:150}),sel=rows.find(r=>r.o.id===finSel);
+ const line=r=>{const on=finSel===r.o.id;return `<tr ${rowAttrs(r)}${on?' data-fin-sel':''} ${onAct('contextmenu',finListContext,EVENT,String(r.o.id??''))}><td class="sl-check" ${onAct('click',actStop,EVENT)}><input type="checkbox" aria-label="Select ${esc(String(r.memo.number||r.memo.customer||r.o.id))}" ${on?'checked':''} ${onAct('change',finSelect,String(r.o.id??''),EL_CHECKED)}></td>${cols.map(c=>cell(r,c)).join('')}<td></td></tr>`;};
+ const cw=salesListCwTable(cols.map(c=>c.k),[44],20,{due:130,terms:150,days:110,balance:110,outstanding:110,limit:110,state:130,status:110,kind:100,number:120,qb:150}),sel=rows.find(r=>r.o.id===finSel),body=listWindowBody(rows,line,cols.length+2,{table:'.sl-table.fin-list',fixed:!!cw.cls});
  const acts=(sel&&sel.acts||[]).map(([l,fn,attr])=>`<button type="button" class="sl-quiet" ${attr||''} ${onAct.apply(null,['click'].concat(fn))}>${l}</button>`).join('');
  /* Ничего не отмечено — те же кнопки серыми, как в Sales: шапка не пустеет. */
  return {rows,acts:sel?`<b class="oq-sel">1 selected</b>${acts}`:(names||[]).map(l=>`<button type="button" class="sl-quiet" disabled title="Tick a row">${l}</button>`).join(''),html:`${salesListFilterChips()}<div class="sales-table-wrap"><table class="sl-table fin-list${cw.cls}"${cw.attrs}>${cw.col}<thead><tr><th class="sl-check"><span class="sl-header-tools"><button type="button" class="sl-settings" data-columns-button title="Columns" aria-label="Columns" ${onAct('click',salesListOpenColumns,EVENT)}>${ico('settings')}</button></span></th>${cols.map(c=>finListTh(c,p)).join('')}<th></th></tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="empty">${infos.length?'Nothing matches the filters.':empty}</td></tr>`}</tbody>${rows.length?finListFooter(rows,cols,noun):''}</table></div>${salesListMenuHTML(infos)}`};
@@ -58825,21 +58833,23 @@ function purPOInvoicesHTML(p){return '<section class="card pur-card pur-receivin
    (opt.fixed: table-layout fixed, ширины в colgroup — список Sales) замер не
    нужен: первая отрисовка сразу короткая (10.12.2026: 400 строк при первом входе
    в Sales — 0,55 с на слабом ПК).
-   IN:  storageLockButtons (erp/storage), readScope (erp/read-scope)
+   Дорисовывается одна таблица экрана: вторая длинная на нём рисуется целиком.
+   IN:  storageLockButtons (erp/storage), readScope (erp/read-scope), renderCount (erp/nav)
    OUT: listWindowBody(rows,rowHTML,span,opt), listWindowAll(), listWindowAfter(),
         listWindowDrop(table) */
 const LIST_BATCH=60,LIST_IDLE_ROWS=400,LIST_ROW_PX=55,LIST_ROW_MIN=28,LIST_AHEAD_PX=1500;
-let listRest=null,listScrollWait=false,listDraw=null;
+let listRest=null,listRestDraw=-1,listScrollWait=false,listDraw=null;
 const listSizes=new Map();
 /* opt: table — селектор таблицы, rowPx — высота строки, fixed — ширины колонок заданы (замер не нужен). */
 function listWindowBody(rows,rowHTML,span,opt){
  const table=opt&&opt.table||'.sl-table',rowPx=opt&&opt.rowPx||LIST_ROW_PX;
+ if(listRest&&readOn()&&listRestDraw===renderCount&&listRest.table!==table)return rows.map(rowHTML).join('');
  /* Перерисовка при прокрутке вниз: всё выше экрана на месте, страница не прыгает. */
  const box=document.querySelector('#app .sl-wide'),fit=Math.max(LIST_BATCH,Math.ceil((window.scrollY+(box?box.scrollTop:0)+window.innerHeight)/LIST_ROW_MIN)+20);
  const key=tab+':'+subtab+table,now=listSizes.has(key)||opt&&opt.fixed?fit:Math.max(fit,LIST_IDLE_ROWS);
  listDraw=rows.length>fit?{key,table}:null;
  if(rows.length<=now){listRest=null;return rows.map(rowHTML).join('');}
- listRest={rows,rowHTML,at:now,rowPx,table};
+ listRest={rows,rowHTML,at:now,rowPx,table};listRestDraw=renderCount;
  return rows.slice(0,now).map(rowHTML).join('')+`<tr class="list-rest" data-list-rest><td colspan="${span}" style="height:${(rows.length-now)*rowPx}px"></td></tr>`;
 }
 function listWindowTail(){return listRest&&document.querySelector('[data-list-rest]');}
@@ -59296,7 +59306,7 @@ function salesListFilterTest(col,f,info){
 }
 /* Один Intl.Collator на сортировку: тот же порядок, что localeCompare с теми
    же настройками, но он не собирается заново на каждое сравнение. */
-const salesListTextOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}),salesListPlainOrder=new Intl.Collator();
+const salesListTextOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}),salesListPlainOrder=new Intl.Collator(),salesListNumberOrder=new Intl.Collator(undefined,{numeric:true});
 function salesListCompare(col,dir){
  return (a,b)=>{
   const va=salesListValue(a,col.k),vb=salesListValue(b,col.k),ea=va==null||va==='',eb=vb==null||vb==='';
@@ -59400,7 +59410,7 @@ function salesListValueOptions(k,infos){
  infos.filter(info=>others.every(x=>salesListFilterTest(salesListColumn(x),p.filters[x],info))).forEach(info=>{
   (col.tokens?salesListTokens(info,k):[salesListText(info,k)]).forEach(t=>counts.set(t,(counts.get(t)||0)+1));
  });
- return [...counts.keys()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(text=>({text,n:counts.get(text)}));
+ return [...counts.keys()].sort(salesListNumberOrder.compare).map(text=>({text,n:counts.get(text)}));
 }
 function salesListSetFilter(k,f){
  const p=salesListLoadPrefs(),clean=salesListCleanFilter(k,f);
@@ -59430,7 +59440,7 @@ function salesListFilterChips(){
 }
 
 /* ------------------------------ Экран ---------------------------------- */
-function salesListNum(v,digits){return v==null||v===''?'<span class="mut">—</span>':Number(v).toLocaleString('en-US',{minimumFractionDigits:digits||0,maximumFractionDigits:digits||0});}
+function salesListNum(v,digits){return v==null||v===''?'<span class="mut">—</span>':numText(Number(v),digits||0,digits||0);}
 /* Вес (вариант 1 владельца, 30.10.2026): число всегда, неполный — метка
    Partial, в подсказке чего нет и где внести; нет ничего — «—», не 0.
    «Наверное лучше первый, так как он акцентирует внимание офиса на том, что
@@ -59762,11 +59772,11 @@ function salesListCwTable(keys,lead,trail,defs){
 /* Таблица списка вида Sales для вкладок со своими строками (Skids, Backorders,
    Delivery): шестерёнка Columns, фильтр и сортировка в заголовке, ширина и
    порядок перетаскиванием, итог внизу. o: {infos, rows, cell(info,col,prev),
-   row(info,i) — атрибуты и первая клетка строки, noun, empty}. */
+   row(info,i) — атрибуты и первая клетка строки, noun, empty, part — длинная таблица рисуется частями (views/list-window)}. */
 function salesListTableHTML(o){
  const p=salesListLoadPrefs(),cols=salesListColumns(),keys=cols.map(c=>c.k),cwId=salesListCwId(),rows=o.rows;
  const th=c=>{const f=p.filters[c.k],on=!!f&&salesListFilterActive(f);return `<th class="${c.type==='number'?'n':''}" data-col="${c.k}" data-cw-key="${c.k}"><span class="sl-th"><span data-cw-label>${c.label}</span><button type="button" class="sl-fbtn${on?' on':''}" data-filter-col="${c.k}" aria-label="Filter and sort ${c.label}" ${onAct('click',salesListOpenFilter,EVENT,String(c.k))}></button></span>${cwGrip()}</th>`;};
- const body=rows.map((i,k)=>{const r=o.row(i,k);return `<tr${r.attrs||''}>${r.first||'<td class="sl-check"></td>'}${cols.map(c=>o.cell(i,c,rows[k-1])).join('')}${r.last!=null?`<td class="sl-row-acts">${r.last}</td>`:'<td></td>'}</tr>${r.after?r.after(cols.length+2):''}`;}).join('');
+ const line=(i,k)=>{const r=o.row(i,k);return `<tr${r.attrs||''}>${r.first||'<td class="sl-check"></td>'}${cols.map(c=>o.cell(i,c,rows[k-1])).join('')}${r.last!=null?`<td class="sl-row-acts">${r.last}</td>`:'<td></td>'}</tr>${r.after?r.after(cols.length+2):''}`;},body=o.part?listWindowBody(rows,line,cols.length+2,{table:o.part,fixed:!!cwTableClass(cwId)}):rows.map(line).join('');
  /* Ни у одной колонки нет итога — счётчик строк на всю ширину (было: в узкой
     колонке галочки, «2…», владелец 17.11.2026). */
  const first=cols.findIndex(c=>salesListCalc(c)!=='none'),lead=first<0?cols.length:first,foot=rows.length?`<tfoot><tr class="sl-foot"><td colspan="${lead+1}" class="sl-foot-head"><b>${o.noun(rows)}</b></td>${cols.slice(lead).map(c=>salesListCalcCell(c,rows)).join('')}<td></td></tr></tfoot>`:'';
@@ -67137,7 +67147,7 @@ function glassBatchInfo(r){
 function glassBatchInfos(){
  const scope=glassBatchViewScope();
  if(scope==='glassQueue')return glassBatchRows().map(glassBatchInfo);
- if(scope==='glassBatches'){const stops=glassStopMap();return (DB.glassBatch||[]).map(b=>{const a=glassBatchActiveItems(b);return {o:{createdAt:b.createdAt},b,stale:a.some(i=>!i.cutStartedAt)?glassBatchStale(b,stops):null,memo:{number:b.number,created:salesListIsoDay(b.createdAt),glass:[...new Set(b.parts.map(p=>p.snapshot.glass))].map(glassCodeLabel).join(' / '),units:a.length,cut:a.filter(i=>i.cutStartedAt).length,queue:(glassBatchCutQueue().findIndex(x=>x===b)+1)||'',orders:new Set(a.map(i=>b.parts[i.part].orderId)).size,status:glassBatchStatus(b)}};});}
+ if(scope==='glassBatches'){const stops=glassStopMap(),queue=new Map(glassBatchCutQueue().map((b,i)=>[b,i+1]));return (DB.glassBatch||[]).map(b=>{const a=glassBatchActiveItems(b);return {o:{createdAt:b.createdAt},b,stale:a.some(i=>!i.cutStartedAt)?glassBatchStale(b,stops):null,memo:{number:b.number,created:salesListIsoDay(b.createdAt),glass:[...new Set(b.parts.map(p=>p.snapshot.glass))].map(glassCodeLabel).join(' / '),units:a.length,cut:a.filter(i=>i.cutStartedAt).length,queue:queue.get(b)||'',orders:new Set(a.map(i=>b.parts[i.part].orderId)).size,status:glassBatchStatus(b)}};});}
  const b=glassBatchFind(glassBatchOpenNumber);if(!b)return [];const stops=glassStopMap();
  /* Стекло с полки раскроя вернули в To batch — заказ не трогали, это не Unbatch. */
  const back=new Set(b.history.filter(h=>h.action==='Back to To batch').flatMap(h=>h.pieces||[]));
@@ -67147,7 +67157,8 @@ function glassBatchInfos(){
    status:(stop=>stop==='Cancelled'?'Cancelled':stop==='On hold'?'On Hold':item.releasedAt?(item.movedTo?'Moved to '+item.movedTo:back.has(item.piece)?'Back to To batch':'Unbatched'):item.cutStartedAt?'Cut':o.status==='cancelled'?'Order cancelled':'Batched')(item.cutStartedAt?'':stops.get(item.piece)),priority:SALES_LIST_PRIORITY[o.priority]||'Normal',po:o.customerPo||'',heat:s.heat,coating:s.coating,reason:''}};
  });
 }
-function glassBatchFiltered(){return salesListRows(glassBatchInfos());}
+/* Клик идёт вне отрисовки, а без указателей каждое стекло искалось заново по всей базе: галочка — 1,5 с (процессор ×2, 18.12.2026). */
+function glassBatchFiltered(){return readScope(()=>salesListRows(glassBatchInfos()));}
 function glassBatchOpen(number){if(!glassBatchFind(number))return;tab='optimization';optimizationTab='production';glassBatchOpenNumber=number;glassBatchDetailTab='contents';glassBatchSelection.clear();glassBatchAnchor='';salesListMenu=null;render();}
 function glassBatchPickable(i){
  if(i.r)return !i.r.reason;
@@ -71547,7 +71558,7 @@ function cutPrintLayouts(number,sheetNos){
    шапке листа. «Цифры над оптимизацией сделай корректнее — они выглядят как
    хаос» (владелец, 18 сентября 2026): было две карточки по 4–9 цифр, Scrap и
    Net почти всегда одинаковые, процент листа повторялся в шапке. */
-function cutNum(v,d){return (+v||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function cutNum(v,d){return numText(+v||0,d,d);}
 /* Плитка: крупное значение сверху, подпись мелко снизу. Все цифры на месте —
    «количество данных было нормально, отображение некрасивое, друг на друге»
    (владелец, 18 сентября 2026). */
@@ -71966,13 +71977,19 @@ function stockUiDrop(id){
 }
 /* Куда кусок уже обещан: отмечен в батче (picked) или уже лежит в его
    раскрое (laid). Физически он один — второй батч его не увидит. */
-function stockUiWhere(id){
- for(const p of (DB.cutPlan||[])){
-  if(!p)continue;
-  if(!p.reset&&(p.groups||[]).some(g=>g.sheets.some(s=>s.size&&s.size.key===id)))return {batch:p.batch,laid:true};
-  if(Object.keys(p.sheetPick||{}).some(glass=>((p.sheetPick[glass]||{}).sizes||[]).some(r=>r&&r.key===id&&r.off===false)))return {batch:p.batch,laid:false};
- }
- return null;
+function stockUiWhere(id){return stockUiWhereMap().get(id)||null;}
+/* Один проход по раскроям на отрисовку: искали заново для каждого куска (1246 кусков × 1171 раскрой — 0,33 с, процессор ×2,
+   18.12.2026). Первый раскрой по порядку; в одном раскрое лежащий важнее отмеченного. */
+function stockUiWhereMap(){
+ return readMemo('stockUiWhere',[DB.cutPlan],()=>{
+  const m=new Map(),put=(id,batch,laid)=>{if(!m.has(id))m.set(id,{batch,laid});};
+  (DB.cutPlan||[]).forEach(p=>{
+   if(!p)return;
+   if(!p.reset)(p.groups||[]).forEach(g=>g.sheets.forEach(s=>{if(s.size)put(s.size.key,p.batch,true);}));
+   Object.keys(p.sheetPick||{}).forEach(glass=>((p.sheetPick[glass]||{}).sizes||[]).forEach(r=>{if(r&&r.off===false)put(r.key,p.batch,false);}));
+  });
+  return m;
+ });
 }
 /* Открытые батчи с тем же стеклом, где рез ещё не начат. */
 function stockUiBatches(rec){
@@ -72048,7 +72065,7 @@ function viewStockList(){
   case 'status':return `<td>${r.status!=='stock'?'<span class="mut">Back to waste</span>':(w=>w?`<span class="pill" data-stock-in>${w.laid?'In':'Picked for'} ${esc(w.batch)}</span>`:'<span class="mut">On the rack</span>')(stockUiWhere(r.id))}</td>`;
   default:return `<td${c.type==='number'?' class="n"':''}>${v===''||v==null?'<span class="mut">—</span>':esc(String(v))}</td>`;}};
  const row=i=>{const r=i.r;return {attrs:` data-stock-row="${esc(r.id)}" class="${r.status==='stock'?'':'off'}${stockSel===r.id?' oq-selected':''}" ${onAct('contextmenu',stockUiContext,EVENT,String(r.id??''))}`,first:`<td class="sl-check"><input type="checkbox" data-stock-check aria-label="Select ${esc(r.id)}" ${stockSel===r.id?'checked':''} ${onAct('change',stockUiSelect,String(r.id??''),EL_CHECKED)}></td>`};};
- const table=salesListTableHTML({infos,rows:list,cell,row,noun:r=>r.length+' offcut'+(r.length===1?'':'s'),empty:shown.length?'Nothing matches the filters.':'<span data-stock-empty>Nothing in stock yet. Offcuts get here from a batch layout: right-click an offcut → To stock.</span>'});
+ const table=salesListTableHTML({infos,rows:list,cell,row,part:'.optimization-queue .sl-table',noun:r=>r.length+' offcut'+(r.length===1?'':'s'),empty:shown.length?'Nothing matches the filters.':'<span data-stock-empty>Nothing in stock yet. Offcuts get here from a batch layout: right-click an offcut → To stock.</span>'});
  return `<section class="optimization-queue">
   <div class="card oq-card sales-list-card sl-foot-pin"><div class="oq-toolbar sales-toolbar">${stockUiBar(shown)}<b class="oq-sel" data-stock-total title="Offcuts booked from cut layouts. To cut one, tick its S-… row in the batch layout: Reset → SHEETS → Build.">${live.length} in stock · ${stockOffcutTotal()} ft\u00b2</b><span class="sales-toolbar-sp"></span>
    ${off.length?`<label class="chk"><input type="checkbox" data-stock-show-off ${stockShowOff?'checked':''} ${onAct('change',stockUiShowOff,EL_CHECKED)}> Show ${off.length} back to waste</label>`:''}</div>
@@ -72111,7 +72128,7 @@ function viewSheetUsage(){
  const infos=sheetUsageInfos(),rows=salesListRows(infos),cols=salesListColumns();
  const cwId=salesListCwId(),keys=cols.map(c=>c.k);
  const th=c=>{const active=salesListFilterActive(salesListLoadPrefs().filters[c.k]);return `<th class="${c.type==='number'?'n':''}" data-col="${c.k}" data-cw-key="${c.k}"><span class="sl-th"><span data-cw-label>${esc(c.label)}</span><button type="button" class="sl-fbtn${active?' on':''}" data-filter-col="${c.k}" aria-label="Filter and sort ${esc(c.label)}" ${onAct('click',salesListOpenFilter,EVENT,String(c.k))}></button></span>${cwGrip()}</th>`;};
- const body=rows.map(i=>`<tr data-sheet-row="${esc(i.r.batch+'|'+i.r.glass+'|'+(i.r.stock||i.r.w+'x'+i.r.h))}"><td class="sl-check"></td>${cols.map(c=>sheetUsageCell(i,c)).join('')}<td></td></tr>`).join('')
+ const body=listWindowBody(rows,i=>`<tr data-sheet-row="${esc(i.r.batch+'|'+i.r.glass+'|'+(i.r.stock||i.r.w+'x'+i.r.h))}"><td class="sl-check"></td>${cols.map(c=>sheetUsageCell(i,c)).join('')}<td></td></tr>`,cols.length+2,{table:'[data-sheet-table]',fixed:!!cwTableClass(cwId)})
   ||`<tr><td colspan="${cols.length+2}" class="empty" data-sheet-empty>${infos.length?'Nothing matches the filters.':'No built layouts yet.'}</td></tr>`;
  return `<section class="optimization-queue sheet-usage">
   <div class="card oq-card sales-list-card sl-foot-pin"><div class="oq-toolbar sales-toolbar">${salesListDateButton('built')}<span class="sales-toolbar-sp"></span></div>
@@ -73134,7 +73151,7 @@ function costArchived(o){
 function costOfShown(o){return typeof archiveViewing==='function'&&archiveViewing(o)?costArchived(o):orderCost(o);}
 
 /* ------------------------------ Показ ------------------------------ */
-function costMoneyText(v){return v==null?'—':(v<0?'−':'')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function costMoneyText(v){return v==null?'—':(v<0?'−':'')+numText(Math.abs(v),2,2);}
 function costPctText(v){return v==null?'—':(v<0?'−':'')+Math.abs(v).toFixed(1)+'%';}
 /* Убыток — красная; ниже цели или нет цены — жёлтая. */
 function costTone(r){return r.margin!=null&&r.margin<0?'bad':r.miss.length||r.target!=null&&r.pct!=null&&r.pct<r.target?'warn':'ok';}
@@ -84787,8 +84804,9 @@ let storageTest=false;
    Клик без перерисовки закрывает следующее действие человека (нажатие, клавиша, ввод): перерисовка после него — не ответ на
    тот клик. Строка состояния обновилась сама (afterRender без render: синхронизация) — тоже не ответ. */
 let storageActionAt=0,storageLastAction=null,storageActionNow=false,storageActionDraw=0;
-function storageActionStart(){
- const at=storageActionAt=performance.now();storageActionNow=true;storageActionDraw=renderCount;setTimeout(()=>{storageActionNow=false;},0);
+/* От самого нажатия (timeStamp): пока страница занята, клик ждёт в очереди, и это ожидание — тоже её время (план 18.12.2026). */
+function storageActionStart(e){
+ const now=performance.now(),at=storageActionAt=e&&e.timeStamp>0&&e.timeStamp<now?e.timeStamp:now;storageActionNow=true;storageActionDraw=renderCount;setTimeout(()=>{storageActionNow=false;},0);
  storageActionFrame(at,()=>storageActionAt===at);
 }
 /* Кадр показан: сообщение из requestAnimationFrame приходит после раскладки и рисования. Вкладка не видна — кадров нет. */
@@ -84801,7 +84819,7 @@ function storageActionOver(){if(!storageActionNow)storageActionAt=0;}
 ['pointerdown','keydown','input'].forEach(t=>document.addEventListener(t,storageActionOver,true));
 document.addEventListener('click',storageActionStart,true);
 document.addEventListener('change',storageActionStart,true);
-document.addEventListener('keydown',e=>{if(e.key==='Enter')storageActionStart();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter')storageActionStart(e);},true);
 /* The pre-import copy takes as much space as the database itself. It is
    kept for a week and dropped earlier when an ordinary save would otherwise
    fail for lack of space; a broken database keeps it untouched. */
