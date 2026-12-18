@@ -122,8 +122,8 @@ module.exports=async function({page,eq}){
   r.fin=fin[0]===fin[1];return r;
  }),{chord:['59.48 26.78 12.31',true],rect:['59.48 39.93 17.91',true],fin:true});
 
- eq('рез выреза: два значка в строке вкладок — у 2D sketch и Smart на одном месте, только у фигуры с вырезом в углу и на Cutting Shape; клик меняет рез и Auto',await (async()=>{
-  const r={},sw=()=>p.evaluate(()=>[...document.querySelectorAll('.shape-notch-cut:not(.off) button')].map(b=>b.title+b.textContent.trim()+(b.classList.contains('on')?'*':'')).join(' | ')),spot=()=>p.evaluate(()=>{const q=document.querySelector('.shape-view-tabs .shape-notch-cut').getBoundingClientRect();return [Math.round(q.right),Math.round(q.top)].join();});
+ eq('рез выреза: два значка справа в полосе размеров под чертежом — у 2D sketch и Smart, только у фигуры с вырезом в углу и на Cutting Shape; клик меняет рез и Auto',await (async()=>{
+  const r={},sw=()=>p.evaluate(()=>[...document.querySelectorAll('.shape-notch-cut button')].map(b=>b.title+b.textContent.trim()+(b.classList.contains('on')?'*':'')).join(' | ')),spot=()=>p.evaluate(()=>{const s=document.querySelector('.smart-kpis'),q=s.querySelector(':scope>div:last-child .shape-notch-cut').getBoundingClientRect(),b=s.getBoundingClientRect();return [Math.round(q.right),Math.round(q.top-b.top)].join();});
   await p.evaluate(()=>{ncMk(ncZ,[7,4]);setShapeView('cutting');});r.z=await sw();const at=await spot();await p.evaluate(()=>setShapeView('production'));r.production=await sw();await p.evaluate(()=>setShapeView('cutting'));
   await p.click('.shape-notch-cut button:nth-child(2)');r.rect=[await sw(),await p.evaluate(()=>ncAt()),await p.evaluate(()=>/39 15\/16|34 7\/16/.test(document.querySelector('.shape-prod-machine-kpi').textContent))];
   await p.click('.shape-notch-cut button:nth-child(1)');r.back=[await sw(),await p.evaluate(()=>ncAt())];
