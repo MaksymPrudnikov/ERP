@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Gspn626dupOypqr66VZE6vNQEsdxCiqdV3hhyh9bSkw=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hvbI3xG+XpaJglS/IQTDDLoacsam2J5/ofbSgQ/qmWc=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5262,7 +5262,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='d67b5cd54f34';
+var ERP_BUILD='8cd2295d242d';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16776,7 +16776,7 @@ function shapeDimRec(def,id,axis){
   var all=(def&&def.dims)||{},entry=all[String(id)]||{};
   return entry[axis]||{};
 }
-function shapeDimHidden(def,id,axis){return shapeDimRec(def,id,axis).hide===true;}
+function shapeDimHidden(def,id,axis){return shapeDimRec(def,id,axis).hide===true&&!shapeSketchHoleOff(def,id);}
 function shapeDimOffset(def,id,axis){return Math.round(+shapeDimRec(def,id,axis).off||0);}
 function shapeDimRef(def,id,axis,fallback){var r=shapeDimRec(def,id,axis).ref;return r||fallback||'';}
 function shapeDimBy(def,id){return shapeDimRec(def,id,'e').by||'';}
@@ -22961,7 +22961,7 @@ function shapeSketchMoveEdges(def,map){
    Размеры и углы, поставленные в 2D sketch руками, на чертеже цеха.
    IN : чертёж (shape/sketch-engine, shape/sketch-source, размеры отверстий — shape/sketch-holes), рамка листа F с
         планом мест (shape/slope-outs), подписи (shape/annotate)
-   OUT: shapeSketchNotes, shapeSketchAngleKeys, shapeSketchNotePlan,
+   OUT: shapeSketchNotes, shapeSketchHoleOff, shapeSketchAngleKeys, shapeSketchNotePlan,
         shapeSketchNoteOut, shapeSketchNotesSvg
 
    Длины сторон, уходы, радиусы и габарит лист ставит сам. Здесь то, чего у
@@ -22975,12 +22975,14 @@ function shapeSketchMoveEdges(def,map){
    том же отступе от фигуры, число на том же сдвиге вдоль неё (владелец, 04.12.2026: «да, туда
    же»). Закрыло бы там другое число или линию — место ищется, как у остальных.
    Размеры отверстия, поставленные в окне (D), стоят на листе там же (владелец 18.12.2026: «не
-   показывает мною построенных размеров»). Справочные не идут; отверстие без размеров — только Ø.
+   показывает мною построенных размеров»). Справочные не идут; отверстие без размеров — только Ø. Отверстие сдвинули или
+   удалили в карточке — размеров из окна у него нет, стоят обычные размеры положения (shapeSketchHoleOff).
    ===================================================================== */
 /* [{id, k:'dx'|'dy'|'dist', p, q, hide?, at?, hole?, from?}] — точки в координатах контура фигуры; at {k, o, t} — место
    из окна 2D sketch: вид размера в окне, отступ линии и сдвиг числа, дюймы. hole — размер отверстия (p — центр),
-   from [A, B] — отрезок, от которого идёт его выносная: сторона или точка (shapeHoleFoot). */
-function shapeSketchNotes(sketch){
+   from [A, B] — отрезок, от которого идёт его выносная: сторона или точка (shapeHoleFoot). def — фигура: размеры
+   отверстия идут, только пока оно стоит там, где в окне. */
+function shapeSketchNotes(sketch,def){
   var loop=sketch&&ShapeSketch.loop(sketch),made=loop&&shapeSketchEdges(sketch);if(!made)return [];
   var all=[],on={},ends={};made.forEach(function(e){all=all.concat(e.pts);});
   var b=fabEdgeBounds(all),W=b.maxX-b.minX,H=b.maxY-b.minY,at=function(id){var p=ShapeSketch.pt(sketch,id);return [p.x-b.minX,p.y-b.minY];},seen={},straight=[],out=[];
@@ -23027,11 +23029,27 @@ function shapeSketchNotes(sketch){
     if(!shapeNearAxisOf(at(o.from),at(o.to),Math.max(W,H)))add('dist',o.from,o.to,true,null,true);
   });
   var xy=function(P){return [P.x-b.minX,P.y-b.minY];};
-  (sketch.H||[]).forEach(function(h){if(!fabPointInPoly([h.x,h.y],all))return;shapeHoleDims(h).forEach(function(d,k){
+  (sketch.H||[]).forEach(function(h){if(!fabPointInPoly([h.x,h.y],all)||def&&shapeSketchHoleOff(def,'mi-sk-'+h.id))return;shapeHoleDims(h).forEach(function(d,k){
     var E=shapeHoleDimEnds(sketch,d,h);if(!E||Math.hypot(E.b.x-E.a.x,E.b.y-E.a.y)<1/32)return;
     var m=(sketch.L||{})[['hd',h.id,d.t+':'+(d.r||'c'),'','',d.w+(d.a||'')].join('|')];
     out.push(Object.assign({id:'hole:'+h.id+':'+k,k:'dist',p:xy(E.a),q:xy(E.b),hole:true,from:E.s.map(xy)},m&&(+m.o||+m.t)?{at:{k:'dist',o:+m.o||0,t:+m.t||0}}:null));});});
   return out;
+}
+/* Отверстие h чертежа стоит в фигуре там же, где в окне (до 1/256″): его не сдвинули и не удалили в карточке. */
+const SHAPE_SKETCH_CORNER=new WeakMap();
+function shapeSketchHoleThere(def,h){
+  var s=def.source.sketch,o=SHAPE_SKETCH_CORNER.get(s),id='mi-sk-'+h.id,it=(def.manufacturingItems||[]).filter(function(x){return x.id===id;})[0];if(!it)return false;
+  /* Начало координат фигуры — нижний левый угол габарита чертежа: у одного чертежа считается один раз. */
+  if(!o){var all=[];(shapeSketchEdges(s)||[]).forEach(function(e){all=all.concat(e.pts);});if(!all.length)return false;var b=fabEdgeBounds(all);o=[b.minX,b.minY];SHAPE_SKETCH_CORNER.set(s,o);}
+  var p=shapeLayMap(def.source.lay||shapeLayIdentity(),[h.x-o[0],h.y-o[1]]);
+  return Math.hypot(it.x-p[0],it.y-p[1])<=1/256;
+}
+/* Размеры из окна у отверстия id (mi-sk-…) больше не верны: сдвинули его или отверстие, от которого его мерили. Тогда на листе
+   стоят обычные размеры положения: «спрятано», поставленное чертежом (sDraft.dims), не действует; Hide из меню — действует. */
+function shapeSketchHoleOff(def,id){
+  if(!/^mi-sk-/.test(id)||!shapeIsSketch(def))return false;
+  var s=def.source.sketch,h=shapeHoleById(s,String(id).slice(6));if(!h)return false;
+  return !shapeSketchHoleThere(def,h)||shapeHoleDims(h).some(function(d){var r=d.t==='h'&&shapeHoleById(s,d.r);return !!r&&!shapeSketchHoleThere(def,r);});
 }
 /* Углы, включённые на чертеже: пары кромок «seg2~seg3» для раскладки листа. */
 function shapeSketchAngleKeys(sketch,keys){
@@ -45740,7 +45758,7 @@ function shapeRefSlanted(s){
    если основание на её продолжении (на чертеже — тонкая выносная от него). */
 function shapeRefDim(g,dat,axis,ref,by,p){
   /* Отсчёт от кромки или угла, выбранных на чертеже (shape-ref-pick-ui). Нет такой у фигуры — от Left / Bottom. */
-  if(shapeRefIsPick(ref)){var pk=shapeRefPickDim(g,axis,ref,by,p);if(pk)return pk;ref='center';}
+  if(shapeRefIsPick(ref)){var pk=shapeRefPickDim(g,axis,ref,by,p);if(pk)return pk;ref=shapeRefMeasure(axis,'center');}
   ref=shapeRefMeasure(axis,ref);
   var into=ref==='left'||ref==='bottom'?1:-1,k=axis==='h'?0:1,s=dat.seg&&dat.seg[ref];
   if(shapeRefSlanted(s)){
@@ -45891,10 +45909,9 @@ function shapeCaptureMarkAnchors(){
      разные имена полей, и читать их надо по-разному. */
   /* Числа — без округления, как их меряет shapeRefDim: стекло не поменялось — метка не сдвинется ни на волос (у отверстий из
      DXF место не на сетке 1/16″). */
-  function anchorOf(id,pos){
-    if(held[id])return Object.assign({},held[id]);
-    return pos?{hRef:pos.hRef,vRef:pos.vRef,h:pos.hDim.d,v:pos.vDim.d,hBy:pos.hBy||'',vBy:pos.vBy||''}:null;
-  }
+  function anchorOf(id,pos){return held[id]?Object.assign({},held[id]):shapeMarkAnchor(pos);}
+  /* Выбранные кромки и углы — по именам: номера после правки будут другие (shapeMarkPicks). */
+  snap.picks=shapeRefPickMark();
   shapeManufacturingItems().forEach(function(item){
     if(item.type==='hole'){
       var a=anchorOf(item.id,shapeManufacturingHolePosition(item,g));
@@ -45921,6 +45938,20 @@ function shapeCaptureMarkAnchors(){
   });
   sMarkAnchorLast=snap;
   return snap;
+}
+function shapeMarkAnchor(pos){return pos?{hRef:pos.hRef,vRef:pos.vRef,h:pos.hDim.d,v:pos.vDim.d,hBy:pos.hBy||'',vBy:pos.vBy||''}:null;}
+/* Углов стало больше или меньше (вырез в углу Smart): Pick — за своей кромкой, иначе отверстие уезжало за чужим номером (20 × 10 →
+   20 × 51, проверка 18.12.2026). Кромки или угла нет — Left / Bottom, место то же. Фигура ещё не набрана — ждём следующей правки. */
+function shapeMarkPicks(snap){
+  var g=snap&&snap.picks&&shapeManufacturingGeometry(),out={changed:false,lost:0};if(!g)return out;
+  out.lost=shapeRefPickFollow(snap.picks);
+  shapeManufacturingItems().forEach(function(o){
+    var was=snap.picks[o.id],a=snap.holes[o.id];if(!was||!a||a.hRef===o.hRef&&a.vRef===o.vRef)return;
+    out.changed=true;
+    if(['hRef','vRef'].some(function(k){return was[k]&&!shapeRefIsPick(o[k]);}))snap.holes[o.id]=shapeMarkAnchor(shapeManufacturingHolePosition(o,g));
+    else{a.hRef=o.hRef;a.vRef=o.vRef;}
+  });
+  return out;
 }
 /* Датумы зависят от точки, а точка — от датумов: у скошенной кромки левый край на новой высоте стоит уже в другом месте.
    Решает shapeRefPlace от старого положения; на прямых сторонах — с первого шага. */
@@ -45990,8 +46021,10 @@ function shapeApplyMarkAnchors(snap){
 function shapeGeometryEdit(fn){
   if(!sDraft)return fn();
   var snap=shapeCaptureMarkAnchors()||sMarkAnchorLast;
-  var out=fn();
-  if(shapeApplyMarkAnchors(snap))refreshShapeEditor();
+  var out=fn(),picks=shapeMarkPicks(snap);
+  if(shapeApplyMarkAnchors(snap)&&!picks.changed)refreshShapeEditor();
+  if(picks.changed)render();
+  shapeRefPickSay(picks.lost);
   return out;
 }
 
@@ -46004,7 +46037,7 @@ function shapeHoleGroupShift(item){
 }
 function shapeManufacturingHolePosition(item,g){
   g=g||shapeManufacturingGeometry();if(!g||!item||item.type!=='hole')return null;
-  return shapeRefPosition(g,item.id,item.x,item.y,shapeRefNorm('h',item.hRef),shapeRefNorm('v',item.vRef));
+  return shapeRefPosition(g,item.id,item.x,item.y,shapeRefPickLive(g,'h',shapeRefNorm('h',item.hRef)),shapeRefPickLive(g,'v',shapeRefNorm('v',item.vRef)));
 }
 function shapeSetManufacturingHoleReference(id,axis,ref){
   var item=shapeManufacturingItems().find(function(x){return x.id===id;});if(!item||item.type!=='hole')return;
@@ -46932,10 +46965,11 @@ function shapeMbLegacy(id,axis,dir,dimsId,vertical){
   var mm=String(id).indexOf('mm:')===0,old=(!mm||/^mi-sk-/.test(did))&&sDraft&&sDraft.dims&&sDraft.dims[did]&&sDraft.dims[did][axis];
   /* У отверстия из 2D sketch размеры положения спрятаны и на листе в мм: там стоят размеры из окна (18.12.2026). */
   if(mm&&old)old={hide:old.hide};
-  if(!old||!(+old.off||old.hide===true||+old.turn)){SHAPE_MB_SEEN[id]=null;return none;}
+  var hide=!!old&&old.hide===true&&!shapeSketchHoleOff(sDraft,did);
+  if(!old||!(+old.off||hide||+old.turn)){SHAPE_MB_SEEN[id]=null;return none;}
   var num={},line={},sh=Math.round(+old.off||0)*SHAPE_DIM_STEP*(dir||1),vert=vertical!=null?vertical:axis!=='h';
   if(sh){if(!vert)line.dy=sh;else line.dx=sh;}
-  if(old.hide===true)num.hide=true;
+  if(hide)num.hide=true;
   if(+old.turn)num.turn=+old.turn;
   SHAPE_MB_SEEN[id]={axis:axis,num:num,line:line,dims:did};
   return {num:Object.keys(num).length?num:null,line:Object.keys(line).length?line:null};
@@ -48130,8 +48164,11 @@ function shapeMarksBodyHTML(){
    чертеже» — «4 великолепная идея», «Да, делай». Кнопка Pick у Horizontal / Vertical reference; тап по кромке или углу
    стекла записывает отсчёт: 'eN' — кромка от угла N к N+1, 'cN' — угол N. Углы — без радиусов (g.V), у DXF — точки контура.
    Само отверстие не двигается, меняются только числа. Рез, DXF и цена не меняются.
-   IN : sDraft, shapeManufacturingGeometry, shapeRefSlanted, shapeAt, shapeSetDimBy, shapeManufacturingItems
-   OUT: sRefPick, shapeRefIsPick, shapeRefPickDim, shapeRefPickLabel, shapeRefPickHTML, shapeRefPickFromEvent, shapeRefPickOverlaySvg
+   Контур поменяли (Save 2D sketch, точка Custom, вырез в углу Smart) — номера переводятся за своей кромкой и своим углом; кромки или угла больше
+   нет — отсчёт от Left / Bottom, место то же, с сообщением (shapeRefPickMark до правки, shapeRefPickFollow после).
+   IN : sDraft, shapeManufacturingGeometry, shapeDraftGeometry, shapeRefSlanted, shapeAt, shapeSetDimBy, shapeManufacturingItems
+   OUT: sRefPick, shapeRefIsPick, shapeRefPickLive, shapeRefPickDim, shapeRefPickLabel, shapeRefPickMark, shapeRefPickFollow, shapeRefPickLost, shapeRefPickSay,
+        shapeRefPickHTML, shapeRefPickFromEvent, shapeRefPickOverlaySvg
    ============================================================ */
 let sRefPick=null;
 function shapeRefIsPick(ref){return typeof ref==='string'&&/^[ec]\d+$/.test(ref);}
@@ -48152,6 +48189,8 @@ function shapeRefPickFits(t,axis){
   var dx=Math.abs(t.seg[1][0]-t.seg[0][0]),dy=Math.abs(t.seg[1][1]-t.seg[0][1]);
   return shapeRefSlanted(t.seg)||(axis==='h'?dy>dx:dx>dy);
 }
+/* Отсчёт, который у фигуры есть: выбранной кромки нет или она не даёт числа по этой оси — Left / Bottom. */
+function shapeRefPickLive(g,axis,ref){return shapeRefIsPick(ref)&&!shapeRefPickFits(shapeRefPickTarget(g,ref),axis)?shapeRefMeasure(axis,'center'):ref;}
 /* Как shapeRefDim, только от выбранной кромки или угла. d — плюс внутрь стекла; side — сторона, куда смотрит размер
    на чертеже. null — такого отсчёта у этой фигуры нет: тогда меряется от Left / Bottom. */
 function shapeRefPickDim(g,axis,ref,by,p){
@@ -48188,6 +48227,56 @@ function shapeRefPickLabel(ref,g){
   var a=t.seg[0],e=t.seg[1],dx=e[0]-a[0],dy=e[1]-a[1],o=shapeRefPickOrient(t.Q),nx=-o*-dy,ny=-o*dx;
   var side=Math.abs(nx)>=Math.abs(ny)?(nx<0?'Left':'Right'):(ny<0?'Bottom':'Top');
   return side+(shapeRefSlanted(t.seg)?' slant':' edge');
+}
+
+/* ---------- Контур поменяли ---------- */
+/* Имена кромок и углов по номерам: e[N] и c[N]. У 2D sketch — линии чертежа (source.keys), угол — пара соседних линий, точка на
+   дуге — её место на этой дуге; у Custom — точки, между которыми идёт кромка; у Smart и готовых форм — буква кромки (та же, что в
+   Edge processing), угол — пара соседних букв. Имя то же — кромка та же. */
+function shapeRefPickNames(){
+  var e=[],c=[];
+  if(shapeIsDxfSource(sDraft)){
+    var S=sDraft.source,seg=S.preview.segments||[],K=S.keys||[],n=(S.preview.points||[]).length;
+    if(K.length!==seg.length)return {e:e,c:c};
+    seg.forEach(function(s,k){
+      var end=k+1<seg.length?seg[k+1].at:n,m=end-s.at,prev=K[(k+K.length-1)%K.length];
+      for(var j=0;j<m;j++){var on=K[k]+'#'+j+'/'+m;e[s.at+j]=on;c[s.at+j]=j?on:[prev,K[k]].sort().join('|');}
+    });
+    return {e:e,c:c};
+  }
+  var V=shapeDraftGeometry().vertices||[],n=V.length;
+  if(sDraft.type==='custom')V.forEach(function(v,i){c[i]=String(v.id);e[i]=v.id+'>'+V[(i+1)%n].id;});
+  else{e=shapeVertexEdgeKeys(V);c=e.map(function(k,i){return [e[(i+n-1)%n],k].sort().join('|');});}
+  return {e:e,c:c};
+}
+/* До правки контура: у каждого отверстия — имена его выбранных кромок и углов. */
+function shapeRefPickMark(){
+  var names=shapeRefPickNames(),out={};
+  shapeManufacturingItems().forEach(function(o){
+    if(o.type==='hole')['hRef','vRef'].forEach(function(k){if(shapeRefIsPick(o[k]))(out[o.id]=out[o.id]||{})[k]={kind:o[k][0],name:names[o[k][0]][+o[k].slice(1)]||''};});
+  });
+  return out;
+}
+/* После правки: те же кромки под новыми номерами. Возвращает, сколько отсчётов ушло на Left / Bottom. */
+function shapeRefPickFollow(mark){
+  var names=shapeRefPickNames(),g=shapeManufacturingGeometry(),lost=0;
+  shapeManufacturingItems().forEach(function(o){
+    var was=mark[o.id];if(!was)return;
+    Object.keys(was).forEach(function(k){
+      var i=was[k].name?names[was[k].kind].indexOf(was[k].name):-1,axis=k==='hRef'?'h':'v',ref=i<0?'':was[k].kind+i;
+      if(ref&&g&&shapeRefPickLive(g,axis,ref)!==ref)ref='';
+      if(!ref)lost++;
+      o[k]=ref||shapeRefMeasure(axis,'center');
+    });
+  });
+  return lost;
+}
+function shapeRefPickLost(n){return n===1?'1 hole size was measured from a removed edge or corner. It now goes from Left or Bottom.':n+' hole sizes were measured from removed edges or corners. They now go from Left or Bottom.';}
+/* То же, когда размеры набирают: окно посреди числа съело бы следующую цифру — ждём 0,7 с тишины (каждая правка откладывает). */
+var sRefPickLost=0,sRefPickTimer=0;
+function shapeRefPickSay(n){
+  sRefPickLost+=n;if(!sRefPickLost)return;
+  clearTimeout(sRefPickTimer);sRefPickTimer=setTimeout(function(){var k=sRefPickLost;sRefPickLost=0;alert(shapeRefPickLost(k));},700);
 }
 
 /* ---------- Карточка ---------- */
@@ -48255,7 +48344,7 @@ function shapeRefPickOverlaySvg(T){
    Где точно повернуть нельзя (модификаторы, метки не на кромке DXF) — фигура не поворачивается, причина в сообщении.
    Новая фигура — Auto; поворот только при выигрыше ≥ 5 % площади реза.
    IN : sDraft, shape/lay-edge, ShapeModule.compute, shapeHoleCenters, shapeManufacturingGeometry,
-        shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
+        shapeRefDatums (view/shape-mark-position-ui), shapeRefIsPick, shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
    OUT: shapeNotchCutSet, shapeNotchCutHTML (рез выреза в углу), shapeLayChords, sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
         shapeLaySketchKeep, shapeLaySketchHoles
    ===================================================================== */
@@ -48336,8 +48425,23 @@ function shapeLayMoveHoles(def,old,nw,P){
   }));
   return true;
 }
-/* Положить фигуру: mode drawn | auto | edge. Отверстия едут только при настоящем повороте. */
-function shapeLaySet(def,mode,edge){
+/* Поворот заберёт то, что поставил человек: ряд, пару или тройку (станут одиночными) или отсчёт не от ближней стороны (Center,
+   Pick, дальний край) — после поворота мерят от ближних кромок. Left / Bottom у отверстия из файла — не выбор, а начальное. */
+function shapeLayTurnLoses(def){
+  var pre=def.source.preview,g={P:pre.points,b:fabEdgeBounds(pre.points)};
+  return (def.manufacturingItems||[]).some(function(o){
+    if(o.type!=='hole')return false;if(shapeHoleCount(o)>1)return true;
+    var near=shapeLayNearEdges(pre.points,pre.segments,[o.x,o.y]),d=shapeRefDatums(g,o.x,o.y);
+    var chosen=function(ref,edge,lo,hi,gapLo,gapHi){
+      if(ref==='center')return true;if(shapeRefIsPick(ref))return ref!=='e'+edge;
+      return ref===hi?o.fromFile===true||gapHi>gapLo+1/16:o.fromFile!==true&&gapLo>gapHi+1/16;
+    };
+    return chosen(o.hRef||'left',near.h,'left','right',o.x-d.left,d.right-o.x)||chosen(o.vRef||'bottom',near.v,'bottom','top',o.y-d.bottom,d.top-o.y);
+  });
+}
+/* Положить фигуру: mode drawn | auto | edge. Отверстия едут только при настоящем повороте. ask — вопрос, если поворот заберёт
+   поставленное человеком (shapeLayTurnLoses): «нет» — фигура остаётся как лежала. */
+function shapeLaySet(def,mode,edge,ask){
   var src=def&&def.source;if(!shapeIsDxfSource(def)||!src.preview||(src.preview.points||[]).length<3)return {ok:false,msg:''};
   var from=shapeLayFrom(def),old=shapeLayNow(def),pick;
   if(mode==='drawn')pick={edge:0,m:shapeLayIdentity()};
@@ -48349,6 +48453,7 @@ function shapeLaySet(def,mode,edge){
   if(changed){
     var why=changed?shapeLayRefuse(def):'';
     if(why)return {ok:false,msg:'This shape has '+why+'. They can’t turn with the glass exactly yet, so the shape stays as it is. Lay the shape on an edge before adding them.'};
+    if(ask&&shapeLayTurnLoses(def)&&!confirm(ask))return {ok:true,changed:false};
     if(!shapeLayMoveHoles(def,old,pick.m,P))return {ok:false,msg:'Too many holes to turn the shape.'};
   }
   if(changed){src.preview=Object.assign({},src.preview,{points:P},shapeLaySize(P));def.w=frac64(src.preview.width16/16);def.h=frac64(src.preview.height16/16);}
@@ -48370,8 +48475,8 @@ function shapeLayAdopt(def,mode,edge){
 function shapeNotchCutSet(v){
   if(!sDraft)return;
   if(v==='chord')sDraft.notchCut='chord';else delete sDraft.notchCut;
-  if(shapeLayModeOf(sDraft)==='auto')shapeLaySet(sDraft,'auto',0);
-  render();
+  var r=shapeLayModeOf(sDraft)==='auto'?shapeLaySet(sDraft,'auto',0,'Turn the shape for the smaller cut? Hole rows become single holes, and sizes go from the nearest edges.'):null;
+  render();if(r&&!r.ok&&r.msg)alert(r.msg);
 }
 function shapeNotchCutHTML(cut){
   if(sView!=='cutting'||!cut||!cut.cornerNotch||!sDraft)return '';
@@ -48423,7 +48528,8 @@ function shapeLaySketchKeep(old){
   shapeManufacturingItems().forEach(function(it){
     if(it.type!=='hole'||it.fromFile)return;
     if(!turned){out.push({whole:JSON.parse(JSON.stringify(it)),o:o});return;}
-    shapeHoleCenters(it).forEach(function(c){var q=shapeLayUnmap(m,c);out.push({x:q[0]+o[0],y:q[1]+o[1],diameter:it.diameter,note:it.note||''});});
+    /* Одиночное — под своим id: за ним идут выбранные кромки (shapeRefPickFollow). */
+    var C=shapeHoleCenters(it);C.forEach(function(c){var q=shapeLayUnmap(m,c);out.push({id:C.length===1?it.id:'',x:q[0]+o[0],y:q[1]+o[1],diameter:it.diameter,note:it.note||''});});
   });
   return out;
 }
@@ -48437,7 +48543,7 @@ function shapeLaySketchHoles(sketch,made,keep){
     list.push({id:id,type:'hole',x:p[0],y:p[1],diameter:shapeLayDia(h.d),fromFile:true});if(!had[id])shapeLayHideDims(sDraft,id,{h:true,v:true});});
   (keep||[]).forEach(function(h){
     if(h.whole){var w=h.whole;w.x=shapeDxfCoord(+w.x+h.o[0]-o[0]);w.y=shapeDxfCoord(+w.y+h.o[1]-o[1]);list.push(w);return;}
-    var p=at(h.x,h.y);list.push({type:'hole',x:p[0],y:p[1],diameter:h.diameter,note:h.note,exact:true});});
+    var p=at(h.x,h.y);list.push({id:h.id,type:'hole',x:p[0],y:p[1],diameter:h.diameter,note:h.note,exact:true});});
   var ids={};list.forEach(function(h){ids[h.id]=true;});
   if(sDraft.dims)Object.keys(had).forEach(function(id){if(!ids[id]&&/^mi-sk-/.test(id))delete sDraft.dims[id];});
   sDraft.manufacturingItems=shapeManufacturingItems().filter(function(it){return it.type!=='hole';}).concat(list.map(function(h){if(!h.id)h.id=shapeNewEntityId('mi-');return shapeNormalizeManufacturingItem(h);}));
@@ -49236,20 +49342,25 @@ function setPolygonCoord(i,k,v){
 function addPolygonVertex(){
   var last=sDraft.polygon[sDraft.polygon.length-1]||{x:'0',y:'0'};
   var used=sDraft.polygon.map(function(v){return Math.max(0,parseInt(String(v.id||'').replace(/[^0-9]/g,''),10)||0);});
-  var next=Math.max.apply(null,used.concat([sDraft.polygon.length]))+1;
+  var next=Math.max.apply(null,used.concat([sDraft.polygon.length]))+1,picks=shapeRefPickMark();
   sDraft.polygon.push({id:'PV'+next,x:String(inch(last.x)+4),y:String(inch(last.y))});
   shapeCustomApplyResolved();
-  render();
+  shapeCustomPicks(picks);
+}
+/* Точек стало больше или меньше: Pick у отверстий — за своими кромками (view/shape-ref-pick-ui). */
+function shapeCustomPicks(picks){
+  var lost=shapeRefPickFollow(picks);
+  render();if(lost)alert(shapeRefPickLost(lost));
 }
 function removePolygonVertex(i){
   if(sDraft.polygon.length<=3)return;
-  var vid=sDraft.polygon[i].id;
+  var vid=sDraft.polygon[i].id,picks=shapeRefPickMark();
   shapeAnglesForget(vid);
   sDraft.polygon.splice(i,1);
   shapeCustomApplyResolved();
   shapeForgetEdges(['E:'+vid]);
   shapeForgetDeadRadii();
-  render();
+  shapeCustomPicks(picks);
 }
 
 /* ---------- Raked Rectangle и простые параметры ---------- */
@@ -50749,7 +50860,7 @@ shapeMarksBodyHTML=function(){
       var d=fabParseDimStrict(item.diameter),pos=shapeManufacturingHolePosition(item,shapeManufacturingGeometry())||{hRef:'left',vRef:'bottom',hDistance:0,vDistance:0},count=shapeHoleCount(item);
       var pair=shapeHoleIsRow(item)?(count>2?' · '+count+' in a row':'')+' · C-C '+shapeDim16(shapeHoleSpacing(item))+' · '+(shapeHoleAxis(item)==='vertical'?'Vertical':'Horizontal'):shapeHoleIsTriple(item)?' · V C-C '+shapeDim16(shapeHoleTripleVSpacing(item))+' · H C-C '+shapeDim16(shapeHoleTripleHSpacing(item))+' · '+(shapeHoleTripleDirection(item)==='left'?'Left':'Right'):'';
       summary='Ø '+(d&&d.ok?dimIn16(d.v):item.diameter)+pair+' · '+shapeManufacturingEdgeLabel(pos.hRef)+' '+shapeDim16(pos.hDistance)+' · '+shapeManufacturingEdgeLabel(pos.vRef)+' '+shapeDim16(pos.vDistance);
-      fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'><div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'h',pos)}</div></div><div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'v',pos)}</div></div></div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(count===2?[{key:'c',label:'C-C'}]:count===3?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
+      fields=shapeHolePairFieldsHTML(item)+`<div class='shape-mi-hole-position-grid'><div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',pos.hRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.hDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'h',EL_VALUE)}></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'h',pos)}</div></div><div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetManufacturingHoleReference,String(item.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',pos.vRef)}</select></label><label>${count>1?'Distance to first center':'Distance to center'}<input value='${esc(shapeFrac16(pos.vDistance))}' ${onAct('change',shapeSetManufacturingHoleDistance,String(item.id??''),'v',EL_VALUE)}></label><div class='shape-ref-pick-row'>${shapeRefPickHTML(String(item.id??''),'v',pos)}</div></div></div><label>Diameter<input id='mi_d_${esc(item.id)}' value='${esc(item.diameter)}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'diameter',EL_VALUE)} ${onAct('change',render)}></label>`+shapeDimControlsHTML(item.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}].concat(shapeHoleIsRow(item)?[{key:'c',label:'C-C'}]:shapeHoleIsTriple(item)?[{key:'cv',label:'Vertical C-C'},{key:'ch',label:'Horizontal C-C'}]:[]));
     }else{
       var edge=shapeProdDxfEdgeById(item.edgeId),len=edge?edge.length:0,me=shapeProdDxfMiEdge(edge),by=me?shapeMiBy(item,me):'',run=me?shapeMiRun(item,me):1,max=edge?shapeDim16(len*run):'—';
       var fromEnd=shapeMiRefIsEnd(item.id),shown=shapeMiShownDistance(item,len,run);
@@ -50793,7 +50904,7 @@ function shapeProdDxfDrawExtra(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return null;
   var source=shapeNormalizeSource(sDraft.source),pts=source.preview.points||[];if(pts.length<3)return null;
   var line=sEdgeLite==null?shapeBridgeLine():null,step=line?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
-  return {lite:{points:pts,stepped:!!(step&&step.step),notes:source.sketch?shapeLayNotes(shapeSketchNotes(source.sketch),source):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
+  return {lite:{points:pts,stepped:!!(step&&step.step),notes:source.sketch?shapeLayNotes(shapeSketchNotes(source.sketch,sDraft),source):[],edgeIds:ShapeModule.dxfPointEdgeIds(sDraft),units:sMetricDetail?'mm':'in',index:'dxf',label:'',apex:true}};
 }
 /* Чертёж нужен и тогда, когда рез заблокирован (например, кромка без
    правила припуска): готовая форма от этого не меняется. */
@@ -52548,18 +52659,18 @@ function shapeSketchSave(sketch){
   var same=own&&ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(old))===ShapeModule.dxfTopologyFingerprint(now),lost=0;
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
   /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
-  var keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0;
+  var picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0;
   if(!own){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
   else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
   sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
-  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge);
+  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge),unpicked=shapeRefPickFollow(picks);
   sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
   shapeSketchClose();render();
   var notes=[];if(lost)notes.push(lost+(lost>1?' edge settings or hardware marks were':' edge setting or hardware mark was')+' on a removed side and cleared.');
-  if(outside)notes.push(outside+(outside>1?' holes are':' hole is')+' outside the glass and not added.');if(layMsg)notes.push(layMsg);
+  if(outside)notes.push(outside+(outside>1?' holes are':' hole is')+' outside the glass and not added.');if(unpicked)notes.push(shapeRefPickLost(unpicked));if(layMsg)notes.push(layMsg);
   if(notes.length)alert(notes.join(' '));
 }
 /* Угол, включённый в чертеже, стоит и на чертеже цеха; выключенный уходит. */
@@ -84672,10 +84783,12 @@ let storageTest=false;
    (проверка Codex 22.10.2026).
    До картинки на экране, а не до конца расчёта (владелец 18.12.2026: «на виндовсе 50 мс показывает, но как будто замораживает
    отклик»): после render браузер ещё раскладывает и рисует. Клик без полной перерисовки (чертёж, меню) — по своему кадру: раньше
-   он ждал чужой перерисовки, и «1114 мс» стояло у мгновенного действия. Выбор в списке и правка поля считаются от выбора (change). */
-let storageActionAt=0,storageLastAction=null,storageActionNow=false;
+   он ждал чужой перерисовки, и «1114 мс» стояло у мгновенного действия. Выбор в списке и правка поля считаются от выбора (change).
+   Клик без перерисовки закрывает следующее действие человека (нажатие, клавиша, ввод): перерисовка после него — не ответ на
+   тот клик. Строка состояния обновилась сама (afterRender без render: синхронизация) — тоже не ответ. */
+let storageActionAt=0,storageLastAction=null,storageActionNow=false,storageActionDraw=0;
 function storageActionStart(){
- const at=storageActionAt=performance.now();storageActionNow=true;setTimeout(()=>{storageActionNow=false;},0);
+ const at=storageActionAt=performance.now();storageActionNow=true;storageActionDraw=renderCount;setTimeout(()=>{storageActionNow=false;},0);
  storageActionFrame(at,()=>storageActionAt===at);
 }
 /* Кадр показан: сообщение из requestAnimationFrame приходит после раскладки и рисования. Вкладка не видна — кадров нет. */
@@ -84684,6 +84797,8 @@ function storageActionFrame(at,ok){
  requestAnimationFrame(()=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();if(!ok())return;
   storageLastAction=Math.round(performance.now()-at);const el=document.querySelector('[data-last-action]');if(el)el.textContent='Last action '+storageLastAction+' ms';};c.port2.postMessage(0);});
 }
+function storageActionOver(){if(!storageActionNow)storageActionAt=0;}
+['pointerdown','keydown','input'].forEach(t=>document.addEventListener(t,storageActionOver,true));
 document.addEventListener('click',storageActionStart,true);
 document.addEventListener('change',storageActionStart,true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter')storageActionStart();},true);
@@ -85097,7 +85212,7 @@ function storageAlertHTML(){
 function afterRender(){
  if(typeof shapeMenusOnTop==='function')shapeMenusOnTop();
  if(typeof shapeAfterRenderFocus==='function')shapeAfterRenderFocus();
- if(storageActionAt){const at=storageActionAt,ms=performance.now()-at;storageActionAt=0;storageLastAction=storageActionNow||ms<30000?Math.round(ms):null;if(storageLastAction!=null)storageActionFrame(at,()=>!storageActionAt);}
+ if(storageActionAt&&renderCount!==storageActionDraw){const at=storageActionAt,ms=performance.now()-at;storageActionAt=0;storageLastAction=storageActionNow||ms<30000?Math.round(ms):null;if(storageLastAction!=null)storageActionFrame(at,()=>!storageActionAt);}
  const host=document.getElementById('storageStatus');if(host)host.innerHTML=storageStatusHTML();
  const alertBar=document.getElementById('storageAlert');if(alertBar){const h=storageAlertHTML();alertBar.innerHTML=h;alertBar.hidden=!h;}
  const chip=document.getElementById('testChip');if(chip)chip.hidden=!storageTest;
