@@ -385,12 +385,20 @@ function storageIdbCloudHead(){
   return out;
  });
 }
-function storageIdbCloudAll(){
- return storageIdbTx(['cloud'],'readonly',tx=>{
-  const st=tx.objectStore('cloud'),out={keys:[],values:[]};
-  st.getAllKeys().onsuccess=e=>{out.keys=e.target.result||[];};st.getAll().onsuccess=e=>{out.values=e.target.result||[];};
-  return out;
- });
+/* Версии строк — порциями, each(ключи, значения): их полмиллиона на годе, и одним чтением они дважды держали страницу по 0,45 с сразу
+   после F5 (процессор ×2, 18.12.2026). Между порциями страница отвечает на клики. */
+const STORAGE_CLOUD_PART=10000;
+async function storageIdbCloudVers(each){
+ for(let from='v\u0000',next=false;;next=true){
+  const got=await storageIdbTx(['cloud'],'readonly',tx=>{
+   const st=tx.objectStore('cloud'),r=IDBKeyRange.bound(from,'v\u0001',next,true),out={keys:[],values:[]};
+   st.getAllKeys(r,STORAGE_CLOUD_PART).onsuccess=e=>{out.keys=e.target.result||[];};st.getAll(r,STORAGE_CLOUD_PART).onsuccess=e=>{out.values=e.target.result||[];};
+   return out;
+  });
+  each(got.keys,got.values);
+  if(got.keys.length<STORAGE_CLOUD_PART)return;
+  from=got.keys[got.keys.length-1];
+ }
 }
 function storageIdbMetaPut(key,value){return storageIdbTx(['meta'],'readwrite',tx=>{tx.objectStore('meta').put(value,key);});}
 /* Архив заказа (все записи, где он среди owners) и весь архив (Export). */

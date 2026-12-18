@@ -148,12 +148,13 @@ async function cloudLoadHead(){
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.head=true;s.blocksRead=true;
 }
 async function cloudLoad(){
- const got=await storageIdbCloudAll(),s=cloudSync,head=s.head,parked=[];
- s.vers=new Map();s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;
+ /* Сначала версии, порциями; очередь и отложенные правки — последними, одним чтением: правка, сделанная тем временем, уже среди них. */
+ const vers=new Map();await storageIdbCloudVers((keys,values)=>keys.forEach((k,i)=>vers.set(k.slice(2),values[i])));
+ const got=await storageIdbCloudHead(),s=cloudSync,head=s.head,parked=[];
+ s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;
  got.keys.forEach((k,i)=>{
   const v=got.values[i];
   if(k==='ref')s.ref=v;else if(k==='base')s.base=v;else if(k==='since')s.since=+v||0;else if(k==='n')s.n=+v||0;
-  else if(k.startsWith('v\u0000'))s.vers.set(k.slice(2),v);
   else if(k.startsWith('o\u0000'))s.out.push(Object.assign({key:k},v));
   /* Блоки старта уже в ходу: их остаток новее записанного. */
   else if(k.startsWith('b\u0000')){if(!head&&!s.blocksRead)s.blocks.set(k.slice(2),v);}
