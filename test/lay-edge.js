@@ -91,4 +91,44 @@ module.exports=async function({page,eq}){
   const src=document.querySelector('.shape-prod-source-line');
   return {label:row.querySelector('label').textContent,on,mode:sDraft.source.lay.mode,filled:bg(bs.find(b=>b.classList.contains('on')))!==bg(bs.find(b=>!b.classList.contains('on'))),src:[...src.querySelectorAll('span,b')].map(e=>e.textContent).filter(Boolean).join('|')};
  }),{label:'Orientation',on:['Auto · smallest'],mode:'auto',filled:true,src:'2D sketch'});
+
+ /* Владелец 18.12.2026: «всего лишь нужно было от верхней точки внешнего до верхней точки внешнего, а не экстендить вверх»; «базово
+    пусть стоит от вершины до вершины, а если нужно прямоугольник, то прямоугольник». Фигура — его Z 48 1/2 × 34 7/16 с R 4. */
+ await p.evaluate(()=>{
+  window.ncZ=[[0,0],[9.4375,0],[31.375,16.1875],[48.5,16.1875],[48.5,21.375],[48.5,34.4375],[28,34.4375],[0,14.3125]];window.ncL=[[0,0],[37,0],[37,41],[22,41],[22,71],[0,71]];
+  window.ncMk=(A,r)=>{window.alert=()=>{};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.thickness='6';const SK=ShapeSketch,S=SK.empty(),ids=A.map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%ids.length]));S.V={};if(r)S.V[ids[r[0]]]={r:r[1]};shapeSketchSave(S);render();};
+  window.ncAt=()=>{const r=shapeIsDxfSource(sDraft)?ShapeModule.dxfProductionResult(sDraft):ShapeModule.compute(sDraft),c=r.cutting,f=c.footprint,q=v=>dimIn16(v).replace('″','');return q(c.width)+' × '+q(c.height)+' / '+q(f.width)+' × '+q(f.height);};
+ });
+
+ eq('рез выреза в углу: новая фигура — от вершины до вершины, Rectangle — до угла; Auto кладёт на X и сторону реза; стекло внутри реза; сохранённая раньше фигура режется как прежде',await p.evaluate(()=>{
+  const r={},inside=()=>{const c=ShapeModule.dxfProductionResult(sDraft).cutting;return c.finishedPoints.every(q=>fabPointInPoly(q,c.points)||fabPointPolyDistance(q,c.points)<1e-5)&&!c.points.some((_,i)=>shapeConcaveVertex(c.points,i,fabSignedArea(c.points)>=0?1:-1));};
+  ncMk(ncZ,[7,4]);r.auto=[sDraft.notchCut,sDraft.source.lay.mode,ncAt(),inside()];
+  const e=shapeLayEdges(shapeLayFrom(sDraft),sDraft.source.preview.segments).sort((a,b)=>Math.abs(a.len-32.445)-Math.abs(b.len-32.445))[0];shapeLaySet(sDraft,'edge',e.i);r.edge=[ncAt(),inside()];
+  /* как сохраняли до 18.12: поля нет — прежний рез, и после нормализации тоже; отпечаток меняется вместе с выбором */
+  const fp=shapeFingerprint(sDraft),old=JSON.parse(JSON.stringify(sDraft));delete old.notchCut;sDraft=normalizeShapeDef(old);r.old=[sDraft.notchCut===undefined,ncAt(),inside(),shapeFingerprint(sDraft)!==fp];
+  shapeLaySet(sDraft,'auto',0);r.oldAuto=ncAt();
+  ncMk(ncL);r.L=[ncAt(),inside()];shapeNotchCutSet('');r.Lrect=[ncAt(),normalizeShapeDef(sDraft).notchCut===undefined];
+  return r;
+ }),{auto:['chord','auto','58 × 24 11/16 / 60 × 26 11/16',true],edge:['59 1/2 × 26 13/16 / 61 1/2 × 28 13/16',true],old:[true,'59 1/2 × 39 15/16 / 61 1/2 × 41 15/16',true,true],oldAuto:'48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',
+  L:['37 × 71 / 38 × 71',true],Lrect:['37 × 71 / 37 × 71',true]});
+
+ eq('тот же рез в строке заказа: размер реза и площадь к оплате — по выбору у фигуры; готовый контур не меняется',await p.evaluate(()=>{
+  const r={},fin=[];['chord',''].forEach(v=>{ncMk(ncZ,[7,4]);const e=shapeLayEdges(shapeLayFrom(sDraft),sDraft.source.preview.segments).sort((a,b)=>Math.abs(a.len-32.445)-Math.abs(b.len-32.445))[0];shapeLaySet(sDraft,'edge',e.i);if(!v)delete sDraft.notchCut;
+   const d=normalizeShapeDef(sDraft),pr=ShapeModule.dxfProductionResult(d),c=pr.cutting,line={id:'L1',width16:Math.round(pr.width*16),height16:Math.round(pr.height*16),qty:1};
+   const G=ShapeModule.dxfEdges(d).map(g=>({id:g.id,ops:[]})),plan=salesEffectiveLiteContour(line,d,G,6,null,{thicknessMm:6});
+   r[v||'rect']=[[plan.cutW,plan.cutH,plan.footprint.width*plan.footprint.height/144].map(x=>+x.toFixed(2)).join(' '),Math.abs(plan.cutH-c.height)<1e-6&&plan.cuttingPoints.length===c.points.length];fin.push(pr.points?JSON.stringify(pr.points):JSON.stringify(c.finishedPoints));});
+  r.fin=fin[0]===fin[1];return r;
+ }),{chord:['59.48 26.78 12.31',true],rect:['59.48 39.93 17.91',true],fin:true});
+
+ eq('переключатель NOTCH: у размеров реза, только у фигуры с вырезом в углу; клик меняет рез и Auto; у Smart — рядом с Cut size',await (async()=>{
+  const r={},sw=()=>p.evaluate(()=>[...document.querySelectorAll('.shape-notch-cut button')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join(' | '));
+  await p.evaluate(()=>{ncMk(ncZ,[7,4]);setShapeView('cutting');});r.z=[await sw(),await p.evaluate(()=>!!document.querySelector('.shape-prod-machine-kpi .shape-notch-cut'))];
+  await p.click('.shape-notch-cut button:nth-child(2)');r.rect=[await sw(),await p.evaluate(()=>ncAt()),await p.evaluate(()=>/39 15\/16|34 7\/16/.test(document.querySelector('.shape-prod-machine-kpi').textContent))];
+  await p.click('.shape-notch-cut button:nth-child(1)');r.back=[await sw(),await p.evaluate(()=>ncAt())];
+  await p.evaluate(()=>{ncMk([[0,0],[40,0],[50,30],[0,30]]);setShapeView('cutting');});r.none=await sw();
+  await p.evaluate(()=>{cancelShapeEdit();openShapeNew('smart');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';setShapeCorner('tr','single');setShapeC('41');setShapeExtra('E','30');setShapeExtra('F','15');render();setShapeView('cutting');});
+  r.smart=[await sw(),await p.evaluate(()=>ncAt()),await p.evaluate(()=>!!document.querySelector('.smart-kpis .shape-notch-cut'))];await p.click('.shape-notch-cut button:nth-child(2)');r.smartRect=await p.evaluate(()=>ncAt());
+  await p.evaluate(()=>cancelShapeEdit());return r;
+ })(),{z:['Point to point* | Rectangle',true],rect:['Point to point | Rectangle*','48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',true],back:['Point to point* | Rectangle','58 × 24 11/16 / 60 × 26 11/16'],none:'',
+  smart:['Point to point* | Rectangle','37 × 71 / 38 × 71',true],smartRect:'37 × 71 / 37 × 71'});
 };

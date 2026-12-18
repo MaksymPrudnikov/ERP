@@ -276,13 +276,15 @@ module.exports=async function({page,eq}){
   const out={},L=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]],dots=[[0,0],[37,0],[37,10],[37,20],[17,20],[17,71],[8,71],[0,71]];
   const own=P=>P.map((_,i)=>'e'+i),lines=ids=>Object.fromEntries(ids.map(i=>[i,'line'])),text=P=>P.map(q=>q.map(v=>+v.toFixed(3)).join(',')).join(' ');
   const cut=(P,o)=>{o=o||{};const ids=o.ids||own(P);return shapePrepareCuttingContour(P,o.dist||P.map(()=>0),ids,o.types||lines(ids));};
-  const order=make=>{
+  const order=(make,chord)=>{
    tab='configurators';
    openShapeNew('rectangle');
    sDraft.w='37';
    sDraft.h='71';
    sDraft.thickness='6';
    make();
+   /* Rectangle: правило 14.12 — для сохранённых раньше фигур и по выбору; у новых — от вершины до вершины (18.12.2026). */
+   if(!chord)delete sDraft.notchCut;
    const def=normalizeShapeDef(sDraft);
    cancelShapeEdit();
    const id=oqOrder(oqCustomer());
@@ -299,7 +301,7 @@ module.exports=async function({page,eq}){
    salesDraftDrop();
    return res;
   };
-  const custom=P=>order(()=>{setShapeType('custom');sDraft.polygon=P.map(([x,y],i)=>({x:String(x),y:String(y),id:'PV'+(i+1)}));});
+  const custom=(P,chord)=>order(()=>{setShapeType('custom');sDraft.polygon=P.map(([x,y],i)=>({x:String(x),y:String(y),id:'PV'+(i+1)}));},chord);
   const sketch=P=>order(()=>{
    const s=ShapeSketch.empty(),V=P.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);
    V.forEach((id,i)=>ShapeSketch.addSide(s,id,V[(i+1)%V.length]));
@@ -307,6 +309,7 @@ module.exports=async function({page,eq}){
   });
   out.clean=custom(L);
   out.custom=custom(dots);
+  out.chord=custom(L,true);
   out.sketch=sketch(dots);
   out.door=text(cut([[0,0],[40,0],[40,30],[37,30],[37,40],[40,40],[40,70],[30,70],[30,80],[0,80]]).points);
   const two=[[0,0],[37,0],[37,20],[17,20],[17,69],[16.41,70.41],[15,71],[0,71]],ids=['b','r','n1','n2','R','R','t','l'];
@@ -331,27 +334,29 @@ module.exports=async function({page,eq}){
  });
  eq('рез: L из Custom с лишними точками на сторонах — как чистая: прямоугольник, без бордера, та же площадь к оплате',split.custom,split.clean);
  eq('рез: такая же L из 2D sketch — тоже',split.sketch,split.clean);
+ /* 18.12.2026: у новой фигуры — от вершины до вершины; косая сторона реза получает бордер 1″, к оплате 38 × 71. */
+ eq('рез: новая L в заказе — от вершины до вершины, бордер на косой; Rectangle — 37 × 71 без бордера',[split.chord,split.clean],['5 37 71 1 18.8','4 37 71 0 18.3']);
  eq('рез: вырез в углу и выемка на той же стороне — прямоугольник',split.door,'0,0 40,0 40,80 0,80');
  eq('рез: скругление из двух отрезков у выреза — дуга, а не сторона',split.arc,'0,0 37,0 37,71 0,71');
  eq('рез: шум координат на стороне с выемкой — припуск стороны, а не стенок выемки',split.noise,[.1,.2,.2,.2]);
  eq('рез: точка, вдавленная шумом, не выводит рез за стекло',split.dent,'0,0 37,0 37,20 30,60 0,60');
  eq('рез: случайные фигуры с точками на сторонах, с шумом координат и без, — полный прямоугольник, угол стекла не теряется',split.random,[0,0,0,0,0]);
 
- eq('L 37 × 71 с вырезом 20 × 51: Custom, 2D sketch и Smart (раньше «corner steps do not fit») — рез, место на листе, площадь и файл станка одинаковые, бордера нет; верхние вырезы внахлёст — отказ',await p.evaluate(()=>{
+ eq('L 37 × 71 с вырезом 20 × 51: Custom, 2D sketch и Smart (раньше «corner steps do not fit») — рез, место на листе, площадь и файл станка одинаковые: Rectangle — без бордера, от вершины до вершины (новая фигура) — 38 × 71; верхние вырезы внахлёст — отказ',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];DB.glassSheet=[normalizeGlassSheet({productCode:'6CLEAR',supplier:'Vitro',sheetWIn:96,sheetHIn:130,availability:'stock'})];const Q=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]];
   const smart=(e,f,c)=>{setShapeType('smart');sDraft.w='37';sDraft.h='71';render();setShapeCorner('tr','single');setShapeExtra('E',e);setShapeExtra('F',f);setShapeC(c);};
-  const order=make=>{
-   tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';make();sDraft=normalizeShapeDef(sDraft);const def=JSON.parse(JSON.stringify(sDraft));cancelShapeEdit();
+  const order=(make,chord)=>{
+   tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';make();if(!chord)delete sDraft.notchCut;sDraft=normalizeShapeDef(sDraft);const def=JSON.parse(JSON.stringify(sDraft));cancelShapeEdit();
    const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);salesSelectMakeup(soDraft.makeups[0].id);salesSetUnitType('single');soDraft.makeups[0].panes.forEach(x=>{x.heatTreatmentId='HT-AN';});
    const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:592,height16:1136,qty:1,mark:'L'});def.id='QL-'+id;def.ownerLineId=l.id;DB.shapeDef.push(normalizeShapeDef(def));l.shapeRef=normalizeShapeRef({id:def.id,revision:def.revision||0});
    soDraft.lines=[l];salesLineChargeRows(l).forEach(r=>{salesEnsureChargePricing(l,r).orderRate=1;});if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();oqThrough(id,'verified');
    const o=salesRecord(id),plan=salesEffectiveCuttingPlan(o.lines[0],null,o),z=plan.lites[0],b=fabEdgeBounds(z.cuttingPoints),n=glassBatchAssign(glassBatchRows([o]),{}).number,g=cutPlanRun(n).plan.groups[0],mv=cutTrialSheet(n,g.glass,g.sheets[0].no,'maver');
    return [z.cuttingPoints.length,b.maxX-b.minX,b.maxY-b.minY,z.safetyBorder.value,z.footprint.width,z.footprint.height,salesLineAreas(o.lines[0],o).billable,!!cutTrialMaver(mv).data].join(' ');
   };
-  const custom=order(()=>{setShapeType('custom');sDraft.polygon=Q.map(([x,y],i)=>({x:String(x),y:String(y),id:'PV'+(i+1)}));}),sketch=order(()=>{const s=ShapeSketch.empty(),V=Q.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);V.forEach((id,i)=>ShapeSketch.addSide(s,id,V[(i+1)%V.length]));shapeSketchSave(s);}),sm=order(()=>smart('51','20','20'));
+  const all=ch=>[order(()=>{setShapeType('custom');sDraft.polygon=Q.map(([x,y],i)=>({x:String(x),y:String(y),id:'PV'+(i+1)}));},ch),order(()=>{const s=ShapeSketch.empty(),V=Q.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);V.forEach((id,i)=>ShapeSketch.addSide(s,id,V[(i+1)%V.length]));shapeSketchSave(s);},ch),order(()=>smart('51','20','20'),ch)],[custom,sketch,sm]=all(false),C=all(true);
   tab='configurators';openShapeNew('rectangle');smart('20','30','51');setShapeCorner('tl','single');setShapeExtra('E','20');setShapeExtra('F','20');Object.keys(sDraft.smart.extraEdges).forEach(k=>setShapeExtra(k,'20'));const over=shapeDraftResult();cancelShapeEdit();
-  return {custom,same:[sketch===custom,sm===custom],over:[over.valid,(over.errors||[]).some(x=>/corner notches overlap by 3″/.test(x))]};
- }),{custom:'4 37 71 0 37 71 18.3 true',same:[true,true],over:[false,true]});
+  return {custom,same:[sketch===custom,sm===custom],chord:[C[0],C[1]===C[0],C[2]===C[0]],over:[over.valid,(over.errors||[]).some(x=>/corner notches overlap by 3″/.test(x))]};
+ }),{custom:'4 37 71 0 37 71 18.3 true',same:[true,true],chord:['5 37 71 1 38 71 18.8 true',true,true],over:[false,true]});
 
  eq('Cutting Shape: линия размера — по резу, а не по бордеру',await p.evaluate(()=>{
   cancelShapeEdit();tab='configurators';openShapeNew('custom');sDraft.polygon=[[0,0],[0,60],[20,60],[50,20],[50,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));sDraft.w='50';sDraft.h='60';sDraft.thickness='10';

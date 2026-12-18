@@ -343,12 +343,15 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   Cutting Shape shows (14 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
 - **One cutting rule for every shape** — Smart, Custom, 2D sketch, DXF (owner, 14 Dec 2026):
-  - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — the two sides are cut to the corner where they meet, the
-    notch is made later. An L of 37 × 71 is cut as a 37 × 71 rectangle, the notch adds no border. Extra points on a side
-    and one more notch on it change nothing;
+  - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — a choice of the shape, the **NOTCH** switch on the Cutting
+    Shape next to the cut sizes (only for a shape with such a notch; 18 Dec 2026). **Point to point** — a straight line from corner
+    to corner, the default of new shapes; **Rectangle** — the two sides run to the corner where they meet, as in shapes saved
+    before. The notch is made later either way, the table never cuts into the glass. The slanted cut side gets a Safety Border: an
+    L of 37 × 71 in 6 mm is billed as 38 × 71, with Rectangle — 37 × 71. On slanted shapes Point to point removes the extra top:
+    a Z of 59 1/2 × 26 13/16 is cut 59 1/2 × 26 13/16 instead of 39 15/16;
   - **a recess in one side** (U, V) — the side is cut straight across it;
   - any other inward part (an arrow) — a straight line from tip to tip.
-  A sloped top runs on to the corner: the cut can be slightly taller than the glass, the billed area does not grow.
+  With Rectangle a sloped top runs on to the corner: the cut can be taller than the glass.
 - **A notch larger than the rest of the side** is allowed in Smart (37 × 71 with a 20 × 51 notch: A 71, B 37, C 20, E 51, F 20).
   Top notches that run into each other — “the corner notches overlap”. In Smart the notch has its own work (Hand notch / CNC
   notch); for Custom, 2D sketch and DXF add it yourself (+ Add service).
