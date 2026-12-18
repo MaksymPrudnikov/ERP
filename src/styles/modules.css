@@ -1068,3 +1068,9 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-lay-row .shape-lay-seg button:first-child{border-left:0}.shape-lay-row .shape-lay-seg button:not(.on):hover{background:var(--surface-2)}
 .shape-lay-row .shape-lay-seg button.on{background:var(--accent);color:var(--on-solid);font-weight:700}
 .shape-lay-row small{display:block;margin-top:4px;color:var(--text-3);font-size:11px}
+/* Рез выреза в углу: Point to point | Rectangle (shape-lay-edge-ui) */
+.shape-prod-machine-kpi{align-items:center}.shape-notch-kpi{display:inline-flex;align-items:center;gap:7px;padding-left:20px;border-left:1px solid var(--line)}
+.shape-notch-cut{display:inline-flex;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2)}
+.shape-notch-cut button{display:inline-flex;align-items:center;gap:5px;height:20px;margin:0;padding:0 9px 0 7px;border:0;border-radius:999px;background:transparent;box-shadow:none;color:var(--text-2);font:500 11px/1 var(--font);white-space:nowrap}
+.shape-notch-cut button svg{width:15px;height:12px;max-height:none;background:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}.shape-notch-cut button .n{stroke-width:1;stroke-dasharray:1.6 1.6;opacity:.75}
+.shape-notch-cut button:not(.on):hover{color:var(--text)}.shape-notch-cut button.on{background:var(--surface);color:var(--warning);font-weight:650;box-shadow:0 1px 2px rgba(15,23,42,.14)}

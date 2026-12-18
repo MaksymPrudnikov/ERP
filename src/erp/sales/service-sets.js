@@ -350,7 +350,7 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
     /* На стол — внешняя оболочка, та же, что на Cutting Shape (владелец, 10.12.2026: «внешне можно, а вовнутрь нельзя»;
        аудит 13.12.2026: батч и файлы станка резали по самой фигуре). */
     var dxfTypes={};ShapeModule.dxfEdges(shape).forEach(function(e){if(e&&e.id!=null)dxfTypes[e.id]=e.type;});
-    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds,dxfTypes);
+    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds,dxfTypes,shape.notchCut);
     var off=shapeOffsetVariable(contour.points,contour.dist);
     if(!off.valid)return {valid:false,reason:'Effective cutting offset failed: '+off.error};
     var fb=fabEdgeBounds(points),cb=fabEdgeBounds(off.points);
@@ -392,7 +392,7 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   /* Рез — по тому же правилу, что у всех (shapePrepareCuttingContour). */
   var types={};groups.forEach(function(g){types[g.id]='line';});
   (shapeIsDxfSource(shape)?ShapeModule.dxfEdges(shape):geo&&geo.edges||[]).forEach(function(e){types[e.id]=e.type;});
-  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids,types);
+  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids,types,shape.notchCut);
   var cut=shapeOffsetVariable(contour.points,contour.dist);
   if(!cut.valid)return {valid:false,reason:'Effective cutting offset failed: '+cut.error};
   /* У сдвинутого внутрь контура кромки КОРОЧЕ — по ним и считается счёт, иначе

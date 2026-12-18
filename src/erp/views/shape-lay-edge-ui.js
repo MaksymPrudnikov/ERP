@@ -9,7 +9,7 @@
    Новая фигура — Auto; поворот только при выигрыше ≥ 5 % площади реза.
    IN : sDraft, shape/lay-edge, ShapeModule.compute, shapeHoleCenters, shapeManufacturingGeometry,
         shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
-   OUT: sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
+   OUT: shapeNotchCutSet, shapeNotchCutHTML (рез выреза в углу), shapeLayChords, sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
         shapeLaySketchKeep, shapeLaySketchHoles
    ===================================================================== */
 let sLayPick=false;
@@ -24,9 +24,19 @@ function shapeLayRefuse(def){
   return '';
 }
 function shapeLaySize(P){var b=fabEdgeBounds(P);return {width16:Math.round((b.maxX-b.minX)*16),height16:Math.round((b.maxY-b.minY)*16)};}
+/* Стороны реза через вырез: прямые от вершины до вершины, которых у стекла нет. Auto кладёт на X и их (владелец 18.12.2026:
+   «строить максимально с меньшим количеством вейстеджа»). Только у фигуры с резом от вершины до вершины. */
+function shapeLayChords(def,from){
+  if(def.notchCut!=='chord')return [];
+  var C=shapePrepareCuttingContour(from,from.map(function(){return 0;}),ShapeModule.dxfPointEdgeIds(def),null,'chord'),Q=C.points,n=from.length;if(!C.reduced)return [];
+  return Q.map(function(a,k){
+    var b=Q[(k+1)%Q.length],i=from.findIndex(function(p){return p[0]===a[0]&&p[1]===a[1];}),q=from[(i+1)%n];
+    return i<0||q[0]===b[0]&&q[1]===b[1]?null:{i:i,a:a,b:b,len:Math.hypot(b[0]-a[0],b[1]-a[1])};
+  }).filter(function(e){return e&&e.len>=.5;}).sort(function(x,y){return y.len-x.len;}).slice(0,8);
+}
 /* Auto: прямоугольник реза с бордером меньше всего. Равные — как нарисовано, потом длинная кромка. */
 function shapeLayBest(def,from){
-  var cands=[{edge:0,m:shapeLayIdentity()}].concat(shapeLayEdges(from,def.source.preview.segments).filter(function(e){return e.len>=.5;}).slice(0,8).map(function(e){return {edge:e.i,m:shapeLayMatrix(from,e.i)};}));
+  var cands=[{edge:0,m:shapeLayIdentity()}].concat(shapeLayEdges(from,def.source.preview.segments).filter(function(e){return e.len>=.5;}).slice(0,8).map(function(e){return {edge:e.i,m:shapeLayMatrix(from,e.i)};}),shapeLayChords(def,from).map(function(e){return {edge:e.i,m:shapeLayMatrixOn(from,e.a,e.b)};}));
   /* Мера одна для всех: рез (footprint), если он посчитан у каждого варианта, иначе габарит контура. */
   var all=cands.map(function(c){
     var P=shapeLayPoints(from,c.m),d=JSON.parse(JSON.stringify(def)),f=null;
@@ -99,6 +109,22 @@ function shapeLayAdopt(def,mode,edge){
   var r=shapeLaySet(def,mode,edge);
   if(!r.ok){var d=shapeLaySet(def,'drawn',0);if(!d.ok)delete def.source.lay;}
   return r.ok?'':r.msg;
+}
+
+/* ---------- Рез выреза в углу ---------- */
+/* Point to point | Rectangle — маленький переключатель у размеров реза, только у фигуры с вырезом в углу (владелец 18.12.2026:
+   «контролируемая опция… кнопки как-то красиво, а не так, что они вроде в стиле, но выглядят лишними»). */
+function shapeNotchCutSet(v){
+  if(!sDraft)return;
+  if(v==='chord')sDraft.notchCut='chord';else delete sDraft.notchCut;
+  if(shapeLayModeOf(sDraft)==='auto')shapeLaySet(sDraft,'auto',0);
+  render();
+}
+function shapeNotchCutHTML(cut){
+  if(!cut||!cut.cornerNotch||!sDraft)return '';
+  var on=sDraft.notchCut==='chord'?'chord':'',glass="<path class='n' d='M7.5 1.5V6.5H13.5'/>";
+  return `<span class='shape-notch-cut'>${[['chord','Point to point','M1.5 10.5V1.5H7.5L13.5 6.5V10.5Z','Straight from corner to corner'],['','Rectangle','M1.5 10.5V1.5H13.5V10.5Z','Sides run to their corner']].map(function(o){
+    return `<button type='button' title='${o[3]}'${on===o[0]?" class='on'":''} ${onAct('click',shapeNotchCutSet,o[0])}><svg viewBox='0 0 15 12' aria-hidden='true'><path d='${o[2]}'/>${glass}</svg>${o[1]}</button>`;}).join('')}</span>`;
 }
 
 /* ---------- Строка Orientation ---------- */

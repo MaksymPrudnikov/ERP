@@ -209,16 +209,19 @@ function shapeConcaveVertex(P,i,orient){
 /* Контур реза — одно правило для всех фигур: Smart, Custom, 2D sketch, DXF, пресеты (владелец 14.12.2026: «почему у нас для
    фигур разные правила реза, если резать будем на одном столе»). Стол режет снаружи, внутрь стекла не заходит (10.12.2026:
    «внешне можно, а вовнутрь нельзя»); вырезы делают после кромки:
-   1. вырез в углу, между двумя разными сторонами, — стороны идут до своего угла (shapeCornerNotches);
+   1. вырез в углу, между двумя разными сторонами, — по выбору у фигуры (def.notchCut, владелец 18.12.2026: «базово пусть
+      стоит от вершины до вершины, а если нужно прямоугольник, то прямоугольник»): 'chord' — прямой от вершины до вершины,
+      так у новых фигур; пусто — стороны идут до своего угла (shapeCornerNotches), так у сохранённых раньше;
    2. выемка на одной стороне — сторона идёт прямо через неё;
    3. остальное вогнутое — прямой от выступа к выступу.
    Припуск стенок выреза в наружный контур не поднимается: их шлифуют от готового края, внутри выреза. Чертёж и Finished
    DXF — фигура как есть. До 14.12 Smart и пресеты заливались своим способом (shapeFillNotches).
    types — номер кромки → 'line', 'arc' и другие; без него дуга — три и больше отрезков с одним номером. Номера нет в
    types — то же правило по числу отрезков, а не прямая: иначе новый источник фигур, у которого номера точек и кромок
-   разошлись, молча резал бы дугу с припуском прямой (аудит 15.12.2026). */
-function shapePrepareCuttingContour(points,dist,ids,types){
-  var P=(points||[]).map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice(),c={points:P,dist:D,ids:I,reduced:false,removed:0},n=P.length;if(n<4)return c;
+   разошлись, молча резал бы дугу с припуском прямой (аудит 15.12.2026).
+   Ответ: points, dist, ids; corner — у фигуры есть вырез в углу, выбор на неё действует. */
+function shapePrepareCuttingContour(points,dist,ids,types,notch){
+  var P=(points||[]).map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice(),c={points:P,dist:D,ids:I,reduced:false,removed:0,corner:false},n=P.length;if(n<4)return c;
   var orient=fabSignedArea(P)>=0?1:-1,concave=false,i;
   for(i=0;i<n;i++)if(shapeConcaveVertex(P,i,orient)){concave=true;break;}
   if(!concave)return c;
@@ -252,7 +255,8 @@ function shapePrepareCuttingContour(points,dist,ids,types){
     return {id:id,dist:on==null?all:on};
   };
   /* Вырез в углу: вместо точек от конца одной стороны до начала другой — их общий угол, дальше — сторона за ним. */
-  var corner=shapeCornerNotches(P,I,keep,orient,types);
+  var corner=shapeCornerNotches(P,I,keep,orient,types);out.corner=Object.keys(corner).length>0;
+  if(notch==='chord')corner={};
   keep.forEach(function(a,k){
     if(corner[k]==='skip')return;
     var s=side(a,keep[(k+1)%keep.length]);
@@ -300,7 +304,7 @@ function shapeCornerNotches(P,I,keep,orient,types){
 function shapeCuttingGeometry(def,geo,fg){
   var points=(geo.points||[]).map(function(p){return p.slice();}),ids=geo.pointEdgeIds||[],dist=points.map(function(_,i){var e=(geo.edges||[])[i]||{id:ids[i]};return shapeEdgeAllowance(def,e);});
   var types={};(geo.edges||[]).forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
-  var contour=shapePrepareCuttingContour(points,dist,ids,types);
+  var contour=shapePrepareCuttingContour(points,dist,ids,types,def.notchCut);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,finishedPoints:points,points:[],holes:[],cutouts:[],hardware:[],warnings:[]};
   var b=fabEdgeBounds(off.points),curves=(geo.edges||[]).some(function(e){return e.type!=='line';}),warnings=[];
   if(curves)warnings.push('Curved cutting contour is tessellated to the Shape sampling tolerance; verify the target machine postprocessor.');
@@ -310,7 +314,7 @@ function shapeCuttingGeometry(def,geo,fg){
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);
   if(border.manualRequired)warnings.push('Safety Border has no automatic value for this thickness — set it manually before cutting.');
   if(contour.reduced)warnings.push('Notches and cutouts are excluded from the cutting contour — they are fabricated after edgework.');
-  return {valid:true,points:off.points,finishedPoints:points,edgeIds:(contour.ids||[]).slice(),allowances:(contour.dist||[]).slice(),notchesRemoved:contour.removed,holes:holes,cutouts:cutouts,hardware:hardware,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,width:b.maxX-b.minX,height:b.maxY-b.minY,safetyBorder:border,footprint:footprint,warnings:warnings,toleranceIn:1/256};
+  return {valid:true,points:off.points,finishedPoints:points,edgeIds:(contour.ids||[]).slice(),allowances:(contour.dist||[]).slice(),notchesRemoved:contour.removed,cornerNotch:contour.corner,holes:holes,cutouts:cutouts,hardware:hardware,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,width:b.maxX-b.minX,height:b.maxY-b.minY,safetyBorder:border,footprint:footprint,warnings:warnings,toleranceIn:1/256};
 }
 function shapeMachinePayload(result){
   if(!result||!result.valid||!result.cutting||!result.cutting.valid)return null;

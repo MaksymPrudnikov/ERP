@@ -8,7 +8,7 @@
    IN : точки контура как нарисовано (source.lay.from или preview.points),
         segments превью, shapeDxfCoord, shapeHoleCenters (shape/schema)
    OUT: SHAPE_LAY_MODES, shapeLayNormalize, shapeLayMap, shapeLayUnmap,
-        shapeLayIdentity, shapeLayEdges, shapeLayMatrix, shapeLayPoints,
+        shapeLayIdentity, shapeLayEdges, shapeLayMatrix, shapeLayMatrixOn, shapeLayPoints,
         shapeLaySame, shapeLayNearEdges, shapeLayDrawnPreview, shapeLayNotes
 
    source.lay = {mode, edge, from, c, s, dx, dy}: from — контур как нарисовано
@@ -43,8 +43,10 @@ function shapeLayEdges(points,segments){
 }
 function shapeLayArea(P){var s=0;for(var i=0,n=P.length;i<n;i++){var a=P[i],b=P[(i+1)%n];s+=a[0]*b[1]-b[0]*a[1];}return s/2;}
 /* Поворот, при котором кромка i лежит на X, стекло над ней, нижний левый угол габарита в 0,0. */
-function shapeLayMatrix(from,i){
-  var n=from.length,a=from[i],b=from[(i+1)%n],t=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+function shapeLayMatrix(from,i){return shapeLayMatrixOn(from,from[i],from[(i+1)%from.length]);}
+/* То же для любой прямой a → b по обходу контура: сторона реза через вырез. */
+function shapeLayMatrixOn(from,a,b){
+  var t=-Math.atan2(b[1]-a[1],b[0]-a[0]);
   if(shapeLayArea(from)<0)t+=Math.PI;
   var c=Math.cos(t),s=Math.sin(t);
   /* Кратный 90° поворот — точные 0 и ±1: шум 1e-17 не должен сдвигать отверстия. */
