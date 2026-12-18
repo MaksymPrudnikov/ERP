@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lDXhZpkd8s19ryBCiyBPzXcAZPoxfIh7X6JwbpAom5o=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rWaA4F0TF+7bOR66/LbZoWxr3U5kTFglpgvdzwFHWkc=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -1425,6 +1425,14 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-lay-row .shape-lay-seg button:first-child{border-left:0}.shape-lay-row .shape-lay-seg button:not(.on):hover{background:var(--surface-2)}
 .shape-lay-row .shape-lay-seg button.on{background:var(--accent);color:var(--on-solid);font-weight:700}
 .shape-lay-row small{display:block;margin-top:4px;color:var(--text-3);font-size:11px}
+/* Рез выреза в углу — два значка последней ячейкой полосы размеров (shape-lay-edge-ui) */
+body.shape-workspace-mode .smart-kpis:has(.shape-notch-cell)>div{min-width:104px}
+body.shape-workspace-mode .smart-kpis>.shape-notch-cell{position:sticky;right:-4px;flex:0 0 auto;min-width:0!important;display:flex;align-items:center;gap:8px;background:var(--surface-2)}
+.shape-notch-cut{display:inline-flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;background:var(--surface)}
+.shape-notch-cut button{display:grid;place-items:center;width:32px;height:24px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text-3)}
+.shape-notch-cut button+button{border-left:1px solid var(--line-strong)}
+.shape-notch-cut svg{width:18px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.shape-notch-cut .n{stroke-width:1.1;stroke-dasharray:1.8 1.6}
+.shape-notch-cut button:not(.on):hover{background:var(--surface-2);color:var(--text)}.shape-notch-cut button.on{background:var(--accent);color:var(--on-solid)}
 
 /* ---- src/styles/service-sets.css ---- */
 /* =====================================================================
@@ -5254,7 +5262,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='e2738cce4654';
+var ERP_BUILD='d79e1bf11c0a';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16895,6 +16903,9 @@ function normalizeShapeDef(s){
      базовая кромка стекла (арис до 8 mm, полировка от 10 mm). Список id кромок;
      пустой не хранится — старые формы не меняются. */
   var clean=shapeNormalizeCleanEdges(s.edgeClean);if(clean.length)out.edgeClean=clean;
+  /* Рез выреза в углу (shape/cutting): 'chord' — от вершины до вершины, ставится новой фигуре из DXF и 2D sketch. Пусто —
+     прямоугольник: Smart, пресеты, Custom и всё, что сохранено до 18.12.2026 (рез и площадь к оплате сами не меняются). */
+  if(s.notchCut==='chord')out.notchCut='chord';
   if(source.kind==='dxf'&&source.preview.width16>0&&source.preview.height16>0){out.w=frac64(source.preview.width16/16);out.h=frac64(source.preview.height16/16);}
   else if(type==='circle'&&s.h==null)out.h=out.w;
   if(type==='parallelogram'){
@@ -17232,8 +17243,10 @@ function shapeSafetyBorderPlan(def,pts,ids,edgeTypes){
     if(e.value>max)max=e.value;
     return e;
   });
-  for(i=0;i<n;i++)segValues[i]=byId[String(ids[i]!=null?ids[i]:i)].value;
-  return {edges:list,segValues:segValues,base:base,autoValue:shapeBorderStep(auto),
+  /* autoLine — прямая кромка с бордером от программы, не введённым руками. */
+  var autoLine=new Array(n);
+  for(i=0;i<n;i++){id=String(ids[i]!=null?ids[i]:i);segValues[i]=byId[id].value;autoLine[i]=byId[id].state==='AUTO'&&(!edgeTypes[id]||edgeTypes[id]==='line');}
+  return {edges:list,segValues:segValues,autoLine:autoLine,base:base,autoValue:shapeBorderStep(auto),
     baseState:baseOver?'OVERRIDE':'AUTO',
     state:list.some(function(e){return e.state==='OVERRIDE';})||baseOver?'OVERRIDE':'AUTO',
     value:max,applies:max>0,
@@ -17246,7 +17259,8 @@ function shapeSafetyBorderPlan(def,pts,ids,edgeTypes){
 function shapeBorderFootprint(points,plan){
   var b=fabEdgeBounds(points),w=b.maxX-b.minX,h=b.maxY-b.minY;
   if(!plan||!plan.applies)return {width:shapeBorderStep(w),height:shapeBorderStep(h),sides:[]};
-  var cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2,n=points.length,sides={left:0,right:0,top:0,bottom:0},i,v,key;
+  var cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2,n=points.length,sides={left:0,right:0,top:0,bottom:0},asks=[],tips={},i,v,key;
+  var turn=points.reduce(function(s,p,j){var q=points[(j+1)%n];return s+p[0]*q[1]-q[0]*p[1];},0)>0?1:-1;
   for(i=0;i<n;i++){
     v=(plan.segValues||[])[i]||0;if(!(v>0))continue;
     var a=points[i],c=points[(i+1)%n],mx=(a[0]+c[0])/2,my=(a[1]+c[1])/2;
@@ -17254,6 +17268,9 @@ function shapeBorderFootprint(points,plan){
     if(Math.abs(c[1]-a[1])>=Math.abs(c[0]-a[0])-SHAPE_BORDER_FLAT)key=mx>=cx?'right':'left';
     else key=my>=cy?'top':'bottom';
     if(v>sides[key])sides[key]=v;
+    var ex=c[0]-a[0],ey=c[1]-a[1],flat=key==='top'||key==='bottom';
+    asks.push({side:key,v:v,other:flat?(turn*ey>0?'right':'left'):(turn*ex<0?'top':'bottom'),
+      auto:!!(plan.autoLine&&plan.autoLine[i])&&shapeEdgeNeedsBorder(null,a,c),rise:Math.abs(flat?ey:ex)});
     /* Конец скошенной кромки на стороне габарита отодвигает и эту сторону,
        если кромка уходит за неё: у треугольника вершина — это верх, хотя обе
        боковые кромки по направлению «левая» и «правая» (владелец, 25.11.2026:
@@ -17265,7 +17282,7 @@ function shapeBorderFootprint(points,plan){
     [[a,a[0]-c[0],a[1]-c[1],points[(i-1+n)%n]],[c,c[0]-a[0],c[1]-a[1],points[(i+2)%n]]].forEach(function(e){
       var p=e[0],dx=e[1],dy=e[2],q=e[3],on=function(k,val){return Math.abs(p[k]-val)<SHAPE_BORDER_FLAT;},
           along=function(k,val){return Math.abs(q[k]-val)<SHAPE_BORDER_FLAT;},
-          hit=function(side){if(v>sides[side])sides[side]=v;};
+          hit=function(side){tips[side]=true;if(v>sides[side])sides[side]=v;};
       if(on(0,b.minX)&&dx<0&&!along(0,b.minX))hit('left');
       if(on(0,b.maxX)&&dx>0&&!along(0,b.maxX))hit('right');
       if(on(1,b.minY)&&dy<0&&!along(1,b.minY))hit('bottom');
@@ -17290,6 +17307,17 @@ function shapeBorderFootprint(points,plan){
     }
   }
   Object.keys(straight).forEach(function(side){if(straight[side]!=null)sides[side]=straight[side];});
+  /* Фигура ЛЕЖИТ на стороне прямой кромкой — там 0 (владелец, 18.12.2026: «если я положил фигуру вниз, значит у неё там 0, зачем
+     бордер внизу?»), если каждому косому краю, который просил бордер сюда, его даёт другая сторона того же угла. Остаётся: у дуги,
+     у введённого руками, у вершины на этой стороне и у края, который поднимается меньше бордера, — такую полоску не отломить.
+     Первой убирается сторона, которая экономит больше листа. */
+  var at={left:[0,b.minX],right:[0,b.maxX],bottom:[1,b.minY],top:[1,b.maxY]},saves=function(side){return Math.round((at[side][0]?w:h)*256);};
+  ['bottom','top','left','right'].filter(function(side){
+    var k=at[side][0],val=at[side][1];
+    return sides[side]>0&&!tips[side]&&points.some(function(p,j){var q=points[(j+1)%n];return Math.abs(p[k]-val)<eps&&Math.abs(q[k]-val)<eps&&Math.abs(p[1-k]-q[1-k])>eps;});
+  }).sort(function(x,y){return saves(y)-saves(x);}).forEach(function(side){
+    if(asks.every(function(e){return e.side!==side||e.auto&&sides[e.other]>=e.v&&e.rise>=e.v-eps;}))sides[side]=0;
+  });
   /* pad — отступ по каждой стороне габарита. Бордер меряется по прямой, под
      90°, а не параллельно скосу: стол режет прямыми и зазор до соседней
      детали тоже прямой. Скошенная кромка отодвигает границу от САМОЙ ДАЛЬНЕЙ
@@ -19399,16 +19427,19 @@ function shapeConcaveVertex(P,i,orient){
 /* Контур реза — одно правило для всех фигур: Smart, Custom, 2D sketch, DXF, пресеты (владелец 14.12.2026: «почему у нас для
    фигур разные правила реза, если резать будем на одном столе»). Стол режет снаружи, внутрь стекла не заходит (10.12.2026:
    «внешне можно, а вовнутрь нельзя»); вырезы делают после кромки:
-   1. вырез в углу, между двумя разными сторонами, — стороны идут до своего угла (shapeCornerNotches);
+   1. вырез в углу, между двумя разными сторонами, — по выбору у фигуры (def.notchCut, владелец 18.12.2026: «пусть стоит
+      ректангл базово, а поинт-поинт — для DXF и 2D скетчей»): пусто — стороны идут до своего угла (shapeCornerNotches);
+      'chord' — прямой от вершины до вершины, так у новых фигур из DXF и 2D sketch;
    2. выемка на одной стороне — сторона идёт прямо через неё;
    3. остальное вогнутое — прямой от выступа к выступу.
    Припуск стенок выреза в наружный контур не поднимается: их шлифуют от готового края, внутри выреза. Чертёж и Finished
    DXF — фигура как есть. До 14.12 Smart и пресеты заливались своим способом (shapeFillNotches).
    types — номер кромки → 'line', 'arc' и другие; без него дуга — три и больше отрезков с одним номером. Номера нет в
    types — то же правило по числу отрезков, а не прямая: иначе новый источник фигур, у которого номера точек и кромок
-   разошлись, молча резал бы дугу с припуском прямой (аудит 15.12.2026). */
-function shapePrepareCuttingContour(points,dist,ids,types){
-  var P=(points||[]).map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice(),c={points:P,dist:D,ids:I,reduced:false,removed:0},n=P.length;if(n<4)return c;
+   разошлись, молча резал бы дугу с припуском прямой (аудит 15.12.2026).
+   Ответ: points, dist, ids; corner — у фигуры есть вырез в углу, выбор на неё действует. */
+function shapePrepareCuttingContour(points,dist,ids,types,notch){
+  var P=(points||[]).map(function(p){return p.slice();}),D=(dist||[]).slice(),I=(ids||[]).slice(),c={points:P,dist:D,ids:I,reduced:false,removed:0,corner:false},n=P.length;if(n<4)return c;
   var orient=fabSignedArea(P)>=0?1:-1,concave=false,i;
   for(i=0;i<n;i++)if(shapeConcaveVertex(P,i,orient)){concave=true;break;}
   if(!concave)return c;
@@ -19442,7 +19473,8 @@ function shapePrepareCuttingContour(points,dist,ids,types){
     return {id:id,dist:on==null?all:on};
   };
   /* Вырез в углу: вместо точек от конца одной стороны до начала другой — их общий угол, дальше — сторона за ним. */
-  var corner=shapeCornerNotches(P,I,keep,orient,types);
+  var corner=shapeCornerNotches(P,I,keep,orient,types);out.corner=Object.keys(corner).length>0;
+  if(notch==='chord')corner={};
   keep.forEach(function(a,k){
     if(corner[k]==='skip')return;
     var s=side(a,keep[(k+1)%keep.length]);
@@ -19490,7 +19522,7 @@ function shapeCornerNotches(P,I,keep,orient,types){
 function shapeCuttingGeometry(def,geo,fg){
   var points=(geo.points||[]).map(function(p){return p.slice();}),ids=geo.pointEdgeIds||[],dist=points.map(function(_,i){var e=(geo.edges||[])[i]||{id:ids[i]};return shapeEdgeAllowance(def,e);});
   var types={};(geo.edges||[]).forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
-  var contour=shapePrepareCuttingContour(points,dist,ids,types);
+  var contour=shapePrepareCuttingContour(points,dist,ids,types,def.notchCut);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,finishedPoints:points,points:[],holes:[],cutouts:[],hardware:[],warnings:[]};
   var b=fabEdgeBounds(off.points),curves=(geo.edges||[]).some(function(e){return e.type!=='line';}),warnings=[];
   if(curves)warnings.push('Curved cutting contour is tessellated to the Shape sampling tolerance; verify the target machine postprocessor.');
@@ -19500,7 +19532,7 @@ function shapeCuttingGeometry(def,geo,fg){
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);
   if(border.manualRequired)warnings.push('Safety Border has no automatic value for this thickness — set it manually before cutting.');
   if(contour.reduced)warnings.push('Notches and cutouts are excluded from the cutting contour — they are fabricated after edgework.');
-  return {valid:true,points:off.points,finishedPoints:points,edgeIds:(contour.ids||[]).slice(),allowances:(contour.dist||[]).slice(),notchesRemoved:contour.removed,holes:holes,cutouts:cutouts,hardware:hardware,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,width:b.maxX-b.minX,height:b.maxY-b.minY,safetyBorder:border,footprint:footprint,warnings:warnings,toleranceIn:1/256};
+  return {valid:true,points:off.points,finishedPoints:points,edgeIds:(contour.ids||[]).slice(),allowances:(contour.dist||[]).slice(),notchesRemoved:contour.removed,cornerNotch:contour.corner,holes:holes,cutouts:cutouts,hardware:hardware,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,width:b.maxX-b.minX,height:b.maxY-b.minY,safetyBorder:border,footprint:footprint,warnings:warnings,toleranceIn:1/256};
 }
 function shapeMachinePayload(result){
   if(!result||!result.valid||!result.cutting||!result.cutting.valid)return null;
@@ -21481,6 +21513,8 @@ function shapeFingerprint(def){
   /* Снимок профиля (bar) — подпись, а не новая форма: отпечатки сохранённых форм прежние. */
   if(def.muntin&&def.muntin.enabled){payload.muntin=Object.assign({},def.muntin);delete payload.muntin.bar;}
   if(def.edgeClean&&def.edgeClean.length)payload.edgeClean=def.edgeClean;
+  /* Рез выреза в углу — только когда выбран: отпечатки сохранённых форм прежние. */
+  if(def.notchCut)payload.notchCut=def.notchCut;
   var src=JSON.stringify(payload),h=2166136261;
   for(var i=0;i<src.length;i++){h^=src.charCodeAt(i);h=Math.imul(h,16777619);}return 'shp-'+(h>>>0).toString(16).padStart(8,'0');
 }
@@ -21875,13 +21909,13 @@ function shapeDxfCuttingPlan(def){
      стол не идут); чертёж и Finished DXF — файл как есть. Отверстия и отдельные manufacturing items в файл резки не попадают. */
   var srcIds=shapeDxfPointEdgeIds(def);
   var types={};edges.forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
-  var contour=shapePrepareCuttingContour(points,allowances,srcIds,types);
+  var contour=shapePrepareCuttingContour(points,allowances,srcIds,types,def.notchCut);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,errors:[off.error]};
   var b=fabEdgeBounds(off.points),warnings=[];
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);
   if(border.manualRequired)warnings.push('Safety Border has no automatic value for this thickness — set it manually before cutting.');
   if(contour.reduced)warnings.push('Notches and cutouts are excluded from the cutting contour — they are fabricated after edgework.');
-  return {valid:true,points:off.points,finishedPoints:points,edgeIds:(contour.ids||[]).slice(),allowances:(contour.dist||[]).slice(),notchesRemoved:contour.removed,holes:[],cutouts:[],hardware:[],safetyBorder:border,footprint:footprint,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,width:b.maxX-b.minX,height:b.maxY-b.minY,warnings:warnings,toleranceIn:1/256,edges:edges};
+  return {valid:true,points:off.points,finishedPoints:points,edgeIds:(contour.ids||[]).slice(),allowances:(contour.dist||[]).slice(),notchesRemoved:contour.removed,cornerNotch:contour.corner,holes:[],cutouts:[],hardware:[],safetyBorder:border,footprint:footprint,minX:b.minX,maxX:b.maxX,minY:b.minY,maxY:b.maxY,width:b.maxX-b.minX,height:b.maxY-b.minY,warnings:warnings,toleranceIn:1/256,edges:edges};
 }
 
 const __shapeDxfFingerprint=shapeFingerprint;
@@ -21891,6 +21925,7 @@ shapeFingerprint=function(def){
   var payload={source:{kind:'dxf',fileName:def.source.fileName,fileSize:def.source.fileSize,uploadedAt:def.source.uploadedAt,preview:def.source.preview},thickness:def.thickness,edgeOps:def.edgeOps,manufacturingItems:def.manufacturingItems||[]};
   var annotations=(def.features||[]).filter(function(f){return f.type==='stamp'||f.type==='sandblast';});
   if(annotations.length)payload.features=annotations;
+  if(def.notchCut)payload.notchCut=def.notchCut;
   return shapeStableHash('shp-',payload);
 };
 
@@ -23281,7 +23316,7 @@ function shapeHoleCopies(s,h,step,count,dir,newId){
    IN : точки контура как нарисовано (source.lay.from или preview.points),
         segments превью, shapeDxfCoord, shapeHoleCenters (shape/schema)
    OUT: SHAPE_LAY_MODES, shapeLayNormalize, shapeLayMap, shapeLayUnmap,
-        shapeLayIdentity, shapeLayEdges, shapeLayMatrix, shapeLayPoints,
+        shapeLayIdentity, shapeLayEdges, shapeLayMatrix, shapeLayMatrixOn, shapeLayPoints,
         shapeLaySame, shapeLayNearEdges, shapeLayDrawnPreview, shapeLayNotes
 
    source.lay = {mode, edge, from, c, s, dx, dy}: from — контур как нарисовано
@@ -23316,8 +23351,10 @@ function shapeLayEdges(points,segments){
 }
 function shapeLayArea(P){var s=0;for(var i=0,n=P.length;i<n;i++){var a=P[i],b=P[(i+1)%n];s+=a[0]*b[1]-b[0]*a[1];}return s/2;}
 /* Поворот, при котором кромка i лежит на X, стекло над ней, нижний левый угол габарита в 0,0. */
-function shapeLayMatrix(from,i){
-  var n=from.length,a=from[i],b=from[(i+1)%n],t=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+function shapeLayMatrix(from,i){return shapeLayMatrixOn(from,from[i],from[(i+1)%from.length]);}
+/* То же для любой прямой a → b по обходу контура: сторона реза через вырез. */
+function shapeLayMatrixOn(from,a,b){
+  var t=-Math.atan2(b[1]-a[1],b[0]-a[0]);
   if(shapeLayArea(from)<0)t+=Math.PI;
   var c=Math.cos(t),s=Math.sin(t);
   /* Кратный 90° поворот — точные 0 и ±1: шум 1e-17 не должен сдвигать отверстия. */
@@ -36966,7 +37003,7 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
     /* На стол — внешняя оболочка, та же, что на Cutting Shape (владелец, 10.12.2026: «внешне можно, а вовнутрь нельзя»;
        аудит 13.12.2026: батч и файлы станка резали по самой фигуре). */
     var dxfTypes={};ShapeModule.dxfEdges(shape).forEach(function(e){if(e&&e.id!=null)dxfTypes[e.id]=e.type;});
-    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds,dxfTypes);
+    var contour=shapePrepareCuttingContour(points,pointIds.map(function(id){return allowById[id]||0;}),pointIds,dxfTypes,shape.notchCut);
     var off=shapeOffsetVariable(contour.points,contour.dist);
     if(!off.valid)return {valid:false,reason:'Effective cutting offset failed: '+off.error};
     var fb=fabEdgeBounds(points),cb=fabEdgeBounds(off.points);
@@ -37008,7 +37045,7 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   /* Рез — по тому же правилу, что у всех (shapePrepareCuttingContour). */
   var types={};groups.forEach(function(g){types[g.id]='line';});
   (shapeIsDxfSource(shape)?ShapeModule.dxfEdges(shape):geo&&geo.edges||[]).forEach(function(e){types[e.id]=e.type;});
-  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids,types);
+  var contour=shapePrepareCuttingContour(inner.points,per(groups.map(function(g){return g.allowance||0;})),ids,types,shape.notchCut);
   var cut=shapeOffsetVariable(contour.points,contour.dist);
   if(!cut.valid)return {valid:false,reason:'Effective cutting offset failed: '+cut.error};
   /* У сдвинутого внутрь контура кромки КОРОЧЕ — по ним и считается счёт, иначе
@@ -38379,7 +38416,7 @@ function salesKgText(kg){return kg==null?'—':kg<10?kg.toFixed(2):Math.round(kg
 const SALES_MEASURE_SKIP=new Set(['measure','qty','chargePricing','priceManual','batchedAt','cutStartedAt','batchNo','batchManaged',
  'onHold','holdReason','holdAt','heldUnits','cancelledUnits','shipQueue','mark','notes','weightExtras']);
 let salesMeasureOff=0;
-const SALES_MEASURE_RULES='inches-3';
+const SALES_MEASURE_RULES='inches-4';
 /* Два независимых 32-битных хеша — 16 знаков. */
 function salesMeasureHash(s){
  let a=2166136261,b=5381;
@@ -38413,7 +38450,8 @@ function salesMeasureSig(line,order){
  const by=((line.chargePricing||{})['MUNTIN:section']||{}).by;if(by)parts.push('muntin:'+by);
  /* Метка правил количеств: сменили правило — сменить метку, и записанные раньше строки считаются заново
     (тест «сторож метки» в test/line-measure.js). inches-2 — дюймы кромки как в Spiel (02.11.2026);
-    inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026). */
+    inches-3 — бордер ламината по плите, Lami Polish × панели, допуск 1/256″ у габарита и кромки (03–04.12.2026);
+    inches-4 — бордера нет на стороне, где фигура лежит прямой кромкой (18.12.2026). */
  parts.push(SALES_MEASURE_RULES);
  return salesMeasureHash(JSON.stringify(parts));
 }
@@ -44383,7 +44421,7 @@ function shapeDerivedHTML(r){
     return `<div class='validation-box badbox'><b>Geometry error</b>${errors.map(function(x){return '<div>'+esc(String(x||''))+'</div>';}).join('')}</div>`;
   }
   var req=r.requirements||[],warns=r.warns||[];
-  return `<div class='smart-kpis'><div><span>Finished</span><b>${dimIn16(r.width)} × ${dimIn16(r.height)}</b></div><div><span>Net area</span><b>${(r.area/144).toFixed(2)} ft²</b></div><div><span>Perimeter</span><b>${dimIn16(r.perimeter)}</b></div><div><span>Cut size</span><b>${dimIn16(r.cutting.width)} × ${dimIn16(r.cutting.height)}</b></div>${r.cutting.safetyBorder&&r.cutting.safetyBorder.applies?`<div><span>Safety Border</span><b>${r.cutting.safetyBorder.manualRequired?'not set':dimIn16(r.cutting.safetyBorder.value)+' · '+esc(r.cutting.safetyBorder.state)}</b></div><div><span>Billable footprint</span><b>${dimIn16(r.cutting.footprint.width)} × ${dimIn16(r.cutting.footprint.height)}</b></div>`:''}</div>
+  return `<div class='smart-kpis'><div><span>Finished</span><b>${dimIn16(r.width)} × ${dimIn16(r.height)}</b></div><div><span>Net area</span><b>${(r.area/144).toFixed(2)} ft²</b></div><div><span>Perimeter</span><b>${dimIn16(r.perimeter)}</b></div><div><span>Cut size</span><b>${dimIn16(r.cutting.width)} × ${dimIn16(r.cutting.height)}</b></div>${r.cutting.safetyBorder&&r.cutting.safetyBorder.applies?`<div><span>Safety Border</span><b>${r.cutting.safetyBorder.manualRequired?'not set':dimIn16(r.cutting.safetyBorder.value)+' · '+esc(r.cutting.safetyBorder.state)}</b></div><div><span>Billable footprint</span><b>${dimIn16(r.cutting.footprint.width)} × ${dimIn16(r.cutting.footprint.height)}</b></div>`:''}${shapeNotchCutHTML(r.cutting)}</div>
     ${sView==='cutting'&&typeof shapeProdBorderField==='function'?shapeProdBorderField():''}
     ${sView==='cutting'&&typeof shapeProdAllowanceField==='function'?shapeProdAllowanceField():''}
     <div class='shape-requirements ${req.length?'':'empty'}'><b>Manufacturing requirements</b>${req.length?shapeRequirementRows(req).map(function(q){return `<span><i>${esc(q.stationClass)}</i> ${esc(q.label)}${q.n>1?' × '+q.n:''}</span>`;}).join(''):'<span>No additional operations</span>'}</div>
@@ -48180,7 +48218,7 @@ function shapeRefPickOverlaySvg(T){
    Новая фигура — Auto; поворот только при выигрыше ≥ 5 % площади реза.
    IN : sDraft, shape/lay-edge, ShapeModule.compute, shapeHoleCenters, shapeManufacturingGeometry,
         shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
-   OUT: sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
+   OUT: shapeNotchCutSet, shapeNotchCutHTML (рез выреза в углу), shapeLayChords, sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
         shapeLaySketchKeep, shapeLaySketchHoles
    ===================================================================== */
 let sLayPick=false;
@@ -48195,27 +48233,41 @@ function shapeLayRefuse(def){
   return '';
 }
 function shapeLaySize(P){var b=fabEdgeBounds(P);return {width16:Math.round((b.maxX-b.minX)*16),height16:Math.round((b.maxY-b.minY)*16)};}
+/* Стороны реза через вырез: прямые от вершины до вершины, которых у стекла нет. Auto кладёт на X и их (владелец 18.12.2026:
+   «строить максимально с меньшим количеством вейстеджа»). Только у фигуры с резом от вершины до вершины. */
+function shapeLayChords(def,from){
+  if(def.notchCut!=='chord')return [];
+  var C=shapePrepareCuttingContour(from,from.map(function(){return 0;}),ShapeModule.dxfPointEdgeIds(def),null,'chord'),Q=C.points,n=from.length;if(!C.reduced)return [];
+  return Q.map(function(a,k){
+    var b=Q[(k+1)%Q.length],i=from.findIndex(function(p){return p[0]===a[0]&&p[1]===a[1];}),q=from[(i+1)%n];
+    return i<0||q[0]===b[0]&&q[1]===b[1]?null:{i:i,a:a,b:b,len:Math.hypot(b[0]-a[0],b[1]-a[1])};
+  }).filter(function(e){return e&&e.len>=.5;}).sort(function(x,y){return y.len-x.len;}).slice(0,8);
+}
 /* Auto: прямоугольник реза с бордером меньше всего. Равные — как нарисовано, потом длинная кромка. */
 function shapeLayBest(def,from){
-  var cands=[{edge:0,m:shapeLayIdentity()}].concat(shapeLayEdges(from,def.source.preview.segments).filter(function(e){return e.len>=.5;}).slice(0,8).map(function(e){return {edge:e.i,m:shapeLayMatrix(from,e.i)};}));
+  var cands=[{edge:0,m:shapeLayIdentity()}].concat(shapeLayEdges(from,def.source.preview.segments).filter(function(e){return e.len>=.5;}).slice(0,8).map(function(e){return {edge:e.i,m:shapeLayMatrix(from,e.i)};}),shapeLayChords(def,from).map(function(e){return {edge:e.i,m:shapeLayMatrixOn(from,e.a,e.b)};}));
   /* Мера одна для всех: рез (footprint), если он посчитан у каждого варианта, иначе габарит контура. */
   var all=cands.map(function(c){
     var P=shapeLayPoints(from,c.m),d=JSON.parse(JSON.stringify(def)),f=null;
     d.source.preview=Object.assign({},d.source.preview,{points:P},shapeLaySize(P));delete d.source.lay;
+    /* Отверстия резу не нужны, а на примерке они остались бы на старом месте, вне стекла: рез не считался, и Auto мерил без бордера. */
+    d.manufacturingItems=[];
     d.w=frac64(d.source.preview.width16/16);d.h=frac64(d.source.preview.height16/16);
     try{var r=ShapeModule.compute(d);f=r&&r.productionCutting&&r.productionCutting.footprint;}catch(e){f=null;}
     var b=fabEdgeBounds(P);return {c:c,f:f&&f.width>0&&f.height>0?f.width*f.height:0,b:(b.maxX-b.minX)*(b.maxY-b.minY)};
-  }),useF=all.every(function(x){return x.f>0;}),best=null,first=null;
+  }),useF=all.every(function(x){return x.f>0;}),best=null,was=useF?all[0].f:all[0].b;
   /* Равные по площади (у параллелограмма две длинные кромки) — меньший поворот от того, как нарисовано, при равном — против часовой.
      Иначе выбор зависел от того, с какой точки начат контур, и одна и та же фигура ложилась то так, то наоборот. */
   var turn=function(m){var t=Math.atan2(m.s,m.c);return Math.abs(t)+(t<-1e-9?1e-6:0);};
-  all.forEach(function(x){
-    var a=useF?x.f:x.b,c=x.c,tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
+  /* Поворот — только с настоящим выигрышем: рез меньше хотя бы на 2 %, а у кромки почти по оси (до 2°: уклон пола, заваленный бок) — на 5 %,
+     иначе уклон 1/8″ уезжал бы на чертеже с низа на бок. */
+  var near=function(m){var d=Math.abs(Math.atan2(m.s,m.c)*180/Math.PI)%90;return Math.min(d,90-d)<2;};
+  all.forEach(function(x,k){
+    var a=useF?x.f:x.b,c=x.c;if(k&&a>was*(near(c.m)?.95:.98))return;
+    var tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
     if(!best||(!tie&&a<best.a)||(tie&&turn(c.m)<turn(best.m)-1e-9))best={a:a,edge:c.edge,m:c.m};
-    if(!c.edge&&!first)first={a:a,edge:0,m:c.m};
   });
-  /* Поворот только с настоящим выигрышем (≥ 5 % площади реза): дверь или прямоугольник с кромкой чуть не по оси не крутим. */
-  return best&&first&&best.a>first.a*.95?first:best;
+  return best;
 }
 /* Скрыть размеры положения отверстия (виден только Ø): h и v — как кнопка Hide у размера. */
 function shapeLayHideDims(def,id,hide){
@@ -48270,6 +48322,24 @@ function shapeLayAdopt(def,mode,edge){
   var r=shapeLaySet(def,mode,edge);
   if(!r.ok){var d=shapeLaySet(def,'drawn',0);if(!d.ok)delete def.source.lay;}
   return r.ok?'':r.msg;
+}
+
+/* ---------- Рез выреза в углу ---------- */
+/* Две кнопки-значка: от вершины до вершины | прямоугольник; слова — в подсказке. Стоят последней ячейкой полосы размеров под
+   чертежом, у всех фигур справа; только на вкладке реза и у фигуры с вырезом в углу (владелец 18.12.2026: «аккуратным, без
+   большого текста, и чтобы у всех фигур он был в одном месте»; в строке вкладок — нет: «в шапке он становится на уровень с
+   главным, а это опция для реза»). */
+function shapeNotchCutSet(v){
+  if(!sDraft)return;
+  if(v==='chord')sDraft.notchCut='chord';else delete sDraft.notchCut;
+  if(shapeLayModeOf(sDraft)==='auto')shapeLaySet(sDraft,'auto',0);
+  render();
+}
+function shapeNotchCutHTML(cut){
+  if(sView!=='cutting'||!cut||!cut.cornerNotch||!sDraft)return '';
+  var on=sDraft.notchCut==='chord'?'chord':'';
+  return `<div class='shape-notch-cell'><span>Notch</span><div class='shape-notch-cut'>${[['chord','Point to point','M2 12.5V1.5H9L16 8V12.5Z'],['','Rectangle','M2 12.5V1.5H16V12.5Z']].map(function(o){
+    return `<button type='button' title='${o[1]}' aria-label='${o[1]}'${on===o[0]?" class='on'":''} ${onAct('click',shapeNotchCutSet,o[0])}><svg viewBox='0 0 18 14' aria-hidden='true'><path d='${o[2]}'/><path class='n' d='M9 1.5V8H16'/></svg></button>`;}).join('')}</div></div>`;
 }
 
 /* ---------- Строка Orientation ---------- */
@@ -50319,7 +50389,7 @@ setShapeType=function(type){
   var changing=shapeIsDxfSource(sDraft)||type!==sDraft.type;
   if(changing&&shapeProdHasGeometryBoundData()&&!confirm('Changing the physical geometry will clear edge processing, Manufacturing Items and geometry modifiers. Continue?')){render();return;}
   if(changing)shapeProdClearGeometryBoundData();
-  if(shapeIsDxfSource(sDraft))sDraft.source=shapeNormalizeSource(null);
+  if(shapeIsDxfSource(sDraft)){sDraft.source=shapeNormalizeSource(null);delete sDraft.notchCut;}
   sDraft.type=type;sDraft.params=shapeDefaultParams(type);
   if(type==='polygon'||type==='custom')sDraft.polygon=shapeNormalizePolygon(null);
   if(type==='circle')sDraft.h=sDraft.w;
@@ -50358,7 +50428,8 @@ shapeAttachDxf=function(input){
     });
     if(keep.length+fresh.length>SHAPE_MANUFACTURING_LIMIT){input.value='';alert('DXF has '+fresh.length+' holes. A shape keeps up to '+SHAPE_MANUFACTURING_LIMIT+' items, so the file was not loaded.');render();return;}
     if(geometryChanged&&shapeProdHasGeometryBoundData()&&!confirm('This DXF changes the physical contour. Existing edge processing, Manufacturing Items and geometry modifiers will be cleared. Continue?')){input.value='';render();return;}
-    if(geometryChanged)shapeProdClearGeometryBoundData();
+    /* Новый контур: вырез в углу режется от вершины до вершины (shape/cutting); Replace того же — выбор прежний. */
+    if(geometryChanged){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
     var note=sDraft&&sDraft.source?String(sDraft.source.note||''):'';
     sDraft.source={kind:'dxf',fileName:String(file.name),fileSize:Math.floor(file.size),uploadedAt:new Date().toISOString(),note:note,preview:parsed.preview};
     sDraft.w=frac64(parsed.preview.width16/16);sDraft.h=frac64(parsed.preview.height16/16);
@@ -50384,7 +50455,7 @@ shapeAttachDxf=function(input){
 removeShapeDxf=function(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return;
   if(shapeProdHasGeometryBoundData()&&!confirm('Removing the '+shapeSourceName(sDraft)+' will clear edge processing, Manufacturing Items and geometry modifiers tied to this contour. Continue?')){render();return;}
-  shapeProdClearGeometryBoundData();sDraft.source=shapeNormalizeSource(null);sView='setup';render();
+  shapeProdClearGeometryBoundData();sDraft.source=shapeNormalizeSource(null);delete sDraft.notchCut;sView='setup';render();
 };
 
 /* ---------- Compact master/source ---------- */
@@ -50748,7 +50819,7 @@ shapeDerivedHTML=function(r){
   var pr=ShapeModule.dxfProductionResult(sDraft);
   if(!pr.sourceValid){var errors=pr.errors&&pr.errors.length?pr.errors:[pr.reason||'Invalid DXF source'];return `<div class='validation-box badbox'><b>Invalid ${shapeSourceName(sDraft)}</b>${errors.map(function(x){return `<div>${esc(x)}</div>`;}).join('')}</div>`;}
   if(!pr.valid){var errs=pr.errors&&pr.errors.length?pr.errors:[pr.reason||'Invalid production input'];return `<div class='smart-kpis'><div><span>Finished</span><b>${esc(dimIn16(pr.width))} × ${esc(dimIn16(pr.height))}</b></div><div><span>Thickness</span><b>${esc(String(shapeThicknessMm(sDraft)))} mm</b></div></div><div class='validation-box badbox'><b>Cutting blocked</b>${errs.map(function(x){return `<div>${esc(x)}</div>`;}).join('')}</div>`;}
-  var req=pr.requirements||[],cutFields=sView==='cutting'?shapeProdBorderField()+shapeProdAllowanceField():'';return `<div class='smart-kpis'><div><span>Finished</span><b>${esc(dimIn16(pr.width))} × ${esc(dimIn16(pr.height))}</b></div><div><span>Thickness</span><b>${esc(String(shapeThicknessMm(sDraft)))} mm</b></div><div><span>Cut size</span><b>${esc(dimIn16(pr.cutting.width))} × ${esc(dimIn16(pr.cutting.height))}</b></div><div><span>Perimeter</span><b>${esc(dimIn16(pr.perimeter))}</b></div>${pr.cutting.safetyBorder&&pr.cutting.safetyBorder.applies?`<div><span>Safety Border</span><b>${esc(dimIn16(pr.cutting.safetyBorder.value))} · ${esc(pr.cutting.safetyBorder.state)}</b></div>`:''}</div>${cutFields}<div class='shape-requirements ${req.length?'':'empty'}'><b>Production requirements</b>${req.length?shapeRequirementRows(req).map(function(q){return `<span><i>${esc(q.stationClass)}</i> ${esc(q.label)}${q.n>1?' × '+q.n:''}</span>`;}).join(''):'<span>No additional operations</span>'}</div><div class='validation-box okbox'>Finished DXF, edge processing and Cutting geometry are synchronized · ${esc(pr.fingerprint)}</div>`;
+  var req=pr.requirements||[],cutFields=sView==='cutting'?shapeProdBorderField()+shapeProdAllowanceField():'';return `<div class='smart-kpis'><div><span>Finished</span><b>${esc(dimIn16(pr.width))} × ${esc(dimIn16(pr.height))}</b></div><div><span>Thickness</span><b>${esc(String(shapeThicknessMm(sDraft)))} mm</b></div><div><span>Cut size</span><b>${esc(dimIn16(pr.cutting.width))} × ${esc(dimIn16(pr.cutting.height))}</b></div><div><span>Perimeter</span><b>${esc(dimIn16(pr.perimeter))}</b></div>${pr.cutting.safetyBorder&&pr.cutting.safetyBorder.applies?`<div><span>Safety Border</span><b>${esc(dimIn16(pr.cutting.safetyBorder.value))} · ${esc(pr.cutting.safetyBorder.state)}</b></div>`:''}${shapeNotchCutHTML(pr.cutting)}</div>${cutFields}<div class='shape-requirements ${req.length?'':'empty'}'><b>Production requirements</b>${req.length?shapeRequirementRows(req).map(function(q){return `<span><i>${esc(q.stationClass)}</i> ${esc(q.label)}${q.n>1?' × '+q.n:''}</span>`;}).join(''):'<span>No additional operations</span>'}</div><div class='validation-box okbox'>Finished DXF, edge processing and Cutting geometry are synchronized · ${esc(pr.fingerprint)}</div>`;
 };
 
 function shapeProdDownloadDxf(kind,cuts){
@@ -52440,7 +52511,7 @@ function shapeSketchSave(sketch){
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
   /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
   var keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0;
-  if(!own)shapeProdClearGeometryBoundData();
+  if(!own){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
   else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
@@ -65351,9 +65422,10 @@ function cutShapeClip(a,b,x0,y0,x1,y1){
 /* How far along the arc, from its start, the score begins when the start
    lies on a side (`sides`: [axis, side, inward] from cutShapeScoreChains).
    Perfect Cut ends an arc on the footprint shrunk by 1.001 mm, as it does a
-   line (RC14, RC21, L50, L59 of 25.09.2026). An arc that meets the side
-   nearly along it would lose centimetres that way, so beyond 5 mm it stops
-   1.001 mm along the arc instead. */
+   line (RC14, RC21, L50, L59 of 25.09.2026), also when the arc runs into the
+   side nearly along it: the owner's set of 18.12.2026 (R 2″, 3″ and 4″) loses
+   11–14 mm there and never runs beside the through cut. An arc that never
+   gets past the frame stops 1.001 mm along the arc. */
 function cutShapeArcTrim(p,sides){
  const len=Math.abs(p.sweep)*Math.PI/180*p.r,a0=Math.atan2(p.y0-p.cy,p.x0-p.cx),dir=Math.sign(p.sweep);
  let cut=0;
@@ -65368,7 +65440,7 @@ function cutShapeArcTrim(p,sides){
     if(d<=len&&(best===null||d<best))best=d;
    }
   }
-  cut=Math.max(cut,best!==null&&best<=5000?best:CUT_SHAPE_INSET);
+  cut=Math.max(cut,best!==null?best:CUT_SHAPE_INSET);
  }
  return cut;
 }
