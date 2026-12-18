@@ -1,7 +1,7 @@
 /* =====================================================================
    shape/sketch-notes
    Размеры и углы, поставленные в 2D sketch руками, на чертеже цеха.
-   IN : чертёж (shape/sketch-engine, shape/sketch-source), рамка листа F с
+   IN : чертёж (shape/sketch-engine, shape/sketch-source, размеры отверстий — shape/sketch-holes), рамка листа F с
         планом мест (shape/slope-outs), подписи (shape/annotate)
    OUT: shapeSketchNotes, shapeSketchAngleKeys, shapeSketchNotePlan,
         shapeSketchNoteOut, shapeSketchNotesSvg
@@ -16,9 +16,13 @@
    Размер Size, поставленный или сдвинутый в окне (sketch.L), стоит на листе там же: линия на
    том же отступе от фигуры, число на том же сдвиге вдоль неё (владелец, 04.12.2026: «да, туда
    же»). Закрыло бы там другое число или линию — место ищется, как у остальных.
+   Размеры отверстия, поставленные в окне (D), — на листе так же, как в окне: от центра до стороны
+   или точки, выносная от того, от чего меряют (владелец 18.12.2026: «не показывает мною
+   построенных размеров»). Справочные не идут; отверстие без размеров — только Ø.
    ===================================================================== */
-/* [{id, k:'dx'|'dy'|'dist', p, q, hide?, at?}] — точки в координатах контура фигуры; at {k, o, t} — место
-   из окна 2D sketch: вид размера в окне, отступ линии и сдвиг числа, дюймы. */
+/* [{id, k:'dx'|'dy'|'dist', p, q, hide?, at?, hole?, ext?}] — точки в координатах контура фигуры; at {k, o, t} — место
+   из окна 2D sketch: вид размера в окне, отступ линии и сдвиг числа, дюймы. hole — размер отверстия (p — центр),
+   ext [от, до] — его выносная. */
 function shapeSketchNotes(sketch){
   var loop=sketch&&ShapeSketch.loop(sketch),made=loop&&shapeSketchEdges(sketch);if(!made)return [];
   var all=[],on={},ends={};made.forEach(function(e){all=all.concat(e.pts);});
@@ -65,6 +69,10 @@ function shapeSketchNotes(sketch){
     if(o.e.t!=='line'||(sketch.V||{})[o.from]||(sketch.V||{})[o.to])return;
     if(!shapeNearAxisOf(at(o.from),at(o.to),Math.max(W,H)))add('dist',o.from,o.to,true,null,true);
   });
+  var xy=function(P){return [P.x-b.minX,P.y-b.minY];};
+  (sketch.H||[]).forEach(function(h){if(!fabPointInPoly([h.x,h.y],all))return;shapeHoleDims(h).forEach(function(d,k){
+    var E=shapeHoleDimEnds(sketch,d,h);if(!E||Math.hypot(E.b.x-E.a.x,E.b.y-E.a.y)<1/32)return;
+    out.push(Object.assign({id:'hole:'+h.id+':'+k,k:'dist',p:xy(E.a),q:xy(E.b),hole:true},Math.hypot(E.q.x-E.b.x,E.q.y-E.b.y)>1/64?{ext:[xy(E.q),xy(E.b)]}:null));});});
   return out;
 }
 /* Углы, включённые на чертеже: пары кромок «seg2~seg3» для раскладки листа. */
@@ -100,6 +108,7 @@ function shapeSketchNotePlan(notes,F,mm){
       direct=notes.filter(function(n){return n.k==='dist'&&!n.at;}).map(function(n){
         var a=shapeAt(F,n.p),b=shapeAt(F,n.q),free=!along(a,b),line={p:a,q:b,dim:true,own:n.id};
         if(free)F.lines=lines=lines.concat([line]);
+        if(n.ext)F.lines=lines=lines.concat([{p:shapeAt(F,n.ext[0]),q:shapeAt(F,n.ext[1]),foot:true}]);
         return free?n.id:'';
       });
   notes.forEach(function(n){
@@ -201,6 +210,8 @@ function shapeSketchNotesSvg(notes,F,mo,mm){
     var line='<line class="shape-sketch-note" x1="'+f(s.p[0])+'" y1="'+f(s.p[1])+'" x2="'+f(s.q[0])+'" y2="'+f(s.q[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';
     /* Размер между точками: линия с числом двигается поперёк себя (B1, shapeAnnSlantLine). */
     if(n.k==='dist'){
+      /* выносная размера отверстия — от того, от чего меряют, чуть за конец размера */
+      if(n.ext){var e0=shapeAt(F,n.ext[0]),e1=shapeAt(F,n.ext[1]),el=Math.hypot(e1[0]-e0[0],e1[1]-e0[1])||1;out+='<line class="shape-sketch-note" x1="'+f(e0[0])+'" y1="'+f(e0[1])+'" x2="'+f(e1[0]+(e1[0]-e0[0])/el*6)+'" y2="'+f(e1[1]+(e1[1]-e0[1])/el*6)+'" stroke="#667085" stroke-width=".8"/>';}
       var ln=function(v,w){return '<line class="shape-sketch-note" x1="'+f(v[0])+'" y1="'+f(v[1])+'" x2="'+f(w[0])+'" y2="'+f(w[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';};
       out+=shapeAnnSlantLine(mo,key,s.a,s.b,shapeSketchNoteOut(s,F),Math.hypot(s.p[0]-s.a[0],s.p[1]-s.a[1]),ln,shapeAnnItem(mo,key,label,s.x,s.y,{from:from}),{gap:0,over:0,color:'#667085',width:.8}).svg;return;
     }

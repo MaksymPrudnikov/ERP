@@ -90,14 +90,14 @@ function shapeSketchMount(root,opts){
  function undo(){dimStop();if(hist.length)swap(hist,fut);}
  function redo(){dimStop();if(fut.length)swap(fut,hist);}
  function swap(from,to){var none=!S.E.length;to.push(JSON.stringify(S));S=JSON.parse(from.pop());if(none&&(S.E.length||(S.H||[]).length))tool='sel';reset();}
- function reset(){draw=null;sel={};dimPick=[];dimHole=null;drag=null;closePop();render();}
+ function reset(){draw=null;sel={};selHole=null;dimPick=[];dimHole=null;drag=null;closePop();render();}
  function toast(t){var o=$('toast');if(o)o.remove();o=document.createElement('div');o.dataset.sk='toast';o.textContent=t;$('R').appendChild(o);setTimeout(function(){if(o.parentNode)o.remove();},3200);}
  function selIds(){return Object.keys(sel);}
  /* the message stands at the field */
  function complain(i,t){var o=$('msg');if(o)o.remove();if(!i){toast(t);return false;}i.classList.add('bad');var r=i.getBoundingClientRect();o=document.createElement('div');o.dataset.sk='msg';o.textContent=t;root.appendChild(o);o.style.left=r.left+'px';o.style.top=(r.bottom+3)+'px';var off=function(){if(o.parentNode)o.remove();i.classList.remove('bad');i.removeEventListener('input',off);i.removeEventListener('blur',off);};i.addEventListener('input',off);i.addEventListener('blur',off);setTimeout(off,4000);return false;}
  /* first field of a window that is not a size */
  function badField(el,zero){var l=[].slice.call(el.querySelectorAll('input')).filter(function(i){var f=i.dataset.sk==='q-ang'?SK.parse:parseU;return i.value.trim()!==''&&(isNaN(f(i.value))||(!zero&&Math.abs(f(i.value))<1/64));})[0];if(!l)return false;complain(l,'Not a size');l.focus();l.select();return true;}
- function only(id){sel={};if(id)sel[id]=1;}
+ function only(id){sel={};selHole=null;if(id)sel[id]=1;}
  function side(id){return SK.side(S,id);}
  function pt(id){return SK.pt(S,id);}
  /* ---- screen ---- */
@@ -354,8 +354,10 @@ function shapeSketchMount(root,opts){
   var lk=ids.filter(function(i){var e=side(i);return e&&e.lock;}),lp=SK.lockedPts(S);ids=ids.filter(function(i){return lk.indexOf(i)<0&&!(pt(i)&&lp[i]);});if(!ids.length)return toast('Locked');if(lk.length)toast('Locked sides stay');
   push();ids.forEach(function(i){if(side(i))SK.dropSide(S,i);});ids.forEach(function(i){if(pt(i))SK.dropPt(S,i);});
   /* отверстие выбирают, как линию (рамка, Select all), и оно уходит само по себе; на пустом листе — тоже (18.12.2026) */
-  ids.forEach(function(i){var h=shapeHoleById(S,i);if(h)holeGone(h);});
+  ids.forEach(function(i){var h=shapeHoleById(S,i);if(h)holeGone(h);});cornerTidy();
   sel={};closePop();render();}
+ /* скругление и срез живут на точке угла: ушла сторона — уходят и они, новая линия придёт без них (владелец 18.12.2026: «магический радиус») */
+ function cornerTidy(){Object.keys(S.V||{}).forEach(function(p){if(!pt(p)||SK.at(S,p).filter(function(e){return !e.c;}).length!==2)delete S.V[p];});}
  /* ---- bar for what is selected ---- */
  function selbar(){
   var ids=selIds().filter(function(i){return side(i)||pt(i);}),b=$('sb');if(!ids.length||draw||tool!=='sel'){b.hidden=true;return;}
@@ -470,10 +472,18 @@ function shapeSketchMount(root,opts){
   flush();
   /* размеры отверстий (shape/sketch-holes): как размеры сторон, число тянется мышью; справочные — серым в скобках (18.12.2026) */
   (S.H||[]).forEach(function(h){
-   var put=function(d,k,ref){var E=shapeSketchHoleDimEnds(S,d,h);if(!E)return;var a=[X(E.a.x),Y(E.a.y)],b=[X(E.b.x),Y(E.b.y)],q=[X(E.q.x),Y(E.q.y)],dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy);if(ln<1)return;
-    dimLine(a,b,-dy/ln,dx/ln,0,{k:'hd',e:h.id,f:d.t+':'+(d.r||'c'),w:d.w+(d.a||''),hole:{h:h.id,k:k,ref:ref}},numU(ref||k<0?Math.abs(shapeHoleMeasure(S,d,h)):d.v,1),ref?'ref':'',1,[a,q]);};
+   var put=function(d,k,ref){var E=shapeHoleDimEnds(S,d,h);if(!E)return;var a=[X(E.a.x),Y(E.a.y)],b=[X(E.b.x),Y(E.b.y)],q=[X(E.q.x),Y(E.q.y)],dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy);if(ln<1)return;
+    /* выносная — от того, от чего меряют (угол, отверстие, конец стороны), до конца размера и чуть дальше */
+    var ex=b[0]-q[0],ey=b[1]-q[1],el=Math.hypot(ex,ey);if(el>2)g+='<path d="M'+q[0].toFixed(1)+' '+q[1].toFixed(1)+'L'+(b[0]+ex/el*6).toFixed(1)+' '+(b[1]+ey/el*6).toFixed(1)+'" stroke="var(--text-3)" stroke-opacity=".7" fill="none"/>';
+    dimLine(a,b,-dy/ln,dx/ln,0,{k:'hd',e:h.id,f:d.t+':'+(d.r||'c'),w:d.w+(d.a||''),hole:{h:h.id,k:k,ref:ref}},numU(ref||k<0?Math.abs(shapeHoleMeasure(S,d,h)):d.v,1),ref?'ref':'',1,[a,b]);};
    shapeHoleDims(h).forEach(function(d,k){if(!shapeHoleBad(S,d))put(d,k,false);});shapeHoleRefs(h).forEach(function(d,k){put(d,k,true);});
    if(dimHole&&dimHole.h===h.id&&dimHole.d)put(dimHole.d,-1,false);});
+  /* подпись «H1 · Ø 1» — в общей раскладке: где нет чисел, линий размеров и других отверстий (G4, 18.12.2026) */
+  (S.H||[]).forEach(function(h){var x=X(h.x),y=Y(h.y),r=Math.max(3,h.d/2*view.s),t='H'+shapeSketchHoleNo(hc(),h.id)+' · Ø '+fracU(h.d),w=t.length*6.3+8,hh=16,
+    P=[0,16,32].reduce(function(A,f){return A.concat([[r+6+f+w/2,-r-8-f],[-r-6-f-w/2,-r-8-f],[r+6+f+w/2,r+10+f],[-r-6-f-w/2,r+10+f],[0,-r-16-f],[0,r+18+f],[r+8+f+w/2,0],[-r-8-f-w/2,0]]);},[]).map(function(o){return [x+o[0],y+o[1]];}),
+    fit=function(p,dim){return !clash(p[0],p[1],w,hh)&&!overHole(p[0],p[1],w,hh)&&!(dim&&overDim(p[0],p[1],w,hh));},
+    at=P.filter(function(p){return fit(p,1);})[0]||P.filter(function(p){return fit(p,0);})[0]||P[0];
+   labels.push({x:at[0],y:at[1],w:w,h:hh,nohit:1,svg:'<rect x="'+(at[0]-w/2).toFixed(1)+'" y="'+(at[1]-8).toFixed(1)+'" width="'+w.toFixed(1)+'" height="16" rx="3" fill="var(--surface)" fill-opacity=".85"/><text x="'+at[0].toFixed(1)+'" y="'+(at[1]+4).toFixed(1)+'" text-anchor="middle" font-size="11" fill="var(--text-3)">'+esc(t)+'</text>'});});
   /* angle between two sides that do not meet */
   S.D.concat(S.R||[]).forEach(function(d){if(d.k!=='ang'||d.w||d.hid)return;var G=angGeo(d),key=dkey(d),m=place(key),I,r,th,o;if(!G)return;I=G.I;r=Math.max(16,G.r0+(m.o||0)*view.s);th=G.bis+(m.t||0)*view.s/G.r0;
    var at=function(q,k){return [I[0]+Math.cos(q)*k,I[1]+Math.sin(q)*k];},h=G.half,lo=Math.min(-h,th-G.bis),hi=Math.max(h,th-G.bis),A=at(G.bis+lo,r),B=at(G.bis+hi,r),A0=at(G.bis-h,r),B0=at(G.bis+h,r),rf=d.v==null?kindOf(d):'';
@@ -528,6 +538,7 @@ function shapeSketchMount(root,opts){
     free(M(d0,0)[0],M(d0,0)[1],t,false,'V|'+o.from+z[0].id,{corner:o.from,o:1},[M(d0+14,0),M(d0,-22),M(d0+26,0),M(d0+14,22),M(-d0-6,0)],1);});}
   /* the whole label stands on the glass */
   function roomy(x,y,w){return [[-1,-1],[1,-1],[1,1],[-1,1]].every(function(k){return pip([x+k[0]*(w/2-4),y+k[1]*8],out);});}
+  function overHole(x,y,w,h){return (S.H||[]).some(function(o){var r=Math.max(3,o.d/2*view.s)+3;return Math.abs(X(o.x)-x)<w/2+r&&Math.abs(Y(o.y)-y)<h/2+r;});}
   function clash(x,y,w,h,list){return labels.some(function(l){return Math.abs(l.x-x)<(l.w+w)/2-3&&Math.abs(l.y-y)<(l.h+h)/2-3;});}
   function overDim(x,y,w,h){var r={x:x-w/2,y:y-h/2,w:w,h:h};return dimSegs.some(function(s){return shapeSlopeSegHit(s[0],s[1],r);});}
   function overOut(x,y,w,h){var r={x:x-w/2,y:y-h/2,w:w,h:h};return out.some(function(p,i){return shapeSlopeSegHit(p,out[(i+1)%out.length],r);});}
@@ -544,11 +555,14 @@ function shapeSketchMount(root,opts){
     var c1=[(A[0]+B[0])/2+nx*14*sg,(A[1]+B[1])/2+ny*14*sg],okT=[0,half+lw/2+4,-half-lw/2-4].filter(function(v){var x=c1[0]+ux*v,y=c1[1]+uy*v,w=rv?18:lw-8,h=rv?lw-8:18;return !overOut(x,y,w,h)&&!clash(x,y,w,h);});
     if(okT.length)tx=okT[0];
    }
+   /* число размера отверстия ищет свободное место: вдоль своей линии и по обе её стороны (G4, 18.12.2026) */
+   var ls=sg;if(d.k==='hd'&&m.t==null){var rv2=Math.abs(uy)>.7,w2=rv2?22:lw-8,h2=rv2?lw-8:22,C=[];[0,.3,-.3,.42,-.42].forEach(function(v){C.push([v*ln,1],[v*ln,-1]);});[1,-1].forEach(function(s){C.push([half+lw/2+4,s],[-half-lw/2-4,s]);});[0,.3,-.3].forEach(function(v){C.push([v*ln,2.6],[v*ln,-2.6]);});
+    var pk=C.filter(function(c){var x=(A[0]+B[0])/2+nx*14*c[1]+ux*c[0],y=(A[1]+B[1])/2+ny*14*c[1]+uy*c[0];return !clash(x,y,w2,h2)&&!overHole(x,y,w2,h2);})[0];if(pk){tx=pk[0];ls=pk[1];}}
    if(Math.abs(of)>3||feet)g+='<path d="M'+(fa[0]+nx*5*sg)+' '+(fa[1]+ny*5*sg)+'L'+(A[0]+nx*6*sg)+' '+(A[1]+ny*6*sg)+'M'+(fb[0]+nx*7*sg)+' '+(fb[1]+ny*7*sg)+'L'+(B[0]+nx*6*sg)+' '+(B[1]+ny*6*sg)+'" stroke="var(--text-3)" stroke-opacity=".7" fill="none"/>';
    g+='<path d="M'+A.join(' ')+'L'+B.join(' ')+'" stroke="var(--text-3)" stroke-opacity=".75"/>'+arrow(A,B)+arrow(B,A);dimSegs.push([A,B]);
    if(Math.abs(tx)>half){var ex=tx>0?B:A,tt=tx-(tx>0?half:-half);g+='<path d="M'+ex.join(' ')+'L'+(ex[0]+ux*tt)+' '+(ex[1]+uy*tt)+'" stroke="var(--text-3)" stroke-opacity=".75"/>';}
    var rot=Math.atan2(dy,dx)*180/Math.PI;if(rot>75)rot-=180;if(rot<-105)rot+=180;
-   if(ref===true)ref=kindOf(d);lab((A[0]+B[0])/2+nx*14*sg+ux*tx,(A[1]+B[1])/2+ny*14*sg+uy*tx,wrapT(t,ref),rot,ref,{d:d,key:key,n:[nx,ny],u:[ux,uy]});}
+   if(ref===true)ref=kindOf(d);lab((A[0]+B[0])/2+nx*14*ls+ux*tx,(A[1]+B[1])/2+ny*14*ls+uy*tx,wrapT(t,ref),rot,ref,{d:d,key:key,n:[nx,ny],u:[ux,uy]});}
  }
  /* what goes with the mouse has its own layer: the drawing under it stands still */
  function paintOv(){
@@ -558,12 +572,15 @@ function shapeSketchMount(root,opts){
   /* Radius / Chamfer: угол под мышью — скругление или срез видны до щелчка, с прошлым числом (как Fillet во Fusion) */
   var cpv=(tool==='rad'||tool==='cham')&&!pop&&!drag&&hover&&hover.p?cornerPreview(hover.p):'';g+=cpv;
   if(hs&&!drag&&tool!=='trim'&&tool!=='ext'&&paths[hover.e])g+='<path d="'+paths[hover.e]+'" fill="none" stroke="var(--accent)" stroke-width="'+(sel[hover.e]?4:hs.c?2.6:3.2)+'" stroke-linecap="round"/>'+(dots[hs.a]||'')+(dots[hs.b]||'');
+  /* отверстие под мышью — цветом выбора, как сторона (18.12.2026) */
+  var hv=hoverHole&&!drag&&shapeHoleById(S,hoverHole);if(hv)g+='<circle cx="'+X(hv.x).toFixed(1)+'" cy="'+Y(hv.y).toFixed(1)+'" r="'+Math.max(3,hv.d/2*view.s).toFixed(1)+'" fill="none" stroke="var(--accent)" stroke-width="3"/>';
   if(hover&&hover.p&&pt(hover.p)&&!cpv){i=sp(hover.p);g+='<circle cx="'+i[0]+'" cy="'+i[1]+'" r="6.5" fill="var(--accent)" stroke="var(--text)" stroke-width="2"/>';}
   /* magnet, trim piece, rubber, box */
   var mg=drag&&drag.target;var nx=draw&&draw.at&&draw.next;if(!mg&&draw)mg=nx?nx.pid?{p:nx.pid}:nx.onE?{e:nx.onE}:null:draw.mag;if(!mg&&!draw&&tool==='line'&&hover&&hover.e)mg={e:hover.e};
   if(mg){if(mg.p){var mq=sp(mg.p);g+='<circle cx="'+mq[0]+'" cy="'+mq[1]+'" r="11" fill="none" stroke="var(--accent)" stroke-width="2.5"/>';}else if(mg.e&&side(mg.e)){g+='<path d="'+pathD(scr(SK.sidePts(DS,side(mg.e),side(mg.e).a,40)))+'" fill="none" stroke="var(--accent)" stroke-width="7" stroke-opacity=".28"/>';}}
   if(drag&&drag.ghost){g+='<path d="M'+sp(drag.p).join(' ')+'L'+mouse.join(' ')+'" stroke="var(--accent)" stroke-dasharray="4 4"/>';}
-  if(tool==='trim'&&hover&&hover.e&&side(hover.e)){var te=side(hover.e),cs=SK.segs(S,te).filter(function(s){return hover.t>=s.t0&&hover.t<=s.t1;})[0],bk=cs&&cs.off,pc=SK.piece(S,te,hover.t),T0=bk?cs.t0:pc.lo.t,T1=bk?cs.t1:pc.hi.t;g+='<path d="'+pathD(scr(SK.segPts(DS,{e:te,t0:T0,t1:T1},40)))+'" fill="none" stroke="'+(bk?'var(--ok)':'var(--bad)')+'" stroke-width="5" stroke-linecap="round"/>';}
+  var tcn=tool==='trim'&&mouse&&!drag?cornerHit(mouse):null;if(tcn)g+='<path d="'+pathD(tcn.P)+'" fill="none" stroke="var(--bad)" stroke-width="5" stroke-linecap="round"/>';
+  if(tool==='trim'&&!tcn&&hover&&hover.e&&side(hover.e)){var te=side(hover.e),cs=SK.segs(S,te).filter(function(s){return hover.t>=s.t0&&hover.t<=s.t1;})[0],bk=cs&&cs.off,pc=SK.piece(S,te,hover.t),T0=bk?cs.t0:pc.lo.t,T1=bk?cs.t1:pc.hi.t;g+='<path d="'+pathD(scr(SK.segPts(DS,{e:te,t0:T0,t1:T1},40)))+'" fill="none" stroke="'+(bk?'var(--ok)':'var(--bad)')+'" stroke-width="5" stroke-linecap="round"/>';}
   if(tool==='par'&&dimPick.length===1&&hover&&hover.e&&hover.e!==dimPick[0]&&side(hover.e)&&side(hover.e).t==='line'){var ga=side(dimPick[0]),gb=side(hover.e);if(ga.lock&&!gb.lock){var gz=ga;ga=gb;gb=gz;}var A=sp(ga.a),B=sp(ga.b),U=sp(gb.a),W=sp(gb.b),gl=Math.hypot(B[0]-A[0],B[1]-A[1])/2,gw=Math.hypot(W[0]-U[0],W[1]-U[1])||1,gs=((B[0]-A[0])*(W[0]-U[0])+(B[1]-A[1])*(W[1]-U[1])<0?-1:1)*gl/gw,gx=(W[0]-U[0])*gs,gy=(W[1]-U[1])*gs,cx=(A[0]+B[0])/2,cy=(A[1]+B[1])/2;g+='<path d="M'+(cx-gx)+' '+(cy-gy)+'L'+(cx+gx)+' '+(cy+gy)+'" fill="none" stroke="var(--ok)" stroke-width="4" stroke-dasharray="9 6"/>';}
   if(tool==='ext'&&hover&&hover.e&&side(hover.e)){var rx=SK.reach(DS,hover.e,hover.t);g+='<path d="'+pathD(scr(SK.sidePts(DS,side(hover.e),side(hover.e).a,40)))+'" fill="none" stroke="var(--accent)" stroke-width="3"/>';
    if(rx){var rp=scr(rx.pts),re=rp[rp.length-1];if(rx.f)g+='<path d="'+pathD(scr(SK.sidePts(DS,rx.f,rx.f.a,40)))+'" fill="none" stroke="var(--accent)" stroke-width="7" stroke-opacity=".28"/>';g+='<path d="'+pathD(rp)+'" fill="none" stroke="var(--ok)" stroke-width="4" stroke-dasharray="9 6"/><circle cx="'+re[0]+'" cy="'+re[1]+'" r="6" fill="var(--ok)"/>';}}
@@ -613,8 +630,11 @@ function shapeSketchMount(root,opts){
   for(i=0;i<N;i++){var a=P[i],b=P[i+1],L2=Math.pow(b[0]-a[0],2)+Math.pow(b[1]-a[1],2),t=L2?Math.max(0,Math.min(1,((m[0]-a[0])*(b[0]-a[0])+(m[1]-a[1])*(b[1]-a[1]))/L2)):0,z=Math.hypot(a[0]+(b[0]-a[0])*t-m[0],a[1]+(b[1]-a[1])*t-m[1]);if(z<d){d=z;best={e:e.id,t:(i+t)/N};}}});return best;}
  /* середина прямой стороны под мышью (как во Fusion, 18.12.2026): точка встаёт ровно на неё; x, y — чертёж, sx, sy — экран */
  function midAt(m,skip){var best=null;S.E.forEach(function(e){if(e.t!=='line'||(skip&&skip.indexOf(e.id)>=0)||!pt(e.a)||!pt(e.b))return;var A=sp(e.a),B=sp(e.b),sx=(A[0]+B[0])/2,sy=(A[1]+B[1])/2,z=Math.hypot(sx-m[0],sy-m[1]);if(z<9&&(!best||z<best.z)){var a=pt(e.a),b=pt(e.b);best={e:e.id,x:(a.x+b.x)/2,y:(a.y+b.y)/2,sx:sx,sy:sy,z:z};}});return best;}
+ /* скругление или срез угла под мышью: Trim по нему делает угол острым (18.12.2026) */
+ function cornerHit(m){var L=G&&G.loop,best=null;if(!L)return null;L.forEach(function(o,k){var pv=L[(k-1+L.length)%L.length];if(!S.V[o.from]||o.e.t!=='line'||pv.e.t!=='line')return;var ca=SK.corner(DS,pv,o);if(!ca)return;var P=scr(ca.pts);
+  for(var i=0;i<P.length-1;i++){var a=P[i],b=P[i+1],L2=Math.pow(b[0]-a[0],2)+Math.pow(b[1]-a[1],2),t=L2?Math.max(0,Math.min(1,((m[0]-a[0])*(b[0]-a[0])+(m[1]-a[1])*(b[1]-a[1]))/L2)):0,z=Math.hypot(a[0]+(b[0]-a[0])*t-m[0],a[1]+(b[1]-a[1])*t-m[1]);if(z<9&&(!best||z<best.z))best={p:o.from,P:P,z:z};}});return best;}
  function hitPt(m,d,skip){var best=null;S.P.forEach(function(p){if(!vis[p.id]||(skip&&skip.indexOf(p.id)>=0))return;var q=sp(p.id),z=Math.hypot(q[0]-m[0],q[1]-m[1]);if(z<d){d=z;best={p:p.id};}});return best;}
- function hitLab(m){for(var i=labels.length-1;i>=0;i--){var l=labels[i];if(Math.abs(m[0]-l.x)<l.w/2&&Math.abs(m[1]-l.y)<l.h/2)return {l:l};}return null;}
+ function hitLab(m){for(var i=labels.length-1;i>=0;i--){var l=labels[i];if(l.nohit)continue;if(Math.abs(m[0]-l.x)<l.w/2&&Math.abs(m[1]-l.y)<l.h/2)return {l:l};}return null;}
  function hit(m,opt){opt=opt||{};var h=hitPt(m,11);if(h||opt.onlyP)return h;if(!opt.noLab&&(h=hitLab(m)))return h;
   h=hitSide(m,8);if(h&&tool!=='trim'){/* a cut-off piece is not a target */var s=SK.segs(S,side(h.e)).filter(function(q){return h.t>=q.t0&&h.t<=q.t1;})[0];if(s&&s.off)return null;}return h;}
  /* Extend: a loose end counts as its line */
@@ -798,7 +818,7 @@ function shapeSketchMount(root,opts){
  /* ---- arc / rectangle popovers ---- */
 
  /* ---- holes (17.12.2026): S.H — центры в координатах чертежа, Ø в дюймах; в фигуру — отверстиями из файла ---- */
- var holeD=.5,selHole=null,dimHole=null;
+ var holeD=.5,selHole=null,dimHole=null,hoverHole=null;
  /* Стекло — замкнутый контур в координатах чертежа; пока контур не замкнут, null. */
  function glassPts(){var C=SK.contour(S);return C&&C.pts&&C.pts.length>2?C.pts:null;}
  function holeOut(h,G){return !!G&&!pip([h.x,h.y],G);}
@@ -806,8 +826,10 @@ function shapeSketchMount(root,opts){
  function holeGone(h){var no=function(d){return !(d.t==='h'&&d.r===h.id);};S.H=(S.H||[]).filter(function(o){return o!==h;});(S.H||[]).forEach(function(o){if(o.dims)o.dims=o.dims.filter(no);if(o.refs)o.refs=o.refs.filter(no);});if(selHole===h.id)selHole=null;delete sel[h.id];}
  function holeDrop(h){push();holeGone(h);dimHole=null;closePop();render();}
  function hc(){return {S:S,X:X,Y:Y,num:numOf,fr:function(v){return numU(v,1);},esc:esc,sel:(dimHole&&dimHole.h)||selHole};}
- function holesSvg(){var G=glassPts(),c=hc();return (S.H||[]).map(function(h){var x=X(h.x),y=Y(h.y),r=Math.max(3,h.d/2*view.s),bad=holeOut(h,G),col=bad?'var(--bad)':shapeSketchHoleOk(c,h)?'var(--ok)':'var(--warn)';
-  return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="var(--surface)" stroke="'+col+'" stroke-width="'+(c.sel===h.id||sel[h.id]?2.6:1.6)+'"/>'+(sel[h.id]?'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(r+5).toFixed(1)+'" fill="none" stroke="var(--accent)" stroke-width="2"/>':'')+'<path d="M'+(x-r-4).toFixed(1)+' '+y.toFixed(1)+'H'+(x+r+4).toFixed(1)+'M'+x.toFixed(1)+' '+(y-r-4).toFixed(1)+'V'+(y+r+4).toFixed(1)+'" stroke="var(--text-3)"/><text x="'+(x+r+5).toFixed(1)+'" y="'+(y-r-3).toFixed(1)+'" font-size="11" fill="var(--text-3)">H'+shapeSketchHoleNo(c,h.id)+' · Ø '+esc(fracU(h.d))+'</text>';}).join('');}
+ /* цвет — как у линий (владелец 18.12.2026: «цвет как у линий, а при выборе — как у выбранной линии»): не хватает размеров —
+    оранжевое, задано — тёмное, выбрано — цвет выбора, вне стекла — красное; подпись «H · Ø» стоит в раскладке подписей (paint) */
+ function holesSvg(){var G=glassPts(),c=hc();return (S.H||[]).map(function(h){var x=X(h.x),y=Y(h.y),r=Math.max(3,h.d/2*view.s),on=c.sel===h.id||sel[h.id],col=on?'var(--accent)':holeOut(h,G)?'var(--bad)':shapeSketchHoleOk(c,h)?'var(--text)':'var(--warn)';
+  return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="var(--surface)" stroke="'+col+'" stroke-width="'+(on?3:2)+'"/><path d="M'+(x-r-4).toFixed(1)+' '+y.toFixed(1)+'H'+(x+r+4).toFixed(1)+'M'+x.toFixed(1)+' '+(y-r-4).toFixed(1)+'V'+(y+r+4).toFixed(1)+'" stroke="var(--text-3)"/>';}).join('');}
  function holeAt(m){var best=null;(S.H||[]).forEach(function(h){var z=Math.hypot(X(h.x)-m[0],Y(h.y)-m[1]);if(z<Math.max(10,h.d/2*view.s)&&(!best||z<best.z))best={h:h,z:z};});return best&&best.h;}
  /* точка контура, потом пересечение двух прямых (вспомогательные Offset тоже), потом сетка */
  function holeSnap(m){
@@ -924,8 +946,9 @@ function shapeSketchMount(root,opts){
   if(!ok)return toast('Straight corner only');var f=S.V[pid]||{},was=S.V[pid],ch=tool==='cham'||f.c1,q=sp(pid),g=legs(pid);
   var read=function(){var v;if(ch){var a=val('q-c1'),b=val('q-c2');if($('q-c2').value.trim()==='')b=a;v=a>0&&b>0?{c1:a,c2:b,e1:g.es[0].id}:null;}else{var r=val('q-r');v=r>0?{r:r}:null;}return v;},put=function(v){if(v)S.V[pid]=v;else delete S.V[pid];},fits=function(){var c=SK.facts(S);return !c||!c.bad.length;};
   smallPop(ch?g.nm.map(function(n,i){return '<div class="r"><span style="width:58px">'+n+'</span><input data-sk="q-c'+(i+1)+'"'+(i?' placeholder="same"':'')+' value="'+(f.c1?numU(legVal(pid,g.es[i]),1):i?'':numU(lastC,1))+'" autocomplete="off"></div>';}).join(''):'<div class="r"><span>Radius</span><input data-sk="q-r" value="'+numU(f.r||lastR,1)+'" autocomplete="off"></div>',
-   function(){var v=read();if(!v)return;var old=S.V[pid];put(v);if(!fits())put(old);paint();},
-   function(){var i0=$('q-c1')||$('q-r');if(badField(pop))return;var v=read(),empty=i0.value.trim()==='';put(was);if(!empty&&!v)return complain(i0,'Not a size');if(!v&&!was){closePop();return render();}push();put(v);if(v&&!fits()){back();complain(i0,'Does not fit this corner');i0.select();return paint();}if(v){if(v.r)lastR=v.r;if(v.c1)lastC=v.c1;}pop._off=null;closePop();render();});
+   function(){var v=read(),z=$('q-c1')||$('q-r');if(!v){if(z&&val(z.dataset.sk)===0){put(null);paint();}return;}var old=S.V[pid];put(v);if(!fits())put(old);paint();},
+   /* 0 или пусто — скругление или срез уходит, угол острый (владелец 18.12.2026: «радиус убрать не получается») */
+   function(){var i0=$('q-c1')||$('q-r');if(badField(pop))return;var v=read(),empty=i0.value.trim()===''||val(i0.dataset.sk)===0;put(was);if(!empty&&!v)return complain(i0,'Not a size');if(!v&&!was){closePop();return render();}push();put(v);if(v&&!fits()){back();complain(i0,'Does not fit this corner');i0.select();return paint();}if(v){if(v.r)lastR=v.r;if(v.c1)lastC=v.c1;}pop._off=null;closePop();render();});
   pop._off=function(){put(was);paint();};if(!was)pop.dispatchEvent(new Event('input'));
   pop.style.left=(q[0]+(q[0]>$('cv').clientWidth/2?-276:80))+'px';pop.style.top=(q[1]+(q[1]>$('cv').clientHeight/2?-130:50))+'px';keepIn(pop);
  }
@@ -983,8 +1006,8 @@ function shapeSketchMount(root,opts){
   if(ho){it.push(['Change Ø','',function(){holeClick(m);}],['Remove hole','Del',function(){holeDrop(ho);}]);}
   else if(h.l&&h.l.d&&h.l.d.k==='hd'){var lh=h.l;it.push(['Change size','',function(){editLabel(lh);}],['Remove size','Del',function(){forget(lh);}]);}
   else if(h.l&&h.l.par){it.push(['Not parallel','',function(){unPar(h.l.par.e,h.l.par.f);}]);}
-  else if(h.l){var l=h.l;it.push(['Change size','',function(){editLabel(l);}]);if(!l.ang&&l.d&&(l.d.k==='len'||l.d.k==='run')&&SK.same(l.d,lenKey(side(l.d.e)))&&!side(l.d.e).lock)modes(side(l.d.e)).forEach(function(q){var e=side(l.d.e);if(q!==(e.m||''))it.push([MN[q],'',function(){setMode(e,q);}]);});if(!l.ang&&l.d&&isRef(l.d))it.push(['Hide','',function(){hideRef(l.d);}]);if(S.L&&S.L[l.key])it.push(['Put back','',function(){push();delete S.L[l.key];render();}]);if(l.ang)it.push(['Hide angle','',function(){setAng([l.c.w],false);}]);var key=l.ang?l.c.key:l.d;if(key&&SK.find(S,key))it.push(['Make calculated','',function(){drop(key);}]);}
-  else if(h.p){only(h.p);it.push(['Radius','F',function(){tool='rad';cornerPop(h.p);tool='sel';}],['Chamfer','C',function(){tool='cham';cornerPop(h.p);tool='sel';}],['Delete','Del',function(){delIds([h.p]);}]);var hp0=h.p;if(S.D.some(function(d){return d.k==='mid'&&d.p===hp0;}))it.push(['Not in the middle','',function(){push();S.D=S.D.filter(function(d){return !(d.k==='mid'&&d.p===hp0);});render();}]);}
+  else if(h.l){var l=h.l;it.push(['Change size','',function(){editLabel(l);}]);if(l.corner&&S.V[l.corner]){var lc=l.corner;it.push([S.V[lc].r?'Remove radius':'Remove chamfer','Del',function(){push();delete S.V[lc];render();}]);}if(!l.ang&&l.d&&(l.d.k==='len'||l.d.k==='run')&&SK.same(l.d,lenKey(side(l.d.e)))&&!side(l.d.e).lock)modes(side(l.d.e)).forEach(function(q){var e=side(l.d.e);if(q!==(e.m||''))it.push([MN[q],'',function(){setMode(e,q);}]);});if(!l.ang&&l.d&&isRef(l.d))it.push(['Hide','',function(){hideRef(l.d);}]);if(S.L&&S.L[l.key])it.push(['Put back','',function(){push();delete S.L[l.key];render();}]);if(l.ang)it.push(['Hide angle','',function(){setAng([l.c.w],false);}]);var key=l.ang?l.c.key:l.d;if(key&&SK.find(S,key))it.push(['Make calculated','',function(){drop(key);}]);}
+  else if(h.p){only(h.p);var hp0=h.p;it.push(['Radius','F',function(){tool='rad';cornerPop(h.p);tool='sel';}],['Chamfer','C',function(){tool='cham';cornerPop(h.p);tool='sel';}]);if(S.V[hp0])it.push([S.V[hp0].r?'Remove radius':'Remove chamfer','',function(){push();delete S.V[hp0];render();}]);it.push(['Delete','Del',function(){delIds([h.p]);}]);if(S.D.some(function(d){return d.k==='mid'&&d.p===hp0;}))it.push(['Not in the middle','',function(){push();S.D=S.D.filter(function(d){return !(d.k==='mid'&&d.p===hp0);});render();}]);}
   else if(h.e){var e=side(h.e),ids=sel[h.e]?selIds():[h.e];if(!sel[h.e])only(h.e);it.push([e.lock?'Unlock':'Lock','K',function(){lock(ids);}],['Offset','O',function(){tool='off';sel={};startOffset(m);}]);if(e.t==='line'&&!e.lock)it.push(['Break here','B',function(){push();var mp=SK.split(S,h.e,h.t);if(mp)only(mp.id);render();}]);if(e.t!=='line'&&!e.lock)it.push(['Make straight','H',function(){straight([e.id]);}]);if(e.t==='line'&&!e.lock){var tl=incOf(e),mk2=function(x,key){if(!(dimOf({k:'out',e:e.id,ax:x})&&Math.abs(SK.measure(S,{k:'out',e:e.id,ax:x}))<1e-9))it.push([x==='h'?'Make level':'Make plumb',key,function(){straight([e.id],x);}]);};var nx=SK.axis(S,e);mk2(nx,'H');if(tl>=30&&tl<=60)mk2(nx==='h'?'v':'h','');}if(e.t==='line'&&!e.lock&&!slanted(e)){var oe=endOf(e,SK.axis(S,e)),op={top:'bottom',bottom:'top',left:'right',right:'left'}[oe];it.push(['Out at the '+op,'',function(){push();SK.turn(S,e.id);render();}]);}if(e.t!=='spl'&&!e.lock)modes(e).forEach(function(q){if(q!==(e.m||''))it.push(['Size: '+MN[q].toLowerCase(),'',function(){setMode(e,q);}]);});if(e.t==='line'&&!e.lock){it.push(['Extend','E',function(){push();var xr=SK.extend(S,h.e,h.t);if(!xr){back();toast('No line ahead');}fitIf();render();}],['Parallel to…','P',function(){sel={};tool='par';lastTool='par';dimPick=[h.e];render();}]);parsOf(h.e).forEach(function(d){var o=d.e===h.e?d.f:d.e;it.push(['Not parallel to '+(numOf(o)||'line'),'',function(){unPar(d.e,d.f);}]);});}it.push([e.c?'Outline line':'Helper line','X',function(){helper(ids);}],['Delete','Del',function(){delIds(ids);}]);}
   render();closePop();var el=document.createElement('div');el.className='pop menu';el.style.left=Math.min(m[0],$('cv').clientWidth-192)+'px';el.style.top=Math.min(m[1],$('cv').clientHeight-it.length*33-14)+'px';el.innerHTML=it.map(function(q,i){return '<button data-i="'+i+'"><span>'+q[0]+'</span><kbd>'+q[1]+'</kbd></button>';}).join('');el.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;closePop();it[+b.dataset.i][2]();});$('cv').appendChild(el);pop=el;keepIn(el);
  }
@@ -1019,7 +1042,7 @@ function shapeSketchMount(root,opts){
   if(tool==='rect'){ev.preventDefault();var w2=snap(null,m,ev.shiftKey);if(!S.P.length&&!(S.H||[]).length){view.x=m[0];view.y=m[1];w2={x:0,y:0};}draw={kind:'rect',x:w2.x,y:w2.y};smallPop('<div class="r"><span>Width</span><input data-sk="q-w" autocomplete="off"></div><div class="r"><span>Height</span><input data-sk="q-h" autocomplete="off"></div>',function(){rectCalc();paintOv();},placeRect);posStart();hold(ev,m);return render();}
   if(tool==='hole'){ev.preventDefault();return holeClick(m);}
   if(tool==='off'){ev.preventDefault();return startOffset(m);}
-  if(tool==='trim'){if(h&&h.e){if(side(h.e).lock)return toast('Locked');push();SK.trim(S,h.e,h.t);hover=null;render();}return;}
+  if(tool==='trim'){var tc=cornerHit(m);if(tc){push();delete S.V[tc.p];hover=null;return render();}if(h&&h.e){if(side(h.e).lock)return toast('Locked');push();SK.trim(S,h.e,h.t);cornerTidy();hover=null;render();}return;}
   if(tool==='ext'){h=extHit(m);if(h){if(side(h.e).lock)return toast('Locked');if(side(h.e).t==='spl')return toast('Drag the end of a spline');push();var xr=SK.extend(S,h.e,h.t);if(!xr){var far=SK.reach(S,h.e,h.t);back();toast(far?noFit():'No line ahead');}else if(xr.drop)toast('Length is calculated now');hover=null;fitIf();render();}return;}
   if(tool==='par'){if(h&&h.e){if(side(h.e).t!=='line')return toast('Straight lines only');if(!dimPick.length){dimPick=[h.e];return paint();}var p0=dimPick[0];dimPick=[];if(p0!==h.e)doPar(p0,h.e);render();}else{dimPick=[];render();}return;}
   if(tool==='split'){if(h&&h.e){if(side(h.e).lock)return toast('Locked');push();var mp=SK.split(S,h.e,h.t);if(!mp){hist.pop();toast('Straight lines only');}else{only(mp.id);tool='sel';}}return render();}
@@ -1033,7 +1056,7 @@ function shapeSketchMount(root,opts){
    if(h.p)drag={p:h.p,m:m,x:pt(h.p).x,y:pt(h.p).y,keep:JSON.stringify(S),can:canMove(h.p)};
    else{var es=selIds().filter(side),ids={};if(es.indexOf(h.e)<0)es=[h.e];es.forEach(function(i){var e=side(i);[e.a,e.b].concat(e.via||[]).forEach(function(q){ids[q]=[pt(q).x,pt(q).y];});});drag={s:h.e,es:es,ids:ids,m:m,keep:JSON.stringify(S),can:(function(free){return Object.keys(ids).some(function(q){return canMove(q,free);});})(SK.state(S).free)};}
    svg.setPointerCapture(ev.pointerId);render();return;}
-  if(!add)sel={};box={a:m,b:m,add:add?Object.assign({},sel):{}};svg.setPointerCapture(ev.pointerId);render();
+  if(!add){sel={};selHole=null;}box={a:m,b:m,add:add?Object.assign({},sel):{}};svg.setPointerCapture(ev.pointerId);render();
  });
  /* one move per frame, however often the mouse reports */
  var moveEv=null,frame=0;
@@ -1065,7 +1088,7 @@ function shapeSketchMount(root,opts){
   }
   if(tool==='dim'&&dimHole&&dimHole.d&&!pop){svg.style.cursor='crosshair';return holeDimShow(m);}
   if(tool==='dim'&&dimKeep&&!pop){hover=hit(m,{noLab:true});svg.style.cursor='crosshair';return dimShow(m);}
-  var h=tool==='ext'?extHit(m):hit(m,{noLab:/^(line|arc|spl|off|trim|par|split)$/.test(tool)}),k=h?(h.p||h.e||'l'):'',o2=hover?(hover.p||hover.e||'l'):'';svg.style.cursor=space?'grab':/^(line|arc|rect|spl)$/.test(tool)?'crosshair':h&&h.l?'move':h?'pointer':'default';if(k!==o2||tool==='trim'||tool==='ext'){hover=h;paintOv();}
+  var h=tool==='ext'?extHit(m):hit(m,{noLab:/^(line|arc|spl|off|trim|par|split)$/.test(tool)}),k=h?(h.p||h.e||'l'):'',o2=hover?(hover.p||hover.e||'l'):'',hh=!h&&!draw&&/^(sel|dim)$/.test(tool)?holeAt(m):null;hh=hh?hh.id:null;svg.style.cursor=space?'grab':/^(line|arc|rect|spl)$/.test(tool)?'crosshair':h&&h.l?'move':h||hh?'pointer':'default';if(k!==o2||hh!==hoverHole||tool==='trim'||tool==='ext'){hover=h;hoverHole=hh;paintOv();}
  }
  var S0;
  function tableSel(){root.querySelectorAll('[data-sk="tbl"] tr[data-e]').forEach(function(r){r.classList.toggle('sel',!!sel[r.dataset.e]);});}
@@ -1111,8 +1134,8 @@ function shapeSketchMount(root,opts){
   if(cmd&&ev.code==='KeyA'&&!inp){ev.preventDefault();return selAll();}
   if(inp||cmd)return;
   if(ev.code==='Space'){ev.preventDefault();space=true;return;}
-  if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();sel={};closePop();tool='sel';return render();}
-  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l&&!under.l.corner)return forget(under.l);var hu=!selIds().length&&mouse&&!(under&&under.p)&&holeAt(mouse);if(hu)return holeDrop(hu);return delIds(selIds());}
+  if(ev.key==='Escape'){if(!$('keys').hidden){$('keys').hidden=true;return;}if(draw)return stopDraw();dimStop();sel={};selHole=null;closePop();tool='sel';return render();}
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();var under=!selIds().length&&mouse&&hit(mouse);if(under&&under.l){if(under.l.corner){if(!S.V[under.l.corner])return;push();delete S.V[under.l.corner];return render();}return forget(under.l);}var hu=!selIds().length&&mouse&&!(under&&under.p)&&holeAt(mouse);if(hu)return holeDrop(hu);return delIds(selIds());}
   if(ev.key==='Enter'){if(draw&&draw.kind==='spl')return endSpline(false);if(ev.target.tagName!=='BUTTON'){return act(lastTool);}return;}
   if(ev.key==='?'||(ev.code==='Slash'&&ev.shiftKey))return keysPane();
   if(ev.code==='KeyJ')return doJoin();if(ev.code==='KeyX')return helper(selIds());if(ev.code==='KeyH')return straight(selIds());if(ev.code==='KeyY')return;
