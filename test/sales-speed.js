@@ -71,4 +71,33 @@ module.exports=async function({page,eq}){
    return {note,hold,other};
   }finally{window.touch=keep;}
  }),{note:{a:false,b:true,text:'qa note',full:0},hold:{x:false,b:true,on:true},other:false});
+
+ /* Владелец 18.12.2026: «ты можешь проверить все места, прежде чем править по чуть-чуть». */
+ const q=await page(undefined,{width:1600,height:900});
+ eq('числа: один форматтер пишет то же, что toLocaleString, — все знаки, минус, ноль, большие',await q.p.evaluate(()=>{
+  const V=[0,-0,1,-1,.005,.05,2.675,999.995,1234.5,-98765.4321,1e7,1e15,NaN],bad=[];
+  [[0,0],[1,1],[2,2],[0,2],[0,3]].forEach(([a,b])=>V.forEach(v=>{if(numText(v,a,b)!==v.toLocaleString('en-US',{minimumFractionDigits:a,maximumFractionDigits:b}))bad.push([v,a,b]);}));
+  return [bad,finFmt(-1234.5),cutNum(1234.56,1),salesListNum(0,2)];
+ }),[[],'−$1,234.50','1,234.6','0.00']);
+ eq('две длинные таблицы на одном экране: частями идёт одна, вторая — целиком; сама с собой — снова частями',await q.p.evaluate(()=>readScope(()=>{
+  const rows=Array.from({length:700},(_,i)=>i),n=h=>(h.match(/<tr class=r/g)||[]).length,draw=t=>listWindowBody(rows,()=>'<tr class=r></tr>',1,{table:t,fixed:true});
+  listWindowDrop('.a');listWindowDrop('.b');const a=draw('.a'),b=draw('.b'),c=draw('.a');listWindowDrop('.a');return [n(a)<700&&/data-list-rest/.test(a),n(b),n(c)<700];
+ })),[true,700,true]);
+ eq('где лежит кусок стока: первый раскрой по порядку, в одном раскрое лежащий важнее отмеченного; Reset не считается',await q.p.evaluate(()=>{
+  const was=DB.cutPlan,plan=(batch,laid,picked,reset)=>({batch,reset:!!reset,groups:[{sheets:laid.map(k=>({size:{key:k}}))}],sheetPick:{g:{sizes:picked.map(k=>({key:k,off:false})).concat([{key:'S-9',off:true}])}}});
+  DB.cutPlan=[null,plan('B-1',['S-1'],['S-1','S-2'],false),plan('B-2',['S-2','S-3'],[],false),plan('B-3',['S-4'],['S-5'],true)];
+  const r=['S-1','S-2','S-3','S-4','S-5','S-9'].map(id=>{const w=stockUiWhere(id);return w?w.batch+(w.laid?' laid':' picked'):'-';}).join();DB.cutPlan=was;return r;
+ }),'B-1 laid,B-1 picked,B-2 laid,-,B-3 picked,-');
+ eq('Save revision сверяет с базой одну фигуру, а не всю базу; фигура записана',await q.p.evaluate(async()=>{
+  cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.name='Speed one';sDraft.thickness='6';render();
+  const real=window.storageDiff,seen=[];window.storageDiff=function(d,only){seen.push(only?[...only.keys()].includes('salesOrder')?'orders':'named':'all');return real.apply(this,arguments);};
+  /* Сверку области тестов (вся база до и после) — выключить: считаем только саму запись. */
+  window.GF_SCOPE_CHECK=false;saveShape();window.GF_SCOPE_CHECK=true;window.storageDiff=real;await storageFlush();const s=DB.shapeDef.find(x=>x.name==='Speed one'),back=s&&await storageIdbGet([['shapeDef',s.id]]);
+  return [[...new Set(seen)].join(),!!back&&back.records.length===1&&JSON.parse(back.records[0].data).name==='Speed one'];
+ }),['named',true]);
+ eq('Last action — от нажатия: сколько клик ждал, пока страница была занята, тоже входит',await q.p.evaluate(async()=>{
+  tab='sales';render();const e=new MouseEvent('click',{bubbles:true}),t=performance.now();while(performance.now()-t<300);
+  document.querySelector('#side .nav-item').dispatchEvent(e);await new Promise(r=>setTimeout(r,200));return storageLastAction>=300;
+ }),true);
+ await q.c.close();
 };

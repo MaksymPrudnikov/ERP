@@ -48,7 +48,7 @@ function viewSheetUsage(){
  const infos=sheetUsageInfos(),rows=salesListRows(infos),cols=salesListColumns();
  const cwId=salesListCwId(),keys=cols.map(c=>c.k);
  const th=c=>{const active=salesListFilterActive(salesListLoadPrefs().filters[c.k]);return `<th class="${c.type==='number'?'n':''}" data-col="${c.k}" data-cw-key="${c.k}"><span class="sl-th"><span data-cw-label>${esc(c.label)}</span><button type="button" class="sl-fbtn${active?' on':''}" data-filter-col="${c.k}" aria-label="Filter and sort ${esc(c.label)}" ${onAct('click',salesListOpenFilter,EVENT,String(c.k))}></button></span>${cwGrip()}</th>`;};
- const body=rows.map(i=>`<tr data-sheet-row="${esc(i.r.batch+'|'+i.r.glass+'|'+(i.r.stock||i.r.w+'x'+i.r.h))}"><td class="sl-check"></td>${cols.map(c=>sheetUsageCell(i,c)).join('')}<td></td></tr>`).join('')
+ const body=listWindowBody(rows,i=>`<tr data-sheet-row="${esc(i.r.batch+'|'+i.r.glass+'|'+(i.r.stock||i.r.w+'x'+i.r.h))}"><td class="sl-check"></td>${cols.map(c=>sheetUsageCell(i,c)).join('')}<td></td></tr>`,cols.length+2,{table:'[data-sheet-table]',fixed:!!cwTableClass(cwId)})
   ||`<tr><td colspan="${cols.length+2}" class="empty" data-sheet-empty>${infos.length?'Nothing matches the filters.':'No built layouts yet.'}</td></tr>`;
  return `<section class="optimization-queue sheet-usage">
   <div class="card oq-card sales-list-card sl-foot-pin"><div class="oq-toolbar sales-toolbar">${salesListDateButton('built')}<span class="sales-toolbar-sp"></span></div>

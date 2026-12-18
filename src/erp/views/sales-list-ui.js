@@ -411,7 +411,7 @@ function salesListFilterTest(col,f,info){
 }
 /* Один Intl.Collator на сортировку: тот же порядок, что localeCompare с теми
    же настройками, но он не собирается заново на каждое сравнение. */
-const salesListTextOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}),salesListPlainOrder=new Intl.Collator();
+const salesListTextOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}),salesListPlainOrder=new Intl.Collator(),salesListNumberOrder=new Intl.Collator(undefined,{numeric:true});
 function salesListCompare(col,dir){
  return (a,b)=>{
   const va=salesListValue(a,col.k),vb=salesListValue(b,col.k),ea=va==null||va==='',eb=vb==null||vb==='';
@@ -515,7 +515,7 @@ function salesListValueOptions(k,infos){
  infos.filter(info=>others.every(x=>salesListFilterTest(salesListColumn(x),p.filters[x],info))).forEach(info=>{
   (col.tokens?salesListTokens(info,k):[salesListText(info,k)]).forEach(t=>counts.set(t,(counts.get(t)||0)+1));
  });
- return [...counts.keys()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(text=>({text,n:counts.get(text)}));
+ return [...counts.keys()].sort(salesListNumberOrder.compare).map(text=>({text,n:counts.get(text)}));
 }
 function salesListSetFilter(k,f){
  const p=salesListLoadPrefs(),clean=salesListCleanFilter(k,f);
@@ -545,7 +545,7 @@ function salesListFilterChips(){
 }
 
 /* ------------------------------ Экран ---------------------------------- */
-function salesListNum(v,digits){return v==null||v===''?'<span class="mut">—</span>':Number(v).toLocaleString('en-US',{minimumFractionDigits:digits||0,maximumFractionDigits:digits||0});}
+function salesListNum(v,digits){return v==null||v===''?'<span class="mut">—</span>':numText(Number(v),digits||0,digits||0);}
 /* Вес (вариант 1 владельца, 30.10.2026): число всегда, неполный — метка
    Partial, в подсказке чего нет и где внести; нет ничего — «—», не 0.
    «Наверное лучше первый, так как он акцентирует внимание офиса на том, что
@@ -877,11 +877,11 @@ function salesListCwTable(keys,lead,trail,defs){
 /* Таблица списка вида Sales для вкладок со своими строками (Skids, Backorders,
    Delivery): шестерёнка Columns, фильтр и сортировка в заголовке, ширина и
    порядок перетаскиванием, итог внизу. o: {infos, rows, cell(info,col,prev),
-   row(info,i) — атрибуты и первая клетка строки, noun, empty}. */
+   row(info,i) — атрибуты и первая клетка строки, noun, empty, part — длинная таблица рисуется частями (views/list-window)}. */
 function salesListTableHTML(o){
  const p=salesListLoadPrefs(),cols=salesListColumns(),keys=cols.map(c=>c.k),cwId=salesListCwId(),rows=o.rows;
  const th=c=>{const f=p.filters[c.k],on=!!f&&salesListFilterActive(f);return `<th class="${c.type==='number'?'n':''}" data-col="${c.k}" data-cw-key="${c.k}"><span class="sl-th"><span data-cw-label>${c.label}</span><button type="button" class="sl-fbtn${on?' on':''}" data-filter-col="${c.k}" aria-label="Filter and sort ${c.label}" ${onAct('click',salesListOpenFilter,EVENT,String(c.k))}></button></span>${cwGrip()}</th>`;};
- const body=rows.map((i,k)=>{const r=o.row(i,k);return `<tr${r.attrs||''}>${r.first||'<td class="sl-check"></td>'}${cols.map(c=>o.cell(i,c,rows[k-1])).join('')}${r.last!=null?`<td class="sl-row-acts">${r.last}</td>`:'<td></td>'}</tr>${r.after?r.after(cols.length+2):''}`;}).join('');
+ const line=(i,k)=>{const r=o.row(i,k);return `<tr${r.attrs||''}>${r.first||'<td class="sl-check"></td>'}${cols.map(c=>o.cell(i,c,rows[k-1])).join('')}${r.last!=null?`<td class="sl-row-acts">${r.last}</td>`:'<td></td>'}</tr>${r.after?r.after(cols.length+2):''}`;},body=o.part?listWindowBody(rows,line,cols.length+2,{table:o.part,fixed:!!cwTableClass(cwId)}):rows.map(line).join('');
  /* Ни у одной колонки нет итога — счётчик строк на всю ширину (было: в узкой
     колонке галочки, «2…», владелец 17.11.2026). */
  const first=cols.findIndex(c=>salesListCalc(c)!=='none'),lead=first<0?cols.length:first,foot=rows.length?`<tfoot><tr class="sl-foot"><td colspan="${lead+1}" class="sl-foot-head"><b>${o.noun(rows)}</b></td>${cols.slice(lead).map(c=>salesListCalcCell(c,rows)).join('')}<td></td></tr></tfoot>`:'';
