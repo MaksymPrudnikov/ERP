@@ -343,8 +343,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   Cutting Shape shows (14 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
 - **One cutting rule for every shape** — Smart, Custom, 2D sketch, DXF (owner, 14 Dec 2026):
-  - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — a choice of the shape, the two **NOTCH** icons on the Cutting
-    Shape, at the right end of the size strip under the drawing, the same place for every shape (only for a shape with such a
+  - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — a choice of the shape, the two icons on the Cutting Shape,
+    in the row of tabs next to the gear, the same place for every shape (only for a shape with such a
     notch; 18 Dec 2026). **Point to point** — a straight line from corner
     to corner, the default of new shapes; **Rectangle** — the two sides run to the corner where they meet, as in shapes saved
     before. The notch is made later either way, the table never cuts into the glass. The slanted cut side gets a Safety Border: an

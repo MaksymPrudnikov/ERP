@@ -9,7 +9,7 @@
    Новая фигура — Auto; поворот только при выигрыше ≥ 5 % площади реза.
    IN : sDraft, shape/lay-edge, ShapeModule.compute, shapeHoleCenters, shapeManufacturingGeometry,
         shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
-   OUT: shapeNotchCutSet, shapeNotchCutHTML (рез выреза в углу), shapeLayChords, sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
+   OUT: shapeNotchCutSet, shapeNotchSlotHTML, shapeNotchSlotSync (рез выреза в углу), shapeLayChords, sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
         shapeLaySketchKeep, shapeLaySketchHoles
    ===================================================================== */
 let sLayPick=false;
@@ -112,21 +112,24 @@ function shapeLayAdopt(def,mode,edge){
 }
 
 /* ---------- Рез выреза в углу ---------- */
-/* Две кнопки-значка: от вершины до вершины | прямоугольник; слова — в подсказке. Стоят последней ячейкой полосы размеров под
-   чертежом — у всех фигур на одном месте, только у фигуры с вырезом в углу (владелец 18.12.2026: «аккуратным, без большого
-   текста, и чтобы у всех фигур он был в одном месте»). */
+/* Две кнопки-значка: от вершины до вершины | прямоугольник; слова — в подсказке. Стоят в строке вкладок у шестерёнки: она у
+   всех фигур на одном месте, а полоса размеров под чертежом — нет (владелец 18.12.2026: «аккуратным, без большого текста, и
+   чтобы у всех фигур он был в одном месте»). Есть только у фигуры с вырезом в углу, видны на вкладке реза. */
 function shapeNotchCutSet(v){
   if(!sDraft)return;
   if(v==='chord')sDraft.notchCut='chord';else delete sDraft.notchCut;
   if(shapeLayModeOf(sDraft)==='auto')shapeLaySet(sDraft,'auto',0);
   render();
 }
-function shapeNotchCutHTML(cut){
-  if(sView!=='cutting'||!cut||!cut.cornerNotch||!sDraft)return '';
+function shapeNotchCutHTML(r){
+  var cut=r&&(r.cutting||r.productionCutting);if(!sDraft||!cut||!cut.cornerNotch)return '';
   var on=sDraft.notchCut==='chord'?'chord':'';
-  return `<div class='shape-notch-cell'><span>Notch</span><div class='shape-notch-cut'>${[['chord','Point to point','M2 12.5V1.5H9L16 8V12.5Z'],['','Rectangle','M2 12.5V1.5H16V12.5Z']].map(function(o){
-    return `<button type='button' title='${o[1]}' aria-label='${o[1]}'${on===o[0]?" class='on'":''} ${onAct('click',shapeNotchCutSet,o[0])}><svg viewBox='0 0 18 14' aria-hidden='true'><path d='${o[2]}'/><path class='n' d='M9 1.5V8H16'/></svg></button>`;}).join('')}</div></div>`;
+  return [['chord','Point to point','M2 12.5V1.5H9L16 8V12.5Z'],['','Rectangle','M2 12.5V1.5H16V12.5Z']].map(function(o){
+    return `<button type='button' title='${o[1]}' aria-label='${o[1]}'${on===o[0]?" class='on'":''} ${onAct('click',shapeNotchCutSet,o[0])}><svg viewBox='0 0 18 14' aria-hidden='true'><path d='${o[2]}'/><path class='n' d='M9 1.5V8H16'/></svg></button>`;}).join('');
 }
+function shapeNotchSlotHTML(r){return `<span id='shapeNotchCut' class='shape-notch-cut${sView==='cutting'?'':' off'}'>${shapeNotchCutHTML(r)}</span>`;}
+/* Вкладки живая правка не перерисовывает — только это место. */
+function shapeNotchSlotSync(r){var e=document.getElementById('shapeNotchCut');if(e){e.innerHTML=shapeNotchCutHTML(r);e.classList.toggle('off',sView!=='cutting');}}
 
 /* ---------- Строка Orientation ---------- */
 function shapeLayChoose(mode){

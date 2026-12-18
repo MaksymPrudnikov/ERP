@@ -1068,11 +1068,10 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-lay-row .shape-lay-seg button:first-child{border-left:0}.shape-lay-row .shape-lay-seg button:not(.on):hover{background:var(--surface-2)}
 .shape-lay-row .shape-lay-seg button.on{background:var(--accent);color:var(--on-solid);font-weight:700}
 .shape-lay-row small{display:block;margin-top:4px;color:var(--text-3);font-size:11px}
-/* Рез выреза в углу — два значка последней ячейкой полосы размеров (shape-lay-edge-ui) */
-body.shape-workspace-mode .smart-kpis:has(.shape-notch-cell)>div{min-width:104px}
-body.shape-workspace-mode .smart-kpis>.shape-notch-cell{position:sticky;right:-4px;flex:0 0 auto;min-width:0!important;display:flex;align-items:center;gap:8px;background:var(--surface-2)}
-.shape-notch-cut{display:inline-flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;background:var(--surface)}
-.shape-notch-cut button{display:grid;place-items:center;width:32px;height:24px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text-3)}
-.shape-notch-cut button+button{border-left:1px solid var(--line-strong)}
+/* Рез выреза в углу — два значка в строке вкладок у шестерёнки (shape-lay-edge-ui) */
+.shape-notch-cut{flex:none;align-self:center;display:inline-flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;background:var(--surface)}
+.shape-notch-cut:empty{display:none}.shape-notch-cut.off{visibility:hidden}
+.shape-view-tabs .shape-notch-cut button{flex:none;display:grid;place-items:center;width:30px;height:24px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text-3)}
+.shape-view-tabs .shape-notch-cut button+button{border-left:1px solid var(--line-strong)}
 .shape-notch-cut svg{width:18px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.shape-notch-cut .n{stroke-width:1.1;stroke-dasharray:1.8 1.6}
-.shape-notch-cut button:not(.on):hover{background:var(--surface-2);color:var(--text)}.shape-notch-cut button.on{background:var(--accent);color:var(--on-solid)}
+.shape-view-tabs .shape-notch-cut button:not(.on):hover{background:var(--surface-2);color:var(--text)}.shape-view-tabs .shape-notch-cut button.on{background:var(--accent);color:var(--on-solid)}
