@@ -156,5 +156,19 @@ module.exports=async function({page,eq}){
    sMetricDetail=true;render();const M=[...document.querySelectorAll('#shapeLivePreview svg text')].map(t=>t.textContent.trim());sMetricDetail=false;render();r.mm=[M.filter(t=>t==='203.20'||t==='101.60').length>=2,M.filter(t=>t==='8″'||t==='4″').length];return r;});
  })(),{drawn:['8 at 1 · 4',true,'4,8'],edge:['8 at 1 · 4',true,'4,8'],hidden:true,dia:true,mm:[true,0]});
 
+ eq('отверстие из 2D sketch сдвинули или удалили в карточке — размеров из окна на листе нет, стоят обычные; у отверстия, которое мерили от него, — тоже; вернули на место — снова размеры окна',await (async()=>{
+  await open(Z,[[8,4,1,[['e',7,'n'],['e',0,'n']]],[30,24,1,[['h',0,'x'],['e',2,'n']]]]);
+  return p.evaluate(()=>{document.querySelector("[data-sk='save']").click();shapeLaySet(sDraft,'drawn',0);shapeSetManufacturingHoleReference('mi-sk-h90','h','left');shapeSetManufacturingHoleReference('mi-sk-h90','v','bottom');const r={},put=v=>shapeSetManufacturingHoleDistance('mi-sk-h90','v',v);
+   const at=()=>{const e=[...document.querySelectorAll('#shapeLivePreview svg text')].map(t=>t.textContent.trim()),ids=['mi-sk-h90','mi-sk-h91'].filter(id=>sDraft.manufacturingItems.some(o=>o.id===id));
+    return [shapeProdDxfDrawExtra().lite.notes.filter(n=>n.hole).map(n=>n.id.slice(5)+' '+shapeSketchNoteText(n)).join(' · '),ids.map(id=>id.slice(-2)+(['h','v'].every(a=>shapeFabDimHidden(id,a))?' hidden':['h','v'].some(a=>shapeFabDimHidden(id,a))?' half':' shown')).join(),e.includes('4 1/16')];};
+   r.saved=at();put('4 1/16');r.moved=at();
+   sMetricDetail=true;render();const M=[...document.querySelectorAll('#shapeLivePreview svg text')].map(t=>t.textContent.trim());r.mm=[M.includes('101.60'),M.includes('4 1/16″')];sMetricDetail=false;render();
+   shapeFabDimToggle('mi-sk-h90','h');r.byHand=shapeFabDimHidden('mi-sk-h90','h');shapeFabDimToggle('mi-sk-h90','h');
+   shapeSketchSave(sDraft.source.sketch);r.again=at().slice(0,2);delete sDraft.drawingLayout;
+   put('4 1/16');put('4');r.back=at().slice(0,2);
+   const was=window.confirm;window.confirm=()=>true;shapeRemoveManufacturingItem('mi-sk-h90');window.confirm=was;r.gone=at().slice(0,2);return r;});
+ })(),{saved:['h90:0 8 · h90:1 4 · h91:0 22 · h91:1 7 13/16','90 hidden,91 hidden',false],moved:['','90 shown,91 shown',true],mm:[false,true],byHand:true,again:['h90:0 8 · h90:1 4 · h91:0 22 · h91:1 7 13/16','90 hidden,91 hidden'],
+  back:['h90:0 8 · h90:1 4 · h91:0 22 · h91:1 7 13/16','90 hidden,91 hidden'],gone:['','91 shown']});
+
  eq('отверстия 2D sketch: без ошибок страницы',t.errs,[]);
 };

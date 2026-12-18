@@ -102,10 +102,11 @@ function shapeMbLegacy(id,axis,dir,dimsId,vertical){
   var mm=String(id).indexOf('mm:')===0,old=(!mm||/^mi-sk-/.test(did))&&sDraft&&sDraft.dims&&sDraft.dims[did]&&sDraft.dims[did][axis];
   /* У отверстия из 2D sketch размеры положения спрятаны и на листе в мм: там стоят размеры из окна (18.12.2026). */
   if(mm&&old)old={hide:old.hide};
-  if(!old||!(+old.off||old.hide===true||+old.turn)){SHAPE_MB_SEEN[id]=null;return none;}
+  var hide=!!old&&old.hide===true&&!shapeSketchHoleOff(sDraft,did);
+  if(!old||!(+old.off||hide||+old.turn)){SHAPE_MB_SEEN[id]=null;return none;}
   var num={},line={},sh=Math.round(+old.off||0)*SHAPE_DIM_STEP*(dir||1),vert=vertical!=null?vertical:axis!=='h';
   if(sh){if(!vert)line.dy=sh;else line.dx=sh;}
-  if(old.hide===true)num.hide=true;
+  if(hide)num.hide=true;
   if(+old.turn)num.turn=+old.turn;
   SHAPE_MB_SEEN[id]={axis:axis,num:num,line:line,dims:did};
   return {num:Object.keys(num).length?num:null,line:Object.keys(line).length?line:null};

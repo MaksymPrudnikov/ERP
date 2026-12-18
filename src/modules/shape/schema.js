@@ -364,7 +364,7 @@ function shapeDimRec(def,id,axis){
   var all=(def&&def.dims)||{},entry=all[String(id)]||{};
   return entry[axis]||{};
 }
-function shapeDimHidden(def,id,axis){return shapeDimRec(def,id,axis).hide===true;}
+function shapeDimHidden(def,id,axis){return shapeDimRec(def,id,axis).hide===true&&!shapeSketchHoleOff(def,id);}
 function shapeDimOffset(def,id,axis){return Math.round(+shapeDimRec(def,id,axis).off||0);}
 function shapeDimRef(def,id,axis,fallback){var r=shapeDimRec(def,id,axis).ref;return r||fallback||'';}
 function shapeDimBy(def,id){return shapeDimRec(def,id,'e').by||'';}

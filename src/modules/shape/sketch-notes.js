@@ -3,7 +3,7 @@
    Размеры и углы, поставленные в 2D sketch руками, на чертеже цеха.
    IN : чертёж (shape/sketch-engine, shape/sketch-source, размеры отверстий — shape/sketch-holes), рамка листа F с
         планом мест (shape/slope-outs), подписи (shape/annotate)
-   OUT: shapeSketchNotes, shapeSketchAngleKeys, shapeSketchNotePlan,
+   OUT: shapeSketchNotes, shapeSketchHoleOff, shapeSketchAngleKeys, shapeSketchNotePlan,
         shapeSketchNoteOut, shapeSketchNotesSvg
 
    Длины сторон, уходы, радиусы и габарит лист ставит сам. Здесь то, чего у
@@ -17,12 +17,14 @@
    том же отступе от фигуры, число на том же сдвиге вдоль неё (владелец, 04.12.2026: «да, туда
    же»). Закрыло бы там другое число или линию — место ищется, как у остальных.
    Размеры отверстия, поставленные в окне (D), стоят на листе там же (владелец 18.12.2026: «не
-   показывает мною построенных размеров»). Справочные не идут; отверстие без размеров — только Ø.
+   показывает мною построенных размеров»). Справочные не идут; отверстие без размеров — только Ø. Отверстие сдвинули или
+   удалили в карточке — размеров из окна у него нет, стоят обычные размеры положения (shapeSketchHoleOff).
    ===================================================================== */
 /* [{id, k:'dx'|'dy'|'dist', p, q, hide?, at?, hole?, from?}] — точки в координатах контура фигуры; at {k, o, t} — место
    из окна 2D sketch: вид размера в окне, отступ линии и сдвиг числа, дюймы. hole — размер отверстия (p — центр),
-   from [A, B] — отрезок, от которого идёт его выносная: сторона или точка (shapeHoleFoot). */
-function shapeSketchNotes(sketch){
+   from [A, B] — отрезок, от которого идёт его выносная: сторона или точка (shapeHoleFoot). def — фигура: размеры
+   отверстия идут, только пока оно стоит там, где в окне. */
+function shapeSketchNotes(sketch,def){
   var loop=sketch&&ShapeSketch.loop(sketch),made=loop&&shapeSketchEdges(sketch);if(!made)return [];
   var all=[],on={},ends={};made.forEach(function(e){all=all.concat(e.pts);});
   var b=fabEdgeBounds(all),W=b.maxX-b.minX,H=b.maxY-b.minY,at=function(id){var p=ShapeSketch.pt(sketch,id);return [p.x-b.minX,p.y-b.minY];},seen={},straight=[],out=[];
@@ -69,11 +71,27 @@ function shapeSketchNotes(sketch){
     if(!shapeNearAxisOf(at(o.from),at(o.to),Math.max(W,H)))add('dist',o.from,o.to,true,null,true);
   });
   var xy=function(P){return [P.x-b.minX,P.y-b.minY];};
-  (sketch.H||[]).forEach(function(h){if(!fabPointInPoly([h.x,h.y],all))return;shapeHoleDims(h).forEach(function(d,k){
+  (sketch.H||[]).forEach(function(h){if(!fabPointInPoly([h.x,h.y],all)||def&&shapeSketchHoleOff(def,'mi-sk-'+h.id))return;shapeHoleDims(h).forEach(function(d,k){
     var E=shapeHoleDimEnds(sketch,d,h);if(!E||Math.hypot(E.b.x-E.a.x,E.b.y-E.a.y)<1/32)return;
     var m=(sketch.L||{})[['hd',h.id,d.t+':'+(d.r||'c'),'','',d.w+(d.a||'')].join('|')];
     out.push(Object.assign({id:'hole:'+h.id+':'+k,k:'dist',p:xy(E.a),q:xy(E.b),hole:true,from:E.s.map(xy)},m&&(+m.o||+m.t)?{at:{k:'dist',o:+m.o||0,t:+m.t||0}}:null));});});
   return out;
+}
+/* Отверстие h чертежа стоит в фигуре там же, где в окне (до 1/256″): его не сдвинули и не удалили в карточке. */
+const SHAPE_SKETCH_CORNER=new WeakMap();
+function shapeSketchHoleThere(def,h){
+  var s=def.source.sketch,o=SHAPE_SKETCH_CORNER.get(s),id='mi-sk-'+h.id,it=(def.manufacturingItems||[]).filter(function(x){return x.id===id;})[0];if(!it)return false;
+  /* Начало координат фигуры — нижний левый угол габарита чертежа: у одного чертежа считается один раз. */
+  if(!o){var all=[];(shapeSketchEdges(s)||[]).forEach(function(e){all=all.concat(e.pts);});if(!all.length)return false;var b=fabEdgeBounds(all);o=[b.minX,b.minY];SHAPE_SKETCH_CORNER.set(s,o);}
+  var p=shapeLayMap(def.source.lay||shapeLayIdentity(),[h.x-o[0],h.y-o[1]]);
+  return Math.hypot(it.x-p[0],it.y-p[1])<=1/256;
+}
+/* Размеры из окна у отверстия id (mi-sk-…) больше не верны: сдвинули его или отверстие, от которого его мерили. Тогда на листе
+   стоят обычные размеры положения: «спрятано», поставленное чертежом (sDraft.dims), не действует; Hide из меню — действует. */
+function shapeSketchHoleOff(def,id){
+  if(!/^mi-sk-/.test(id)||!shapeIsSketch(def))return false;
+  var s=def.source.sketch,h=shapeHoleById(s,String(id).slice(6));if(!h)return false;
+  return !shapeSketchHoleThere(def,h)||shapeHoleDims(h).some(function(d){var r=d.t==='h'&&shapeHoleById(s,d.r);return !!r&&!shapeSketchHoleThere(def,r);});
 }
 /* Углы, включённые на чертеже: пары кромок «seg2~seg3» для раскладки листа. */
 function shapeSketchAngleKeys(sketch,keys){

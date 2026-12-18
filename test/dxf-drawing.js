@@ -96,4 +96,14 @@ module.exports=async function({page,eq}){
    const inside=r=>r.width>0&&r.left>=box.left-.5&&r.right<=box.right+.5;
    const r={rows:allow.length,head:inside(head),allow:allow.every(inside)};shapeProdExceptionsOpen=false;sEdgeworkOpen=false;render();return r;});
  })(),{rows:3,head:true,allow:true});
+
+ eq('карточка отверстия у DXF и 2D sketch: у ряда из 3 и из 5 и у пары — один C-C, у тройки — вертикальный и горизонтальный, как у обычной фигуры',await (async()=>{
+  const t2=await page(undefined,{width:1500,height:950}),r=await t2.p.evaluate(()=>{window.alert=()=>{};const out={};
+   ['dxf','smart'].forEach(kind=>{cancelShapeEdit();tab='configurators';openShapeNew(kind==='dxf'?'rectangle':'smart');sDraft.w='40';sDraft.h='30';sDraft.thickness='6';
+    if(kind==='dxf'){const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[40,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));shapeSketchSave(S);}
+    out[kind]=[{count:3,row:true,spacing:4},{count:5,row:true,spacing:4},{count:2,spacing:4},{count:3,verticalSpacing:3,horizontalSpacing:3},{}].map(o=>{
+     sDraft.manufacturingItems=[shapeNormalizeManufacturingItem(Object.assign({id:'mi-r',type:'hole',diameter:'1/2',x:8,y:8},o))];sManufacturingSelected='mi-r';sManufacturingOpen=true;
+     const d=document.createElement('div');d.innerHTML=shapeMarksBodyHTML();return [...d.querySelectorAll('.shape-dim-control>span')].map(e=>e.textContent).slice(2).join(' + ');});});
+   return out;});await t2.c.close();return r;
+ })(),{dxf:['C-C','C-C','C-C','Vertical C-C + Horizontal C-C',''],smart:['C-C','C-C','C-C','Vertical C-C + Horizontal C-C','']});
 };

@@ -297,20 +297,25 @@ function setPolygonCoord(i,k,v){
 function addPolygonVertex(){
   var last=sDraft.polygon[sDraft.polygon.length-1]||{x:'0',y:'0'};
   var used=sDraft.polygon.map(function(v){return Math.max(0,parseInt(String(v.id||'').replace(/[^0-9]/g,''),10)||0);});
-  var next=Math.max.apply(null,used.concat([sDraft.polygon.length]))+1;
+  var next=Math.max.apply(null,used.concat([sDraft.polygon.length]))+1,picks=shapeRefPickMark();
   sDraft.polygon.push({id:'PV'+next,x:String(inch(last.x)+4),y:String(inch(last.y))});
   shapeCustomApplyResolved();
-  render();
+  shapeCustomPicks(picks);
+}
+/* Точек стало больше или меньше: Pick у отверстий — за своими кромками (view/shape-ref-pick-ui). */
+function shapeCustomPicks(picks){
+  var lost=shapeRefPickFollow(picks);
+  render();if(lost)alert(shapeRefPickLost(lost));
 }
 function removePolygonVertex(i){
   if(sDraft.polygon.length<=3)return;
-  var vid=sDraft.polygon[i].id;
+  var vid=sDraft.polygon[i].id,picks=shapeRefPickMark();
   shapeAnglesForget(vid);
   sDraft.polygon.splice(i,1);
   shapeCustomApplyResolved();
   shapeForgetEdges(['E:'+vid]);
   shapeForgetDeadRadii();
-  render();
+  shapeCustomPicks(picks);
 }
 
 /* ---------- Raked Rectangle и простые параметры ---------- */
