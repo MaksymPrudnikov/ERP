@@ -3,7 +3,7 @@
    ограничения здесь нет.
    IN : DB.salesOrder, DB.ncr; настройки списка (erp/views/sales-list*)
    OUT: salesListDateButton, salesListStatusControlHTML, salesListShowMenuHTML,
-        salesListFit, salesQuickPick — кнопки и поля над таблицей */
+        salesListFitFirst, salesListFit, salesQuickPick — кнопки и поля над таблицей */
 function salesListShowButton(){
  const label=[['orders','Orders'],['quotes','Quotes'],['ncr','NCR']].filter(x=>salesShow[x[0]]).map(x=>x[1]).join(' + ')||'Orders';
  return `<button type="button" class="sl-quiet" data-show-menu aria-label="Show orders or quotes" aria-expanded="${!!salesListMenu&&salesListMenu.kind==='show'}" ${onAct('click',salesListOpenShow,EVENT)}>${label}<span class="sl-disclosure" aria-hidden="true">▾</span></button>`;
@@ -50,13 +50,37 @@ function salesListStatusMenuHTML(style){
 /* После отрисовки. Итоги прилипают к низу страницы, а это работает, только
    пока обёртка таблицы не прокручивается. Шире экрана (включили колонку,
    потянули ширины) — таблица крутится сама, итоги внизу её окна. */
+const SL_PIN='#app .sl-foot-pin .sales-table-wrap';
+let salesListReady=false,salesListPin=null;
+/* Сразу после вставки экрана, до первой раскладки: ширины, закреплённые колонки и низ таблицы — как в прошлый раз, если таблица
+   та же (cwRecall). Тогда экран раскладывается один раз, а salesListFit ниже только сверяет. */
+function salesListFitFirst(){
+ salesListReady=false;
+ /* Поле быстрого фильтра само берёт фокус — его черёд после renderFocusBack, таблица меряется как раньше. */
+ if(typeof cwRecall!=='function'||typeof salesListQuick!=='undefined'&&salesListQuick)return;
+ const tables=[...document.querySelectorAll('#app table.sl-table')];if(!tables.length)return;
+ salesListReady=true;if(typeof salesListQuickDecorate==='function')salesListQuickDecorate();
+ const frozen=salesListLoadPrefs().frozen||[];
+ tables.forEach(t=>{const m=cwRecall(t,frozen);if(m)salesListTableRest(t,m.fz);});
+ const wrap=document.querySelector(SL_PIN),p=salesListPin;
+ if(wrap&&p&&p.win===window.innerWidth+'x'+window.innerHeight){wrap.style.setProperty('--sl-foot-bottom',p.foot+'px');wrap.classList.toggle('sl-wide',p.wide);wrap.style.maxHeight=p.max;}
+}
 function salesListFit(){
- if(typeof salesListQuickDecorate==='function')salesListQuickDecorate();
- document.querySelectorAll('#app table.sl-table').forEach(salesListTableFit);
- const wrap=document.querySelector('#app .sl-foot-pin .sales-table-wrap');if(!wrap||!wrap.firstElementChild)return;
+ if(!salesListReady&&typeof salesListQuickDecorate==='function')salesListQuickDecorate();
+ const tables=[...document.querySelectorAll('#app table.sl-table')];
+ tables.forEach(t=>salesListTableFit(t));
+ salesListPinFit();
+ if(salesListReady&&typeof cwKeep==='function')tables.forEach(t=>cwKeep(t,{fz:t.slFz}));
+ salesListReady=false;
+}
+function salesListPinFit(){
+ const wrap=document.querySelector(SL_PIN);if(!wrap||!wrap.firstElementChild)return;
  const foot=(document.querySelector('.app-foot')||{}).offsetHeight||0,wide=wrap.firstElementChild.offsetWidth>wrap.clientWidth+1;
- wrap.style.setProperty('--sl-foot-bottom',foot+'px');wrap.classList.toggle('sl-wide',wide);
- wrap.style.maxHeight=wide?Math.max(260,window.innerHeight-foot-wrap.getBoundingClientRect().top-window.scrollY-12)+'px':'';
+/* Пишется только то, что изменилось: запись переменной пересчитывает стили всей таблицы. */
+ if(wrap.style.getPropertyValue('--sl-foot-bottom')!==foot+'px')wrap.style.setProperty('--sl-foot-bottom',foot+'px');
+ if(wrap.classList.contains('sl-wide')!==wide)wrap.classList.toggle('sl-wide',wide);
+ const max=wide?Math.max(260,window.innerHeight-foot-wrap.getBoundingClientRect().top-window.scrollY-12)+'px':'';if(wrap.style.maxHeight!==max)wrap.style.maxHeight=max;
+ salesListPin={foot,wide,max,win:window.innerWidth+'x'+window.innerHeight};
  if(wide&&salesListScrollKeep){wrap.scrollLeft=salesListScrollKeep.x;wrap.scrollTop=salesListScrollKeep.y;}
  wrap.classList.toggle('sl-scrolled-x',wrap.scrollLeft>0);
 }
@@ -82,15 +106,21 @@ function salesListSplitNav(){
      (владелец, 05.11.2026, вариант 1). Подгрузка строк (list-window) зовёт
      ещё раз. Подрядные строки производства (pb-sub) пустые нарочно. */
 const SL_FRZ_MAX=12;
-function salesListTableFit(table){
- if(typeof cwFit==='function')cwFit(table);
+/* grown — дорисованы строки ниже: ширины меряются по первым 40, их не трогать (раньше колонки сами сдвигались на 2–3 px). */
+function salesListTableFit(table,grown){
+ if(!grown&&typeof cwFit==='function')cwFit(table);
+ salesListTableRest(table);
+}
+/* fz — отступы закреплённых колонок, посчитанные раньше: без них меряются по заголовкам. */
+function salesListTableRest(table,fz){
  const head=table.tHead&&table.tHead.rows[0];if(!head)return;
  const ths=[...head.cells],lead=ths.findIndex(th=>th.dataset.col);if(lead<0)return;
  const frozen=salesListLoadPrefs().frozen||[];let n=0;
  ths.forEach(th=>{const on=!!th.dataset.col&&frozen.includes(th.dataset.col);th.classList.toggle('sl-frz-col',on);if(on)n++;});
  const N=n?Math.min(SL_FRZ_MAX,lead+n):0;
- table.className=table.className.replace(/\s*\bfz-\d+\b/g,'');table.classList.toggle('sl-frz',!!N);
- if(N){table.classList.add('fz-'+N);let x=0;for(let i=0;i<N;i++){table.style.setProperty('--fz'+(i+1),x+'px');x+=ths[i].getBoundingClientRect().width;}}
+ const cls=table.className.replace(/\s*\b(fz-\d+|sl-frz)\b/g,'')+(N?' sl-frz fz-'+N:'');if(table.className!==cls)table.className=cls;
+ if(N&&!(fz&&fz.length===N)){fz=[];let x=0;for(let i=0;i<N;i++){fz.push(x+'px');x+=ths[i].getBoundingClientRect().width;}}
+ table.slFz=N?fz:null;if(N)fz.forEach((x,i)=>{if(table.style.getPropertyValue('--fz'+(i+1))!==x)table.style.setProperty('--fz'+(i+1),x);});
  salesListDashes(table,ths,lead);
 }
 function salesListDashes(table,ths,lead){

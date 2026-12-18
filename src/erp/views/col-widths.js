@@ -3,7 +3,8 @@
    Ширина и порядок колонок прямо в заголовке — один механизм для списка
    Sales и Order Lines (пункт 11 плана v1.16).
    IN : адаптер таблицы (cwRegister): ключи колонок и её настройки в браузере
-   OUT: cwColgroup, cwGrip, cwTableAttrs, cwTableClass, cwFit — ширины, перенос колонок, «влезть в окно»
+   OUT: cwColgroup, cwGrip, cwTableAttrs, cwTableClass, cwFit — ширины, перенос колонок, «влезть в окно»;
+        cwRecall, cwKeep — ширины, посчитанные раньше для той же таблицы
    Владелец, 30.10.2026: вид —
    вариант 1 («черта как в Excel»: тонкая черта между заголовками, при
    наведении и перетаскивании зелёная, через таблицу — линия); «чтобы колонки
@@ -150,12 +151,48 @@ function cwSpread(table,a,box){
    minW колонки slTable) — для ячеек, которые нельзя резать «…»: поле с
    пометкой, две строки размера станции (владелец 27.11.2026, Stations). */
 function cwFit(table){
+ /* Ширины уже стоят с прошлого раза (cwRecall) и место то же — мерить нечего. Место другое — с начала, от своих ширин. */
+ const m=table.cwHint;table.cwHint=null;
+ if(m){if(String(cwPlace(table))===m.place)return;const g=cwCols(table);m.was.forEach((w,i)=>{g[i].style.width=w;});table.style.width=m.wasWidth;}
+ cwFitNow(table);
+}
+/* Подгонка меряет каждую ячейку первых 40 строк и раскладывает экран по нескольку раз. Она шла после каждой перерисовки:
+   галочка в Sales на ПК цеха держала страницу вдвое дольше расчёта, «Last action» этого не видел (владелец 18.12.2026: «50 мс
+   показывает, но как будто замораживает отклик»). Те же данные, колонки и окно — те же ширины: они помнятся по содержимому
+   таблицы (cwKeyOf) и ставятся до первой раскладки экрана; место (cwPlace) сверяет cwFit. */
+const CW_MEMO_MAX=40,cwMemo=new Map();
+const cwCols=table=>[...table.querySelectorAll(':scope>colgroup>col')];
+function cwWrap(table){let w=table.parentElement;while(w&&w!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(w).overflowX))w=w.parentElement;return w&&w!==document.body?w:null;}
+function cwPlace(table){const a=CW_TABLES[table.dataset.cwTable]||{},w=a.fit?cwWrap(table):null;return [table.parentElement?table.parentElement.clientWidth:0,w?w.clientWidth:0];}
+/* Всё, от чего зависят ширины, кроме места: окно и масштаб, настройки колонок, текст и состав ячеек шапки и первых 40 строк.
+   Отметка строки (галочка, подсветка) ширин не меняет и в ключ не входит. */
+function cwKeyOf(table,extra){
+ const id=table.dataset.cwTable,a=id&&CW_TABLES[id],head=table.tHead&&table.tHead.rows[table.tHead.rows.length-1];if(!a||!(a.fill||a.fit)||!head)return '';
+ const cell=c=>{let s='\n'+c.className+'|'+c.textContent;const all=c.getElementsByTagName('*');for(let i=0;i<all.length;i++)s+='\t'+all[i].tagName+'.'+(all[i].getAttribute('class')||'')+(all[i].getAttribute('style')||'');return s;};
+ let s=[id,tab,window.innerWidth,window.devicePixelRatio,table.className,table.style.width,cwCols(table).map(c=>c.style.width),JSON.stringify([a.widths(),a.types,a.lead,a.trail,a.floor,extra])].join('|');
+ [...head.cells].forEach(c=>{s+=cell(c);});
+ [...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40).forEach(r=>{s+='\r';[...r.cells].forEach(c=>{s+=cell(c);});});
+ return s;
+}
+function cwRecall(table,extra){
+ const key=cwKeyOf(table,extra),m=cwMemo.get(key);table.cwKey=key;if(!m)return null;
+ const g=cwCols(table);table.cwHint={place:m.place,was:g.map(c=>c.style.width),wasWidth:table.style.width};
+ m.cols.forEach((w,i)=>{g[i].style.width=w;});table.style.width=m.width;return m;
+}
+/* Запомнить — когда таблица готова: место меряется вместе с раскладкой, которая всё равно нужна кадру. */
+function cwKeep(table,more){
+ const key=table.cwKey;table.cwKey='';if(!key)return;
+ cwMemo.delete(key);cwMemo.set(key,Object.assign({cols:cwCols(table).map(c=>c.style.width),width:table.style.width,place:String(cwPlace(table))},more));
+ if(cwMemo.size>CW_MEMO_MAX)cwMemo.delete(cwMemo.keys().next().value);
+}
+/* Догрузился шрифт — текст другой ширины. */
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>cwMemo.clear());
+function cwFitNow(table){
  const id=table.dataset.cwTable,a=id&&CW_TABLES[id];if(!a)return;
  /* Место — ширина того, в чём таблица стоит (у очередей Optimization обёртка не
     прокручивается: окно прокрутки — вся страница). */
  if(table.parentElement)cwSpread(table,a,table.parentElement);if(!a.fit)return;
- let wrap=table.parentElement;while(wrap&&wrap!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(wrap).overflowX))wrap=wrap.parentElement;
- if(!wrap||wrap===document.body)return;
+ const wrap=cwWrap(table);if(!wrap)return;
  const over=table.offsetWidth-wrap.clientWidth;if(over<=1)return;
  const saved=cwWidths(id),cols=[...table.querySelectorAll('colgroup>col[data-cw-col]')].filter(c=>!saved[c.dataset.cwCol]&&c.style.width);
  /* Ширина текста заголовка — по самому тексту (Range), а не по ячейке. */

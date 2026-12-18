@@ -47,10 +47,23 @@ let storageTest=false;
    замером tools/perf-year.js (задание «База», этап 2). Перерисовка в том же
    шаге, что и клик, — его ответ, сколько бы ни шла (Overview на слабом ПК —
    минута). Позже клика — ждём до 30 с; дольше — цифры нет, а не прежняя
-   (проверка Codex 22.10.2026). */
+   (проверка Codex 22.10.2026).
+   До картинки на экране, а не до конца расчёта (владелец 18.12.2026: «на виндовсе 50 мс показывает, но как будто замораживает
+   отклик»): после render браузер ещё раскладывает и рисует. Клик без полной перерисовки (чертёж, меню) — по своему кадру: раньше
+   он ждал чужой перерисовки, и «1114 мс» стояло у мгновенного действия. Выбор в списке и правка поля считаются от выбора (change). */
 let storageActionAt=0,storageLastAction=null,storageActionNow=false;
-function storageActionStart(){storageActionAt=performance.now();storageActionNow=true;setTimeout(()=>{storageActionNow=false;},0);}
+function storageActionStart(){
+ const at=storageActionAt=performance.now();storageActionNow=true;setTimeout(()=>{storageActionNow=false;},0);
+ storageActionFrame(at,()=>storageActionAt===at);
+}
+/* Кадр показан: сообщение из requestAnimationFrame приходит после раскладки и рисования. Вкладка не видна — кадров нет. */
+function storageActionFrame(at,ok){
+ if(document.visibilityState!=='visible')return;
+ requestAnimationFrame(()=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();if(!ok())return;
+  storageLastAction=Math.round(performance.now()-at);const el=document.querySelector('[data-last-action]');if(el)el.textContent='Last action '+storageLastAction+' ms';};c.port2.postMessage(0);});
+}
 document.addEventListener('click',storageActionStart,true);
+document.addEventListener('change',storageActionStart,true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter')storageActionStart();},true);
 /* The pre-import copy takes as much space as the database itself. It is
    kept for a week and dropped earlier when an ordinary save would otherwise
@@ -426,7 +439,7 @@ function storageStatusHTML(){
   (typeof cloudSyncText==='function'&&cloudSyncText()?'<small data-cloud-sync-foot>Server: '+esc(cloudSyncText())+'</small>'+(cloudSync.warn?'<small data-cloud-warn-foot class="warn" title="Click to hide" '+onAct('click',storageCloudWarnHide)+'>'+esc(cloudSync.warn)+'</small>':'')
    :typeof cloudJoinOpen==='function'&&!cloudConfig().session?'<button type="button" data-cloud-join-foot '+onAct('click',cloudJoinOpen)+'>Connect server</button>':'')+
   (admin&&storageUsage?'<small>DB '+esc(String(Math.max(1,Math.round(storageUsage.usage/1048576))))+' MB</small>':'')+
-  (admin&&storageLastAction!=null?'<small>Last action '+storageLastAction+' ms</small>':'')+'</div>';
+  (admin&&storageLastAction!=null?'<small data-last-action>Last action '+storageLastAction+' ms</small>':'')+'</div>';
 }
 function storageCloudWarnHide(){cloudSync.warn='';render();}
 /* Упавшее действие молча ничего не делало (аудит 24.11.2026, Н2): ошибка
@@ -462,7 +475,7 @@ function storageAlertHTML(){
 function afterRender(){
  if(typeof shapeMenusOnTop==='function')shapeMenusOnTop();
  if(typeof shapeAfterRenderFocus==='function')shapeAfterRenderFocus();
- if(storageActionAt){const ms=performance.now()-storageActionAt;storageActionAt=0;storageLastAction=storageActionNow||ms<30000?Math.round(ms):null;}
+ if(storageActionAt){const at=storageActionAt,ms=performance.now()-at;storageActionAt=0;storageLastAction=storageActionNow||ms<30000?Math.round(ms):null;if(storageLastAction!=null)storageActionFrame(at,()=>!storageActionAt);}
  const host=document.getElementById('storageStatus');if(host)host.innerHTML=storageStatusHTML();
  const alertBar=document.getElementById('storageAlert');if(alertBar){const h=storageAlertHTML();alertBar.innerHTML=h;alertBar.hidden=!h;}
  const chip=document.getElementById('testChip');if(chip)chip.hidden=!storageTest;
@@ -503,6 +516,8 @@ function storageRerender(){
 /* Перерисовать после чужой записи — только если никто не печатает: иначе
    курсор выпрыгивал бы из поля на каждом скане станции. */
 function storageRerenderQuiet(){
+ /* Экран обновила чужая запись, а не действие человека: в «Last action» не идёт. */
+ storageActionAt=0;
  const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!(a.dataset&&a.dataset.stationScan!==undefined&&!a.value);
  if(!typing)storageRerender();
 }
