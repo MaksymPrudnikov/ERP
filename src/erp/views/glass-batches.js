@@ -40,7 +40,7 @@ function glassBatchInfo(r){
 function glassBatchInfos(){
  const scope=glassBatchViewScope();
  if(scope==='glassQueue')return glassBatchRows().map(glassBatchInfo);
- if(scope==='glassBatches'){const stops=glassStopMap();return (DB.glassBatch||[]).map(b=>{const a=glassBatchActiveItems(b);return {o:{createdAt:b.createdAt},b,stale:a.some(i=>!i.cutStartedAt)?glassBatchStale(b,stops):null,memo:{number:b.number,created:salesListIsoDay(b.createdAt),glass:[...new Set(b.parts.map(p=>p.snapshot.glass))].map(glassCodeLabel).join(' / '),units:a.length,cut:a.filter(i=>i.cutStartedAt).length,queue:(glassBatchCutQueue().findIndex(x=>x===b)+1)||'',orders:new Set(a.map(i=>b.parts[i.part].orderId)).size,status:glassBatchStatus(b)}};});}
+ if(scope==='glassBatches'){const stops=glassStopMap(),queue=new Map(glassBatchCutQueue().map((b,i)=>[b,i+1]));return (DB.glassBatch||[]).map(b=>{const a=glassBatchActiveItems(b);return {o:{createdAt:b.createdAt},b,stale:a.some(i=>!i.cutStartedAt)?glassBatchStale(b,stops):null,memo:{number:b.number,created:salesListIsoDay(b.createdAt),glass:[...new Set(b.parts.map(p=>p.snapshot.glass))].map(glassCodeLabel).join(' / '),units:a.length,cut:a.filter(i=>i.cutStartedAt).length,queue:queue.get(b)||'',orders:new Set(a.map(i=>b.parts[i.part].orderId)).size,status:glassBatchStatus(b)}};});}
  const b=glassBatchFind(glassBatchOpenNumber);if(!b)return [];const stops=glassStopMap();
  /* Стекло с полки раскроя вернули в To batch — заказ не трогали, это не Unbatch. */
  const back=new Set(b.history.filter(h=>h.action==='Back to To batch').flatMap(h=>h.pieces||[]));
@@ -50,7 +50,8 @@ function glassBatchInfos(){
    status:(stop=>stop==='Cancelled'?'Cancelled':stop==='On hold'?'On Hold':item.releasedAt?(item.movedTo?'Moved to '+item.movedTo:back.has(item.piece)?'Back to To batch':'Unbatched'):item.cutStartedAt?'Cut':o.status==='cancelled'?'Order cancelled':'Batched')(item.cutStartedAt?'':stops.get(item.piece)),priority:SALES_LIST_PRIORITY[o.priority]||'Normal',po:o.customerPo||'',heat:s.heat,coating:s.coating,reason:''}};
  });
 }
-function glassBatchFiltered(){return salesListRows(glassBatchInfos());}
+/* Клик идёт вне отрисовки, а без указателей каждое стекло искалось заново по всей базе: галочка — 1,5 с (процессор ×2, 18.12.2026). */
+function glassBatchFiltered(){return readScope(()=>salesListRows(glassBatchInfos()));}
 function glassBatchOpen(number){if(!glassBatchFind(number))return;tab='optimization';optimizationTab='production';glassBatchOpenNumber=number;glassBatchDetailTab='contents';glassBatchSelection.clear();glassBatchAnchor='';salesListMenu=null;render();}
 function glassBatchPickable(i){
  if(i.r)return !i.r.reason;

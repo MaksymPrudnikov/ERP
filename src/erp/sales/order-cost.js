@@ -349,7 +349,7 @@ function costArchived(o){
 function costOfShown(o){return typeof archiveViewing==='function'&&archiveViewing(o)?costArchived(o):orderCost(o);}
 
 /* ------------------------------ Показ ------------------------------ */
-function costMoneyText(v){return v==null?'—':(v<0?'−':'')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function costMoneyText(v){return v==null?'—':(v<0?'−':'')+numText(Math.abs(v),2,2);}
 function costPctText(v){return v==null?'—':(v<0?'−':'')+Math.abs(v).toFixed(1)+'%';}
 /* Убыток — красная; ниже цели или нет цены — жёлтая. */
 function costTone(r){return r.margin!=null&&r.margin<0?'bad':r.miss.length||r.target!=null&&r.pct!=null&&r.pct<r.target?'warn':'ok';}

@@ -645,7 +645,7 @@ function saveShape(){
   var saved=r.definition||normalizeShapeDef(sDraft);saved.name=sDraft.name;saved.revision=prior?(prior.revision||0)+1:1;saved.status='draft';muntinSnap(saved.muntin);
   /* Чертёж Recut пишется одной записью вместе с Recut и батчем (erp/quality/recut). */
   if(typeof salesBridgeSaveRecut==='function'&&salesBridgeSaveRecut(saved,e))return;
-  if(sEdit==='new')DB.shapeDef.push(saved);else DB.shapeDef[sEdit]=saved;var savedId=saved.id;touch();
+  if(sEdit==='new')DB.shapeDef.push(saved);else DB.shapeDef[sEdit]=saved;var savedId=saved.id;touchScope({shapeDef:[savedId]});
   if(typeof salesBridgeOnShapeSaved==='function'&&salesBridgeOnShapeSaved(savedId))return;
   sEdit=null;sDraft=null;render();
 }

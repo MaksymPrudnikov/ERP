@@ -54,8 +54,9 @@ let storageTest=false;
    Клик без перерисовки закрывает следующее действие человека (нажатие, клавиша, ввод): перерисовка после него — не ответ на
    тот клик. Строка состояния обновилась сама (afterRender без render: синхронизация) — тоже не ответ. */
 let storageActionAt=0,storageLastAction=null,storageActionNow=false,storageActionDraw=0;
-function storageActionStart(){
- const at=storageActionAt=performance.now();storageActionNow=true;storageActionDraw=renderCount;setTimeout(()=>{storageActionNow=false;},0);
+/* От самого нажатия (timeStamp): пока страница занята, клик ждёт в очереди, и это ожидание — тоже её время (план 18.12.2026). */
+function storageActionStart(e){
+ const now=performance.now(),at=storageActionAt=e&&e.timeStamp>0&&e.timeStamp<now?e.timeStamp:now;storageActionNow=true;storageActionDraw=renderCount;setTimeout(()=>{storageActionNow=false;},0);
  storageActionFrame(at,()=>storageActionAt===at);
 }
 /* Кадр показан: сообщение из requestAnimationFrame приходит после раскладки и рисования. Вкладка не видна — кадров нет. */
@@ -68,7 +69,7 @@ function storageActionOver(){if(!storageActionNow)storageActionAt=0;}
 ['pointerdown','keydown','input'].forEach(t=>document.addEventListener(t,storageActionOver,true));
 document.addEventListener('click',storageActionStart,true);
 document.addEventListener('change',storageActionStart,true);
-document.addEventListener('keydown',e=>{if(e.key==='Enter')storageActionStart();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter')storageActionStart(e);},true);
 /* The pre-import copy takes as much space as the database itself. It is
    kept for a week and dropped earlier when an ordinary save would otherwise
    fail for lack of space; a broken database keeps it untouched. */

@@ -17,7 +17,7 @@ let finTab='accounts',finEdit=null,finDraft=null,finApply=null;
    «Order 76006», свежей квитанции не видно, и назад — вручную). */
 let finBack=null;
 
-function finFmt(v){return v==null||!Number.isFinite(+v)?'—':(v<0?'−$':'$')+Math.abs(+v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function finFmt(v){return v==null||!Number.isFinite(+v)?'—':(v<0?'−$':'$')+numText(Math.abs(+v),2,2);}
 function finCustomerName(c){return c?(c.displayName||c.legalName||c.code):'—';}
 function finSetTab(t){if(!finCanLeave())return;finTab=['accounts','schedule','receipts'].includes(t)?t:'accounts';finEdit=null;finDraft=null;finAction=null;finAccountId='';render();}
 function viewFinance(){return finWorkspaceHTML();}

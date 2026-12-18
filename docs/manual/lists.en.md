@@ -19,7 +19,7 @@ Customers, Agents, Users and Data.
   sum in the footer, and the row count in the first column without a sum (Total as the first column keeps its sum). Numbers as numbers, money with two decimals,
   dates as Excel dates, the first row frozen with Excel filters. In Sales: rows ticked — only they go to the file. File
   name — the table and the date (`sales_2026-11-08.xlsx`).
-- **A long list** (Sales, Production, Shipping, Optimization queues) draws what is visible at once, up to 400 rows when
+- **A long list** (Sales, Production, Shipping, Finance, Optimization queues, Sheets and Stock) draws what is visible at once, up to 400 rows when
   idle, the rest as you scroll, so a click does not wait for the whole year. Browser search (Ctrl+F) and printing the
   page see only the drawn rows — find an order with the quick filter or the list search; Excel and the footer totals
   always cover every row.

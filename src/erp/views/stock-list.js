@@ -20,13 +20,19 @@ function stockUiDrop(id){
 }
 /* Куда кусок уже обещан: отмечен в батче (picked) или уже лежит в его
    раскрое (laid). Физически он один — второй батч его не увидит. */
-function stockUiWhere(id){
- for(const p of (DB.cutPlan||[])){
-  if(!p)continue;
-  if(!p.reset&&(p.groups||[]).some(g=>g.sheets.some(s=>s.size&&s.size.key===id)))return {batch:p.batch,laid:true};
-  if(Object.keys(p.sheetPick||{}).some(glass=>((p.sheetPick[glass]||{}).sizes||[]).some(r=>r&&r.key===id&&r.off===false)))return {batch:p.batch,laid:false};
- }
- return null;
+function stockUiWhere(id){return stockUiWhereMap().get(id)||null;}
+/* Один проход по раскроям на отрисовку: искали заново для каждого куска (1246 кусков × 1171 раскрой — 0,33 с, процессор ×2,
+   18.12.2026). Первый раскрой по порядку; в одном раскрое лежащий важнее отмеченного. */
+function stockUiWhereMap(){
+ return readMemo('stockUiWhere',[DB.cutPlan],()=>{
+  const m=new Map(),put=(id,batch,laid)=>{if(!m.has(id))m.set(id,{batch,laid});};
+  (DB.cutPlan||[]).forEach(p=>{
+   if(!p)return;
+   if(!p.reset)(p.groups||[]).forEach(g=>g.sheets.forEach(s=>{if(s.size)put(s.size.key,p.batch,true);}));
+   Object.keys(p.sheetPick||{}).forEach(glass=>((p.sheetPick[glass]||{}).sizes||[]).forEach(r=>{if(r&&r.off===false)put(r.key,p.batch,false);}));
+  });
+  return m;
+ });
 }
 /* Открытые батчи с тем же стеклом, где рез ещё не начат. */
 function stockUiBatches(rec){
@@ -102,7 +108,7 @@ function viewStockList(){
   case 'status':return `<td>${r.status!=='stock'?'<span class="mut">Back to waste</span>':(w=>w?`<span class="pill" data-stock-in>${w.laid?'In':'Picked for'} ${esc(w.batch)}</span>`:'<span class="mut">On the rack</span>')(stockUiWhere(r.id))}</td>`;
   default:return `<td${c.type==='number'?' class="n"':''}>${v===''||v==null?'<span class="mut">—</span>':esc(String(v))}</td>`;}};
  const row=i=>{const r=i.r;return {attrs:` data-stock-row="${esc(r.id)}" class="${r.status==='stock'?'':'off'}${stockSel===r.id?' oq-selected':''}" ${onAct('contextmenu',stockUiContext,EVENT,String(r.id??''))}`,first:`<td class="sl-check"><input type="checkbox" data-stock-check aria-label="Select ${esc(r.id)}" ${stockSel===r.id?'checked':''} ${onAct('change',stockUiSelect,String(r.id??''),EL_CHECKED)}></td>`};};
- const table=salesListTableHTML({infos,rows:list,cell,row,noun:r=>r.length+' offcut'+(r.length===1?'':'s'),empty:shown.length?'Nothing matches the filters.':'<span data-stock-empty>Nothing in stock yet. Offcuts get here from a batch layout: right-click an offcut → To stock.</span>'});
+ const table=salesListTableHTML({infos,rows:list,cell,row,part:'.optimization-queue .sl-table',noun:r=>r.length+' offcut'+(r.length===1?'':'s'),empty:shown.length?'Nothing matches the filters.':'<span data-stock-empty>Nothing in stock yet. Offcuts get here from a batch layout: right-click an offcut → To stock.</span>'});
  return `<section class="optimization-queue">
   <div class="card oq-card sales-list-card sl-foot-pin"><div class="oq-toolbar sales-toolbar">${stockUiBar(shown)}<b class="oq-sel" data-stock-total title="Offcuts booked from cut layouts. To cut one, tick its S-… row in the batch layout: Reset → SHEETS → Build.">${live.length} in stock · ${stockOffcutTotal()} ft\u00b2</b><span class="sales-toolbar-sp"></span>
    ${off.length?`<label class="chk"><input type="checkbox" data-stock-show-off ${stockShowOff?'checked':''} ${onAct('change',stockUiShowOff,EL_CHECKED)}> Show ${off.length} back to waste</label>`:''}</div>
