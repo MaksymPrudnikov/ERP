@@ -37,9 +37,11 @@ module.exports=async function({page,eq}){
 
  eq('дверь 32 7/16 × 85 3/16 с уходами: рез, площадь и кромки — по точкам; чертёж сохраняется с фигурой и переживает JSON',await run(()=>{
   skOpen(SKEX.door());const r=skRes(),n=normalizeShapeDef(JSON.parse(JSON.stringify(sDraft)));
-  return {win:!!shapeSketchWin,size:[sDraft.w,sDraft.h],valid:r.valid,cut:[r.cutting.width,skNum(r.cutting.height)],area:skNum(r.area),edges:ShapeModule.dxfEdges(sDraft).map(e=>skNum(e.length)).sort((a,b)=>a-b),
+  /* вырез в углу: у 2D sketch — от вершины до вершины (18.12.2026); Rectangle — верх с уклоном до угла (14.12.2026) */
+  const rect=JSON.parse(JSON.stringify(sDraft));delete rect.notchCut;
+  return {win:!!shapeSketchWin,size:[sDraft.w,sDraft.h],valid:r.valid,cut:[r.cutting.width,skNum(r.cutting.height)],rect:skNum(ShapeModule.dxfProductionResult(rect).cutting.height),area:skNum(r.area),edges:ShapeModule.dxfEdges(sDraft).map(e=>skNum(e.length)).sort((a,b)=>a-b),
    keys:sDraft.source.keys.length,same:JSON.stringify(n.source)===JSON.stringify(normalizeShapeDef(sDraft).source),sketch:shapeIsSketch(n)};
- }),{win:false,size:['32 7/16','85 3/16'],valid:true,/* вырез в углу — прямоугольником, верх с уклоном до угла (14.12.2026) */cut:[32.4375,85.2],area:2533.441,edges:[5.063,27.125,32.438,41.438,43.751,85],keys:6,same:true,sketch:true});
+ }),{win:false,size:['32 7/16','85 3/16'],valid:true,cut:[32.4375,85.188],rect:85.2,area:2533.441,edges:[5.063,27.125,32.438,41.438,43.751,85],keys:6,same:true,sketch:true});
 
  eq('арка, радиус и срез угла, вырез, наклон: габарит и площадь стекла; дуга и радиус — одна кромка',await run(()=>['arch','corner','notch','slant'].map(k=>{
   skOpen(SKEX[k]());const r=skRes();return [k,r.valid,skNum(r.cutting.width),skNum(r.cutting.height),skNum(r.area),sDraft.source.preview.segments.map(x=>x.kind[0]).join('')];

@@ -491,6 +491,9 @@ function normalizeShapeDef(s){
      базовая кромка стекла (арис до 8 mm, полировка от 10 mm). Список id кромок;
      пустой не хранится — старые формы не меняются. */
   var clean=shapeNormalizeCleanEdges(s.edgeClean);if(clean.length)out.edgeClean=clean;
+  /* Рез выреза в углу (shape/cutting): 'chord' — от вершины до вершины, ставится новой фигуре из DXF и 2D sketch. Пусто —
+     прямоугольник: Smart, пресеты, Custom и всё, что сохранено до 18.12.2026 (рез и площадь к оплате сами не меняются). */
+  if(s.notchCut==='chord')out.notchCut='chord';
   if(source.kind==='dxf'&&source.preview.width16>0&&source.preview.height16>0){out.w=frac64(source.preview.width16/16);out.h=frac64(source.preview.height16/16);}
   else if(type==='circle'&&s.h==null)out.h=out.w;
   if(type==='parallelogram'){

@@ -9,7 +9,7 @@
    Новая фигура — Auto; поворот только при выигрыше ≥ 5 % площади реза.
    IN : sDraft, shape/lay-edge, ShapeModule.compute, shapeHoleCenters, shapeManufacturingGeometry,
         shapeRefPickTransform (view/shape-ref-pick-ui), shapeSketchPreview (shape/sketch-source)
-   OUT: sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
+   OUT: shapeNotchCutSet, shapeNotchCutHTML (рез выреза в углу), shapeLayChords, sLayPick, shapeLaySet, shapeLayChoose, shapeLayRowHTML, shapeLayPickFromEvent, shapeLayPickOverlaySvg,
         shapeLaySketchKeep, shapeLaySketchHoles
    ===================================================================== */
 let sLayPick=false;
@@ -24,27 +24,41 @@ function shapeLayRefuse(def){
   return '';
 }
 function shapeLaySize(P){var b=fabEdgeBounds(P);return {width16:Math.round((b.maxX-b.minX)*16),height16:Math.round((b.maxY-b.minY)*16)};}
+/* Стороны реза через вырез: прямые от вершины до вершины, которых у стекла нет. Auto кладёт на X и их (владелец 18.12.2026:
+   «строить максимально с меньшим количеством вейстеджа»). Только у фигуры с резом от вершины до вершины. */
+function shapeLayChords(def,from){
+  if(def.notchCut!=='chord')return [];
+  var C=shapePrepareCuttingContour(from,from.map(function(){return 0;}),ShapeModule.dxfPointEdgeIds(def),null,'chord'),Q=C.points,n=from.length;if(!C.reduced)return [];
+  return Q.map(function(a,k){
+    var b=Q[(k+1)%Q.length],i=from.findIndex(function(p){return p[0]===a[0]&&p[1]===a[1];}),q=from[(i+1)%n];
+    return i<0||q[0]===b[0]&&q[1]===b[1]?null:{i:i,a:a,b:b,len:Math.hypot(b[0]-a[0],b[1]-a[1])};
+  }).filter(function(e){return e&&e.len>=.5;}).sort(function(x,y){return y.len-x.len;}).slice(0,8);
+}
 /* Auto: прямоугольник реза с бордером меньше всего. Равные — как нарисовано, потом длинная кромка. */
 function shapeLayBest(def,from){
-  var cands=[{edge:0,m:shapeLayIdentity()}].concat(shapeLayEdges(from,def.source.preview.segments).filter(function(e){return e.len>=.5;}).slice(0,8).map(function(e){return {edge:e.i,m:shapeLayMatrix(from,e.i)};}));
+  var cands=[{edge:0,m:shapeLayIdentity()}].concat(shapeLayEdges(from,def.source.preview.segments).filter(function(e){return e.len>=.5;}).slice(0,8).map(function(e){return {edge:e.i,m:shapeLayMatrix(from,e.i)};}),shapeLayChords(def,from).map(function(e){return {edge:e.i,m:shapeLayMatrixOn(from,e.a,e.b)};}));
   /* Мера одна для всех: рез (footprint), если он посчитан у каждого варианта, иначе габарит контура. */
   var all=cands.map(function(c){
     var P=shapeLayPoints(from,c.m),d=JSON.parse(JSON.stringify(def)),f=null;
     d.source.preview=Object.assign({},d.source.preview,{points:P},shapeLaySize(P));delete d.source.lay;
+    /* Отверстия резу не нужны, а на примерке они остались бы на старом месте, вне стекла: рез не считался, и Auto мерил без бордера. */
+    d.manufacturingItems=[];
     d.w=frac64(d.source.preview.width16/16);d.h=frac64(d.source.preview.height16/16);
     try{var r=ShapeModule.compute(d);f=r&&r.productionCutting&&r.productionCutting.footprint;}catch(e){f=null;}
     var b=fabEdgeBounds(P);return {c:c,f:f&&f.width>0&&f.height>0?f.width*f.height:0,b:(b.maxX-b.minX)*(b.maxY-b.minY)};
-  }),useF=all.every(function(x){return x.f>0;}),best=null,first=null;
+  }),useF=all.every(function(x){return x.f>0;}),best=null,was=useF?all[0].f:all[0].b;
   /* Равные по площади (у параллелограмма две длинные кромки) — меньший поворот от того, как нарисовано, при равном — против часовой.
      Иначе выбор зависел от того, с какой точки начат контур, и одна и та же фигура ложилась то так, то наоборот. */
   var turn=function(m){var t=Math.atan2(m.s,m.c);return Math.abs(t)+(t<-1e-9?1e-6:0);};
-  all.forEach(function(x){
-    var a=useF?x.f:x.b,c=x.c,tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
+  /* Поворот — только с настоящим выигрышем: рез меньше хотя бы на 2 %, а у кромки почти по оси (до 2°: уклон пола, заваленный бок) — на 5 %,
+     иначе уклон 1/8″ уезжал бы на чертеже с низа на бок. */
+  var near=function(m){var d=Math.abs(Math.atan2(m.s,m.c)*180/Math.PI)%90;return Math.min(d,90-d)<2;};
+  all.forEach(function(x,k){
+    var a=useF?x.f:x.b,c=x.c;if(k&&a>was*(near(c.m)?.95:.98))return;
+    var tie=best&&Math.abs(a-best.a)<=1e-6*Math.max(1,best.a);
     if(!best||(!tie&&a<best.a)||(tie&&turn(c.m)<turn(best.m)-1e-9))best={a:a,edge:c.edge,m:c.m};
-    if(!c.edge&&!first)first={a:a,edge:0,m:c.m};
   });
-  /* Поворот только с настоящим выигрышем (≥ 5 % площади реза): дверь или прямоугольник с кромкой чуть не по оси не крутим. */
-  return best&&first&&best.a>first.a*.95?first:best;
+  return best;
 }
 /* Скрыть размеры положения отверстия (виден только Ø): h и v — как кнопка Hide у размера. */
 function shapeLayHideDims(def,id,hide){
@@ -99,6 +113,24 @@ function shapeLayAdopt(def,mode,edge){
   var r=shapeLaySet(def,mode,edge);
   if(!r.ok){var d=shapeLaySet(def,'drawn',0);if(!d.ok)delete def.source.lay;}
   return r.ok?'':r.msg;
+}
+
+/* ---------- Рез выреза в углу ---------- */
+/* Две кнопки-значка: от вершины до вершины | прямоугольник; слова — в подсказке. Стоят последней ячейкой полосы размеров под
+   чертежом, у всех фигур справа; только на вкладке реза и у фигуры с вырезом в углу (владелец 18.12.2026: «аккуратным, без
+   большого текста, и чтобы у всех фигур он был в одном месте»; в строке вкладок — нет: «в шапке он становится на уровень с
+   главным, а это опция для реза»). */
+function shapeNotchCutSet(v){
+  if(!sDraft)return;
+  if(v==='chord')sDraft.notchCut='chord';else delete sDraft.notchCut;
+  if(shapeLayModeOf(sDraft)==='auto')shapeLaySet(sDraft,'auto',0);
+  render();
+}
+function shapeNotchCutHTML(cut){
+  if(sView!=='cutting'||!cut||!cut.cornerNotch||!sDraft)return '';
+  var on=sDraft.notchCut==='chord'?'chord':'';
+  return `<div class='shape-notch-cell'><span>Notch</span><div class='shape-notch-cut'>${[['chord','Point to point','M2 12.5V1.5H9L16 8V12.5Z'],['','Rectangle','M2 12.5V1.5H16V12.5Z']].map(function(o){
+    return `<button type='button' title='${o[1]}' aria-label='${o[1]}'${on===o[0]?" class='on'":''} ${onAct('click',shapeNotchCutSet,o[0])}><svg viewBox='0 0 18 14' aria-hidden='true'><path d='${o[2]}'/><path class='n' d='M9 1.5V8H16'/></svg></button>`;}).join('')}</div></div>`;
 }
 
 /* ---------- Строка Orientation ---------- */
