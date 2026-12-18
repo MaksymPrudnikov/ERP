@@ -112,8 +112,9 @@ function shapeLayAdopt(def,mode,edge){
 }
 
 /* ---------- Рез выреза в углу ---------- */
-/* Point to point | Rectangle — маленький переключатель у размеров реза, только у фигуры с вырезом в углу (владелец 18.12.2026:
-   «контролируемая опция… кнопки как-то красиво, а не так, что они вроде в стиле, но выглядят лишними»). */
+/* Две кнопки-значка: от вершины до вершины | прямоугольник; слова — в подсказке. Стоят последней ячейкой полосы размеров под
+   чертежом — у всех фигур на одном месте, только у фигуры с вырезом в углу (владелец 18.12.2026: «аккуратным, без большого
+   текста, и чтобы у всех фигур он был в одном месте»). */
 function shapeNotchCutSet(v){
   if(!sDraft)return;
   if(v==='chord')sDraft.notchCut='chord';else delete sDraft.notchCut;
@@ -121,10 +122,10 @@ function shapeNotchCutSet(v){
   render();
 }
 function shapeNotchCutHTML(cut){
-  if(!cut||!cut.cornerNotch||!sDraft)return '';
-  var on=sDraft.notchCut==='chord'?'chord':'',glass="<path class='n' d='M7.5 1.5V6.5H13.5'/>";
-  return `<span class='shape-notch-cut'>${[['chord','Point to point','M1.5 10.5V1.5H7.5L13.5 6.5V10.5Z','Straight from corner to corner'],['','Rectangle','M1.5 10.5V1.5H13.5V10.5Z','Sides run to their corner']].map(function(o){
-    return `<button type='button' title='${o[3]}'${on===o[0]?" class='on'":''} ${onAct('click',shapeNotchCutSet,o[0])}><svg viewBox='0 0 15 12' aria-hidden='true'><path d='${o[2]}'/>${glass}</svg>${o[1]}</button>`;}).join('')}</span>`;
+  if(sView!=='cutting'||!cut||!cut.cornerNotch||!sDraft)return '';
+  var on=sDraft.notchCut==='chord'?'chord':'';
+  return `<div class='shape-notch-cell'><span>Notch</span><div class='shape-notch-cut'>${[['chord','Point to point','M2 12.5V1.5H9L16 8V12.5Z'],['','Rectangle','M2 12.5V1.5H16V12.5Z']].map(function(o){
+    return `<button type='button' title='${o[1]}' aria-label='${o[1]}'${on===o[0]?" class='on'":''} ${onAct('click',shapeNotchCutSet,o[0])}><svg viewBox='0 0 18 14' aria-hidden='true'><path d='${o[2]}'/><path class='n' d='M9 1.5V8H16'/></svg></button>`;}).join('')}</div></div>`;
 }
 
 /* ---------- Строка Orientation ---------- */

@@ -120,15 +120,15 @@ module.exports=async function({page,eq}){
   r.fin=fin[0]===fin[1];return r;
  }),{chord:['59.48 26.78 12.31',true],rect:['59.48 39.93 17.91',true],fin:true});
 
- eq('переключатель NOTCH: у размеров реза, только у фигуры с вырезом в углу; клик меняет рез и Auto; у Smart — рядом с Cut size',await (async()=>{
-  const r={},sw=()=>p.evaluate(()=>[...document.querySelectorAll('.shape-notch-cut button')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join(' | '));
-  await p.evaluate(()=>{ncMk(ncZ,[7,4]);setShapeView('cutting');});r.z=[await sw(),await p.evaluate(()=>!!document.querySelector('.shape-prod-machine-kpi .shape-notch-cut'))];
+ eq('переключатель NOTCH: два значка последней ячейкой полосы размеров — у 2D sketch и Smart на одном месте, только у фигуры с вырезом в углу и на Cutting Shape; клик меняет рез и Auto',await (async()=>{
+  const r={},sw=()=>p.evaluate(()=>[...document.querySelectorAll('.shape-notch-cut button')].map(b=>b.title+b.textContent.trim()+(b.classList.contains('on')?'*':'')).join(' | ')),spot=()=>p.evaluate(()=>{const q=document.querySelector('.smart-kpis>div:last-child .shape-notch-cut').getBoundingClientRect();return [Math.round(q.right),Math.round(q.top)].join();});
+  await p.evaluate(()=>{ncMk(ncZ,[7,4]);setShapeView('cutting');});r.z=await sw();const at=await spot();await p.evaluate(()=>setShapeView('production'));r.production=await sw();await p.evaluate(()=>setShapeView('cutting'));
   await p.click('.shape-notch-cut button:nth-child(2)');r.rect=[await sw(),await p.evaluate(()=>ncAt()),await p.evaluate(()=>/39 15\/16|34 7\/16/.test(document.querySelector('.shape-prod-machine-kpi').textContent))];
   await p.click('.shape-notch-cut button:nth-child(1)');r.back=[await sw(),await p.evaluate(()=>ncAt())];
   await p.evaluate(()=>{ncMk([[0,0],[40,0],[50,30],[0,30]]);setShapeView('cutting');});r.none=await sw();
   await p.evaluate(()=>{cancelShapeEdit();openShapeNew('smart');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';setShapeCorner('tr','single');setShapeC('41');setShapeExtra('E','30');setShapeExtra('F','15');render();setShapeView('cutting');});
-  r.smart=[await sw(),await p.evaluate(()=>ncAt()),await p.evaluate(()=>!!document.querySelector('.smart-kpis .shape-notch-cut'))];await p.click('.shape-notch-cut button:nth-child(2)');r.smartRect=await p.evaluate(()=>ncAt());
+  r.smart=[await sw(),await p.evaluate(()=>ncAt()),await spot()===at];await p.click('.shape-notch-cut button:nth-child(2)');r.smartRect=await p.evaluate(()=>ncAt());
   await p.evaluate(()=>cancelShapeEdit());return r;
- })(),{z:['Point to point* | Rectangle',true],rect:['Point to point | Rectangle*','48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',true],back:['Point to point* | Rectangle','58 × 24 11/16 / 60 × 26 11/16'],none:'',
+ })(),{z:'Point to point* | Rectangle',production:'',rect:['Point to point | Rectangle*','48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',true],back:['Point to point* | Rectangle','58 × 24 11/16 / 60 × 26 11/16'],none:'',
   smart:['Point to point* | Rectangle','37 × 71 / 38 × 71',true],smartRect:'37 × 71 / 37 × 71'});
 };
