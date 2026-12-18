@@ -3694,6 +3694,8 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
          следующие тесты, и 12 мм там резались по 7/32 вместо 3/16. */
       DB.edgeAllowance=ShapeModule.allowanceDefaults();normalizeEdgeAllowance();
       out.restored=r('Flat Polish',12);
+      /* Пересев — как на старте: с нормализацией и записью. Иначе следующая запись с областью (Save revision) находила его правки чужими. */
+      normalizeShopFloor();touch();
       return out;
     }), {before:[0.1875,0.125,0.0625,0.25],edited:0.25,typo:0.125,
          keptEdit:0.21875,keptOwn:0.625,factory:0.0625,restored:0.1875});
