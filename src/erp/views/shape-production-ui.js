@@ -194,7 +194,7 @@ setShapeType=function(type){
   var changing=shapeIsDxfSource(sDraft)||type!==sDraft.type;
   if(changing&&shapeProdHasGeometryBoundData()&&!confirm('Changing the physical geometry will clear edge processing, Manufacturing Items and geometry modifiers. Continue?')){render();return;}
   if(changing)shapeProdClearGeometryBoundData();
-  if(shapeIsDxfSource(sDraft))sDraft.source=shapeNormalizeSource(null);
+  if(shapeIsDxfSource(sDraft)){sDraft.source=shapeNormalizeSource(null);delete sDraft.notchCut;}
   sDraft.type=type;sDraft.params=shapeDefaultParams(type);
   if(type==='polygon'||type==='custom')sDraft.polygon=shapeNormalizePolygon(null);
   if(type==='circle')sDraft.h=sDraft.w;
@@ -233,7 +233,8 @@ shapeAttachDxf=function(input){
     });
     if(keep.length+fresh.length>SHAPE_MANUFACTURING_LIMIT){input.value='';alert('DXF has '+fresh.length+' holes. A shape keeps up to '+SHAPE_MANUFACTURING_LIMIT+' items, so the file was not loaded.');render();return;}
     if(geometryChanged&&shapeProdHasGeometryBoundData()&&!confirm('This DXF changes the physical contour. Existing edge processing, Manufacturing Items and geometry modifiers will be cleared. Continue?')){input.value='';render();return;}
-    if(geometryChanged)shapeProdClearGeometryBoundData();
+    /* Новый контур: вырез в углу режется от вершины до вершины (shape/cutting); Replace того же — выбор прежний. */
+    if(geometryChanged){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
     var note=sDraft&&sDraft.source?String(sDraft.source.note||''):'';
     sDraft.source={kind:'dxf',fileName:String(file.name),fileSize:Math.floor(file.size),uploadedAt:new Date().toISOString(),note:note,preview:parsed.preview};
     sDraft.w=frac64(parsed.preview.width16/16);sDraft.h=frac64(parsed.preview.height16/16);
@@ -259,7 +260,7 @@ shapeAttachDxf=function(input){
 removeShapeDxf=function(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return;
   if(shapeProdHasGeometryBoundData()&&!confirm('Removing the '+shapeSourceName(sDraft)+' will clear edge processing, Manufacturing Items and geometry modifiers tied to this contour. Continue?')){render();return;}
-  shapeProdClearGeometryBoundData();sDraft.source=shapeNormalizeSource(null);sView='setup';render();
+  shapeProdClearGeometryBoundData();sDraft.source=shapeNormalizeSource(null);delete sDraft.notchCut;sView='setup';render();
 };
 
 /* ---------- Compact master/source ---------- */

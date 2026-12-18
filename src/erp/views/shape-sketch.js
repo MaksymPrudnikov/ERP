@@ -54,7 +54,7 @@ function shapeSketchSave(sketch){
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
   /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
   var keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0;
-  if(!own)shapeProdClearGeometryBoundData();
+  if(!own){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
   else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};

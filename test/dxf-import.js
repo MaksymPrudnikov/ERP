@@ -22,6 +22,13 @@ module.exports=async function({page,eq}){
   window.dxShape=text=>{const r=shapeParseFusionDxf(text),d=newShapeDef('rectangle');d.id='dx-'+Math.random().toString(36).slice(2,8);d.thickness='6';
    d.source={kind:'dxf',fileName:'arch.dxf',fileSize:text.length,uploadedAt:'2026-10-16T12:00:00.000Z',note:'',preview:r.preview};return normalizeShapeDef(d);};
  });
+ /* Владелец 18.12.2026: «пусть стоит ректангл базово, а поинт-поинт — для DXF и 2D скетчей». */
+ eq('рез выреза в углу у DXF: новый файл — от вершины до вершины; Replace того же контура выбор не трогает; Remove — снова Rectangle',await t.p.evaluate(async()=>{
+  window.alert=()=>{};window.confirm=()=>true;cancelShapeEdit();tab='configurators';openShapeNew('smart');sDraft.thickness='6';render();
+  const pick=async name=>{shapeAttachDxf({files:[new File([dxDoc(dxLw([[0,0],[37,0],[37,41],[22,41],[22,71],[0,71]]))],name,{type:'application/dxf'})],value:'x'});for(let i=0;i<100&&!(sDraft.source&&sDraft.source.fileName===name);i++)await new Promise(r=>setTimeout(r,10));const f=ShapeModule.dxfProductionResult(sDraft).cutting.footprint;return (sDraft.notchCut||'rect')+' '+f.width+' × '+f.height;};
+  const r=[sDraft.notchCut||'rect',await pick('a.dxf')];shapeNotchCutSet('');r.push(await pick('b.dxf'));shapeNotchCutSet('chord');removeShapeDxf();r.push(sDraft.notchCut||'rect');cancelShapeEdit();return r;
+ }),['rect','chord 38 × 71','rect 37 × 71','rect']);
+
  eq('Fusion LWPOLYLINE with bulge arcs: real size, one edge per arc',await t.p.evaluate(()=>{
   const r=dxRead(dxArch()),edges=ShapeModule.dxfEdges(dxShape(dxArch()));
   return {r,edges:edges.map(e=>[e.id,e.type,+e.length.toFixed(2)])};

@@ -100,7 +100,7 @@ module.exports=async function({page,eq}){
   window.ncAt=()=>{const r=shapeIsDxfSource(sDraft)?ShapeModule.dxfProductionResult(sDraft):ShapeModule.compute(sDraft),c=r.cutting,f=c.footprint,q=v=>dimIn16(v).replace('″','');return q(c.width)+' × '+q(c.height)+' / '+q(f.width)+' × '+q(f.height);};
  });
 
- eq('рез выреза в углу: новая фигура — от вершины до вершины, Rectangle — до угла; Auto кладёт на X и сторону реза; стекло внутри реза; сохранённая раньше фигура режется как прежде',await p.evaluate(()=>{
+ eq('рез выреза в углу: новый 2D sketch — от вершины до вершины, Smart, Custom и пресеты — Rectangle; Auto кладёт на X и сторону реза; стекло внутри реза; сохранённая раньше фигура режется как прежде',await p.evaluate(()=>{
   const r={},inside=()=>{const c=ShapeModule.dxfProductionResult(sDraft).cutting;return c.finishedPoints.every(q=>fabPointInPoly(q,c.points)||fabPointPolyDistance(q,c.points)<1e-5)&&!c.points.some((_,i)=>shapeConcaveVertex(c.points,i,fabSignedArea(c.points)>=0?1:-1));};
   ncMk(ncZ,[7,4]);r.auto=[sDraft.notchCut,sDraft.source.lay.mode,ncAt(),inside()];
   const e=shapeLayEdges(shapeLayFrom(sDraft),sDraft.source.preview.segments).sort((a,b)=>Math.abs(a.len-32.445)-Math.abs(b.len-32.445))[0];shapeLaySet(sDraft,'edge',e.i);r.edge=[ncAt(),inside()];
@@ -108,9 +108,11 @@ module.exports=async function({page,eq}){
   const fp=shapeFingerprint(sDraft),old=JSON.parse(JSON.stringify(sDraft));delete old.notchCut;sDraft=normalizeShapeDef(old);r.old=[sDraft.notchCut===undefined,ncAt(),inside(),shapeFingerprint(sDraft)!==fp];
   shapeLaySet(sDraft,'auto',0);r.oldAuto=ncAt();
   ncMk(ncL);r.L=[ncAt(),inside()];shapeNotchCutSet('');r.Lrect=[ncAt(),normalizeShapeDef(sDraft).notchCut===undefined];
+  /* Smart и пресеты — прямоугольник; сменили 2D sketch на форму из списка — тоже; новый контур из DXF — от вершины до вершины */
+  const was=window.confirm;window.confirm=()=>true;setShapeType('smart');r.type=sDraft.notchCut===undefined;window.confirm=was;r.fresh=['smart','notch-left','custom','rectangle'].every(t=>newShapeDef(t).notchCut===undefined);
   return r;
  }),{auto:['chord','auto','58 × 24 11/16 / 60 × 26 11/16',true],edge:['59 1/2 × 26 13/16 / 61 1/2 × 28 13/16',true],old:[true,'59 1/2 × 39 15/16 / 61 1/2 × 41 15/16',true,true],oldAuto:'48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',
-  L:['37 × 71 / 38 × 71',true],Lrect:['37 × 71 / 37 × 71',true]});
+  L:['37 × 71 / 38 × 71',true],Lrect:['37 × 71 / 37 × 71',true],type:true,fresh:true});
 
  eq('тот же рез в строке заказа: размер реза и площадь к оплате — по выбору у фигуры; готовый контур не меняется',await p.evaluate(()=>{
   const r={},fin=[];['chord',''].forEach(v=>{ncMk(ncZ,[7,4]);const e=shapeLayEdges(shapeLayFrom(sDraft),sDraft.source.preview.segments).sort((a,b)=>Math.abs(a.len-32.445)-Math.abs(b.len-32.445))[0];shapeLaySet(sDraft,'edge',e.i);if(!v)delete sDraft.notchCut;
@@ -127,8 +129,8 @@ module.exports=async function({page,eq}){
   await p.click('.shape-notch-cut button:nth-child(1)');r.back=[await sw(),await p.evaluate(()=>ncAt())];
   await p.evaluate(()=>{ncMk([[0,0],[40,0],[50,30],[0,30]]);setShapeView('cutting');});r.none=await sw();
   await p.evaluate(()=>{cancelShapeEdit();openShapeNew('smart');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';setShapeCorner('tr','single');setShapeC('41');setShapeExtra('E','30');setShapeExtra('F','15');render();setShapeView('cutting');});
-  r.smart=[await sw(),await p.evaluate(()=>ncAt()),await spot()===at];await p.click('.shape-notch-cut button:nth-child(2)');r.smartRect=await p.evaluate(()=>ncAt());
+  r.smart=[await sw(),await p.evaluate(()=>ncAt()),await spot()===at];await p.click('.shape-notch-cut button:nth-child(1)');r.smartP2p=await p.evaluate(()=>ncAt());
   await p.evaluate(()=>cancelShapeEdit());return r;
  })(),{z:'Point to point* | Rectangle',production:'',rect:['Point to point | Rectangle*','48 1/2 × 34 7/16 / 49 1/2 × 35 7/16',true],back:['Point to point* | Rectangle','58 × 24 11/16 / 60 × 26 11/16'],none:'',
-  smart:['Point to point* | Rectangle','37 × 71 / 38 × 71',true],smartRect:'37 × 71 / 37 × 71'});
+  smart:['Point to point | Rectangle*','37 × 71 / 37 × 71',true],smartP2p:'37 × 71 / 38 × 71'});
 };

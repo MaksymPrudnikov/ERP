@@ -283,8 +283,8 @@ module.exports=async function({page,eq}){
    sDraft.h='71';
    sDraft.thickness='6';
    make();
-   /* Rectangle: правило 14.12 — для сохранённых раньше фигур и по выбору; у новых — от вершины до вершины (18.12.2026). */
-   if(!chord)delete sDraft.notchCut;
+   /* Rectangle — правило 14.12; от вершины до вершины — выбор у фигуры (18.12.2026). */
+   if(chord)sDraft.notchCut='chord';else delete sDraft.notchCut;
    const def=normalizeShapeDef(sDraft);
    cancelShapeEdit();
    const id=oqOrder(oqCustomer());
@@ -334,19 +334,19 @@ module.exports=async function({page,eq}){
  });
  eq('рез: L из Custom с лишними точками на сторонах — как чистая: прямоугольник, без бордера, та же площадь к оплате',split.custom,split.clean);
  eq('рез: такая же L из 2D sketch — тоже',split.sketch,split.clean);
- /* 18.12.2026: у новой фигуры — от вершины до вершины; косая сторона реза получает бордер 1″, к оплате 38 × 71. */
- eq('рез: новая L в заказе — от вершины до вершины, бордер на косой; Rectangle — 37 × 71 без бордера',[split.chord,split.clean],['5 37 71 1 18.8','4 37 71 0 18.3']);
+ /* 18.12.2026: от вершины до вершины косая сторона реза получает бордер 1″, к оплате 38 × 71. */
+ eq('рез: L в заказе от вершины до вершины — бордер на косой; Rectangle — 37 × 71 без бордера',[split.chord,split.clean],['5 37 71 1 18.8','4 37 71 0 18.3']);
  eq('рез: вырез в углу и выемка на той же стороне — прямоугольник',split.door,'0,0 40,0 40,80 0,80');
  eq('рез: скругление из двух отрезков у выреза — дуга, а не сторона',split.arc,'0,0 37,0 37,71 0,71');
  eq('рез: шум координат на стороне с выемкой — припуск стороны, а не стенок выемки',split.noise,[.1,.2,.2,.2]);
  eq('рез: точка, вдавленная шумом, не выводит рез за стекло',split.dent,'0,0 37,0 37,20 30,60 0,60');
  eq('рез: случайные фигуры с точками на сторонах, с шумом координат и без, — полный прямоугольник, угол стекла не теряется',split.random,[0,0,0,0,0]);
 
- eq('L 37 × 71 с вырезом 20 × 51: Custom, 2D sketch и Smart (раньше «corner steps do not fit») — рез, место на листе, площадь и файл станка одинаковые: Rectangle — без бордера, от вершины до вершины (новая фигура) — 38 × 71; верхние вырезы внахлёст — отказ',await p.evaluate(()=>{
+ eq('L 37 × 71 с вырезом 20 × 51: Custom, 2D sketch и Smart (раньше «corner steps do not fit») — рез, место на листе, площадь и файл станка одинаковые: Rectangle — без бордера, от вершины до вершины — 38 × 71; верхние вырезы внахлёст — отказ',await p.evaluate(()=>{
   window.confirm=()=>true;oqReset();DB.shapeDef=[];DB.glassSheet=[normalizeGlassSheet({productCode:'6CLEAR',supplier:'Vitro',sheetWIn:96,sheetHIn:130,availability:'stock'})];const Q=[[0,0],[37,0],[37,20],[17,20],[17,71],[0,71]];
   const smart=(e,f,c)=>{setShapeType('smart');sDraft.w='37';sDraft.h='71';render();setShapeCorner('tr','single');setShapeExtra('E',e);setShapeExtra('F',f);setShapeC(c);};
   const order=(make,chord)=>{
-   tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';make();if(!chord)delete sDraft.notchCut;sDraft=normalizeShapeDef(sDraft);const def=JSON.parse(JSON.stringify(sDraft));cancelShapeEdit();
+   tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';make();if(chord)sDraft.notchCut='chord';else delete sDraft.notchCut;sDraft=normalizeShapeDef(sDraft);const def=JSON.parse(JSON.stringify(sDraft));cancelShapeEdit();
    const id=oqOrder(oqCustomer());salesDraftDrop();salesOrderEdit(id);salesSelectMakeup(soDraft.makeups[0].id);salesSetUnitType('single');soDraft.makeups[0].panes.forEach(x=>{x.heatTreatmentId='HT-AN';});
    const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:592,height16:1136,qty:1,mark:'L'});def.id='QL-'+id;def.ownerLineId=l.id;DB.shapeDef.push(normalizeShapeDef(def));l.shapeRef=normalizeShapeRef({id:def.id,revision:def.revision||0});
    soDraft.lines=[l];salesLineChargeRows(l).forEach(r=>{salesEnsureChargePricing(l,r).orderRate=1;});if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();oqThrough(id,'verified');

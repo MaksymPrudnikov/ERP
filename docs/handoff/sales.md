@@ -82,7 +82,7 @@
   угол, середина, отверстие → число, лишний — справочный (`refs`, `shape/sketch-holes`); цвет — как у линий; на листе Ø и
   эти размеры (`sketch-notes`). Середина прямой — △; Radius/Chamfer: 0, Trim — убрать; Offset — весь контур.
   **Orientation** DXF и 2D (`source.lay`): As drawn / Auto / Pick edge; Auto — меньший рез, выигрыш ≥ 5 %. Рез выреза
-  в углу — `notchCut`: 'chord' у новых, пусто — до угла.
+  в углу — `notchCut`: 'chord' у новых DXF и 2D.
 - **Inset лайта** (`shape/cutting`, 05.12): каждая точка лайта не ближе своего отступа к каждой кромке — по всему отрезку
   (`shapeInsetKeeps`); иначе контур из годных кусков (шапка модуля), не собрался — «the inset cannot be kept along every edge.».
 - **Paste Excel Rows** в mm → 1/16″ по `=ROUND(mm/25.4*16,0)`; «1,042» и «1.042» — тысячи (1042 мм), «915,5» — дробь
