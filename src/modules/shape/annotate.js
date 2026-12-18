@@ -286,7 +286,7 @@ function shapeAnnSlantLine(opts,key,a,b,n,off,line,inner,ext){
       lo={axis:Math.abs(nx)<1e-9?'y':Math.abs(ny)<1e-9?'x':'n',nx:nx,ny:ny,out:[nx,ny],noScale:true,menuGap:Math.abs(nx)<1e-9?26:0,vw:opts&&opts.vw},
       r=shapeLayoutRec(opts,lk),sh=shapeAnnAxisShift(lo,+r.dx||0,+r.dy||0),e=off+sh[0]*nx+sh[1]*ny,
       at=function(w,d){return [Math.round((w[0]+nx*d)*10)/10,Math.round((w[1]+ny*d)*10)/10];},p=at(a,off),q=at(b,off),
-      feet=[a,b].map(function(w){var f=at(w,ext.gap),t=at(w,e+(e>=ext.gap?ext.over:-ext.over));
+      feet=(ext.one?[a]:[a,b]).map(function(w){var f=at(w,ext.gap),t=at(w,e+(e>=ext.gap?ext.over:-ext.over));
         return Math.hypot(f[0]-t[0],f[1]-t[1])<1?'':'<line class="shape-dim-foot" x1="'+f[0]+'" y1="'+f[1]+'" x2="'+t[0]+'" y2="'+t[1]+'" stroke="'+ext.color+'" stroke-width="'+ext.width+'"/>';}).join(''),
       hit=opts&&opts.interactive?'<line class="shape-layout-hit" x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="transparent" stroke-width="10"/>':'',
       mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;

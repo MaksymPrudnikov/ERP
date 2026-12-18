@@ -106,4 +106,55 @@ module.exports=async function({page,eq}){
   r.cleared=await run(()=>{const s=shapeSketchWin.app.sketch();return s.E.length+' '+(s.H||[]).length;});
   await run(()=>shapeSketchClose());return r;
  })(),{placed:1,sel:'sel',pop:true,miss:['line','q-len'],still:true,rect:'4 1',cleared:'0 0'});
+
+ /* Владелец 18.12.2026: «30 7/16 почему из чудного места»; «он не показывает мною построенных размеров»; «числа налезают»;
+    «цвет как у линий, а при выборе — как у выбранной линии». Фигура — его Z 48 1/2 × 34 7/16. */
+ const Z=[[0,0],[9.4375,0],[31.375,16.1875],[48.5,16.1875],[48.5,21.375],[48.5,34.4375],[28,34.4375],[0,14.3125]];
+ const open=(A,H)=>p.evaluate(([A,H])=>{window.alert=()=>{};try{shapeSketchClose();}catch(e){}cancelShapeEdit();tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='6';render();shapeSketchOpen();
+  const S=shMk(A);H.forEach((h,i)=>{S.H.push({id:'h'+(i+90),x:h[0],y:h[1],d:h[2]||1,dims:[]});});
+  H.forEach((h,i)=>(h[3]||[]).forEach(d=>{const ref={t:d[0],r:d[0]==='e'?S.E[d[1]].id:d[0]==='p'?S.P[d[1]].id:'h'+(d[1]+90),w:d[2]},r=d[3]==='ref'?shapeHoleRefAdd(S,S.H[i],ref):shapeHoleDimAdd(S,S.H[i],ref);if(r.err)throw new Error(r.err);}));
+  shapeSketchWin.app.set(S);document.querySelector('.sk [data-t="sel"]').click();},[A,H]);
+ const mouse=async(x,y,down)=>{const b=await (await p.$("[data-sk='cv']")).boundingBox(),q=await p.evaluate(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]);await p.mouse.move(b.x+q[0]-4,b.y+q[1]-3);await p.mouse.move(b.x+q[0],b.y+q[1],{steps:3});await p.waitForTimeout(50);if(down){await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(80);}};
+
+ eq('отверстие цветом как линии: задано — тёмное, нет размеров — оранжевое, под мышью и выбранное — цвет выбора, вне стекла — красное; щелчок мимо, по стороне и Esc снимают выбор; кольца нет',await (async()=>{
+  await open(Z,[[8,4,1,[['e',7,'n'],['e',0,'n']]],[30,24,1],[60,10,1]]);const r={};
+  const col=()=>p.evaluate(()=>{const v=shapeSketchWin.app.view();return shapeSketchWin.app.sketch().H.map(h=>[...document.querySelectorAll('.sk [data-sk="svg"] circle')].filter(c=>Math.hypot(c.getAttribute('cx')-(v.x+h.x*v.s),c.getAttribute('cy')-(v.y-h.y*v.s))<.6).map(c=>c.getAttribute('stroke').slice(6,-1)).join('+')).join(' ');}),row=()=>p.evaluate(()=>[...document.querySelectorAll('.sk .hl.on')].length);
+  r.start=await col();await mouse(8,4);r.hover=await p.evaluate(()=>[...document.querySelectorAll('.sk [data-sk="ov"] circle')].map(c=>c.getAttribute('stroke')).join());
+  await mouse(8,4,true);r.sel=[await col(),await row()];await mouse(44,6,true);r.empty=[await col(),await row()];
+  await mouse(8,4,true);await mouse(14,24.375,true);r.side=[await col(),await p.evaluate(()=>document.querySelectorAll('.sk tr.sel').length)];
+  await mouse(8,4,true);await p.keyboard.press('Escape');await p.keyboard.press('Escape');r.esc=await col();return r;
+ })(),{start:'text warn bad',hover:'var(--accent)',sel:['accent warn bad',1],empty:['text warn bad',0],side:['text warn bad',1],esc:'text warn bad'});
+
+ eq('выносная размера — от ближнего конца стороны, куда линию ни поставь; в самой стороне её нет',await (async()=>{
+  await open(Z,[[8,4,1,[['e',7,'n'],['e',0,'n'],['e',5,'n','ref']]]]);
+  return p.evaluate(()=>{const S=shapeSketchWin.app.sketch(),h=S.H[0],E=shapeHoleDimEnds(S,h.refs[0],h),s=E.s.map(q=>[q.x,q.y]),R=v=>v.map(shR).join();
+   const out={b:R([E.b.x,E.b.y]),direct:R(shapeHoleFoot(s,[8,34.4375])),moved:R(shapeHoleFoot(s,[19.5,34.4375])),on:R(shapeHoleFoot(s,[40,34.4375])),far:R(shapeHoleFoot(s,[60,34.4375]))};
+   /* на холсте: линия (30 7/16) отведена вправо — выносная идёт от угла стороны до неё и не тянется в пустоту левее */
+   S.L={['hd|h90|e:'+S.E[5].id+'|||n']:{o:11.5,t:0,d:1}};shapeSketchWin.app.set(S);const v=shapeSketchWin.app.view(),y=v.y-34.4375*v.s;
+   const X=[...document.querySelectorAll('.sk [data-sk="svg"] path')].map(e=>(e.getAttribute('d').match(/^M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)$/)||[]).slice(1).map(Number)).filter(q=>q.length&&Math.abs(q[1]-y)<1&&Math.abs(q[3]-y)<1).map(q=>[q[0],q[2]].map(x=>Math.round((x-v.x)/v.s*2)/2)).filter(q=>q[0]===28);
+   out.drawn=X.length===1&&X[0][1]<19.5&&X[0][1]>18.5;return out;});
+ })(),{b:'8,34.4375',direct:'28,34.4375',moved:'28,34.4375',on:'40,34.4375',far:'48.5,34.4375',drawn:true});
+
+ eq('подписи и числа отверстий не налезают друг на друга: три отверстия почти вплотную, косой пятиугольник, рейлинг',await (async()=>{
+  const out=[];for(const [A,H] of [
+   [[[0,0],[40,0],[40,30],[0,30]],[[5,3,.5,[['e',0,'n'],['e',3,'n']]],[7.5,3,.5,[['e',0,'n'],['h',0,'x']]],[6,5.5,.375,[['h',0,'y'],['h',0,'x']]]]],
+   [[[0,0],[50,0],[56,22],[30,34],[4,26]],[[8,4,.5,[['e',0,'n'],['e',4,'n']]],[36,24,.75,[['e',2,'n'],['p',3,'x']]],[24,12,.5,[['h',0,'s'],['e',1,'n']]]]],
+   [[[0,0],[54.625,0],[62.3125,23.0625],[54.9375,24.75],[8.3125,24.75]],[[6,4,.5,[['e',0,'n'],['e',4,'n']]],[50,4,.5,[['e',0,'n'],['e',1,'n']]],[12,20,.5,[['e',3,'n'],['e',4,'n']]]]]]){
+   await open(A,H);out.push(await p.evaluate(()=>{const T=[...document.querySelectorAll('.sk [data-sk="svg"] text')].filter(t=>t.textContent.trim()).map(t=>{const r=t.getBoundingClientRect();return {t:t.textContent,x:r.left,y:r.top,r:r.right,b:r.bottom};}),hit=[];
+    T.forEach((a,i)=>T.slice(i+1).forEach(q=>{if(Math.min(a.r,q.r)-Math.max(a.x,q.x)>1.5&&Math.min(a.b,q.b)-Math.max(a.y,q.y)>1.5)hit.push(a.t+' × '+q.t);}));return T.filter(q=>/^H\d/.test(q.t)).length+':'+hit.join();}));}
+  return out;
+ })(),['3:','3:','3:']);
+
+ eq('размеры отверстия из 2D sketch — на листе: 8 и 4 там же, где в окне, и при повороте на кромку; справочный не идёт; без размеров — только Ø; свои размеры листа спрятаны и места не держат',await (async()=>{
+  await open(Z,[[8,4,1,[['e',7,'n'],['e',0,'n'],['e',5,'n','ref']]],[30,24,1]]);
+  return p.evaluate(()=>{const S=shapeSketchWin.app.sketch();S.L={['hd|h90|e:'+S.E[7].id+'|||n']:{o:1,t:0,d:1}};shapeSketchWin.app.set(S);document.querySelector("[data-sk='save']").click();const r={};
+   ['drawn','edge'].forEach(m=>{const F=shapeLayFrom(sDraft),e=shapeLayEdges(F,sDraft.source.preview.segments).sort((a,b)=>Math.abs(a.len-32.445)-Math.abs(b.len-32.445))[0];shapeLaySet(sDraft,m,m==='edge'?e.i:0);render();
+    const N=shapeProdDxfDrawExtra().lite.notes.filter(n=>n.hole),g=document.querySelector('#shapeLivePreview svg .shape-sketch-notes'),H=sDraft.manufacturingItems.find(o=>o.id==='mi-sk-h90');
+    r[m]=[N.map(n=>shapeSketchNoteText(n)+(n.at?' at '+n.at.o:'')).join(' · '),N.every(n=>Math.hypot(n.p[0]-H.x,n.p[1]-H.y)<1/256),[...g.querySelectorAll('text')].map(t=>t.textContent).filter(t=>t==='8'||t==='4').sort().join()];});
+   r.hidden=shapeFabDimHidden('mi-sk-h90','h')&&shapeFabDimHidden('mi-sk-h91','v');r.dia=[...document.querySelectorAll('#shapeLivePreview svg text')].filter(t=>/^Ø 1$|2 × Ø 1|Ø 1″ × 2/.test(t.textContent.trim())).length>0;
+   /* лист в мм: размеры из окна — да, свои размеры положения листа — нет */
+   sMetricDetail=true;render();const M=[...document.querySelectorAll('#shapeLivePreview svg text')].map(t=>t.textContent.trim());sMetricDetail=false;render();r.mm=[M.filter(t=>t==='203.20'||t==='101.60').length>=2,M.filter(t=>t==='8″'||t==='4″').length];return r;});
+ })(),{drawn:['8 at 1 · 4',true,'4,8'],edge:['8 at 1 · 4',true,'4,8'],hidden:true,dia:true,mm:[true,0]});
+
+ eq('отверстия 2D sketch: без ошибок страницы',t.errs,[]);
 };

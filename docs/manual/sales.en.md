@@ -273,17 +273,24 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **As in Fusion** (18.12.2026; the line window with the size and the out stays ours — it is handier): near the **middle** of a
   straight side the mouse shows △ and the point lands exactly there; a line end put on the middle stays in the middle when the side
   changes (a grey △ at the point; right click on the point — **Not in the middle**). **Radius** and **Chamfer**: point at a corner and
-  the round or the cut shows at once, a click puts the last number with the field next to it — change it and Enter. **Offset** of a
+  the round or the cut shows at once, a click puts the last number with the field next to it — change it and Enter. To take a
+  radius or a chamfer away: **0** or an empty field, **Trim** on the round, right click on the corner — **Remove radius** /
+  **Remove chamfer**, Delete on the «R 4» label or × in **Corners** on the left — the corner is sharp again. Delete a side and the
+  rounds at its ends go with it, a new line comes without them. **Offset** of a
   side of a closed outline starts on **Whole outline**; **One line** is the other button.
 - **Holes.** **Hole** — a click: a point of the outline, the middle of a side, where two lines cross, or the grid; Ø in the little
   window. A hole can go on an empty sheet, before the lines. Its place — with **Size** (D), as in Fusion: click the hole, click a side,
   a corner, the middle of a side or another hole (either order), click where the number goes — the field opens, Enter. To a side the
   size is always at 90°, a slanted one too; to a point — ↔ if the number is above or below, ↕ if left or right, otherwise straight.
-  Two sizes hold a hole — it turns green; fewer — orange. A hole measured from another one follows it. An extra size (a third one, a
+  The colour is the same as for lines: sizes missing — orange, two sizes hold it — dark, under the mouse and selected — the
+  selection colour, outside the glass — red; a click elsewhere clears the selection. A hole measured from another one follows it. An extra size (a third one, a
   second one the same way, a loop) is a **reference**: grey in brackets, it does not move the hole. The sizes are always shown, a
-  number drags with the mouse, a click opens the field, empty or Delete removes the size. On the left the **Holes** list: Ø, the
+  number drags with the mouse, a click opens the field, empty or Delete removes the size. Numbers and the «H1 · Ø» labels keep
+  clear of each other; the witness line starts at the near end of the side. On the left the **Holes** list: Ø, the
   numbers (edit them there), × at a size and at a hole, **Copy** — copies by a step. Select takes a hole (Ø, Copy, Remove hole), so do
-  the box and Select all; Delete removes it. A sketch hole goes to the CNC: only Ø on the sheet, the Finished DXF carries the exact place.
+  the box and Select all; Delete removes it. The shop drawing shows Ø and the sizes you placed in the window, in the same
+  spots (references stay out); with Orientation they turn together with the glass. A hole without sizes shows only Ø. The
+  Finished DXF carries the exact place.
 - **The table of sides.** Length; **Out / slope** — «1/4 →» (the arrow — which way, top/bottom/left/right — at which end), plumb and
   level — straight; **⇄** — the other way; an angle «2.5°» works instead of an out. Angle — with the previous side. A black number is
   set, a **(grey)** one is calculated, **~** is not set. Change one and the rest follows; an extra size stays in brackets. Enter and Tab go to the next cell. The small

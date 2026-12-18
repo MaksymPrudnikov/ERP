@@ -472,10 +472,8 @@ function shapeSketchMount(root,opts){
   flush();
   /* размеры отверстий (shape/sketch-holes): как размеры сторон, число тянется мышью; справочные — серым в скобках (18.12.2026) */
   (S.H||[]).forEach(function(h){
-   var put=function(d,k,ref){var E=shapeHoleDimEnds(S,d,h);if(!E)return;var a=[X(E.a.x),Y(E.a.y)],b=[X(E.b.x),Y(E.b.y)],q=[X(E.q.x),Y(E.q.y)],dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy);if(ln<1)return;
-    /* выносная — от того, от чего меряют (угол, отверстие, конец стороны), до конца размера и чуть дальше */
-    var ex=b[0]-q[0],ey=b[1]-q[1],el=Math.hypot(ex,ey);if(el>2)g+='<path d="M'+q[0].toFixed(1)+' '+q[1].toFixed(1)+'L'+(b[0]+ex/el*6).toFixed(1)+' '+(b[1]+ey/el*6).toFixed(1)+'" stroke="var(--text-3)" stroke-opacity=".7" fill="none"/>';
-    dimLine(a,b,-dy/ln,dx/ln,0,{k:'hd',e:h.id,f:d.t+':'+(d.r||'c'),w:d.w+(d.a||''),hole:{h:h.id,k:k,ref:ref}},numU(ref||k<0?Math.abs(shapeHoleMeasure(S,d,h)):d.v,1),ref?'ref':'',1,[a,b]);};
+   var put=function(d,k,ref){var E=shapeHoleDimEnds(S,d,h);if(!E)return;var a=[X(E.a.x),Y(E.a.y)],b=[X(E.b.x),Y(E.b.y)],dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy);if(ln<1)return;
+    dimLine(a,b,-dy/ln,dx/ln,0,{k:'hd',e:h.id,f:d.t+':'+(d.r||'c'),w:d.w+(d.a||''),hole:{h:h.id,k:k,ref:ref}},numU(ref||k<0?Math.abs(shapeHoleMeasure(S,d,h)):d.v,1),ref?'ref':'',1,[a].concat(E.s.map(function(z){return [X(z.x),Y(z.y)];})));};
    shapeHoleDims(h).forEach(function(d,k){if(!shapeHoleBad(S,d))put(d,k,false);});shapeHoleRefs(h).forEach(function(d,k){put(d,k,true);});
    if(dimHole&&dimHole.h===h.id&&dimHole.d)put(dimHole.d,-1,false);});
   /* подпись «H1 · Ø 1» — в общей раскладке: где нет чисел, линий размеров и других отверстий (G4, 18.12.2026) */
@@ -557,8 +555,10 @@ function shapeSketchMount(root,opts){
    }
    /* число размера отверстия ищет свободное место: вдоль своей линии и по обе её стороны (G4, 18.12.2026) */
    var ls=sg;if(d.k==='hd'&&m.t==null){var rv2=Math.abs(uy)>.7,w2=rv2?22:lw-8,h2=rv2?lw-8:22,C=[];[0,.3,-.3,.42,-.42].forEach(function(v){C.push([v*ln,1],[v*ln,-1]);});[1,-1].forEach(function(s){C.push([half+lw/2+4,s],[-half-lw/2-4,s]);});[0,.3,-.3].forEach(function(v){C.push([v*ln,2.6],[v*ln,-2.6]);});
-    var pk=C.filter(function(c){var x=(A[0]+B[0])/2+nx*14*c[1]+ux*c[0],y=(A[1]+B[1])/2+ny*14*c[1]+uy*c[0];return !clash(x,y,w2,h2)&&!overHole(x,y,w2,h2);})[0];if(pk){tx=pk[0];ls=pk[1];}}
-   if(Math.abs(of)>3||feet)g+='<path d="M'+(fa[0]+nx*5*sg)+' '+(fa[1]+ny*5*sg)+'L'+(A[0]+nx*6*sg)+' '+(A[1]+ny*6*sg)+'M'+(fb[0]+nx*7*sg)+' '+(fb[1]+ny*7*sg)+'L'+(B[0]+nx*6*sg)+' '+(B[1]+ny*6*sg)+'" stroke="var(--text-3)" stroke-opacity=".7" fill="none"/>';
+    var sp2=function(c){return [(A[0]+B[0])/2+nx*14*c[1]+ux*c[0],(A[1]+B[1])/2+ny*14*c[1]+uy*c[0],w2,h2];},pk=C.filter(function(c){var q=sp2(c);return !clash.apply(null,q)&&!overHole.apply(null,q);});pk=pk.filter(function(c){return !out||!overOut.apply(null,sp2(c));})[0]||pk[0];if(pk){tx=pk[0];ls=pk[1];}}
+   /* выносные размера отверстия: от центра и от ближнего к линии места стороны (или от точки) */
+   if(d.k==='hd')[[fa,A],[shapeHoleFoot(feet.slice(1),B),B]].forEach(function(z){var x=z[1][0]-z[0][0],y=z[1][1]-z[0][1],l=Math.hypot(x,y);if(l>3&&!shapeHoleOnEdge((out||[]).map(function(p,i){return [p,out[(i+1)%out.length]];}),z[0],z[1]))g+='<path d="M'+z[0].join(' ')+'L'+(z[1][0]+x/l*6)+' '+(z[1][1]+y/l*6)+'" stroke="var(--text-3)" stroke-opacity=".7" fill="none"/>';});
+   else if(Math.abs(of)>3||feet)g+='<path d="M'+(fa[0]+nx*5*sg)+' '+(fa[1]+ny*5*sg)+'L'+(A[0]+nx*6*sg)+' '+(A[1]+ny*6*sg)+'M'+(fb[0]+nx*7*sg)+' '+(fb[1]+ny*7*sg)+'L'+(B[0]+nx*6*sg)+' '+(B[1]+ny*6*sg)+'" stroke="var(--text-3)" stroke-opacity=".7" fill="none"/>';
    g+='<path d="M'+A.join(' ')+'L'+B.join(' ')+'" stroke="var(--text-3)" stroke-opacity=".75"/>'+arrow(A,B)+arrow(B,A);dimSegs.push([A,B]);
    if(Math.abs(tx)>half){var ex=tx>0?B:A,tt=tx-(tx>0?half:-half);g+='<path d="M'+ex.join(' ')+'L'+(ex[0]+ux*tt)+' '+(ex[1]+uy*tt)+'" stroke="var(--text-3)" stroke-opacity=".75"/>';}
    var rot=Math.atan2(dy,dx)*180/Math.PI;if(rot>75)rot-=180;if(rot<-105)rot+=180;

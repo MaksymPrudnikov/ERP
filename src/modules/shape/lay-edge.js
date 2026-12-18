@@ -91,5 +91,5 @@ function shapeLayDrawnPreview(src){
 function shapeLayNotes(notes,src){
   var L=src&&src.lay;if(!L||shapeLaySame(L,shapeLayIdentity()))return notes||[];
   return (notes||[]).filter(function(n){if(n.k==='dist')return true;var i=n.k==='dx'?1:0;return Math.abs(n.p[i]-n.q[i])<1/128;})
-    .map(function(n){return Object.assign({},n,{k:'dist',p:shapeLayMap(L,n.p),q:shapeLayMap(L,n.q)},n.ext?{ext:n.ext.map(function(z){return shapeLayMap(L,z);})}:null);});
+    .map(function(n){return Object.assign({},n,{k:'dist',p:shapeLayMap(L,n.p),q:shapeLayMap(L,n.q)},n.from?{from:n.from.map(function(z){return shapeLayMap(L,z);})}:null);});
 }

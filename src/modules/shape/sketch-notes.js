@@ -16,13 +16,12 @@
    Размер Size, поставленный или сдвинутый в окне (sketch.L), стоит на листе там же: линия на
    том же отступе от фигуры, число на том же сдвиге вдоль неё (владелец, 04.12.2026: «да, туда
    же»). Закрыло бы там другое число или линию — место ищется, как у остальных.
-   Размеры отверстия, поставленные в окне (D), — на листе так же, как в окне: от центра до стороны
-   или точки, выносная от того, от чего меряют (владелец 18.12.2026: «не показывает мною
-   построенных размеров»). Справочные не идут; отверстие без размеров — только Ø.
+   Размеры отверстия, поставленные в окне (D), стоят на листе там же (владелец 18.12.2026: «не
+   показывает мною построенных размеров»). Справочные не идут; отверстие без размеров — только Ø.
    ===================================================================== */
-/* [{id, k:'dx'|'dy'|'dist', p, q, hide?, at?, hole?, ext?}] — точки в координатах контура фигуры; at {k, o, t} — место
+/* [{id, k:'dx'|'dy'|'dist', p, q, hide?, at?, hole?, from?}] — точки в координатах контура фигуры; at {k, o, t} — место
    из окна 2D sketch: вид размера в окне, отступ линии и сдвиг числа, дюймы. hole — размер отверстия (p — центр),
-   ext [от, до] — его выносная. */
+   from [A, B] — отрезок, от которого идёт его выносная: сторона или точка (shapeHoleFoot). */
 function shapeSketchNotes(sketch){
   var loop=sketch&&ShapeSketch.loop(sketch),made=loop&&shapeSketchEdges(sketch);if(!made)return [];
   var all=[],on={},ends={};made.forEach(function(e){all=all.concat(e.pts);});
@@ -72,7 +71,8 @@ function shapeSketchNotes(sketch){
   var xy=function(P){return [P.x-b.minX,P.y-b.minY];};
   (sketch.H||[]).forEach(function(h){if(!fabPointInPoly([h.x,h.y],all))return;shapeHoleDims(h).forEach(function(d,k){
     var E=shapeHoleDimEnds(sketch,d,h);if(!E||Math.hypot(E.b.x-E.a.x,E.b.y-E.a.y)<1/32)return;
-    out.push(Object.assign({id:'hole:'+h.id+':'+k,k:'dist',p:xy(E.a),q:xy(E.b),hole:true},Math.hypot(E.q.x-E.b.x,E.q.y-E.b.y)>1/64?{ext:[xy(E.q),xy(E.b)]}:null));});});
+    var m=(sketch.L||{})[['hd',h.id,d.t+':'+(d.r||'c'),'','',d.w+(d.a||'')].join('|')];
+    out.push(Object.assign({id:'hole:'+h.id+':'+k,k:'dist',p:xy(E.a),q:xy(E.b),hole:true,from:E.s.map(xy)},m&&(+m.o||+m.t)?{at:{k:'dist',o:+m.o||0,t:+m.t||0}}:null));});});
   return out;
 }
 /* Углы, включённые на чертеже: пары кромок «seg2~seg3» для раскладки листа. */
@@ -92,7 +92,8 @@ function shapeSketchAngleKeys(sketch,keys){
 function shapeSketchNotePlan(notes,F,mm){
   F.plan.note=F.plan.note||{};
   var box=shapeBoxPx(F),lines=F.lines,hits=function(p,q,r){return shapeSlopeSegHit(p,q,r);},
-      block=function(p,q){return F.blocks.filter(function(x){return hits(p,q,x);}).length;},
+      /* hole — размер отверстия: круги, в которых он начинается и кончается, ему не помеха. */
+      block=function(p,q,hole){return F.blocks.filter(function(x){return hits(p,q,x)&&!(hole&&!x.own&&!x.mark&&[p,q].some(function(z){return z[0]>=x.x&&z[0]<=x.x+x.w&&z[1]>=x.y&&z[1]<=x.y+x.h;}));}).length;},
       /* Линия вплотную к чужой линии того же направления читается как одна. */
       along=function(p,q){
         var ux=q[0]-p[0],uy=q[1]-p[1],L=Math.hypot(ux,uy)||1;ux/=L;uy/=L;
@@ -108,7 +109,6 @@ function shapeSketchNotePlan(notes,F,mm){
       direct=notes.filter(function(n){return n.k==='dist'&&!n.at;}).map(function(n){
         var a=shapeAt(F,n.p),b=shapeAt(F,n.q),free=!along(a,b),line={p:a,q:b,dim:true,own:n.id};
         if(free)F.lines=lines=lines.concat([line]);
-        if(n.ext)F.lines=lines=lines.concat([{p:shapeAt(F,n.ext[0]),q:shapeAt(F,n.ext[1]),foot:true}]);
         return free?n.id:'';
       });
   notes.forEach(function(n){
@@ -125,15 +125,16 @@ function shapeSketchNotePlan(notes,F,mm){
     if(!best&&n.k==='dist'){
       var L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux,ang=Math.atan2(uy,ux);
       if(ang>Math.PI/2)ang-=Math.PI;if(ang<=-Math.PI/2)ang+=Math.PI;
-      (direct.indexOf(n.id)>=0||L<24?[0]:[24,-24,44,-44,68,-68]).forEach(function(off){
+      (direct.indexOf(n.id)>=0||L<24?[0]:(n.hole?[0]:[]).concat([24,-24,44,-44,68,-68])).forEach(function(off){
         if(lost(Math.abs(off)*1.2))return;
-        var p=[a[0]+nx*off,a[1]+ny*off],q=[b[0]+nx*off,b[1]+ny*off],base=Math.abs(off)*1.2+(off?block(p,q)*30+along(p,q)*60+cross(p,q)*3+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?25:0):0);
-        [.5,.4,.6,.3,.7,.2,.8].forEach(function(t,ti){[1,-1].forEach(function(s,si){
+        var p=[a[0]+nx*off,a[1]+ny*off],q=[b[0]+nx*off,b[1]+ny*off],base=Math.abs(off)*1.2+(off||n.hole&&direct.indexOf(n.id)<0?block(p,q,n.hole)*30+along(p,q)*60+cross(p,q)*(n.hole?40:3)+(fabPointInPoly([(p[0]+q[0])/2,(p[1]+q[1])/2],glass)?25:0):0);
+        /* У размера отверстия, где число не помещается, оно встаёт за концом линии (tail). */
+        [.5,.4,.6,.3,.7,.2,.8].concat(n.hole?[1+(w/2+12)/L,-(w/2+12)/L]:[]).forEach(function(t,ti){[1,-1].forEach(function(s,si){
           if(lost(base+ti*2+si))return;
           var c=[p[0]+(q[0]-p[0])*t+nx*s*13,p[1]+(q[1]-p[1])*t+ny*s*13],m=Math.max(2,Math.round(w/11)),boxes=[],i;
           for(i=0;i<m;i++){var k=-w/2+w*(i+.5)/m;boxes.push({x:c[0]+Math.cos(ang)*k-7,y:c[1]+Math.sin(ang)*k-7,w:14,h:14});}
           var bad=boxes.filter(function(x){return !shapeSlopeClear(F,x,n.id);}).length;
-          take({cost:base+ti*2+si+bad*80,p:p,q:q,x:c[0],y:c[1],rot:ang*180/Math.PI,boxes:boxes,w:w});
+          take({cost:base+ti*2+si+bad*80,p:p,q:q,x:c[0],y:c[1],rot:ang*180/Math.PI,boxes:boxes,w:w,tail:t>1?1:t<0?-1:0});
         });});
       });
     }else if(!best){
@@ -157,6 +158,7 @@ function shapeSketchNotePlan(notes,F,mm){
     }
     best.a=a;best.b=b;best.text=text;best.size=size;F.plan.note[n.id]=best;
     F.blocks=F.blocks.concat(best.boxes);
+    if(n.from)F.lines=lines=lines.concat([{p:shapeHoleFoot(n.from.map(function(z){return shapeAt(F,z);}),best.q),q:best.q,foot:true}]);
     if(direct.indexOf(n.id)<0)F.lines=lines=lines.concat([{p:best.p,q:best.q,dim:true}],n.k==='dist'?[]:[{p:a,q:best.p,foot:true},{p:b,q:best.q,foot:true}]);
   });
 }
@@ -172,10 +174,10 @@ function shapeSketchNoteAt(n,F,a,b,w,size,glass,block,up){
   else{
     var cx=0,cy=0;glass.forEach(function(g){cx+=g[0]/glass.length;cy+=g[1]/glass.length;});
     var L0=Math.hypot(b[0]-a[0],b[1]-a[1])||1;nx=-(b[1]-a[1])/L0;ny=(b[0]-a[0])/L0;
-    if(((a[0]+b[0])/2-cx)*nx+((a[1]+b[1])/2-cy)*ny<0){nx=-nx;ny=-ny;}
+    if(!n.hole&&((a[0]+b[0])/2-cx)*nx+((a[1]+b[1])/2-cy)*ny<0){nx=-nx;ny=-ny;}
     A=a;B=b;
   }
-  var dia=at.k==='dist'&&fabPointInPoly([(a[0]+b[0])/2,(a[1]+b[1])/2],glass),off=(dia?0:78)+o,sg=off<0?-1:1;
+  var dia=n.hole||at.k==='dist'&&fabPointInPoly([(a[0]+b[0])/2,(a[1]+b[1])/2],glass),off=(dia?0:78)+o,sg=off<0?-1:1;
   var p=[A[0]+nx*off,A[1]+ny*off],q=[B[0]+nx*off,B[1]+ny*off],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;
   var x=(p[0]+q[0])/2+nx*(13+(up?Math.max(0,w/2-8):0))*sg+ux*t,y=(p[1]+q[1])/2+ny*13*sg+uy*t,tail=Math.abs(t)>L/2?(t*(at.k==='dy'?uy:ux)>0?1:-1):0,c,boxes;
   if(n.k==='dx')c={rot:0,boxes:[{x:x-w/2,y:y-8,w:w,h:16}]};
@@ -184,9 +186,9 @@ function shapeSketchNoteAt(n,F,a,b,w,size,glass,block,up){
     var ang=Math.atan2(uy,ux);if(ang>Math.PI/2)ang-=Math.PI;if(ang<=-Math.PI/2)ang+=Math.PI;
     var m=Math.max(2,Math.round(w/11)),i;boxes=[];
     for(i=0;i<m;i++){var k=-w/2+w*(i+.5)/m;boxes.push({x:x+Math.cos(ang)*k-7,y:y+Math.sin(ang)*k-7,w:14,h:14});}
-    c={rot:ang*180/Math.PI,boxes:boxes};tail=0;
+    c={rot:ang*180/Math.PI,boxes:boxes};tail=n.hole&&Math.abs(t)>L/2?(t>0?1:-1):0;
   }
-  if(block(p,q)||c.boxes.some(function(r){return r.x<6||r.y<6||r.x+r.w>F.vw-6||r.y+r.h>F.vh-6||!shapeSlopeClear(F,r,n.k==='dist'?n.id:null);}))return null;
+  if(block(p,q,n.hole)||c.boxes.some(function(r){return r.x<6||r.y<6||r.x+r.w>F.vw-6||r.y+r.h>F.vh-6||!shapeSlopeClear(F,r,n.k==='dist'?n.id:null);}))return null;
   return {cost:0,p:p,q:q,x:x,y:y,rot:c.rot,boxes:c.boxes,w:w,tail:tail};
 }
 function shapeSketchNoteText(n,mm){
@@ -210,10 +212,14 @@ function shapeSketchNotesSvg(notes,F,mo,mm){
     var line='<line class="shape-sketch-note" x1="'+f(s.p[0])+'" y1="'+f(s.p[1])+'" x2="'+f(s.q[0])+'" y2="'+f(s.q[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';
     /* Размер между точками: линия с числом двигается поперёк себя (B1, shapeAnnSlantLine). */
     if(n.k==='dist'){
-      /* выносная размера отверстия — от того, от чего меряют, чуть за конец размера */
-      if(n.ext){var e0=shapeAt(F,n.ext[0]),e1=shapeAt(F,n.ext[1]),el=Math.hypot(e1[0]-e0[0],e1[1]-e0[1])||1;out+='<line class="shape-sketch-note" x1="'+f(e0[0])+'" y1="'+f(e0[1])+'" x2="'+f(e1[0]+(e1[0]-e0[0])/el*6)+'" y2="'+f(e1[1]+(e1[1]-e0[1])/el*6)+'" stroke="#667085" stroke-width=".8"/>';}
-      var ln=function(v,w){return '<line class="shape-sketch-note" x1="'+f(v[0])+'" y1="'+f(v[1])+'" x2="'+f(w[0])+'" y2="'+f(w[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';};
-      out+=shapeAnnSlantLine(mo,key,s.a,s.b,shapeSketchNoteOut(s,F),Math.hypot(s.p[0]-s.a[0],s.p[1]-s.a[1]),ln,shapeAnnItem(mo,key,label,s.x,s.y,{from:from}),{gap:0,over:0,color:'#667085',width:.8}).svg;return;
+      var ln=function(v,w){
+        if(s.tail){var tl=Math.hypot(w[0]-v[0],w[1]-v[1])||1,te=s.tail>0?w:v,tx=(w[0]-v[0])/tl*s.tail*(s.w+16),ty=(w[1]-v[1])/tl*s.tail*(s.w+16);}
+        return (s.tail?'<line x1="'+f(te[0])+'" y1="'+f(te[1])+'" x2="'+f(te[0]+tx)+'" y2="'+f(te[1]+ty)+'" stroke="'+c+'" stroke-width="1"/>':'')+'<line class="shape-sketch-note" x1="'+f(v[0])+'" y1="'+f(v[1])+'" x2="'+f(w[0])+'" y2="'+f(w[1])+'" stroke="'+c+'" stroke-width="1" marker-start="url(#'+mark+')" marker-end="url(#'+mark+')"/>';};
+      var no=shapeSketchNoteOut(s,F),sl=shapeAnnSlantLine(mo,key,s.a,s.b,no,Math.hypot(s.p[0]-s.a[0],s.p[1]-s.a[1]),ln,shapeAnnItem(mo,key,label,s.x,s.y,{from:from}),{gap:0,over:0,color:'#667085',width:.8,one:!!n.from});
+      /* У размера отверстия вторая выносная — от стороны или точки, до линии там, где она стоит сейчас. */
+      if(n.from){var e1=[s.b[0]+no[0]*sl.off,s.b[1]+no[1]*sl.off],e0=shapeHoleFoot(n.from.map(function(z){return shapeAt(F,z);}),e1);
+        if(Math.hypot(e1[0]-e0[0],e1[1]-e0[1])>2&&!shapeHoleOnEdge((F.lines||[]).filter(function(l){return l.glass;}).map(function(l){return [l.p,l.q];}),e0,e1))out+='<line class="shape-dim-foot" x1="'+f(e0[0])+'" y1="'+f(e0[1])+'" x2="'+f(e1[0])+'" y2="'+f(e1[1])+'" stroke="#667085" stroke-width=".8"/>';}
+      out+=sl.svg;return;
     }
     var h=n.k==='dx',k=h?0:1,tail='';
     /* Короткий размер: число за концом — линия тянется под него. */
