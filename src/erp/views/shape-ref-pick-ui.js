@@ -4,10 +4,10 @@
    чертеже» — «4 великолепная идея», «Да, делай». Кнопка Pick у Horizontal / Vertical reference; тап по кромке или углу
    стекла записывает отсчёт: 'eN' — кромка от угла N к N+1, 'cN' — угол N. Углы — без радиусов (g.V), у DXF — точки контура.
    Само отверстие не двигается, меняются только числа. Рез, DXF и цена не меняются.
-   Контур поменяли (Save 2D sketch, точка Custom) — номера переводятся за своей кромкой и своим углом; кромки или угла больше
+   Контур поменяли (Save 2D sketch, точка Custom, вырез в углу Smart) — номера переводятся за своей кромкой и своим углом; кромки или угла больше
    нет — отсчёт от Left / Bottom, место то же, с сообщением (shapeRefPickMark до правки, shapeRefPickFollow после).
    IN : sDraft, shapeManufacturingGeometry, shapeDraftGeometry, shapeRefSlanted, shapeAt, shapeSetDimBy, shapeManufacturingItems
-   OUT: sRefPick, shapeRefIsPick, shapeRefPickLive, shapeRefPickDim, shapeRefPickLabel, shapeRefPickMark, shapeRefPickFollow, shapeRefPickLost,
+   OUT: sRefPick, shapeRefIsPick, shapeRefPickLive, shapeRefPickDim, shapeRefPickLabel, shapeRefPickMark, shapeRefPickFollow, shapeRefPickLost, shapeRefPickSay,
         shapeRefPickHTML, shapeRefPickFromEvent, shapeRefPickOverlaySvg
    ============================================================ */
 let sRefPick=null;
@@ -71,7 +71,8 @@ function shapeRefPickLabel(ref,g){
 
 /* ---------- Контур поменяли ---------- */
 /* Имена кромок и углов по номерам: e[N] и c[N]. У 2D sketch — линии чертежа (source.keys), угол — пара соседних линий, точка на
-   дуге — её место на этой дуге; у Custom — точки, между которыми идёт кромка. Имя то же — кромка та же. */
+   дуге — её место на этой дуге; у Custom — точки, между которыми идёт кромка; у Smart и готовых форм — буква кромки (та же, что в
+   Edge processing), угол — пара соседних букв. Имя то же — кромка та же. */
 function shapeRefPickNames(){
   var e=[],c=[];
   if(shapeIsDxfSource(sDraft)){
@@ -83,8 +84,9 @@ function shapeRefPickNames(){
     });
     return {e:e,c:c};
   }
-  var V=(shapeDraftGeometry().vertices||[]).map(function(v){return String(v.id);});
-  V.forEach(function(id,i){c[i]=id;e[i]=id+'>'+V[(i+1)%V.length];});
+  var V=shapeDraftGeometry().vertices||[],n=V.length;
+  if(sDraft.type==='custom')V.forEach(function(v,i){c[i]=String(v.id);e[i]=v.id+'>'+V[(i+1)%n].id;});
+  else{e=shapeVertexEdgeKeys(V);c=e.map(function(k,i){return [e[(i+n-1)%n],k].sort().join('|');});}
   return {e:e,c:c};
 }
 /* До правки контура: у каждого отверстия — имена его выбранных кромок и углов. */
@@ -110,6 +112,12 @@ function shapeRefPickFollow(mark){
   return lost;
 }
 function shapeRefPickLost(n){return n===1?'1 hole size was measured from a removed edge or corner. It now goes from Left or Bottom.':n+' hole sizes were measured from removed edges or corners. They now go from Left or Bottom.';}
+/* То же, когда размеры набирают: окно посреди числа съело бы следующую цифру — ждём 0,7 с тишины (каждая правка откладывает). */
+var sRefPickLost=0,sRefPickTimer=0;
+function shapeRefPickSay(n){
+  sRefPickLost+=n;if(!sRefPickLost)return;
+  clearTimeout(sRefPickTimer);sRefPickTimer=setTimeout(function(){var k=sRefPickLost;sRefPickLost=0;alert(shapeRefPickLost(k));},700);
+}
 
 /* ---------- Карточка ---------- */
 function shapeRefPickStart(id,axis){

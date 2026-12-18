@@ -301,10 +301,9 @@ function shapeCaptureMarkAnchors(){
      разные имена полей, и читать их надо по-разному. */
   /* Числа — без округления, как их меряет shapeRefDim: стекло не поменялось — метка не сдвинется ни на волос (у отверстий из
      DXF место не на сетке 1/16″). */
-  function anchorOf(id,pos){
-    if(held[id])return Object.assign({},held[id]);
-    return pos?{hRef:pos.hRef,vRef:pos.vRef,h:pos.hDim.d,v:pos.vDim.d,hBy:pos.hBy||'',vBy:pos.vBy||''}:null;
-  }
+  function anchorOf(id,pos){return held[id]?Object.assign({},held[id]):shapeMarkAnchor(pos);}
+  /* Выбранные кромки и углы — по именам: номера после правки будут другие (shapeMarkPicks). */
+  snap.picks=shapeRefPickMark();
   shapeManufacturingItems().forEach(function(item){
     if(item.type==='hole'){
       var a=anchorOf(item.id,shapeManufacturingHolePosition(item,g));
@@ -331,6 +330,20 @@ function shapeCaptureMarkAnchors(){
   });
   sMarkAnchorLast=snap;
   return snap;
+}
+function shapeMarkAnchor(pos){return pos?{hRef:pos.hRef,vRef:pos.vRef,h:pos.hDim.d,v:pos.vDim.d,hBy:pos.hBy||'',vBy:pos.vBy||''}:null;}
+/* Углов стало больше или меньше (вырез в углу Smart): Pick — за своей кромкой, иначе отверстие уезжало за чужим номером (20 × 10 →
+   20 × 51, проверка 18.12.2026). Кромки или угла нет — Left / Bottom, место то же. Фигура ещё не набрана — ждём следующей правки. */
+function shapeMarkPicks(snap){
+  var g=snap&&snap.picks&&shapeManufacturingGeometry(),out={changed:false,lost:0};if(!g)return out;
+  out.lost=shapeRefPickFollow(snap.picks);
+  shapeManufacturingItems().forEach(function(o){
+    var was=snap.picks[o.id],a=snap.holes[o.id];if(!was||!a||a.hRef===o.hRef&&a.vRef===o.vRef)return;
+    out.changed=true;
+    if(['hRef','vRef'].some(function(k){return was[k]&&!shapeRefIsPick(o[k]);}))snap.holes[o.id]=shapeMarkAnchor(shapeManufacturingHolePosition(o,g));
+    else{a.hRef=o.hRef;a.vRef=o.vRef;}
+  });
+  return out;
 }
 /* Датумы зависят от точки, а точка — от датумов: у скошенной кромки левый край на новой высоте стоит уже в другом месте.
    Решает shapeRefPlace от старого положения; на прямых сторонах — с первого шага. */
@@ -400,8 +413,10 @@ function shapeApplyMarkAnchors(snap){
 function shapeGeometryEdit(fn){
   if(!sDraft)return fn();
   var snap=shapeCaptureMarkAnchors()||sMarkAnchorLast;
-  var out=fn();
-  if(shapeApplyMarkAnchors(snap))refreshShapeEditor();
+  var out=fn(),picks=shapeMarkPicks(snap);
+  if(shapeApplyMarkAnchors(snap)&&!picks.changed)refreshShapeEditor();
+  if(picks.changed)render();
+  shapeRefPickSay(picks.lost);
   return out;
 }
 

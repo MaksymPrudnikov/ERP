@@ -68,4 +68,13 @@ module.exports=async function({page,eq}){
   await set('e9','c9');out.stale=await p.evaluate(()=>{const q=shapeManufacturingHolePosition(sDraft.manufacturingItems[0]);return [shapeManufacturingEdgeLabel(q.hRef),shapeFrac16(q.hDistance),shapeManufacturingEdgeLabel(q.vRef),shapeFrac16(q.vDistance)].join(' ');});
   return out;
  })(),{start:'e2 23 1/16 | c4 17 | 20,13 | 0',before:'e1 23 1/16 | c3 17 | 20,13 | 0',edge:'left 20 | c3 17 | 20,13 | 1',added:'e2 23 1/16 | c4 17 | 20,13 | 0',last:'left 18 1/8 | bottom 15 13/16 | 20,13 | 1',stale:'Left 20 Bottom 15 13/16'});
+ eq('Smart: вырез в углу добавляет точки — Pick идёт за своей кромкой и углом, отверстие на месте; угла больше нет — Left / Bottom и сообщение, когда размеры набраны; ширину поменяли — от правой кромки то же число',await (async()=>{
+  const out={},run=async(h,v,more)=>{await p.evaluate(([h,v])=>{window.__said=[];cancelShapeEdit();tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='6';render();
+    sDraft.manufacturingItems=[shapeNormalizeManufacturingItem({id:'mi-p',type:'hole',diameter:'1/2',x:20,y:10,hRef:h,vRef:v})];render();
+    setShapeCorner('tr','single');setShapeC('4');setShapeC('41');setShapeExtra('E','30');setShapeExtra('F','1');setShapeExtra('F','15');},[h,v]);
+   const early=await p.evaluate(()=>window.__said.length);await p.waitForTimeout(800);if(more)await p.evaluate(()=>setShapeField('w','50'));
+   return await p.evaluate(()=>{const it=sDraft.manufacturingItems[0],q=shapeManufacturingHolePosition(it);return [shapeManufacturingEdgeLabel(q.hRef)+' '+shapeFrac16(q.hDistance),shapeManufacturingEdgeLabel(q.vRef)+' '+shapeFrac16(q.vDistance),it.x+','+it.y].join(' | ');})+' | '+early+' '+await p.evaluate(()=>window.__said.length);};
+  out.corner=await run('left','c3');out.bottom=await run('left','e3');out.right=await run('e2','bottom');out.wider=await run('e2','bottom',true);out.gone=await run('c2','c2');
+  return out;
+ })(),{corner:'Left 20 | Corner ↘ bottom-right 10 | 20,10 | 0 0',bottom:'Left 20 | Bottom edge 10 | 20,10 | 0 0',right:'Right edge 28 | Bottom 10 | 20,10 | 0 0',wider:'Right edge 28 | Bottom 10 | 22,10 | 0 0',gone:'Left 20 | Bottom 10 | 20,10 | 0 1'});
 };

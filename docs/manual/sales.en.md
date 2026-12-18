@@ -525,7 +525,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   Bottom with that number. A Center from versions 5.388–5.389 (a number from the middle) on opening the shape: if it sat
   exactly in the middle it stays Center, otherwise it becomes Left / Bottom in the same place.
 - **Pick** at the Horizontal / Vertical reference of a hole — tap an edge or a corner of the glass: the size goes from it, the
-  hole does not move. Editing the 2D sketch or the points of a Custom shape keeps the reference on its own edge or corner. If that
+  hole does not move. Editing the 2D sketch, the points of a Custom shape or a Smart corner keeps the reference on its own edge or corner. If that
   edge or corner is removed, the size goes from Left / Bottom, the hole stays, and the ERP says how many holes it was.
 - **From a slanted edge** (16 Dec 2026): a hole, a window, a Stamp and a Sandblast are measured **from the edge — square
   to it**, the way it is marked with a tape: on a parallelogram lying down, Left from the left slanted edge is 7 1/4,
