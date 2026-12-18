@@ -3,9 +3,8 @@
    Список Holes слева в 2D sketch и размеры отверстия на холсте (17.12.2026).
    IN : c — {S, X(x), Y(y), num(sideId), fr(v) число в единицах окна, esc, sel id
         выбранного отверстия}
-   OUT: shapeSketchHolesList(c) — html списка; shapeSketchHoleDimEnds(S, d, h) — концы
-        линии размера для холста (размеры рисует окно, как размеры сторон, 18.12.2026);
-        shapeSketchHoleRefText(c, d).
+   OUT: shapeSketchHolesList(c) — html списка; shapeSketchHoleRefText(c, d).
+        Размеры на холсте рисует окно, как размеры сторон; концы линии — shapeHoleDimEnds (shape/sketch-holes).
    Размер ставят инструментом D на холсте (как во Fusion), в списке — числа, × и справочные серым.
    ===================================================================== */
 function shapeSketchHoleNo(c,id){return (c.S.H||[]).findIndex(function(h){return h.id===id;})+1;}
@@ -28,8 +27,3 @@ function shapeSketchHolesList(c){
     rows+=shapeHoleRefs(h).map(function(d,k){var v=shapeHoleMeasure(c.S,d,h);if(!isFinite(v))return '';return '<div class="hd ref"><span class="rf">'+c.esc(shapeSketchHoleRefText(c,d))+'</span><span class="mut">'+c.esc(shapeSketchHoleHowText(c,d))+'</span><span class="rv">('+c.esc(c.fr(Math.abs(v)))+')</span><button class="ic x" data-hrx="'+h.id+':'+k+'" title="Remove size">×</button></div>';}).join('');
     return '<div class="hl'+(on?' on':'')+'" data-hs="'+h.id+'"><div class="sk-row"><span class="hn '+(good===2?'ok':'wn')+'">H'+(i+1)+'</span><span class="mut">Ø</span><input class="dia" data-hdia="'+h.id+'" value="'+c.esc(c.fr(h.d))+'" autocomplete="off"><span class="'+(good===2?'ok':'wn')+'">'+good+' / 2</span><button type="button" class="lnk" data-hc="'+h.id+'">Copy</button><button class="ic x" data-hr="'+h.id+'" title="Remove hole">×</button></div>'+rows+'</div>';
   }).join('');}
-/* Концы линии размера на холсте: a — центр отверстия, b — точка на стороне по ходу размера (или сама точка, от которой меряют,
-   по прямой), q — от чего меряют (выносная линия идёт от неё до конца размера). null — ссылки нет. */
-function shapeSketchHoleDimEnds(S,d,h){var k=shapeHoleCon(S,d);if(!k)return null;var a={x:h.x,y:h.y};if(k.Q)return {a:a,b:k.Q,q:k.Q};
-  var m=k.a.x*h.x+k.a.y*h.y-k.c0,den=k.a.x*k.k.x+k.a.y*k.k.y;if(Math.abs(den)<1e-12)return null;var b={x:h.x-k.k.x*m/den,y:h.y-k.k.y*m/den};
-  return {a:a,b:b,q:d.t==='e'?b:shapeHoleRefPt(S,d)||b};}

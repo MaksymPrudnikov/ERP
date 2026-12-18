@@ -8,7 +8,8 @@
         shapeHoleDimAdd — новый размер (или текст отказа); shapeHolesSolve —
         ставит отверстия по размерам, отверстие от отверстия — по порядку;
         shapeHoleCopies — копии шагом, каждая своё отверстие; shapeHoleRefs, shapeHoleRefAdd —
-        справочные размеры.
+        справочные размеры; shapeHoleDimEnds, shapeHoleFoot, shapeHoleOnEdge — линия
+        размера и её выносная (окно чертежа и лист цеха).
    Размер: {t:'e' сторона|'p' угол|'h' отверстие|'m' середина стороны|'c' центр,
    r: id, w:'n' под 90°|'x' ↔|'y' ↕|'s' по прямой|'a' вдоль стороны a, v ≥ 0, g ±1}.
    Ссылка пропала (сторону удалили) — размер «плохой»: отверстие стоит, где было.
@@ -46,6 +47,17 @@ function shapeHoleCon(s,d){
 function shapeHoleMeasure(s,d,P){var c=shapeHoleCon(s,d);if(!c)return NaN;
   return c.Q?Math.hypot(P.x-c.Q.x,P.y-c.Q.y):c.a.x*P.x+c.a.y*P.y-c.c0;}
 function shapeHoleBad(s,d){return !shapeHoleCon(s,d);}
+/* Линия размера: a — центр отверстия, b — её конец (на стороне или по ходу размера от точки), s — отрезок, от которого идёт
+   выносная: сама сторона или точка. Где линию ни поставь, выносная начинается у ближнего к ней места стороны, а не в пустоте на
+   её продолжении (shapeHoleFoot; владелец 18.12.2026: «(30 7/16) из чудного места»). null — ссылки нет. */
+function shapeHoleDimEnds(s,d,h){var k=shapeHoleCon(s,d);if(!k)return null;var a={x:h.x,y:h.y};if(k.Q)return {a:a,b:k.Q,s:[k.Q,k.Q]};
+  var m=k.a.x*h.x+k.a.y*h.y-k.c0,den=k.a.x*k.k.x+k.a.y*k.k.y;if(Math.abs(den)<1e-12)return null;
+  var b={x:h.x-k.k.x*m/den,y:h.y-k.k.y*m/den},l=d.t==='e'&&shapeHoleLine(s,d.r),q=l?null:shapeHoleRefPt(s,d)||b;
+  return {a:a,b:b,s:l?[{x:l.A.x,y:l.A.y},{x:l.B.x,y:l.B.y}]:[q,q]};}
+/* ближнее к P место отрезка s — [[x, y], [x, y]] */
+function shapeHoleFoot(s,P){var x=s[1][0]-s[0][0],y=s[1][1]-s[0][1],L=x*x+y*y,t=L?Math.max(0,Math.min(1,((P[0]-s[0][0])*x+(P[1]-s[0][1])*y)/L)):0;return [s[0][0]+x*t,s[0][1]+y*t];}
+/* выносная a—b лежит на кромке стекла (отрезки segs, точки экрана) — рисовать её поверх кромки незачем */
+function shapeHoleOnEdge(segs,a,b){return (segs||[]).some(function(s){return [a,b].every(function(z){var f=shapeHoleFoot(s,z);return Math.hypot(f[0]-z[0],f[1]-z[1])<1;});});}
 function shapeHoleById(s,id){return (s.H||[]).filter(function(q){return q.id===id;})[0]||null;}
 function shapeHoleNeeds(s,h,id,seen){seen=seen||{};if(!h||seen[h.id])return false;seen[h.id]=1;
   return shapeHoleDims(h).some(function(d){return d.t==='h'&&(d.r===id||shapeHoleNeeds(s,shapeHoleById(s,d.r),id,seen));});}

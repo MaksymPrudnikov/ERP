@@ -473,6 +473,24 @@ module.exports=async function({page,eq}){
   return r;
  })(),{arc:true,before:'{}',field:'1',on:'{"p3":{"r":1}}',next:'2',esc:'{"p3":{"r":2}}',cham:true,offset:'Whole outline'});
 
+ /* Владелец 18.12.2026: «добавил радиус, а убрать его не получается… магический радиус». */
+ eq('радиус и срез убираются: 0 и пустое поле, Trim по скруглению (Undo возвращает), правая кнопка, Delete на подписи; удалили сторону и провели новую — угол острый; не число — отказ',await (async()=>{
+  const run=(f,a)=>p.evaluate(f,a),r={},V=()=>run(()=>JSON.stringify(shapeSketchWin.app.sketch().V||{}));
+  const set=v=>run(v=>{const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[40,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));S.V={};S.V[ids[3]]=v;shapeSketchWin.app.set(S);document.querySelector('.sk [data-t="sel"]').click();},v);
+  await run(()=>{try{shapeSketchClose();}catch(e){}cancelShapeEdit();tab='configurators';openShapeNew('smart');render();shapeSketchOpen();});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),px=async(x,y)=>{const q=await run(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]);return [b.x+q[0],b.y+q[1]];};
+  const at=async(q,button)=>{await p.mouse.move(q[0]-5,q[1]-3);await p.mouse.move(q[0],q[1],{steps:3});await p.waitForTimeout(50);if(button===null)return;await p.mouse.down({button:button||'left'});await p.waitForTimeout(90);await p.mouse.up({button:button||'left'});await p.waitForTimeout(80);};
+  const tap=async(x,y,btn)=>at(await px(x,y),btn),field=async(t,f,v)=>{await p.click('.sk [data-t="'+t+'"]');await tap(0,30);await p.fill('.sk [data-sk="'+f+'"]',v);await p.keyboard.press('Enter');await p.waitForTimeout(60);const z=await V();await p.keyboard.press('Escape');return z;};
+  await set({r:4});r.zero=await field('rad','q-r','0');await set({r:4});r.empty=await field('rad','q-r','');await set({r:4});r.bad=await field('rad','q-r','x')!=='{}';await set({c1:3,c2:3});r.cham=await field('cham','q-c1','0');
+  const m=4-4*Math.SQRT1_2;await set({r:4});await p.click('.sk [data-t="trim"]');await tap(m,30-m,null);r.red=await run(()=>[...document.querySelectorAll('.sk [data-sk="ov"] path')].map(e=>e.getAttribute('stroke')).join());
+  await tap(m,30-m);r.trim=[await V(),await run(()=>shapeSketchWin.app.sketch().E.length)];await p.click('.sk [data-t="un!"]');r.undo=await V()!=='{}';
+  const menu=()=>run(()=>{const B=[...document.querySelectorAll('.sk .pop.menu button')].find(q=>/^Remove/.test(q.textContent));const t=B&&B.querySelector('span').textContent;if(B)B.click();return t;});
+  await set({r:4});await tap(0,30,'right');r.menu=[await menu(),await V()];await set({c1:3,c2:3});await tap(0,30,'right');r.menuC=[await menu(),await V()];
+  await set({r:4});await at(await run(()=>{const q=[...document.querySelectorAll('.sk [data-sk="svg"] text')].find(e=>e.textContent==='R 4').getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2];}),null);await p.keyboard.press('Delete');await p.waitForTimeout(60);r.label=await V();
+  await set({r:4});await tap(20,30);await p.keyboard.press('Delete');await p.waitForTimeout(60);const gone=await V();await p.click('.sk [data-t="line"]');await tap(0,30);await tap(40,30);
+  r.side=[gone,await V(),await run(()=>!!ShapeSketch.loop(shapeSketchWin.app.sketch()))];await run(()=>shapeSketchClose());return r;
+ })(),{zero:'{}',empty:'{}',bad:true,cham:'{}',red:'var(--bad)',trim:['{}',4],undo:true,menu:['Remove radius','{}'],menuC:['Remove chamfer','{}'],label:'{}',side:['{}','{}',true]});
+
  eq('окно 2D sketch: без ошибок страницы',t.errs,[]);
  await t.c.close();
 

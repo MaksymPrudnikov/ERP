@@ -99,7 +99,9 @@ var SHAPE_MB_SEEN={};
 function shapeMbLegacy(id,axis,dir,dimsId,vertical){
   var m=sDraft&&sDraft.drawingLayout,none={num:null,line:null},did=dimsId||id;
   if(m&&(m[id]||m[id+'|line'])){SHAPE_MB_SEEN[id]=null;return none;}
-  var old=String(id).indexOf('mm:')!==0&&sDraft&&sDraft.dims&&sDraft.dims[did]&&sDraft.dims[did][axis];
+  var mm=String(id).indexOf('mm:')===0,old=(!mm||/^mi-sk-/.test(did))&&sDraft&&sDraft.dims&&sDraft.dims[did]&&sDraft.dims[did][axis];
+  /* У отверстия из 2D sketch размеры положения спрятаны и на листе в мм: там стоят размеры из окна (18.12.2026). */
+  if(mm&&old)old={hide:old.hide};
   if(!old||!(+old.off||old.hide===true||+old.turn)){SHAPE_MB_SEEN[id]=null;return none;}
   var num={},line={},sh=Math.round(+old.off||0)*SHAPE_DIM_STEP*(dir||1),vert=vertical!=null?vertical:axis!=='h';
   if(sh){if(!vert)line.dy=sh;else line.dx=sh;}
@@ -214,6 +216,8 @@ function shapeDimChainSvg(o){
   }
   /* На скошенной фигуре место числа выбирает план листа (shapeSlopeChainSpot). */
   if(o.T&&o.T.collect){
+    /* Спрятанный размер отверстия из 2D sketch места не держит: там стоят размеры из окна (shape/sketch-notes). */
+    if(/^mi-sk-/.test(o.id)&&shapeFabDimHidden(o.id,o.axis))return '';
     o.T.collect.push(Object.assign({},o,{vertical:vertical,T:{metric:o.T.metric||o.T.inchMark}}));
     return '';
   }
