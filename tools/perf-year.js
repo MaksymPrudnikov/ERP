@@ -369,7 +369,7 @@ const fmt = ms => ms == null ? '—' : ms >= 1000 ? (ms / 1000).toFixed(1) + ' s
         await page.evaluate(t => { tab = 'station'; stationCode = t.st; stationLogin(t.user); render(); }, target.v);
         const inp = page.locator('[data-station-scan]').first();
         await inp.fill(target.v.id); await page.evaluate(() => { storageLastAction = null; });
-        await inp.press('Enter'); await page.waitForFunction(() => storageLastAction != null, null, { timeout: o.timeout * 1000 });
+        await inp.press('Enter'); await page.waitForFunction(() => storageLastAction != null && !storageActionAt, null, { timeout: o.timeout * 1000 });
         return page.evaluate(() => storageLastAction);
       })());
       const row = { name: 'Scan (' + target.v.st + ')', ms: sc.v, timeout: !!sc.timeout, error: sc.error, limit: TH.scan, note: target.v.id };
@@ -382,7 +382,7 @@ const fmt = ms => ms == null ? '—' : ms >= 1000 ? (ms / 1000).toFixed(1) + ' s
         const again = next.v ? await within(o.timeout * 1000, (async () => {
           const inp = page.locator('[data-station-scan]').first();
           await inp.fill(next.v); await page.evaluate(() => { storageLastAction = null; });
-          await inp.press('Enter'); await page.waitForFunction(() => storageLastAction != null, null, { timeout: o.timeout * 1000 });
+          await inp.press('Enter'); await page.waitForFunction(() => storageLastAction != null && !storageActionAt, null, { timeout: o.timeout * 1000 });
           return page.evaluate(() => storageLastAction);
         })()) : { skip: true };
         const row2 = { name: 'Scan again', ms: again.v, timeout: !!again.timeout, error: again.error, skip: again.skip ? 'no second glass' : undefined, limit: TH.scan, note: next.v || '' };

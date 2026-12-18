@@ -139,6 +139,21 @@ module.exports=async function({page,eq}){
  eq('real mouse · widths: the 2nd column right of Customer (+40) — columns to its left stay, the edge follows; then Customer itself (−30) and the column after it (+30) — the same; a number header sits right after ▾',
   {status:same(w0,w1,ks.slice(0,ci+2))&&Math.abs(w1[R2][1]-w0[R2][1]-40)<=3,customer:same(w1,w2,ks.slice(0,ci))&&Math.abs(w2.customer[1]-w1.customer[1]+30)<=3,due:same(w2,w3,ks.slice(0,ci+1))&&Math.abs(w3[R1][1]-w2[R1][1]-30)<=3,gap},
   {status:true,customer:true,due:true,gap:true});
+ /* Владелец, 18.12.2026: на ПК цеха «как будто замораживает отклик» — колонки мерились заново после каждой перерисовки. */
+ const size=t.p.viewportSize();await t.p.setViewportSize({width:1900,height:1000});
+ eq('ширины колонок помнятся: та же таблица и отметка строки — без замера и те же до пикселя; другой текст и другое место — замер; дорисованные строки колонки не двигают',await t.p.evaluate(()=>{
+  const r={},real=window.cwFitNow,table=()=>document.querySelector('#app table.sl-table[data-cw-table]'),w=()=>[...table().tHead.rows[0].cells].map(h=>h.getBoundingClientRect().width.toFixed(2)).join();
+  let n=0;window.cwFitNow=function(){n++;return real.apply(this,arguments);};const calls=f=>{n=0;f();return n;};
+  try{
+   DB.customer=[['Alpha Glazing','A1'],['Bravo','B1'],['Charlie Windows','C1']].map(([legalName,code])=>normalizeCustomer({legalName,code}));navGo('customers');cwMemo.clear();r.first=calls(render)>0;const w0=w();r.again=calls(render);r.same=w()===w0;
+   DB.customer[0].legalName='Alpha Glazing and Architectural Metal of Greater Toronto and Hamilton Area Limited';r.text=calls(render)>0;const w1=w();r.back=[calls(render),w()===w1];
+   DB.customer[0].legalName='Alpha Glazing';r.old=[calls(render),w()===w0];
+   const app=document.getElementById('app');app.style.paddingRight='300px';r.place=calls(render)>0;const w2=w();cwMemo.clear();render();r.fresh=w()===w2&&w2!==w0;app.style.paddingRight='';
+   render();const w3=w();r.grown=[calls(()=>salesListTableFit(table(),true)),w()===w3];
+  }finally{window.cwFitNow=real;}
+  return r;
+ }),{first:true,again:0,same:true,text:true,back:[0,true],old:[0,true],place:true,fresh:true,grown:[0,true]});
+ await t.p.setViewportSize(size);
  eq('no browser errors',t.errs,[]);
  await t.c.close();
 };

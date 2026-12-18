@@ -42,7 +42,7 @@ function listWindowGrow(){
  if(end<r.rows.length)tail.firstChild.style.height=(r.rows.length-end)*r.rowPx+'px';else{tail.remove();listRest=null;}
  storageLockButtons();
  /* Прочерки и Freeze — и у дорисованных строк (views/sales-list-controls). */
- if(table&&typeof salesListTableFit==='function')salesListTableFit(table);
+ if(table&&typeof salesListTableFit==='function')salesListTableFit(table,true);
  if(table&&typeof mobileListFit==='function')mobileListFit(table);
  return !!listRest;
 }

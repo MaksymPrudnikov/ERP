@@ -140,6 +140,14 @@ module.exports=async function({page,eq,ok}){
   storageLastAction=123;storageActionAt=performance.now()-31000;storageActionNow=false;afterRender();
   return {same:same>=31000,later:storageLastAction,shown:/Last action/.test(document.getElementById('storageStatus').textContent)};
  }),{same:true,later:null,shown:false});
+ /* Владелец, 18.12.2026: «1114 мс, а мгновенно», «50 мс, а как будто замораживает отклик». */
+ eq('Last action: до кадра на экране — с раскладкой после render; клик без перерисовки — свой кадр; чужая запись следом цифру не меняет',await t.p.evaluate(async()=>{
+  const wait=ms=>new Promise(r=>setTimeout(r,ms)),txt=()=>(document.querySelector('[data-last-action]')||{}).textContent||'',r={};tab='sales';render();
+  const fit=window.salesListFit;window.salesListFit=function(){const t=performance.now();while(performance.now()-t<120);return fit.apply(this,arguments);};
+  document.querySelector('#side .nav-item').click();await wait(250);window.salesListFit=fit;const slow=storageLastAction;r.slow=slow>=120&&txt()==='Last action '+storageLastAction+' ms';
+  const d=document.createElement('div');document.body.appendChild(d);d.click();await wait(150);r.own=storageLastAction<slow;const n=storageLastAction;
+  await wait(300);storageRerenderQuiet();await wait(100);r.foreign=storageLastAction===n&&storageActionAt===0;d.remove();return r;
+ }),{slow:true,own:true,foreign:true});
  eq('место: размер базы у администратора, полоса при 80 %',await t.p.evaluate(()=>{
   storageUsage={usage:92*1048576,quota:1000*1048576};afterRender();const footer=document.getElementById('storageStatus').textContent.includes('DB 92 MB');
   storageUsage={usage:850,quota:1000};afterRender();const bar=document.getElementById('storageAlert'),full=!bar.hidden&&bar.textContent.includes('Storage almost full. Export and tell admin.');

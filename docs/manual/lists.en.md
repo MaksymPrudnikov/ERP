@@ -34,6 +34,7 @@ Customers, Agents, Users and Data.
   360 px — “…”, the full text on hover); the rest of the screen goes to the text columns (Customer, Status, Glass…) in
   shares of their text, at most 2.5 times it; what is left goes to all columns in shares. Numbers and dates keep their
   size; a column of checkboxes only (Active) does not grow. Reset widths in the gear returns to this view.
+  The widths stay while the data, the columns and the window are the same: a checkbox or going to another section and back does not move them.
 - **Row buttons** (×, Edit) are always shown whole, without “…”. A field in a table row is at most 480 px wide, a
   number field 140 px, on the right under its header. Fields in one row of a Data or customer card are one height; a
   colour swatch (Muntin bars, the form builder) is a square as tall as the field with the same border, not the browser's

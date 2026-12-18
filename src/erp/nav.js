@@ -184,6 +184,7 @@ function renderScreen(){
  keepScroll.forEach(([k,y])=>{const e=document.querySelector('#app [data-keep-scroll="'+k+'"]');if(e)e.scrollTop=y;});
  navHideRepeatedTitle(meta[0]);
  if(typeof salesListSplitNav==='function')salesListSplitNav();
+ if(typeof salesListFitFirst==='function')salesListFitFirst();
  afterRender();
  renderFocusBack(focus);
  listWindowAfter();
