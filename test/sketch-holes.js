@@ -1,7 +1,9 @@
 /* Место отверстия в 2D sketch: «бросил примерно, потом размер» (владелец 17.12.2026: «я просто бросаю отверстие
    приблизительно а потом через дистанцию выставляю… 4 от этого края или 4 от этого поинта»; «4 не параллельно а 4 под
    углом 90»; «давай попробуем так»). Два размера задают отверстие; к стороне — 90°, ↔, ↕; к точке — угол, другое
-   отверстие, середина стороны, центр; от отверстия — зависимые едут за ним; копия шагом — свои отверстия. */
+   отверстие, середина стороны, центр; от отверстия — зависимые едут за ним; копия шагом — свои отверстия.
+   18.12.2026 — размер ставят инструментом D, как во Fusion («нажал D, выбрал место, от которого измерять»); лишний —
+   справочный; отверстие можно поставить и на пустом листе. */
 module.exports=async function({page,eq}){
  console.log('sketch holes');const t=await page(undefined,{width:1500,height:950}),p=t.p;
  await p.evaluate(()=>{
@@ -59,18 +61,49 @@ module.exports=async function({page,eq}){
   return {same:JSON.stringify(a.sig)===JSON.stringify(b.sig),bad:shapeHoleDims(h).map(d=>shapeHoleBad(S,d)),stays:[h.x,h.y].join()===at,ok:shapeSketchHoleOk({S},h),kept:kept.map(d=>d.t+d.w+d.v).join()};
  }),{same:true,bad:[true,false],stays:true,ok:false,kept:'en4,ps9'});
 
- eq('2D sketch: тап по отверстию → Size → тап по стороне → число; список Holes: 2 / 2, правка числа двигает отверстие, × убирает размер',await (async()=>{
+ eq('2D sketch, D как во Fusion: отверстие → сторона → место числа → поле; к стороне под 90°, линия там, где число; ↔ от H1; третий размер — справочный; список: число двигает, × убирает',await (async()=>{
   const run=(f,a)=>p.evaluate(f,a);
   await run(()=>{cancelShapeEdit();tab='configurators';openShapeNew('smart');sDraft.w='48';sDraft.h='60';sDraft.thickness='10';render();shapeSketchOpen();
    const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[40,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));
-   S.H=[{id:'h1',x:10,y:10,d:.5}];shapeSketchWin.app.set(S);});
-  const b=await (await p.$("[data-sk='cv']")).boundingBox(),tap=async(x,y)=>{const q=await run(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]);await p.mouse.click(b.x+q[0],b.y+q[1],{delay:20});await p.waitForTimeout(60);};
-  const size=async(x,y,v)=>{const at=await run(()=>{const h=shapeSketchWin.app.sketch().H[0];return [h.x,h.y];});await tap(at[0],at[1]);await p.click('.sk .pop [data-a="dim"]');await p.waitForTimeout(40);await tap(x,y);await p.fill('.sk [data-sk="q-hv"]',v);await p.keyboard.press('Enter');await p.waitForTimeout(60);};
-  await p.click('.sk [data-t="sel"]');await size(30,0,'6');await size(0,22,'7');
-  const r={};r.at=await run(()=>shapeSketchWin.app.sketch().H.map(h=>h.x+','+h.y).join());
+   S.H=[{id:'h1',x:10,y:10,d:.5},{id:'h2',x:25,y:12,d:.5}];shapeSketchWin.app.set(S);});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),at=(x,y)=>run(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]);
+  const tap=async(x,y)=>{const q=await at(x,y);await p.mouse.move(b.x+q[0],b.y+q[1],{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(60);};
+  const H=()=>run(()=>shapeSketchWin.app.sketch().H);
+  /* hole, ref, place; typed: число в поле */
+  const size=async(h,ref,place,typed)=>{await tap(h[0],h[1]);await tap(ref[0],ref[1]);const q=await at(place[0],place[1]);await p.mouse.move(b.x+q[0],b.y+q[1],{steps:4});await p.waitForTimeout(60);
+   await tap(place[0],place[1]);const f=await run(()=>(document.querySelector('.sk [data-sk="q-edit"]')||{}).value||'');if(typed!=null){await p.keyboard.type(typed);await p.keyboard.press('Enter');await p.waitForTimeout(60);}return f;};
+  await p.click('.sk [data-t="dim"]');const r={};
+  r.field=await size([10,10],[30,0],[14,5],'6');await size([10,6],[0,22],[5,15],'7');
+  const h1=(await H())[0];r.h1=[h1.x,h1.y];
+  /* линия размера — там, где поставили число: у стороны 1 вертикальная на x = 14, выноска от центра */
+  r.line=await run(()=>{const l=shapeSketchWin.app.labels().filter(q=>q.d&&q.d.k==='hd'&&q.d.hole.h==='h1');return l.map(q=>q.d.w).sort().join();});
+  await size([25,12],[7,6],[16,2],'15');r.h2x=(await H())[1].x;
+  await size([22,12],[40,0],[35,8],'');await p.keyboard.press('Enter');await p.waitForTimeout(60);
+  /* третий размер к середине верхней стороны — справочный, отверстие не двигает */
+  const before=(await H())[1];await size([22,12],[20,30],[28,22],null);const after=(await H())[1];
+  r.ref=[after.x===before.x&&after.y===before.y,(after.refs||[]).map(d=>d.t+d.w).join(),await run(()=>(document.querySelector('[data-sk="toast"]')||{}).textContent||'')];
+  r.grey=await run(()=>[...document.querySelectorAll('.sk [data-sk="holes"] .hd.ref .rv')].map(e=>e.textContent).join());
   r.list=await run(()=>[...document.querySelectorAll('.sk [data-sk="holes"] .hl')].map(e=>e.querySelector('.sk-row span:nth-of-type(3)').textContent).join());
-  await p.fill('.sk [data-hv="h1:0"]','5');await p.keyboard.press('Enter');await p.waitForTimeout(60);r.edit=await run(()=>shapeSketchWin.app.sketch().H[0].y);
-  await p.click('.sk [data-hx="h1:1"]');await p.waitForTimeout(60);r.left=await run(()=>shapeSketchWin.app.sketch().H[0].dims.length);
+  r.noSize=await run(()=>!document.querySelector('.sk [data-sk="holes"] [data-ha]'));
+  await p.fill('.sk [data-hv="h1:0"]','5');await p.keyboard.press('Enter');await p.waitForTimeout(60);r.edit=(await H())[0].y;
+  await p.click('.sk [data-hx="h1:1"]');await p.waitForTimeout(60);r.left=(await H())[0].dims.length;
+  await p.click('.sk [data-hrx="h2:0"]');await p.waitForTimeout(60);r.refGone=((await H())[1].refs||[]).length;
   await run(()=>shapeSketchClose());return r;
- })(),{at:'7,6',list:'2 / 2',edit:5,left:1});
+ })(),{field:'10',h1:[7,6],line:'n,n',h2x:22,ref:[true,'my','Reference size · it does not move the hole'],grey:'(18)',list:'2 / 2,2 / 2',noSize:true,edit:5,left:1,refGone:0});
+
+ eq('пустой лист: отверстие ставится до линий, Select его берёт, щелчок мимо — линия; первая точка не сдвигает отверстие; выделили всё и Delete — уходит и оно',await (async()=>{
+  const run=(f,a)=>p.evaluate(f,a),r={};
+  await run(()=>{cancelShapeEdit();tab='configurators';openShapeNew('smart');render();shapeSketchOpen();});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),click=async(x,y)=>{await p.mouse.move(b.x+x,b.y+y,{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(60);};
+  const tool=()=>run(()=>(document.querySelector('.sk .tb .t.on')||{}).dataset.t),scr=()=>run(()=>{const s=shapeSketchWin.app.sketch(),v=shapeSketchWin.app.view(),h=s.H[0];return [Math.round(v.x+h.x*v.s),Math.round(v.y-h.y*v.s)];});
+  await p.click('.sk [data-t="hole"]');await click(500,300);await p.keyboard.press('Escape');r.placed=await run(()=>shapeSketchWin.app.sketch().H.length);
+  await p.click('.sk [data-t="sel"]');r.sel=await tool();await click(500,300);r.pop=await run(()=>!!document.querySelector('.sk .pop [data-sk="q-hd"]'));await p.keyboard.press('Escape');
+  await click(700,200);r.miss=[await tool(),await run(()=>document.activeElement&&document.activeElement.dataset.sk)];await p.keyboard.press('Escape');await p.keyboard.press('Escape');
+  const s0=await scr();await p.click('.sk [data-t="rect"]');await click(300,500);r.still=JSON.stringify(await scr())===JSON.stringify(s0);
+  await p.keyboard.type('40');await p.keyboard.press('Tab');await p.keyboard.type('30');await p.keyboard.press('Enter');await p.waitForTimeout(80);
+  r.rect=await run(()=>{const s=shapeSketchWin.app.sketch();return s.E.length+' '+s.H.length;});
+  await p.keyboard.press(process.platform==='darwin'?'Meta+A':'Control+A');await p.keyboard.press('Delete');await p.waitForTimeout(80);
+  r.cleared=await run(()=>{const s=shapeSketchWin.app.sketch();return s.E.length+' '+(s.H||[]).length;});
+  await run(()=>shapeSketchClose());return r;
+ })(),{placed:1,sel:'sel',pop:true,miss:['line','q-len'],still:true,rect:'4 1',cleared:'0 0'});
 };

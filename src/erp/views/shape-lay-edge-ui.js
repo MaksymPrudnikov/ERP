@@ -108,8 +108,9 @@ function shapeLayChoose(mode){
 function shapeLayRowHTML(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return '';
   var mode=sLayPick?'edge':shapeLayModeOf(sDraft);
-  return `<div class='shape-lay-row'><span>Orientation</span><span class='shape-lay-seg'>${[['drawn','As drawn'],['auto','Auto · smallest'],['edge','Pick edge']].map(function(o){
-    return `<button type='button' class='sm${mode===o[0]?' on':''}' ${onAct('click',shapeLayChoose,o[0])}>${o[1]}</button>`;}).join('')}</span>${sLayPick?`<small>Tap the edge that goes down on X</small>`:''}</div>`;
+  /* Вид как у полей и переключателей шестерёнки чертежа: подпись сверху, выбранный режим залит (владелец 18.12.2026, вариант A). */
+  return `<div class='shape-lay-row'><label>Orientation</label><span class='shape-lay-seg'>${[['drawn','As drawn'],['auto','Auto · smallest'],['edge','Pick edge']].map(function(o){
+    return `<button type='button'${mode===o[0]?" class='on'":''} ${onAct('click',shapeLayChoose,o[0])}>${o[1]}</button>`;}).join('')}</span>${sLayPick?`<small>Tap the edge that goes down on X</small>`:''}</div>`;
 }
 
 /* ---------- Pick edge на чертеже ---------- */

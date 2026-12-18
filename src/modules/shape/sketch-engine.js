@@ -9,6 +9,8 @@
    Размер — условие на точки; решатель (Левенберг–Марквардт) двигает
    свободные точки так, чтобы все условия сошлись. Введённый размер, который
    уже задан другими, не принимается молча: conflict() говорит, какими.
+   Точка, поставленная на середину стороны, держится на ней: условие mid вместе с on
+   (как во Fusion, владелец 18.12.2026); Break стороны его снимает.
    ===================================================================== */
 const ShapeSketch=(function(){
  var SK={};
@@ -90,6 +92,8 @@ var TAU=Math.PI*2;
    case 'dy':return SK.pt(s,d.q).y-SK.pt(s,d.p).y;
    case 'dist':a=SK.pt(s,d.p);b=SK.pt(s,d.q);return Math.hypot(b.x-a.x,b.y-a.y);
    case 'pl':case 'on':var p=SK.pt(s,d.p);return SK.project(s,SK.side(s,d.e),p.x,p.y).d;
+   /* mid: точка на середине стороны (как во Fusion, 18.12.2026): у прямой — сдвиг вдоль неё от середины; «на линии» держит 'on' */
+   case 'mid':e=SK.side(s,d.e);var mq=SK.pt(s,d.p),mg=SK.geo(s,e);if(mg.t==='line'){a=SK.pt(s,e.a);b=SK.pt(s,e.b);var ml=Math.hypot(b.x-a.x,b.y-a.y)||1;return ((mq.x-(a.x+b.x)/2)*(b.x-a.x)+(mq.y-(a.y+b.y)/2)*(b.y-a.y))/ml;}var mm=mg.at(.5);return Math.hypot(mq.x-mm[0],mq.y-mm[1]);
    case 'pm':var mp=SK.geo(s,SK.side(s,d.f)).at(.5);return SK.project(s,SK.side(s,d.e),mp[0],mp[1]).d;
    case 'ang':var t=(SK.dir(s,SK.side(s,d.f),d.w)+(d.rf?Math.PI:0)-SK.dir(s,SK.side(s,d.e),d.w)-(d.re?Math.PI:0))%TAU;t=(t+TAU*2)%TAU;return t*180/Math.PI;
    case 'inc':return ((SK.dir(s,SK.side(s,d.e),'')*180/Math.PI)%360+360)%360;
@@ -201,7 +205,7 @@ var TAU=Math.PI*2;
   if(s.V[p]&&!s.V[q])s.V[q]=s.V[p];delete s.V[p];
   s.P=s.P.filter(function(x){return x.id!==p;});
   s.E=s.E.filter(function(e){return e.a!==e.b||(e.t==='spl'&&e.via&&e.via.length>1);});
-  var seen=[];s.D=s.D.filter(function(d){if(d.p&&d.q&&d.p===d.q)return false;if(d.k==='on'){var e=SK.side(s,d.e);if(!e||e.a===d.p||e.b===d.p)return false;}if(seen.some(function(z){return SK.same(z,d);}))return false;seen.push(d);return true;});
+  var seen=[];s.D=s.D.filter(function(d){if(d.p&&d.q&&d.p===d.q)return false;if(d.k==='on'||d.k==='mid'){var e=SK.side(s,d.e);if(!e||e.a===d.p||e.b===d.p)return false;}if(seen.some(function(z){return SK.same(z,d);}))return false;seen.push(d);return true;});
   SK.tidy(s);
  };
  /* ---- removing ---- */
@@ -229,7 +233,7 @@ var TAU=Math.PI*2;
   var e=SK.side(s,id);if(!e||e.t!=='line')return null;var a=SK.pt(s,e.a),b=SK.pt(s,e.b),m=SK.addPt(s,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
   var L=s.D.filter(function(d){return d.k==='len'&&d.e===id;})[0],O=s.D.filter(function(d){return d.k==='out'&&d.e===id;})[0],bid=e.b;
   var i=s.E.indexOf(e),f={id:'e'+(s.n++),a:m.id,b:bid,t:'line'};e.b=m.id;s.E.splice(i+1,0,f);
-  var gs=SK.geo(s,{t:'line',a:e.a,b:bid});s.D=s.D.filter(function(d){return d!==L&&d!==O;});s.D.forEach(function(d){if(d.k==='on'&&d.e===id&&d.p!==m.id){var pp=SK.pt(s,d.p),aa=a,bb=b,ll=Math.pow(bb.x-aa.x,2)+Math.pow(bb.y-aa.y,2),tt=((pp.x-aa.x)*(bb.x-aa.x)+(pp.y-aa.y)*(bb.y-aa.y))/ll;if(tt>t)d.e=f.id;}});delete e.off;
+  var gs=SK.geo(s,{t:'line',a:e.a,b:bid});s.D=s.D.filter(function(d){return d!==L&&d!==O&&!(d.k==='mid'&&d.e===id);});s.D.forEach(function(d){if(d.k==='on'&&d.e===id&&d.p!==m.id){var pp=SK.pt(s,d.p),aa=a,bb=b,ll=Math.pow(bb.x-aa.x,2)+Math.pow(bb.y-aa.y,2),tt=((pp.x-aa.x)*(bb.x-aa.x)+(pp.y-aa.y)*(bb.y-aa.y))/ll;if(tt>t)d.e=f.id;}});delete e.off;
   s.D.forEach(function(d){if(d.k==='ang'&&d.w===bid){if(d.e===id)d.e=f.id;if(d.f===id)d.f=f.id;}});
   if(L)s.D.push({id:'d'+(s.n++),k:'dist',p:e.a,q:bid,v:L.v});
   s.D=s.D.filter(function(d){return !(d.k==='inc'&&d.e===id);});if(O)s.D.push(Object.assign({id:'d'+(s.n++),k:O.ax==='h'?'dy':'dx',p:e.a,q:bid,v:O.v},Math.abs(O.v)<1e-9?{hid:1}:null));

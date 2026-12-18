@@ -1062,4 +1062,9 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 /* Пока идёт выбор, тап идёт самому чертежу: подписи, размеры и метки его не перехватывают. */
 .shape-drawn-production-interactive.ref-picking *{pointer-events:none}
 /* Orientation фигуры из DXF и 2D sketch (shape-lay-edge-ui) */
-.shape-lay-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.shape-lay-row>span:first-child{color:var(--mut);font-size:11px}.shape-lay-seg{display:inline-flex;gap:4px}.shape-lay-row small{color:var(--mut);font-size:10px}
+.shape-lay-row{margin:4px 0 8px}.shape-lay-row>label{display:block;margin:0 0 4px;font-size:12px;color:var(--text-2)}
+.shape-lay-row .shape-lay-seg{display:flex;border:1px solid var(--line-strong);border-radius:7px;overflow:hidden;background:var(--surface)}
+.shape-lay-row .shape-lay-seg button{flex:1;height:37px;margin:0;padding:0 6px;border:0;border-left:1px solid var(--line-strong);border-radius:0;background:none;box-shadow:none;font-size:12px;color:var(--text-2)}
+.shape-lay-row .shape-lay-seg button:first-child{border-left:0}.shape-lay-row .shape-lay-seg button:not(.on):hover{background:var(--surface-2)}
+.shape-lay-row .shape-lay-seg button.on{background:var(--accent);color:var(--on-solid);font-weight:700}
+.shape-lay-row small{display:block;margin-top:4px;color:var(--text-3);font-size:11px}

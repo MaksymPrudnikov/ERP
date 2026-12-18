@@ -444,6 +444,35 @@ module.exports=async function({page,eq}){
   await p.setViewportSize({width:1500,height:1000});await p.waitForTimeout(200);return r;
  })(),{open:true,phone:{win:false,dlg:false,erp:'visible'}});
 
+ /* Как во Fusion, где он удобнее (владелец 18.12.2026): середина стороны, Radius / Chamfer до щелчка, Offset — весь контур. */
+ eq('середина: △ у середины стороны, конец линии встаёт ровно туда и держится посередине, когда сторону растянули; Break снимает',await (async()=>{
+  await run(()=>{shapeSketchClose();skOpen();const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[40,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));shapeSketchWin.app.set(S);});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),at=(x,y)=>run(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]),r={};
+  const tap=async(x,y)=>{const q=await at(x,y);await p.mouse.move(b.x+q[0],b.y+q[1],{steps:3});await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(60);};
+  await press('.sk [data-t="line"]');await tap(10,12);const q=await at(19.8,29.8);await p.mouse.move(b.x+q[0],b.y+q[1],{steps:4});await p.waitForTimeout(60);
+  r.mark=await run(()=>[...document.querySelectorAll('.sk [data-sk="ov"] path')].some(e=>e.getAttribute('stroke')==='var(--accent)'&&/Z$/.test(e.getAttribute('d'))));
+  await tap(19.8,29.8);await p.keyboard.press('Escape');
+  r.mid=await run(()=>{const s=shapeSketchWin.app.sketch(),d=s.D.filter(x=>x.k==='mid')[0],P=d&&ShapeSketch.pt(s,d.p);return d?[P.x,P.y]:null;});
+  r.glyph=await run(()=>[...document.querySelectorAll('.sk [data-sk="svg"] path')].some(e=>e.getAttribute('stroke')==='var(--text-3)'&&/Z$/.test(e.getAttribute('d')||'')));
+  r.kept=await run(()=>{const SK=ShapeSketch,s=shapeSketchWin.app.sketch(),d=s.D.filter(x=>x.k==='mid')[0],e=SK.side(s,d.e);SK.set(s,{k:'dist',p:e.a,q:e.b},50);SK.solve(s);const A=SK.pt(s,e.a),B=SK.pt(s,e.b),P=SK.pt(s,d.p);
+   const kept=Math.round(Math.hypot(P.x-(A.x+B.x)/2,P.y-(A.y+B.y)/2)*1e6);SK.split(s,e.id,.25);return [kept,s.D.filter(x=>x.k==='mid').length,shapeNormalizeSketch(JSON.parse(JSON.stringify(shapeSketchWin.app.sketch()))).D.filter(x=>x.k==='mid').length];});
+  return r;
+ })(),{mark:true,mid:[20,30],glyph:true,kept:[0,0,1]});
+
+ eq('Radius и Chamfer: угол под мышью — скругление видно до щелчка; щелчок ставит прошлое число, поле рядом; Offset стороны контура — сразу Whole outline',await (async()=>{
+  await run(()=>{shapeSketchClose();skOpen();const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[40,0],[40,30],[0,30]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));shapeSketchWin.app.set(S);});
+  const b=await (await p.$("[data-sk='cv']")).boundingBox(),at=(x,y)=>run(([x,y])=>{const v=shapeSketchWin.app.view();return [v.x+x*v.s,v.y-y*v.s];},[x,y]),r={};
+  const mv=async(x,y)=>{const q=await at(x,y);await p.mouse.move(b.x+q[0],b.y+q[1],{steps:4});await p.waitForTimeout(60);};
+  const tap=async(x,y)=>{await mv(x,y);await p.mouse.down();await p.waitForTimeout(90);await p.mouse.up();await p.waitForTimeout(60);};
+  const V=()=>run(()=>JSON.stringify(shapeSketchWin.app.sketch().V));
+  await press('.sk [data-t="rad"]');await mv(40,30);r.arc=await run(()=>[...document.querySelectorAll('.sk [data-sk="ov"] path')].some(e=>/A/.test(e.getAttribute('d')||'')&&e.getAttribute('stroke')==='var(--accent)'));r.before=await V();
+  await tap(40,30);r.field=await run(()=>document.querySelector('[data-sk="q-r"]').value);r.on=await V();await p.keyboard.type('2');await p.keyboard.press('Enter');await p.waitForTimeout(60);
+  await tap(0,30);r.next=await run(()=>document.querySelector('[data-sk="q-r"]').value);await p.keyboard.press('Escape');r.esc=await V();
+  await press('.sk [data-t="cham"]');await mv(40,0);r.cham=await run(()=>[...document.querySelectorAll('.sk [data-sk="ov"] path')].some(e=>/^M[^A]*L[^A]*$/.test(e.getAttribute('d')||'')&&e.getAttribute('stroke')==='var(--accent)'));
+  await press('.sk [data-t="off"]');await tap(20,0);r.offset=await run(()=>document.querySelector('.sk .pop .seg .on').textContent);await p.keyboard.press('Escape');
+  return r;
+ })(),{arc:true,before:'{}',field:'1',on:'{"p3":{"r":1}}',next:'2',esc:'{"p3":{"r":2}}',cham:true,offset:'Whole outline'});
+
  eq('окно 2D sketch: без ошибок страницы',t.errs,[]);
  await t.c.close();
 

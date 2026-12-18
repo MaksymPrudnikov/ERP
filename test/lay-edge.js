@@ -84,4 +84,11 @@ module.exports=async function({page,eq}){
   await p.keyboard.press('Delete');await p.waitForTimeout(80);r.cleared=await run(()=>{const s=shapeSketchWin.app.sketch();return s.E.length+' '+(s.H||[]).length;});
   await run(()=>shapeSketchClose());return r;
  })(),{red:1,pop:true,removed:'h1',deleted:'',outside:['','Put the hole inside the glass'],inside:'20,15',cleared:'0 0'});
+ eq('Orientation в стиле экрана: подпись сверху, выбранный режим залит; у 2D sketch в строке источника одна надпись',await p.evaluate(()=>{
+  cancelShapeEdit();tab='configurators';openShapeNew('rectangle');const SK=ShapeSketch,S=SK.empty(),ids=[[0,0],[54,0],[62.3125,24.75],[8.3125,24.75]].map(q=>SK.addPt(S,q[0],q[1]).id);ids.forEach((id,i)=>SK.addSide(S,id,ids[(i+1)%4]));
+  window.alert=()=>{};shapeSketchSave(SK.clone(S));render();
+  const row=document.querySelector('.shape-lay-row'),on=[...row.querySelectorAll('button')].filter(b=>b.classList.contains('on')).map(b=>b.textContent),bg=b=>getComputedStyle(b).backgroundColor,bs=[...row.querySelectorAll('button')];
+  const src=document.querySelector('.shape-prod-source-line');
+  return {label:row.querySelector('label').textContent,on,mode:sDraft.source.lay.mode,filled:bg(bs.find(b=>b.classList.contains('on')))!==bg(bs.find(b=>!b.classList.contains('on'))),src:[...src.querySelectorAll('span,b')].map(e=>e.textContent).filter(Boolean).join('|')};
+ }),{label:'Orientation',on:['Auto · smallest'],mode:'auto',filled:true,src:'2D sketch'});
 };
