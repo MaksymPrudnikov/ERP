@@ -129,6 +129,16 @@ module.exports=async function({page,eq,ok}){
   return {flushed,shown,next,memory,retried,stored:JSON.parse(back.records[0].data).legalName,cleared:document.getElementById('storageAlert').hidden};
  }),{flushed:false,shown:true,next:false,memory:'Needs retry',retried:true,stored:'Needs retry',cleared:true});
 
+ eq('метки синхронизации после F5 — порциями: все на месте, чужих ключей нет; команда, вставшая в очередь тем временем, не теряется',await t.p.evaluate(async()=>{
+  const put=list=>storageIdbTx(['cloud'],'readwrite',tx=>{const st=tx.objectStore('cloud');list.forEach(([k,v])=>st.put(v,k));}),N=20005,keep=Object.assign({},cloudSync);
+  await put([['since',7],['u',1],['w',2]].concat(Array.from({length:N},(_,i)=>['v\u0000salesOrder\u0000'+i,i+1])));
+  const parts=[];let odd=0;await storageIdbCloudVers((k,v)=>{parts.push(k.length);k.forEach((x,i)=>{if(!x.startsWith('v\u0000')||v[i]!==+x.split('\u0000')[2]+1)odd++;});});
+  const real=window.storageIdbCloudVers;window.storageIdbCloudVers=async f=>{await real(f);await put([['o\u0000000000000009',{id:'late',changes:[]}]]);};
+  await cloudLoad();window.storageIdbCloudVers=real;
+  const r={parts,odd,vers:cloudSync.vers.size,last:cloudSync.vers.get('salesOrder\u0000'+(N-1)),since:cloudSync.since,late:cloudSync.out.map(o=>o.id).join()};
+  await storageIdbTx(['cloud'],'readwrite',tx=>{tx.objectStore('cloud').clear();});Object.assign(cloudSync,keep);return r;
+ }),{parts:[10000,10000,5],odd:0,vers:20005,last:20005,since:7,late:'late'});
+
  eq('Last action у администратора: от клика до готового экрана',await t.p.evaluate(()=>{
   storageLastAction=null;tab='sales';render();document.querySelector('#side .nav-item').click();
   const m=document.getElementById('storageStatus').textContent.match(/Last action (\d+) ms/);return !!m&&+m[1]>=0&&+m[1]<30000;
