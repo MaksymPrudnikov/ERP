@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-emFs3II09RKtpQKsWrIamF1rAguVjwUSpHTiNvpQaIU=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KsADawYKmIEdvM+XlPYrjLkLJzDfs1xh/PgLK12ETOs=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5262,7 +5262,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='18dae0e6e223';
+var ERP_BUILD='055aadb61a03';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -33047,12 +33047,13 @@ async function cloudLoadHead(){
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.head=true;s.blocksRead=true;
 }
 async function cloudLoad(){
- const got=await storageIdbCloudAll(),s=cloudSync,head=s.head,parked=[];
- s.vers=new Map();s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;
+ /* Сначала версии, порциями; очередь и отложенные правки — последними, одним чтением: правка, сделанная тем временем, уже среди них. */
+ const vers=new Map();await storageIdbCloudVers((keys,values)=>keys.forEach((k,i)=>vers.set(k.slice(2),values[i])));
+ const got=await storageIdbCloudHead(),s=cloudSync,head=s.head,parked=[];
+ s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;
  got.keys.forEach((k,i)=>{
   const v=got.values[i];
   if(k==='ref')s.ref=v;else if(k==='base')s.base=v;else if(k==='since')s.since=+v||0;else if(k==='n')s.n=+v||0;
-  else if(k.startsWith('v\u0000'))s.vers.set(k.slice(2),v);
   else if(k.startsWith('o\u0000'))s.out.push(Object.assign({key:k},v));
   /* Блоки старта уже в ходу: их остаток новее записанного. */
   else if(k.startsWith('b\u0000')){if(!head&&!s.blocksRead)s.blocks.set(k.slice(2),v);}
@@ -84688,12 +84689,20 @@ function storageIdbCloudHead(){
   return out;
  });
 }
-function storageIdbCloudAll(){
- return storageIdbTx(['cloud'],'readonly',tx=>{
-  const st=tx.objectStore('cloud'),out={keys:[],values:[]};
-  st.getAllKeys().onsuccess=e=>{out.keys=e.target.result||[];};st.getAll().onsuccess=e=>{out.values=e.target.result||[];};
-  return out;
- });
+/* Версии строк — порциями, each(ключи, значения): их полмиллиона на годе, и одним чтением они дважды держали страницу по 0,45 с сразу
+   после F5 (процессор ×2, 18.12.2026). Между порциями страница отвечает на клики. */
+const STORAGE_CLOUD_PART=10000;
+async function storageIdbCloudVers(each){
+ for(let from='v\u0000',next=false;;next=true){
+  const got=await storageIdbTx(['cloud'],'readonly',tx=>{
+   const st=tx.objectStore('cloud'),r=IDBKeyRange.bound(from,'v\u0001',next,true),out={keys:[],values:[]};
+   st.getAllKeys(r,STORAGE_CLOUD_PART).onsuccess=e=>{out.keys=e.target.result||[];};st.getAll(r,STORAGE_CLOUD_PART).onsuccess=e=>{out.values=e.target.result||[];};
+   return out;
+  });
+  each(got.keys,got.values);
+  if(got.keys.length<STORAGE_CLOUD_PART)return;
+  from=got.keys[got.keys.length-1];
+ }
 }
 function storageIdbMetaPut(key,value){return storageIdbTx(['meta'],'readwrite',tx=>{tx.objectStore('meta').put(value,key);});}
 /* Архив заказа (все записи, где он среди owners) и весь архив (Export). */
