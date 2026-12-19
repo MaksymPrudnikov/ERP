@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KsADawYKmIEdvM+XlPYrjLkLJzDfs1xh/PgLK12ETOs=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vqOx4JIH1SPADgHij3jQyRGwpnGeeCVjpxZt1tKSwGM=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5262,7 +5262,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='055aadb61a03';
+var ERP_BUILD='4e9a53b3ac7b';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -29549,10 +29549,16 @@ function salesSyncRecordLifecycle(o){
 }
 /* Отмена переносит оплаты заказа на депозит (finReleaseOrder) — его
    квитанции тоже в области записи (аудит 29.10.2026, А5). */
+/* Область смены статуса: у одного заказа и у отмеченных в Optimization. */
+function salesStatusScope(ids,next,opts){
+ const list=ids.map(id=>Object.assign(salesOrderScope(id),{glassBatch:glassBatchEntries(id).map(x=>x.batch.number),receipt:next==='cancelled'?finOrderReceiptIds(id):[]})),out=Object.assign({},list[0]);
+ ['salesOrder','financeTerms','glassBatch','receipt'].forEach(k=>{out[k]=list.flatMap(s=>s[k]);});
+ out.glassBatch=out.glassBatch.concat(glassBatchScope(ids.map(orderId=>({orderId})),opts).glassBatch);
+ return out;
+}
 function salesSetRecordStatus(orderId,next,opts){
  if(storageDepth||opts&&opts.deferTouch)return salesSetRecordStatusCommand(orderId,next,opts);
- const paid=next==='cancelled'?finOrderReceiptIds(orderId):[];
- const out=storageCommand(()=>salesSetRecordStatusCommand(orderId,next,opts),Object.assign(salesOrderScope(orderId),{glassBatch:glassBatchEntries(orderId).map(x=>x.batch.number).concat(glassBatchScope([{orderId}],opts).glassBatch),receipt:paid}));return out.ok&&out.value;
+ const out=storageCommand(()=>salesSetRecordStatusCommand(orderId,next,opts),salesStatusScope([orderId],next,opts));return out.ok&&out.value;
 }
 function salesSetRecordStatusCommand(orderId,next,opts){
  opts=opts||{};const o=salesRecord(orderId);
@@ -29962,7 +29968,7 @@ function orderLogPush(o,what,note){
    Вкладка, которая сейчас не пишет, сначала забирает запись себе. */
 function orderLogAdd(orderId,what,note){
  const o=(DB.salesOrder||[]).find(x=>x.id===orderId);if(!o)return;
- storageWhenWriter(()=>storageCommand(()=>{const now=(DB.salesOrder||[]).find(x=>x.id===orderId);if(now)orderLogPush(now,what,note);return true;}));
+ storageWhenWriter(()=>storageCommand(()=>{const now=(DB.salesOrder||[]).find(x=>x.id===orderId);if(now)orderLogPush(now,what,note);return true;},{orderEvent:[]}));
 }
 
 /* ---------------- сравнение заказа до и после записи ---------------- */
@@ -34571,7 +34577,7 @@ function saveCustomer(force){
  cDraft.updatedAt=new Date().toISOString();if(!cDraft.createdAt)cDraft.createdAt=cDraft.updatedAt;if(cDraft.status==='archived'&&!cDraft.archivedAt)cDraft.archivedAt=cDraft.updatedAt;if(cDraft.status!=='archived')cDraft.archivedAt='';
  /* Форма закрывается только после записи: при отказе правки остаются (аудит 05.10.2026). */
  const rec=JSON.parse(JSON.stringify(cDraft)),edit=cEdit;
- const out=storageCommand(()=>{if(edit==='new')DB.customer.push(rec);else DB.customer=DB.customer.map(c=>c.id===edit?rec:c);normalizeCustomers();return true;});
+ const out=storageCommand(()=>{if(edit==='new')DB.customer.push(rec);else DB.customer=DB.customer.map(c=>c.id===edit?rec:c);normalizeCustomers();return true;},{customer:true});
  if(!out.ok)return fail(e,out.error);
  cEdit=null;cDraft=null;render();
 }
@@ -53240,7 +53246,7 @@ function optimizationRunOrders(ids,action,opts){
   const saved=storageCommand(()=>{
    orders.forEach(o=>{if(!salesSetRecordStatus(o.id,next(o),{back:action==='back',delivery:opts.delivery,batchNo,now,deferTouch:true}))throw new Error('An order could not be updated.');});
    return true;
-  });
+  },salesStatusScope(ids,action,{batchNo}));
   if(!saved.ok){optimizationNotice={title:'Not saved',detail:saved.error+' The orders are still selected; retry the action.',error:true};render();return;}
   optimizationSel.clear();
   optimizationNotice={title:batchNo?'Batch created · '+batchNo:action==='cancelled'?'Orders cancelled':action==='back'?'Orders moved back':'Orders updated',
@@ -53413,7 +53419,8 @@ function shippingSelectQty(id,lineId,n){const o=salesRecord(id),units=shippingAv
    Способ по умолчанию — из заказов в PS (Pickup / Delivery ставит продавец),
    у пустого рейса — из карточки клиента. */
 function shippingOpen(customerId,id){
- shippingWithCtx(()=>{
+ /* Клик идёт вне отрисовки: без указателей накладные каждого заказа искались по всей истории — выбор клиента 3,4 с (процессор ×2, 19.12.2026). */
+ readScope(()=>shippingWithCtx(()=>{
   const s=id&&shippingFind(id),own=shippingOrders().filter(o=>o.customerId===customerId),c=salesFindCustomer(customerId),mine=shippingCustomer===customerId;
   const orders=own.concat(shippingTakesOrders().filter(o=>o.customerId===customerId&&!own.includes(o)));
   const all=orders.flatMap(shippingAvailable),selected=all.filter(i=>mine&&shippingSelection.has(i.label));
@@ -53429,7 +53436,7 @@ function shippingOpen(customerId,id){
      выбор уже сделан, длинный список остальных заказов не нужен. */
   if(!s&&chosen.size)shippingDraft.only=new Set(items.map(i=>i.orderId+'|'+i.lineId).concat(shippingDraft.extras.map(x=>x.orderId+'|'+x.extraId)));
   shippingDraft.error=lost?shippingCount(lost,'selected unit')+' no longer ready.':'';
- });
+ }));
  render();
 }
 function shippingDraftQty(orderId,lineId,n){
@@ -67194,7 +67201,7 @@ function glassBatchCreateSelected(){
   const now=new Date().toISOString(),made=[],saved=storageCommand(()=>{
    list.forEach(g=>{const batch=glassBatchAssign(g,{now,deferTouch:true});if(!batch)throw new Error('Glass could not be assigned to a batch.');made.push(batch);});
    return true;
-  });
+  },Object.assign({glassPiece:[],glassPieceSeq:true},glassBatchScope(rows)));
   if(!saved.ok){salesDialogOpen({title:'Batch not saved',note:saved.error+' The glass is still selected; retry Create batch.',buttons:[{label:'Back'}]});return;}
   glassBatchSelection.clear();glassBatchAnchor='';
   if(made.length===1)glassBatchOpen(made[0].number);else{glassBatchOpenNumber='';optimizationTab='production';salesListMenu=null;render();}
@@ -68132,9 +68139,17 @@ function stationUndo(id,who,opts){
   const v=stationUndoCommand(id,who,opts);
   if(top&&v&&v.ok)cloudSync.intent={kind:'undo',id,piece:rec.piece,station:rec.station,who:{name:String(who&&who.name||''),id:String(who&&who.id||'')},at:rec.undoneAt,tries:+(opts&&opts.replay)||0};
   return v;
- });
+ },stationUndoScope);
  if(top)cloudSync.intent=null;
  return out.ok?out.value:{error:out.error};
+}
+/* Область Undo — из его ответа: сканы этих стёкол и их сборок, их заказы и батчи; PS — только planned (погрузку снимают с них). */
+function stationUndoScope(v){
+ const pieces=new Set(v.pieces),asm=new Set();
+ (DB.stationScan||[]).forEach(s=>{if(pieces.has(s.piece)&&s.asm)asm.add(s.asm);});
+ const own=readScopeNow(()=>v.pieces.map(p=>stationGlass(p)).filter(Boolean));
+ return {stationScan:(DB.stationScan||[]).filter(s=>pieces.has(s.piece)||asm.has(s.asm)).map(s=>s.id),salesOrder:own.map(g=>g.o&&g.o.id),glassBatch:own.map(g=>g.entry&&g.entry.batch.number),
+  shipment:(DB.shipment||[]).filter(s=>s.status==='planned').map(s=>s.id)};
 }
 function stationUndoCommand(id,who,opts){
  opts=opts||{};
@@ -68683,7 +68698,7 @@ function carrierEmpty(code,who){const out=storageCommand(()=>{
  list.forEach(x=>{was.push({id:x.scan.id,on:x.scan.on||'',moved:x.scan.moved||null});x.scan.moved={from:c,at:now,by:String(who&&who.name||'')};delete x.scan.on;});
  const ghosts=typeof unitOnSkid==='function'?unitOnSkid(c):[];ghosts.forEach(x=>{off.push({orderId:x.o.id,pieces:x.u.pieces.slice(),off:(x.u.off||[]).slice()});x.u.off=[...new Set((x.u.off||[]).concat(x.pieces))];x.o.updatedAt=now;salesSyncRecordLifecycle(x.o);});
  return {code:c,count:list.length+ghosts.reduce((n,x)=>n+x.pieces.length,0),was,off};
-});return out.ok?out.value:{error:out.error};}
+},v=>({stationScan:v.was.map(x=>x.id),carrier:true,salesOrder:v.off.map(x=>x.orderId)}));return out.ok?out.value:{error:out.error};}
 /* Undo обнуления: тара возвращается тем сканам, что так и остались без тары. */
 function carrierEmptyUndo(r){
  const out=storageCommand(()=>{
@@ -68692,7 +68707,7 @@ function carrierEmptyUndo(r){
   (r&&r.off||[]).forEach(w=>{const o=salesRecord(w.orderId),u=o&&(o.cancellations||[]).flatMap(c=>c.units).find(u=>u.pieces.join()===w.pieces.join());if(!u)return;u.off=w.off;if(!u.off.length)delete u.off;o.updatedAt=new Date().toISOString();salesSyncRecordLifecycle(o);n++;});
   if(!n)throw new Error('Nothing to undo.');
   return n;
- });
+ },{stationScan:(r&&r.was||[]).map(x=>x.id),salesOrder:(r&&r.off||[]).map(x=>x.orderId)});
  return out.ok?out.value:{error:out.error};
 }
 /* Снять с тары выбранные стёкла (Production → Dollies & Skids, 15.10.2026):
@@ -68704,7 +68719,7 @@ function carrierTakeOff(code,pieces,who){const out=storageCommand(()=>{
  readScopeNow(()=>carrierContents('',new Set([c])).get(c)||[]).forEach(x=>{if(!want.has(x.id))return;was.push({id:x.scan.id,on:x.scan.on||'',moved:x.scan.moved||null});x.scan.moved={from:c,at:now,by:String(who&&who.name||'')};delete x.scan.on;});
  if(!was.length)throw new Error('Nothing to take off.');
  return {code:c,count:was.length,was,off:[]};
-});return out.ok?out.value:{error:out.error};}
+},v=>({stationScan:v.was.map(x=>x.id)}));return out.ok?out.value:{error:out.error};}
 /* Колонки окна тары — у каждого человека свои (владелец, 15.10.2026:
    «настройка колонок для каждого персонально»). В базе, а не в браузере:
    тот же набор на любом компьютере. userId '' — пока вход не настроен. */
@@ -68749,7 +68764,7 @@ function carrierMove(pieces,to,who){
   const back=typeof skidsOut==='function'&&skidsOut().get(c.code);
   if(back)skidReturnPush(c.code,back,'back','',who&&who.name,now);
   return {id,to:c.code,was};
- });
+ },v=>({stationScan:v.was.map(x=>x.id),skidReturn:[]}));
  return out.ok?out.value:{error:out.error};
 }
 /* Undo конкретного последнего переноса, целиком. Совпадение кода тары
@@ -68764,7 +68779,7 @@ function carrierMoveUndo(move){
   if((DB.shipment||[]).some(s=>shippingActive(s)&&s.items.some(i=>i.pieces.some(p=>pieces.has(p)))))throw new Error('Glass is on a packing slip. Cancel the packing slip before Undo.');
   was.forEach(w=>{const s=by.get(w.id);if(w.on)s.on=w.on;else delete s.on;if(w.moved)s.moved=w.moved;else delete s.moved;});
   return was.length;
- });
+ },{stationScan:(move&&move.was||[]).map(x=>x.id)});
  return out.ok?out.value:{error:out.error};
 }
 function normalizeCarriers(){
@@ -70586,8 +70601,9 @@ function cutUiState(number){
    только в конце. Пока идёт Build, экран раскроя закрыт. */
 let cutBusy=null,cutWhat=null;
 function cutBuildDone(){return cutBusy?cutBusy.promise:Promise.resolve(null);}
-/* Долгий счёт кусками: между кусками экран рисует полоску. */
-function cutUiSteps(number,it,label,done){
+/* Долгий счёт кусками: между кусками экран рисует полоску. reads — счёт базу не меняет (What if): у каждого куска свои указатели,
+   склад листов не пересчитывается на каждой прикидке. */
+function cutUiSteps(number,it,label,done,reads){
  if(cutBusy)return cutBusy.promise;
  const job={batch:number,pct:0,stop:false,label};
  job.promise=new Promise(resolve=>{
@@ -70595,7 +70611,8 @@ function cutUiSteps(number,it,label,done){
   const tick=()=>{
    if(job.stop)return finish({cancelled:true});
    const t0=Date.now();let r;
-   try{do{r=it.next();if(!r.done)job.pct=r.value;}while(!r.done&&Date.now()-t0<40);}
+   const part=()=>{do{r=it.next();if(!r.done)job.pct=r.value;}while(!r.done&&Date.now()-t0<40);};
+   try{if(reads)readScope(part);else part();}
    catch(e){return finish({error:e&&e.message||label+' failed.'});}
    if(r.done)return finish(r.value);
    cutUiProgress();setTimeout(tick,0);
@@ -70619,7 +70636,7 @@ function cutUiWhatIf(number){
  cutWhat=null;
  return cutUiSteps(number,cutWhatIfSteps(number),'What if',r=>{
   cutNotice=r&&r.error||'';cutWhat=r&&r.rows?{batch:number,rows:r.rows}:null;
- });
+ },true);
 }
 function cutUiWhatClose(){cutWhat=null;render();}
 /* Принять прикидку: сброс с новыми параметрами и сразу Build. */
@@ -74200,7 +74217,7 @@ function stationCarrierScan(code){
  /* Только что вынули стекло из машины (пара ушла в Recut) — долли для него. */
  if(stationParkPending.length){
   const recs=(DB.stationScan||[]).filter(s=>stationParkPending.includes(s.id)&&!s.undoneAt);stationParkPending=[];
-  if(recs.length){const saved=storageCommand(()=>{recs.forEach(s=>{s.on=c.code;});});if(!saved.ok){stationParkPending=recs.map(s=>s.id);stationNote=saved.error;stationBeep('error');return 'saveError';}stationLast={check:{kind:'carrierPark',code:c.code,count:recs.length},rec:null,data:null,place:null,at:now};stationBeep('ok');return 'park';}
+  if(recs.length){const saved=storageCommand(()=>{recs.forEach(s=>{s.on=c.code;});},{stationScan:recs.map(s=>s.id)});if(!saved.ok){stationParkPending=recs.map(s=>s.id);stationNote=saved.error;stationBeep('error');return 'saveError';}stationLast={check:{kind:'carrierPark',code:c.code,count:recs.length},rec:null,data:null,place:null,at:now};stationBeep('ok');return 'park';}
  }
  const on=carrierContents().get(c.code)||[],here=on.filter(x=>x.place.waiting===stationCode);
  /* Привезла стекло сюда — его же и кладут обратно (владелец, 7.10.2026:
@@ -74294,7 +74311,7 @@ function stationLooseAdd(recs){
 /* Следующая тара «кладу на» забирает всё, что ждало её. */
 function stationLooseTake(code){
  const loose=stationLoose();if(!loose.length)return 0;
- const saved=storageCommand(()=>{loose.forEach(s=>{s.on=code;});return true;});
+ const saved=storageCommand(()=>{loose.forEach(s=>{s.on=code;});return true;},{stationScan:loose.map(s=>s.id)});
  if(!saved.ok){stationNote=saved.error;return 0;}
  stationLooseSave([]);return loose.length;
 }
@@ -75148,7 +75165,9 @@ function stationIguCard(){
    юнитами, а не по два лайта, по заказам с именем клиента. Нажал клиента —
    выбраны все его юниты на этом скиде, нажал юнит — по одному; дальше скид
    кнопкой, номером или сканом. Окно стёкол диапазоном остаётся у долли. */
-function stationSkidItems(code){
+/* Зовут и из клика, вне отрисовки: без указателей каждое стекло искалось по всей базе (0,65 с, процессор ×2, 19.12.2026). */
+function stationSkidItems(code){return readScope(()=>stationSkidItemsIn(code));}
+function stationSkidItemsIn(code){
  const list=carrierContents().get(code)||[],unitOf=new Map(),items=new Map();
  (DB.stationScan||[]).forEach(s=>{if(!s.undoneAt&&s.asm&&s.unit)unitOf.set(s.piece,s);});
  list.forEach(x=>{
@@ -78555,7 +78574,8 @@ function shippingLoadUndone(recs){
  const pieces=new Set(load.map(r=>r.piece)),actions=new Set(load.map(r=>r.actionId||r.id));
  (DB.shipment||[]).forEach(s=>{
   if(s.status!=='planned')return;const hit=s.items.filter(i=>i.pieces.some(p=>pieces.has(p)));if(!hit.length)return;
-  shippingUnprint(s,s.items.filter(i=>i.added&&actions.has(i.added)));s.items=s.items.filter(i=>!(i.added&&actions.has(i.added)));
+  /* Зовёт команда станции (Undo скана) — свою таблицу отмечает Shipping (erp/sections). */
+  sectionMark('shipping','shipment');shippingUnprint(s,s.items.filter(i=>i.added&&actions.has(i.added)));s.items=s.items.filter(i=>!(i.added&&actions.has(i.added)));
   [...new Set(hit.map(i=>i.orderId))].forEach(id=>orderLogPush(salesRecord(id),'Loading undone',s.number));
  });
 }
@@ -78747,7 +78767,7 @@ function skidsByCustomer(){
 }
 function skidReturnPush(code,x,kind,newCode,by,now){
  if(!Array.isArray(DB.skidReturn))DB.skidReturn=[];
- const r={id:salesUid('SKR'),at:now||new Date().toISOString(),code,customerId:x.customerId,kind,newCode:newCode||'',by:String(by||'').slice(0,80)};DB.skidReturn.push(r);return r;
+ const r={id:salesUid('SKR'),at:now||new Date().toISOString(),code,customerId:x.customerId,kind,newCode:newCode||'',by:String(by||'').slice(0,80)};sectionMark('shipping','skidReturn');DB.skidReturn.push(r);return r;
 }
 /* Скан скида в цеху: если он числится у клиента — вернулся. Иначе null. */
 function skidBack(code,who){
@@ -79481,7 +79501,7 @@ function stationHelpCommand(code,who,machine){
   if(!Array.isArray(DB.stationCall))DB.stationCall=[];
   const c={id:stationCallId(),station:code,machine:machine||'',by:String(who&&who.name||'').slice(0,80),byId:String(who&&who.id||'').slice(0,80),at:new Date().toISOString(),closedAt:'',closedBy:''};
   DB.stationCall.push(c);return c;
- });
+ },{stationCall:true});
 }
 /* Resolved: закрывает все открытые вызовы станции. */
 function stationResolveCommand(code,who){
@@ -79490,7 +79510,7 @@ function stationResolveCommand(code,who){
   if(!list.length)throw new Error('No help call here.');
   list.forEach(c=>{c.closedAt=now;c.closedBy=String(who&&who.name||'').slice(0,80);});
   return list.length;
- });
+ },{stationCall:true});
 }
 /* Минуты с вызова — для «Help · 4 min». */
 function stationCallMinutes(c,now){return Math.max(0,Math.floor(((now?Date.parse(now):Date.now())-Date.parse(c.at))/6e4));}
@@ -82257,7 +82277,7 @@ function repScreensFor(kind,id){return (DB.report||[]).filter(r=>r.screens&&(r.s
 
 /* ------------------------------ Команды ------------------------------ */
 function repWrite(fn){
- const out=storageCommand(()=>{const v=fn();if(v===false)throw new Error('Not saved.');return v;});
+ const out=storageCommand(()=>{const v=fn();if(v===false)throw new Error('Not saved.');return v;},{report:true});
  if(!out.ok&&typeof alert==='function')alert(out.error||'Not saved.');
  return out.ok?out.value:null;
 }
@@ -84935,7 +84955,8 @@ async function storageColdBring(owner){
 const STORAGE_UNSAVED_TABLES=new Set(['shapeDef']);
 /* Область записи (задание «База», после П5). Горячая команда называет, что
    меняет: {таблица: true} — всю, {таблица: [ключи]} — эти строки (новые,
-   удалённые и сдвинутые видны всегда). touch() сравнивает только это: на
+   удалённые и сдвинутые видны всегда); функция — то же из ответа команды
+   (Undo и перекладка узнают свои сканы по ходу). touch() сравнивает только это: на
    годе цеха полное сравнение стоило секунды на каждом действии. Тесты
    (GF_SCOPE_CHECK) сравнивают всю базу до и после и ловят правку вне
    области; в программе пропущенное дозапишет полное сравнение в простое
@@ -85072,7 +85093,7 @@ function storageCommand(fn,scope){
  storageDepth++;let writeFail=false;
  try{
   const value=fn();if(value===false||value&&value.error)throw new Error(value&&value.error||'The operation could not be completed.');
-  storageDepth--;storageCommanding=true;storageScope=scope?storageScopeMap(scope):null;
+  storageDepth--;storageCommanding=true;storageScope=scope?storageScopeMap(typeof scope==='function'?scope(value):scope):null;
   let saved;try{saved=touch();}finally{storageCommanding=false;storageScope=null;}
   if(saved===false){writeFail=true;throw new Error(storageLastError||'Not saved. Retry the operation.');}
   if(scopeBefore)storageScopeCheck(scopeBefore);
