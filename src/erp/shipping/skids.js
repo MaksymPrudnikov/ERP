@@ -30,7 +30,7 @@ function skidsByCustomer(){
 }
 function skidReturnPush(code,x,kind,newCode,by,now){
  if(!Array.isArray(DB.skidReturn))DB.skidReturn=[];
- const r={id:salesUid('SKR'),at:now||new Date().toISOString(),code,customerId:x.customerId,kind,newCode:newCode||'',by:String(by||'').slice(0,80)};DB.skidReturn.push(r);return r;
+ const r={id:salesUid('SKR'),at:now||new Date().toISOString(),code,customerId:x.customerId,kind,newCode:newCode||'',by:String(by||'').slice(0,80)};sectionMark('shipping','skidReturn');DB.skidReturn.push(r);return r;
 }
 /* Скан скида в цеху: если он числится у клиента — вернулся. Иначе null. */
 function skidBack(code,who){

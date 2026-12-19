@@ -144,7 +144,8 @@ function shippingLoadUndone(recs){
  const pieces=new Set(load.map(r=>r.piece)),actions=new Set(load.map(r=>r.actionId||r.id));
  (DB.shipment||[]).forEach(s=>{
   if(s.status!=='planned')return;const hit=s.items.filter(i=>i.pieces.some(p=>pieces.has(p)));if(!hit.length)return;
-  shippingUnprint(s,s.items.filter(i=>i.added&&actions.has(i.added)));s.items=s.items.filter(i=>!(i.added&&actions.has(i.added)));
+  /* Зовёт команда станции (Undo скана) — свою таблицу отмечает Shipping (erp/sections). */
+  sectionMark('shipping','shipment');shippingUnprint(s,s.items.filter(i=>i.added&&actions.has(i.added)));s.items=s.items.filter(i=>!(i.added&&actions.has(i.added)));
   [...new Set(hit.map(i=>i.orderId))].forEach(id=>orderLogPush(salesRecord(id),'Loading undone',s.number));
  });
 }
