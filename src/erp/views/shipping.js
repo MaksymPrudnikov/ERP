@@ -59,7 +59,8 @@ function shippingSelectQty(id,lineId,n){const o=salesRecord(id),units=shippingAv
    Способ по умолчанию — из заказов в PS (Pickup / Delivery ставит продавец),
    у пустого рейса — из карточки клиента. */
 function shippingOpen(customerId,id){
- shippingWithCtx(()=>{
+ /* Клик идёт вне отрисовки: без указателей накладные каждого заказа искались по всей истории — выбор клиента 3,4 с (процессор ×2, 19.12.2026). */
+ readScope(()=>shippingWithCtx(()=>{
   const s=id&&shippingFind(id),own=shippingOrders().filter(o=>o.customerId===customerId),c=salesFindCustomer(customerId),mine=shippingCustomer===customerId;
   const orders=own.concat(shippingTakesOrders().filter(o=>o.customerId===customerId&&!own.includes(o)));
   const all=orders.flatMap(shippingAvailable),selected=all.filter(i=>mine&&shippingSelection.has(i.label));
@@ -75,7 +76,7 @@ function shippingOpen(customerId,id){
      выбор уже сделан, длинный список остальных заказов не нужен. */
   if(!s&&chosen.size)shippingDraft.only=new Set(items.map(i=>i.orderId+'|'+i.lineId).concat(shippingDraft.extras.map(x=>x.orderId+'|'+x.extraId)));
   shippingDraft.error=lost?shippingCount(lost,'selected unit')+' no longer ready.':'';
- });
+ }));
  render();
 }
 function shippingDraftQty(orderId,lineId,n){

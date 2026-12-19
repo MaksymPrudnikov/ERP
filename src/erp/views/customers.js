@@ -217,7 +217,7 @@ function saveCustomer(force){
  cDraft.updatedAt=new Date().toISOString();if(!cDraft.createdAt)cDraft.createdAt=cDraft.updatedAt;if(cDraft.status==='archived'&&!cDraft.archivedAt)cDraft.archivedAt=cDraft.updatedAt;if(cDraft.status!=='archived')cDraft.archivedAt='';
  /* Форма закрывается только после записи: при отказе правки остаются (аудит 05.10.2026). */
  const rec=JSON.parse(JSON.stringify(cDraft)),edit=cEdit;
- const out=storageCommand(()=>{if(edit==='new')DB.customer.push(rec);else DB.customer=DB.customer.map(c=>c.id===edit?rec:c);normalizeCustomers();return true;});
+ const out=storageCommand(()=>{if(edit==='new')DB.customer.push(rec);else DB.customer=DB.customer.map(c=>c.id===edit?rec:c);normalizeCustomers();return true;},{customer:true});
  if(!out.ok)return fail(e,out.error);
  cEdit=null;cDraft=null;render();
 }

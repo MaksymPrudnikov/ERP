@@ -358,10 +358,16 @@ function salesSyncRecordLifecycle(o){
 }
 /* Отмена переносит оплаты заказа на депозит (finReleaseOrder) — его
    квитанции тоже в области записи (аудит 29.10.2026, А5). */
+/* Область смены статуса: у одного заказа и у отмеченных в Optimization. */
+function salesStatusScope(ids,next,opts){
+ const list=ids.map(id=>Object.assign(salesOrderScope(id),{glassBatch:glassBatchEntries(id).map(x=>x.batch.number),receipt:next==='cancelled'?finOrderReceiptIds(id):[]})),out=Object.assign({},list[0]);
+ ['salesOrder','financeTerms','glassBatch','receipt'].forEach(k=>{out[k]=list.flatMap(s=>s[k]);});
+ out.glassBatch=out.glassBatch.concat(glassBatchScope(ids.map(orderId=>({orderId})),opts).glassBatch);
+ return out;
+}
 function salesSetRecordStatus(orderId,next,opts){
  if(storageDepth||opts&&opts.deferTouch)return salesSetRecordStatusCommand(orderId,next,opts);
- const paid=next==='cancelled'?finOrderReceiptIds(orderId):[];
- const out=storageCommand(()=>salesSetRecordStatusCommand(orderId,next,opts),Object.assign(salesOrderScope(orderId),{glassBatch:glassBatchEntries(orderId).map(x=>x.batch.number).concat(glassBatchScope([{orderId}],opts).glassBatch),receipt:paid}));return out.ok&&out.value;
+ const out=storageCommand(()=>salesSetRecordStatusCommand(orderId,next,opts),salesStatusScope([orderId],next,opts));return out.ok&&out.value;
 }
 function salesSetRecordStatusCommand(orderId,next,opts){
  opts=opts||{};const o=salesRecord(orderId);
