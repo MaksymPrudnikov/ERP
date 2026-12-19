@@ -140,7 +140,7 @@ function carrierEmpty(code,who){const out=storageCommand(()=>{
  list.forEach(x=>{was.push({id:x.scan.id,on:x.scan.on||'',moved:x.scan.moved||null});x.scan.moved={from:c,at:now,by:String(who&&who.name||'')};delete x.scan.on;});
  const ghosts=typeof unitOnSkid==='function'?unitOnSkid(c):[];ghosts.forEach(x=>{off.push({orderId:x.o.id,pieces:x.u.pieces.slice(),off:(x.u.off||[]).slice()});x.u.off=[...new Set((x.u.off||[]).concat(x.pieces))];x.o.updatedAt=now;salesSyncRecordLifecycle(x.o);});
  return {code:c,count:list.length+ghosts.reduce((n,x)=>n+x.pieces.length,0),was,off};
-});return out.ok?out.value:{error:out.error};}
+},v=>({stationScan:v.was.map(x=>x.id),carrier:true,salesOrder:v.off.map(x=>x.orderId)}));return out.ok?out.value:{error:out.error};}
 /* Undo обнуления: тара возвращается тем сканам, что так и остались без тары. */
 function carrierEmptyUndo(r){
  const out=storageCommand(()=>{
@@ -149,7 +149,7 @@ function carrierEmptyUndo(r){
   (r&&r.off||[]).forEach(w=>{const o=salesRecord(w.orderId),u=o&&(o.cancellations||[]).flatMap(c=>c.units).find(u=>u.pieces.join()===w.pieces.join());if(!u)return;u.off=w.off;if(!u.off.length)delete u.off;o.updatedAt=new Date().toISOString();salesSyncRecordLifecycle(o);n++;});
   if(!n)throw new Error('Nothing to undo.');
   return n;
- });
+ },{stationScan:(r&&r.was||[]).map(x=>x.id),salesOrder:(r&&r.off||[]).map(x=>x.orderId)});
  return out.ok?out.value:{error:out.error};
 }
 /* Снять с тары выбранные стёкла (Production → Dollies & Skids, 15.10.2026):
@@ -161,7 +161,7 @@ function carrierTakeOff(code,pieces,who){const out=storageCommand(()=>{
  readScopeNow(()=>carrierContents('',new Set([c])).get(c)||[]).forEach(x=>{if(!want.has(x.id))return;was.push({id:x.scan.id,on:x.scan.on||'',moved:x.scan.moved||null});x.scan.moved={from:c,at:now,by:String(who&&who.name||'')};delete x.scan.on;});
  if(!was.length)throw new Error('Nothing to take off.');
  return {code:c,count:was.length,was,off:[]};
-});return out.ok?out.value:{error:out.error};}
+},v=>({stationScan:v.was.map(x=>x.id)}));return out.ok?out.value:{error:out.error};}
 /* Колонки окна тары — у каждого человека свои (владелец, 15.10.2026:
    «настройка колонок для каждого персонально»). В базе, а не в браузере:
    тот же набор на любом компьютере. userId '' — пока вход не настроен. */
@@ -206,7 +206,7 @@ function carrierMove(pieces,to,who){
   const back=typeof skidsOut==='function'&&skidsOut().get(c.code);
   if(back)skidReturnPush(c.code,back,'back','',who&&who.name,now);
   return {id,to:c.code,was};
- });
+ },v=>({stationScan:v.was.map(x=>x.id),skidReturn:[]}));
  return out.ok?out.value:{error:out.error};
 }
 /* Undo конкретного последнего переноса, целиком. Совпадение кода тары
@@ -221,7 +221,7 @@ function carrierMoveUndo(move){
   if((DB.shipment||[]).some(s=>shippingActive(s)&&s.items.some(i=>i.pieces.some(p=>pieces.has(p)))))throw new Error('Glass is on a packing slip. Cancel the packing slip before Undo.');
   was.forEach(w=>{const s=by.get(w.id);if(w.on)s.on=w.on;else delete s.on;if(w.moved)s.moved=w.moved;else delete s.moved;});
   return was.length;
- });
+ },{stationScan:(move&&move.was||[]).map(x=>x.id)});
  return out.ok?out.value:{error:out.error};
 }
 function normalizeCarriers(){

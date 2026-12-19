@@ -308,9 +308,17 @@ function stationUndo(id,who,opts){
   const v=stationUndoCommand(id,who,opts);
   if(top&&v&&v.ok)cloudSync.intent={kind:'undo',id,piece:rec.piece,station:rec.station,who:{name:String(who&&who.name||''),id:String(who&&who.id||'')},at:rec.undoneAt,tries:+(opts&&opts.replay)||0};
   return v;
- });
+ },stationUndoScope);
  if(top)cloudSync.intent=null;
  return out.ok?out.value:{error:out.error};
+}
+/* Область Undo — из его ответа: сканы этих стёкол и их сборок, их заказы и батчи; PS — только planned (погрузку снимают с них). */
+function stationUndoScope(v){
+ const pieces=new Set(v.pieces),asm=new Set();
+ (DB.stationScan||[]).forEach(s=>{if(pieces.has(s.piece)&&s.asm)asm.add(s.asm);});
+ const own=readScopeNow(()=>v.pieces.map(p=>stationGlass(p)).filter(Boolean));
+ return {stationScan:(DB.stationScan||[]).filter(s=>pieces.has(s.piece)||asm.has(s.asm)).map(s=>s.id),salesOrder:own.map(g=>g.o&&g.o.id),glassBatch:own.map(g=>g.entry&&g.entry.batch.number),
+  shipment:(DB.shipment||[]).filter(s=>s.status==='planned').map(s=>s.id)};
 }
 function stationUndoCommand(id,who,opts){
  opts=opts||{};

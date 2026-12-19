@@ -176,7 +176,8 @@ async function storageColdBring(owner){
 const STORAGE_UNSAVED_TABLES=new Set(['shapeDef']);
 /* Область записи (задание «База», после П5). Горячая команда называет, что
    меняет: {таблица: true} — всю, {таблица: [ключи]} — эти строки (новые,
-   удалённые и сдвинутые видны всегда). touch() сравнивает только это: на
+   удалённые и сдвинутые видны всегда); функция — то же из ответа команды
+   (Undo и перекладка узнают свои сканы по ходу). touch() сравнивает только это: на
    годе цеха полное сравнение стоило секунды на каждом действии. Тесты
    (GF_SCOPE_CHECK) сравнивают всю базу до и после и ловят правку вне
    области; в программе пропущенное дозапишет полное сравнение в простое
@@ -313,7 +314,7 @@ function storageCommand(fn,scope){
  storageDepth++;let writeFail=false;
  try{
   const value=fn();if(value===false||value&&value.error)throw new Error(value&&value.error||'The operation could not be completed.');
-  storageDepth--;storageCommanding=true;storageScope=scope?storageScopeMap(scope):null;
+  storageDepth--;storageCommanding=true;storageScope=scope?storageScopeMap(typeof scope==='function'?scope(value):scope):null;
   let saved;try{saved=touch();}finally{storageCommanding=false;storageScope=null;}
   if(saved===false){writeFail=true;throw new Error(storageLastError||'Not saved. Retry the operation.');}
   if(scopeBefore)storageScopeCheck(scopeBefore);

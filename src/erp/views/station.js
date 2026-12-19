@@ -840,7 +840,7 @@ function stationCarrierScan(code){
  /* Только что вынули стекло из машины (пара ушла в Recut) — долли для него. */
  if(stationParkPending.length){
   const recs=(DB.stationScan||[]).filter(s=>stationParkPending.includes(s.id)&&!s.undoneAt);stationParkPending=[];
-  if(recs.length){const saved=storageCommand(()=>{recs.forEach(s=>{s.on=c.code;});});if(!saved.ok){stationParkPending=recs.map(s=>s.id);stationNote=saved.error;stationBeep('error');return 'saveError';}stationLast={check:{kind:'carrierPark',code:c.code,count:recs.length},rec:null,data:null,place:null,at:now};stationBeep('ok');return 'park';}
+  if(recs.length){const saved=storageCommand(()=>{recs.forEach(s=>{s.on=c.code;});},{stationScan:recs.map(s=>s.id)});if(!saved.ok){stationParkPending=recs.map(s=>s.id);stationNote=saved.error;stationBeep('error');return 'saveError';}stationLast={check:{kind:'carrierPark',code:c.code,count:recs.length},rec:null,data:null,place:null,at:now};stationBeep('ok');return 'park';}
  }
  const on=carrierContents().get(c.code)||[],here=on.filter(x=>x.place.waiting===stationCode);
  /* Привезла стекло сюда — его же и кладут обратно (владелец, 7.10.2026:
@@ -934,7 +934,7 @@ function stationLooseAdd(recs){
 /* Следующая тара «кладу на» забирает всё, что ждало её. */
 function stationLooseTake(code){
  const loose=stationLoose();if(!loose.length)return 0;
- const saved=storageCommand(()=>{loose.forEach(s=>{s.on=code;});return true;});
+ const saved=storageCommand(()=>{loose.forEach(s=>{s.on=code;});return true;},{stationScan:loose.map(s=>s.id)});
  if(!saved.ok){stationNote=saved.error;return 0;}
  stationLooseSave([]);return loose.length;
 }

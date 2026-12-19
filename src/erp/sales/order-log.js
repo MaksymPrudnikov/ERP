@@ -44,7 +44,7 @@ function orderLogPush(o,what,note){
    Вкладка, которая сейчас не пишет, сначала забирает запись себе. */
 function orderLogAdd(orderId,what,note){
  const o=(DB.salesOrder||[]).find(x=>x.id===orderId);if(!o)return;
- storageWhenWriter(()=>storageCommand(()=>{const now=(DB.salesOrder||[]).find(x=>x.id===orderId);if(now)orderLogPush(now,what,note);return true;}));
+ storageWhenWriter(()=>storageCommand(()=>{const now=(DB.salesOrder||[]).find(x=>x.id===orderId);if(now)orderLogPush(now,what,note);return true;},{orderEvent:[]}));
 }
 
 /* ---------------- сравнение заказа до и после записи ---------------- */

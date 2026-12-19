@@ -352,7 +352,7 @@ function repScreensFor(kind,id){return (DB.report||[]).filter(r=>r.screens&&(r.s
 
 /* ------------------------------ Команды ------------------------------ */
 function repWrite(fn){
- const out=storageCommand(()=>{const v=fn();if(v===false)throw new Error('Not saved.');return v;});
+ const out=storageCommand(()=>{const v=fn();if(v===false)throw new Error('Not saved.');return v;},{report:true});
  if(!out.ok&&typeof alert==='function')alert(out.error||'Not saved.');
  return out.ok?out.value:null;
 }

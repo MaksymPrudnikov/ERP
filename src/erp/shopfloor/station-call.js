@@ -38,7 +38,7 @@ function stationHelpCommand(code,who,machine){
   if(!Array.isArray(DB.stationCall))DB.stationCall=[];
   const c={id:stationCallId(),station:code,machine:machine||'',by:String(who&&who.name||'').slice(0,80),byId:String(who&&who.id||'').slice(0,80),at:new Date().toISOString(),closedAt:'',closedBy:''};
   DB.stationCall.push(c);return c;
- });
+ },{stationCall:true});
 }
 /* Resolved: закрывает все открытые вызовы станции. */
 function stationResolveCommand(code,who){
@@ -47,7 +47,7 @@ function stationResolveCommand(code,who){
   if(!list.length)throw new Error('No help call here.');
   list.forEach(c=>{c.closedAt=now;c.closedBy=String(who&&who.name||'').slice(0,80);});
   return list.length;
- });
+ },{stationCall:true});
 }
 /* Минуты с вызова — для «Help · 4 min». */
 function stationCallMinutes(c,now){return Math.max(0,Math.floor(((now?Date.parse(now):Date.now())-Date.parse(c.at))/6e4));}

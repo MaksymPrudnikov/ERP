@@ -148,7 +148,9 @@ function stationIguCard(){
    юнитами, а не по два лайта, по заказам с именем клиента. Нажал клиента —
    выбраны все его юниты на этом скиде, нажал юнит — по одному; дальше скид
    кнопкой, номером или сканом. Окно стёкол диапазоном остаётся у долли. */
-function stationSkidItems(code){
+/* Зовут и из клика, вне отрисовки: без указателей каждое стекло искалось по всей базе (0,65 с, процессор ×2, 19.12.2026). */
+function stationSkidItems(code){return readScope(()=>stationSkidItemsIn(code));}
+function stationSkidItemsIn(code){
  const list=carrierContents().get(code)||[],unitOf=new Map(),items=new Map();
  (DB.stationScan||[]).forEach(s=>{if(!s.undoneAt&&s.asm&&s.unit)unitOf.set(s.piece,s);});
  list.forEach(x=>{

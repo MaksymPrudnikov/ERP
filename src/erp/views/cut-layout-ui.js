@@ -67,8 +67,9 @@ function cutUiState(number){
    только в конце. Пока идёт Build, экран раскроя закрыт. */
 let cutBusy=null,cutWhat=null;
 function cutBuildDone(){return cutBusy?cutBusy.promise:Promise.resolve(null);}
-/* Долгий счёт кусками: между кусками экран рисует полоску. */
-function cutUiSteps(number,it,label,done){
+/* Долгий счёт кусками: между кусками экран рисует полоску. reads — счёт базу не меняет (What if): у каждого куска свои указатели,
+   склад листов не пересчитывается на каждой прикидке. */
+function cutUiSteps(number,it,label,done,reads){
  if(cutBusy)return cutBusy.promise;
  const job={batch:number,pct:0,stop:false,label};
  job.promise=new Promise(resolve=>{
@@ -76,7 +77,8 @@ function cutUiSteps(number,it,label,done){
   const tick=()=>{
    if(job.stop)return finish({cancelled:true});
    const t0=Date.now();let r;
-   try{do{r=it.next();if(!r.done)job.pct=r.value;}while(!r.done&&Date.now()-t0<40);}
+   const part=()=>{do{r=it.next();if(!r.done)job.pct=r.value;}while(!r.done&&Date.now()-t0<40);};
+   try{if(reads)readScope(part);else part();}
    catch(e){return finish({error:e&&e.message||label+' failed.'});}
    if(r.done)return finish(r.value);
    cutUiProgress();setTimeout(tick,0);
@@ -100,7 +102,7 @@ function cutUiWhatIf(number){
  cutWhat=null;
  return cutUiSteps(number,cutWhatIfSteps(number),'What if',r=>{
   cutNotice=r&&r.error||'';cutWhat=r&&r.rows?{batch:number,rows:r.rows}:null;
- });
+ },true);
 }
 function cutUiWhatClose(){cutWhat=null;render();}
 /* Принять прикидку: сброс с новыми параметрами и сразу Build. */

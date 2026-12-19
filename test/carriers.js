@@ -17,7 +17,7 @@ module.exports=async function({page,eq,ok}){
    if(!soDraft.customerPo)soDraft.customerPo='PO-QA';if(!salesOrderSave())throw new Error('order not saved');soDraft=null;soEdit=null;oqThrough(id,'verified');glassBatchAssign(glassBatchRows([salesRecord(id)]),{});return id;
   };
   window.cvIds=function(id){return [...glassPieceMap(id).values()].flatMap(r=>r.ids);};
-  window.cvLogin=function(station,name){DB.user=DB.user.filter(u=>u.name!==name);DB.user.push({name,role:'Shop',station,skills:[],pin:'0000'});normalizeUsers();try{localStorage.removeItem(STATION_SESSION_KEY);}catch(e){}stationCode=station;tab='station';stationIncoming='';stationLogin(DB.user[DB.user.length-1].viewProfileId);};
+  window.cvLogin=function(station,name){DB.user=DB.user.filter(u=>u.name!==name);DB.user.push({name,role:'Shop',station,skills:[],pin:'0000'});normalizeUsers();touch();try{localStorage.removeItem(STATION_SESSION_KEY);}catch(e){}stationCode=station;tab='station';stationIncoming='';stationLogin(DB.user[DB.user.length-1].viewProfileId);};
  });
 
  eq('четыре типа тары и номер внутри типа; мусор отсеивается, импорт без массива — ошибка',await t.p.evaluate(()=>{
@@ -143,6 +143,16 @@ module.exports=async function({page,eq,ok}){
   stkPrintCleanup();tab='dashboard';render();
   return {rows,printed,labels,bars:bars>20,calls:window.cvPrinted};
  }),{rows:'DA-1:A-shape dolly:empty|DA-2:A-shape dolly:empty|SL-1:L-shape skid:empty',printed:2,labels:'DA-2,SL-1',bars:true,calls:1});
+
+ eq('перекладка, снятие, Empty, Undo скана и вызов мастера сверяют свои строки, а не всю базу; незаписанного не остаётся',await t.p.evaluate(()=>{
+  cvReset();carrierAdd('DL',3);const id=cvOrder([[36,24,2]]),pieces=cvIds(id);cvLogin('CUT','QA');stationSubmit('DL-1');pieces.forEach(p=>stationSubmit(p));
+  const who=stationWho(),out={},real=window.storageDiff;
+  const run=(name,fn)=>{let all=0;window.GF_SCOPE_CHECK=false;window.storageDiff=function(d,only){if(!only)all++;return real.apply(this,arguments);};let v;try{v=fn();}finally{window.storageDiff=real;window.GF_SCOPE_CHECK=true;}
+   out[name]=[!!v&&!v.error,all,storageDiff(DB).length].join();return v;};
+  const mv=run('move',()=>carrierMove(pieces,'DL-2',who));run('moveUndo',()=>carrierMoveUndo(mv));const off=run('off',()=>carrierTakeOff('DL-1',[pieces[0]],who));run('offUndo',()=>carrierEmptyUndo(off));
+  const em=run('empty',()=>carrierEmpty('DL-1',who));run('emptyUndo',()=>carrierEmptyUndo(em));
+  run('undo',()=>stationUndo(stationScansFor(pieces[1]).at(-1).id,who));run('help',()=>stationHelpCommand('CUT',who,'').ok);run('resolved',()=>stationResolveCommand('CUT',who).ok);return out;
+ }),{move:'true,0,0',moveUndo:'true,0,0',off:'true,0,0',offUndo:'true,0,0',empty:'true,0,0',emptyUndo:'true,0,0',undo:'true,0,0',help:'true,0,0',resolved:'true,0,0'});
 
  eq('старый Undo переноса не стирает новые перекладки или следующий производственный скан',await t.p.evaluate(()=>{
   cvReset();carrierAdd('DL',3);const id=cvOrder([[36,24,2]]),pieces=cvIds(id);cvLogin('CUT','QA');stationSubmit('DL-1');pieces.forEach(p=>stationSubmit(p));

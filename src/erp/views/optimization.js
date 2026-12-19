@@ -58,7 +58,7 @@ function optimizationRunOrders(ids,action,opts){
   const saved=storageCommand(()=>{
    orders.forEach(o=>{if(!salesSetRecordStatus(o.id,next(o),{back:action==='back',delivery:opts.delivery,batchNo,now,deferTouch:true}))throw new Error('An order could not be updated.');});
    return true;
-  });
+  },salesStatusScope(ids,action,{batchNo}));
   if(!saved.ok){optimizationNotice={title:'Not saved',detail:saved.error+' The orders are still selected; retry the action.',error:true};render();return;}
   optimizationSel.clear();
   optimizationNotice={title:batchNo?'Batch created · '+batchNo:action==='cancelled'?'Orders cancelled':action==='back'?'Orders moved back':'Orders updated',

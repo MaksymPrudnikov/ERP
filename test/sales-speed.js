@@ -99,5 +99,11 @@ module.exports=async function({page,eq}){
   tab='sales';render();const e=new MouseEvent('click',{bubbles:true}),t=performance.now();while(performance.now()-t<300);
   document.querySelector('#side .nav-item').dispatchEvent(e);await new Promise(r=>setTimeout(r,200));return storageLastAction>=300;
  }),true);
+ eq('клик считает со своими указателями: новый рейс и стёкла скида; What if — у каждого куска свои, Build — без них',await q.p.evaluate(async()=>{
+  const r={},a=window.shippingOrders,b=window.carrierContents;window.shippingOrders=function(){r.trip=readOn();return a.apply(this,arguments);};window.carrierContents=function(){r.skid=readOn();return b.apply(this,arguments);};
+  try{shippingOpen('none');}finally{window.shippingOrders=a;}shippingDraft=null;try{stationSkidItems('SL-1');}finally{window.carrierContents=b;}
+  const steps=function*(){yield .5;return readOn();};
+  await cutUiSteps('-',steps(),'What if',x=>{r.whatIf=x;},true);await cutUiSteps('-',steps(),'Building',x=>{r.build=x;});return r;
+ }),{trip:true,skid:true,whatIf:true,build:false});
  await q.c.close();
 };
