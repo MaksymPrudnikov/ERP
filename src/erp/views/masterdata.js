@@ -433,6 +433,7 @@ function mdGlassForm(){
  const prod=`<div class="grid">
    ${mdField('Tempering',`<select id="md_temper">${mdVocabOptions('temperMode',r.temperMode)}</select>`,'Furnace rule.')}
    ${mdField('Surface rule',`<select id="md_exposure">${mdVocabOptions('exposureRule',r.exposureRule)}</select>`)}
+   ${mdField('Coated side',`<select id="md_coatedside">${[[0,'none'],[1,'front'],[2,'back']].map(([v,t])=>`<option value="${v}" ${glassCoatedSide(r)===v?'selected':''}>${t}</option>`).join('')}</select>`,'As in IGDB. Sales asks the surface.')}
    ${mdField('Allowed surfaces',`<input id="md_surfaces" value="${esc(r.allowedSurfaces.join(','))}" placeholder="2,3">`,'Comma list; empty — any.')}
    ${mdField('Base edgework',`<select id="md_baseedge"><option value="" ${!r.baseEdgework?'selected':''}>Auto by thickness · ${esc(glassBaseEdgeworkLabel(glassAutoBaseEdgework(r.thicknessMm)))}</option><option value="arris" ${r.baseEdgework==='arris'?'selected':''}>Rough Arris</option><option value="polish" ${r.baseEdgework==='polish'?'selected':''}>Flat Polish</option></select>`,'Default edge.')}
   </div>
@@ -495,6 +496,8 @@ function mdGlassSave(){
   substrate:mdVal('md_substrate'),coatingFamily:mdVal('md_coating'),deposition:mdVal('md_deposition'),
   temperMode:mdVal('md_temper'),exposureRule:mdVal('md_exposure'),allowedSurfaces:surfaces,
   stockingUnit:mdVal('md_stockunit'),salesUnit:mdVal('md_salesunit'),legacyCode:mdVal('md_legacy'),
+  /* Coated side живёт в оптике IGDB (optics.coatedSide): это то же поле каталога, не новое. */
+  optics:Object.assign({},mdDraft.optics,{coatedSide:+mdVal('md_coatedside')||null}),
   ...mdSaleRulesRead(),
   salePriceAnnealed:priceAN,salePriceTempered:priceFT,
   note:mdVal('md_note'),stocked:mdChecked('md_stocked'),cut:mdChecked('md_cut'),edgeDeletion:mdChecked('md_edge'),baseEdgework:mdVal('md_baseedge'),active:mdChecked('md_active')

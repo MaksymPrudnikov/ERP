@@ -129,7 +129,7 @@ function salesCavityPriceBadge(c){
 function salesPaneProductSummary(p,index){
  if(p.category==='laminated'){
   const lam=p.laminated||{};
-  const part=(g,ply,side)=>{const ht=mdById('heatTreatment',ply&&ply.heatTreatmentId),bits=[g&&(glassShortName(g)||g.name)];if(ht&&ht.code!=='AN')bits.push(ht.code+(ply.heatSoak&&ht.code==='FT'?' + HST':''));if(ply&&ply.frit&&ply.frit.enabled)bits.push('FRIT '+(ply.frit.position==='in_film'?'into film':'#'+salesLaminatedFritOutsideSurface(index,side)));const cs=salesCoatingSurfaceOf(p,index,side);if(cs)bits.push(salesVisionTypeLabel(ply.visionType)+' '+(cs==='film'?'into film':'#'+cs));return bits.filter(Boolean).join(' · ');};
+  const part=(g,ply,side)=>{const ht=mdById('heatTreatment',ply&&ply.heatTreatmentId),bits=[g&&(glassShortName(g)||g.name)];if(ht&&ht.code!=='AN')bits.push(ht.code+(ply.heatSoak&&ht.code==='FT'?' + HST':''));if(ply&&ply.frit&&ply.frit.enabled)bits.push('FRIT '+(ply.frit.position==='in_film'?'into film':'#'+salesLaminatedFritOutsideSurface(index,side)));const cs=salesCoatingSurfaceOf(p,index,side);if(cs)bits.push((ply.visionType==='lowe'||ply.visionType==='reflective'?salesVisionTypeLabel(ply.visionType):'side')+' '+(cs==='film'?'into film':'#'+cs));return bits.filter(Boolean).join(' · ');};
   const film=x=>{const il=mdById('interlayerProduct',x.productId),th=Number.isFinite(+x.thicknessMm)&&+x.thicknessMm>0?' '+(+x.thicknessMm)+' mm':'';return il?(il.code||il.name)+th:'';};
   const gaps=salesLamGaps(p),parts=[];
   salesLamSides(p).forEach((k,i)=>{const ply=lam[k]||{};parts.push(part(glassProductById(ply.glassProductId),ply,k));(gaps[i]||[]).forEach(x=>parts.push(film(x)));});
@@ -139,6 +139,7 @@ function salesPaneProductSummary(p,index){
  if(p.category==='spandrel'){const col=spandrelColourText(p.spandrel.color,p.spandrel.colorNote);bits.push('Spandrel'+(col?' '+col:''));if(p.spandrel.surface)bits.push('#'+p.spandrel.surface);}
  else if(p.visionType==='frit'){bits.push('Frit'+(p.frit.color?' '+p.frit.color:''));if(p.frit.surface)bits.push('#'+p.frit.surface);}
  else if(p.visionType==='lowe'||p.visionType==='reflective'){bits.push(salesVisionTypeLabel(p.visionType));if(p.coatingSurface)bits.push('#'+p.coatingSurface);}
+ else if(salesPaneHasSide(p)&&p.coatingSurface)bits.push('#'+p.coatingSurface);
  if(ht&&ht.code!=='AN')bits.push(ht.code+(p.heatSoak&&ht.code==='FT'?' + HST':''));return bits.join(' · ');
 }
 
@@ -233,18 +234,26 @@ function salesHeatFieldChecked(p,index){
  return html.replace(`<div>`,`<div class="mu-conflict">`)
   .replace(`</select>`,`</select><span class="mu-conflict-note">`+note+`</span>`);
 }
+/* Раздел Type лайта: Tinted и Patterned — по Substrate стекла без покрытия. Раздел показан,
+   когда у производителя и толщины есть такое стекло (или оно уже выбрано). */
+function salesPaneTypeKey(p){return p.visionType==='uncoated'?salesGlassGroup(glassProductById(p.glassProductId)):p.visionType;}
+function salesPaneTypeOptions(p){
+ const has=grp=>activeGlassProducts().some(g=>g.coatingFamily==='uncoated'&&g.substrate===grp&&(!p.manufacturer||g.manufacturer===p.manufacturer)&&(!p.thicknessMm||g.thicknessMm===+p.thicknessMm));
+ const key=salesPaneTypeKey(p);
+ return [['uncoated','Uncoated'],['tinted','Tinted'],['patterned','Patterned'],['lowe','Low-E'],['reflective','Reflective'],['frit','Frit']].filter(x=>!SALES_UNCOATED_GROUPS.includes(x[0])||x[0]===key||has(x[0]));
+}
 function salesVisionFieldsSafe(p,index){
- const isFrit=p.visionType==='frit',coated=p.visionType==='lowe'||p.visionType==='reflective';
+ const isFrit=p.visionType==='frit',coated=p.visionType==='lowe'||p.visionType==='reflective',sided=!coated&&salesPaneHasSide(p);
  const coatings=coated?salesGlassCoatings(p):[];
  const coating=coated?(salesCurrentCoating(p)||coatings[0]||''):'';
  const rows=coated?salesGlassVariants(p,coating):salesGlassCandidates(p);
  const glassSelect=`<select ${onAct('change',salesPaneSetProduct,index,EL_VALUE)}>${
   coated?salesGlassVariantOptions(rows,p.glassProductId):salesGlassProductOptions(rows,p.glassProductId)}</select>`;
  const typeSelect=`<select ${onAct('change',salesPaneSetVisionType,index,EL_VALUE)}>${
-  [['uncoated','Uncoated'],['lowe','Low-E'],['reflective','Reflective'],['frit','Frit']]
-   .map(x=>salesOption(x[0],x[1],p.visionType,true)).join('')}</select>`;
+  salesPaneTypeOptions(p).map(x=>salesOption(x[0],x[1],salesPaneTypeKey(p),true)).join('')}</select>`;
  return `<div class="mu-field-grid mu-field-grid-6">${salesManufacturerField(p,index)}${salesThicknessField(p,index)}<div><label>Type</label>${typeSelect}</div><div><label>${coated?'On Glass':(isFrit?'Base Glass':'Glass')}</label>${glassSelect}${salesGlassMetaFor(p.glassProductId)}</div>${salesHeatFieldChecked(p,index)}${salesLitePriceField(p,index)}</div>
   ${coated?`<div class="mu-coating-grid mu-second-row"><div><label>Selected Coating</label><select ${onAct('change',salesPaneSetCoating,index,EL_VALUE)}>${coatings.map(c=>salesOption(c,c+(salesGlassCoatingHasStock(p,c)?'':' · '+glassLabel('stock','preorder')),coating,true)).join('')}</select><div class="mu-glass-meta"><span class="mut" data-raw>${esc(coatings.length)} coatings · ${esc(rows.length)} variants</span></div></div>${salesCoatingSurfaceSelector(p,index)}</div>`:''}
+  ${sided?`<div class="mu-coating-grid mu-second-row" data-coated-side><div></div>${salesCoatingSurfaceSelector(p,index)}</div>`:''}
   ${isFrit?salesFritFields(p,index):''}`;
 }
 /* Спандрел описывается тем же рядом, что и обычный лайт: производитель,
@@ -274,7 +283,7 @@ function salesSpandrelCustomColourField(p,index){
 /* Цена плиты — своя функция на каждую плиту (onAct берёт функцию, не строку). */
 const SALES_LAM_PRICE_FN={outer:salesLamPlyOuterSetPrice,m1:salesLamPlyM1SetPrice,m2:salesLamPlyM2SetPrice,inner:salesLamPlyInnerSetPrice};
 function salesLaminatedPlyFields(p,index,side,label){
- const ply=p.laminated[side],middle=side!=='outer'&&side!=='inner',isFrit=!!(ply.frit&&ply.frit.enabled),coated=!isFrit&&(ply.visionType==='lowe'||ply.visionType==='reflective'),coatings=coated?salesGlassCoatings(ply):[];
+ const ply=p.laminated[side],middle=side!=='outer'&&side!=='inner',isFrit=!!(ply.frit&&ply.frit.enabled),coated=!isFrit&&(ply.visionType==='lowe'||ply.visionType==='reflective'),sided=!coated&&!middle&&salesPlyHasSide(ply),coatings=coated?salesGlassCoatings(ply):[];
  const coating=coated?(salesCurrentCoating(ply)||coatings[0]||''):'',rows=coated?salesGlassVariants(ply,coating):salesLaminatedPlyCandidates(ply);
  const glassSelect=coated?salesGlassVariantOptions(rows,ply.glassProductId):salesGlassProductOptions(rows,ply.glassProductId);
  const typeSelect=`<select ${onAct('change',salesPaneSetLamPlyType,index,String(side),EL_VALUE)}>${
@@ -291,6 +300,7 @@ function salesLaminatedPlyFields(p,index,side,label){
    <div><label>Price · sq ft</label>${salesPriceCell(SALES_LAM_PRICE_FN[side],index,salesPlyCatalogPrice(ply),ply.priceOverride,salesGlassPriceFrom(ply))}</div>
   </div>
   ${coated?`<div class="mu-coating-grid mu-second-row"><div><label>Selected Coating</label><select ${onAct('change',salesPaneSetLamPlyCoating,index,String(side),EL_VALUE)}>${coatings.map(c=>salesOption(c,c+(salesGlassCoatingHasStock(ply,c)?'':' · '+glassLabel('stock','preorder')),coating,true)).join('')}</select></div>${middle?'':salesLamCoatingSurfaceSelector(ply,index,side)}</div>`:''}
+  ${sided?`<div class="mu-coating-grid mu-second-row" data-coated-side><div></div>${salesLamCoatingSurfaceSelector(ply,index,side)}</div>`:''}
   ${salesLaminatedFritFields(p,index,side)}</div>`;
 }
 /* Поверхность покрытия на плите: открытая грань (#N пакета) или к плёнке.

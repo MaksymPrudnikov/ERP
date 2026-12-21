@@ -168,6 +168,15 @@ line: lites joined by " / " with the cavity (spacer and gas) between them.
   frit code is not repeated: `FRIT-CER White #1` (27 Nov).
 - The makeup code in the strip (A, MU-2…) always stays on one line; a long description ends with an ellipsis.
 
+### Lite type and glass side
+
+- Lite **Type**: Uncoated, **Tinted**, **Patterned**, Low-E, Reflective, Frit. Tinted and Patterned are uncoated glass
+  with that Substrate on its card; the section shows when the manufacturer and thickness have such glass (21 Dec 2026).
+- **On Surface #1 #2** (#3 #4 on the second lite) appears for Low-E and Reflective and for any glass whose card sets
+  **Coated side** — a pattern, etching, your own coating. The chosen face is hatched in the drawing sheet scheme and
+  shows on the sticker and route as `#3`, in the makeup description as "coated side #3". On a laminated ply — outside
+  (#N) or into the film.
+
 ## Laminated from 3–4 glasses
 
 - A **Laminated** lite is Outer ply, interlayers, Inner ply. **+ Add ply** under the stack adds a middle glass

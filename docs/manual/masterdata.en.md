@@ -48,6 +48,11 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
   screens; customers and suppliers get Name; owner, 29 Oct 2026), Name, Thickness, Substrate, Coverage, Tempering,
   prices. Filters: manufacturer, thickness, coating, status (In stock, Pre-order, No short name, Discontinued). In the
   row — Edit, **Discontinue** (stop selling without deleting), ×. Loading from CSV — Choose file.
+- **Coated side** (Production tab) — which face of the glass is treated: **none** (both faces the same), **front**,
+  **back**, as in IGDB and WINDOW. Glass from the IGDB catalogue already has it; set it yourself on your own coated,
+  patterned or etched glass (Rain, Niagara, Acid Etch). Sales then asks for the surface (**On Surface #1 #2**), and the
+  drawing sheet, sticker and route show it. **Allowed surfaces** sets the default (e.g. `2,3` — toward the cavity);
+  empty — front goes on the lite's first face, back on the second (21 Dec 2026).
 - **Kept in stock** — we keep this glass in stock: its rows always show in Inventory. **We cut it** — we cut this glass
   ourselves; **COG** (customer's own glass, 3–19 mm) is not cut, its route starts from its works (14 Oct 2026).
 - **Supply points** — where and at what price we buy: supplier (Purchasing card), sheet size, price, currency, lead
