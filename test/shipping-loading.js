@@ -32,6 +32,16 @@ module.exports=async function({page,eq,ok}){
   window.ldText=function(sel){const e=document.querySelector(sel);return e?e.textContent.replace(/\s+/g,' ').trim():null;};
  });
 
+ /* Владелец 19.12.2026 про скан на большой базе: «да сделай». Погруженное стекло нигде не ждёт — доска и список его не считают. */
+ eq('скан SHIPR не пересчитывает погруженное: отгруженный заказ не перебирается доской From IGU и списком «ждёт здесь», готовый — как был',await t.p.evaluate(()=>{
+  const [a,b]=ldSeed('A A');ldUpTo(a,'');const pieces=id=>[...stationPieceIndex()].filter(([p,h])=>h.orderId===id).map(([p])=>p),A=pieces(a),B=pieces(b);
+  const calls=[],seen=new Set(),su=window.shippingUnits,sg=window.stationGlass;
+  window.shippingUnits=function(o){calls.push(o&&o.id);return su.apply(this,arguments);};window.stationGlass=function(id){seen.add(id);return sg.apply(this,arguments);};
+  let board,wait;try{board=readScope(()=>stationIguBoard());wait=readScope(()=>stationWaiting());}finally{window.shippingUnits=su;window.stationGlass=sg;}
+  const on=id=>!!board&&board.orders.some(r=>r.o.id===id),waits=P=>[...wait.values()].flat().some(x=>P.includes(x.id));
+  return {shipped:A.every(p=>stationPlace(stationGlass(p)).shipped),aCounted:calls.includes(a),aBoard:on(a),aLooked:A.some(p=>seen.has(p)),aWaits:waits(A),bCounted:calls.includes(b),bBoard:on(b),bWaits:waits(B)};
+ }),{shipped:true,aCounted:false,aBoard:false,aLooked:false,aWaits:false,bCounted:true,bBoard:true,bWaits:true});
+
  /* ------------------------------ очередь ------------------------------ */
  eq('Queue is saved on the line, reaches the open draft, is logged once and is not a line edit',await t.p.evaluate(()=>{
   const [id]=ldSeed('A'),o=salesRecord(id),l=o.lines[0];salesOrderEdit(id);

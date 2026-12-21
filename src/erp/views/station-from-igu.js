@@ -34,7 +34,10 @@ function stationIguBoard(){
  const igu=stationIguCode(),st=shippingStations();if(!igu||!st.ready||!st.ship)return null;
  return shippingWithCtx(()=>{
   const ctx=shippingCtx(),ids=new Set(),geometry=new Map();
-  ctx.asm.forEach((list,k)=>{if(list.some(s=>s.station===igu&&s.unit&&!ctx.broken.has(s.piece)))ids.add(k.split('|')[0]);});
+  /* Только заказы, где есть пакет со стеклом, ещё не прошедшим погрузку: на доске стоит только непогруженное. Отгруженные
+     заказы перебирались после каждого скана — на годе без архива 7 000 заказов, скан SHIPR 1 с на быстром ПК (19.12.2026). */
+  const out=p=>(ctx.scans.get(p)||[]).some(s=>s.station===st.ship&&!s.broken&&!s.park);
+  ctx.asm.forEach((list,k)=>{if(list.some(s=>s.station===igu&&s.unit&&!ctx.broken.has(s.piece)&&!out(s.piece)))ids.add(k.split('|')[0]);});
   const mix=new Map();carrierContents().forEach((list,code)=>mix.set(code,new Set(list.map(x=>x.g.o.customerId)).size>1));
   let edge='';const orders=[];
   ids.forEach(id=>{
