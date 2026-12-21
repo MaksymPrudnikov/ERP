@@ -357,10 +357,12 @@ function stationUndoCommand(id,who,opts){
    стёкла активных батчей и все, у кого уже есть скан (порезанные из стока
    тоже едут по цеху). Отгруженные и отменённые — не в цеху. */
 function stationWaiting(){
- const index=stationPieceIndex(),batches=stationBatchIndex(),byPiece=new Map();
- (DB.stationScan||[]).forEach(s=>{if(s.undoneAt)return;if(!byPiece.has(s.piece))byPiece.set(s.piece,[]);byPiece.get(s.piece).push(s);});
+ const index=stationPieceIndex(),batches=stationBatchIndex(),byPiece=new Map(),gone=new Set(),ship=typeof shippingStations==='function'?shippingStations().ship:'';
+ /* Погруженное стекло нигде не ждёт: скан станции отгрузки — конец маршрута. Его место не считается — после каждого скана
+    это были все стёкла года (на годе без архива 0,2 с из скана, 19.12.2026). */
+ (DB.stationScan||[]).forEach(s=>{if(s.undoneAt)return;if(!byPiece.has(s.piece))byPiece.set(s.piece,[]);byPiece.get(s.piece).push(s);if(ship&&s.station===ship&&!s.broken&&!s.park)gone.add(s.piece);});
  const ids=new Set([...batches.keys(),...byPiece.keys()]),out=new Map();
- ids.forEach(id=>{
+ ids.forEach(id=>{if(gone.has(id))return;
   const g=stationGlass(id,index,batches);if(!g||g.o.status==='cancelled'||unitPieceCancelled(g))return;
   const scans=byPiece.get(id)||[],place=stationPlace(g,scans);if(place.broken||place.shipped||!place.waiting)return;
   const last=scans.slice().sort((a,b)=>String(a.at).localeCompare(String(b.at))).pop()||null;

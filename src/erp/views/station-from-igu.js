@@ -34,9 +34,14 @@ function stationIguBoard(){
  const igu=stationIguCode(),st=shippingStations();if(!igu||!st.ready||!st.ship)return null;
  return shippingWithCtx(()=>{
   const ctx=shippingCtx(),ids=new Set(),geometry=new Map();
-  ctx.asm.forEach((list,k)=>{if(list.some(s=>s.station===igu&&s.unit&&!ctx.broken.has(s.piece)))ids.add(k.split('|')[0]);});
+  /* Только заказы, где есть пакет со стеклом, ещё не прошедшим погрузку: на доске стоит только непогруженное. Отгруженные
+     заказы перебирались после каждого скана — на годе без архива 7 000 заказов, скан SHIPR 1 с на быстром ПК (19.12.2026). */
+  const out=p=>(ctx.scans.get(p)||[]).some(s=>s.station===st.ship&&!s.broken&&!s.park),late=new Map();
+  ctx.asm.forEach((list,k)=>{const id=k.split('|')[0];list.forEach(s=>{if(s.station!==igu||!s.unit||ctx.broken.has(s.piece))return;if(!out(s.piece))ids.add(id);if(s.at>(late.get(id)||''))late.set(id,s.at);});});
   const mix=new Map();carrierContents().forEach((list,code)=>mix.set(code,new Set(list.map(x=>x.g.o.customerId)).size>1));
+  /* Граница «пропущен / в линии» — последний готовый пакет по всем заказам, и по отгруженным: их пакеты погружены, то есть готовы. */
   let edge='';const orders=[];
+  late.forEach((at,id)=>{if(ids.has(id)||at<=edge)return;const o=salesRecord(id);if(o&&!salesIsQuote(o)&&o.status!=='cancelled'&&!shippingLegacy(o))edge=at;});
   ids.forEach(id=>{
    const o=salesRecord(id);if(!o)return;
    const igus=(o.lines||[]).filter(l=>stationUnitMerge(o,l)===igu);if(!igus.length)return;
