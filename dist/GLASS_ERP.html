@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ylME+UPK5aQpplyo0DKOvQ6K2mq3FS+bIr9ZbokonNY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2cA1uzd3ujvdaJ3VX7blhB4fNXbyC7GtWe120tfP/u4=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5262,7 +5262,7 @@ body.sk-open .shell{visibility:hidden}
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='63541b19be9e';
+var ERP_BUILD='56bc2950f238';
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -25828,6 +25828,11 @@ function normalizeGlassOptics(o){
  out.coatedSide=[1,2].includes(+o.coatedSide)?+o.coatedSide:null;
  return out;
 }
+/* Обработанная грань стекла — поле IGDB `coated_side`, как в WINDOW (LBNL): 1 — front,
+   2 — back, 0 — у стекла обе грани одинаковые. Оно включает сторону в Sales, на листе
+   чертежа, стикере и маршруте для любого стекла: покрытие, паттерн, травление
+   (владелец, 21.12.2026: «следовать логике WINDOW», «не писать каждый раз код»). */
+function glassCoatedSide(g){const n=g&&g.optics?+g.optics.coatedSide:0;return n===1||n===2?n:0;}
 /* Происхождение строки: какой файл IGDB и какая запись в нём. Нужно, чтобы
    пересборка каталога могла сойтись с прошлой, а спорное число — с источником. */
 function normalizeGlassOrigin(o){
@@ -28075,6 +28080,18 @@ const SALES_LITE_CATEGORIES=['vision','spandrel','laminated'];
 const SALES_VISION_TYPES=['lowe','reflective','frit','uncoated'];
 const SALES_LAMINATED_GLASS_TYPES=['lowe','reflective','uncoated'];
 const SALES_LAMINATED_FRIT_POSITIONS=['outside','in_film'];
+/* Tinted и Patterned — разделы Type в Sales для стекла без покрытия, по Substrate карточки
+   (владелец, 21.12.2026). В заказе это то же visionType 'uncoated': раздел видно по стеклу. */
+const SALES_UNCOATED_GROUPS=['tinted','patterned'];
+function salesGlassGroup(g){return g&&SALES_UNCOATED_GROUPS.includes(g.substrate)?g.substrate:'uncoated';}
+/* Сторона нужна лайту с Low-E или Reflective (как было) или со стеклом, у которого в карточке
+   задана обработанная грань (Coated side, IGDB/WINDOW). У фрита и спандрела своя сторона. */
+function salesPlyHasSide(spec){
+ if(!spec)return false;
+ if(spec.visionType==='lowe'||spec.visionType==='reflective')return true;
+ return spec.visionType!=='frit'&&!(spec.frit&&spec.frit.enabled)&&glassCoatedSide(glassProductById(spec.glassProductId))>0;
+}
+function salesPaneHasSide(p){return !!p&&p.category!=='spandrel'&&p.category!=='laminated'&&salesPlyHasSide(p);}
 const SALES_MAX_INTERLAYERS=4;
 /* Склейка — от 2 до 4 стёкол (владелец, 26.11.2026: triple и quad, вариант A —
    «+ Add ply»). Порядок: outer · interlayers · m1 · m1Films · m2 · m2Films ·
@@ -28251,7 +28268,7 @@ function salesDefaultLaminatedPly(g){return {priceOverride:null,manufacturer:g?g
    требовал её. */
 function salesCoatingSurfaceOf(p,index,side){
  const spec=side?p&&p.laminated&&p.laminated[side]:p;
- if(!spec||(spec.visionType!=='lowe'&&spec.visionType!=='reflective'))return 0;
+ if(!(side?salesPlyHasSide(spec):salesPaneHasSide(p)))return 0;
  if(!side)return spec.coatingSurface||0;
  return spec.coatingPosition==='in_film'||(side!=='outer'&&side!=='inner')?'film':salesPaneSurfaces(index)[side==='inner'?1:0];
 }
@@ -35028,11 +35045,27 @@ function salesSetPaneCategory(i,v){const m=salesCurrentMakeup();if(!m||!m.panes[
  if(typeof salesSyncLamiOpsForMakeup==='function')salesSyncLamiOpsForMakeup(m.id);
  render();}
 function salesProductFamilyForPane(p){return p.visionType==='frit'?'uncoated':p.visionType;}
-function salesGlassCandidates(p){const fam=salesProductFamilyForPane(p),rows=activeGlassProducts().filter(g=>(!p.manufacturer||g.manufacturer===p.manufacturer)&&(!p.thicknessMm||g.thicknessMm===+p.thicknessMm)&&(!fam||g.coatingFamily===fam));return fam==='lowe'||fam==='reflective'?salesSortCoatedGlass(rows):salesSortGlass(rows,false);}
+/* group — раздел Uncoated / Tinted / Patterned (по Substrate). Не задан — раздел выбранного
+   стекла; в нём пусто (другая толщина) — весь Uncoated, чтобы список не опустел. */
+function salesGlassCandidates(p,group){const fam=salesProductFamilyForPane(p);let rows=activeGlassProducts().filter(g=>(!p.manufacturer||g.manufacturer===p.manufacturer)&&(!p.thicknessMm||g.thicknessMm===+p.thicknessMm)&&(!fam||g.coatingFamily===fam));
+ if(p.visionType==='uncoated'&&p.category!=='spandrel'){const want=group||salesGlassGroup(glassProductById(p.glassProductId)),sub=rows.filter(g=>salesGlassGroup(g)===want);if(sub.length||group)rows=sub;}
+ return fam==='lowe'||fam==='reflective'?salesSortCoatedGlass(rows):salesSortGlass(rows,false);}
+/* Сторона стекла без покрытия (Coated side в карточке): выбранная остаётся, пока она одна из
+   граней лайта; иначе — Allowed surfaces карточки, а без них грань по IGDB, как в WINDOW
+   без переворота: front — первая грань лайта, back — вторая. Low-E и Reflective — как было. */
+function salesPaneSideDefault(p,i){
+ if(!p||p.visionType==='lowe'||p.visionType==='reflective')return;
+ if(!salesPaneHasSide(p)){if(p.visionType==='uncoated')p.coatingSurface=null;return;}
+ const nums=salesPaneSurfaces(i),g=glassProductById(p.glassProductId);if(nums.indexOf(+p.coatingSurface)>=0)return;
+ p.coatingSurface=g.allowedSurfaces.length?salesAllowedCoatingSurfaces(p,i)[0]:nums[glassCoatedSide(g)-1];
+}
 function salesPaneEnsureProduct(p){const rows=salesGlassCandidates(p);if(!rows.some(x=>x.id===p.glassProductId)){p.glassProductId=(rows[0]||{}).id||'';salesApplyRecommendedHeat(p,glassProductById(p.glassProductId));}}
-function salesPaneSetManufacturer(i,v){const p=salesCurrentMakeup().panes[i];p.manufacturer=v;salesPaneEnsureProduct(p);render();}
-function salesPaneSetThickness(i,v){const p=salesCurrentMakeup().panes[i];p.thicknessMm=+v||6;salesPaneEnsureProduct(p);render();}
-function salesPaneSetVisionType(i,v){const p=salesCurrentMakeup().panes[i];if(!SALES_VISION_TYPES.includes(v))return;p.visionType=v;p.coatingSurface=null;if(v==='frit')p.frit.surface=null;salesPaneEnsureProduct(p);render();}
+function salesPaneSetManufacturer(i,v){const p=salesCurrentMakeup().panes[i];p.manufacturer=v;salesPaneEnsureProduct(p);salesPaneSideDefault(p,i);render();}
+function salesPaneSetThickness(i,v){const p=salesCurrentMakeup().panes[i];p.thicknessMm=+v||6;salesPaneEnsureProduct(p);salesPaneSideDefault(p,i);render();}
+/* Tinted и Patterned — то же 'uncoated' со своим разделом стёкол. */
+function salesPaneSetVisionType(i,v){const p=salesCurrentMakeup().panes[i],group=SALES_UNCOATED_GROUPS.includes(v)?v:v==='uncoated'?'uncoated':'';if(!group&&!SALES_VISION_TYPES.includes(v))return;p.visionType=group?'uncoated':v;p.coatingSurface=null;if(v==='frit')p.frit.surface=null;
+ if(group){const rows=salesGlassCandidates(p,group);if(!rows.some(x=>x.id===p.glassProductId)){p.glassProductId=(rows[0]||{}).id||'';salesApplyRecommendedHeat(p,glassProductById(p.glassProductId));}}else salesPaneEnsureProduct(p);
+ salesPaneSideDefault(p,i);render();}
 /* Поверхности, на которых это покрытие вообще законно. `allowed_surfaces`
    каталога — номера в пакете (2,3 у напылённых), а Lite держит свою пару
    (#1 #2 снаружи, #3 #4 внутри); пересечение и есть ответ. Пустое пересечение
@@ -35056,7 +35089,7 @@ function salesPaneSetProduct(i,v){
  if(g&&(p.visionType==='lowe'||p.visionType==='reflective')){
   const ok=salesAllowedCoatingSurfaces(p,i);
   if(ok.indexOf(+p.coatingSurface)<0)p.coatingSurface=ok[0]||null;
- }
+ }else salesPaneSideDefault(p,i);
  render();
 }
 /* Первый шаг выбора: ПОКРЫТИЕ. Второй — на каком стекле оно лежит. Пока шаг
@@ -39012,7 +39045,7 @@ function salesRouteSurfaceTreatments(pane,index,side){
        выключить неиспользуемый тип в Master Data → Catalogues, а не возвращать
        слово в строку. */
     var parts=[];
-    if(kind==='coating')parts.push(salesVisionTypeLabel(ply.visionType));
+    if(kind==='coating')parts.push(ply.visionType==='lowe'||ply.visionType==='reflective'?salesVisionTypeLabel(ply.visionType):'Coated side');
     else if(kind==='frit'){parts.push('Frit');if(product)parts.push(product.name||product.code);}
     /* У фрита цвет — это слово из своего короткого списка, у спандрела —
        строка палитры с кодом. Один и тот же ключ, два разных справочника. */
@@ -39043,7 +39076,8 @@ function salesRouteSurfaceTreatments(pane,index,side){
       fs===surfaces[0]?'out':fs===surfaces[1]?'in':'';
     add('frit',f,fs,face,lam?f.position:'');
   }
-  if(ply.visionType==='lowe'||ply.visionType==='reflective'){
+  /* Сторона — у Low-E и Reflective и у любого стекла с Coated side в карточке (IGDB, 21.12.2026). */
+  if(lam?salesPlyHasSide(ply):salesPaneHasSide(pane)){
     /* У плиты ламината грань покрытия хранится на ней самой: открытая грань
        (#N пакета) или к плёнке — так же, как фрит. */
     if(lam){
@@ -40086,7 +40120,7 @@ function salesCavityPriceBadge(c){
 function salesPaneProductSummary(p,index){
  if(p.category==='laminated'){
   const lam=p.laminated||{};
-  const part=(g,ply,side)=>{const ht=mdById('heatTreatment',ply&&ply.heatTreatmentId),bits=[g&&(glassShortName(g)||g.name)];if(ht&&ht.code!=='AN')bits.push(ht.code+(ply.heatSoak&&ht.code==='FT'?' + HST':''));if(ply&&ply.frit&&ply.frit.enabled)bits.push('FRIT '+(ply.frit.position==='in_film'?'into film':'#'+salesLaminatedFritOutsideSurface(index,side)));const cs=salesCoatingSurfaceOf(p,index,side);if(cs)bits.push(salesVisionTypeLabel(ply.visionType)+' '+(cs==='film'?'into film':'#'+cs));return bits.filter(Boolean).join(' · ');};
+  const part=(g,ply,side)=>{const ht=mdById('heatTreatment',ply&&ply.heatTreatmentId),bits=[g&&(glassShortName(g)||g.name)];if(ht&&ht.code!=='AN')bits.push(ht.code+(ply.heatSoak&&ht.code==='FT'?' + HST':''));if(ply&&ply.frit&&ply.frit.enabled)bits.push('FRIT '+(ply.frit.position==='in_film'?'into film':'#'+salesLaminatedFritOutsideSurface(index,side)));const cs=salesCoatingSurfaceOf(p,index,side);if(cs)bits.push((ply.visionType==='lowe'||ply.visionType==='reflective'?salesVisionTypeLabel(ply.visionType):'side')+' '+(cs==='film'?'into film':'#'+cs));return bits.filter(Boolean).join(' · ');};
   const film=x=>{const il=mdById('interlayerProduct',x.productId),th=Number.isFinite(+x.thicknessMm)&&+x.thicknessMm>0?' '+(+x.thicknessMm)+' mm':'';return il?(il.code||il.name)+th:'';};
   const gaps=salesLamGaps(p),parts=[];
   salesLamSides(p).forEach((k,i)=>{const ply=lam[k]||{};parts.push(part(glassProductById(ply.glassProductId),ply,k));(gaps[i]||[]).forEach(x=>parts.push(film(x)));});
@@ -40096,6 +40130,7 @@ function salesPaneProductSummary(p,index){
  if(p.category==='spandrel'){const col=spandrelColourText(p.spandrel.color,p.spandrel.colorNote);bits.push('Spandrel'+(col?' '+col:''));if(p.spandrel.surface)bits.push('#'+p.spandrel.surface);}
  else if(p.visionType==='frit'){bits.push('Frit'+(p.frit.color?' '+p.frit.color:''));if(p.frit.surface)bits.push('#'+p.frit.surface);}
  else if(p.visionType==='lowe'||p.visionType==='reflective'){bits.push(salesVisionTypeLabel(p.visionType));if(p.coatingSurface)bits.push('#'+p.coatingSurface);}
+ else if(salesPaneHasSide(p)&&p.coatingSurface)bits.push('#'+p.coatingSurface);
  if(ht&&ht.code!=='AN')bits.push(ht.code+(p.heatSoak&&ht.code==='FT'?' + HST':''));return bits.join(' · ');
 }
 
@@ -40190,18 +40225,26 @@ function salesHeatFieldChecked(p,index){
  return html.replace(`<div>`,`<div class="mu-conflict">`)
   .replace(`</select>`,`</select><span class="mu-conflict-note">`+note+`</span>`);
 }
+/* Раздел Type лайта: Tinted и Patterned — по Substrate стекла без покрытия. Раздел показан,
+   когда у производителя и толщины есть такое стекло (или оно уже выбрано). */
+function salesPaneTypeKey(p){return p.visionType==='uncoated'?salesGlassGroup(glassProductById(p.glassProductId)):p.visionType;}
+function salesPaneTypeOptions(p){
+ const has=grp=>activeGlassProducts().some(g=>g.coatingFamily==='uncoated'&&g.substrate===grp&&(!p.manufacturer||g.manufacturer===p.manufacturer)&&(!p.thicknessMm||g.thicknessMm===+p.thicknessMm));
+ const key=salesPaneTypeKey(p);
+ return [['uncoated','Uncoated'],['tinted','Tinted'],['patterned','Patterned'],['lowe','Low-E'],['reflective','Reflective'],['frit','Frit']].filter(x=>!SALES_UNCOATED_GROUPS.includes(x[0])||x[0]===key||has(x[0]));
+}
 function salesVisionFieldsSafe(p,index){
- const isFrit=p.visionType==='frit',coated=p.visionType==='lowe'||p.visionType==='reflective';
+ const isFrit=p.visionType==='frit',coated=p.visionType==='lowe'||p.visionType==='reflective',sided=!coated&&salesPaneHasSide(p);
  const coatings=coated?salesGlassCoatings(p):[];
  const coating=coated?(salesCurrentCoating(p)||coatings[0]||''):'';
  const rows=coated?salesGlassVariants(p,coating):salesGlassCandidates(p);
  const glassSelect=`<select ${onAct('change',salesPaneSetProduct,index,EL_VALUE)}>${
   coated?salesGlassVariantOptions(rows,p.glassProductId):salesGlassProductOptions(rows,p.glassProductId)}</select>`;
  const typeSelect=`<select ${onAct('change',salesPaneSetVisionType,index,EL_VALUE)}>${
-  [['uncoated','Uncoated'],['lowe','Low-E'],['reflective','Reflective'],['frit','Frit']]
-   .map(x=>salesOption(x[0],x[1],p.visionType,true)).join('')}</select>`;
+  salesPaneTypeOptions(p).map(x=>salesOption(x[0],x[1],salesPaneTypeKey(p),true)).join('')}</select>`;
  return `<div class="mu-field-grid mu-field-grid-6">${salesManufacturerField(p,index)}${salesThicknessField(p,index)}<div><label>Type</label>${typeSelect}</div><div><label>${coated?'On Glass':(isFrit?'Base Glass':'Glass')}</label>${glassSelect}${salesGlassMetaFor(p.glassProductId)}</div>${salesHeatFieldChecked(p,index)}${salesLitePriceField(p,index)}</div>
   ${coated?`<div class="mu-coating-grid mu-second-row"><div><label>Selected Coating</label><select ${onAct('change',salesPaneSetCoating,index,EL_VALUE)}>${coatings.map(c=>salesOption(c,c+(salesGlassCoatingHasStock(p,c)?'':' · '+glassLabel('stock','preorder')),coating,true)).join('')}</select><div class="mu-glass-meta"><span class="mut" data-raw>${esc(coatings.length)} coatings · ${esc(rows.length)} variants</span></div></div>${salesCoatingSurfaceSelector(p,index)}</div>`:''}
+  ${sided?`<div class="mu-coating-grid mu-second-row" data-coated-side><div></div>${salesCoatingSurfaceSelector(p,index)}</div>`:''}
   ${isFrit?salesFritFields(p,index):''}`;
 }
 /* Спандрел описывается тем же рядом, что и обычный лайт: производитель,
@@ -40231,7 +40274,7 @@ function salesSpandrelCustomColourField(p,index){
 /* Цена плиты — своя функция на каждую плиту (onAct берёт функцию, не строку). */
 const SALES_LAM_PRICE_FN={outer:salesLamPlyOuterSetPrice,m1:salesLamPlyM1SetPrice,m2:salesLamPlyM2SetPrice,inner:salesLamPlyInnerSetPrice};
 function salesLaminatedPlyFields(p,index,side,label){
- const ply=p.laminated[side],middle=side!=='outer'&&side!=='inner',isFrit=!!(ply.frit&&ply.frit.enabled),coated=!isFrit&&(ply.visionType==='lowe'||ply.visionType==='reflective'),coatings=coated?salesGlassCoatings(ply):[];
+ const ply=p.laminated[side],middle=side!=='outer'&&side!=='inner',isFrit=!!(ply.frit&&ply.frit.enabled),coated=!isFrit&&(ply.visionType==='lowe'||ply.visionType==='reflective'),sided=!coated&&!middle&&salesPlyHasSide(ply),coatings=coated?salesGlassCoatings(ply):[];
  const coating=coated?(salesCurrentCoating(ply)||coatings[0]||''):'',rows=coated?salesGlassVariants(ply,coating):salesLaminatedPlyCandidates(ply);
  const glassSelect=coated?salesGlassVariantOptions(rows,ply.glassProductId):salesGlassProductOptions(rows,ply.glassProductId);
  const typeSelect=`<select ${onAct('change',salesPaneSetLamPlyType,index,String(side),EL_VALUE)}>${
@@ -40248,6 +40291,7 @@ function salesLaminatedPlyFields(p,index,side,label){
    <div><label>Price · sq ft</label>${salesPriceCell(SALES_LAM_PRICE_FN[side],index,salesPlyCatalogPrice(ply),ply.priceOverride,salesGlassPriceFrom(ply))}</div>
   </div>
   ${coated?`<div class="mu-coating-grid mu-second-row"><div><label>Selected Coating</label><select ${onAct('change',salesPaneSetLamPlyCoating,index,String(side),EL_VALUE)}>${coatings.map(c=>salesOption(c,c+(salesGlassCoatingHasStock(ply,c)?'':' · '+glassLabel('stock','preorder')),coating,true)).join('')}</select></div>${middle?'':salesLamCoatingSurfaceSelector(ply,index,side)}</div>`:''}
+  ${sided?`<div class="mu-coating-grid mu-second-row" data-coated-side><div></div>${salesLamCoatingSurfaceSelector(ply,index,side)}</div>`:''}
   ${salesLaminatedFritFields(p,index,side)}</div>`;
 }
 /* Поверхность покрытия на плите: открытая грань (#N пакета) или к плёнке.
@@ -40399,8 +40443,10 @@ function docMakeupFullLines(m,opts){
   const lam=p.category==='laminated',g=lam?null:glassProductById(p.glassProductId);
   const how=opts&&opts.glassNames;let s='Lite '+(i+1)+': '+docPaneName(p)+(g&&g.code&&how!=='name'?' ('+(how==='short'?glassShortName(g):g.code)+')':'');
   const heat=docHeatName(lam?(p.laminated||{}).outer:p);if(heat)s+=' · '+heat;
-  if(lam)salesLamSides(p).forEach(side=>{const cs=salesCoatingSurfaceOf(p,i,side);if(cs)s+=' · coating '+(cs==='film'?'into film':'#'+cs);});
-  else if(p.coatingSurface)s+=' · coating #'+p.coatingSurface;
+  /* Сторона стекла без покрытия (Coated side, IGDB) — «coated side #N», у Low-E и Reflective — «coating #N». */
+  const word=x=>x&&x.visionType!=='lowe'&&x.visionType!=='reflective'?'coated side':'coating';
+  if(lam)salesLamSides(p).forEach(side=>{const cs=salesCoatingSurfaceOf(p,i,side);if(cs)s+=' · '+word((p.laminated||{})[side])+' '+(cs==='film'?'into film':'#'+cs);});
+  else if(p.coatingSurface)s+=' · '+(salesPaneHasSide(p)?word(p):'coating')+' #'+p.coatingSurface;
   if(lam){
    const films=salesLamFilms(p).map(f=>{const x=mdById('interlayerProduct',f.productId);return (x?x.name:'Interlayer')+(f.thicknessMm?' '+f.thicknessMm+' mm':'');});
    if(films.length)s+=' · '+films.join(' + ');
@@ -54856,6 +54902,7 @@ function mdGlassForm(){
  const prod=`<div class="grid">
    ${mdField('Tempering',`<select id="md_temper">${mdVocabOptions('temperMode',r.temperMode)}</select>`,'Furnace rule.')}
    ${mdField('Surface rule',`<select id="md_exposure">${mdVocabOptions('exposureRule',r.exposureRule)}</select>`)}
+   ${mdField('Coated side',`<select id="md_coatedside">${[[0,'none'],[1,'front'],[2,'back']].map(([v,t])=>`<option value="${v}" ${glassCoatedSide(r)===v?'selected':''}>${t}</option>`).join('')}</select>`,'As in IGDB. Sales asks the surface.')}
    ${mdField('Allowed surfaces',`<input id="md_surfaces" value="${esc(r.allowedSurfaces.join(','))}" placeholder="2,3">`,'Comma list; empty — any.')}
    ${mdField('Base edgework',`<select id="md_baseedge"><option value="" ${!r.baseEdgework?'selected':''}>Auto by thickness · ${esc(glassBaseEdgeworkLabel(glassAutoBaseEdgework(r.thicknessMm)))}</option><option value="arris" ${r.baseEdgework==='arris'?'selected':''}>Rough Arris</option><option value="polish" ${r.baseEdgework==='polish'?'selected':''}>Flat Polish</option></select>`,'Default edge.')}
   </div>
@@ -54918,6 +54965,8 @@ function mdGlassSave(){
   substrate:mdVal('md_substrate'),coatingFamily:mdVal('md_coating'),deposition:mdVal('md_deposition'),
   temperMode:mdVal('md_temper'),exposureRule:mdVal('md_exposure'),allowedSurfaces:surfaces,
   stockingUnit:mdVal('md_stockunit'),salesUnit:mdVal('md_salesunit'),legacyCode:mdVal('md_legacy'),
+  /* Coated side живёт в оптике IGDB (optics.coatedSide): это то же поле каталога, не новое. */
+  optics:Object.assign({},mdDraft.optics,{coatedSide:+mdVal('md_coatedside')||null}),
   ...mdSaleRulesRead(),
   salePriceAnnealed:priceAN,salePriceTempered:priceFT,
   note:mdVal('md_note'),stocked:mdChecked('md_stocked'),cut:mdChecked('md_cut'),edgeDeletion:mdChecked('md_edge'),baseEdgework:mdVal('md_baseedge'),active:mdChecked('md_active')
