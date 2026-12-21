@@ -226,7 +226,7 @@ function salesRouteSurfaceTreatments(pane,index,side){
        выключить неиспользуемый тип в Master Data → Catalogues, а не возвращать
        слово в строку. */
     var parts=[];
-    if(kind==='coating')parts.push(salesVisionTypeLabel(ply.visionType));
+    if(kind==='coating')parts.push(ply.visionType==='lowe'||ply.visionType==='reflective'?salesVisionTypeLabel(ply.visionType):'Coated side');
     else if(kind==='frit'){parts.push('Frit');if(product)parts.push(product.name||product.code);}
     /* У фрита цвет — это слово из своего короткого списка, у спандрела —
        строка палитры с кодом. Один и тот же ключ, два разных справочника. */
@@ -257,7 +257,8 @@ function salesRouteSurfaceTreatments(pane,index,side){
       fs===surfaces[0]?'out':fs===surfaces[1]?'in':'';
     add('frit',f,fs,face,lam?f.position:'');
   }
-  if(ply.visionType==='lowe'||ply.visionType==='reflective'){
+  /* Сторона — у Low-E и Reflective и у любого стекла с Coated side в карточке (IGDB, 21.12.2026). */
+  if(lam?salesPlyHasSide(ply):salesPaneHasSide(pane)){
     /* У плиты ламината грань покрытия хранится на ней самой: открытая грань
        (#N пакета) или к плёнке — так же, как фрит. */
     if(lam){

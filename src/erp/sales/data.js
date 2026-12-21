@@ -19,6 +19,18 @@ const SALES_LITE_CATEGORIES=['vision','spandrel','laminated'];
 const SALES_VISION_TYPES=['lowe','reflective','frit','uncoated'];
 const SALES_LAMINATED_GLASS_TYPES=['lowe','reflective','uncoated'];
 const SALES_LAMINATED_FRIT_POSITIONS=['outside','in_film'];
+/* Tinted и Patterned — разделы Type в Sales для стекла без покрытия, по Substrate карточки
+   (владелец, 21.12.2026). В заказе это то же visionType 'uncoated': раздел видно по стеклу. */
+const SALES_UNCOATED_GROUPS=['tinted','patterned'];
+function salesGlassGroup(g){return g&&SALES_UNCOATED_GROUPS.includes(g.substrate)?g.substrate:'uncoated';}
+/* Сторона нужна лайту с Low-E или Reflective (как было) или со стеклом, у которого в карточке
+   задана обработанная грань (Coated side, IGDB/WINDOW). У фрита и спандрела своя сторона. */
+function salesPlyHasSide(spec){
+ if(!spec)return false;
+ if(spec.visionType==='lowe'||spec.visionType==='reflective')return true;
+ return spec.visionType!=='frit'&&!(spec.frit&&spec.frit.enabled)&&glassCoatedSide(glassProductById(spec.glassProductId))>0;
+}
+function salesPaneHasSide(p){return !!p&&p.category!=='spandrel'&&p.category!=='laminated'&&salesPlyHasSide(p);}
 const SALES_MAX_INTERLAYERS=4;
 /* Склейка — от 2 до 4 стёкол (владелец, 26.11.2026: triple и quad, вариант A —
    «+ Add ply»). Порядок: outer · interlayers · m1 · m1Films · m2 · m2Films ·
@@ -195,7 +207,7 @@ function salesDefaultLaminatedPly(g){return {priceOverride:null,manufacturer:g?g
    требовал её. */
 function salesCoatingSurfaceOf(p,index,side){
  const spec=side?p&&p.laminated&&p.laminated[side]:p;
- if(!spec||(spec.visionType!=='lowe'&&spec.visionType!=='reflective'))return 0;
+ if(!(side?salesPlyHasSide(spec):salesPaneHasSide(p)))return 0;
  if(!side)return spec.coatingSurface||0;
  return spec.coatingPosition==='in_film'||(side!=='outer'&&side!=='inner')?'film':salesPaneSurfaces(index)[side==='inner'?1:0];
 }

@@ -443,11 +443,27 @@ function salesSetPaneCategory(i,v){const m=salesCurrentMakeup();if(!m||!m.panes[
  if(typeof salesSyncLamiOpsForMakeup==='function')salesSyncLamiOpsForMakeup(m.id);
  render();}
 function salesProductFamilyForPane(p){return p.visionType==='frit'?'uncoated':p.visionType;}
-function salesGlassCandidates(p){const fam=salesProductFamilyForPane(p),rows=activeGlassProducts().filter(g=>(!p.manufacturer||g.manufacturer===p.manufacturer)&&(!p.thicknessMm||g.thicknessMm===+p.thicknessMm)&&(!fam||g.coatingFamily===fam));return fam==='lowe'||fam==='reflective'?salesSortCoatedGlass(rows):salesSortGlass(rows,false);}
+/* group — раздел Uncoated / Tinted / Patterned (по Substrate). Не задан — раздел выбранного
+   стекла; в нём пусто (другая толщина) — весь Uncoated, чтобы список не опустел. */
+function salesGlassCandidates(p,group){const fam=salesProductFamilyForPane(p);let rows=activeGlassProducts().filter(g=>(!p.manufacturer||g.manufacturer===p.manufacturer)&&(!p.thicknessMm||g.thicknessMm===+p.thicknessMm)&&(!fam||g.coatingFamily===fam));
+ if(p.visionType==='uncoated'&&p.category!=='spandrel'){const want=group||salesGlassGroup(glassProductById(p.glassProductId)),sub=rows.filter(g=>salesGlassGroup(g)===want);if(sub.length||group)rows=sub;}
+ return fam==='lowe'||fam==='reflective'?salesSortCoatedGlass(rows):salesSortGlass(rows,false);}
+/* Сторона стекла без покрытия (Coated side в карточке): выбранная остаётся, пока она одна из
+   граней лайта; иначе — Allowed surfaces карточки, а без них грань по IGDB, как в WINDOW
+   без переворота: front — первая грань лайта, back — вторая. Low-E и Reflective — как было. */
+function salesPaneSideDefault(p,i){
+ if(!p||p.visionType==='lowe'||p.visionType==='reflective')return;
+ if(!salesPaneHasSide(p)){if(p.visionType==='uncoated')p.coatingSurface=null;return;}
+ const nums=salesPaneSurfaces(i),g=glassProductById(p.glassProductId);if(nums.indexOf(+p.coatingSurface)>=0)return;
+ p.coatingSurface=g.allowedSurfaces.length?salesAllowedCoatingSurfaces(p,i)[0]:nums[glassCoatedSide(g)-1];
+}
 function salesPaneEnsureProduct(p){const rows=salesGlassCandidates(p);if(!rows.some(x=>x.id===p.glassProductId)){p.glassProductId=(rows[0]||{}).id||'';salesApplyRecommendedHeat(p,glassProductById(p.glassProductId));}}
-function salesPaneSetManufacturer(i,v){const p=salesCurrentMakeup().panes[i];p.manufacturer=v;salesPaneEnsureProduct(p);render();}
-function salesPaneSetThickness(i,v){const p=salesCurrentMakeup().panes[i];p.thicknessMm=+v||6;salesPaneEnsureProduct(p);render();}
-function salesPaneSetVisionType(i,v){const p=salesCurrentMakeup().panes[i];if(!SALES_VISION_TYPES.includes(v))return;p.visionType=v;p.coatingSurface=null;if(v==='frit')p.frit.surface=null;salesPaneEnsureProduct(p);render();}
+function salesPaneSetManufacturer(i,v){const p=salesCurrentMakeup().panes[i];p.manufacturer=v;salesPaneEnsureProduct(p);salesPaneSideDefault(p,i);render();}
+function salesPaneSetThickness(i,v){const p=salesCurrentMakeup().panes[i];p.thicknessMm=+v||6;salesPaneEnsureProduct(p);salesPaneSideDefault(p,i);render();}
+/* Tinted и Patterned — то же 'uncoated' со своим разделом стёкол. */
+function salesPaneSetVisionType(i,v){const p=salesCurrentMakeup().panes[i],group=SALES_UNCOATED_GROUPS.includes(v)?v:v==='uncoated'?'uncoated':'';if(!group&&!SALES_VISION_TYPES.includes(v))return;p.visionType=group?'uncoated':v;p.coatingSurface=null;if(v==='frit')p.frit.surface=null;
+ if(group){const rows=salesGlassCandidates(p,group);if(!rows.some(x=>x.id===p.glassProductId)){p.glassProductId=(rows[0]||{}).id||'';salesApplyRecommendedHeat(p,glassProductById(p.glassProductId));}}else salesPaneEnsureProduct(p);
+ salesPaneSideDefault(p,i);render();}
 /* Поверхности, на которых это покрытие вообще законно. `allowed_surfaces`
    каталога — номера в пакете (2,3 у напылённых), а Lite держит свою пару
    (#1 #2 снаружи, #3 #4 внутри); пересечение и есть ответ. Пустое пересечение
@@ -471,7 +487,7 @@ function salesPaneSetProduct(i,v){
  if(g&&(p.visionType==='lowe'||p.visionType==='reflective')){
   const ok=salesAllowedCoatingSurfaces(p,i);
   if(ok.indexOf(+p.coatingSurface)<0)p.coatingSurface=ok[0]||null;
- }
+ }else salesPaneSideDefault(p,i);
  render();
 }
 /* Первый шаг выбора: ПОКРЫТИЕ. Второй — на каком стекле оно лежит. Пока шаг

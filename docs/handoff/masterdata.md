@@ -62,6 +62,13 @@ masterdata.*` и `forms.*`.
   Заказ без стекла: раздел Items, Quantity — штуки позиций, без Area (01.12).
 - **Work order** вариант G: статус каждого стекла по сканам маршрута, подписей руками нет (06.11). Вес на бумаге —
   «≈», Partial — только офису.
+- **Сторона стекла — по логике WINDOW/IGDB** (21.12): поле **Coated side** карточки (none · front · back) — это
+  `optics.coatedSide` каталога IGDB (`glassCoatedSide`), не новое поле. Есть оно у стекла (покрытие, паттерн, травление)
+  или лайт Low-E/Reflective — Sales спрашивает **On Surface** (`salesPaneHasSide`, у плиты ламината `salesPlyHasSide`),
+  сторона идёт на лист чертежа, стикер, маршрут, описание Makeup («coated side #3») тем же путём, что «coating #2».
+  По умолчанию — Allowed surfaces, без них по IGDB: front — первая грань лайта, back — вторая. У фрита и спандрела своя
+  сторона. Type в Sales: **Tinted** и **Patterned** — по Substrate стекла без покрытия (`salesGlassGroup`), в заказе это
+  `uncoated`. Деньги, рез, станции стороны не читают.
 
 **Как устроено**: карточка `view/md-card`; обвязка `masterdata/surround.js`; Setup `sales/order-setup.js`; журнал
 `masterdata/md-log.js`; формы `documents/forms.js` (шаблон `{page, parts}`), бланки `order-form.js`,

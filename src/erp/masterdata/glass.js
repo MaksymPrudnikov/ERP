@@ -113,6 +113,11 @@ function normalizeGlassOptics(o){
  out.coatedSide=[1,2].includes(+o.coatedSide)?+o.coatedSide:null;
  return out;
 }
+/* Обработанная грань стекла — поле IGDB `coated_side`, как в WINDOW (LBNL): 1 — front,
+   2 — back, 0 — у стекла обе грани одинаковые. Оно включает сторону в Sales, на листе
+   чертежа, стикере и маршруте для любого стекла: покрытие, паттерн, травление
+   (владелец, 21.12.2026: «следовать логике WINDOW», «не писать каждый раз код»). */
+function glassCoatedSide(g){const n=g&&g.optics?+g.optics.coatedSide:0;return n===1||n===2?n:0;}
 /* Происхождение строки: какой файл IGDB и какая запись в нём. Нужно, чтобы
    пересборка каталога могла сойтись с прошлой, а спорное число — с источником. */
 function normalizeGlassOrigin(o){
