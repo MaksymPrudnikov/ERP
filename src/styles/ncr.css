@@ -56,6 +56,12 @@ button.ncr-btn{border-color:var(--danger-line);color:var(--danger)}
 .ncr-lines th.n,.ncr-lines td.n{text-align:right}
 .ncr-lines tr.on td{background:var(--accent-soft)}
 .ncr-lines input[type=number]{width:72px}
+/* Recut: Which ones — стёкла и юниты позиции галочками. */
+.recut-pick-list{display:flex;flex-wrap:wrap;gap:6px;max-height:156px;overflow:auto}
+.ncr-form .recut-pick-list label{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.ncr-form .recut-pick-list label.on{background:var(--accent-soft);border-color:var(--accent)}
+.recut-pick-list small{color:var(--text-2)}
+.recut-pick>small{display:block;margin-top:6px;font-size:12px}
 /* Skip (erp/shopfloor/skip): «весь заказ» над таблицей строк. */
 .skip-all{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:600;text-transform:none;letter-spacing:normal;color:var(--text)}
 .ncr-lines select{min-width:150px}

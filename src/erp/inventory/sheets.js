@@ -139,7 +139,10 @@ function invCutSheets(scans){
  let index=null;
  const fromPlan=piece=>{
   if(!index){index=new Map();(DB.cutPlan||[]).forEach(plan=>{if(!plan||plan.reset||!Array.isArray(plan.groups))return;
-   plan.groups.forEach(g=>g.sheets.forEach(s=>{const z=s.size||g.sheet||{},n=invPlanSize(z)||{};s.pieces.forEach(p=>index.set(p.piece,invScanSheetClean({batch:plan.batch,plan:plan.at||'',no:s.no,anchor:invSheetAnchor(s),glass:g.glass,w:n.w,h:n.h,stock:/^S-/.test(z.key||'')?z.key:''})));}));});}
+   /* Стекло, которое с батча уже сняли, порезано не с этого листа: из стока или куска. Склад списывал целый лист, лежащий на
+      пирамиде (аудит 22.12.2026, №27). */
+   const b=glassBatchFind(plan.batch),here=new Set(b?glassBatchActiveItems(b).map(i=>i.piece):[]);
+   plan.groups.forEach(g=>g.sheets.forEach(s=>{const z=s.size||g.sheet||{},n=invPlanSize(z)||{};s.pieces.forEach(p=>here.has(p.piece)&&index.set(p.piece,invScanSheetClean({batch:plan.batch,plan:plan.at||'',no:s.no,anchor:invSheetAnchor(s),glass:g.glass,w:n.w,h:n.h,stock:/^S-/.test(z.key||'')?z.key:''})));}));});}
   return index.get(piece)||null;
  };
  const out=new Map();
@@ -178,7 +181,7 @@ function invReservedSheets(byPiece){
 function invBreaks(withStock){
  return (DB.sheetBreak||[]).map(x=>{
   const plan=cutPlanFor(x.batch),g=plan&&Array.isArray(plan.groups)&&plan.groups.find(y=>y.glass===x.glass),sh=g&&g.sheets.find(s=>s.no===x.sheet),z=sh&&(sh.size||g.sheet);
-  const own=z?invPlanSize(z):null,size=invPlanSize(x)||own,stock=own&&size&&/^S-/.test(z.key||'')&&own.w===size.w&&own.h===size.h?z.key:'';
+  const own=z?invPlanSize(z):null,size=invPlanSize(x)||own,stock=x.stock?x.stock:own&&size&&/^S-/.test(z.key||'')&&own.w===size.w&&own.h===size.h?z.key:'';
   return {x,size,stock};
  }).filter(b=>withStock||!b.stock);
 }

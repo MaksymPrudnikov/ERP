@@ -19,6 +19,7 @@ function stationIsReady(){return !!stationCode&&stationCode===shippingStations()
    (erp/sales/unit-cancel): скид снова можно грузить. */
 function stationTakeOff(check){
  if(!check||check.kind!=='cancelled'||!check.skid||!(stationIsShip()||stationIsReady()))return true;
+ if(check.order){const r=carrierTakeOff(check.skid,[check.code],stationWho());if(r.error){stationSaveError(check.code,r.error);return false;}check.off=check.skid;return true;}
  const out=unitTakeOff(check.code);if(!out.ok){stationSaveError(check.code,out.error);return false;}
  check.off=out.value.skid;return true;
 }

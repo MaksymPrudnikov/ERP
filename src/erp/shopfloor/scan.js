@@ -206,13 +206,15 @@ function stationCheck(station,raw,ctx){
  const scans=ctx&&ctx.scans?(ctx.scans.get(code)||[]).slice():stationScansFor(code),place=stationPlace(g,scans),here=scans.filter(s=>s.station===station&&!s.park).pop()||null;
  /* Без батча — «порезано из стока», но не стекло без резки (COG): его не режут вовсе. */
  const base={code,g,scans,place,here,stock:!g.entry&&glassComponentCut(g.c),priority:g.o.priority||'normal',due:g.o.dueDate||''};
- if(g.o.status==='cancelled')return Object.assign(base,{kind:'cancelled'});
  /* Отменённый юнит (erp/sales/unit-cancel): стекло откладывают, а если его
     забирает клиент — оно едет с заказом. skid — скид, с которого его ещё не сняли. */
  if(unitPieceCancelled(g)){
   const u=unitCancelOf(g.o,code),takes=!!u&&u.glass==='customer'&&!u.takenPs;
   return Object.assign(base,{kind:'cancelled',unit:true,takes,skid:u&&u.glass!=='customer'&&!(u.off||[]).includes(code)?unitPieceSkid(code):''});
  }
+ /* Заказ отменён целиком (после юнитов: отмена последнего юнита тоже ставит Cancelled). Его стекло на скиде — скан стикера на
+    станции отгрузки снимает его, иначе скид не грузился, а «set aside» не помогало (аудит 22.12.2026, №29). */
+ if(g.o.status==='cancelled')return Object.assign(base,{kind:'cancelled',order:true,skid:unitPieceSkid(code)});
  if(place.broken)return Object.assign(base,{kind:'broken'});
  /* Следующий заход на эту станцию — ближайший впереди по маршруту. */
  const w=place.waiting?place.far+1:-1,i=w>=0?place.route.indexOf(station,w):-1;
@@ -432,7 +434,7 @@ function validateStationScanPayload(src){
    маленькое рабочие сами режут из остатка — такой скан CUT примет как рез
    из стока. Разбитое стекло получает запись broken и выходит из маршрута.
    --------------------------------------------------------------------- */
-function stationBreakPlan(g,station,asmId){
+function stationBreakPlan(g,station,asmId,whole){
  const panes=((salesMakeupById(g.o,g.l.makeupId)||{}).panes||[]),mu=stationUnitMerge(g.o,g.l);
  /* asmId — Recut недостающего лайта из сборки: у света его пара оказалась
     поцарапанной, её не сканируют, а жмут Recut у лайта в сборке. */
@@ -440,7 +442,7 @@ function stationBreakPlan(g,station,asmId){
  if(!a&&asmId&&station===mu)a=stationAsms(g.o,g.l,mu).find(x=>x.asm===asmId&&!x.unit)||null;
  /* Юнит уже собран и уехал с IGU (разбили на скиде через пару дней) —
     переделывается весь юнит. */
- if(a&&a.unit&&!a.broken&&station!==mu)return {which:'unit',whole:true,asm:a,pieces:[...a.lites.values()],out:[]};
+ if(a&&a.unit&&!a.broken&&(station!==mu||whole))return {which:'unit',whole:true,asm:a,pieces:[...a.lites.values()],out:[]};
  /* Плита ламината до склейки — перерезают одну её: целая ждёт новую пару на
     LAM (владелец, 11.10.2026: «режем одну плиту»; раньше перерезались обе, а
     целая навсегда оставалась «в работе»). Склеенный сэндвич лопается целиком:
@@ -467,8 +469,9 @@ function stationBreakCommand(station,check,who,reasonId,opts){
  const g=check.g,o=g.o,l=g.l,c=g.c;
  if(shippingPrintedPiece(g.id)||(DB.shipment||[]).some(s=>shippingSent(s)&&s.items.some(i=>i.pieces.includes(g.id))))return {error:'Packing slip printed or shipped — use NCR.'};
  if(!c||c.missing)return {error:'Glass not found in the order.'};
- const plan=stationBreakPlan(g,station,opts.asm);
- const made=recutCreate({orderId:o.id,where:station,reasonId,lines:{[l.id]:{on:true,qty:1,which:plan.which}},note:(plan.whole?'Unit '+(typeof unitIdAt==='function'?unitIdAt(o.id,l.id,plan.asm.unit):plan.asm.unit)+' · glass ':'Glass ')+g.id+' at '+station});
+ /* whole и where — из офиса (erp/quality/recut, recutGlassBreak): весь собранный юнит; место — как выбрано в форме. */
+ const plan=stationBreakPlan(g,station,opts.asm,opts.whole);
+ const made=recutCreate({orderId:o.id,where:opts.where||station,reasonId,lines:{[l.id]:{on:true,qty:1,which:plan.which}},note:(plan.whole?'Unit '+(typeof unitIdAt==='function'?unitIdAt(o.id,l.id,plan.asm.unit):plan.asm.unit)+' · glass ':'Glass ')+g.id+' at '+station});
  if(made.error)return made;
  const r=made.recuts[0],now=r.createdAt,ref='R'+r.no;
  /* Стекло было из Recut со своим чертежом (или собрано с ним) — чертёж
@@ -509,7 +512,10 @@ function stationSheetBreakCommand(batch,glass,sheetNo,who,opts){
  const plan=typeof cutPlanFor==='function'?cutPlanFor(batch):null,g=plan&&plan.groups.find(x=>x.glass===glass),sh=g&&g.sheets.find(s=>s.no===sheetNo);
  if(!sh)return {error:'Sheet not found.'};
  if(!Array.isArray(DB.sheetBreak))DB.sheetBreak=[];
- const size=sh.size||{},rec=Object.assign({id:'SB-'+String(DB.sheetBreak.reduce((n,x)=>Math.max(n,+String(x.id).slice(3)||0),0)+1).padStart(5,'0'),at:opts.now||new Date().toISOString(),batch,glass,sheet:sheetNo,w:+size.w||0,h:+size.h||0,by:String(who&&who.name||'')},+size.inset>0?{inset:+size.inset}:{});
+ const size=sh.size||{},rec=Object.assign({id:'SB-'+String(DB.sheetBreak.reduce((n,x)=>Math.max(n,+String(x.id).slice(3)||0),0)+1).padStart(5,'0'),at:opts.now||new Date().toISOString(),batch,glass,sheet:sheetNo,w:+size.w||0,h:+size.h||0,by:String(who&&who.name||'')},+size.inset>0?{inset:+size.inset}:{},
+  /* Лопнул кусок со стеллажа — его номер в самой записи: после Reset раскроя узнать его было негде, и кусок снова числился целым
+     (аудит 22.12.2026, №28). */
+  /^S-/.test(size.key||'')?{stock:size.key}:{});
  DB.sheetBreak.push(rec);if(!opts.deferTouch)touch();
  return {ok:true,rec};
 }
@@ -519,7 +525,7 @@ function normalizeSheetBreaks(){
  DB.sheetBreak=DB.sheetBreak.filter(x=>x&&typeof x==='object'&&/^SB-\d{5,}$/.test(String(x.id))&&!ids.has(x.id)&&(ids.add(x.id),true)&&typeof x.batch==='string')
   .map(x=>Object.assign({id:x.id,at:String(x.at||''),batch:x.batch,glass:String(x.glass||''),sheet:Math.max(1,Math.floor(+x.sheet)||1),w:+x.w||0,h:+x.h||0,by:String(x.by||'').slice(0,80)},
    /* Offset листа (стол Maver): лист в раскрое меньше, склад считает настоящий размер. */
-   +x.inset>0&&+x.inset<=1?{inset:+x.inset}:{},
+   +x.inset>0&&+x.inset<=1?{inset:+x.inset}:{},/^S-\d+$/.test(String(x.stock||''))?{stock:x.stock}:{},
    /* Undo Sheet broke — из журнала склада (erp/inventory/sheets): запись остаётся, рядом кто и когда отменил. */
    typeof x.undoneAt==='string'&&!Number.isNaN(Date.parse(x.undoneAt))?{undoneAt:x.undoneAt,undoneBy:String(x.undoneBy||'').slice(0,80),undoneById:String(x.undoneById||'').slice(0,80)}:{}));
 }

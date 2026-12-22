@@ -238,7 +238,7 @@ const CLOUD_CHECK={
  /* Пересчёт Stock items «было → стало» (C13); Add и Remove — факты. */
  stockItemEvent:(e,old)=>!old&&e.kind==='count'?[['stockItem',e.itemId]]:[],
  /* Пересчёт расходника — по его карточке (F09). */
- consumableEvent:(e,old)=>{if(old)return [];const[t,...id]=String(e.key).split(':');return [[t,id.join(':')]];},
+ consumableEvent:(e,old)=>{if(old||e.kind==='used')return [];const[t,...id]=String(e.key).split(':');return [[t,id.join(':')]];},
  /* Пересчёт листов — по карточке стекла (F09); Not found и Found куска S- —
     по куску (план «до 10»: кусок списывали дважды или пока его брал
     раскрой). Add, списание — факты. */

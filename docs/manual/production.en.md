@@ -193,6 +193,9 @@ keyboard.
   the queue opens.
 - **Recut** — on the glass card or in a glass's menu on the sheet: a reason from the NCR list, one tap; the new glass
   waits for the next batch (owner, 29 Sep 2026).
+- **Recut from the order** — tick the line and **Which ones**: the real glass and assembled units with their place. **Which glass** is
+  the whole unit or one lite (the unit is opened, the other lite waits for a new pair). What you tick leaves Ready, the rest can
+  ship. Nothing ticked — the order is not held, but the Packing slip window shows “Recut 1 · In queue” (22 Dec 2026).
 - **Skipped station**: glass arrived without a scan at the previous station — an amber card “EDGES DONE?”. Yes — the
   earlier marks are written back-dated, No — the glass goes back. Not answered — the question moves to the “N to answer”
   chip, work goes on.
