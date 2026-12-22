@@ -336,7 +336,7 @@ function salesRecordTransitionAllowed(o,next,opts){
  if(opts.restore)return o.status==='cancelled'&&next==='new';
  if(opts.back)return !['cancelled','batched','ready','shipping','done'].includes(o.status)&&salesPrevStatus(o)===next&&!shippingHasCommitment(o);
  if(next==='cancelled')return !['closed','cancelled'].includes(o.status)&&!shippingHasSent(o)&&!shippingHasCommitment(o)&&salesCancelDeleteAllowed(o);
- if(next==='ready'){const q=shippingSummary(o);return !o.onHold&&o.status!=='new'&&q.glass>0&&q.physicalReady===q.glass&&!q.shipped;}
+ if(next==='ready'){const q=shippingSummary(o);return !o.onHold&&o.status!=='new'&&q.glass>0&&q.physicalReady>=q.glass&&!q.shipped;}
  if(next==='done'||next==='shipping')return false;
  if(o.onHold&&(next==='verified'||next==='batched'))return false;
  if(next==='batched'){

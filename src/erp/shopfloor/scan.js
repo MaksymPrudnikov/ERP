@@ -477,6 +477,8 @@ function stationBreakCommand(station,check,who,reasonId,opts){
  if(src)recutInheritDrawing(r,src);
  const rec=(DB.glassPiece||[]).find(x=>x.key===c.key),fresh=rec&&rec.extra&&rec.extra[ref]?rec.extra[ref].filter(Boolean):[];
  const allNew=(r.keys||[]).flatMap(k=>{const x=(DB.glassPiece||[]).find(p=>p.key===k);return x&&x.extra&&x.extra[ref]?x.extra[ref].filter(Boolean):[];});
+ /* Разбилось стекло юнита на Hold — на Hold и новое: иначе оно шло в батч и считалось ещё одним юнитом (аудит 22.12.2026, №8). */
+ (l.heldUnits||[]).forEach(h=>{if(h.pieces.some(p=>plan.pieces.includes(p)))h.pieces=h.pieces.filter(p=>!plan.pieces.includes(p)).concat(allNew);});
  if(!Array.isArray(DB.stationScan))DB.stationScan=[];
  const by=String(who&&who.name||''),byId=String(who&&who.id||'');
  const batches=station===stationCutCode()&&typeof invScanSheet==='function'?stationBatchIndex():null;

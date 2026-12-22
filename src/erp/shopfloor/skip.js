@@ -192,7 +192,9 @@ function skipCommand(d){
   /* Отметки SHIP этого PS — тоже Skip, а не скан у ворот. */
   (s.scanIds||[]).forEach(sid=>{const r=(DB.stationScan||[]).find(x=>x.id===sid);if(r)r.by=who.name;});
   if(to!==stations.ship){const got=shippingMarkDelivered(s.id,skip.receivedBy,date);shippingAssert(got.ok,got.error);}
-  o.onHold=holds.o;holds.lines.forEach(([l,h,u])=>{l.onHold=h;if(u)l.heldUnits=u;});
+  /* Выданный юнит больше не на Hold: полоса оставалась, и Cancel units отменял уже отданное (аудит 22.12.2026, №8). Undo Skip
+     возвращает и этот Hold (skip.held). */
+  o.onHold=holds.o;holds.lines.forEach(([l,h,u])=>{l.onHold=h;if(!u)return;const out=u.filter(x=>x.pieces.some(p=>sel.has(p))),rest=u.filter(x=>!out.includes(x));if(out.length)(skip.held=skip.held||[]).push({lineId:l.id,units:out});if(rest.length)l.heldUnits=rest;else delete l.heldUnits;});
  }
  shippingSyncOrder(o,at);
  const ps=skip.shipments.map(id=>shippingFind(id)).filter(Boolean).map(s=>s.number);
@@ -232,6 +234,7 @@ function skipUndoCommand(id){
    if(e&&e.item.cutStartedAt===r.at){e.item.cutStartedAt='';const oo=salesRecord(e.part.orderId),l=oo&&(oo.lines||[]).find(x=>x.id===e.part.lineId);if(oo&&l)glassBatchSyncLine(oo,l);}
   }
  });
+ (k.held||[]).forEach(h=>{const l=(o.lines||[]).find(x=>x.id===h.lineId);if(l)l.heldUnits=(l.heldUnits||[]).concat(h.units);});
  shippingSyncOrder(o,now,{reopen:true});
  if(k.status==='new'&&o.status==='verified'){o.status='new';o.statusDates={new:(o.statusDates||{}).new||o.createdAt||now};o.updatedAt=now;salesSyncRecordLifecycle(o);}
  k.undoneAt=now;k.undoneBy=who.by||'Office';
@@ -243,7 +246,7 @@ function normalizeSkips(){
  const ids=new Set(),s=v=>typeof v==='string'?v:'';
  DB.skip=DB.skip.filter(k=>k&&typeof k==='object'&&salesRefId(k.id)&&!ids.has(k.id)&&salesRefId(k.orderId)&&(ids.add(k.id),true)).map(k=>({id:k.id,orderId:k.orderId,at:s(k.at),date:s(k.date),to:s(k.to)||SKIP_PICKUP,reason:s(k.reason).slice(0,200),receivedBy:s(k.receivedBy).slice(0,100),
   by:s(k.by).slice(0,80),byId:s(k.byId),actionId:STATION_SCAN_ID_RE.test(s(k.actionId))?k.actionId:'',pieces:(Array.isArray(k.pieces)?k.pieces:[]).filter(glassPieceValid),shipments:(Array.isArray(k.shipments)?k.shipments:[]).filter(salesRefId),
-  status:s(k.status),eventId:s(k.eventId),undoneAt:s(k.undoneAt),undoneBy:s(k.undoneBy).slice(0,80)}));
+  status:s(k.status),eventId:s(k.eventId),undoneAt:s(k.undoneAt),undoneBy:s(k.undoneBy).slice(0,80),...(Array.isArray(k.held)&&k.held.length?{held:k.held}:{})}));
 }
 function validateSkipPayload(src){
  if(src.skip==null)return;
