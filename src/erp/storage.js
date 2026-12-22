@@ -464,7 +464,7 @@ if(typeof window!=='undefined'){
 }
 function storageReload(){location.reload();}
 function storageAlertHTML(){
- const text=storageRecovery?'Database recovery needed. '+(storageLastError||''):!navigator.locks?'This browser cannot coordinate editing. Open Glass Farm in a current Chrome, Edge, Firefox or Safari.':storageStale?storageReadOnlyText():storageLastError||(storageUsageFull()?'Storage almost full. Export and tell admin.':'');
+ const text=storageRecovery?'Database recovery needed. '+(storageLastError||''):!navigator.locks?'This browser cannot coordinate editing. Open Glass Farm in a current Chrome, Edge, Firefox or Safari.':storageStale?storageReadOnlyText():storageLastError||(storageUsageFull()?'Storage almost full. Export and tell admin.':'')||(typeof cloudServerFullText==='function'?cloudServerFullText():'');
  /* Скан, который сервер не принял и повтор не помог (erp/cloud-sync,
     cloudReplayRun): видно и на станции, пока не скроют. */
  const fail=!text&&typeof cloudSync!=='undefined'&&cloudSync.scanFail||[];

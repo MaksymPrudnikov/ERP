@@ -105,7 +105,7 @@ function usersDataHTML(){
    владелец видел «Server has a new database · Download», а кнопки не нашёл). */
 function usersCloudSyncHTML(){
  const y=cloudSync,text=cloudSyncText(),busy=!!y.busy;
- const pill=text?`<span class="pill${y.error||y.offline?' warn':text==='Synced'?' ok':''}" data-cloud-sync="${y.on?'on':'busy'}">${esc(text)}</span>`:'<span class="mut" data-cloud-sync="off">Not synced</span>';
+ const pill=text?`<span class="pill${y.error||y.offline||y.down?' warn':text==='Synced'?' ok':''}" data-cloud-sync="${y.on?'on':'busy'}">${esc(text)}</span>`:'<span class="mut" data-cloud-sync="off">Not synced</span>';
  const warn=y.warn?`<div class="hint warn" data-cloud-warn>${esc(y.warn)}</div>`:'';
  const err=!y.on&&y.error?`<div class="hint warn" data-cloud-sync-error>${esc(y.error)}</div>`:'';
  return `<h3>Sync</h3>${warn}${err}<div class="row">${pill}

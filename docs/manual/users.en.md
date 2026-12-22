@@ -73,7 +73,8 @@ address (9 Nov 2026).
 - **Sync**: **Upload this database** — this database becomes the server's (the server must be empty; needs a server
   administrator; with "Not saved" at the bottom Upload refuses "Not saved here. Retry save, then Upload." — press
   Retry save first); **Download from server** — this computer's database is replaced by the server's; **Stop sync** — the
-  computer stops syncing and keeps its database as it is. Status: Synced, N waiting, Offline · N waiting.
+  computer stops syncing and keeps its database as it is. Status: Synced, N waiting, Offline · N waiting,
+  Server is full · N waiting (explained below).
 - **Access** (server administrators) — which sections are needed to read and write each table on the server: Table,
   Read, Write, Edit, ×, **Add rule**, **Save access**, Refresh. “No rule — everyone.” Without the section a person gets
   no rows of that table, even around the screen.
@@ -105,11 +106,18 @@ is a new server sign-in.
   too (19 Nov 2026).
 - “Changed on another computer: … Server copy shown.” — someone was first: this computer's rows went back to the server
   copy; every such order is named, six at a time and “+N more”. Station scans and Undo are not lost this way: they
-  repeat by themselves (Production, “Server link”). “Not accepted by the server (…)” — the server refused a record three
-  times: it leaves the queue so it does not hold the rest. After “Changed on another computer”: this computer's change to
+  repeat by themselves (Production, “Server link”). “Not accepted by the server (…)” — the record
+  holds something the server will never take (it refused three times): it leaves the queue so it does not hold the rest. After “Changed on another computer”: this computer's change to
   the named orders was not recorded — open the order (it already shows the server copy) and make the change again; who
   wrote what first — Users → Cloud → Journal, Conflict rows (24 Nov 2026). “No access on server: …” — the person lacks the section for those records.
-  “Went to the archive on another computer: …” — an order edited here was already sent to the archive by another computer.
+- **Server is full · N waiting** (and a red bar on top) — the server has no space left: everything new is saved on this
+  computer and goes out by itself when there is space. Do not enter anything again, tell the administrator; do not clear this
+  browser's data. **Server is busy · N waiting** — the server does not respond, it goes out by itself. **N waiting · will retry**
+  — the server could not handle that record, ERP repeats it in a few minutes, the rest has gone (22 Dec 2026).
+- **1 waiting for Ann** — someone else worked on this computer and their changes did not go out in time, and the person signed
+  in now has no access to them (a payment, for example). They go out when that person signs in here again. Normally it does not
+  get this far: before another person signs in, ERP sends the previous person's changes (22 Dec 2026).
+- “Went to the archive on another computer: …” — an order edited here was already sent to the archive by another computer.
 - The server gives the number of a new document (order, quote, PS, payment, PO, customer code `C-`). While the document
   waits to be sent (no connection), its paper and PDF print with a small red **DRAFT** next to the number. If another
   computer took the number first, the server gives the next one, and “Number changed: 76003 → 76004” stays at the

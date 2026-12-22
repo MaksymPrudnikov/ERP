@@ -105,17 +105,101 @@ module.exports = async function ({ page, eq, ok }) {
     eq('Т1: последний скан отменяется', !!(await B.p.evaluate(id => stationUndo(id, { name: 'Op B' }), second.id)).ok, true);
   });
 
-  /* С2: команда, которую сервер раз за разом не принимает, не держит очередь. */
-  await run(2, async ({ pcs: [, B], seed, srv, tick, quiet }) => {
-    await B.p.evaluate(p => shopScan(p, 'Op B'), seed.pieces[0]);
-    await B.p.evaluate(p => shopScan(p, 'Op B'), seed.pieces[1]);
-    let bad = 0; const first = await B.p.evaluate(() => cloudSync.out[0].id);
-    B.err = (fn, a) => fn === 'erp_apply' && a.command_id === first && ++bad ? 'canceling statement due to statement timeout' : '';
+  /* С2: команда, которую сервер раз за разом не принимает, не держит очередь. Не подходят данные — отклонена, как
+     конфликт; не справился сервер (timeout) — отложена и повторится, работа не пропадает (аудит 22.12.2026, №1). */
+  const po = (x, id, v) => x.p.evaluate(([id, v]) => storageCommand(() => { DB.salesOrder.find(o => o.id === id).customerPo = v; return true; }, { salesOrder: [id] }).ok, [id, v]);
+  const poAt = async (srv, id) => JSON.parse((await srv.row('salesOrder', id)).data).customerPo;
+  const see = (x, id) => x.p.evaluate(id => ({ po: DB.salesOrder.find(o => o.id === id).customerPo, text: cloudSyncText() }), id);
+  await run(2, async ({ pcs: [, B], seed, srv, tick }) => {
+    const add = name => B.p.evaluate(name => { const c = oqCustomer({ legalName: name }); return c.id || c; }, name);
+    await po(B, seed.id, 'PO-SLOW'); const cust = await add('After Slow'); let msg = 'canceling statement due to statement timeout';
+    const first = await B.p.evaluate(() => cloudSync.out[0].id);
+    B.err = (fn, a) => fn === 'erp_apply' && a.command_id === first ? msg : '';
     for (let i = 0; i < 4; i++) await tick(B);
-    eq('С2: очередь не стоит за командой, которую сервер не принимает', (await live(srv)).includes(seed.pieces[1]), true);
-    eq('С2: очередь пуста', await B.p.evaluate(() => cloudSync.out.length), 0);
-    B.err = null;
+    eq('С2: очередь не стоит за командой, с которой сервер не справился', !!(await srv.row('customer', cust)), true);
+    eq('С2: … а сама она ждёт, правка на месте', await see(B, seed.id), { po: 'PO-SLOW', text: '1 waiting · will retry' });
+    B.err = null; await tick(B);
+    eq('С2: повтор — не раньше CLOUD_HOLD_MS', (await see(B, seed.id)).text, '1 waiting · will retry');
+    await B.p.evaluate(() => { cloudSync.out.forEach(c => { c.hold.at -= CLOUD_HOLD_MS; }); }); await tick(B);
+    eq('С2: повторена — на сервере', [await poAt(srv, seed.id), (await see(B, seed.id)).text], ['PO-SLOW', 'Synced']);
+    await po(B, seed.id, 'PO-BAD'); msg = 'Bad document number.';
+    B.err = fn => fn === 'erp_apply' ? msg : ''; for (let i = 0; i < 4; i++) await tick(B); B.err = null;
+    eq('С2: данные не подходят — отклонена, серверная копия', await see(B, seed.id), { po: 'PO-SLOW', text: 'Synced' });
   });
+
+  /* №1 (аудит 22.12.2026): на сервере кончилось место или он не отвечает — работа ждёт на компьютере, а не стирается. */
+  for (const [msg, text] of [['cannot execute INSERT in a read-only transaction', 'Server is full'], ['Server error 503', 'Server is busy']]) await run(1, async ({ pcs: [A], seed, srv, tick }) => {
+    A.err = fn => fn === 'erp_apply' ? msg : '';
+    await po(A, seed.id, 'PO-KEEP'); const cust = await A.p.evaluate(() => { const c = oqCustomer({ legalName: 'Keep Me' }); return c.id || c; });
+    for (let i = 0; i < 8; i++) await tick(A);
+    eq('№1: ' + text + ' — правка и новый клиент на месте', [(await see(A, seed.id)), await A.p.evaluate(id => !!DB.customer.find(c => c.id === id), cust)], [{ po: 'PO-KEEP', text: text + ' · 2 waiting' }, true]);
+    const bar = await A.p.evaluate(() => { afterRender(); const el = document.getElementById('storageAlert'); return el && !el.hidden ? el.textContent : ''; });
+    eq('№1: … полоса сверху — только когда нет места', bar, text === 'Server is full' ? 'Server is full. 2 changes wait on this computer. Tell admin.' : '');
+    A.err = null; await tick(A);
+    eq('№1: … сервер снова пишет — всё на нём', [await poAt(srv, seed.id), !!(await srv.row('customer', cust)), (await see(A, seed.id)).text], ['PO-KEEP', true, 'Synced']);
+  });
+
+  /* №2: правка в тот миг, когда после F5 читается очередь, оставалась отложенной при «Synced», а следующий F5 писал её —
+     старую — поверх новой. */
+  await run(2, async ({ pcs: [A, B], seed, srv, tick, f5 }) => {
+    await f5(A);
+    await A.p.evaluate(async id => {
+      const real = storageIdbCloudHead; let n = 0;
+      storageIdbCloudHead = function () { const p = real(); if (!n++) storageCommand(() => { DB.salesOrder.find(o => o.id === id).customerPo = 'PO-1-OLD'; return true; }, { salesOrder: [id] }); return p; };
+      await cloudSyncTick(); storageIdbCloudHead = real; await storageFlush();
+    }, seed.id);
+    await tick(A);
+    eq('№2: правка в миг чтения очереди ушла на сервер', await poAt(srv, seed.id), 'PO-1-OLD');
+    await po(A, seed.id, 'PO-2-NEW'); await tick(A); await f5(A); await tick(A); await tick(B); await tick(A);
+    eq('№2: после F5 старая не вернулась поверх новой', [await poAt(srv, seed.id), (await see(A, seed.id)).po, (await see(B, seed.id)).po], ['PO-2-NEW', 'PO-2-NEW', 'PO-2-NEW']);
+  });
+
+  /* №3: первая из двух правок отклонена, связь пропала, F5 — вторая уходила целой старой строкой и стирала правку A. */
+  await run(2, async ({ pcs: [A, B], seed, srv, tick, f5, quiet }) => {
+    const note = v => B.p.evaluate(([id, v]) => storageCommand(() => { DB.salesOrder.find(o => o.id === id).notes = v; return true; }, { salesOrder: [id] }).ok, [seed.id, v]);
+    B.offline = true; await note('B-1'); await note('B-2'); await B.p.evaluate(() => storageFlush());
+    await po(A, seed.id, 'PO-FROM-A'); await tick(A);
+    B.offline = false; let gets = 0; B.err = (fn, a) => fn === 'erp_get' && a.keys.length > 1 && gets++ >= 1 ? 'No connection to the server.' : '';
+    await tick(B); eq('№3: первая отклонена, вторая не ушла', (await see(B, seed.id)).text, 'Offline · 1 waiting');
+    await f5(B); B.err = null; await tick(B); await quiet();
+    eq('№3: после F5 правка другого компьютера цела', [await poAt(srv, seed.id), (await see(A, seed.id)).po, (await see(B, seed.id)).po], ['PO-FROM-A', 'PO-FROM-A', 'PO-FROM-A']);
+    eq('№3: память об отказе кончилась вместе с очередью', await B.p.evaluate(async () => [cloudSync.lost.size, (await storageIdbCloudHead()).keys.includes('lost')]), [0, false]);
+  });
+
+  /* №4: оплату внёс бухгалтер, связи не было; за тем же компьютером вошёл продавец без Finance. */
+  {
+    const SALES = '00000000-0000-0000-0000-0000000000b7', FIN = '00000000-0000-0000-0000-0000000000b8';
+    const who = { 'sales@x.ca': SALES, 'fin@x.ca': FIN };
+    const setup = async ({ pcs: [A], srv, tick }) => {
+      await A.p.evaluate(() => storageCommand(() => { DB.user.push({ name: 'Ann Finance', email: 'fin@x.ca', access: ['finance'] }); normalizeUsers(); return true; })); await tick(A);
+      await srv.member(SALES, 'sales@x.ca', ['sales', 'customers']); await srv.member(FIN, 'fin@x.ca', ['sales', 'customers', 'finance']);
+      await A.p.exposeFunction('a8as', (fn, a, email) => { if (A.offline) return Promise.reject(new Error('No connection to the server.')); return srv.rpc(fn, a, who[email]); });
+      await A.p.evaluate(() => {
+        cloudRpc = (n, a) => window.a8as(n, a, cloudWho());
+        cloudFetch = async (path, b) => ({ access_token: 'x', refresh_token: 'r-' + b.email, expires_in: 3600, user: { email: b.email } });
+        const c = cloudConfig(); c.session.email = 'fin@x.ca'; cloudConfigSave(c);
+      });
+    };
+    const pay = A => A.p.evaluate(() => { const r = finPersist(() => finSaveReceiptRecord({ customerId: DB.salesOrder[0].customerId, date: finToday(), method: 'cheque', currency: 'CAD', amount: 5000, allocations: [] })); return r.ok; });
+    const login = (A, email) => A.p.evaluate(email => cloudLogin(email, 'pw'), email);
+    await run(1, async w => {
+      const [A] = w.pcs; await setup(w); await w.tick(A);
+      A.offline = true; eq('№4: оплата внесена без связи', await pay(A), true); await w.tick(A);
+      await A.p.evaluate(() => { CLOUD_BEFORE_MS = 300; const c = cloudConfig(); c.session.email = 'sales@x.ca'; cloudConfigSave(c); cloudSync.loaded = false; });
+      A.offline = false; await w.tick(A); await w.tick(A);
+      eq('№4: вошёл продавец — оплата ждёт бухгалтера', [await w.srv.count('receipt'), await A.p.evaluate(() => cloudSyncText())], [0, '1 waiting for Ann Finance']);
+      await po(A, w.seed.id, 'PO-SALES'); await w.tick(A);
+      eq('№4: … а правки продавца идут', await poAt(w.srv, w.seed.id), 'PO-SALES');
+      await w.f5(A); await A.p.evaluate(() => { cloudRpc = (n, a) => window.a8as(n, a, cloudWho()); const c = cloudConfig(); c.session.email = 'fin@x.ca'; cloudConfigSave(c); cloudSync.loaded = false; cloudSync.rightsAt = 0; });
+      await w.tick(A); await w.tick(A);
+      eq('№4: бухгалтер вернулся — оплата на сервере и на компьютере', [await w.srv.count('receipt'), await A.p.evaluate(() => [DB.receipt.length, cloudSyncText()])], [1, [1, 'Synced']]);
+    });
+    await run(1, async w => {
+      const [A] = w.pcs; await setup(w); await w.tick(A);
+      eq('№4: оплата внесена, ещё не ушла', await pay(A), true); await login(A, 'sales@x.ca');
+      eq('№4: перед входом продавца очередь ушла под входом бухгалтера', [await w.srv.count('receipt'), await A.p.evaluate(() => cloudWho())], [1, 'sales@x.ca']);
+    });
+  }
 
   /* А4: отклонено несколько команд — предупреждение называет все, а не последнюю. */
   await run(2, async ({ pcs: [A, B], srv, tick }) => {

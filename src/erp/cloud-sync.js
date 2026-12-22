@@ -10,7 +10,9 @@
    cloud той же транзакцией, что и строки: без сети и после F5 не теряется),
    чужие приходят опросом erp_changes. Конфликт по версии строки или нет
    раздела — команда не пишется целиком, строки этого компьютера
-   возвращаются к серверной копии и об этом говорится. Синхронизирует только
+   возвращаются к серверной копии и об этом говорится. Не принял сам сервер
+   (нет места, перегружен) или вошёл другой человек — команда ждёт в очереди,
+   работа с компьютера не уходит (22.12.2026). Синхронизирует только
    вкладка, которая пишет. Архив тоже на сервере (24.10.2026): уход заказа в
    архив — строки с cold, указатель Sales и выписки — строки _archive;
    опрос и Download приносят архивные строки без данных, на компьютер они не
@@ -20,7 +22,8 @@
    сочла бы чужую строку изменённой и отправила её обратно.
    Склад cloud: ref — адрес сервера, с которым связана эта база; since —
    курсор erp_changes; n — счётчик очереди; v␀tbl␀id — версия строки;
-   o␀000000000001 — команда в очереди; b␀scan — блоки внутренних номеров;
+   o␀000000000001 — команда в очереди (by — чей вход её сделал); lost — строки
+   и группы, чья прошлая команда отклонена; b␀scan — блоки внутренних номеров;
    r␀tbl␀id — строка, которую сервер перенумеровал: опрос возьмёт её копию.
    Номера (владелец, 23.10.2026): заказы, квоты, счета, возвраты (с 08.11),
    PS, NCR и документы закупки — подряд с сервера: компьютер ставит свой следующий, сервер при
@@ -45,7 +48,7 @@ const CLOUD_BLOCK={
  glass:[1000,()=>DB.glassPieceSeq],unit:[500,()=>DB.glassUnitIdSeq],scan:[1000,()=>DB.stationScanSeq],
  offcut:[100,()=>DB.stockOffcutSeq],batch:[20,()=>typeof salesBatchTop==='function'?salesBatchTop():0],journal:[50,()=>finJournalTop()]};
 let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,vers:new Map(),out:[],parked:0,parkN:0,replay:[],scanFail:[],warnNames:[],intent:null,lost:new Set(),lostGrp:new Set(),blocks:new Map(),blockDirty:new Set(),refresh:new Set(),
- uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,at:''};
+ uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',at:''};
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
 function cloudKey(tbl,id){return tbl+'\u0000'+id;}
 /* Следующий внутренний номер name. Без связи — local, как раньше; связь
@@ -148,10 +151,22 @@ async function cloudLoadHead(){
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.head=true;s.blocksRead=true;
 }
 async function cloudLoad(){
- /* Сначала версии, порциями; очередь и отложенные правки — последними, одним чтением: правка, сделанная тем временем, уже среди них. */
+ const s=cloudSync;
+ /* Записанное в пути — сначала на диск: иначе прочлась бы вчерашняя очередь. */
+ if(!await storageFlush())return;
+ /* Сначала версии, порциями; очередь и отложенные правки — последними, одним чтением. */
  const vers=new Map();await storageIdbCloudVers((keys,values)=>keys.forEach((k,i)=>vers.set(k.slice(2),values[i])));
- const got=await storageIdbCloudHead(),s=cloudSync,head=s.head,parked=[];
- s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;
+ /* Правка, сделанная в миг чтения, в него не попадала: оставалась отложенной при «Synced», а следующий F5 писал её —
+    старую — поверх новой у всех (аудит 22.12.2026, №2). Пока за время чтения появилась ещё одна (parkN) — читаем снова. */
+ let got;
+ for(;;){
+  if(!await storageFlush())return;
+  if(storageBusy||storageQueued)continue;
+  const n=s.parkN;got=await storageIdbCloudHead();
+  if(s.parkN===n)break;
+ }
+ const head=s.head,parked=[];
+ s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;s.lost=new Set();s.lostGrp=new Set();
  got.keys.forEach((k,i)=>{
   const v=got.values[i];
   if(k==='ref')s.ref=v;else if(k==='base')s.base=v;else if(k==='since')s.since=+v||0;else if(k==='n')s.n=+v||0;
@@ -163,6 +178,7 @@ async function cloudLoad(){
   else if(k.startsWith('p\u0000'))s.replay.push({key:k,intent:v});
   else if(k==='f')s.scanFail=Array.isArray(v)?v:[];
   else if(k==='rt')s.rights=Array.isArray(v)?v:null;
+  else if(k==='lost'&&v){s.lost=new Set(v.rows);s.lostGrp=new Set(v.grps);}
  });
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;
  /* Правки, сделанные до чтения склада, — в очередь теперь: каждая своей
@@ -265,6 +281,8 @@ function cloudCheckKeys(rows){
    строки — её не должно быть на сервере (ver 0). Строка уже есть в очереди —
    chain: версию даст ответ на ту команду (иначе вторая правка подряд без
    сети спорила бы с первой). */
+/* Чей вход на сервере сейчас: команда помнит его (by) — права на неё у этого человека. */
+function cloudWho(){const c=cloudConfig();return c.session&&c.session.email||'';}
 function cloudOutbox(changes,park){
  const s=cloudSync,intent=park?park.intent||null:s.intent;if(!park)s.intent=null;
  const rows=changes.filter(c=>!c.coldClear&&c.tbl&&!(c.tbl==='_meta'&&/Seq$/.test(c.id)));
@@ -275,7 +293,7 @@ function cloudOutbox(changes,park){
      сверки — сейчас: потом в storageBase уже новая строка. */
   if(!s.loaded&&s.on&&!s.uploading&&rows.length){
    const key='e\u0000'+String(Date.now()).padStart(15,'0')+'.'+String(++s.parkN).padStart(6,'0');
-   ops.push([key,{rows,guard:[...cloudCheckKeys(rows).values()],intent}]);
+   ops.push([key,{rows,guard:[...cloudCheckKeys(rows).values()],intent,by:cloudWho()}]);
    return {ops,done(){s.parked++;}};
   }
   if(s.uploading)rows.forEach(c=>s.dirty.set(cloudKey(c.tbl,c.id),c));
@@ -294,7 +312,7 @@ function cloudOutbox(changes,park){
   part.forEach(c=>{const k=cloudKey(c.tbl,c.id),v=s.vers.get(k);
    if(queued.has(k))expect.push({tbl:c.tbl,id:c.id,chain:true});else if(v)expect.push({tbl:c.tbl,id:c.id,ver:v});else if(!c.del){expect.push({tbl:c.tbl,id:c.id,ver:0});fresh.add(c);}
    queued.add(k);});
-  const cmd={id:cloudId(),expect,changes:part.map(cloudChange)};
+  const cmd={id:cloudId(),by:park?park.by||'':cloudWho(),expect,changes:part.map(cloudChange)};
   cmd.changes.forEach((x,i)=>{const num=fresh.has(part[i])&&!x.cold&&cloudNumber(part[i]);if(num)x.number=num;});
   if(grp){cmd.grp=Object.assign({part:pi},grp);cmd.changes.forEach(x=>keys.push(cloudRowOf(x)));if(pi===grp.total-1)cmd.keys=keys;}
   /* Что сделал человек (скан, Undo) — чтобы повторить, если сервер откажет. */
@@ -389,58 +407,104 @@ async function cloudPushAll(){
  await cloudPushQueue();
  if(cloudReplayRun())await cloudPushQueue();
 }
-/* Ошибка связи и входа — подождать; другая ошибка сервера (statement
-   timeout, Bad document number) три раза подряд — команда не держит всю
-   очередь, а отклоняется, как конфликт (С2). */
-const CLOUD_RETRY_RE=/No connection|JWT|refresh token|Not signed in|Set the server|extra characters|Server update needed/i;
-async function cloudPushQueue(){
+/* Почему сервер не записал команду (аудит 22.12.2026, №1: база стала «только чтение», и каждый компьютер после трёх
+   отказов сам стирал свою работу). wait — связь или вход: ждёт вся очередь; down — сервер полон или не отвечает: то же;
+   data — не подходят сами данные (Bad document number): после трёх раз команда отклоняется, как конфликт (С2); hold —
+   остальное (statement timeout): после трёх раз команда откладывается, очередь идёт дальше, через CLOUD_HOLD_MS — снова.
+   Код ошибки Postgres и HTTP — из cloudFetch. */
+const CLOUD_RETRY_RE=/No connection|JWT|refresh token|Not signed in|Set the server|extra characters|Server update needed|Not a member/i;
+const CLOUD_FULL_RE=/read-only transaction|disk full|No space left/i;
+const CLOUD_HOLD_MS=300e3;
+function cloudErrorKind(e){
+ const m=String(e&&e.message||''),c=String(e&&e.code||''),st=+(e&&e.status)||0;
+ if(CLOUD_RETRY_RE.test(m)||c==='42501')return 'wait';
+ if(/^(25006|53|57P|58|08|PGRST00)/.test(c)||st===429||st>500||st===500&&!c||CLOUD_FULL_RE.test(m)||/Server error (429|5\d\d)/.test(m))return 'down';
+ if(/^(2[1-3]|54|P0)/.test(c)||!c&&[400,409,413,422].includes(st)||/^(Bad |Each change|Changes and|Command id)/.test(m))return 'data';
+ return 'hold';
+}
+function cloudDownText(e){return CLOUD_FULL_RE.test(String(e&&e.message||''))||/^(25006|53100)$/.test(String(e&&e.code||''))?'Server is full':'Server is busy';}
+/* Следующая команда к отправке. Отложенные (hold) пропускаются, и с ними — те, что правят их же строки: ушли бы раньше —
+   отложенная потом спорила бы с ними. */
+function cloudNext(){
+ const rows=new Set(),grps=new Set();
+ for(const c of cloudSync.out){
+  if(!c.hold&&(c.grp&&grps.has(c.grp.id)||c.expect.some(e=>e.chain&&rows.has(cloudKey(e.tbl,e.id)))))c.hold={why:'after',at:Date.now()};
+  if(!c.hold)return c;
+  cloudCmdRows(c).forEach(x=>rows.add(cloudKey(x.tbl,x.id)));if(c.grp)grps.add(c.grp.id);
+ }
+ return null;
+}
+function cloudHold(cmd,why){cmd.hold={why,at:Date.now()};}
+/* Отложенные сервером — снова в очередь, когда прошло CLOUD_HOLD_MS; чужие ждут входа (cloudLoad читает очередь заново). */
+function cloudHoldDone(){
+ const s=cloudSync,due=s.out.some(c=>c.hold&&c.hold.why==='server'&&Date.now()-c.hold.at>=CLOUD_HOLD_MS);if(!due)return;
+ s.out.forEach(c=>{if(c.hold&&c.hold.why!=='login'){delete c.hold;c.fails=0;}});
+}
+/* Отклонённые строки помнит и диск: F5 посреди очереди их терял, и вторая правка подряд уходила со свежей версией —
+   поверх того, что записал другой компьютер (аудит 22.12.2026, №3). Очередь кончилась — забыть. */
+function cloudLostOps(){
  const s=cloudSync;
- while(s.out.length){
-  const cmd=s.out[0],ops=[[cmd.key,null]];
+ if(!s.out.some(c=>!c.hold)){s.lost.clear();s.lostGrp.clear();}
+ return [['lost',s.lost.size||s.lostGrp.size?{rows:[...s.lost],grps:[...s.lostGrp]}:null]];
+}
+async function cloudPushQueue(){
+ const s=cloudSync;cloudHoldDone();
+ for(let cmd;cmd=cloudNext();){
+  const ops=[[cmd.key,null]],done=()=>{s.out.splice(s.out.indexOf(cmd),1);},me=cloudWho();
+  /* Большой Save другого человека: части на сервере — под его входом, отсюда их не собрать. */
+  if(cmd.grp&&cmd.by&&cmd.by!==me){cloudHold(cmd,'login');continue;}
   /* Строка, чья прошлая команда не прошла, не уходит и следующей; часть
      группы, которая не ушла, — и вся группа (сервер откажет последней). */
   const lost=cmd.expect.some(e=>e.chain&&s.lost.has(cloudKey(e.tbl,e.id)))||!!cmd.grp&&s.lostGrp.has(cmd.grp.id);
   const expect=cmd.expect.map(e=>e.chain?{tbl:e.tbl,id:e.id,ver:s.vers.get(cloudKey(e.tbl,e.id))||0}:e);
-  if(lost&&cmd.grp&&!cmd.keys){s.lostGrp.add(cmd.grp.id);s.out.shift();cloudWriteLocal([],ops);continue;}
+  if(lost&&cmd.grp&&!cmd.keys){s.lostGrp.add(cmd.grp.id);done();cloudWriteLocal([],ops.concat(cloudLostOps()));continue;}
   let r={ok:false,conflict:[]};
   if(!lost)try{r=await cloudRpc('erp_apply',Object.assign({command_id:cmd.id,build:storageBuildId(),device:cloudDevice(),expect,changes:cmd.changes},cmd.grp?{grp:cmd.grp}:{}));cmd.fails=0;}
-  catch(e){if(CLOUD_RETRY_RE.test(e.message)||(cmd.fails=(cmd.fails||0)+1)<3)throw e;r={ok:false,conflict:[],failed:e.message};}
-  if(s.out[0]!==cmd)return;
+  catch(e){
+   const kind=cloudErrorKind(e);
+   if(kind==='wait'||kind==='down'||(cmd.fails=(cmd.fails||0)+1)<3)throw e;
+   if(kind==='hold'){if(s.out.includes(cmd))cloudHold(cmd,'server');continue;}
+   r={ok:false,conflict:[],failed:e.message};
+  }
+  if(!s.out.includes(cmd))return;
+  /* Нет доступа у того, кто вошёл сейчас, а сделал команду другой (оплата бухгалтера без связи, за тем же компьютером
+     вошёл продавец) — она ждёт своего человека (аудит 22.12.2026, №4). Ответ «нет доступа» сервер запомнил за номером
+     команды — нужен новый. */
+  if(r&&r.denied&&cmd.by!==me){cmd.id=cloudId();const {key,hold,fails,...keep}=cmd;cloudHold(cmd,'login');cloudWriteLocal([],[[key,keep]]);continue;}
   /* Часть группы принята на хранение — версии даст последняя. */
-  if(r&&r.ok&&r.staged){s.out.shift();cloudWriteLocal([],ops);continue;}
+  if(r&&r.ok&&r.staged){done();cloudWriteLocal([],ops);continue;}
   if(cmd.keys)s.lostGrp.delete(cmd.grp.id);
   const rows=cloudCmdRows(cmd);
   if(r&&r.ok){
    rows.forEach(c=>{const k=cloudKey(c.tbl,c.id),v=r.vers&&r.vers[c.tbl+'|'+c.id];
     if(c.del||!v){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}else{s.vers.set(k,v);ops.push(['v\u0000'+k,v]);}});
-   s.out.shift();
+   done();
    /* Номер занят: сервер дал следующий. Строки команды — серверной копией
       с опросом; в очереди и в открытом заказе старый номер меняется. */
    const moved=rows.map(c=>c.num&&[c.num,r.numbers&&r.numbers[c.tbl+'|'+c.id]]).filter(m=>m&&m[1]&&m[1]!==m[0]);
    if(moved.length){
-    s.out.forEach(o=>{if(cloudRenumber(o.changes,moved)){o.renum=true;const{key,...keep}=o;ops.push([key,keep]);}});
+    s.out.forEach(o=>{if(cloudRenumber(o.changes,moved)){o.renum=true;const{key,hold,fails,...keep}=o;ops.push([key,keep]);}});
     if(typeof soDraft!=='undefined'&&soDraft)moved.forEach(([a,b])=>{if(soDraft.businessNumber===a)soDraft.businessNumber=b;});
     /* Номер сменился — видно, пока не закрыли: печать до этого шла с DRAFT (С3). */
     cloudWarnNames(moved.map(([a,b])=>a+' → '+b),'Number changed');s.warnAt=0;
    }
    if(moved.length||cmd.renum)rows.forEach(c=>{if(c.del)return;const k=cloudKey(c.tbl,c.id);s.refresh.add(k);ops.push(['r\u0000'+k,1]);});
-   if(!s.out.length){s.lost.clear();s.lostGrp.clear();}cloudWriteLocal([],ops);continue;
+   cloudWriteLocal([],ops.concat(cloudLostOps()));continue;
   }
   /* Отказ: строки команды (группы — все) — как на сервере сейчас. */
   const keys=rows.map(c=>({tbl:c.tbl,id:c.id}));
   const now=await cloudRpc('erp_get',{keys});
-  if(s.out[0]!==cmd)return;
+  if(!s.out.includes(cmd))return;
   /* Имена — до того, как строки станут серверной копией. */
   const names=cmd.intent&&!r.denied?[]:cloudRejectNames(cmd,r);
   /* Строка ушла в архив на другом ПК — так и сказать (Т5), а не «изменена». */
   const gone=new Set((Array.isArray(now)?now:[]).filter(x=>x&&x.cold).map(x=>cloudKey(x.tbl,x.id)));
   const archived=gone.size&&!r.denied&&!r.failed?cloudRejectNames(cmd,{conflict:(r.conflict||[]).filter(x=>gone.has(cloudKey(x.tbl,x.id)))}):[];
-  s.out.shift();keys.forEach(k=>s.lost.add(cloudKey(k.tbl,k.id)));
+  done();keys.forEach(k=>s.lost.add(cloudKey(k.tbl,k.id)));ops.push(...cloudLostOps());
   /* Скан и Undo повторятся на свежих строках (cloudReplayRun): записан с
      отказом тем же write — F5 посреди не теряет. */
   if(cmd.intent&&!r.denied){const k='p\u0000'+cmd.key.slice(2);ops.push([k,cmd.intent]);s.replay.push({key:k,intent:cmd.intent});}
   cloudApplyServer(Array.isArray(now)?now:[],keys,ops);
-  if(!s.out.length){s.lost.clear();s.lostGrp.clear();}
   if(r.denied)cloudWarn('No access on server: '+r.denied.join(', ')+'. Server copy shown.');
   else if(archived.length)cloudWarnNames(archived,'Went to the archive on another computer');
   else if(names.length)cloudWarnNames(names,r.failed?'Not accepted by the server ('+String(r.failed).slice(0,80)+')':'Changed on another computer');
@@ -580,27 +644,47 @@ async function cloudSyncTick(){
   try{
    if(!s.loaded)await cloudLoad();
    /* Чья это база: до первой отправки и перед каждой (cloudBaseCheck). */
-   if(s.on&&storageWriter&&!s.newBase&&(s.base==null||s.out.length))await cloudBaseCheck();
-   if(s.on&&storageWriter&&!s.newBase){await cloudPushAll();await cloudRightsCheck();await cloudPull();await cloudBlocksFill();s.offline=false;s.error='';s.wait=CLOUD_POLL_MS;s.at=new Date().toISOString();}
+   if(s.loaded&&s.on&&storageWriter&&!s.newBase&&(s.base==null||s.out.some(c=>!c.hold)))await cloudBaseCheck();
+   if(s.loaded&&s.on&&storageWriter&&!s.newBase){await cloudPushAll();await cloudRightsCheck();await cloudPull();await cloudBlocksFill();s.offline=false;s.error='';s.down='';s.wait=CLOUD_POLL_MS;s.at=new Date().toISOString();}
   }catch(e){
    /* Просрочен вход: сырой ответ сервера людям ни о чём не говорит. */
-   if(/No connection/.test(e.message))s.offline=true;else s.error=/JWT|refresh token/i.test(e.message)?'Sign in to the server again.':e.message;
+   const kind=cloudErrorKind(e);s.offline=false;s.error='';s.down='';
+   if(/No connection/.test(e.message))s.offline=true;else if(kind==='down'||kind==='hold')s.down=cloudDownText(e);else s.error=/JWT|refresh token/i.test(e.message)?'Sign in to the server again.':e.message;
    s.wait=Math.min(60000,s.wait*2);
   }finally{s.running=false;}
  }
  if(cloudSyncText()!==was)afterRender();
  if(!s.timer&&!window.GF_CLOUD_MANUAL)s.timer=setTimeout(cloudSyncTick,s.wait);
 }
+/* Сколько правок ещё не на сервере и чего они ждут: '' — своей очереди; имя — входа этого человека; retry — сервер не
+   принял, повторим сами. */
+function cloudWaiting(){
+ const s=cloudSync,n=s.out.length+(s.loaded?0:s.parked||0),left=s.out.filter(c=>c.hold&&c.hold.why!=='after');
+ if(!n||s.out.some(c=>!c.hold)||!left.length)return {n,why:''};
+ const c=left.find(c=>c.hold.why==='login');if(!c)return {n,why:'retry'};
+ const u=(DB.user||[]).find(u=>u&&u.email&&u.email===c.by);return {n,why:u&&u.name||c.by||'another sign-in'};
+}
+/* Полоса сверху, на станции тоже: на сервере кончилось место — новое копится только здесь. */
+function cloudServerFullText(){const s=cloudSync,{n}=cloudWaiting();return s.on&&s.down==='Server is full'?'Server is full. '+(n?n+' changes wait on this computer. ':'')+'Tell admin.':'';}
+/* За тем же компьютером входит другой человек — сначала уходит очередь прежнего, под его входом. Не успела за
+   CLOUD_BEFORE_MS (нет связи, сервер занят) — ждёт его в очереди (by). */
+let CLOUD_BEFORE_MS=15000;
+async function cloudSendBefore(){
+ const s=cloudSync,end=Date.now()+CLOUD_BEFORE_MS,rest=ms=>new Promise(r=>setTimeout(r,ms));
+ if(!s.on||!(s.out.length||s.parked)||!storageWriter)return;
+ await Promise.race([(async()=>{while(s.running&&Date.now()<end)await rest(100);await cloudSyncTick();})(),rest(CLOUD_BEFORE_MS)]);
+}
 /* Статус — в Users → Cloud и внизу экрана. */
 function cloudSyncText(){
- const s=cloudSync,n=s.out.length+(s.loaded?0:s.parked||0);
+ const s=cloudSync,{n,why}=cloudWaiting();
  if(s.busy)return s.busy;
  if(!s.on)return '';
  if(s.newBase)return 'Server has a new database · Download';
  if(!cloudConfig().session)return 'Sign in to sync'+(n?' · '+n+' waiting':'');
  if(s.offline)return 'Offline · '+n+' waiting';
+ if(s.down)return s.down+(n?' · '+n+' waiting':'');
  if(s.error)return s.error;
- return n?n+' waiting':'Synced';
+ return n?n+' waiting'+(why==='retry'?' · will retry':why?' for '+why:''):'Synced';
 }
 /* Связать базы. Upload — эта база становится серверной (сервер пуст).
    Download — эта база заменяется серверной. Stop — компьютер больше не
@@ -611,7 +695,7 @@ async function cloudSaveAll(ref,since,vers,base){
   const st=tx.objectStore('cloud');st.clear();
   if(ref){st.put(ref,'ref');st.put(base||'','base');st.put(since,'since');st.put(0,'n');vers.forEach((v,k)=>st.put(v,'v\u0000'+k));}
  });
- Object.assign(cloudSync,{loaded:true,on:!!ref,ref:ref||'',base:ref?base||'':null,newBase:false,since:since||0,n:0,vers:ref?vers:new Map(),out:[],parked:0,replay:[],scanFail:[],blocksRead:true,blocks:new Map(),blockDirty:new Set(),refresh:new Set()});
+ Object.assign(cloudSync,{loaded:true,on:!!ref,ref:ref||'',base:ref?base||'':null,newBase:false,since:since||0,n:0,vers:ref?vers:new Map(),out:[],lost:new Set(),lostGrp:new Set(),down:'',parked:0,replay:[],scanFail:[],blocksRead:true,blocks:new Map(),blockDirty:new Set(),refresh:new Set()});
 }
 async function cloudRun(label,fn){
  const s=cloudSync;
@@ -714,7 +798,8 @@ function cloudJournalUnique(state){
 function cloudDownload(){
  return cloudRun('Downloading…',async()=>{
   const s=cloudSync,url=cloudConfig().url;
-  if(s.out.length&&!confirm(s.out.length+' changes here are not on the server yet and will be lost. Download anyway?'))return false;
+  const wait=cloudWaiting().n;
+  if(wait&&!confirm(wait+' changes here are not on the server yet and will be lost. Download anyway?'))return false;
   const got=new Map();let since=0;
   for(;;){
    const r=await cloudRpc('erp_changes',{since,lim:1000});
@@ -743,7 +828,7 @@ function cloudDownload(){
  });
 }
 async function cloudSyncStop(){
- const n=cloudSync.out.length;
+ const n=cloudWaiting().n;
  if(!confirm(n?n+' changes are not on the server yet. Stop syncing anyway?':'Stop syncing this computer?'))return false;
  return cloudRun('Stopping…',async()=>{await cloudSaveAll('',0,null);cloudSync.warn='';return true;});
 }
