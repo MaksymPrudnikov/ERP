@@ -446,6 +446,13 @@ function cutUiOverSize(glass,key){
 }
 function cutUiOpenBatch(number){cutInfo=null;glassBatchOpen(number);glassBatchDetailTab='optimization';render();}
 function cutUiRotate(step){cutUiRun(()=>cutPieceRotate(cutUi.batch,cutUi.sel,step));}
+/* Узорное стекло: все такие же — поперёк или обратно, непорезанные листы раскладываются заново. */
+function cutUiAcross(ids){
+ const number=cutUi.batch,plan=cutPlanFor(number),warn=plan&&!plan.reset&&!cutEstIs(number)?cutResetWarn(number):'';
+ if(warn&&!confirm('Rotate and lay the sheets again?'+warn))return;
+ const r=cutAcrossSet(number,ids);if(r.error){cutNotice=r.error;return render();}
+ return cutUiBuild(number);
+}
 function cutUiTake(){cutUiRun(()=>cutPieceTake(cutUi.batch,cutUi.sel));}
 function cutUiLock(){cutUiRun(()=>cutPieceLock(cutUi.batch,cutUi.sel));}
 /* Склад листов и параметры — только в сброшенном раскрое; Build — кнопкой. */
@@ -547,7 +554,7 @@ function cutUiDragStart(e,pieceId){
  cutUi.drag=pieceId;cutUi.sel=pieceId;cutUi.dropBox=null;
  /* Размер детали — один раз на весь перенос, а не на каждое движение мыши. */
  const plan=cutPlanFor(cutUi.batch),at=plan&&cutFind(plan,pieceId),src=plan&&cutPiecesOf(cutUi.batch,plan.settings||{}).find(p=>p.piece===pieceId);
- cutUi.dragDim=at?{w:at.piece.w,h:at.piece.h,shape:!!at.piece.shape}:src?{w:src.w,h:src.h,shape:!!src.shape}:null;
+ cutUi.dragDim=at?{w:at.piece.w,h:at.piece.h,shape:!!at.piece.shape}:src?(cutFollows(src,cutGroupParams(plan.groups.find(g=>g.glass===src.glass&&g.mm===src.mm)||{mm:src.mm,sheet:{w:0,h:0}}))&&src.lay?{w:src.h,h:src.w,shape:!!src.shape}:{w:src.w,h:src.h,shape:!!src.shape}):null;
  try{e.dataTransfer.setData('text/plain',pieceId);e.dataTransfer.effectAllowed='move';}catch(x){}
 }
 /* ------------------------------ Мышь на листе ------------------------------
@@ -708,6 +715,8 @@ function cutUiMenu(e,glass,no){
   if(cutUi.sel!==id){cutUi.sel=id;render();}
   rows.push(`<div class="cut-menu-head">${esc(id)}${p?' · '+esc(frac16(p.w))+' × '+esc(frac16(p.h))+'″':''}</div>`);
   act('Rotate 90°','R',()=>cutUiRotate(),'data-cut-menu="rotate"');
+  const same=cutSameSize(cutUi.batch,id),like=same.length?(cutPieceTurn(p)%2?[p.h,p.w]:[p.w,p.h]):null;
+  if(same.length>1)act('Rotate all '+frac16(like[0])+' × '+frac16(like[1])+' · ×'+same.length,'',()=>cutUiAcross(same),'data-cut-menu="rotate-all"');
   if(p&&p.shape)act('Rotate 180°','⇧R',()=>cutUiRotate(2),'data-cut-menu="rotate-180"');
   act('Take off the sheet','Del',()=>cutUiTake(),'data-cut-menu="take"');
   act(p&&p.locked?'Unlock glass':'Lock glass','L',()=>cutUiLock(),'data-cut-menu="lock"');
@@ -1069,11 +1078,13 @@ function cutSumSheet(group,sheet){
  return `<span class="cut-sheet-size">${id?`<span class="pill ok">${esc(id)}</span> `:''}${esc(frac16(z.w))} × ${esc(frac16(z.h))}″ · ${sheet.pieces.length} glass${(sheet.stock||[]).length?' · stock '+sheet.stock.length:''}</span>
   <div class="cut-tiles cut-tiles-sheet" data-cut-current>${cutTile('Used %',cutNum(cutPct(sheet.used,area),1)+'%','use',1)}${cutTile('Used',cutNum(sheet.used,1)+' ft²','use')}${cutTile('Scrap',cutNum(sheet.gross,1)+' ft²','waste')}${cutTile('Net',cutNum(sheet.net,1)+' ft²','waste')}</div>`;
 }
+/* Куда рисунок у готового стекла — стрелкой у размера; лежит поперёк — жёлтой. На листе рисунка нет (владелец, 22.12.2026). */
+function cutDirMark(p,placed){const x=cutIsAcross(p,placed);return ` <span class="cut-dir${x?' warn':''}" title="${x?'Across the pattern':'Pattern direction'}">${salesPatternArrow(p.dir)}</span>`;}
 function cutPieceRow(p,at,sel,lock){
  const place=at?at.sheet.no+' · '+(at.index+1):'—',view=cutUiPreview(),pick=cutPicks().has(p.piece);
  return `<tr data-cut-list="${esc(p.piece)}" class="${sel?'on':''}${pick?' pick':''}${p.off?' off':''}"${view?'':` draggable="true" ${onAct('dragstart',cutUiDragStart,EVENT,String(p.piece??''))} ${onAct('mousedown',cutUiShiftDown,EVENT)} ${onAct('click',cutUiPick,String(p.piece??''),EVENT)} ${onAct('contextmenu',cutUiListMenu,EVENT,String(p.piece??''))}`} ${onAct('mouseenter',cutUiHover,String(p.piece??''))} ${onAct('mouseleave',cutUiHover,'')}>
   <td><input type="checkbox" data-cut-on ${p.off?'':'checked'} ${lock?'disabled':''} aria-label="Cut ${esc(p.piece)}" ${onAct('click',actStop,EVENT)} ${onAct('change',cutUiSetOn,String(p.piece??''),EL_CHECKED)}></td>
-  <td class="gb-piece">${esc(p.piece)}</td><td class="nowrap">${esc(frac16(p.w))} × ${esc(frac16(p.h))}″${p.shape?' <span class="pill">shape</span>':''}</td>
+  <td class="gb-piece">${esc(p.piece)}</td><td class="nowrap">${esc(frac16(p.w))} × ${esc(frac16(p.h))}″${p.lay==null?'':cutDirMark(p,at&&at.piece)}${p.shape?' <span class="pill">shape</span>':''}</td>
   <td>${view?`${esc(p.order)} / ${p.line}`:`<button type="button" class="gb-link" data-cut-open="${esc(p.orderId)}" title="Open the order and its shape" ${onActStop('click',optimizationOpenOrder,String(p.orderId??''))}>${esc(p.order)} / ${p.line}</button>`}${p.mark?' · '+esc(p.mark):''}</td><td>${esc(p.customer)}</td>
   <td class="n"><input type="text" inputmode="numeric" maxlength="2" data-cut-priority value="${p.priority||''}" placeholder="—" ${lock?'disabled title="Reset first"':''} aria-label="Priority, 10 is the most urgent" ${onAct('click',actStop,EVENT)} ${onAct('change',cutUiPrioInput,String(p.piece??''),EL_VALUE)} ${onAct('paste',cutUiPrioPaste,EVENT,String(p.piece??''))}></td>
   <td class="n">${place}</td></tr>`;
@@ -1088,7 +1099,7 @@ function cutListColumns(ctx){
  const place=p=>{const a=ctx.at.get(p.piece);return a?a.sheet.no+' · '+(a.index+1):'';};
  /* Cut size — целиком: «143 15/16 × 95 15/16″» ~108 px текста; место — у Glass ID и Order. */
  return [{k:'piece',label:ctx.est?'Glass':'Glass ID',type:'text',td:1,w:72,v:p=>p.piece},
-  {k:'size',label:'Cut size',type:'text',td:2,w:124,minW:124,v:p=>frac16(p.w)+' × '+frac16(p.h)+(p.shape?' shape':'')},
+  {k:'size',label:'Cut size',type:'text',td:2,w:ctx.dir?146:124,minW:ctx.dir?146:124,v:p=>frac16(p.w)+' × '+frac16(p.h)+(p.shape?' shape':'')},
   {k:'order',label:'Order',type:'text',td:3,w:76,v:p=>p.order+' / '+p.line+(p.mark?' · '+p.mark:'')},
   {k:'customer',label:'Customer',type:'text',td:4,w:40,v:p=>p.customer||''},
   {k:'pri',label:'Pri',type:'number',td:5,w:46,v:p=>p.priority||''},
@@ -1276,7 +1287,7 @@ function viewCutLayout(b){
  const sortMark=by=>s.sort&&s.sort.by===by?(s.sort.dir>0?' ▲':' ▼'):'';
  const sortTh=(by,label,cls)=>`<th${cls?' class="'+cls+'"':''}><button type="button" class="gb-link cut-sort${s.sort&&s.sort.by===by?' on':''}" data-cut-sort="${by}" ${onAct('click',cutUiSort,String(by))}>${label}${sortMark(by)}</button></th>`;
  const listTable=body=>`<table class="sl-table cut-list"><thead><tr><th></th>${sortTh('piece',est?'Glass':'Glass ID')}${sortTh('size','Cut size')}${sortTh('order','Order')}${sortTh('customer','Customer')}${sortTh('pri','Pri','n')}${sortTh('sheet','Sheet','n')}</tr></thead><tbody>${body}</tbody></table>`;
- cutListCtx={batch:b.number,waiting,onSheet,off,at:locations,sel:s.sel,lock,est,table:listTable,sort:list=>cutSortPieces(list,at)};
+ cutListCtx={dir:listed.some(p=>p.lay!=null),batch:b.number,waiting,onSheet,off,at:locations,sel:s.sel,lock,est,table:listTable,sort:list=>cutSortPieces(list,at)};
  const selAt=s.sel?at(s.sel):null,selSrc=pieces.find(p=>p.piece===s.sel);
  const actions=selSrc?`<div class="cut-actions" data-cut-actions><b>${esc(selSrc.piece)}</b><span class="mut">${esc(frac16(selSrc.w))} × ${esc(frac16(selSrc.h))}″ · ${esc(selSrc.order)} / ${selSrc.line}</span><span class="sp"></span>
   <button type="button" data-cut-rotate ${selAt?'':'disabled'} ${onAct('click',cutUiRotate)}>Rotate 90°</button>
@@ -1363,8 +1374,8 @@ function viewCutLayout(b){
     сортировка важна не от номера, а от размера, и мне нужно кликать» —
     видно 10 строк, остальные прокруткой; клик по заголовку сортирует,
     по умолчанию Size, крупные сверху. */
- const homeless=group&&!est?waiting.filter(p=>p.glass===group.glass&&p.mm===group.mm):[],rot=group&&group.params&&group.params.rotate;
- const fitsAny=x=>homeless.some(p=>p.w<=x.w+1e-6&&p.h<=x.h+1e-6||rot&&!p.norot&&p.h<=x.w+1e-6&&p.w<=x.h+1e-6);
+ const homeless=group&&!est?waiting.filter(p=>p.glass===group.glass&&p.mm===group.mm):[],fitP=group?Object.assign({},group.params,{follow:!(group.pick&&group.pick.follow===false)}):null;
+ const fitsAny=x=>homeless.some(p=>cutFitsIn(p,x.w,x.h,fitP));
  const rackFit=homeless.length>0&&s.rackFit!==false,rackQ=String(s.rackQ||'').trim().toLowerCase();
  const rackText=x=>(x.id+' '+frac16(x.w)+' × '+frac16(x.h)+' '+frac16(x.w)+' x '+frac16(x.h)).toLowerCase();
  const rackFrom=id=>{const r=(DB.stockOffcut||[]).find(o=>o&&o.id===id);return r?r.batch+(r.sheet?' · sheet '+r.sheet:''):'';};
@@ -1389,7 +1400,7 @@ ${pickedRows}
 </tbody></table></div>${rackBlock}
   <div class="cut-knobs">
    <b class="cut-knobs-head">Leftover kept if</b>${num('W','minOffcutW',frac16(group.params.minOffcutW))}${num('× H','minOffcutH',frac16(group.params.minOffcutH))}<span class="mut">in or</span>${num('','minOffcutFt2',frac16(group.params.minOffcutFt2))}<span class="mut">ft²</span>
-   <label class="chk"><input type="checkbox" data-cut-rot ${group.params.rotate?'checked':''} ${dis} ${onAct('change',cutUiParam,String(group.glass??''),'rotate',EL_CHECKED)}> Rotate glass</label>
+   ${pieces.some(p=>p.glass===group.glass&&p.lay!=null)?`<label class="chk"><input type="checkbox" data-cut-follow ${fitP.follow?'checked':''} ${dis} ${onAct('change',cutUiParam,String(group.glass??''),'follow',EL_CHECKED)}> Follow pattern</label>`:`<label class="chk"><input type="checkbox" data-cut-rot ${group.params.rotate?'checked':''} ${dis} ${onAct('change',cutUiParam,String(group.glass??''),'rotate',EL_CHECKED)}> Rotate glass</label>`}
    <span class="sp"></span>${lock?'':`<button type="button" class="gb-link" data-cut-reset-params ${onAct('click',cutUiResetParams,String(group.glass??''))}>Reset to Master Data</button>`}
    ${built?'<span class="mut" data-cut-locked>Reset to change</span>':''}</div></div>`:'';
  /* Остатки внизу: подсказки (в сток — кнопкой или Split) и то, что уже в
@@ -1412,10 +1423,10 @@ ${pickedRows}
  const overIds=new Set((group&&group.unplaced||[]).filter(x=>x.reason==='Larger than the sheet').map(x=>x.piece)),overList=pieces.filter(p=>overIds.has(p.piece));
  let over='';
  if(overList.length){
-  const big=overList.slice().sort((a,c)=>c.w*c.h-a.w*a.h)[0],rot=group.params&&group.params.rotate;
-  const fitIn=x=>big.w<=x.w+1e-6&&big.h<=x.h+1e-6||rot&&big.h<=x.w+1e-6&&big.w<=x.h+1e-6;
+  const big=overList.slice().sort((a,c)=>c.w*c.h-a.w*a.h)[0];
+  const fitIn=x=>cutFitsIn(big,x.w,x.h,fitP);
   const size=allSizes.slice().sort((a,c)=>a.w*a.h-c.w*c.h).find(fitIn);
-  over=`<div class="cut-need" data-cut-over><span><b>${overList.length} glass larger than the sheet</b> · ${overList.slice(0,4).map(p=>esc(frac16(p.w))+' × '+esc(frac16(p.h))+'″').join(', ')}${overList.length>4?' …':''}</span>
+  over=`<div class="cut-need" data-cut-over><span><b>${overList.length} glass larger than the sheet${fitP.follow&&big.lay!=null?' along the pattern':''}</b> · ${overList.slice(0,4).map(p=>esc(frac16(p.w))+' × '+esc(frac16(p.h))+'″').join(', ')}${overList.length>4?' …':''}</span>
    ${size?`<button type="button" class="pri" data-cut-over-add ${onAct('click',cutUiOverSize,String(group.glass??''),String((cutSheetKey(size))??''))}>+ ${esc(frac16(size.w))} × ${esc(frac16(size.h))}″ without Trim and Border</button>`:'<span class="mut">Larger than any sheet size.</span>'}</div>`;
  }
  /* Стёкла без листа в собранном раскрое — Build the rest: готовые листы
