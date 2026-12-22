@@ -324,7 +324,7 @@ function orderCostLive(o){
  });
  /* Все деньги в ERP — CAD (владелец, 08.12.2026): заказ в другой валюте —
     без выручки для маржи (аудит Codex C2, Qwen К1). */
- const cur=String(o.currency||'CAD').toUpperCase(),t=finOrderTotals(o),revenue=cur==='CAD'&&t&&t.complete?salesMoney(t.grand-(t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
+ const cur=String(o.currency||'CAD').toUpperCase(),t=finOrderTotals(o),revenue=cur==='CAD'&&t&&t.complete?salesMoney(t.grand-(t.taxes!=null?t.taxes:t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
  const r={cost:0,target:costTarget(),revenue,margin:null,pct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,guess:false,lines,miss:[]};
  const miss=new Set();if(cur!=='CAD')miss.add(cur+' order · no margin');
  lines.forEach(l=>{

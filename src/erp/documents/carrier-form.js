@@ -142,7 +142,7 @@ function carrierLabelFields(){
 let carrierLabelPreview=null;
 function carrierLabelTpl(){return carrierLabelPreview?carrierLabelPreview.tpl:formClean(DB.formTemplate&&DB.formTemplate[formUseKey('carrierLabel')],carrierLabelDefault());}
 function carrierLabelCtx(code){
- const t=carrierType(code)||{label:''},fields={code,type:String(t.label||'').toUpperCase(),typeName:t.label||'',date:new Date().toISOString().slice(0,10)};
+ const t=carrierType(code)||{label:''},fields={code,type:String(t.label||'').toUpperCase(),typeName:t.label||'',date:finToday()};
  formCompanyFields().concat(formMyFields()).forEach(f=>{fields[f.k]=f.v;});
  return {field:k=>{let v=fields[k];if(typeof v==='function')v=fields[k]=v();return v==null?'':v;},defs:carrierLabelFields};
 }

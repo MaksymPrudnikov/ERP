@@ -227,7 +227,7 @@ function plFileView(){
 function plFileExport(){
  const s=plFileScope,c=s.indexOf('customer:')===0?salesFindCustomer(s.slice(9)):null,g=s.indexOf('list:')===0?priceListById(s.slice(5)):null;
  const part=c?(c.code||priceFileCustomerName(c)):g?(g.name||'group'):'all';
- customerDownload('prices_'+String(part).replace(/[^A-Za-z0-9-]+/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.csv',priceFileExport(s),'text/csv;charset=utf-8');
+ customerDownload('prices_'+String(part).replace(/[^A-Za-z0-9-]+/g,'_')+'_'+finToday()+'.csv',priceFileExport(s),'text/csv;charset=utf-8');
 }
 function plFileLoad(inp){
  const f=inp.files[0];inp.value='';if(!f)return;

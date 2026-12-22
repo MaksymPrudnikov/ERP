@@ -93,7 +93,7 @@ function repLazy(row,k,fn){
  Object.defineProperty(row,k,{enumerable:true,configurable:true,get(){const v=fn();Object.defineProperty(row,k,{value:v,enumerable:true,configurable:true,writable:true});return v;}});
 }
 function repOrderFacts(){
- const today=finToday(),stamp=[today,(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(','),(DB.shipment||[]).map(s=>s.id+s.status+s.date).join(','),repReadyScanCount()].join('|');
+ const today=finToday(),stamp=[today,(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(','),(DB.shipment||[]).map(s=>s.id+s.status+s.date).join(','),repReadyScanCount(),repCustomerStamp()].join('|');
  if(repOrderCache.stamp===stamp&&repOrderCache.rows)return repOrderCache.rows;
  const rows=[],days=(a,b)=>Math.round((Date.parse(b+'T12:00:00')-Date.parse(a+'T12:00:00'))/864e5);
  /* Когда стекло заказа стало готово к выдаче: последний скан станции готовности. */
@@ -144,7 +144,7 @@ function repOrderFacts(){
    на число стёкол. */
 let repOrderedCache={stamp:'',rows:null};
 function repOrderedFacts(){
- const stamp=(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(',');
+ const stamp=(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(',')+'|'+repCustomerStamp();
  if(repOrderedCache.stamp===stamp&&repOrderedCache.rows)return repOrderedCache.rows;
  const rows=[];
  (DB.salesOrder||[]).forEach(o=>{if(salesIsDraft(o))return;
@@ -231,22 +231,22 @@ function repQuoteFacts(){
 }
 
 /* Оплаты (только с Finance): квитанция — дата, клиент, способ, сумма,
-   сколько разнесено на заказы и сколько осталось на счёте. Отменённые не
-   считаются. */
+   сколько разнесено на заказы и сколько осталось на счёте — за вычетом возвратов, как в Finance (аудит 22.12.2026, №18). Отменённые
+   не считаются. */
 function repReceiptFacts(){
  return (DB.receipt||[]).filter(r=>r&&!r.voided).map(r=>{
   const applied=(r.allocations||[]).reduce((n,a)=>n+(+a.amount||0),0),m=FIN_METHODS.find(x=>x.k===r.method);
   return {...repCustomerInfo(r.customerId),id:r.id,at:r.date,date:r.date,receipt:r.number,customerId:r.customerId||'',method:m?m.label:r.method,currency:r.currency||'CAD',
-   amount:r.amount,applied,onAccount:Math.max(0,r.amount-applied),orders:(r.allocations||[]).length};
+   amount:r.amount,applied,onAccount:Math.max(0,finReceiptOnAccount(r)),orders:(r.allocations||[]).length};
  });
 }
 
 /* Долги (только с Finance): заказ — сумма, оплачено, остаток, срок оплаты,
-   просрочка (как в Finance: finOrderFinancial). */
+   просрочка (как в Finance: finOrderFinancial; черновик — не долг, №17). */
 const REP_BAL_STATUS={paid:'Paid',due:'Due',overpaid:'Overpaid',incomplete:'Not priced',review:'Review',empty:'Empty'};
 function repBalanceFacts(){
  const today=finToday();
- return (DB.salesOrder||[]).filter(o=>o&&!salesIsQuote(o)&&o.status!=='cancelled').map(o=>{
+ return (DB.salesOrder||[]).filter(o=>finOrderCounts(o)&&!salesIsQuote(o)).map(o=>{
   let f=null;try{f=finOrderFinancial(o,today);}catch(e){return null;}
   const b=f.b||{},billed=typeof finBillingDate==='function'?finBillingDate(o)||'':'',late=f.overdue>0;
   return {...repOrderInfo(o),id:o.id,at:billed||o.createdAt||'',billed,due:f.dueOn||'',order:o.businessNumber||'',customerId:o.customerId||'',

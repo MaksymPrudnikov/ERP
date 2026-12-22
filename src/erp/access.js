@@ -79,6 +79,8 @@ function secretsNormalize(u){
  if(typeof u.pin==='string'||typeof u.pin==='number'){const p=String(u.pin);if(USER_PIN_RE.test(p))u.pin=secretMake(p);}
  if(!secretValid(u.pin))delete u.pin;
 }
+/* Сервер прислал нули вместо отпечатка: этому компьютеру пароль и PIN знать не положено (erp_user_lock в tools/supabase/schema.sql). */
+function secretLocked(s){return secretValid(s)&&/^0+$/.test(s.hash);}
 function userPasswordSet(u,password){u.password=secretMake(password);}
 function userPasswordCheck(u,password){return !!u&&secretCheck(u.password,password);}
 function userPinSet(u,pin){u.pin=secretMake(pin);}

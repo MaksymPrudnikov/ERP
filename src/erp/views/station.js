@@ -161,7 +161,7 @@ function stationLoginKey(k){
   if(stationPin.length===4){
    const u=(DB.user||[]).find(x=>x.no===+stationLoginNo);
    if(userPinCheck(u,stationPin))return stationLogin(u.viewProfileId);
-   stationPinError=u&&!userHasPin(u)?'No PIN yet — ask the office':'Wrong number or PIN';
+   stationPinError=u&&!userHasPin(u)?'No PIN yet — ask the office':u&&secretLocked(u.pin)?'This computer needs Production access':'Wrong number or PIN';
    stationLoginNo='';stationLoginStep='no';stationPin='';stationBeep('error');
   }
  }

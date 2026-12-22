@@ -215,7 +215,7 @@ function shapeMetricOverallSvg(mo,key,dir,a,b,pos,feet,mmText,inText,role,side){
     /* Повёрнутое число растёт от своей линии влево: справа от размерной линии
        ему нужен отступ на высоту цифр, иначе линия идёт сквозь него. */
     var tx=side>0?pos-11:pos+22,hx=side>0?pos+20:pos-11;
-    label='<text data-metric-role="'+role+'" x="'+tx+'" y="'+mid+'" text-anchor="middle" font-size="'+fs+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate(-90 '+tx+' '+mid+')'+shapeUpright(mmText,-90,tx,mid-fs*.35)+'">'+shapeXml(mmText)+'</text>'+
+    label='<text data-metric-role="'+role+'" x="'+tx+'" y="'+mid+'" text-anchor="middle" font-size="'+fs+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate(-90 '+tx+' '+mid+')'+shapeUpright(mmText,-90,tx,mid-parseFloat(fs)*.35)+'">'+shapeXml(mmText)+'</text>'+
       (inText?'<g class="shape-inch-reference-layer shape-inch-overall" data-units="in"><text class="shape-inch-reference shape-inch-compact" data-inch-role="'+role+'" x="'+hx+'" y="'+mid+'" text-anchor="middle" font-size="15" font-weight="600" fill="#98a2b3" stroke="#fff" stroke-width="3" paint-order="stroke fill" transform="rotate(-90 '+hx+' '+mid+')">'+shapeXml(inText)+'″</text></g>':'');
     cx=pos;cy=mid;
     line='<line x1="'+pos+'" y1="'+a+'" x2="'+pos+'" y2="'+b+'" stroke="'+c+'" stroke-width="1.15" marker-start="url(#shapeMetricArrow)" marker-end="url(#shapeMetricArrow)"/>';

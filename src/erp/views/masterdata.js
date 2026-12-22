@@ -161,7 +161,9 @@ function viewMdSetup(){
    {k:'value',label:'Value',type:'text',w:190,v:x=>x.builtin?String(s[x.id==='energy'?'energyRate':x.id==='hst'?'hstRate':x.id+'Amount']??''):String(x.value),cell:x=>x.id==='card'?'<span class="mut">by card below</span>':x.builtin?num(x.id==='energy'?'energyRate':x.id==='hst'?'hstRate':x.id+'Amount',x.kind==='percent'?'%':cur):`<span class="md-num"><input type="number" min="0" step="0.01" data-setup-charge-value="${esc(x.id)}" value="${x.value}" ${onAct('change',orderSetupChargeSet,String(x.id),'value',EL_VALUE)}><span class="mut">${x.kind==='percent'?'%':cur}</span></span>`},
    {k:'code',label:'Charge code',type:'list',w:200,v:x=>x.id==='card'?'':((codes.find(c=>c.id===code(x))||{}).name||''),cell:x=>x.id==='card'?'<span class="mut">—</span>':codeSel(x.id,code(x))},
    /* В базе комиссии агента (Agents) — владелец 28.11.2026. */
-   {k:'com',label:'Commission',type:'list',w:120,v:x=>(x.builtin?s[x.id+'Com']:x.com)?'Yes':'No',cell:x=>x.builtin?on(x.id+'Com'):`<input type="checkbox" data-setup-charge-com="${esc(x.id)}" ${x.com?'checked':''} ${onAct('change',orderSetupChargeSet,String(x.id),'com',EL_CHECKED)}>`},
+   {k:'com',label:'Commission',type:'list',w:120,v:x=>(x.builtin?s[x.id+'Com']:x.com)?'Yes':'No',cell:x=>x.builtin?on(x.id+'Com'):`<input type="checkbox" data-setup-charge-com="${esc(x.id)}" ${x.com?'checked':''} ${x.tax?'disabled':''} ${onAct('change',orderSetupChargeSet,String(x.id),'com',EL_CHECKED)}>`},
+   /* Налог — не выручка: не идёт в маржу, Products · sold и комиссию (владелец 22.12.2026). */
+   {k:'tax',label:'Tax',type:'list',w:70,v:x=>(x.builtin?x.id==='hst':x.tax)?'Yes':'No',cell:x=>x.builtin?`<span class="mut">${x.id==='hst'?'Yes':'—'}</span>`:`<input type="checkbox" aria-label="Tax" data-setup-charge-tax="${esc(x.id)}" ${x.tax?'checked':''} ${onAct('change',orderSetupChargeSet,String(x.id),'tax',EL_CHECKED)}>`},
    {k:'means',label:'What it means',type:'text',v:x=>'',cell:x=>`<span class="mut">${x.id==='card'?'Rate by card below':esc(means(x.id,code(x),x.short||x.name))}</span>`}],
   row:i=>({attrs:` data-setup-charge="${esc(i.x.id)}"`,last:i.x.builtin?'':`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupChargeRemove,String(i.x.id))}>×</button>`})});
  /* Коды: колонка на каждый процентный сбор; «What it means» — кто им пользуется. */
@@ -220,7 +222,7 @@ function orderSetupChargeAdd(){const s=DB.orderSetup;s.charges.push({id:'ch-'+Da
 function orderSetupChargeSet(id,k,v){
  const x=DB.orderSetup.charges.find(c=>c.id===id);if(!x)return;
  if(k==='value'){const n=Number(v);if(v===''||!Number.isFinite(n)||n<0){alert('Enter a value of zero or greater.');render();return;}x.value=n;}
- else if(k==='enabled')x.enabled=!!v;else if(k==='com')x.com=!!v;else if(k==='kind')x.kind=v==='percent'?'percent':'fixed';else if(k==='name')x.name=String(v);
+ else if(k==='enabled')x.enabled=!!v;else if(k==='com')x.com=!!v;else if(k==='tax')x.tax=!!v;else if(k==='kind')x.kind=v==='percent'?'percent':'fixed';else if(k==='name')x.name=String(v);
  normalizeOrderSetup();touch();render();
 }
 function orderSetupChargeRemove(id){
@@ -1279,7 +1281,7 @@ function mdTransferCard(){
   <input type="file" id="mdTransferFile" accept=".json,application/json" style="display:none" ${onAct('change',mdTransferPick,EL)}></div>
   ${p&&p.error?`<div class="hint" data-md-import-error>${esc(p.error)}</div>`:''}${p&&p.done?`<div class="hint" data-md-import-done>Imported.</div>`:''}${plan}</div>`;
 }
-function mdTransferExport(){storageDownload('master-data-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(mdExportData(),null,1));}
+function mdTransferExport(){storageDownload('master-data-'+finToday()+'.json',JSON.stringify(mdExportData(),null,1));}
 function mdTransferPick(inp){
  const f=inp.files[0];inp.value='';if(!f)return;
  const r=new FileReader();

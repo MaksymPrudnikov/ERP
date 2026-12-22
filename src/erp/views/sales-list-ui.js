@@ -467,7 +467,7 @@ let salesInvoicedCache=null;
 function salesInvoicedSet(){
  const ev=Array.isArray(DB.orderEvent)?DB.orderEvent:[];
  if(salesInvoicedCache&&salesInvoicedCache.ev===ev&&salesInvoicedCache.n===ev.length)return salesInvoicedCache.s;
- const s=new Map();ev.forEach(e=>{if(e&&(e.what==='Printed'||e.what==='Emailed')&&e.note==='Invoice'){const d=String(e.at||'').slice(0,10);if(!s.has(e.orderId)||d<s.get(e.orderId))s.set(e.orderId,d);}});
+ const s=new Map();ev.forEach(e=>{if(e&&(e.what==='Printed'||e.what==='Emailed')&&e.note==='Invoice'){const d=salesListIsoDay(e.at);if(!s.has(e.orderId)||d<s.get(e.orderId))s.set(e.orderId,d);}});
  salesInvoicedCache={ev,n:ev.length,s};return s;
 }
 /* Ячейка Invoice: Invoiced зелёным; Not invoiced — сколько дней заказ

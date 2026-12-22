@@ -64,7 +64,7 @@ function normalizeOrderSetup(){
  const cids=new Set(['energy','hst','card','delivery','skidDeposit']);
  out.charges=(Array.isArray(s.charges)?s.charges:[]).filter(x=>x&&typeof x==='object').map(x=>{
   let id=orderChargeId(x.id,'ch-');while(cids.has(id))id=id+'-2';cids.add(id);
-  return {id,name:String(x.name==null?'':x.name).trim().slice(0,60)||'Charge',kind:x.kind==='percent'?'percent':'fixed',value:orderSetupNumber(x.value,0),enabled:x.enabled===true,code:typeof x.code==='string'?x.code:'',com:x.com===true};
+  return {id,name:String(x.name==null?'':x.name).trim().slice(0,60)||'Charge',kind:x.kind==='percent'?'percent':'fixed',value:orderSetupNumber(x.value,0),enabled:x.enabled===true,code:typeof x.code==='string'?x.code:'',com:x.com===true&&x.tax!==true,tax:x.tax===true};
  });
  const pct=orderChargePctIds(out.charges);
  /* Коды. Нет вовсе (база до 27.11.2026) — засев, а прежние галочки базы
@@ -140,7 +140,7 @@ function salesOrderChargeDefaults(){
   card:{enabled:s.cardOn,network:n.id,name:n.name||'Card fee',rate:n.rate,com:s.cardCom},
   delivery:{enabled:s.deliveryOn,amount:s.deliveryAmount,code:s.deliveryCode,on:on(s.deliveryCode),com:s.deliveryCom},
   skidDeposit:{enabled:s.skidDepositOn,amount:s.skidDepositAmount,code:s.skidDepositCode,on:on(s.skidDepositCode),com:s.skidDepositCom},
-  extra:s.charges.map(x=>({id:x.id,name:x.name,kind:x.kind,value:x.value,enabled:x.enabled,code:x.code,on:on(x.code),com:x.com}))
+  extra:s.charges.map(x=>({id:x.id,name:x.name,kind:x.kind,value:x.value,enabled:x.enabled,code:x.code,on:on(x.code),com:x.com,...(x.tax?{tax:true}:{})}))
  };
 }
 function orderSetupFrit(){const s=orderSetup();return {dotMm:s.fritDotMm,margin16:s.fritMargin16,marginFrom:s.fritCorner};}

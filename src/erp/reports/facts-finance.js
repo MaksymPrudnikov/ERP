@@ -27,7 +27,7 @@ function repPayStamp(){
 function repPayOrder(id){
  const o=salesRecord(id);if(o)return {o,number:o.businessNumber||'',customerId:o.customerId||'',created:salesListIsoDay(o.createdAt)};
  const a=typeof archiveKnown==='function'?archiveKnown(id):null;
- return a?{o:null,number:a.number||'',customerId:a.customerId||'',created:String(a.createdAt||'').slice(0,10)}:{o:null,number:'Deleted order',customerId:'',created:''};
+ return a?{o:null,number:a.number||'',customerId:a.customerId||'',created:salesListIsoDay(a.createdAt)}:{o:null,number:'Deleted order',customerId:'',created:''};
 }
 function repPayOrderFacts(){
  const stamp=readMemo('repPayStamp',[DB.receipt,DB.salesOrder,DB.financeTerms,DB.customer],repPayStamp);

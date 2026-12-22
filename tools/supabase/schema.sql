@@ -196,17 +196,73 @@ begin
   if t = '_archive' and id not like 'L:%:%' and not public.erp_can(m, 'cost') then k := k || array['cost','profit','margin']; end if;
   return k;
 end $$;
--- Значения ключей в тексте строки: порядок ключей ERP остаётся прежним.
--- vals — откуда брать значение (старая строка); нет — null.
-create or replace function public.erp_secret_text(txt text, keys text[], vals jsonb default null) returns text
+-- Чтение: значения закрытых ключей в тексте строки — null; порядок ключей ERP остаётся прежним.
+drop function if exists public.erp_secret_text(text, text[], jsonb);
+create or replace function public.erp_secret_text(txt text, keys text[]) returns text
 language plpgsql immutable set search_path = public, pg_temp as $$
 declare k text;
 begin
   foreach k in array keys loop
-    if strpos(txt, '"' || k || '"') > 0 then
-      txt := regexp_replace(txt, '("' || k || '"\s*:\s*)(-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)',
-        '\1' || replace(coalesce(vals->k, 'null'::jsonb)::text, '\', '\\'), 'g');
-    end if;
+    txt := regexp_replace(txt, '("' || k || '"\s*:\s*)(-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)', '\1null', 'g');
+  end loop;
+  return txt;
+end $$;
+-- Где в строке лежит ключ: путь к его объекту (элемент списка — по id, без id — по месту) и значение.
+create or replace function public.erp_secret_paths(d jsonb, key text) returns table (path text, val jsonb)
+language sql immutable set search_path = public, pg_temp as $$
+  with recursive w(path, v) as (
+    select '', d
+    union all
+    select w.path || x.step, x.v from w cross join lateral (
+      select '/' || e.key as step, e.value as v from jsonb_each(case when jsonb_typeof(w.v) = 'object' then w.v else '{}'::jsonb end) e
+      union all
+      select '#' || coalesce(case when jsonb_typeof(a.value) = 'object' then a.value->>'id' end, a.ordinality::text), a.value
+        from jsonb_array_elements(case when jsonb_typeof(w.v) = 'array' then w.v else '[]'::jsonb end) with ordinality a
+    ) x where jsonb_typeof(x.v) in ('object', 'array')
+  )
+  select w.path, w.v->key from w where jsonb_typeof(w.v) = 'object' and w.v ? key
+$$;
+-- Запись: значения закрытых ключей — из записанной строки old, каждое со своего места. Раньше искались только в корне строки, а у
+-- приёмки и заказа поставщику цены лежат в lines: заметка склада стирала цены прихода (аудит 22.12.2026, №21). Новая строка — null.
+create or replace function public.erp_secret_keep(txt text, keys text[], old jsonb) returns text
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare k text; parts text[]; marked text; vals text[]; n int; i int; p record;
+begin
+  foreach k in array keys loop
+    parts := regexp_split_to_array(txt, '"' || k || '"\s*:\s*(?:-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)');
+    n := cardinality(parts) - 1;
+    if n < 1 then continue; end if;
+    -- Вместо значений — их номера по порядку: по номеру видно, какому месту строки принадлежит каждое.
+    marked := parts[1];
+    for i in 1 .. n loop marked := marked || '"' || k || '":' || i || parts[i + 1]; end loop;
+    vals := array_fill('null'::text, array[n]);
+    for p in select a.val as at, b.val as was from public.erp_secret_paths(marked::jsonb, k) a join public.erp_secret_paths(old, k) b on b.path = a.path loop
+      if jsonb_typeof(p.at) = 'number' then vals[(p.at #>> '{}')::int] := coalesce(p.was, 'null'::jsonb)::text; end if;
+    end loop;
+    txt := parts[1];
+    for i in 1 .. n loop txt := txt || '"' || k || '":' || vals[i] || parts[i + 1]; end loop;
+  end loop;
+  return txt;
+end $$;
+
+-- Пароль и PIN людей (аудит 22.12.2026, №20): отпечаток пароля получает только тот, у кого Users (со входом сервера он никому не нужен),
+-- PIN — ещё компьютеры станций (Production, Shipping). Остальным вместо отпечатка — нули: «пароль есть», но не подходит никакой.
+create or replace function public.erp_user_lock(m public.erp_member, txt text) returns text
+language plpgsql stable set search_path = public, pg_temp as $$
+declare lock text := '\1{"algo":"sha256-salt","salt":"' || repeat('0', 32) || '","hash":"' || repeat('0', 64) || '"}';
+begin
+  if public.erp_can(m, 'users') then return txt; end if;
+  txt := regexp_replace(txt, '("password"\s*:\s*)\{[^{}]*\}', lock, 'g');
+  if not public.erp_can(m, 'production,shipping') then txt := regexp_replace(txt, '("pin"\s*:\s*)\{[^{}]*\}', lock, 'g'); end if;
+  return txt;
+end $$;
+-- Запись строки с нулями не меняет пароль и PIN: значение — из записанной строки.
+create or replace function public.erp_user_keep(txt text, old jsonb) returns text
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare k text;
+begin
+  foreach k in array array['password','pin'] loop
+    txt := regexp_replace(txt, '("' || k || '"\s*:\s*)\{[^{}]*"0{64}"[^{}]*\}', '\1' || replace(coalesce(old->k, 'null'::jsonb)::text, '\', '\\'), 'g');
   end loop;
   return txt;
 end $$;
@@ -214,8 +270,9 @@ create or replace function public.erp_redact(m public.erp_member, t text, id tex
 language plpgsql stable set search_path = public, pg_temp as $$
 declare k text[] := public.erp_secret_keys(m, t, id, d); txt text;
 begin
-  if cardinality(k) = 0 then return d; end if;
+  if d is null or jsonb_typeof(d) = 'null' or cardinality(k) = 0 and t <> 'user' then return d; end if;
   txt := public.erp_secret_text(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, k);
+  if t = 'user' then txt := public.erp_user_lock(m, txt); end if;
   return case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
 end $$;
 
@@ -258,7 +315,7 @@ returns jsonb language plpgsql volatile security definer set search_path = publi
 declare
   me public.erp_member := public.erp_me();
   prev jsonb; e jsonb; c jsonb; cur bigint; bad jsonb := '[]'::jsonb;
-  r bigint; d jsonb; n bigint; vers jsonb := '{}'::jsonb; nums jsonb := '{}'::jsonb; res jsonb;
+  r bigint; d jsonb; n bigint; vers jsonb; nums jsonb := '{}'::jsonb; res jsonb;
   v text; pre text; t text; swap jsonb := '[]'::jsonb; i int; txt text; keys text;
   g text; g_part int; g_total int; st record; sk text[]; od jsonb;
 begin
@@ -311,24 +368,21 @@ begin
     return res;
   end if;
 
-  for e in select * from jsonb_array_elements(coalesce(expect, '[]')) loop
-    select ver into cur from public.erp_record where tbl = e->>'tbl' and id = e->>'id' and not deleted;
-    if coalesce(cur, 0) <> coalesce((e->>'ver')::bigint, 0) then
-      bad := bad || jsonb_build_object('tbl', e->>'tbl', 'id', e->>'id', 'ver', (e->>'ver')::bigint, 'now', coalesce(cur, 0));
-    end if;
-  end loop;
+  -- Сверка версий — одним запросом: перебор строк по очереди рос в квадрате, Save на 5 000 строк держал остальные ПК до 16 с (аудит
+  -- 22.12.2026, №25).
+  select coalesce(jsonb_agg(jsonb_build_object('tbl', x.tbl, 'id', x.id, 'ver', x.ver, 'now', coalesce(r.ver, 0)) order by x.n), '[]'::jsonb) into bad
+    from (select y.value->>'tbl' as tbl, y.value->>'id' as id, (y.value->>'ver')::bigint as ver, y.ordinality as n
+            from jsonb_array_elements(coalesce(expect, '[]')) with ordinality y) x
+    left join public.erp_record r on r.tbl = x.tbl and r.id = x.id and not r.deleted
+    where coalesce(r.ver, 0) <> coalesce(x.ver, 0);
   -- Строка есть на сервере, а версии команда не знает — не затирать вслепую:
   -- конфликт, ERP возьмёт серверную копию (аудит 24.11.2026, С5). Upload
   -- администратора (команды up-…) пишет базу целиком и продолжает прерванный.
   if not (me.admin and command_id like 'up-%') then
-    for c in select * from jsonb_array_elements(changes) loop
-      if not exists (select 1 from jsonb_array_elements(coalesce(expect, '[]')) x where x->>'tbl' = c->>'tbl' and x->>'id' = c->>'id') then
-        select ver into cur from public.erp_record where tbl = c->>'tbl' and id = c->>'id' and not deleted;
-        if found then
-          bad := bad || jsonb_build_object('tbl', c->>'tbl', 'id', c->>'id', 'ver', null, 'now', cur);
-        end if;
-      end if;
-    end loop;
+    select bad || coalesce(jsonb_agg(jsonb_build_object('tbl', x.tbl, 'id', x.id, 'ver', null, 'now', r.ver) order by x.n), '[]'::jsonb) into bad
+      from (select y.value->>'tbl' as tbl, y.value->>'id' as id, y.ordinality as n from jsonb_array_elements(changes) with ordinality y) x
+      join public.erp_record r on r.tbl = x.tbl and r.id = x.id and not r.deleted
+      where (x.tbl, x.id) not in (select coalesce(z->>'tbl', ''), coalesce(z->>'id', '') from jsonb_array_elements(coalesce(expect, '[]')) z);
   end if;
 
   if jsonb_array_length(bad) > 0 then
@@ -372,13 +426,11 @@ begin
       -- к нему с null (erp_redact). Значение — из записанной строки.
       if d is not null then
         sk := public.erp_secret_keys(me, c->>'tbl', c->>'id', d);
-        if cardinality(sk) > 0 then
+        if cardinality(sk) > 0 or c->>'tbl' = 'user' then
           select x.data into od from public.erp_record x where x.tbl = c->>'tbl' and x.id = c->>'id' and not x.deleted;
           od := case when jsonb_typeof(od) = 'string' then (od #>> '{}')::jsonb else od end;
-          -- У строки архива заказа Cost, Margin $ и Margin % лежат в row, а не в корне: значение — оттуда
-          -- (аудит Qwen 08.12.2026, К2), иначе запись без Cost & margin стёрла бы их в null.
-          txt := public.erp_secret_text(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, sk,
-            case when c->>'tbl' = '_archive' and c->>'id' not like 'L:%:%' then od->'row' else od end);
+          txt := public.erp_secret_keep(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, sk, od);
+          if c->>'tbl' = 'user' then txt := public.erp_user_keep(txt, od); end if;
           d := case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
         end if;
       end if;
@@ -388,8 +440,9 @@ begin
           case when jsonb_typeof(c->'owners') = 'array' then c->'owners' else '[]'::jsonb end, r, coalesce((c->>'seq')::float8, 0), d is null, now(), me.user_id)
         on conflict (tbl, id) do update set data = excluded.data, cold = excluded.cold, month = excluded.month, owners = excluded.owners, seq = excluded.seq,
           ver = excluded.ver, deleted = excluded.deleted, updated_at = excluded.updated_at, updated_by = excluded.updated_by;
-      vers := vers || jsonb_build_object((c->>'tbl') || '|' || (c->>'id'), r);
     end loop;
+    select coalesce(jsonb_object_agg(r2.tbl || '|' || r2.id, r2.ver), '{}'::jsonb) into vers
+      from (select distinct x->>'tbl' as tbl, x->>'id' as id from jsonb_array_elements(changes) x) k join public.erp_record r2 on r2.tbl = k.tbl and r2.id = k.id;
     res := jsonb_build_object('ok', true, 'rev', (select coalesce(max(rev), 0) from public.erp_log), 'vers', vers, 'numbers', nums);
   end if;
 
@@ -409,9 +462,12 @@ alter role authenticated set statement_timeout = '60s';
 drop function if exists public.erp_take(text, int);
 create or replace function public.erp_take(counter text, n int, from_n bigint default 0)
 returns bigint language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare first bigint;
+declare me public.erp_member := public.erp_me(); first bigint;
 begin
-  perform public.erp_me();
+  -- Блоки — только внутренних номеров (CLOUD_BLOCK в erp/cloud-sync.js): номера заказов, PS и счетов выдаёт одна запись (erp_apply).
+  -- Раньше любой участник мог сдвинуть и их (аудит 22.12.2026, №38).
+  if coalesce(counter, '') not in ('glass','unit','scan','offcut','batch','journal') then raise exception 'Unknown number block.'; end if;
+  if from_n > coalesce((select k.next from public.erp_counter k where k.name = counter), 1) + 100000000 then raise exception 'Number block starts too far ahead.'; end if;
   if n is null or n < 1 or n > 10000 then raise exception 'Block size must be 1–10000.'; end if;
   insert into public.erp_counter as k (name, next) values (counter, greatest(coalesce(from_n, 0), 1) + n)
     on conflict (name) do update set next = greatest(k.next, coalesce(from_n, 0)) + n
@@ -486,12 +542,13 @@ begin
   return pg_database_size(current_database());
 end $$;
 
--- Кто я: имя и права для экрана.
+-- Кто я: имя и права для экрана. schema — версия этого файла (CLOUD_SCHEMA в erp/cloud-sync.js): меняешь файл — поменяй обе, и ERP
+-- скажет администратору, что его надо запустить на сервере.
 create or replace function public.erp_whoami()
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare me public.erp_member := public.erp_me();
 begin
-  return jsonb_build_object('user_id', me.user_id, 'name', me.name, 'admin', me.admin, 'sections', to_jsonb(me.sections));
+  return jsonb_build_object('user_id', me.user_id, 'name', me.name, 'admin', me.admin, 'sections', to_jsonb(me.sections), 'schema', '5.417');
 end $$;
 
 -- Администратор заводит, переименовывает и отключает людей. Сам вход
@@ -582,7 +639,21 @@ revoke all on function public.erp_me(), public.erp_apply(text, text, text, jsonb
   from public, anon;
 revoke all on function public.erp_me() from authenticated;
 revoke all on function public.erp_can(public.erp_member, text), public.erp_can_read(public.erp_member, text),
-  public.erp_can_write(public.erp_member, text), public.erp_can_read_row(public.erp_member, text, text) from public, anon, authenticated;
+  public.erp_can_write(public.erp_member, text), public.erp_can_read_row(public.erp_member, text, text),
+  public.erp_can_write_row(public.erp_member, text, text), public.erp_secret_keys(public.erp_member, text, text, jsonb),
+  public.erp_secret_text(text, text[]), public.erp_secret_paths(jsonb, text), public.erp_secret_keep(text, text[], jsonb),
+  public.erp_user_lock(public.erp_member, text), public.erp_user_keep(text, jsonb), public.erp_redact(public.erp_member, text, text, jsonb)
+  from public, anon, authenticated;
+-- Один раз: строки людей приходят на все компьютеры заново — отпечатки, которые они уже получили, сменяются нулями (№20).
+do $$ declare u record; n bigint; begin
+  if not exists (select 1 from public.erp_counter where name = 'user-lock-v5417') then
+    for u in select id from public.erp_record where tbl = 'user' and not deleted loop
+      insert into public.erp_log (tbl, id) values ('user', u.id) returning rev into n;
+      update public.erp_record set ver = n where tbl = 'user' and id = u.id;
+    end loop;
+    insert into public.erp_counter (name, next) values ('user-lock-v5417', 1);
+  end if;
+end $$;
 grant execute on function public.erp_apply(text, text, text, jsonb, jsonb, jsonb), public.erp_take(text, int, bigint),
   public.erp_changes(bigint, int), public.erp_cold(jsonb), public.erp_cold_of(jsonb), public.erp_get(jsonb), public.erp_size(), public.erp_whoami(),
   public.erp_member_set(text, text, boolean, boolean, text[]), public.erp_members(), public.erp_rules(), public.erp_rules_set(jsonb), public.erp_journal(timestamptz, int)

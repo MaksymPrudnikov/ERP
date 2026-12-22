@@ -351,7 +351,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
      по умолчанию это прежние строки листа. Поля листа — его же числа. */
   var tpl=drawFormTpl(order),st=drawStyle(tpl,over),root=drawSheetRootAttrs(st,tpl),edit=drawFormPreview&&drawFormPreview.edit;
   var fields=drawSheetLastFields={customer:order?salesCustomerDisplay(order.customerId):'',customerPo:order&&order.customerPo||'',order:order&&order.businessNumber||'',
-    date:new Date().toISOString().slice(0,10),line:lineText,glass:t.name,spec:t.spec||'',qty:qty,finished:finished,mass:mass,note:note,tag:'',dueDate:order&&order.dueDate||''};
+    date:finToday(),line:lineText,glass:t.name,spec:t.spec||'',qty:qty,finished:finished,mass:mass,note:note,tag:'',dueDate:order&&order.dueDate||''};
   /* Поля компании — общий набор бланков (formCompanyFields); у заказа из
      архива — реквизиты дня его ухода. */
   var frozen=drawFrozenOf(order),co=frozen&&frozen.company||null;

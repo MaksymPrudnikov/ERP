@@ -107,8 +107,9 @@ function usersCloudSyncHTML(){
  const y=cloudSync,text=cloudSyncText(),busy=!!y.busy;
  const pill=text?`<span class="pill${y.error||y.offline||y.down||y.oldTab?' warn':text==='Synced'?' ok':''}" data-cloud-sync="${y.on?'on':'busy'}">${esc(text)}</span>`:'<span class="mut" data-cloud-sync="off">Not synced</span>';
  const warn=y.warn?`<div class="hint warn" data-cloud-warn>${esc(y.warn)}</div>`:'';
+ const old=cloudSchemaOld()?'<div class="hint warn" data-cloud-schema>Server SQL is not up to date. Run schema.sql in Supabase.</div>':'';
  const err=!y.on&&y.error?`<div class="hint warn" data-cloud-sync-error>${esc(y.error)}</div>`:'';
- return `<h3>Sync</h3>${warn}${err}<div class="row">${pill}
+ return `<h3>Sync</h3>${warn}${err}${old}<div class="row">${pill}
   ${y.on?(y.newBase?`<button class="pri" data-cloud-download ${busy?'disabled':''} ${onAct('click',cloudDownload)}>Download from server</button>`:'')+`<button data-cloud-stop ${busy?'disabled':''} ${onAct('click',cloudSyncStop)}>Stop sync</button>`
    :`<button class="pri" data-cloud-upload ${busy?'disabled':''} ${onAct('click',cloudUpload)}>Upload this database</button><button data-cloud-download ${busy?'disabled':''} ${onAct('click',cloudDownload)}>Download from server</button>`}</div>`;
 }

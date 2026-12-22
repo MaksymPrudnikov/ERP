@@ -292,6 +292,8 @@ tr.st-top1 td{background:var(--blue2);font-weight:600}
 .pb-prog{white-space:nowrap}
 .pb-bar{height:7px;border-radius:5px;background:var(--surface-3);overflow:hidden;width:64px;display:inline-block;vertical-align:middle;margin-right:6px}
 .pb-bar i{display:block;height:100%;background:var(--green)}
+/* На 1280 полоска съедала место у «0 / 8» — оставалось «0…» (22.12.2026). */
+@media (max-width:1366px){.pb-bar{width:28px}}
 .pb-sub td{background:var(--surface-2);font-size:12.5px;padding-top:5px;padding-bottom:5px}
 /* Станции в Master Data: параллельные — столбиком в одном шаге */
 .sf-step{width:64px}
@@ -382,6 +384,8 @@ tr.st-top1 td{background:var(--blue2);font-weight:600}
    темы, а с кнопкой Board — уже на 1280). Код станции и инициалы остаются,
    название станции и имя рабочего прячутся. */
 @media (max-width:1366px){.st-top:has(.st-topscan) .st-name{display:none}}
+/* Станция IGU со всеми кнопками на 1280 была шире окна на 8 px (аудит 22.12.2026, №39). */
+@media (max-width:1366px){.st-top{gap:10px}}
 /* Queue/Board с плашками «No dolly», «Putting on», батча и рабочего шапка
    была шире окна уже на 1440 (проход 11.10.2026: 1572 px, поле скана
    «Scan b», ERP за краем). С полем скана до 1600 — без названия станции и

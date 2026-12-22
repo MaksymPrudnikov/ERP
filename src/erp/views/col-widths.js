@@ -95,17 +95,20 @@ function cwSpread(table,a,box){
  const saved=cwWidths(table.dataset.cwTable),head=table.tHead&&table.tHead.rows[table.tHead.rows.length-1];if(!head)return;
  const rows=[...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);
  let fixed=a.lead.reduce((s,x)=>s+x,0)+a.trail;const cols=[];
+ /* Итог под колонкой — такая же ячейка: «$34,375…» в Due dates резался, хотя у Terms место было (аудит 22.12.2026, №39). */
+ const foot=[...(table.tFoot?table.tFoot.rows:[])].map(r=>{const at=[];let n=0;[...r.cells].forEach(td=>{if(td.colSpan===1)at[n]=td;n+=td.colSpan;});return at;});
+ const cells=i=>rows.map(r=>r.cells[i]).concat(foot.map(f=>f[i]).filter(Boolean));
  /* Колонка — по ключу заголовка (data-cw-key), ячейка — по месту заголовка в строке:
     у таблиц без кнопок справа последней <col> заголовка нет. */
  [...head.cells].forEach((th,i)=>{const k=th.dataset.cwKey,c=k&&table.querySelector(':scope>colgroup>col[data-cw-col="'+k+'"]');if(!c)return;
   if(saved[k]){fixed+=saved[k];return;}
   const w=parseFloat(c.style.width)||a.def(k);let cut=0;
-  rows.forEach(r=>{const td=r.cells[i];if(td.scrollWidth>td.clientWidth+1)cut=Math.max(cut,td.scrollWidth+2);});
+  cells(i).forEach(td=>{if(td.scrollWidth>td.clientWidth+1)cut=Math.max(cut,td.scrollWidth+2);});
   const type=(a.types||{})[k]||(th.classList.contains('n')?'number':'text');
   /* Колонка из одних галочек (Active) не растёт: галочка в 800 px — пустота. */
   const tick=rows.length&&rows.every(r=>!!r.cells[i].querySelector('input[type=checkbox],input[type=radio]')&&!r.cells[i].textContent.trim());
   /* Длина самого текста колонки (Range не режется overflow) — доля в остатке и предел роста. */
-  let text=0;rows.forEach(r=>{text=Math.max(text,cwTextWidth(r.cells[i]));});
+  let text=0;cells(i).forEach(td=>{text=Math.max(text,cwTextWidth(td));});
   cols.push({c,k,w,w0:w,auto:!c.style.width,head:Math.max(0,cwLabelNeed(th)-w),cut:Math.min(cut,CW_GROW_MAX),text:Math.max(40,Math.ceil(text)+24),grow:(type==='text'||type==='list')&&!tick,i,labelW:cwUsed(th)});});
  let spare=box.clientWidth-fixed-cols.reduce((s,x)=>s+x.w,0);if(!cols.length)return;
  /* Места не хватает (окно 1280–1440): лишнее у колонок шире своего текста и заголовка отдаётся тем, что режутся, — Size в
@@ -115,7 +118,7 @@ function cwSpread(table,a,box){
  const want=x=>Math.max(0,Math.max(x.w0+x.head,Math.min(CW_GROW_MAX,Math.max(x.cut,x.text)))-x.w);
  const trade=()=>{
   const short=cols.filter(x=>want(x)>0).sort((p,q)=>want(p)-want(q));if(!short.length)return;
-  const rich=cols.filter(x=>!short.includes(x)).map(x=>{let used=Math.max(x.labelW,(a.floor||{})[x.k]||0);rows.forEach(r=>{used=Math.max(used,cwUsed(r.cells[x.i]));});return {x,room:Math.max(0,Math.floor(x.w-used-4))};}).filter(x=>x.room>0);
+  const rich=cols.filter(x=>!short.includes(x)).map(x=>{let used=Math.max(x.labelW,(a.floor||{})[x.k]||0);cells(x.i).forEach(td=>{used=Math.max(used,cwUsed(td));});return {x,room:Math.max(0,Math.floor(x.w-used-4))};}).filter(x=>x.room>0);
   const have=rich.reduce((s,x)=>s+x.room,0),need=short.reduce((s,x)=>s+want(x),0);if(!have)return;
   let left=0;rich.forEach(p=>{const d=Math.floor(p.room*Math.min(1,need/have));p.x.w-=d;left+=d;});
   const give=(x,n)=>{const d=Math.min(left,Math.ceil(n));if(d>0){x.w+=d;left-=d;}};
@@ -172,6 +175,7 @@ function cwKeyOf(table,extra){
  let s=[id,tab,window.innerWidth,window.devicePixelRatio,table.className,table.style.width,cwCols(table).map(c=>c.style.width),JSON.stringify([a.widths(),a.types,a.lead,a.trail,a.floor,extra])].join('|');
  [...head.cells].forEach(c=>{s+=cell(c);});
  [...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40).forEach(r=>{s+='\r';[...r.cells].forEach(c=>{s+=cell(c);});});
+ if(table.tFoot)[...table.tFoot.rows].forEach(r=>{s+='\r';[...r.cells].forEach(c=>{s+=cell(c);});});
  return s;
 }
 function cwRecall(table,extra){

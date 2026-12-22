@@ -138,6 +138,18 @@ is a new server sign-in.
   scans (9 Nov 2026).
 - On the right — the database size (DB … MB).
 
+### Update the SQL on the server
+
+Users → Cloud → Sync tells the administrator “Server SQL is not up to date. Run schema.sql in Supabase.” — the server file is newer than
+the one in Supabase. The ERP works with the old one too, but the new server rules are not in force yet (22 Dec 2026).
+
+1. On GitHub open `tools/supabase/schema.sql` in main, button **Copy raw file**.
+2. Supabase → the ERP project → **SQL Editor** → New query, paste, **Run**. The data stays in place; it can be run any number of times.
+3. F5 on every computer. The line in Users → Cloud goes away by itself.
+
+**Password and PIN.** The server gives the password fingerprint only to a computer where someone with Users is signed in, and the PIN also
+to computers with Production or Shipping. On the others a station sign-in by PIN does not work: “This computer needs Production access”.
+
 ### If the server is in trouble
 
 Whatever happens to the server, every computer keeps its own database in the browser: do not clear or reinstall anything.
