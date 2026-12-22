@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 264 модулей, 30 стиля.
+  Состав сборки: 266 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-x/cCxDeCCoJ3Pp16Qfm5+pw7lrw+WqWxAe1puubuQYw=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VhyQubkePeOLZuKV6ufx5hk3qhmqpzpAVDoIsbJLRzM=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -1425,6 +1425,20 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-lay-row .shape-lay-seg button:first-child{border-left:0}.shape-lay-row .shape-lay-seg button:not(.on):hover{background:var(--surface-2)}
 .shape-lay-row .shape-lay-seg button.on{background:var(--accent);color:var(--on-solid);font-weight:700}
 .shape-lay-row small{display:block;margin-top:4px;color:var(--text-3);font-size:11px}
+.shape-pattern line{stroke:var(--blue);stroke-opacity:.5;stroke-width:1;pointer-events:none}
+[data-shape-pattern] .shape-lay-seg button:not(:last-child){font-size:17px}
+/* Колонка Direction в строках заказа (sales-pattern-ui). */
+.so-dir-cell{text-align:center;white-space:nowrap}
+td[data-line-col=shape] .line-config-cell{justify-content:center}
+.so-dir-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;min-height:0;padding:0;margin:0 1px;vertical-align:middle;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--accent);font-size:17px;line-height:1}
+.so-dir-btn.h{color:var(--warning)}
+.so-dir{display:inline-block;width:1em;height:1em;vertical-align:-.15em;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
+.so-dir-btn .so-dir,.so-dir-set .so-dir,.shape-lay-seg .so-dir{display:block;margin:auto}.shape-lay-seg .so-dir{font-size:16px}
+.md-grid4.grid{grid-template-columns:repeat(4,minmax(0,190px))!important}.md-grid4>div{align-self:end}.md-grid4 .chk{display:flex;width:100%;height:39px;margin:0}
+@media (max-width:900px){.md-grid4.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.so-dir-set{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;margin:0 0 0 3px;vertical-align:middle;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);color:var(--text-2);font-size:13px;line-height:1;min-height:0}
+[data-pattern-head]{display:inline-block;position:relative;top:-1px;height:20px;margin:-10px 0;vertical-align:middle}
+.so-dir-set.on{background:var(--accent);border-color:var(--accent);color:var(--on-solid)}
 /* Рез выреза в углу — два значка последней ячейкой полосы размеров (shape-lay-edge-ui) */
 body.shape-workspace-mode .smart-kpis:has(.shape-notch-cell)>div{min-width:104px}
 body.shape-workspace-mode .smart-kpis>.shape-notch-cell{position:sticky;right:-4px;flex:0 0 auto;min-width:0!important;display:flex;align-items:center;gap:8px;background:var(--surface-2)}
@@ -5273,7 +5287,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='2761ae417c99',ERP_VERSION=50421;
+var ERP_BUILD='f35199d310cb',ERP_VERSION=50422;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -25856,6 +25870,11 @@ const GLASS_PRODUCTS_CSV=[
 
 const MATERIAL_AVAILABILITY=['stock','order','special','inactive'];
 const GLASS_SUBSTRATES=['clear','low_iron','tinted','patterned','wired'];
+/* Направление рисунка — свойство стекла, как Coated side: есть у любого стекла (узорное, армированное, травление полосами), Substrate
+   его не решает (владелец, 22.12.2026: «чтобы не отходили от логики Window и лабораторий… логика должна быть одинаковой для всего»,
+   «базово пустой лист, направление зададут сами»). Значение — вдоль какой стороны листа поставщика идёт рисунок; пусто — без него. */
+const GLASS_PATTERNS=['long','short'];
+function glassPatternOf(g){return g&&GLASS_PATTERNS.includes(g.pattern)?g.pattern:'';}
 /* Базовая кромка стекла. Правило владельца 31 августа 2026: Rough Arris до
    8 mm, Flat Polish от 10 mm. CNC базовой кромкой не бывает — это исключение и
    задаётся на форме. Пустое значение = авто по толщине; на продукте оно
@@ -26070,6 +26089,7 @@ function normalizeGlassProduct(p){
  return Object.assign(materialHeader(p,'glass',fam),{
   id:mdString(p.id),code:mdString(p.code),...glassShortNameOf(p),manufacturer:mdString(p.manufacturer),name:mdString(p.name),
   substrate:GLASS_SUBSTRATES.includes(p.substrate)?p.substrate:'clear',
+  ...(glassPatternOf(p)?{pattern:p.pattern}:{}),
   coatingFamily:fam,
   thicknessMm:mdNum(p.thicknessMm),actualThicknessMm:mdNum(p.actualThicknessMm),
   temperMode:GLASS_TEMPER_MODES.includes(p.temperMode)?p.temperMode:'temperable',
@@ -27269,6 +27289,7 @@ function glassBaseName(p){
    меньше, чем подставленное наугад слово. */
 const GLASS_VOCAB={
  substrate:{clear:['прозрачное','clear'],low_iron:['осветлённое','low iron'],tinted:['тонированное','tinted'],patterned:['узорчатое','patterned'],wired:['армированное','wired']},
+ pattern:{none:['нет','none'],long:['вдоль длинной стороны листа','≡ long side'],short:['вдоль короткой стороны листа','||| short side']},
  coatingFamily:{uncoated:['без покрытия','uncoated'],lowe:['Low-E','Low-E'],reflective:['рефлективное','reflective']},
  temperMode:{temperable:['закаливается','temperable'],temper_required:['только закалённым','temper required'],annealed_only:['в печь нельзя','no tempering'],unknown:['не указано','unknown']},
  exposureRule:{any:['любая поверхность','any surface'],cavity_only:['только внутрь пакета','cavity only'],exterior_only:['только наружу','exterior only'],interior_only:['только в помещение','interior only']},
@@ -28777,6 +28798,8 @@ function normalizeSalesOrderLine(l){
  return normalizeUnitFields({id:salesEntityId(l.id,'SOL'),lineType:'physical',batchManaged:l.batchManaged===true,onHold:l.onHold===true,holdReason:l.onHold===true?salesString(l.holdReason).slice(0,200):'',holdAt:l.onHold===true?salesString(l.holdAt):'',makeupId:salesString(l.makeupId),qty:salesPositiveInt(l.qty,1),width16,height16,mark:salesString(l.mark),notes:salesString(l.notes),shapeRef:normalizeShapeRef(l.shapeRef||{shapeId:l.shapeId}),liteShapes:normalizeSalesLiteShapes(l.liteShapes),chargePricing:normalizeSalesChargePricing(l.chargePricing),batchedAt:salesString(l.batchedAt||l.cutStartedAt),cutStartedAt:salesString(l.cutStartedAt),batchNo:l.batchedAt||l.cutStartedAt?salesBatchNumber(l.batchNo):'',...(Number.isSafeInteger(l.shipQueue)&&l.shipQueue>0&&l.shipQueue<1000?{shipQueue:l.shipQueue}:{}),weightExtras:(Array.isArray(l.weightExtras)?l.weightExtras:[]).filter(x=>x&&typeof x==='object').map(x=>({label:salesString(x.label),kg:mdNonNeg(x.kg)})),
   /* Цена руками (line-metrics, salesLineCommercialPrice) — только если задана. */
   ...(salesNonNegOrNull(l.priceManual)!=null?{priceManual:salesNonNegOrNull(l.priceManual)}:{}),
+  /* Направление рисунка узорного стекла (sales/pattern) — только где не ↕. */
+  ...(x=>x?{pattern:x}:{})(normalizeLinePattern(l.pattern)),
   /* Сервисы, добавленные руками (sales/extra-services) — только если есть. */
   ...(Array.isArray(l.extraServices)&&l.extraServices.length?{extraServices:l.extraServices.map(normalizeSalesExtraService).slice(0,50)}:{})},l);
 }
@@ -29420,7 +29443,7 @@ function salesStripPrices(x){
 function salesLockedLineSnapshot(order,line){
  const m=salesMakeupById(order,line.makeupId);
  return JSON.stringify({w:line.width16,h:line.height16,q:line.qty,m:m?salesStripPrices({unitType:m.unitType,panes:m.panes,cavities:m.cavities}):null,
-  shape:line.shapeRef&&line.shapeRef.id||'',lites:line.liteShapes||{},set:line.serviceSetId||'',overrides:line.serviceOverrides||null,sides:line.sideMap||null,
+  shape:line.shapeRef&&line.shapeRef.id||'',lites:line.liteShapes||{},set:line.serviceSetId||'',overrides:line.serviceOverrides||null,sides:line.sideMap||null,...(line.pattern?{pattern:line.pattern}:{}),
   /* Работа из прайса, добавленная руками, ставит станцию в маршрут — как и
      обработка формы. Свой сервис — только деньги, как цена. */
   extras:(line.extraServices||[]).filter(x=>x.rateId).map(x=>[x.rateId,x.qty])});
@@ -36955,7 +36978,9 @@ function salesBridgeOnShapeSaved(id){
   if(!line.liteShapes)line.liteShapes={};
   line.liteShapes[String(salesBridge.liteIndex)]=normalizeShapeRef({id:s.id,revision:s.revision||0});
  }
- else if(line&&s)salesSyncLineFromShape(line,s);salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touchScope({shapeDef:[id]});render();return true;}
+ else if(line&&s)salesSyncLineFromShape(line,s);
+ shapePatternSaved(line);
+ salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touchScope({shapeDef:[id]});render();return true;}
 /* Строка без геометрии больше не существует: сброс формы возвращает простой
    прямоугольник по её же Width × Height, а не пустоту. */
 function salesUnlinkShape(i){if(salesLockedLineGuard(soDraft.lines[i]))return;
@@ -38100,6 +38125,52 @@ function salesExtraBarHTML(target){
   var n=salesExtraTargetLines(target).length;if(!n)return '';
   var picked=target==='order'&&soSelectedLines&&soSelectedLines.size;
   return `<div class="sales-extra-bar"><button class="sm" data-extra-open ${onAct('click',salesExtraFormOpen,String(target??''))}>+ Add service${target==='order'?(picked?' to '+n+' selected':' to all '+n+' lines'):''}</button></div>`;
+}
+
+/* ==== src/erp/sales/pattern.js ==== */
+/* =====================================================================
+   erp/sales/pattern  ·  Направление рисунка узорного стекла (Reeded) в строке заказа
+   Куда идёт рисунок у готового стекла: ↕ вдоль высоты, ↔ вдоль ширины. Вдоль косой стороны фигуры — Pick edge: фигура ложится на неё
+   (shapeLaySet), рисунок ↔.
+   IN : строка заказа (line.pattern), макап и стекло Data (glassPatternOf)
+   OUT: line.pattern {<лайт>: 'h'} — только то, что не ↕;
+        salesPatternLites, salesPatternGet, salesPatternDeg, salesPatternSet, salesPatternText, salesPatternAny, salesPatternDrawingDeg
+   Решения владельца, 22.12.2026: «он не запрещать должен, а ложить как правило, а если есть возможность, то при необходимости давать
+   управлять»; «заказ как правило массовый, то и правка массовая, а не по одному стеклу»; «пусть будет колонкой и направление, потому
+   что иногда по стороне для фигуры нужно изменить, если фигура не стандартная».
+   Направление принадлежит узорному стеклу, а не строке: у 6CLEAR / 6REED оно одно, у 6REED / 6REED — два, у 6CLEAR его нет.
+   deg — угол рисунка к ширине стекла: 0 — ↔, 90 — ↕.
+   ===================================================================== */
+function normalizeLinePattern(p){
+ const out={};if(p&&typeof p==='object'&&!Array.isArray(p))Object.keys(p).forEach(k=>{if(/^\d$/.test(k)&&p[k]==='h')out[k]='h';});
+ return Object.keys(out).length?out:null;
+}
+/* Узорные стёкла строки: лайт юнита; у ламината — если узорная хоть одна плита. */
+function salesPatternLites(line,order){
+ const o=salesOrderArg(order),m=o&&line&&salesMakeupById(o,line.makeupId);if(!m)return [];
+ return (m.panes||[]).map((p,index)=>{
+  const g=(p.category==='laminated'?salesLamSides(p).map(k=>glassProductById(((p.laminated||{})[k]||{}).glassProductId)):[glassProductById(p.glassProductId)]).find(x=>glassPatternOf(x));
+  return g?{index,glass:g}:null;}).filter(Boolean);
+}
+function salesPatternAny(order){return !!order&&(order.lines||[]).some(l=>salesPatternLites(l,order).length>0);}
+function salesPatternGet(line,index){return (line&&line.pattern||{})[String(index)]||'v';}
+function salesPatternDeg(line,index){return salesPatternGet(line,index)==='h'?0:90;}
+/* Записать направление; ↕ — умолчание и не хранится. Ответ — изменилось ли. */
+function salesPatternSet(line,index,value){
+ const next=normalizeLinePattern(Object.assign({},line.pattern,{[index]:value})),was=JSON.stringify(line.pattern||null);
+ if(next)line.pattern=next;else delete line.pattern;return JSON.stringify(line.pattern||null)!==was;
+}
+/* Слова для стикера и бумаг: размер, вдоль которого идёт рисунок. */
+function salesPatternText(line,index){return salesPatternGet(line,index)==='h'?'pattern along width':'pattern along height';}
+/* Строка бумаги клиента: одно узорное стекло — без номера лайта. */
+function salesPatternLineText(line,order){
+ const l=salesPatternLites(line,order);
+ return l.map(x=>(l.length>1?'Lite '+(x.index+1)+' ':'')+salesPatternText(line,x.index)).join(' · ').replace(/^p/,'P');
+}
+/* Угол рисунка для чертежа строки: свой лайт, иначе первое узорное стекло. Нет рисунка — null. */
+function salesPatternDrawingDeg(line,order,liteIndex){
+ const l=salesPatternLites(line,order);if(!l.length)return null;
+ const x=liteIndex==null?l[0]:l.find(q=>q.index===+liteIndex);return x?salesPatternDeg(line,x.index):null;
 }
 
 /* ==== src/erp/sales/line-metrics.js ==== */
@@ -40854,6 +40925,8 @@ function docItemBase(opts,line,index,m,q){
 }
 function docItemDetails(it,opts,line,m,order){
  if(opts.thickness&&m){const mm=salesMakeupThicknessMm(m,order);if(mm)it.sub.push({text:'Unit thickness '+docNum(mm,1)+' mm'});}
+ /* Куда идёт рисунок узорного стекла — клиент подтверждает до реза (sales/pattern). */
+ const dir=salesPatternLineText(line,order);if(dir)it.sub.push({text:dir});
  if(opts.makeupFull&&m)it.full=docMakeupFullLines(m,opts);
  if(opts.shapeDrawing)it.drawing=docLineDrawing(line,order);
 }
@@ -43921,11 +43994,11 @@ const SALES_METRIC_COLUMNS=[
 function salesMetricAllowed(key){const c=SALES_METRIC_COLUMNS.find(x=>x.key===key);return !c||!c.cost||costCan();}
 const SALES_ORDER_BASE_COLUMNS=[
  {key:'mu',label:'MU'},{key:'set',label:'Set'},{key:'qty',label:'Qty'},{key:'width',label:'Width'},{key:'height',label:'Height'},
- {key:'mark',label:'Mark'},{key:'shape',label:'Shape'},{key:'services',label:'Services'},{key:'notes',label:'Notes'}
+ {key:'mark',label:'Mark'},{key:'direction',label:'Direction'},{key:'shape',label:'Shape'},{key:'services',label:'Services'},{key:'notes',label:'Notes'}
 ];
 /* Cost и Margin — после Notes: скрытые колонки между Line Total и Notes сдвигали бы
    Notes «на одну влево» в невидимое место. На экране их ставят мышью. */
-const SALES_ORDER_DEFAULT_COLUMN_ORDER=['mu','set','qty','width','height','mark','shape','services'].concat(SALES_METRIC_COLUMNS.filter(c=>!c.cost).map(c=>c.key),['notes'],SALES_METRIC_COLUMNS.filter(c=>c.cost).map(c=>c.key));
+const SALES_ORDER_DEFAULT_COLUMN_ORDER=['mu','set','qty','width','height','mark','direction','shape','services'].concat(SALES_METRIC_COLUMNS.filter(c=>!c.cost).map(c=>c.key),['notes'],SALES_METRIC_COLUMNS.filter(c=>c.cost).map(c=>c.key));
 let salesMetricsPanel=null,salesMetricsLineId=null,salesMetricsEditWeights=false;
 let salesViewPrefs=null,salesViewSaveFailed=false,salesMetricDragKey=null;
 function salesLoadViewPrefs(){
@@ -43954,6 +44027,8 @@ function salesOrderColumnOrder(){
  const p=salesLoadViewPrefs(),v=p.profiles[p.active]||{},known=SALES_ORDER_DEFAULT_COLUMN_ORDER,saved=Array.isArray(v.order)?v.order.filter(k=>known.includes(k)):[];
  const metric=new Set(SALES_METRIC_COLUMNS.map(c=>c.key));
  if(saved.length&&saved.every(k=>metric.has(k))){const queue=saved.concat(SALES_METRIC_COLUMNS.map(c=>c.key).filter(k=>!saved.includes(k)));return known.map(k=>metric.has(k)?queue.shift():k);}
+ /* Direction (22.12.2026) — в сохранённом порядке колонок перед Shape, а не в хвосте. */
+ if(saved.length&&!saved.includes('direction')){const at=saved.indexOf('shape');saved.splice(at<0?saved.length:at,0,'direction');}
  return saved.concat(known.filter(k=>!saved.includes(k)));
 }
 function salesMetricOrder(){
@@ -43990,7 +44065,7 @@ function salesMoveOrderColumn(from,to,after){
 }
 /* Поля ввода — не уже, чем можно в них попасть. */
 const SALES_LINE_MIN_WIDTH={mu:52,qty:48,width:56,height:56,mark:48,notes:48,services:60};
-cwRegister('lines',{widths:salesLineWidths,save:salesSaveLineWidths,def:k=>({mu:62,set:60,qty:62,width:100,height:100,mark:90,shape:56,services:150,notes:100})[k]||103,
+cwRegister('lines',{widths:salesLineWidths,save:salesSaveLineWidths,def:k=>({mu:62,set:60,qty:62,width:100,height:100,mark:90,direction:112,shape:56,services:150,notes:100})[k]||103,
  min:k=>SALES_LINE_MIN_WIDTH[k]||CW_MIN,move:salesMoveOrderColumn,lead:[34,52],trail:44});
 function salesOpenMetrics(panel,id){salesMetricsPanel=panel;salesMetricsLineId=id||null;salesMetricsEditWeights=false;render();}
 function salesCloseMetrics(){salesMetricsPanel=null;salesSurchargeError=null;render();}
@@ -44556,6 +44631,7 @@ function openShapeNewPicked(){openShapeNew(document.getElementById('s_new_type')
    панели закрыты, место метки, правка размера, Muntin, Lite split, печать и
    Metric detail — заново. Зовут все входы: библиотека, Sales, NCR/Recut. */
 function shapeFreshUi(){
+ sPatternEdit=null;
  shapeResetMarkAnchors();sShapeCenterMigrate=true;sShapeOpenSeq++;sWorkspaceTab='designer';sEdgeLite=null;sEdgeworkOpen=false;sFeaturesOpen=false;sFeatureExpandedId=null;sSourceOpen=false;
  sManufacturingOpen=false;sManufacturingPlace=null;sManufacturingSelected=null;sManufacturingCustomId=null;sDimEdit=null;sMetricDimEdit=null;if(typeof sHwLib!=='undefined'){sHwLib=null;sHwModal=null;sHwFocus=null;sHwDxf=null;}
  sLayoutEdit=null;sLayoutDrag=null;shapeDimUi=true;sPrintMenu=false;sDrawSetOpen=false;sLiteSplitOpen=false;sMuntinOpen=false;sMetricDetail=false;
@@ -44750,7 +44826,7 @@ function shapeDrawnProductionSvg(result,interactive,extra){
      отодвигается за него (shapeEdgeSides, F.munLeft). */
   var T=shapeDrawnPreviewTransform(result,extra);
   if(T&&(!T.lite||T.unit)&&shapeMuntinDef()){shapeMuntinBarsSvg(T);if(T.munLeft)metricOpts.munLeft=true;}
-  var svg=ShapeModule.productionSvg(result,metricOpts);if(!T)return svg;
+  var svg=shapePatternRibs(ShapeModule.productionSvg(result,metricOpts),shapePatternDeg());if(!T)return svg;
   /* The footer remains in downloaded/printed production files. In the live
      workspace it only consumed drawing area and repeated information already
      represented by the active drawing tab. */
@@ -48829,6 +48905,8 @@ function shapeLayChoose(mode){
   sLayPick=false;var r=shapeLaySet(sDraft,mode,0);render();if(!r.ok&&r.msg)alert(r.msg);
 }
 function shapeLayRowHTML(){
+  /* Узорное стекло: вместо Orientation — Direction (views/sales-pattern-ui). */
+  var ribs=shapePatternRowHTML();if(ribs)return ribs;
   if(!sDraft||!shapeIsDxfSource(sDraft))return '';
   var mode=sLayPick?'edge':shapeLayModeOf(sDraft);
   /* Вид как у полей и переключателей шестерёнки чертежа: подпись сверху, выбранный режим залит (владелец 18.12.2026, вариант A). */
@@ -48848,7 +48926,8 @@ function shapeLayPickFromEvent(ev,svg){
     if(d<=tol&&(!best||d<best.d))best={i:e.i,d:d};
   });
   if(!best)return;
-  sLayPick=false;var r=shapeLaySet(sDraft,'edge',best.i);render();if(!r.ok&&r.msg)alert(r.msg);
+  /* Узорное стекло: рисунок идёт вдоль этой стороны. */
+  sLayPick=false;var r=shapeLaySet(sDraft,'edge',best.i);if(r.ok)shapePatternPut(null,'h');render();if(!r.ok&&r.msg)alert(r.msg);
 }
 function shapeLayPickOverlaySvg(T){
   if(!sLayPick||!T)return '';
@@ -50929,7 +51008,7 @@ shapeAttachDxf=function(input){
     var items=shapeManufacturingItems();
     fresh.forEach(function(item){items.push(item);});
     /* Новый контур ложится на кромку сам (Auto); Replace того же контура — как было (shape-lay-edge-ui). */
-    var layMsg=shapeLayAdopt(sDraft,geometryChanged?'auto':oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0,geometryChanged?null:oldLay);
+    var layMsg=shapeLayAdopt(sDraft,geometryChanged?(shapePatternDeg()!=null?'drawn':'auto'):oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0,geometryChanged?null:oldLay);
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
     var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[],layMsg?[layMsg]:[]);
@@ -50970,7 +51049,7 @@ function shapeProdDxfFileRow(){
 function shapeProdMasterFields(){
   var external=shapeIsDxfSource(sDraft),common=`<div><label>Name *</label><input value='${esc(sDraft.name||'')}' ${onAct('input',shapeDraftName,EL_VALUE)}></div><div><label>Shape type</label><select ${onAct('change',shapeProdChooseType,EL_VALUE)}>${shapeProdTypeOptions()}</select>${external?'':shapeProdDxfFileRow()}</div>`;
   if(external)return `<div class='grid shape-master-fields shape-prod-master'>${common}<div><label>Width</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.width16||0)/16))}'></div><div><label>Height</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.height16||0)/16))}'></div></div>${shapeProdDxfFileRow()}${shapeLayRowHTML()}`;
-  return `<div class='grid shape-master-fields shape-prod-master'>${common}${shapeMasterSizeFields()}</div>`;
+  return `<div class='grid shape-master-fields shape-prod-master'>${common}${shapeMasterSizeFields()}</div>${shapePatternRowHTML()}`;
 }
 
 /* ---------- Edge processing: shared invariant ---------- */
@@ -52997,7 +53076,7 @@ function shapeSketchSave(sketch){
   var same=own&&ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(old))===ShapeModule.dxfTopologyFingerprint(now),lost=0;
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
   /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
-  var picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0,layGone=false;
+  var picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):shapePatternDeg()!=null?'drawn':'auto',layEdge=own&&old.lay?old.lay.edge:0,layGone=false;
   if(!own){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
   else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
   /* Pick edge — кромка, а не её порядковый номер: после радиуса или среза на другом углу номера сдвигались, и фигура ложилась на чужую
@@ -53159,6 +53238,7 @@ function salesBulkSync(typing){
   bar=document.querySelector('[data-mk-bar]');
   document.querySelectorAll('.sales-lines-table tr[data-metrics-line-id]').forEach(function(tr){var on=soSelectedLines.has(tr.dataset.metricsLineId),cb=tr.querySelector('td.line-check input');tr.toggleAttribute('data-picked',on);if(cb)cb.checked=on;});
   var all=document.querySelector('.sales-lines-table thead .line-check input'),visible=salesServiceFilteredEntries();if(all)all.checked=visible.length>0&&visible.every(function(x){return soSelectedLines.has(x.line.id);});
+  salesPatternHeadSync();
   if(!bar)return;
   ['from','to'].forEach(function(k){var e=bar.querySelector('[data-mk-field="'+k+'"]'),v=k==='from'?soRangeFrom:soRangeTo;if(e&&k!==typing&&e.value!==v)e.value=v;});
   bar.querySelector('[data-mk-live]').innerHTML=salesBulkLiveHTML();
@@ -53264,13 +53344,15 @@ function salesBulkServiceControls(){
 /* Approved Sales line layout: Set column immediately after MU. */
 function salesOrderScreenColumns(){
   var metrics=new Set(salesMetricColumnsFor('screen').map(function(c){return c.key;})),base=new Set(SALES_ORDER_BASE_COLUMNS.map(function(c){return c.key;}));
-  return salesOrderColumnOrder().filter(function(key){return base.has(key)||metrics.has(key);});
+  /* Direction — только в заказе с узорным стеклом. */
+  var ribs=salesPatternAny(soDraft);
+  return salesOrderColumnOrder().filter(function(key){return (base.has(key)||metrics.has(key))&&(key!=='direction'||ribs);});
 }
 function salesOrderColumnHeader(key){
   var metric=SALES_METRIC_COLUMNS.find(function(c){return c.key===key;});
   /* Граница — ширина, сам заголовок — перенос (views/col-widths, как в Sales). */
   if(metric)return `<th class="line-metric" data-metric="${metric.key}" data-cw-key="${metric.key}"><span data-raw data-cw-label>${metric.label}</span>${cwGrip()}</th>`;
-  var base=SALES_ORDER_BASE_COLUMNS.find(function(c){return c.key===key;});return `<th data-column="${esc(key)}" data-cw-key="${esc(key)}"><span data-cw-label>${esc(base?base.label:key)}</span>${cwGrip()}</th>`;
+  var base=SALES_ORDER_BASE_COLUMNS.find(function(c){return c.key===key;});return `<th data-column="${esc(key)}" data-cw-key="${esc(key)}"><span data-cw-label>${esc(base?base.label:key)}</span>${key==='direction'?`<span data-pattern-head>${salesPatternHead()}</span>`:''}${cwGrip()}</th>`;
 }
 function salesOrderColumnCell(key,l,i,linked,st){
   var metric=SALES_METRIC_COLUMNS.find(function(c){return c.key===key;});if(metric)return salesMetricCell(l,metric,'screen');
@@ -53284,6 +53366,7 @@ function salesOrderColumnCell(key,l,i,linked,st){
   if(key==='width')return `<td><input data-so-width class='line-dim' ${onAct('keydown',salesLineTab,i,EVENT)} ${linked?'disabled title="Dimensions come from Shape geometry"':''} value='${esc(salesDimFrom16(l.width16))}' placeholder='34 13/16' ${onAct('change',salesLineDimChange,i,'width',EL)}></td>`;
   if(key==='height')return `<td><input class='line-dim' ${onAct('keydown',salesLineTab,i,EVENT)} ${linked?'disabled title="Dimensions come from Shape geometry"':''} value='${esc(salesDimFrom16(l.height16))}' placeholder='15 5/16' ${onAct('change',salesLineDimChange,i,'height',EL)}></td>`;
   if(key==='mark')return `<td><input class='line-mark' value='${esc(l.mark)}' ${onAct('input',salesLineSet,i,'mark',EL_VALUE)} ${onAct('keydown',salesLineTab,i,EVENT)}></td>`;
+  if(key==='direction')return salesPatternCell(l);
   if(key==='shape')return `<td>${salesLineShapeCell(l,i)}</td>`;
   if(key==='services')return `<td class='line-services-cell'>${salesLineServicesSummary(l)}</td>`;
   if(key==='notes')return `<td><input class='line-notes line-notes-compact' value='${esc(l.notes)}' ${onAct('keydown',salesLineTab,i,EVENT)} ${onAct('input',salesLineSet,i,'notes',EL_VALUE)}></td>`;
@@ -53513,6 +53596,99 @@ const __salesServiceOrderNew=salesOrderNew,__salesServiceOrderEdit=salesOrderEdi
 salesOrderNew=function(kind){salesResetServiceSetUi();return __salesServiceOrderNew(kind);};
 salesOrderEdit=function(id){salesResetServiceSetUi();return __salesServiceOrderEdit(id);};
 salesOrderClose=function(){salesResetServiceSetUi();return __salesServiceOrderClose();};
+
+/* ==== src/erp/views/sales-pattern-ui.js ==== */
+/* =====================================================================
+   erp/views/sales-pattern-ui  ·  Колонка Direction в строках заказа и рисунок на чертеже
+   Стрелка у каждого узорного стекла строки: щелчок — ↕ / ↔ у строки или у всех отмеченных; кнопки ↕ ↔ в шапке — отмеченным, без отметок — всем строкам.
+   IN : erp/sales/pattern, выбор строк (soSelectedLines), чертёж фигуры (sDraft, salesBridge)
+   OUT: salesPatternCell, salesPatternHead, salesPatternFlip, salesPatternSetAll, salesPatternHeadSync, shapePatternRibs, shapePatternDeg,
+        shapePatternPut, shapePatternRowHTML, shapePatternSaved
+   Владелец, 22.12.2026: «для массового много текста, можем сделать как-то лаконично» — стрелки без слов.
+   ===================================================================== */
+/* Одна стрелка на все места, для ширины — повёрнутая (владелец, 22.12.2026). Рисунок, а не знак шрифта: у ↔ другая толщина, а ↕ сидит
+   ниже середины кнопки («сделай всё по центру»). */
+function salesPatternArrow(deg){return `<svg class="so-dir" viewBox="0 0 16 16" aria-hidden="true"><path ${deg===0?'transform="rotate(90 8 8)" ':''}d="M8 1.8V14.2M5 4.8L8 1.8L11 4.8M5 11.2L8 14.2L11 11.2"/></svg>`;}
+function salesPatternCell(line){
+ return `<td class="so-dir-cell">${salesPatternLites(line).map(x=>{const v=salesPatternGet(line,x.index);
+  return `<button type="button" class="so-dir-btn${v==='h'?' h':''}" data-pattern-lite="${x.index}" aria-label="Lite ${x.index+1}: ${esc(salesPatternText(line,x.index))}" title="${esc(salesPatternText(line,x.index))}" ${onAct('click',salesPatternFlip,String(line.id??''),x.index)}>${salesPatternArrow(salesPatternDeg(line,x.index))}</button>`;}).join('')}</td>`;
+}
+/* Одно значение всем: у строки с одним узорным стеклом — ему, с двумя — стеклу того же номера. Строка в батче не меняется. */
+function salesPatternApply(lines,index,value){
+ const done=lines.filter(l=>{if(salesLineLocked(l))return false;const x=salesPatternLites(l),one=x.length===1?x[0]:x.find(q=>q.index===index);return !!one&&salesPatternSet(l,one.index,value);});
+ if(!done.length)return 0;touch();
+ done.forEach(l=>{const td=document.querySelector('tr[data-metrics-line-id="'+CSS.escape(l.id)+'"] td.so-dir-cell');if(td)td.outerHTML=salesLineColTag(salesPatternCell(l),'direction');});
+ salesPatternHeadSync();return done.length;
+}
+function salesPatternFlip(lineId,index){
+ const line=soDraft&&soDraft.lines.find(l=>l.id===lineId);if(!line||salesOrderReadOnly(soDraft)||salesLockedLineGuard(line))return;
+ const value=salesPatternGet(line,index)==='v'?'h':'v';
+ salesPatternApply(soSelectedLines.has(lineId)?salesServiceVisibleSelected():[line],index,value);
+}
+
+/* ---------- Массово: шапка колонки ---------- */
+/* Кнопки ↕ ↔ в шапке — на отмеченные строки, без отметок — на все видимые (фильтр строк; владелец, 22.12.2026: «если управление в колонке, то это
+   отлично»). Залита та, что уже стоит у всех. */
+function salesPatternHeadLines(){const on=salesServiceVisibleSelected();return (on.length?on:salesServiceFilteredEntries().map(x=>x.line)).filter(l=>!salesLineLocked(l)&&salesPatternLites(l).length);}
+function salesPatternHead(){
+ const lines=salesPatternHeadLines(),v=[...new Set(lines.flatMap(l=>salesPatternLites(l).map(x=>salesPatternGet(l,x.index))))],to=salesServiceVisibleSelected().length?'selected lines':'all lines';
+ return [['v',90,'height'],['h',0,'width']].map(([k,t,n])=>`<button type="button" class="so-dir-set${v.length===1&&v[0]===k?' on':''}" data-pattern-set="${k}" title="Along ${n} · ${to}" aria-label="Along ${n}, ${to}" ${lines.length&&!salesOrderReadOnly(soDraft)?'':'disabled'} ${onAct('click',salesPatternSetAll,k)}>${salesPatternArrow(t)}</button>`).join('');
+}
+function salesPatternHeadSync(){const h=document.querySelector('[data-pattern-head]');if(h)h.innerHTML=salesPatternHead();}
+function salesPatternSetAll(value){
+ if(!soDraft||salesOrderReadOnly(soDraft))return;let n=0;
+ salesPatternHeadLines().forEach(l=>salesPatternLites(l).forEach(x=>{if(salesPatternSet(l,x.index,value))n++;}));if(n){touch();render();}
+}
+
+/* ---------- Чертёж ---------- */
+/* Рёбра линиями внутри стекла: один и тот же слой на экране, в Work order и на печати чертежа. deg — угол к ширине. Линии обрезаны
+   и по габариту стекла: лист печати меряет чертёж getBBox, а он срезанного clip-path не видит. */
+let shapePatternSeq=0;
+function shapePatternRibs(svg,deg){
+ if(deg==null)return svg;const m=/<path class=["']shape-sheet-glass["'] d=["']([^"']+)["'][^>]*\/>/.exec(svg);if(!m)return svg;
+ const n=(m[1].match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi)||[]).map(Number),xs=n.filter((v,i)=>i%2===0),ys=n.filter((v,i)=>i%2===1);if(xs.length<3)return svg;
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),t=deg*Math.PI/180,u=[Math.cos(t),-Math.sin(t)],v=[-u[1],u[0]],cx=(x0+x1)/2,cy=(y0+y1)/2,R=Math.hypot(x1-x0,y1-y0)/2,step=Math.max(6,Math.min(x1-x0,y1-y0)/26);
+ let lines='';for(let k=-Math.floor(R/step);k<=R/step;k++){
+  const p=[cx+v[0]*k*step,cy+v[1]*k*step];let a=-R*2,b=R*2;
+  [[u[0],x0-p[0],x1-p[0]],[u[1],y0-p[1],y1-p[1]]].forEach(([d,lo,hi])=>{if(Math.abs(d)<1e-9){if(lo>0||hi<0)b=a;return;}const q=[lo/d,hi/d].sort((x,y)=>x-y);a=Math.max(a,q[0]);b=Math.min(b,q[1]);});
+  if(b-a>1)lines+=`<line x1="${(p[0]+u[0]*a).toFixed(1)}" y1="${(p[1]+u[1]*a).toFixed(1)}" x2="${(p[0]+u[0]*b).toFixed(1)}" y2="${(p[1]+u[1]*b).toFixed(1)}"/>`;
+ }
+ const id='shapeRib'+(++shapePatternSeq);
+ return svg.replace(m[0],m[0]+`<clipPath id="${id}"><path d="${m[1]}"/></clipPath><g class="shape-pattern" clip-path="url(#${id})">${lines}</g>`);
+}
+/* Правка в окне фигуры живёт до Save: Cancel ничего не меняет. {<лайт>: 'h'}. */
+let sPatternEdit=null;
+function shapePatternLines(){const line=typeof shapeBridgeLine==='function'?shapeBridgeLine():null;return line?{line,order:salesSheetOrder()}:null;}
+function shapePatternView(){const x=shapePatternLines();return x?sPatternEdit&&sDraft?Object.assign({},x,{line:Object.assign({},x.line,{pattern:sPatternEdit})}):x:null;}
+/* Угол рисунка у чертежа на экране или листе; нет узорного стекла — null. */
+function shapePatternDeg(){
+ const x=shapePatternView();if(!x)return null;const lite=typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.liteIndex!=null?salesBridge.liteIndex:null;
+ return salesPatternDrawingDeg(x.line,x.order,lite);
+}
+/* index null — всем узорным стёклам юнита. */
+function shapePatternPut(index,value){
+ const x=shapePatternView();if(!x)return;const next=Object.assign({},x.line.pattern);
+ salesPatternLites(x.line,x.order).forEach(l=>{if(index==null||l.index===index)next[l.index]=value;});sPatternEdit=normalizeLinePattern(next)||{};
+}
+/* Pick edge — готовая кладка на сторону (Orientation): фигура поворачивается этой стороной вниз, рисунок идёт вдоль неё, рез и ft² — по
+   лежащей фигуре. ↕ и ↔ возвращают фигуру, как нарисована; фигура у стёкол юнита одна, поэтому и рисунок тогда меняется у всех. */
+function shapePatternChoose(index,mode){
+ if(mode==='edge')return shapeLayChoose('edge');
+ sLayPick=false;const laid=shapeIsDxfSource(sDraft)&&shapeLayModeOf(sDraft)!=='drawn',r=laid?shapeLaySet(sDraft,'drawn',0):{ok:true};
+ if(r.ok)shapePatternPut(laid?null:index,mode);render();if(!r.ok&&r.msg)alert(r.msg);
+}
+/* На месте Orientation: у узорного стекла, как лечь на лист, решает рисунок. Два узорных стекла — две строки. Готовые формы на сторону не
+   кладутся — у них ↕ и ↔. */
+function shapePatternRowHTML(){
+ const x=shapePatternView();if(!x||!sDraft)return '';const lites=salesPatternLites(x.line,x.order),own=shapeIsDxfSource(sDraft),edge=own&&(sLayPick||shapeLayModeOf(sDraft)==='edge');
+ return lites.map(l=>{const v=edge?'edge':salesPatternGet(x.line,l.index);
+  return `<div class='shape-lay-row' data-shape-pattern='${l.index}'><label>Direction${lites.length>1?' · Lite '+(l.index+1):''}</label><span class='shape-lay-seg'>${[['v',salesPatternArrow(90),'Along height'],['h',salesPatternArrow(0),'Along width']].concat(own?[['edge','Pick edge','Along an edge']]:[]).map(o=>`<button type='button'${v===o[0]?" class='on'":''} aria-label='${o[2]}' title='${o[2]}' ${onAct('click',shapePatternChoose,l.index,o[0])}>${o[1]}</button>`).join('')}</span>${sLayPick?`<small>Tap the edge the pattern follows</small>`:''}</div>`;}).join('');
+}
+/* Save фигуры — правка уходит в строку. */
+function shapePatternSaved(line){
+ const next=sPatternEdit&&normalizeLinePattern(sPatternEdit),was=!!sPatternEdit;sPatternEdit=null;if(!was||!line)return;
+ if(next)line.pattern=next;else delete line.pattern;
+}
 
 /* ==== src/erp/views/optimization.js ==== */
 /* =====================================================================
@@ -54432,14 +54608,14 @@ function mdCardTab(btn){
 }
 /* Поле карточки: подпись, ввод, короткая подсказка. */
 /* Подсказка поля ввода — серым внутри поля, не строкой под ним (владелец 12–13.12.2026: «подсказку оставил под
-   ячейкой, а не внутри»); был свой пример — через «·». Под полем остаются подсказки выпадающих списков (у них
-   серого текста внутри нет) и строки, которые сами — сведения (Nominal: 4.4 mm). */
+   ячейкой, а не внутри»); был свой пример — через «·». Подсказка выпадающего списка — при наведении на поле
+   (владелец, 22.12.2026: «снова много подсказок»); под полем — только строки, которые сами — сведения (Nominal: 4.4 mm). */
 function mdHintIn(input,hint){
  if(!hint||!/^\s*<input\b/.test(input)||/type="(checkbox|radio|color|date|hidden)"/.test(input)||/^Nominal:/.test(hint))return null;
  const text=String(hint).replace(/\.$/,''),cur=(input.match(/placeholder="([^"]*)"/)||[])[1];
  return cur!=null?input.replace(/placeholder="[^"]*"/,`placeholder="${cur&&cur!=='—'?cur+' · '+text:text}"`):input.replace(/<input\b/,`<input placeholder="${text}"`);
 }
-function mdField(label,input,hint){const inside=mdHintIn(input,hint);return `<div><label>${label}</label>${inside||input}${hint&&!inside?`<div class="hint">${hint}</div>`:''}</div>`;}
+function mdField(label,input,hint){const inside=mdHintIn(input,hint),fact=/^Nominal:/.test(hint||'');return `<div${hint&&!inside&&!fact?` title="${hint}"`:''}><label>${label}</label>${inside||input}${fact?`<div class="hint">${hint}</div>`:''}</div>`;}
 /* Где айтем есть в прайсах клиентов: своя строка или строка его группы. */
 function mdPriceListsHTML(target){
  const groups=(DB.itemGroup||[]).filter(g=>g.members.includes(target)),gIds=new Set(groups.map(g=>'group:'+g.id));
@@ -55184,16 +55360,15 @@ function mdGlassForm(){
   </div>
   <div class="row" style="margin-top:12px"><label class="chk"><input type="checkbox" id="md_active" ${r.active!==false?'checked':''}> Item is in production</label></div>
   <div style="margin-top:12px">${mdField('Note',`<input id="md_note" value="${esc(r.note)}">`)}</div>`;
- const prod=`<div class="grid">
-   ${mdField('Tempering',`<select id="md_temper">${mdVocabOptions('temperMode',r.temperMode)}</select>`,'Furnace rule.')}
+ const prod=`<div class="grid md-grid4">
+   ${mdField('Tempering',`<select id="md_temper">${mdVocabOptions('temperMode',r.temperMode)}</select>`)}
    ${mdField('Surface rule',`<select id="md_exposure">${mdVocabOptions('exposureRule',r.exposureRule)}</select>`)}
-   ${mdField('Coated side',`<select id="md_coatedside">${[[0,'none'],[1,'front'],[2,'back']].map(([v,t])=>`<option value="${v}" ${glassCoatedSide(r)===v?'selected':''}>${t}</option>`).join('')}</select>`,'As in IGDB. Sales asks the surface.')}
-   ${mdField('Allowed surfaces',`<input id="md_surfaces" value="${esc(r.allowedSurfaces.join(','))}" placeholder="2,3">`,'Comma list; empty — any.')}
-   ${mdField('Base edgework',`<select id="md_baseedge"><option value="" ${!r.baseEdgework?'selected':''}>Auto by thickness · ${esc(glassBaseEdgeworkLabel(glassAutoBaseEdgework(r.thicknessMm)))}</option><option value="arris" ${r.baseEdgework==='arris'?'selected':''}>Rough Arris</option><option value="polish" ${r.baseEdgework==='polish'?'selected':''}>Flat Polish</option></select>`,'Default edge.')}
-  </div>
-  <div class="row" style="margin-top:12px">
-   <label class="chk" title="Off — bought glass, no cutting"><input type="checkbox" id="md_cut" ${r.cut!==false?'checked':''}> We cut it</label>
-   <label class="chk"><input type="checkbox" id="md_edge" ${r.edgeDeletion?'checked':''}> Edge deletion required</label>
+   ${mdField('Coated side',`<select id="md_coatedside">${[[0,'none'],[1,'front'],[2,'back']].map(([v,t])=>`<option value="${v}" ${glassCoatedSide(r)===v?'selected':''}>${t}</option>`).join('')}</select>`,'As in IGDB')}
+   ${mdField('Pattern on the sheet',`<select id="md_pattern">${mdVocabOptions('pattern',glassPatternOf(r)||'none')}</select>`,'Adds Direction in Sales')}
+   ${mdField('Allowed surfaces',`<input id="md_surfaces" value="${esc(r.allowedSurfaces.join(','))}" placeholder="any" title="Comma list: 2,3">`)}
+   ${mdField('Base edgework',`<select id="md_baseedge"><option value="" ${!r.baseEdgework?'selected':''}>Auto · ${esc(glassBaseEdgeworkLabel(glassAutoBaseEdgework(r.thicknessMm)))}</option><option value="arris" ${r.baseEdgework==='arris'?'selected':''}>Rough Arris</option><option value="polish" ${r.baseEdgework==='polish'?'selected':''}>Flat Polish</option></select>`)}
+   <div><label class="chk" title="Off — bought glass, no cutting"><input type="checkbox" id="md_cut" ${r.cut!==false?'checked':''}> We cut it</label></div>
+   <div><label class="chk"><input type="checkbox" id="md_edge" ${r.edgeDeletion?'checked':''}> Edge deletion</label></div>
   </div>`;
  const units=`<div class="grid">
    ${mdField('Stocking unit',`<select id="md_stockunit">${mdUnitOptions(r.stockingUnit)}</select>`)}
@@ -55247,7 +55422,7 @@ function mdGlassSave(){
  const next=Object.assign({},mdDraft,{
   code,shortName:short,name,manufacturer:mdVal('md_mfr'),thicknessMm:t,
   actualThicknessMm:mdVal('md_actual')===''?null:+mdVal('md_actual'),
-  substrate:mdVal('md_substrate'),coatingFamily:mdVal('md_coating'),deposition:mdVal('md_deposition'),
+  substrate:mdVal('md_substrate'),pattern:mdVal('md_pattern'),coatingFamily:mdVal('md_coating'),deposition:mdVal('md_deposition'),
   temperMode:mdVal('md_temper'),exposureRule:mdVal('md_exposure'),allowedSurfaces:surfaces,
   stockingUnit:mdVal('md_stockunit'),salesUnit:mdVal('md_salesunit'),legacyCode:mdVal('md_legacy'),
   /* Coated side живёт в оптике IGDB (optics.coatedSide): это то же поле каталога, не новое. */
@@ -62651,6 +62826,11 @@ function stkGlassInfo(pane,index,ply){
  return {name:g?g.name:'Unknown glass',code:g?g.code:'',mm:g&&+g.thicknessMm||+(spec&&spec.thicknessMm)||null,heat:ht&&ht.code&&ht.code!=='AN'?ht.name:'',
   heatSoak:!!(spec&&spec.heatSoak&&ht&&ht.code==='FT'),surface:coat?coat.where:'',paint:treatments.filter(t=>t.kind!=='coating').map(t=>t.summary),ply:ply||''};
 }
+/* «Pattern ↕ 72″» — рисунок вдоль стороны этого размера. */
+function stkPattern(line,geo,c){
+ if(!glassPatternOf(glassProductById(c.glassId)))return {};
+ return {pattern:salesPatternGet(line,c.index)==='h'?'Pattern ↔ '+salesDimFrom16(geo.width16)+'″':'Pattern ↕ '+salesDimFrom16(geo.height16)+'″'};
+}
 function stkPieceArea(l,o,lite){
  if(lite)return (lite.result&&lite.result.valid?lite.result.area:Math.abs(fabSignedArea(lite.finishedPoints)))/144;
  const a=salesLineAreas(l,o);return a&&a.valid?a.actual:null;
@@ -62736,7 +62916,7 @@ function stkGlassData(kind,o,l,c,unit,opts){
  const geo=glassRecutLine(o,l,unit),plan=stkPlan(o,geo),cut=plan.valid&&(plan.lites||[]).find(x=>x.index===c.index);
  const rec=glassPieceMap(o.id).get(c.key),comps=glassBatchComponents(o,l);
  return Object.assign(stkOrderData(o,l,li,geo),{kind,id:glassPieceAt(rec,unit)||'',unit:recut?0:unit,of:l.qty,lite:c.lite,lites:panes.length,recut:recut?'RECUT '+nr.replace(/^R/,''):'',batch:opts.batch||'',
-  glass:c.missing?{name:'Glass missing',code:'',mm:null,heat:'',heatSoak:false,surface:'',paint:[],ply:''}:stkGlassInfo(c.pane,c.index,c.ply),
+  glass:c.missing?{name:'Glass missing',code:'',mm:null,heat:'',heatSoak:false,surface:'',paint:[],ply:''}:Object.assign(stkGlassInfo(c.pane,c.index,c.ply),stkPattern(l,geo,c)),
   cut:stkCut(cut,stkFinished(cut,geo)),finished:stkFinished(cut,geo),area:stkPieceArea(geo,o,cut),weight:stkWeight(geo,o,c.lite),
   sheet:stkSheetOf(opts.batch,glassPieceAt(rec,unit)),
   shape:stkShapeOf(cut,cut&&cutLiteDef(geo,cut)),route:kind==='production'&&typeof stationRouteOf==='function'?stationRouteOf({o,l,c,unit}):kind==='production'?stkRoute(o,geo,c):null,summary:comps.length>1&&m?salesMakeupSummary(m):''});
@@ -62822,6 +63002,8 @@ function stkGlassText(g,det){
  if(det.ply&&g.ply)parts.push(g.ply==='outer'?'outer ply':g.ply==='inner'?'inner ply':'middle ply');
  if(det.heat&&g.heat)parts.push(g.heat);
  if(det.heatSoak&&g.heatSoak)parts.push('HST');
+ /* Куда идёт рисунок узорного стекла (sales/pattern) — печатается всегда: резчику и упаковке. */
+ if(g.pattern)parts.push(g.pattern);
  if(det.surface&&g.surface)parts.push(g.surface);
  if(det.paint)(g.paint||[]).forEach(t=>parts.push(t));
  return parts.join(' · ');
