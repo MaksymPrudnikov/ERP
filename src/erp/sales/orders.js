@@ -1647,15 +1647,26 @@ function salesChargeGroupKey(row){
  return String(row&&row.key||'');
 }
 function salesOrderChargePricingRecord(row,order){order=salesOrderArg(order);const map=order&&order.servicePricing&&typeof order.servicePricing==='object'?order.servicePricing:{},r=map[salesChargeGroupKey(row)]||null;return r&&r.orderRate!=null?r.orderRate:null;}
+/* Работа новой строки, которая в сохранённом заказе уже есть, — по цене заказа, как у соседней строки: стекло и так шло по снимку
+   заказа, а кромка — по сегодняшней (владелец, 22.12.2026: «По ценам заказа. Один заказ — одни цены»). Работы, которой в заказе
+   не было, — сегодняшняя; всё на сегодня ставит Update prices. Muntin — только при том же Count by: там ставка за другую меру. */
+function salesChargeOfOrder(line,row,order){
+ const o=salesOrderArg(order);if(!o||!o.priceBook)return null;
+ for(const l of o.lines||[]){
+  if(l===line||l.id===line.id)continue;const rec=l.chargePricing&&l.chargePricing[row.key];
+  if(rec&&rec.catalogRate!=null&&(row.key!=='MUNTIN:section'||salesMuntinLineBy(l)===salesMuntinLineBy(line)))return {catalogRate:rec.catalogRate,from:rec.from||''};
+ }
+ return null;
+}
 function salesChargePricingState(line,row,order){
  const map=line.chargePricing&&typeof line.chargePricing==='object'?line.chargePricing:{},saved=Object.prototype.hasOwnProperty.call(map,row.key)?map[row.key]:null;
  /* Once an order is saved, even a missing catalog rate is a snapshot. Do not let
     a future catalog edit silently reprice an old order. */
- const catalog=saved?saved.catalogRate:row.catalogRate,from=saved?saved.from||'':row.from||'',lineRate=saved&&saved.orderRate!=null?saved.orderRate:null,orderRate=salesOrderChargePricingRecord(row,order);
+ const mate=saved?null:salesChargeOfOrder(line,row,order),catalog=saved?saved.catalogRate:mate?mate.catalogRate:row.catalogRate,from=saved?saved.from||'':mate?mate.from:row.from||'',lineRate=saved&&saved.orderRate!=null?saved.orderRate:null,orderRate=salesOrderChargePricingRecord(row,order);
  const effective=lineRate!=null?lineRate:(orderRate!=null?orderRate:catalog),origin=lineRate!=null?'line':(orderRate!=null?'order':(catalog!=null?(from?'list':'catalog'):'missing'));
  return {catalogRate:catalog,orderRate:orderRate,lineRate:lineRate,effectiveRate:effective,manual:lineRate!=null,origin:origin,from:from,missing:effective==null};
 }
-function salesEnsureChargePricing(line,row){if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};if(!line.chargePricing[row.key])line.chargePricing[row.key]=Object.assign({catalogRate:row.catalogRate==null?null:row.catalogRate,orderRate:null},row.from?{from:row.from}:{},salesMuntinByOf(line,row.key));return line.chargePricing[row.key];}
+function salesEnsureChargePricing(line,row){if(!line.chargePricing||typeof line.chargePricing!=='object')line.chargePricing={};if(!line.chargePricing[row.key]){const r=salesChargeOfOrder(line,row)||row;line.chargePricing[row.key]=Object.assign({catalogRate:r.catalogRate==null?null:r.catalogRate,orderRate:null},r.from?{from:r.from}:{},salesMuntinByOf(line,row.key));}return line.chargePricing[row.key];}
 function salesEnsureOrderServicePricing(){if(!soDraft.servicePricing||typeof soDraft.servicePricing!=='object')soDraft.servicePricing={};return soDraft.servicePricing;}
 function salesSnapshotAllChargePricing(){if(!soDraft)return;(soDraft.lines||[]).forEach(function(line){salesLineChargeRows(line).forEach(function(row){salesEnsureChargePricing(line,row);});});}
 function salesSetChargeOrderRate(lineId,key,v){const line=(soDraft.lines||[]).find(x=>x.id===lineId);if(!line)return;const row=salesLineChargeRows(line).find(x=>x.key===key);if(!row)return;const rec=salesEnsureChargePricing(line,row),txt=String(v==null?'':v).trim();if(txt===''){rec.orderRate=null;render();return;}const n=Number(txt);if(!Number.isFinite(n)||n<0){alert('Enter a valid non-negative line rate.');render();return;}rec.orderRate=Math.round(n*10000)/10000;render();}

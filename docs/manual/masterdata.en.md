@@ -7,7 +7,8 @@ forms, order charges. The section is visible to people with the Data box ticked 
 The main rule (owner, 22 Oct 2026): Data is a builder. The shop's numbers and lists live here, not in code: a new list
 becomes a category, not a new tab. Editing Data does not change saved orders: the price is fixed in the order on Save
 (owner, 20 Oct 2026: “if I change a price or a thickness, the glass stays the same”). A line nobody edited keeps its
-quantities too: saving a note does not change the total. Today's prices and quantities — **Update prices** in the order
+quantities too: saving a note does not change the total. A new line in such an order is also at the order's prices; a work the
+order did not have is at today's price (22 Dec 2026). Today's prices and quantities — **Update prices** in the order
 (14 Dec 2026). Every edit goes to the Data log (Setup → Data overview → Change log).
 
 ## Sections
