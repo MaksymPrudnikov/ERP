@@ -2125,7 +2125,9 @@ function salesBridgeOnShapeSaved(id){
   if(!line.liteShapes)line.liteShapes={};
   line.liteShapes[String(salesBridge.liteIndex)]=normalizeShapeRef({id:s.id,revision:s.revision||0});
  }
- else if(line&&s)salesSyncLineFromShape(line,s);salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touchScope({shapeDef:[id]});render();return true;}
+ else if(line&&s)salesSyncLineFromShape(line,s);
+ shapePatternSaved(line);
+ salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touchScope({shapeDef:[id]});render();return true;}
 /* Строка без геометрии больше не существует: сброс формы возвращает простой
    прямоугольник по её же Width × Height, а не пустоту. */
 function salesUnlinkShape(i){if(salesLockedLineGuard(soDraft.lines[i]))return;

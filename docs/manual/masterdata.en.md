@@ -49,6 +49,9 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
   screens; customers and suppliers get Name; owner, 29 Oct 2026), Name, Thickness, Substrate, Coverage, Tempering,
   prices. Filters: manufacturer, thickness, coating, status (In stock, Pre-order, No short name, Discontinued). In the
   row — Edit, **Discontinue** (stop selling without deleting), ×. Loading from CSV — Choose file.
+- **Pattern on the sheet** (Production tab, next to Coated side) — which side of the supplier's sheet the pattern follows: **none**,
+  **long side** (the usual case: along 130 on a 130 × 96 sheet) or **short side**. Any glass has it, empty by default — a person sets it.
+  Once it is set, the order lines get the Direction column (owner, 22 Dec 2026).
 - **Coated side** (Production tab) — which face of the glass is treated: **none** (both faces the same), **front**,
   **back**, as in IGDB and WINDOW. Glass from the IGDB catalogue already has it; set it yourself on your own coated,
   patterned or etched glass (Rain, Niagara, Acid Etch). Sales then asks for the surface (**On Surface #1 #2**), and the

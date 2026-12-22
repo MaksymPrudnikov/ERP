@@ -247,7 +247,7 @@ shapeAttachDxf=function(input){
     var items=shapeManufacturingItems();
     fresh.forEach(function(item){items.push(item);});
     /* Новый контур ложится на кромку сам (Auto); Replace того же контура — как было (shape-lay-edge-ui). */
-    var layMsg=shapeLayAdopt(sDraft,geometryChanged?'auto':oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0,geometryChanged?null:oldLay);
+    var layMsg=shapeLayAdopt(sDraft,geometryChanged?(shapePatternDeg()!=null?'drawn':'auto'):oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0,geometryChanged?null:oldLay);
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
     var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[],layMsg?[layMsg]:[]);
@@ -288,7 +288,7 @@ function shapeProdDxfFileRow(){
 function shapeProdMasterFields(){
   var external=shapeIsDxfSource(sDraft),common=`<div><label>Name *</label><input value='${esc(sDraft.name||'')}' ${onAct('input',shapeDraftName,EL_VALUE)}></div><div><label>Shape type</label><select ${onAct('change',shapeProdChooseType,EL_VALUE)}>${shapeProdTypeOptions()}</select>${external?'':shapeProdDxfFileRow()}</div>`;
   if(external)return `<div class='grid shape-master-fields shape-prod-master'>${common}<div><label>Width</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.width16||0)/16))}'></div><div><label>Height</label><input class='ro' readonly value='${esc(frac64((sDraft.source.preview.height16||0)/16))}'></div></div>${shapeProdDxfFileRow()}${shapeLayRowHTML()}`;
-  return `<div class='grid shape-master-fields shape-prod-master'>${common}${shapeMasterSizeFields()}</div>`;
+  return `<div class='grid shape-master-fields shape-prod-master'>${common}${shapeMasterSizeFields()}</div>${shapePatternRowHTML()}`;
 }
 
 /* ---------- Edge processing: shared invariant ---------- */

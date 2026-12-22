@@ -1068,6 +1068,20 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
 .shape-lay-row .shape-lay-seg button:first-child{border-left:0}.shape-lay-row .shape-lay-seg button:not(.on):hover{background:var(--surface-2)}
 .shape-lay-row .shape-lay-seg button.on{background:var(--accent);color:var(--on-solid);font-weight:700}
 .shape-lay-row small{display:block;margin-top:4px;color:var(--text-3);font-size:11px}
+.shape-pattern line{stroke:var(--blue);stroke-opacity:.5;stroke-width:1;pointer-events:none}
+[data-shape-pattern] .shape-lay-seg button:not(:last-child){font-size:17px}
+/* Колонка Direction в строках заказа (sales-pattern-ui). */
+.so-dir-cell{text-align:center;white-space:nowrap}
+td[data-line-col=shape] .line-config-cell{justify-content:center}
+.so-dir-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;min-height:0;padding:0;margin:0 1px;vertical-align:middle;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--accent);font-size:17px;line-height:1}
+.so-dir-btn.h{color:var(--warning)}
+.so-dir{display:inline-block;width:1em;height:1em;vertical-align:-.15em;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
+.so-dir-btn .so-dir,.so-dir-set .so-dir,.shape-lay-seg .so-dir{display:block;margin:auto}.shape-lay-seg .so-dir{font-size:16px}
+.md-grid4.grid{grid-template-columns:repeat(4,minmax(0,190px))!important}.md-grid4>div{align-self:end}.md-grid4 .chk{display:flex;width:100%;height:39px;margin:0}
+@media (max-width:900px){.md-grid4.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.so-dir-set{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;margin:0 0 0 3px;vertical-align:middle;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);color:var(--text-2);font-size:13px;line-height:1;min-height:0}
+[data-pattern-head]{display:inline-block;position:relative;top:-1px;height:20px;margin:-10px 0;vertical-align:middle}
+.so-dir-set.on{background:var(--accent);border-color:var(--accent);color:var(--on-solid)}
 /* Рез выреза в углу — два значка последней ячейкой полосы размеров (shape-lay-edge-ui) */
 body.shape-workspace-mode .smart-kpis:has(.shape-notch-cell)>div{min-width:104px}
 body.shape-workspace-mode .smart-kpis>.shape-notch-cell{position:sticky;right:-4px;flex:0 0 auto;min-width:0!important;display:flex;align-items:center;gap:8px;background:var(--surface-2)}

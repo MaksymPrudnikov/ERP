@@ -69,6 +69,12 @@ masterdata.*` и `forms.*`.
   По умолчанию — Allowed surfaces, без них по IGDB: front — первая грань лайта, back — вторая. У фрита и спандрела своя
   сторона. Type в Sales: **Tinted** и **Patterned** — по Substrate стекла без покрытия (`salesGlassGroup`), в заказе это
   `uncoated`. Деньги, рез, станции стороны не читают.
+- **Узорное стекло** (22.12): Data → Production → Pattern on the sheet: `pattern` 'long' | 'short' (`glassPatternOf`), свойство
+  любого стекла, как Coated side; пусто — рисунка нет, Substrate его не ставит. В IGDB и WINDOW такого поля нет — его поля не трогаем. Заказ — колонка **Direction** (`sales/pattern`, `views/sales-pattern-ui`), только если узорное стекло есть: стрелка у
+  каждого узорного лайта, `line.pattern {<лайт>: 'h'}`, нет записи — ↕. Щелчок — строка или все отмеченные; ↕ ↔ в шапке —
+  отмеченным, без отметок всем видимым (фильтр строк). В окне фигуры Direction стоит на месте Orientation, Pick edge — готовая кладка на сторону (`shapeLaySet`), рисунок ↔; правка живёт до Save
+  (`sPatternEdit`). Рёбра линиями — только Production Drawing (`shapePatternRibs`): на листе раскроя, в DXF, Maver и Disai их нет
+  («переживаю, что лезвия начнут вырезать этот паттерн») — сторож в `test/pattern.js`.
 
 **Как устроено**: карточка `view/md-card`; обвязка `masterdata/surround.js`; Setup `sales/order-setup.js`; журнал
 `masterdata/md-log.js`; формы `documents/forms.js` (шаблон `{page, parts}`), бланки `order-form.js`,

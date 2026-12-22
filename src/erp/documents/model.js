@@ -233,6 +233,8 @@ function docItemBase(opts,line,index,m,q){
 }
 function docItemDetails(it,opts,line,m,order){
  if(opts.thickness&&m){const mm=salesMakeupThicknessMm(m,order);if(mm)it.sub.push({text:'Unit thickness '+docNum(mm,1)+' mm'});}
+ /* Куда идёт рисунок узорного стекла — клиент подтверждает до реза (sales/pattern). */
+ const dir=salesPatternLineText(line,order);if(dir)it.sub.push({text:dir});
  if(opts.makeupFull&&m)it.full=docMakeupFullLines(m,opts);
  if(opts.shapeDrawing)it.drawing=docLineDrawing(line,order);
 }

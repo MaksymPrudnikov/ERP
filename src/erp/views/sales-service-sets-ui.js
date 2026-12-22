@@ -106,6 +106,7 @@ function salesBulkSync(typing){
   bar=document.querySelector('[data-mk-bar]');
   document.querySelectorAll('.sales-lines-table tr[data-metrics-line-id]').forEach(function(tr){var on=soSelectedLines.has(tr.dataset.metricsLineId),cb=tr.querySelector('td.line-check input');tr.toggleAttribute('data-picked',on);if(cb)cb.checked=on;});
   var all=document.querySelector('.sales-lines-table thead .line-check input'),visible=salesServiceFilteredEntries();if(all)all.checked=visible.length>0&&visible.every(function(x){return soSelectedLines.has(x.line.id);});
+  salesPatternHeadSync();
   if(!bar)return;
   ['from','to'].forEach(function(k){var e=bar.querySelector('[data-mk-field="'+k+'"]'),v=k==='from'?soRangeFrom:soRangeTo;if(e&&k!==typing&&e.value!==v)e.value=v;});
   bar.querySelector('[data-mk-live]').innerHTML=salesBulkLiveHTML();
@@ -211,13 +212,15 @@ function salesBulkServiceControls(){
 /* Approved Sales line layout: Set column immediately after MU. */
 function salesOrderScreenColumns(){
   var metrics=new Set(salesMetricColumnsFor('screen').map(function(c){return c.key;})),base=new Set(SALES_ORDER_BASE_COLUMNS.map(function(c){return c.key;}));
-  return salesOrderColumnOrder().filter(function(key){return base.has(key)||metrics.has(key);});
+  /* Direction — только в заказе с узорным стеклом. */
+  var ribs=salesPatternAny(soDraft);
+  return salesOrderColumnOrder().filter(function(key){return (base.has(key)||metrics.has(key))&&(key!=='direction'||ribs);});
 }
 function salesOrderColumnHeader(key){
   var metric=SALES_METRIC_COLUMNS.find(function(c){return c.key===key;});
   /* Граница — ширина, сам заголовок — перенос (views/col-widths, как в Sales). */
   if(metric)return `<th class="line-metric" data-metric="${metric.key}" data-cw-key="${metric.key}"><span data-raw data-cw-label>${metric.label}</span>${cwGrip()}</th>`;
-  var base=SALES_ORDER_BASE_COLUMNS.find(function(c){return c.key===key;});return `<th data-column="${esc(key)}" data-cw-key="${esc(key)}"><span data-cw-label>${esc(base?base.label:key)}</span>${cwGrip()}</th>`;
+  var base=SALES_ORDER_BASE_COLUMNS.find(function(c){return c.key===key;});return `<th data-column="${esc(key)}" data-cw-key="${esc(key)}"><span data-cw-label>${esc(base?base.label:key)}</span>${key==='direction'?`<span data-pattern-head>${salesPatternHead()}</span>`:''}${cwGrip()}</th>`;
 }
 function salesOrderColumnCell(key,l,i,linked,st){
   var metric=SALES_METRIC_COLUMNS.find(function(c){return c.key===key;});if(metric)return salesMetricCell(l,metric,'screen');
@@ -231,6 +234,7 @@ function salesOrderColumnCell(key,l,i,linked,st){
   if(key==='width')return `<td><input data-so-width class='line-dim' ${onAct('keydown',salesLineTab,i,EVENT)} ${linked?'disabled title="Dimensions come from Shape geometry"':''} value='${esc(salesDimFrom16(l.width16))}' placeholder='34 13/16' ${onAct('change',salesLineDimChange,i,'width',EL)}></td>`;
   if(key==='height')return `<td><input class='line-dim' ${onAct('keydown',salesLineTab,i,EVENT)} ${linked?'disabled title="Dimensions come from Shape geometry"':''} value='${esc(salesDimFrom16(l.height16))}' placeholder='15 5/16' ${onAct('change',salesLineDimChange,i,'height',EL)}></td>`;
   if(key==='mark')return `<td><input class='line-mark' value='${esc(l.mark)}' ${onAct('input',salesLineSet,i,'mark',EL_VALUE)} ${onAct('keydown',salesLineTab,i,EVENT)}></td>`;
+  if(key==='direction')return salesPatternCell(l);
   if(key==='shape')return `<td>${salesLineShapeCell(l,i)}</td>`;
   if(key==='services')return `<td class='line-services-cell'>${salesLineServicesSummary(l)}</td>`;
   if(key==='notes')return `<td><input class='line-notes line-notes-compact' value='${esc(l.notes)}' ${onAct('keydown',salesLineTab,i,EVENT)} ${onAct('input',salesLineSet,i,'notes',EL_VALUE)}></td>`;

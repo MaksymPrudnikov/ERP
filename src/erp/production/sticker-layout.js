@@ -23,6 +23,8 @@ function stkGlassText(g,det){
  if(det.ply&&g.ply)parts.push(g.ply==='outer'?'outer ply':g.ply==='inner'?'inner ply':'middle ply');
  if(det.heat&&g.heat)parts.push(g.heat);
  if(det.heatSoak&&g.heatSoak)parts.push('HST');
+ /* Куда идёт рисунок узорного стекла (sales/pattern) — печатается всегда: резчику и упаковке. */
+ if(g.pattern)parts.push(g.pattern);
  if(det.surface&&g.surface)parts.push(g.surface);
  if(det.paint)(g.paint||[]).forEach(t=>parts.push(t));
  return parts.join(' · ');

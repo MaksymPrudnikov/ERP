@@ -432,16 +432,15 @@ function mdGlassForm(){
   </div>
   <div class="row" style="margin-top:12px"><label class="chk"><input type="checkbox" id="md_active" ${r.active!==false?'checked':''}> Item is in production</label></div>
   <div style="margin-top:12px">${mdField('Note',`<input id="md_note" value="${esc(r.note)}">`)}</div>`;
- const prod=`<div class="grid">
-   ${mdField('Tempering',`<select id="md_temper">${mdVocabOptions('temperMode',r.temperMode)}</select>`,'Furnace rule.')}
+ const prod=`<div class="grid md-grid4">
+   ${mdField('Tempering',`<select id="md_temper">${mdVocabOptions('temperMode',r.temperMode)}</select>`)}
    ${mdField('Surface rule',`<select id="md_exposure">${mdVocabOptions('exposureRule',r.exposureRule)}</select>`)}
-   ${mdField('Coated side',`<select id="md_coatedside">${[[0,'none'],[1,'front'],[2,'back']].map(([v,t])=>`<option value="${v}" ${glassCoatedSide(r)===v?'selected':''}>${t}</option>`).join('')}</select>`,'As in IGDB. Sales asks the surface.')}
-   ${mdField('Allowed surfaces',`<input id="md_surfaces" value="${esc(r.allowedSurfaces.join(','))}" placeholder="2,3">`,'Comma list; empty — any.')}
-   ${mdField('Base edgework',`<select id="md_baseedge"><option value="" ${!r.baseEdgework?'selected':''}>Auto by thickness · ${esc(glassBaseEdgeworkLabel(glassAutoBaseEdgework(r.thicknessMm)))}</option><option value="arris" ${r.baseEdgework==='arris'?'selected':''}>Rough Arris</option><option value="polish" ${r.baseEdgework==='polish'?'selected':''}>Flat Polish</option></select>`,'Default edge.')}
-  </div>
-  <div class="row" style="margin-top:12px">
-   <label class="chk" title="Off — bought glass, no cutting"><input type="checkbox" id="md_cut" ${r.cut!==false?'checked':''}> We cut it</label>
-   <label class="chk"><input type="checkbox" id="md_edge" ${r.edgeDeletion?'checked':''}> Edge deletion required</label>
+   ${mdField('Coated side',`<select id="md_coatedside">${[[0,'none'],[1,'front'],[2,'back']].map(([v,t])=>`<option value="${v}" ${glassCoatedSide(r)===v?'selected':''}>${t}</option>`).join('')}</select>`,'As in IGDB')}
+   ${mdField('Pattern on the sheet',`<select id="md_pattern">${mdVocabOptions('pattern',glassPatternOf(r)||'none')}</select>`,'Adds Direction in Sales')}
+   ${mdField('Allowed surfaces',`<input id="md_surfaces" value="${esc(r.allowedSurfaces.join(','))}" placeholder="any" title="Comma list: 2,3">`)}
+   ${mdField('Base edgework',`<select id="md_baseedge"><option value="" ${!r.baseEdgework?'selected':''}>Auto · ${esc(glassBaseEdgeworkLabel(glassAutoBaseEdgework(r.thicknessMm)))}</option><option value="arris" ${r.baseEdgework==='arris'?'selected':''}>Rough Arris</option><option value="polish" ${r.baseEdgework==='polish'?'selected':''}>Flat Polish</option></select>`)}
+   <div><label class="chk" title="Off — bought glass, no cutting"><input type="checkbox" id="md_cut" ${r.cut!==false?'checked':''}> We cut it</label></div>
+   <div><label class="chk"><input type="checkbox" id="md_edge" ${r.edgeDeletion?'checked':''}> Edge deletion</label></div>
   </div>`;
  const units=`<div class="grid">
    ${mdField('Stocking unit',`<select id="md_stockunit">${mdUnitOptions(r.stockingUnit)}</select>`)}
@@ -495,7 +494,7 @@ function mdGlassSave(){
  const next=Object.assign({},mdDraft,{
   code,shortName:short,name,manufacturer:mdVal('md_mfr'),thicknessMm:t,
   actualThicknessMm:mdVal('md_actual')===''?null:+mdVal('md_actual'),
-  substrate:mdVal('md_substrate'),coatingFamily:mdVal('md_coating'),deposition:mdVal('md_deposition'),
+  substrate:mdVal('md_substrate'),pattern:mdVal('md_pattern'),coatingFamily:mdVal('md_coating'),deposition:mdVal('md_deposition'),
   temperMode:mdVal('md_temper'),exposureRule:mdVal('md_exposure'),allowedSurfaces:surfaces,
   stockingUnit:mdVal('md_stockunit'),salesUnit:mdVal('md_salesunit'),legacyCode:mdVal('md_legacy'),
   /* Coated side живёт в оптике IGDB (optics.coatedSide): это то же поле каталога, не новое. */

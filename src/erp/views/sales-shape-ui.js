@@ -131,6 +131,7 @@ function openShapeNewPicked(){openShapeNew(document.getElementById('s_new_type')
    панели закрыты, место метки, правка размера, Muntin, Lite split, печать и
    Metric detail — заново. Зовут все входы: библиотека, Sales, NCR/Recut. */
 function shapeFreshUi(){
+ sPatternEdit=null;
  shapeResetMarkAnchors();sShapeCenterMigrate=true;sShapeOpenSeq++;sWorkspaceTab='designer';sEdgeLite=null;sEdgeworkOpen=false;sFeaturesOpen=false;sFeatureExpandedId=null;sSourceOpen=false;
  sManufacturingOpen=false;sManufacturingPlace=null;sManufacturingSelected=null;sManufacturingCustomId=null;sDimEdit=null;sMetricDimEdit=null;if(typeof sHwLib!=='undefined'){sHwLib=null;sHwModal=null;sHwFocus=null;sHwDxf=null;}
  sLayoutEdit=null;sLayoutDrag=null;shapeDimUi=true;sPrintMenu=false;sDrawSetOpen=false;sLiteSplitOpen=false;sMuntinOpen=false;sMetricDetail=false;
@@ -325,7 +326,7 @@ function shapeDrawnProductionSvg(result,interactive,extra){
      отодвигается за него (shapeEdgeSides, F.munLeft). */
   var T=shapeDrawnPreviewTransform(result,extra);
   if(T&&(!T.lite||T.unit)&&shapeMuntinDef()){shapeMuntinBarsSvg(T);if(T.munLeft)metricOpts.munLeft=true;}
-  var svg=ShapeModule.productionSvg(result,metricOpts);if(!T)return svg;
+  var svg=shapePatternRibs(ShapeModule.productionSvg(result,metricOpts),shapePatternDeg());if(!T)return svg;
   /* The footer remains in downloaded/printed production files. In the live
      workspace it only consumed drawing area and repeated information already
      represented by the active drawing tab. */

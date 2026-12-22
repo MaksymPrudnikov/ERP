@@ -21,11 +21,11 @@ const SALES_METRIC_COLUMNS=[
 function salesMetricAllowed(key){const c=SALES_METRIC_COLUMNS.find(x=>x.key===key);return !c||!c.cost||costCan();}
 const SALES_ORDER_BASE_COLUMNS=[
  {key:'mu',label:'MU'},{key:'set',label:'Set'},{key:'qty',label:'Qty'},{key:'width',label:'Width'},{key:'height',label:'Height'},
- {key:'mark',label:'Mark'},{key:'shape',label:'Shape'},{key:'services',label:'Services'},{key:'notes',label:'Notes'}
+ {key:'mark',label:'Mark'},{key:'direction',label:'Direction'},{key:'shape',label:'Shape'},{key:'services',label:'Services'},{key:'notes',label:'Notes'}
 ];
 /* Cost и Margin — после Notes: скрытые колонки между Line Total и Notes сдвигали бы
    Notes «на одну влево» в невидимое место. На экране их ставят мышью. */
-const SALES_ORDER_DEFAULT_COLUMN_ORDER=['mu','set','qty','width','height','mark','shape','services'].concat(SALES_METRIC_COLUMNS.filter(c=>!c.cost).map(c=>c.key),['notes'],SALES_METRIC_COLUMNS.filter(c=>c.cost).map(c=>c.key));
+const SALES_ORDER_DEFAULT_COLUMN_ORDER=['mu','set','qty','width','height','mark','direction','shape','services'].concat(SALES_METRIC_COLUMNS.filter(c=>!c.cost).map(c=>c.key),['notes'],SALES_METRIC_COLUMNS.filter(c=>c.cost).map(c=>c.key));
 let salesMetricsPanel=null,salesMetricsLineId=null,salesMetricsEditWeights=false;
 let salesViewPrefs=null,salesViewSaveFailed=false,salesMetricDragKey=null;
 function salesLoadViewPrefs(){
@@ -54,6 +54,8 @@ function salesOrderColumnOrder(){
  const p=salesLoadViewPrefs(),v=p.profiles[p.active]||{},known=SALES_ORDER_DEFAULT_COLUMN_ORDER,saved=Array.isArray(v.order)?v.order.filter(k=>known.includes(k)):[];
  const metric=new Set(SALES_METRIC_COLUMNS.map(c=>c.key));
  if(saved.length&&saved.every(k=>metric.has(k))){const queue=saved.concat(SALES_METRIC_COLUMNS.map(c=>c.key).filter(k=>!saved.includes(k)));return known.map(k=>metric.has(k)?queue.shift():k);}
+ /* Direction (22.12.2026) — в сохранённом порядке колонок перед Shape, а не в хвосте. */
+ if(saved.length&&!saved.includes('direction')){const at=saved.indexOf('shape');saved.splice(at<0?saved.length:at,0,'direction');}
  return saved.concat(known.filter(k=>!saved.includes(k)));
 }
 function salesMetricOrder(){
@@ -90,7 +92,7 @@ function salesMoveOrderColumn(from,to,after){
 }
 /* Поля ввода — не уже, чем можно в них попасть. */
 const SALES_LINE_MIN_WIDTH={mu:52,qty:48,width:56,height:56,mark:48,notes:48,services:60};
-cwRegister('lines',{widths:salesLineWidths,save:salesSaveLineWidths,def:k=>({mu:62,set:60,qty:62,width:100,height:100,mark:90,shape:56,services:150,notes:100})[k]||103,
+cwRegister('lines',{widths:salesLineWidths,save:salesSaveLineWidths,def:k=>({mu:62,set:60,qty:62,width:100,height:100,mark:90,direction:112,shape:56,services:150,notes:100})[k]||103,
  min:k=>SALES_LINE_MIN_WIDTH[k]||CW_MIN,move:salesMoveOrderColumn,lead:[34,52],trail:44});
 function salesOpenMetrics(panel,id){salesMetricsPanel=panel;salesMetricsLineId=id||null;salesMetricsEditWeights=false;render();}
 function salesCloseMetrics(){salesMetricsPanel=null;salesSurchargeError=null;render();}

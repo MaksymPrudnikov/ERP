@@ -50,6 +50,11 @@
 
 const MATERIAL_AVAILABILITY=['stock','order','special','inactive'];
 const GLASS_SUBSTRATES=['clear','low_iron','tinted','patterned','wired'];
+/* Направление рисунка — свойство стекла, как Coated side: есть у любого стекла (узорное, армированное, травление полосами), Substrate
+   его не решает (владелец, 22.12.2026: «чтобы не отходили от логики Window и лабораторий… логика должна быть одинаковой для всего»,
+   «базово пустой лист, направление зададут сами»). Значение — вдоль какой стороны листа поставщика идёт рисунок; пусто — без него. */
+const GLASS_PATTERNS=['long','short'];
+function glassPatternOf(g){return g&&GLASS_PATTERNS.includes(g.pattern)?g.pattern:'';}
 /* Базовая кромка стекла. Правило владельца 31 августа 2026: Rough Arris до
    8 mm, Flat Polish от 10 mm. CNC базовой кромкой не бывает — это исключение и
    задаётся на форме. Пустое значение = авто по толщине; на продукте оно
@@ -264,6 +269,7 @@ function normalizeGlassProduct(p){
  return Object.assign(materialHeader(p,'glass',fam),{
   id:mdString(p.id),code:mdString(p.code),...glassShortNameOf(p),manufacturer:mdString(p.manufacturer),name:mdString(p.name),
   substrate:GLASS_SUBSTRATES.includes(p.substrate)?p.substrate:'clear',
+  ...(glassPatternOf(p)?{pattern:p.pattern}:{}),
   coatingFamily:fam,
   thicknessMm:mdNum(p.thicknessMm),actualThicknessMm:mdNum(p.actualThicknessMm),
   temperMode:GLASS_TEMPER_MODES.includes(p.temperMode)?p.temperMode:'temperable',
@@ -1463,6 +1469,7 @@ function glassBaseName(p){
    меньше, чем подставленное наугад слово. */
 const GLASS_VOCAB={
  substrate:{clear:['прозрачное','clear'],low_iron:['осветлённое','low iron'],tinted:['тонированное','tinted'],patterned:['узорчатое','patterned'],wired:['армированное','wired']},
+ pattern:{none:['нет','none'],long:['вдоль длинной стороны листа','≡ long side'],short:['вдоль короткой стороны листа','||| short side']},
  coatingFamily:{uncoated:['без покрытия','uncoated'],lowe:['Low-E','Low-E'],reflective:['рефлективное','reflective']},
  temperMode:{temperable:['закаливается','temperable'],temper_required:['только закалённым','temper required'],annealed_only:['в печь нельзя','no tempering'],unknown:['не указано','unknown']},
  exposureRule:{any:['любая поверхность','any surface'],cavity_only:['только внутрь пакета','cavity only'],exterior_only:['только наружу','exterior only'],interior_only:['только в помещение','interior only']},

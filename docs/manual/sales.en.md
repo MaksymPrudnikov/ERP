@@ -172,6 +172,13 @@ line: lites joined by " / " with the cavity (spacer and gas) between them.
 
 - Lite **Type**: Uncoated, **Tinted**, **Patterned**, Low-E, Reflective, Frit. Tinted and Patterned are uncoated glass
   with that Substrate on its card; the section shows when the manufacturer and thickness have such glass (21 Dec 2026).
+- **Direction** — where the pattern goes, for glass with **Pattern on the sheet** set in Data. The column appears in the lines when the order has
+  such glass; a unit with two patterned lites has two arrows, plain glass has an empty cell. ↕ — along the height, ↔ — along the width. A
+  click on an arrow changes the line, or every ticked line if lines are ticked. The ↕ ↔ buttons in the column head go to the ticked lines,
+  or to every line the filter shows if none is ticked. For a shape, the Shape window has Direction in place of Orientation: **Pick edge** (a shape from
+  DXF or 2D sketch) — click a side: the shape lies down on it, the pattern follows it, and the cut and ft² go by the lying shape. ↕ and
+  ↔ bring it back as drawn. The pattern is drawn only on the Production Drawing; the sticker says “Pattern ↕ 72″”, the customer's paper “Pattern
+  along height”. In a batch the direction is locked, like the size (22 Dec 2026).
 - **On Surface #1 #2** (#3 #4 on the second lite) appears for Low-E and Reflective and for any glass whose card sets
   **Coated side** — a pattern, etching, your own coating. The chosen face is hatched in the drawing sheet scheme and
   shows on the sticker and route as `#3`, in the makeup description as "coated side #3". On a laminated ply — outside
