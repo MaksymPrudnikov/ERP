@@ -328,6 +328,8 @@ function glassBatchAssignCommand(rows,opts){
  [...new Set(chosen.map(r=>r.orderId))].forEach(id=>{
   const o=salesRecord(id);if(o.status==='new'){o.updatedAt=now;salesSyncRecordLifecycle(o);return;}o.status=shippingHasSent(o)?'shipping':'batched';o.batchNo=number;o.batchHistory=[...new Set((o.batchHistory||[]).concat(number))];
   o.statusDates=Object.assign({},o.statusDates,{batched:now});if(!shippingHasSent(o)){['ready','done','closed'].forEach(k=>delete o.statusDates[k]);o.fulfilledVia='';}o.updatedAt=now;salesSyncRecordLifecycle(o);
+  /* Выдан целиком, а в батч ушёл его Recut — остаётся Done, а не «Shipping» (аудит 22.12.2026, №15). */
+  if(shippingHasSent(o))shippingSyncOrder(o,now);
  });
  if(!opts.deferTouch)touch();return batch;
 }
@@ -367,14 +369,17 @@ function glassBatchCancelPieces(pieceIds,now,action){
  touched.forEach(k=>{const [oid,lid]=k.split('|'),o=salesRecord(oid),l=o&&o.lines.find(x=>x.id===lid);if(o&&l)glassBatchSyncLine(o,l);});
  return touched.size;
 }
-/* Стёкла отменённых юнитов и юнитов на Hold (erp/sales/unit-cancel) →
-   причина. Один проход по заказам — для списка батчей сразу. */
+/* Стёкла отменённых юнитов, отменённых целиком заказов и юнитов на Hold (erp/sales/unit-cancel) →
+   причина. Один проход по заказам — для списка батчей сразу. Заказ, отменённый кнопкой Cancel order, батч не подсвечивал, и
+   резчик резал его стекло (аудит 22.12.2026, №14); Restore снимает подсветку сам. */
 function glassStopMap(){
- const m=new Map();
+ const m=new Map(),off=new Set();
  (DB.salesOrder||[]).forEach(o=>{
+  if(o.status==='cancelled')off.add(o.id);
   (o.cancellations||[]).forEach(c=>(c.units||[]).forEach(u=>(u.pieces||[]).forEach(p=>m.set(p,'Cancelled'))));
   (o.lines||[]).forEach(l=>(l.heldUnits||[]).forEach(h=>(h.pieces||[]).forEach(p=>{if(!m.has(p))m.set(p,'On hold');})));
  });
+ if(off.size)(DB.glassPiece||[]).forEach(r=>{if(off.has(r.key.slice(0,r.key.indexOf('|'))))r.ids.concat(...Object.values(r.extra||{})).forEach(p=>{if(p)m.set(p,'Cancelled');});});
  return m;
 }
 /* Раскрой батча разошёлся с батчем (аудит Shipping, 6.10.2026): на листах

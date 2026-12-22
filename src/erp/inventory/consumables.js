@@ -112,7 +112,7 @@ function consRows(){
  /* Ушедшее в архив (erp/archive): расход — разницей на день ухода (I-1). */
  Object.entries(DB.inventoryArchived&&DB.inventoryArchived.cons||{}).forEach(([key,a])=>{const[t,...id]=key.split(':');if(!consUnitOf(t)||!id.length)return;const x=row(t,id.join(':'));x.used+=+a.used||0;x.unknown+=+a.unknown||0;});
  /* Пересчёт держит строку и у неактивной карточки (I-7). */
- (DB.consumableEvent||[]).forEach(e=>{const[t,...id]=String(e.key).split(':');if(!consUnitOf(t)||!id.length)return;const x=row(t,id.join(':'));x.adjust+=e.qty;if(!x.lastCount||e.at>x.lastCount.at)x.lastCount=e;});
+ (DB.consumableEvent||[]).forEach(e=>{const[t,...id]=String(e.key).split(':');if(!consUnitOf(t)||!id.length)return;const x=row(t,id.join(':'));if(e.kind==='used'){x.used-=e.qty;return;}x.adjust+=e.qty;if(!x.lastCount||e.at>x.lastCount.at)x.lastCount=e;});
  /* Нехватка видна раньше «Not counted» (I-5). */
  return [...rows.values()].map(x=>{x.onHand=x.received-x.used+x.adjust;x.free=x.onHand-x.reserved;
   x.status=x.noPack?'Pack size missing':x.unknown?'Norm missing':x.free<0?'Short':!x.lastCount?'Not counted':'OK';return x;})
@@ -134,13 +134,22 @@ function consCountSave(counts,why){
   return out;
  });
 }
+/* Собранный пакет разобрали по бумагам (Unbatch, Delete заказа), а рамка, герметик и газ уже в нём: записываются расходом —
+   навсегда, как порезанный лист (владелец, 22.12.2026). Зовут до снятия сканов; asms — их сборки. */
+function consKeepUsed(asms,o,now,why){
+ const set=new Set(asms||[]),sum=new Map(),rows=set.size?consAssembled().filter(a=>set.has(a.asm)):[];if(!rows.length)return 0;
+ rows.forEach(a=>{const l=(o.lines||[]).find(x=>x.id===a.lineId);if(l)consPerUnit(l,o).forEach((q,k)=>{if(Number.isFinite(q))sum.set(k,(sum.get(k)||0)+q);});});
+ if(!sum.size)return 0;const actor=orderLogActor();sectionMark('stock','consumableEvent');
+ sum.forEach((q,key)=>DB.consumableEvent.push({id:salesUid('CE'),key,kind:'used',qty:-q,before:null,after:null,reason:why,note:'Order '+(o.businessNumber||'')+' · '+rows.length+(rows.length===1?' unit':' units'),at:now,by:actor.by,byId:actor.byId}));
+ return rows.length;
+}
 /* Строки журнала Inventory: пересчёт расходника — было → стало, причина. */
 function consCountMoves(){
  const q=v=>(Math.round(v*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
  return (DB.consumableEvent||[]).map(e=>{
   const[t,...id]=String(e.key).split(':'),x=mdById(t,id.join(':')),unit=consUnitOf(t);
-  return {id:e.id,kind:'Count',cons:true,code:x?x.code||'':'',name:x?x.name:id.join(':'),key:e.key,w:0,h:0,ref:'',day:salesListIsoDay(e.at),at:e.at,rack:Math.round(e.qty*100)/100,layout:null,by:e.by||'',
-   note:['Was '+q(e.before)+' '+unit+' → '+q(e.after)+' '+unit,e.reason,e.note].filter(Boolean).join(' · ')};
+  return {id:e.id,kind:e.kind==='used'?'Used':'Count',cons:true,code:x?x.code||'':'',name:x?x.name:id.join(':'),key:e.key,w:0,h:0,ref:'',day:salesListIsoDay(e.at),at:e.at,rack:Math.round(e.qty*100)/100,layout:null,by:e.by||'',
+   note:[e.kind==='used'?q(-e.qty)+' '+unit:'Was '+q(e.before)+' '+unit+' → '+q(e.after)+' '+unit,e.reason,e.note].filter(Boolean).join(' · ')};
  });
 }
 /* В упаковке — в карточке айтема (packQty), правка отсюда же: первая
@@ -171,6 +180,6 @@ function consEventValid(e){return !!(e&&typeof e==='object'&&typeof e.id==='stri
 function normalizeConsumables(){
  const ids=new Set();
  DB.consumableEvent=(Array.isArray(DB.consumableEvent)?DB.consumableEvent:[]).filter(e=>consEventValid(e)&&!ids.has(e.id)&&(ids.add(e.id),true))
-  .map(e=>({id:e.id,key:e.key,qty:+e.qty,before:Number.isFinite(+e.before)?+e.before:null,after:Number.isFinite(+e.after)?+e.after:null,
+  .map(e=>({id:e.id,key:e.key,...(e.kind==='used'?{kind:'used'}:{}),qty:+e.qty,before:Number.isFinite(+e.before)?+e.before:null,after:Number.isFinite(+e.after)?+e.after:null,
    reason:String(e.reason||'').slice(0,80),note:String(e.note||'').slice(0,200),at:e.at,by:String(e.by||''),byId:String(e.byId||'')}));
 }

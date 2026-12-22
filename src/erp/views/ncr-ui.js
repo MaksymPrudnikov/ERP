@@ -26,7 +26,16 @@ function ncrFormSet(key,value){
 }
 function ncrFormLine(lineId,key,value,redraw){
  if(!ncrForm)return;const x=ncrForm.lines[lineId]||(ncrForm.lines[lineId]={on:false,qty:'',which:'unit'});
- x[key]=value;if(key==='on'&&value&&!x.qty)x.qty=1;ncrForm.error='';ncrForm.warning='';if(redraw)render();
+ x[key]=value;if(key==='on'&&value&&!x.qty)x.qty=1;if(key==='which')x.glass=[];ncrForm.error='';ncrForm.warning='';if(redraw)render();
+}
+/* Which ones: отметить конкретные стёкла (erp/quality/recut, recutGlassChoices); Affected — сколько отмечено. */
+function recutPickGlass(lineId,id,on){
+ const x=ncrForm&&ncrForm.lines[lineId];if(!x)return;const s=new Set(x.glass||[]);if(on)s.add(id);else s.delete(id);
+ x.glass=[...s];x.qty=x.glass.length||1;ncrForm.error='';render();
+}
+function recutPickHTML(f,o){
+ return o.lines.map((l,i)=>{const x=f.lines[l.id];if(!x||!x.on)return '';const list=recutGlassChoices(o,l,x.which);if(!list.length)return '';const on=new Set(x.glass||[]);
+  return `<div class="recut-pick" data-recut-pick="${esc(l.id)}"><div class="ncr-label">LINE ${i+1} · WHICH ONES</div><div class="recut-pick-list">${list.map(c=>`<label class="${on.has(c.id)?'on':''}"><input type="checkbox" data-recut-glass="${esc(c.id)}" ${on.has(c.id)?'checked':''} ${onAct('change',recutPickGlass,String(l.id),String(c.id),EL_CHECKED)}><b class="mono">${esc(c.id)}</b>${c.at?`<small>${esc(c.at)}</small>`:''}</label>`).join('')}</div>${on.size?'':'<small class="mut">Not marked — the order can ship without it.</small>'}</div>`;}).join('');
 }
 function ncrFormCreate(){
  if(!ncrForm)return;const lines={};Object.keys(ncrForm.lines).forEach(id=>{const x=ncrForm.lines[id];lines[id]=Object.assign({},x,{qty:String(x.qty).trim()===''?NaN:Number(x.qty)});});
@@ -68,6 +77,7 @@ function ncrFormHTML(){
   <div class="sales-dialog-body ncr-form">
    <p class="mut">${esc([salesCustomerDisplay(o.customerId),o.customerPo,salesStatusLabel(o)].filter(Boolean).join(' · '))}</p>
    <div><div class="ncr-label">AFFECTED GLASS</div><div class="ncr-lines-wrap">${slFromTable('ncrLines',`<table class="ncr-lines"><thead><tr><th></th><th>Line</th><th>Size</th><th>Glass</th><th class="n">Qty</th><th>Affected</th><th>Which glass</th></tr></thead><tbody>${rows}</tbody></table>`)}</div></div>
+   ${recut?recutPickHTML(f,o):''}
    <div class="ncr-pick${recut?' ncr-pick-two':''}">
     <label><span class="ncr-label">WHERE</span><select data-ncr-where-select ${onAct('change',ncrFormSet,'where',EL_VALUE)}><option value="">Choose…</option>${places.map(w=>`<option value="${esc(w.code)}" ${f.where===w.code?'selected':''}>${esc(w.code===NCR_OFFICE?'Office':w.code+' · '+w.name)}</option>`).join('')}</select></label>
     <label><span class="ncr-label">WHAT HAPPENED</span><select data-ncr-reason-select ${f.where?'':'disabled'} ${onAct('change',ncrFormSet,'reasonId',EL_VALUE)}><option value="">${f.where?'Choose…':'Choose where first'}</option>${reasons.map(r=>`<option value="${esc(r.id)}" ${f.reasonId===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>

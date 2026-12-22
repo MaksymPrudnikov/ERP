@@ -48,6 +48,13 @@ Owner, 17 Nov 2026: variant C with the stock column, no hints on screen — the 
 5. **After cutting** — the Cut station screen; leftovers that meet the Leftover rule go to stock with To stock or
    Split under the sheet.
 
+### An order was cancelled after the batch was built
+
+The batch is red: **Re-optimize · 2 cancelled**, CUT says “Don't cut — batch changed”. Open the batch → **Rebuild sheets**: only the
+sheets that hold cancelled glass and have nothing cut yet are taken apart; the other sheets stay exactly as they were, glass of
+other orders is laid out again, cancelled glass leaves the batch. On a sheet already started the cancelled glass just disappears
+from the layout. Reset → Build does it all at once. Changed your mind before rebuilding — Restore the order (22 Dec 2026).
+
 ### Where sheet sizes come from
 
 - **Glass supply points** (Data → Glass → Supply points) — first.

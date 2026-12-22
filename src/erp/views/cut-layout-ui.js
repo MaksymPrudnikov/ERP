@@ -374,6 +374,12 @@ function cutUiBuildRest(number){
   if(g&&cutUi.batch===number&&g.sheets.length>n){cutUi.sheet=n+1;cutUi.sel='';}
  });
 }
+/* Rebuild sheets: снять листы с ушедшим стеклом и сразу собрать их заново (cutPlanDropGone). */
+function cutUiRebuild(number){
+ const r=cutPlanDropGone(number);cutUi.sheet=1;cutUi.sel='';
+ if(r.error||!r.left){cutNotice=r.error||'';render();return;}
+ return cutUiBuildRest(number);
+}
 /* Блок «Offcuts on the rack»: открыт / поиск / только подходящие / все. */
 function cutUiRack(field,value){cutUi['rack'+field]=value;render();}
 /* Размеры блоков экрана раскроя перетаскиванием (владелец, 18.11.2026:
@@ -1256,7 +1262,7 @@ function viewCutLayout(b){
     над ним повторяла бы то же самое. */
  const need=cutNeedSizes(b,plan,pieces),own=cutNotice&&!(need&&/^No sheet size/.test(cutNotice));
  const info=cutInfo?`<div class="cut-info" data-cut-info>${esc(cutInfo.text)}${cutInfo.batch?`<button type="button" class="gb-link" data-cut-open-batch ${onAct('click',cutUiOpenBatch,String(cutInfo.batch??''))}>Open ${esc(cutInfo.batch)}</button>`:''}</div>`:'';
- const notice=(own?`<div class="ncr-error" role="alert" data-cut-error>${esc(cutNotice)}</div>`:stale||changed?`<div class="ncr-warning${changed?' cut-stale-stop':''}" data-cut-stale>⚠ ${est?'Orders or quotes changed':'Batch changed'} after the layout${changed?' · '+esc(changed.text):''} — Reset, then Build.${changed?`<span class="gb-stale-list" data-cut-stale-list>${esc(glassBatchGoneRows(b,changed).slice(0,6).map(r=>r[0]).join('; ')+(changed.gone.size>6?'; +'+(changed.gone.size-6)+' more':''))}</span>`:''}</div>`:'')+info+cutWhatTable(b.number,busy);
+ const notice=(own?`<div class="ncr-error" role="alert" data-cut-error>${esc(cutNotice)}</div>`:stale||changed?`<div class="ncr-warning${changed?' cut-stale-stop':''}" data-cut-stale>⚠ ${est?'Orders or quotes changed':'Batch changed'} after the layout${changed?' · '+esc(changed.text):''} — ${changed?`<button type="button" class="pri sm" data-cut-rebuild ${onAct('click',cutUiRebuild,String(b.number))}>Rebuild sheets</button> or Reset, then Build.`:'Reset, then Build.'}${changed?`<span class="gb-stale-list" data-cut-stale-list>${esc(glassBatchGoneRows(b,changed).slice(0,6).map(r=>r[0]).join('; ')+(changed.gone.size>6?'; +'+(changed.gone.size-6)+' more':''))}</span>`:''}</div>`:'')+info+cutWhatTable(b.number,busy);
  const short=!est&&built?cutUiShortHTML(b.number,plan):'';
  if(!plan.groups.length)return `${notice}${need}<p class="mut cut-empty">${est?'Nothing to lay out: tick an order or quote with glass.':'Build lays this batch on sheets: one glass, orders mixed, rectangles cut edge to edge. Sheet sizes: glass supply rows and Master Data → Cutting.'}</p>`;
  const at=id=>cutFind(plan,id);

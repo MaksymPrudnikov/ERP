@@ -16,6 +16,7 @@ const STOCK_API=new Set([
  'stockOffcutCancel', // Снять кусок со стока (раскрой перестроен).
  'invScanSheet', // Скан листа на станции: лист со склада в раскрой.
  'invScanSheetClean', // Очистить скан листа.
+ 'consKeepUsed', // Материал собранного пакета, разобранного по бумагам, — расход.
  'stockReasonAdd', // Новая причина списания (общий экран причин).
  'stockReasonRename', // Переименовать причину.
  'stockReasonSetActive', // Включить или выключить причину.

@@ -207,5 +207,24 @@ module.exports=async function({page,eq,ok}){
   row=document.querySelector('[data-recut-row]');row.querySelector('[data-recut-drawing]').value='0';row.querySelector('[data-recut-shape]').click();sDraft.w='28';saveShape();
   const current=recutFind(r.id),own=salesShapeByRef(current.liteShapes['0']);return {opened,cancelled,width:ShapeModule.compute(own).width,copy:own.id!==ref.id,shape:JSON.stringify(salesShapeByRef(ref))===shape,line:JSON.stringify(salesRecord(id).lines)===JSON.stringify(JSON.parse(original).lines),queue:glassBatchRows([salesRecord(id)]).filter(x=>x.recut).map(x=>x.width)};
  }),{opened:true,cancelled:true,width:28,copy:true,shape:true,line:true,queue:[28,30]});
+ /* Аудит 22.12.2026, №15: в форме отмечают, какое именно стекло плохое. */
+ await t.p.evaluate(()=>{window.rcRun=id=>{for(let k=0;k<14;k++)[...stationPieceIndex()].filter(([,h])=>h.orderId===id).forEach(([p])=>{const pl=stationPlace(stationGlass(p));if(!pl||!pl.waiting||pl.waiting===shippingStations().ship)return;const c=stationCheck(pl.waiting,p);if(c&&c.kind==='ok')stationMove(pl.waiting,c,{name:'Op'},{});});};
+  window.rcIgu=n=>{oqReset();const id=oqOrder(oqCustomer());salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);soDraft.lines[0].qty=n;salesOrderSave();salesDraftDrop();oqThrough(id,'batched');rcRun(id);tab='sales';salesOrderEdit(id);render();return id;};});
+ eq('Which ones: собранные юниты списком; отмечен один лайт — юнит вышел из Ready, второй лайт ждёт пару, остальное можно везти',await t.p.evaluate(()=>{
+  const id=rcIgu(2),o=()=>salesRecord(id),l=()=>o().lines[0],before=shippingSummary(o()).ready;ncrOpenForm('recut');ncrFormSet('where','office');ncrFormSet('reasonId',ncrReasonsFor('office',{activeOnly:true})[0].id);ncrFormLine(l().id,'on',true,true);ncrFormLine(l().id,'which','0',true);
+  const box=[...document.querySelectorAll('[data-recut-glass]')],n=box.length;box[0].click();const qty=document.querySelector('[data-ncr-line-qty]').value;document.querySelector('[data-ncr-create]').click();
+  const r=DB.recut,q=shippingSummary(o());return {before,n,unit:/^U-/.test(box[0].dataset.recutGlass),qty,err:ncrForm&&ncrForm.error||'',recuts:r.length,keys:r[0]&&r[0].keys.length,where:r[0]&&r[0].where,ready:q.ready,avail:shippingAvailable(o()).length,loose:recutLoose(o()).length,parked:DB.stationScan.filter(s=>s.park&&!s.undoneAt).length};
+ }),{before:2,n:2,unit:true,qty:'1',err:'',recuts:1,keys:1,where:'office',ready:1,avail:1,loose:0,parked:1});
+ eq('Which ones: весь юнит — переделываются оба лайта; второй юнит можно везти',await t.p.evaluate(()=>{
+  const id=rcIgu(2),o=()=>salesRecord(id),l=o().lines[0],c=recutGlassChoices(o(),l,'unit');const r=recutCreate({orderId:id,where:'office',reasonId:ncrReasonsFor('office',{activeOnly:true})[0].id,lines:{[l.id]:{on:true,qty:1,which:'unit',glass:[c[0].id]}}});
+  return {err:r.error||'',n:r.recuts&&r.recuts.length,keys:r.recuts&&r.recuts[0].keys.length,ready:shippingSummary(o()).ready,left:recutGlassChoices(o(),l,'unit').map(x=>x.id).includes(c[0].id)};
+ }),{err:'',n:1,keys:2,ready:1,left:false});
+ eq('Не отмечено — заказ не держится, но Packing slip показывает Recut; выданный заказ после батча Recut остаётся Done',await t.p.evaluate(()=>{
+  const id=rcIgu(1),o=()=>salesRecord(id),l=o().lines[0];recutCreate({orderId:id,where:'office',reasonId:ncrReasonsFor('office',{activeOnly:true})[0].id,lines:{[l.id]:{on:true,qty:1,which:'unit'}}});salesDraftDrop();
+  const ready=shippingSummary(o()).ready,loose=recutLoose(o()).map(r=>r.no);const s=shippingCreate({customerId:o().customerId,method:'pickup',date:finToday(),shipTo:{},items:shippingAvailable(o()).map(shippingItem)});shippingMarkShipped(s.value.id);shippingMarkDelivered(s.value.id,'X',finToday());const was=o().status;
+  glassBatchAssign(glassBatchRows([o()]).filter(r=>!r.reason),{});return {ready,loose,was,now:o().status};
+ }),{ready:1,loose:[1],was:'done',now:'done'});
+ eq('В окне Packing slip — плашка Recut 1 · In queue',await t.p.evaluate(()=>{const id=rcIgu(1),o=salesRecord(id),l=o.lines[0];recutCreate({orderId:id,where:'office',reasonId:ncrReasonsFor('office',{activeOnly:true})[0].id,lines:{[l.id]:{on:true,qty:1,which:'unit'}}});salesDraftDrop();
+  shippingDraft={customerId:o.customerId,method:'pickup',shipTo:shippingDefaultAddress(null),date:finToday(),items:shippingAvailable(o).map(shippingItem),extras:[],note:''};const h=shippingDraftHTML();shippingDraft=null;return /data-ps-recut>Recut 1 · In queue</.test(h);}),true);
  eq('Recut без ошибок страницы',t.errs,[]);await t.c.close();
 };

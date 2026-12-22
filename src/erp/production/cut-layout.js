@@ -1614,7 +1614,38 @@ function cutResetPreview(number){
  return out;
 }
 function cutResetWarn(number){const r=cutResetPreview(number);return r.cut?' '+r.cut+' of '+r.of+' glass already cut.':'';}
+/* Отменённое непорезанное стекло уходит с батча: при Reset и при Rebuild sheets. */
+function cutPlanCancelledOff(b,now){
+ const stops=glassStopMap(),ids=glassBatchActiveItems(b).filter(i=>!i.cutStartedAt&&stops.get(i.piece)==='Cancelled').map(i=>i.piece);
+ if(ids.length)glassBatchCancelPieces(ids,now,'Cancelled');return ids.length;
+}
+/* Rebuild sheets (владелец, 22.12.2026: «отменить только листы, на которых этот [заказ], и предложить пересобрать, и при нажатии
+   «пересобрать» отменённые автоматом уходят с оптимизации»). Лист с ушедшим стеклом, где ещё ничего не порезано, уходит целиком,
+   со своими кусками в сток; на начатом ушедшее стекло пропадает с раскладки; остальные листы стоят как есть. Стёкла снятых
+   листов кладёт Build the rest. Ответ: {sheets — снято листов, left — стёкол без листа}. */
+function cutPlanDropGone(number){
+ const out=storageCommand(()=>{
+  const b=glassBatchFind(number),prev=cutPlanFor(number),stale=b&&prev&&!prev.reset?glassBatchStale(b):null;if(!stale)throw new Error('Nothing to rebuild.');
+  const now=new Date().toISOString(),gone=new Set(stale.gone.keys());cutPlanCancelledOff(b,now);
+  const cut=new Set(b.items.filter(i=>i.cutStartedAt).map(i=>i.piece)),plan=JSON.parse(JSON.stringify(prev));let sheets=0;
+  plan.groups.forEach(g=>{
+   g.sheets=g.sheets.filter(s=>{
+    if(!s.pieces.some(p=>gone.has(p.piece)))return true;
+    if(s.pieces.some(p=>cut.has(p.piece))){s.pieces=s.pieces.filter(p=>!gone.has(p.piece));return true;}
+    sheets++;(s.stock||[]).forEach(x=>{if(typeof stockOffcutCancel==='function')stockOffcutCancel(x.id);});return false;
+   });
+   g.sheets.forEach((s,i)=>{s.no=i+1;});
+  });
+  plan.groups=plan.groups.filter(g=>g.sheets.length);
+  const all=cutPiecesOf(number,plan.settings||{}),on=new Set(plan.groups.flatMap(g=>g.sheets.flatMap(s=>s.pieces.map(p=>p.piece))));
+  plan.stamp=cutStamp(all);cutPlanRefresh(plan,all);
+  b.history.push({at:now,action:'Sheets rebuilt · '+stale.text,pieces:[],qty:sheets});
+  cutPlanPut(number,plan);return {sheets,left:all.filter(p=>!p.off&&!on.has(p.piece)).length};
+ });
+ return out.ok?out.value:{error:out.error};
+}
 function cutPlanReset(number){
+ {const b=cutEstIs(number)?null:glassBatchFind(number),off=b&&glassBatchStale(b);if(off&&[...off.gone.values()].includes('Cancelled'))storageCommand(()=>cutPlanCancelledOff(b,new Date().toISOString())>0);}
  const prev=cutPlanFor(number),pre=cutResetPreview(number),plan=cutPlanDraft(number);if(!plan)return {error:'Batch not found.'};
  pre.cancel.forEach(id=>{if(typeof stockOffcutCancel==='function')stockOffcutCancel(id);});
  /* Reset построенного раскроя — в History батча. */

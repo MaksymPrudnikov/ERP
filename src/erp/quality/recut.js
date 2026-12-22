@@ -134,26 +134,60 @@ function recutInheritDrawing(r,src){
  Object.assign(r,{shapeRef:Object.assign({},src.shapeRef,{id:main}),liteShapes:lites,width16:src.width16,height16:src.height16});
  return true;
 }
-/* Одна позиция формы — один Recut. Всё проверяется до записи. */
+/* Какие стёкла позиции уже есть и могут оказаться плохими: собранный юнит — одной строкой (U-), отдельное стекло — своей (G-).
+   Выданных, отменённых, разбитых и напечатанных в PS нет. which — как в форме: весь юнит или один лайт. */
+function recutGlassChoices(o,l,which){
+ const index=stationPieceIndex(),mu=stationUnitMerge(o,l),keys=new Set(ncrGlassKeys(o,l,which||'unit')),gone=unitCancelledSet(o),out=[],used=new Set();
+ const sent=new Set((DB.shipment||[]).filter(shippingSent).flatMap(s=>s.items).filter(i=>i.orderId===o.id).flatMap(i=>i.pieces)),bad=id=>gone.has(id)||sent.has(id)||shippingPrintedPiece(id);
+ const at=id=>{const p=stationPlace(stationGlass(id));return p&&p.waiting||'';};
+ if(mu)stationAsms(o,l,mu,index).filter(a=>a.complete&&!a.broken&&a.unit).forEach(a=>{
+  const all=[...a.lites.entries()];all.forEach(x=>used.add(x[1]));if(all.some(x=>bad(x[1])))return;
+  const own=all.filter(x=>keys.has(x[0])).map(x=>x[1]);if(own.length)out.push({id:unitIdAt(o.id,l.id,a.unit)||'U'+a.unit,unit:true,pieces:own,at:at(own[0])});
+ });
+ glassPieceMap(o.id).forEach((rec,key)=>{if(keys.has(key))rec.ids.concat(...Object.values(rec.extra||{})).forEach(id=>{
+  if(!id||used.has(id)||bad(id))return;const sc=stationScansFor(id);if(sc.length&&!sc.some(s=>s.broken))out.push({id,unit:false,pieces:[id],at:at(id)});});});
+ return out.sort((a,b)=>a.id.localeCompare(b.id));
+}
+/* Отмеченное стекло — тем же путём, что бой со станции (stationBreak): оно выходит из маршрута и из Ready, новое идёт в To
+   batch. Владелец, 22.12.2026: «можно и в юните переделать одно стекло, если его можно открыть, и человек сам решает, одно
+   стекло или два, максимально флексибл». Один лайт собранного юнита — юнит открыт, остальные ждут пару. */
+function recutGlassBreak(o,l,c,which,d){
+ const mu=stationUnitMerge(o,l),id=c.pieces[0],sc=stationScansFor(id),station=c.unit&&which!=='unit'?mu:sc.length?sc[sc.length-1].station:stationCutCode(),a=orderLogActor();
+ const r=stationBreakCommand(station,stationCheck(station,id),{name:a.by||'Office',id:a.byId},d.reasonId,{whole:c.unit&&which==='unit',where:d.where,deferTouch:true});
+ if(!r||r.error)throw new Error((r&&r.error)||c.id+' not found.');
+ if(salesString(d.note))r.recut.note=(salesString(d.note)+' · '+r.recut.note).slice(0,500);return r.recut;
+}
+/* Recut, у которого не отмечено, какое стекло плохое, и нового ещё нет: Shipping показывает его, но не держит заказ
+   (аудит 22.12.2026, №15). */
+function recutLoose(o){
+ const rows=recutForOrder(o.id);if(!rows.length)return [];
+ const mine=new Set([...glassPieceMap(o.id).values()].flatMap(r=>r.ids.concat(...Object.values(r.extra||{})))),tied=new Set((DB.stationScan||[]).filter(s=>s.broken&&s.recut&&!s.undoneAt&&mine.has(s.piece)).map(s=>s.recut)),ship=shippingStations().ship;
+ return rows.filter(r=>!tied.has('R'+r.no)&&(r.keys||[]).some(k=>{const x=glassPieceMap(o.id).get(k),ids=x&&x.extra&&x.extra['R'+r.no]||[];return !ids.length||ids.some(id=>{const g=id&&stationGlass(id),p=g&&stationPlace(g);return !p||!p.shipped&&p.waiting!==ship;});}));
+}
+/* Одна позиция формы — один Recut; отмечены стёкла (x.glass) — по одному на стекло. Всё проверяется до записи. */
 function recutCreate(d){
  const o=salesRecord(d&&d.orderId);
  if(!recutCanOpen(o))return {error:'Recut not available'};
  if(d.stamp&&d.stamp!==ncrOrderStamp(o))return {error:'Order changed. Reopen Recut.'};
  const reason=ncrReasonsFor(d.where,{activeOnly:true}).find(r=>r.id===d.reasonId);
  if(!reason)return {error:'Choose where and what happened.'};
- const picks=[];
+ const picks=[],marked=[];
  for(let i=0;i<o.lines.length;i++){
   const l=o.lines[i],x=d.lines&&d.lines[l.id];if(!x||!x.on)continue;
+  if(Array.isArray(x.glass)&&x.glass.length){
+   const w=String(x.which||'unit'),have=recutGlassChoices(o,l,w),own=x.glass.map(id=>have.find(c=>c.id===id));if(own.some(c=>!c))return {error:'Line '+(i+1)+': glass changed. Reopen Recut.'};
+   own.forEach(c=>marked.push({l,c,which:w}));continue;
+  }
   const qty=Number(x.qty);if(shippingPrintedQty(o,l)>0&&qty>l.qty-shippingPrintedQty(o,l))return {error:'Packing slip printed — use NCR for those units.'};if(!Number.isInteger(qty)||qty<1||qty>l.qty)return {error:'Line '+(i+1)+': 1 to '+l.qty+' pcs'};
   const which=String(x.which||'unit'),keys=ncrGlassKeys(o,l,which),opt=ncrLiteOptions(o,l).find(v=>v.value===which);
   if(!keys.length||!opt)return {error:'Line '+(i+1)+': choose which glass.'};
   picks.push({lineId:l.id,line:i+1,mark:l.mark||'',which,lite:opt.label,keys,qty});
  }
- if(!picks.length)return {error:'Select the affected glass.'};
+ if(!picks.length&&!marked.length)return {error:'Select the affected glass.'};
  const now=new Date().toISOString();let no=recutNextNo(o.id);
  const made=picks.map(p=>Object.assign({id:salesUid('RC'),orderId:o.id,no:no++,createdAt:now},p,{where:d.where,reasonId:reason.id,reason:reason.name,note:salesString(d.note).slice(0,500)}));
  /* Запись не прошла — Recut не создан, форма остаётся открытой (аудит 05.10.2026). */
- const out=storageCommand(()=>{DB.recut.push(...made);glassPieceEnsure(o);o.updatedAt=now;return true;});
+ const out=storageCommand(()=>{DB.recut.push(...made);glassPieceEnsure(o);marked.forEach(m=>made.push(recutGlassBreak(o,m.l,m.c,m.which,d)));o.updatedAt=now;if(!storageDepth||marked.length)shippingSyncOrder(o,now);return true;});
  return out.ok?{recuts:made}:{error:out.error};
 }
 /* Recut, записанный раньше как действие NCR, переносится в заказ один раз:

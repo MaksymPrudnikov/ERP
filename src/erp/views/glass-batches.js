@@ -47,7 +47,7 @@ function glassBatchInfos(){
  return b.items.map((item,index)=>({item,index})).filter(x=>b.parts[x.item.part]).map(({item,index})=>{
   const part=b.parts[item.part],s=part.snapshot,o=salesRecord(part.orderId)||{},l=(o.lines||[]).find(l=>l.id===part.lineId);
   return {o:{createdAt:item.at},b,item,index,part,memo:{no:index+1,piece:item.piece,number:s.order,customer:s.customer,line:s.line,unit:typeof item.unit==='string'?recutUnitText(item.unit,s.of):item.unit+' of '+(s.of||(l?l.qty:'?')),lite:s.lite,glass:s.glass,width:s.width,height:s.height,shape:s.shape,units:1,due:o.dueDate||'',created:salesListIsoDay(item.at),
-   status:(stop=>stop==='Cancelled'?'Cancelled':stop==='On hold'?'On Hold':item.releasedAt?(item.movedTo?'Moved to '+item.movedTo:back.has(item.piece)?'Back to To batch':'Unbatched'):item.cutStartedAt?'Cut':o.status==='cancelled'?'Order cancelled':'Batched')(item.cutStartedAt?'':stops.get(item.piece)),priority:SALES_LIST_PRIORITY[o.priority]||'Normal',po:o.customerPo||'',heat:s.heat,coating:s.coating,reason:''}};
+   status:(stop=>stop==='Cancelled'?(o.status==='cancelled'?'Order cancelled':'Cancelled'):stop==='On hold'?'On Hold':item.releasedAt?(item.movedTo?'Moved to '+item.movedTo:back.has(item.piece)?'Back to To batch':'Unbatched'):item.cutStartedAt?'Cut':o.status==='cancelled'?'Order cancelled':'Batched')(item.cutStartedAt?'':stops.get(item.piece)),priority:SALES_LIST_PRIORITY[o.priority]||'Normal',po:o.customerPo||'',heat:s.heat,coating:s.coating,reason:''}};
  });
 }
 /* Клик идёт вне отрисовки, а без указателей каждое стекло искалось заново по всей базе: галочка — 1,5 с (процессор ×2, 18.12.2026). */
@@ -111,7 +111,7 @@ function glassBatchReoptimizeNote(numbers){
  if(!list.length){render();return;}
  const rows=list.flatMap(x=>glassBatchGoneRows(x.b,x.stale).slice(0,12).map(r=>[r[0],(list.length>1?x.b.number+' · ':'')+r[1]]));
  const more=list.reduce((n,x)=>n+Math.max(0,x.stale.gone.size-12),0);if(more)rows.push(['…',more+' more']);
- salesDialogOpen({title:'Re-optimize '+list.map(x=>x.b.number).join(', '),sub:'These glass left the layout — red on the sheets.',rows,note:'Optimization → Reset → Build before cutting.',
+ salesDialogOpen({title:'Re-optimize '+list.map(x=>x.b.number).join(', '),sub:'These glass left the layout — red on the sheets.',rows,note:'Open the batch → Rebuild sheets before cutting.',
   buttons:[{label:'Later'},{label:'Open Optimization',kind:'pri',run:()=>cutUiOpenBatch(list[0].b.number)}]});
 }
 function glassBatchTabs(){return '<div class="sl-filter-row"><div class="sl-quick" role="tablist" aria-label="Optimization">'+OPTIMIZATION_TABS.map(([k,label])=>`<button type="button" role="tab" data-queue-tab="${k}" aria-selected="${optimizationTab===k}" class="sl-quick-pill${optimizationTab===k?' on':''}" ${onAct('click',optimizationSetTab,String(k))}>${label} <b>${optimizationTabCount(k)}</b></button>`).join('')+'</div></div>';}

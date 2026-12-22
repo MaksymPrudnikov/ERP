@@ -48,6 +48,7 @@ function repCountFacts(){
   put(e,{kind:'Sheets',material:e.glass+' · '+size,glass:e.glass,size,mm:g&&g.thicknessMm||null,unit:'sheets',sheets:+e.qty||0,sheetFt2:(+e.qty||0)*e.w*e.h/144});
  });
  (DB.consumableEvent||[]).forEach(e=>{
+  if(e.kind==='used')return; // расход разобранного пакета, а не пересчёт
   const x=repConsItem(e.key);if(!x)return;
   put(e,Object.assign({kind:x.kind,material:x.name,unit:x.unit},repConsMeasures(x.table,Math.round((+e.qty||0)*1000)/1000)));
  });

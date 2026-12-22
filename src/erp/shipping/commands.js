@@ -114,6 +114,8 @@ function shippingRevert(id,action){return shipOffice(()=>{
  if(action==='cancel'){
   shippingAssert(s.status==='planned','Only a planned packing slip can be cancelled.');
   shippingAssert(!shippingLoadState(s).loaded.length,'Units are loaded. Undo loading at the station first.');s.document=shippingDocument(s);s.status='cancelled';
+  /* Остановки машины — подряд и без отменённой (аудит 22.12.2026, №42). */
+  if(s.truckId)deliveryRenumber(s.date,s.truckId);
  }else if(action==='receipt'){
   shippingAssert(s.status==='delivered','This packing slip has not been received.');s.status='shipped';s.deliveredAt='';s.receivedBy='';
  }else{
