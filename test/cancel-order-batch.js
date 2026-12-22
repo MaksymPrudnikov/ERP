@@ -50,7 +50,7 @@ module.exports=async function({page,eq,ok}){
    for(let k=0;k<14;k++)cbPieces(id).forEach(p=>{const pl=stationPlace(stationGlass(p));if(!pl||!pl.waiting||pl.waiting===shippingStations().ship)return;const c=stationCheck(pl.waiting,p);if(c&&c.kind==='ok')stationMove(pl.waiting,c,cbWho,{});});return id;};
   const used=()=>{storageInvalidate();return consRows().filter(r=>r.used).map(r=>[r.key,Math.round(r.used*100)/100]).sort();},out={};
   let id=mk(1);const a=used();const d=productionUnbatchDeleteDraft(salesRecord(id));const u=storageCommand(()=>productionUnbatchCommand(d,true));out.unbatch=[a.length>0,u.ok,JSON.stringify(used())===JSON.stringify(a)];
-  id=mk(2);const b=used();salesOrderDelete(id);out.del=[!salesRecord(id),JSON.stringify(used())===JSON.stringify(b)];out.log=[...new Set(consCountMoves().map(m=>m.kind))];normalizeConsumables();out.keep=JSON.stringify(used())===JSON.stringify(b);out.rep=repCountFacts().length;return out;
+  id=mk(2);const b=used();salesOrderDelete(id);out.del=[!salesRecord(id),JSON.stringify(used())===JSON.stringify(b)];out.log=[...new Set(consCountMoves().map(m=>m.kind))];const ev=JSON.stringify(DB.consumableEvent);normalizeConsumables();out.keep=JSON.stringify(used())===JSON.stringify(b)&&JSON.stringify(DB.consumableEvent)===ev;out.rep=repCountFacts().length;return out;
  }),{unbatch:[true,true,true],del:[true,true],log:['Used'],keep:true,rep:0});
  eq('Cancel order in batch: ошибок страницы нет',t.errs,[]);await t.c.close();
 };

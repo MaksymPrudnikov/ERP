@@ -84,6 +84,10 @@ module.exports=async function({page,eq,ok}){
   const model=docBuildModel('proforma',o),item=model.items[0],extra=(model.extra&&model.extra.rows||[]).map(r=>[r.name,r.amount]);
   return {mid,ok:out.ok,status:o.status,bill:finBillingDate(o)===finToday(),more,qty:item.qty,extra};
  }),{mid:{status:'shipping',back:1},ok:true,status:'done',bill:true,more:'No units left to cancel.',qty:'Qty 3 · 1 cancelled',extra:[['Cancelled 1 unit · line 1 · work done','$0.00']]});
+ /* Случайный прогон 22.12.2026: сумма собранного юнита писалась с третьим знаком (60.128) и менялась после F5. */
+ eq('Сумма отменённого собранного юнита — до цента, после F5 та же запись',await t.p.evaluate(()=>{
+  ucOrder(1);const l=ucL();l.priceOverride=null;ucO().makeups[0].panes.forEach(x=>{x.priceOverride=3.3333;});ucMove(1,shippingStations().ready);const exact=ucPrice().unit,r=unitCancel(ucId,l.id,1,'Customer'),c=ucO().cancellations;
+  return [r.error||'',Math.abs(exact*100-Math.round(exact*100))>1e-6,c[0].units[0].stage,JSON.stringify(normalizeCancellations(c,ucO().lines))===JSON.stringify(c)];}),['',true,'assembled',true]);
  eq('Hold and cancellation survive export and import; a copy of the order starts clean',await t.p.evaluate(()=>{
   ucOrder(3);[1,2,3].forEach(n=>ucMove(n,ucAfter('CUT')));unitCancel(ucId,ucL().id,1,'Not needed',{glass:'customer'});unitHold(ucId,ucL().id,1,'Stop');
   const next=prepareImportedState(JSON.parse(JSON.stringify(DB))),o=next.salesOrder.find(x=>x.id===ucId),l=o.lines[0],copy=salesCopySalesRecord(ucO(),{});
