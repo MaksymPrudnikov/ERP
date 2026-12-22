@@ -85,8 +85,8 @@
   кромка. Вырез — `notchCut`: 'chord' у новых DXF и 2D.
 - **Inset лайта** (`shape/cutting`, 05.12): каждая точка лайта не ближе своего отступа к каждой кромке — по всему отрезку
   (`shapeInsetKeeps`); иначе контур из годных кусков (шапка модуля), не собрался — «the inset cannot be kept along every edge.».
-- **Своя форма стекла** (`line.liteShapes`, 22.12): её работы — только у этого стекла: маршрут, стикер, свой лист
-  (`salesStepSheetLites`; в редакторе до Save — `salesLiteDraft`).
+- **Своя форма стекла** (`line.liteShapes`, 22.12): её работы — только у этого стекла: счёт (`salesLineShapeParts`),
+  маршрут, стикер, свой лист (`salesStepSheetLites`; в редакторе до Save — `salesLiteDraft`).
 - **Paste Excel Rows** в mm → 1/16″ по `=ROUND(mm/25.4*16,0)`; «1,042» и «1.042» — тысячи (1042 мм), «915,5» — дробь
   (`salesExcelMm`, 01.12); frit «2 x 2 diamond», «4 x 4 diamond» (26.11).
 - **Митра** (27.11) — одна работа `miter` за одни деньги при любом угле: угол числом до десятой (> 0°, < 90°,

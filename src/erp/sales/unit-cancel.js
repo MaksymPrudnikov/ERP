@@ -99,9 +99,12 @@ function unitCharge(o,l,u,at){
  if(!known)return {stage,after,charge:null,glass:null,works:null};
  /* Работы строки — доля стёкол юнита, прошедших станцию этой работы до at. */
  let works=0;const allTempered=seen.every(x=>x.tempered);
+ /* Доля — от стёкол, которые на эту станцию идут: Sandblast одного стекла юнита сделан — работа сделана вся, а не половина
+    (22.12.2026). */
+ const goes=(x,station)=>{const g=stationGlass(x.id);return !g||!g.c||stationRouteOf(g).codes.includes(station);};
  salesLineChargeRows(l,o).forEach(row=>{
   const rate=salesChargePricingState(l,row,o).effectiveRate;if(rate==null)return;
-  const station=unitRowStation(row),share=station?seen.filter(x=>x.scans.some(s=>s.station===station)).length/seen.length:allTempered?1:0;
+  const station=unitRowStation(row),share=station?seen.filter(x=>x.scans.some(s=>s.station===station)).length/(seen.filter(x=>goes(x,station)).length||seen.length):allTempered?1:0;
   works+=salesChargeUnitAmount(row,rate)*share;
  });
  const base=salesMoney(glass+works);let running=base;

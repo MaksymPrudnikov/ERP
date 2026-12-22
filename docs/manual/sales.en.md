@@ -335,6 +335,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   sticker. Such a glass has its own sheet “Glass: Lite 1 of 2” — in Drawings, in the customer PDF, at the station, in the batch print
   and in Print / PDF ▾ — with its mark and route (Dec 22, 2026). Work on the shared shape belongs to every glass of the unit except
   those with their own shape. **Back to shared** puts the glass back on the shared shape.
+  The work of an own shape is charged for that glass (Services, Proforma, Invoice): Services shows “Shape feature · Lite 1” under it.
+  The same holes on the shared and the own shape are one row, the count added up. × removes the work from the own shape too
+  (Dec 22, 2026).
 - **The step in the sheet header and on the drawing** (Dec 16, 2026): a lite shows its size and the step, no smaller / larger. One step
   on every edge — `step 1 1/16 all sides` and one label `STEP 1 1/16` with `ALL SIDES` on a second line; different — edges with one value together
   (`step A,C 1 1/16 · B 1/2`), each STEP label at the middle of its edge.
