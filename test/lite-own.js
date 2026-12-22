@@ -46,7 +46,7 @@ module.exports=async function({page,eq}){
  eq('счёт: Sandblast одного стекла — его площадь один раз, в Services видно «Lite 1», Proforma несёт строку; сумма строки больше ровно на неё',await t.p.evaluate(()=>{
   const plain=loOrder(()=>{}),p0=salesLineCommercialPrice(plain,soDraft),l=loOrder(loSand),p=salesLineCommercialPrice(l,soDraft),row=salesLineChargeRows(l).find(r=>/sandblast/.test(r.key)),doc=docServiceRows(l,1,soDraft).find(r=>/sandblast/.test(r.key));
   return {rows:loRows(l),none:loRows(plain),label:doc.label,value:doc.value,diff:+(p.services-p0.services).toFixed(2),expect:+(row.basis*row.catalogRate).toFixed(2)};
- }),{rows:[['FEATURE:sandblast-pattern-back',8.281,'Shape feature · Lite 1']],none:[],label:'Sandblast · Pattern · Back',value:49.69,diff:49.69,expect:49.69});
+ }),{rows:[['FEATURE:sandblast-pattern-back',8.281,'Shape feature · Lite 1']],none:[],label:'Sandblast · Pattern · #2',value:49.69,diff:49.69,expect:49.69});
  eq('отверстия: общая форма — на стёкла, что на ней живут, своя — на своё; одинаковые складываются в одну строку',await t.p.evaluate(()=>{
   const put=(l,f)=>{const s=salesShapeByRef(l.shapeRef);f(s);DB.shapeDef[DB.shapeDef.findIndex(x=>x.id===s.id)]=normalizeShapeDef(s);},n=l=>loRows(l).map(r=>[r[0],r[1],r[2]]);
   const a=loOrder(loHole(3));const only=n(a);put(a,loHole(2));const both=n(a);

@@ -330,11 +330,27 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   by the inset radius around the vertex: a V cut with insets 0 and 3″ — a 3″ arc. An arch, a corner radius and a gothic arch with a
   different inset on the arc and the walls are built. If it cannot be done — a refusal in words: «the inset cannot be kept along
   every edge.» (Dec 5, 2026).
-- **Own shape of one glass** (Lites of the unit → **Own shape**): work for one glass of the unit — Sandblast, a hole, a cutout,
+- **Sandblast by surface** (Dec 22, 2026): Fabrication → **+ Sandblast** → **Surface**. The number says which glass is blasted and on
+  which side: Single — #1, #2, Double — #1–#4, Triple — #1–#6; in a laminate, the outermost ply. Only that glass goes to SAND; the
+  number is on the drawing (frame, glass scheme “SAND #2”, ROUTE), Work order, sticker and in the charges, and the charge is the area of that glass. Two surfaces — add
+  Sandblast twice. Full covered / Pattern, place and sizes are in the same card. Old records: Front is the first surface of the unit,
+  Back the last one. A shape without an order keeps Front / Back.
+- **The work label on the drawing** (Dec 22, 2026): large, in a frame — “SANDBLAST #2” with PATTERN or FULL COVERED below, “MIRROR
+  BACKER #2”, “EDGE SEALANT”; on narrow glass it gets smaller. The sizes to a new label are hidden — the work covers the whole glass;
+  if you need them, press **Show** in the card. Text size changes the text.
+- **Mirror backer and Mirror sealant** work the same way, for one glass (Dec 22, 2026): Mirror backer has **Surface**, Mirror sealant has
+  **Glass** (Lite 1, Lite 2; in a laminate, ply 1a or 1b) when there is more than one glass: the sealant runs along the edge and has no
+  side. The glass scheme says “BACKER #2” and “SEALANT”.
+- **Own shape of one glass** (Lites of the unit → **Own shape**): work for one glass of the unit — a hole, a cutout,
   another contour. Open Own shape at that glass and add the work there: only that glass goes to the station and carries it on the
   sticker. Such a glass has its own sheet “Glass: Lite 1 of 2” — in Drawings, in the customer PDF, at the station, in the batch print
   and in Print / PDF ▾ — with its mark and route (Dec 22, 2026). Work on the shared shape belongs to every glass of the unit except
   those with their own shape. **Back to shared** puts the glass back on the shared shape.
+  When the line size or the shared shape changes, a glass with an own shape of the same size changes with it, its holes and cutouts
+  stay where they were; an Edgework Set goes on it too. An own shape of another size (a step unit) stays as entered and Save asks:
+  “Line 1 · Lite 1 keeps its own shape…”. An own shape larger than the line — the whole unit is charged by it and the form says
+  “Largest glass 20″ × 90″”; smaller — by the line. Save also tells about a hole that ends up outside the glass after the size change
+  (Dec 22, 2026).
   The work of an own shape is charged for that glass (Services, Proforma, Invoice): Services shows “Shape feature · Lite 1” under it.
   The same holes on the shared and the own shape are one row, the count added up. × removes the work from the own shape too
   (Dec 22, 2026).

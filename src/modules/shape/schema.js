@@ -62,7 +62,7 @@ function shapeSurfaceMarkChargeKey(f){
 function shapeMirrorServiceLabel(f){
   return shapePlainObject(f).type==='mirrorsealant'
     ? 'Mirror Edge Sealant'
-    : 'Mirror Safety Backer · '+(shapeMirrorSide(f)==='back'?'Back':'Front');
+    : 'Mirror Safety Backer · '+shapeSandblastFace(f);
 }
 /* A stamp is a free annotation on the production drawing. The selected text is
    intentionally short: it must remain readable inside the glass contour. Keep
@@ -79,7 +79,10 @@ function shapeStampText(f){
 }
 function shapeSandblastCoverage(f){return shapePlainObject(f).coverage==='pattern'?'pattern':'full';}
 function shapeSandblastSide(f){return shapePlainObject(f).side==='back'?'back':'front';}
-function shapeSandblastServiceLabel(f){return 'Sandblast · '+(shapeSandblastCoverage(f)==='pattern'?'Pattern':'Full covered')+' · '+(shapeSandblastSide(f)==='back'?'Back':'Front');}
+/* Поверхность стекла #1–#6 ставит заказ (erp/sales/mark-surface); у фигуры без заказа её нет — остаётся сторона. */
+function shapeMarkSurface(f){var n=Math.floor(+shapePlainObject(f).surface);return n>=1&&n<=6?n:0;}
+function shapeSandblastFace(f){var n=shapeMarkSurface(f);return n?'#'+n:shapeSandblastSide(f)==='back'?'Back':'Front';}
+function shapeSandblastServiceLabel(f){return 'Sandblast · '+(shapeSandblastCoverage(f)==='pattern'?'Pattern':'Full covered')+' · '+shapeSandblastFace(f);}
 function shapeNewEntityId(prefix){
   if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return prefix+crypto.randomUUID();
   return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
@@ -116,9 +119,9 @@ function shapeNormalizeFeature(f){
     var stampType=shapeStampType(f),stampText=stampType==='OWN Stamp'?shapeTextValue(f.text,''):stampType;
     Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1'),stampType:stampType,text:stampText});
   }
-  if(type==='sandblast')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1'),coverage:shapeSandblastCoverage(f),side:shapeSandblastSide(f)});
-  if(type==='mirrorbacker')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1'),side:shapeMirrorSide(f)});
-  if(type==='mirrorsealant')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1')});
+  if(type==='sandblast')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1'),coverage:shapeSandblastCoverage(f),side:shapeSandblastSide(f)},shapeMarkSurface(f)?{surface:shapeMarkSurface(f)}:{});
+  if(type==='mirrorbacker')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1'),side:shapeMirrorSide(f)},shapeMarkSurface(f)?{surface:shapeMarkSurface(f)}:{});
+  if(type==='mirrorsealant')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1')},shapeMarkSurface(f)?{surface:shapeMarkSurface(f)}:{});
   if(shapeIsPointMark(out))out.textScale=shapeMarkTextScale(f);
   return out;
 }

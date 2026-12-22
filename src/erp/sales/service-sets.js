@@ -541,7 +541,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
   var rows=[];
   /* Остекление (фрит, спандрел) приходит из makeup, а не из геометрии, и
      считается до выхода по отсутствию контура: наносят его и на прямоугольник. */
-  salesGlazingChargeRows(line,salesLineAreaFt2(line),order).forEach(function(row){rows.push(row);});
+  salesGlazingChargeRows(line,salesLineAreaFt2(line,order),order).forEach(function(row){rows.push(row);});
   /* Раскладка не зависит от геометрии кромки и считается до выхода по
      отсутствию контура — как и остекление выше. */
   if(typeof salesMuntinChargeRows==='function')salesMuntinChargeRows(line,order).forEach(function(row){rows.push(row);});
@@ -555,7 +555,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
      счёта, количество складывается. */
   var parts=salesLineShapeParts(line,saved,order),add=function(row){
     var twin=rows.find(function(r){return r.key===row.key;});
-    if(twin){twin.basis=+(twin.basis+row.basis).toFixed(4);if(twin.source!==row.source)twin.source=twin.source.split(' · ')[0];}else rows.push(row);
+    if(twin){twin.basis=+(twin.basis+row.basis).toFixed(4);if(twin.label!==row.label)twin.label+=', '+row.label.split(' · ').pop();if(twin.source!==row.source)twin.source=twin.source.split(' · ')[0];}else rows.push(row);
   },put=function(part,list){list.forEach(function(row){add(part.label?Object.assign({},row,{source:row.source+' · '+part.label}):row);});};
   /* Разбор меток общий с обычной веткой расчёта — см. salesManufacturingChargeRows.
      Считается ПО СТЁКЛАМ: отверстие и петля делаются на каждом физическом
@@ -569,7 +569,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
   parts.forEach(function(part){
     var marked=part.shape?ShapeModule.compute(part.shape):null,markValid=marked&&marked.valid;
     var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
-    put(part,salesSurfaceMarkChargeRows(part.shape&&part.shape.features,salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter));
+    put(part,salesSurfaceMarkChargeRows(salesMarkFeatures(part.shape&&part.shape.features,salesShapeSurfaces(line,part.lite,order)),salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter));
   });
   /* Кромка тарифицируется ПО ЛАЙТАМ: у пакета 10 + 6 обрабатываются два разных
      стекла, каждое по своей ставке. Раньше строка считалась одним куском, и на
@@ -640,7 +640,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
    читал только общую: Sandblast, отверстия и вырезы своей формы клиенту не ставились (владелец: «я выбрал сандбласт для
    определённого стекла»). Своих форм нет — одна часть на все стёкла, счёт прежний. */
 function salesLineShapeParts(line,saved,order){
-  var lites=salesLineLites(line,order),own=lites.map(function(l){return {shape:salesLineLiteShape(line,l.index),label:l.label,on:function(i){return i===l.index;}};});
+  var lites=salesLineLites(line,order),own=lites.map(function(l){return {shape:salesLineLiteShape(line,l.index),lite:l.index,label:l.label,on:function(i){return i===l.index;}};});
   if(!own.some(function(x){return x.shape;}))return [{shape:saved,label:'',on:null}];
   var shared=lites.some(function(l,k){return !own[k].shape;})?[{shape:saved,label:'',on:function(i){return !own.some(function(x){return x.shape&&x.on(i);});}}]:[];
   return shared.concat(own.filter(function(x){return x.shape;}));
@@ -669,7 +669,18 @@ function salesApplySetOpsToShape(line,set){
      Массовое изменение идёт МОДИФИКАЦИЕЙ и не имеет права встать выше: оно
      заполняет только те кромки, где на форме ничего не задано. Раньше оно
      переписывало форму целиком и сносило поставленный вручную CNC. */
-  var edges=salesShapePhysicalEdges(shape),ops=salesServicePlain(shape.edgeOps),wrote=false,lam=salesLineIsLaminated(line);
+  /* Стекло со своей формой — тоже: набор один на строку (22.12.2026; раньше Lite 2 полировали, а Lite 1 оставался с Rough Arris). */
+  var wrote=salesSetOpsIntoShape(line,shape,set,salesLineIsLaminated(line));
+  line.shapeRef=normalizeShapeRef({id:shape.id,revision:shape.revision});
+  salesLineLites(line).forEach(function(l){
+    var own=salesLineLiteShape(line,l.index);if(!own)return;
+    if(salesSetOpsIntoShape(line,own,set,l.laminated))wrote=true;
+    line.liteShapes[String(l.index)]=normalizeShapeRef({id:own.id,revision:own.revision});
+  });
+  return wrote;
+}
+function salesSetOpsIntoShape(line,shape,set,lam){
+  var edges=salesShapePhysicalEdges(shape),ops=salesServicePlain(shape.edgeOps),wrote=false;
   edges.forEach(function(edge){
     if((ops[edge.id]||[]).length)return;
     var list=set.mode==='perimeter'?salesServiceOps(set.perimeter):salesServiceOps((set.sides&&set.sides[salesSideForPhysicalEdge(line,edge)])||[]);
@@ -681,7 +692,6 @@ function salesApplySetOpsToShape(line,set){
   });
   shape.edgeOps=ops;
   shape.revision=Math.max(0,Math.floor(+shape.revision||0))+1;
-  line.shapeRef=normalizeShapeRef({id:shape.id,revision:shape.revision});
   return wrote;
 }
 

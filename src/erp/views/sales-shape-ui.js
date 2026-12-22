@@ -647,7 +647,7 @@ function saveShape(){
   /* Чертёж Recut пишется одной записью вместе с Recut и батчем (erp/quality/recut). */
   if(typeof salesBridgeSaveRecut==='function'&&salesBridgeSaveRecut(saved,e))return;
   if(sEdit==='new')DB.shapeDef.push(saved);else DB.shapeDef[sEdit]=saved;var savedId=saved.id;touchScope({shapeDef:[savedId]});
-  if(typeof salesBridgeOnShapeSaved==='function'&&salesBridgeOnShapeSaved(savedId))return;
+  if(typeof salesBridgeOnShapeSaved==='function'&&salesBridgeOnShapeSaved(savedId,prior))return;
   sEdit=null;sDraft=null;render();
 }
 function cancelShapeEdit(){if(typeof salesBridgeCancel==='function'&&salesBridgeCancel('shape'))return;sEdit=null;sDraft=null;render();}

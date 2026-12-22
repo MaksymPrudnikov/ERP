@@ -354,6 +354,8 @@ function salesOrderSaveCommand(opts){
  /* Митра вне пределов карточки работы Mitering — спросить, сохранить можно. */
  const miterWarnings=salesMiterWarnings(soDraft);
  if(miterWarnings.length&&!ask('Miter angle warning:\n\n- '+miterWarnings.join('\n- ')+'\n\nSave this order anyway?'))return;
+ const liteSize=salesLiteSizeWarnings(soDraft);
+ if(liteSize.length&&!ask('Line size warning:\n\n- '+liteSize.join('\n- ')+'\n\nSave this order anyway?'))return;
  const muntinWarnings=salesMuntinWarnings(soDraft);
  if(muntinWarnings.length&&!ask('Muntin warning:\n\n- '+muntinWarnings.join('\n- ')+'\n\nSave this order anyway?'))return;
  /* Габарит станции — тот же приём, что у закалки: предупредить и дать сохранить.
@@ -731,7 +733,7 @@ function salesLineDimChange(i,key,el){
  /* Пишется одна фигура этой строки, а не сравнивается вся база (3 с на
     слабом ПК после каждого поля). */
  const shape=salesShapeByRef(line.shapeRef);
- if(shape)touchScope({shapeDef:[shape.id]},true);
+ if(shape)touchScope({shapeDef:salesLineShapeIds(line)},true);
 }
 /* Qty — как размеры: без render(). Набрал Qty, кликнул мышью в Width —
    перерисовка заменяла поле, в которое кликнули, и набранное пропадало
@@ -1388,12 +1390,13 @@ function salesSurfaceMarkChargeRows(features,ctx,areaFt2,perimeterIn){
  const groups=Object.create(null),order=[];
  (Array.isArray(features)?features:[]).filter(f=>shapeIsPointMark(f)&&f.type!=='stamp').forEach(f=>{
   const key=shapeSurfaceMarkChargeKey(f);
-  if(!groups[key]){groups[key]={feature:f,qty:0};order.push(key);}
-  groups[key].qty++;
+  if(!groups[key]){groups[key]={feature:f,qty:0,faces:[]};order.push(key);}
+  groups[key].qty++;if(shapeMarkSurface(f)&&f.type!=='mirrorsealant')groups[key].faces.push('#'+shapeMarkSurface(f));
  });
  const area=+areaFt2>0?+areaFt2:0,perimeter=+perimeterIn>0?+perimeterIn:0;
  return order.map(key=>{
-  const g=groups[key],f=g.feature,label=shapeSurfaceMarkLabel(f);
+  /* Одна работа на двух поверхностях — одна строка: «Sandblast · Pattern · #2, #4». */
+  const g=groups[key],f=g.feature,label=shapeSurfaceMarkLabel(f)+g.faces.slice(1).map(x=>', '+x).join('');
   if(f.type==='mirrorsealant')
    return salesChargeRow('FEATURE:mirror-sealant:'+salesRateBandKey('mirrorSealant',ctx),label,
     salesSoldInches(perimeter)*g.qty,'in',salesCatalogRate('mirrorSealant',ctx),'Shape feature');
@@ -1481,8 +1484,8 @@ function salesGlazeUnit(u){return SALES_GLAZE_UNITS.includes(u)?u:'sqft';}
 /* Площадь строки: у фигурной детали её считает Shape, у прямоугольной она
    выводится из габаритов. Начисления за остекление нужны в обоих случаях —
    фрит наносят и на прямоугольник, у которого никакого Shape нет. */
-function salesLineAreaFt2(line){
- const s=salesShapeByRef(line&&line.shapeRef);
+function salesLineAreaFt2(line,order){
+ const s=salesLineUnitShape(line,order);
  if(s){const r=ShapeModule.compute(s);if(r&&r.valid)return r.area/144;}
  const w=(+(line&&line.width16)||0)/16,h=(+(line&&line.height16)||0)/16;
   return (w>0&&h>0)?(w*h)/144:0;
@@ -1857,9 +1860,44 @@ function salesSyncShapeFromLine(line){
  const w=salesDimFrom16(line.width16),h=salesDimFrom16(line.height16);
  if(!w||!h)return false;
  if(s.w===w&&s.h===h)return false;
+ const was=JSON.parse(JSON.stringify(s));
  s.w=w;s.h=h;s.revision=Math.max(0,Math.floor(+s.revision||0))+1;
  line.shapeRef=normalizeShapeRef({id:s.id,revision:s.revision});
+ salesLinesResized.add(line.id);salesLitesFollowShape(line,was,s);
  return true;
+}
+/* Размер или контур общей формы сменили — стекло со своей формой того же контура едет следом: его работы (отверстия, вырезы, метки)
+   остаются на местах. До 22.12.2026 оно молча оставалось прежним: строка 16 × 80, а Lite 1 резался 15 × 79 1/2. Своя форма другого
+   размера (ступенчатый юнит) — как ввели; работа не помещается в новый контур — тоже. Об этих Save спросит (salesLiteSizeWarnings). */
+/* Форма строки и свои формы её стёкол — что пишется, когда меняют размер строки. */
+function salesLineShapeIds(line){return [line.shapeRef].concat(Object.values(line.liteShapes||{})).map(r=>r&&r.id).filter(Boolean);}
+const SALES_CONTOUR_KEYS=['type','w','h','params','polygon','smart','source'];
+let salesLitesLeft=new Set(),salesLinesResized=new Set();
+function salesContourKey(s){
+ const points=s.type==='custom'||s.type==='polygon'?s.polygon:null,smart=s.type==='smart'?s.smart:null,file=shapeIsDxfSource(s)?s.source:null;
+ return JSON.stringify([s.type,inch(s.w),inch(s.h),s.params||null,points||null,smart||null,file]);
+}
+function salesLitesFollowShape(line,was,now){
+ if(!was||!now||salesContourKey(was)===salesContourKey(now))return;
+ const contour=JSON.parse(JSON.stringify(Object.fromEntries(SALES_CONTOUR_KEYS.map(k=>[k,now[k]]))));
+ salesLineLites(line,soDraft).forEach(l=>{
+  const own=salesLineLiteShape(line,l.index),mark=line.id+'|'+l.index;if(!own||salesContourKey(own)===salesContourKey(now))return;
+  const def=normalizeShapeDef(Object.assign(JSON.parse(JSON.stringify(own)),contour,{revision:Math.max(0,Math.floor(+own.revision||0))+1}));
+  const r=salesContourKey(own)===salesContourKey(was)?ShapeModule.compute(def):null;
+  if(!r||!(r.valid||r.externalFile&&r.sourceValid)){salesLitesLeft.add(mark);return;}
+  DB.shapeDef[DB.shapeDef.findIndex(x=>x.id===own.id)]=def;line.liteShapes[String(l.index)]=salesShapeRefFrom(def);salesLitesLeft.delete(mark);
+ });
+}
+/* И отверстие, которое после смены размера в строке оказалось за стеклом: в редакторе об этом предупреждают, а строку меняют без него. */
+function salesLiteSizeWarnings(order){
+ const size=s=>{const r=s&&ShapeModule.compute(s);return r&&r.width>0?dimIn16(r.width)+' × '+dimIn16(r.height):'?';};
+ return (order.lines||[]).flatMap((line,i)=>{
+  const no='Line '+(i+1),unit=salesLineGeometryShape(line),own=salesLineLites(line,order).map(l=>({label:l.label,shape:salesLineLiteShape(line,l.index),left:salesLitesLeft.has(line.id+'|'+l.index)})).filter(x=>x.shape);
+  const kept=own.filter(x=>x.left).map(x=>no+' · '+x.label+' keeps its own shape '+size(x.shape)+'; the unit is '+size(unit)+'.');
+  if(!salesLinesResized.has(line.id))return kept;
+  const off=s=>(ShapeModule.compute(s).warns||[]).filter(w=>/outside the glass/.test(w));
+  return kept.concat(unit?off(unit).map(w=>no+' · '+w):[],own.flatMap(x=>off(x.shape).map(w=>no+' · '+x.label+' · '+w)));
+ });
 }
 function salesEnsureAllLineShapes(){
  if(!soDraft)return 0;
@@ -1955,7 +1993,7 @@ function salesOpenLiteShape(lineId,liteIndex){if(salesLockedLineGuard((soDraft.l
  salesBridge={kind:'shape',lineId:line.id,liteIndex:liteIndex};
  tab='configurators';subtab='shape';shapeFreshUi();sView='setup';
  sEdit=i;sDraft=normalizeShapeDef(JSON.parse(JSON.stringify(shape)));
- salesApplyLineGlassThicknessToShape(line,sDraft,liteIndex);
+ salesApplyLineGlassThicknessToShape(line,sDraft,liteIndex);salesApplyMarkSurfaces(line,sDraft,liteIndex);
  soEdgeworkLineId=null;
  render();
 }
@@ -2138,21 +2176,22 @@ function salesOrderConfigureShape(i){
  const line=soDraft.lines[i];if(!line||salesLockedLineGuard(line))return;salesBridge={kind:'shape',lineId:line.id};tab='configurators';subtab='shape';shapeFreshUi();sView='setup';
  const current=salesShapeByRef(line.shapeRef);if(current){const idx=DB.shapeDef.findIndex(s=>s.id===current.id);sEdit=idx;sDraft=normalizeShapeDef(JSON.parse(JSON.stringify(current)));}
  else{sEdit='new';sDraft=newShapeDef('rectangle');sDraft.name=(soDraft.businessNumber||'SO')+' · '+(line.mark||('Line '+(i+1)));if(line.width16)sDraft.w=salesDimFrom16(line.width16);if(line.height16)sDraft.h=salesDimFrom16(line.height16);}
- salesApplyLineGlassThicknessToShape(line,sDraft);
+ salesApplyLineGlassThicknessToShape(line,sDraft);salesApplyMarkSurfaces(line,sDraft);
  render();
 }
-function salesBridgeOnShapeSaved(id){
+/* was — форма до этой правки: стёкла со своей формой того же контура едут следом. */
+function salesBridgeOnShapeSaved(id,was){
  if(!salesBridge||salesBridge.kind!=='shape'||!soDraft)return false;
  const line=soDraft.lines.find(l=>l.id===salesBridge.lineId),s=DB.shapeDef.find(x=>x.id===id);
  /* Сохранили форму ЛАЙТА — размеры строки от неё не зависят: строка живёт по
     общей форме, а у лайта своя геометрия. */
  if(line&&s&&salesBridge.liteIndex!=null){
   if(!line.liteShapes)line.liteShapes={};
-  line.liteShapes[String(salesBridge.liteIndex)]=normalizeShapeRef({id:s.id,revision:s.revision||0});
+  line.liteShapes[String(salesBridge.liteIndex)]=normalizeShapeRef({id:s.id,revision:s.revision||0});salesLitesLeft.delete(line.id+'|'+salesBridge.liteIndex);
  }
- else if(line&&s)salesSyncLineFromShape(line,s);
+ else if(line&&s){salesSyncLineFromShape(line,s);salesLitesFollowShape(line,was,s);}
  shapePatternSaved(line);
- salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touchScope({shapeDef:[id]});render();return true;}
+ salesBridge=null;sEdit=null;sDraft=null;tab='sales';subtab='orders';touchScope({shapeDef:line?[id].concat(salesLineShapeIds(line)):[id]});render();return true;}
 /* Строка без геометрии больше не существует: сброс формы возвращает простой
    прямоугольник по её же Width × Height, а не пустоту. */
 function salesUnlinkShape(i){if(salesLockedLineGuard(soDraft.lines[i]))return;

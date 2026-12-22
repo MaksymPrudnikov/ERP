@@ -232,6 +232,11 @@ function docItemBase(opts,line,index,m,q){
   size:opts.size?docSize(line):'',qty:'Qty '+q,amount:null,info:'',sub:[],full:[],drawing:null,groups:[],note:'',unitRow:null,lites:[],cavities:[]};
 }
 function docItemDetails(it,opts,line,m,order){
+ /* Стекло со своей формой больше строки: площадь к оплате — по нему, и клиент видит почему. */
+ if(Object.keys(line.liteShapes||{}).length){
+  const a=salesLineAreas(line,order),lineArea=line.width16*line.height16/256;
+  if(a.valid&&a.width*a.height>lineArea+1e-6)it.sub.push({text:'Largest glass '+dimIn16(a.width)+' × '+dimIn16(a.height)});
+ }
  if(opts.thickness&&m){const mm=salesMakeupThicknessMm(m,order);if(mm)it.sub.push({text:'Unit thickness '+docNum(mm,1)+' mm'});}
  /* Куда идёт рисунок узорного стекла — клиент подтверждает до реза (sales/pattern). */
  const dir=salesPatternLineText(line,order);if(dir)it.sub.push({text:dir});

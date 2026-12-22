@@ -162,7 +162,7 @@ function salesOpenRecutShape(id,liteIndex){
  if(!recutHasShape(r))copy.name='Recut '+r.no+' · Line '+r.line+(lite==null?'':' · Lite '+(lite+1));
  salesBridge=Object.assign({kind:'shape',lineId:l.id,recutId:r.id},lite==null?{}:{liteIndex:lite});
  tab='configurators';subtab='shape';shapeFreshUi();sView='setup';
- sEdit='new';sDraft=copy;salesApplyLineGlassThicknessToShape(view,sDraft,lite);soEdgeworkLineId=null;
+ sEdit='new';sDraft=copy;salesApplyLineGlassThicknessToShape(view,sDraft,lite);salesApplyMarkSurfaces(view,sDraft,lite);soEdgeworkLineId=null;
  render();return true;
 }
 /* Save revision чертежа Recut — одна запись: форма, Recut, батч, журнал. */

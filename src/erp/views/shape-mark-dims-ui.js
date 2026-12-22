@@ -142,8 +142,12 @@ function shapeMarkTextSizeHTML(f,i){
    «чтобы не накладывалась на другие». Поэтому занятая точка расходится по
    вертикали с шагом, пока не найдётся свободная ВНУТРИ контура: у фигурной
    детали центр бывает вне стекла, и слепой сдвиг вынес бы подпись наружу. */
-function shapeFreeMarkPoint(g,point){
-  var step=2.5;
+function shapeFreeMarkPoint(g,point,mark){
+  /* Шаг — по высоте рамки надписи в масштабе этого листа: рамки не стоят впритык (22.12.2026). */
+  var scale=mark&&g&&g.P?shapeProductionDrawingFrame({points:g.P,definition:sDraft},{}).sc:0;
+  var labels=((sDraft&&sDraft.features)||[]).concat(mark||[]).filter(function(f){return shapeIsPointMark(f)&&f.type!=='stamp';});
+  var tallest=Math.max.apply(null,[0].concat(labels.map(function(f){return shapeSandblastDrawingSpec(f,1e4).h;})));
+  var step=Math.max(2.5,scale>0?(tallest+8)/scale:0);
   var taken=((sDraft&&sDraft.features)||[]).filter(shapeIsPointMark)
     .map(function(f){return [inch(f.x),inch(f.y)];})
     .filter(function(p){return isFinite(p[0])&&isFinite(p[1]);});

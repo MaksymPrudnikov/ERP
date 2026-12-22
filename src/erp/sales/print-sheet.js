@@ -106,9 +106,9 @@ function salesSheetTreatmentFaces(treatments){
 }
 /* Слоёный ли юнит: пакет, ламинат или спандрел. От этого зависит вся верхняя
    раскладка листа. */
-function salesSheetIsLayered(makeup){
+function salesSheetIsLayered(makeup,sand){
   var panes=(makeup&&makeup.panes)||[];
-  if(panes.length>1)return true;
+  if(panes.length>1||sand&&sand.length)return true;
   return panes.some(function(p,i){return p&&(p.category==='laminated'||salesRouteSurfaceTreatments(p,i).length>0);});
 }
 function salesSheetPaneText(pane,index){
@@ -177,14 +177,18 @@ function salesSheetFaceNums(top,bottom){
 }
 /* step — ступенчатый юнит (sales/step-unit): у лайта размер и «smaller /
    larger», полоска меньшего короче; current — лист одного стекла. */
-function salesSheetMakeupHTML(makeup,shape,step,names,current){
+/* sand — работы на поверхностях строки (sales/mark-surface): «SAND #2», «BACKER #2», «SEALANT» у стекла и штриховка на этой стороне,
+   как у фрита (владелец, 22.12.2026). */
+function salesSheetMakeupHTML(makeup,shape,step,names,current,sand){
   var panes=(makeup&&makeup.panes)||[];
   var stepped=!!(step&&step.step),small=function(i){var l=stepped&&step.lites[i];return l&&l.area<step.lites[step.big].area-1e-6?' mk-smaller':'';};
   var sizeOf=function(i){return stepped?'<small class="mk-size">'+esc(salesStepLiteText(step,i,names))+'</small>':'';};
   var cur=function(i){return current===i?' mk-current':'';};
   /* Схема нужна там, где слоёв больше одного: пакет, ламинат, спандрел с его
      поверхностью. У простого одинарного стекла всё сказано в заголовке слева. */
-  if(!salesSheetIsLayered(makeup))return '';
+  if(!salesSheetIsLayered(makeup,sand))return '';
+  var sandOf=function(p,i,side){var own=salesGlassSurfaces(p,i,side),mine=(sand||[]).filter(function(x){return own.indexOf(x.n)>=0;}),surf=salesPaneSurfaces(i);
+    return {text:salesSurfaceMarkText(mine),faces:mine.filter(function(x){return x.type!=='mirrorsealant';}).map(function(x){return {face:x.n===surf[0]?'out':'in'};})};};
   var rows='',muntin=salesSheetMuntinInfo(shape),m=shape&&shape.muntin;
   /* Строки схемы по счёту: первая и последняя строка каждого лайта — по ним
      шов ступеньки знает, через сколько строк тянуться. */
@@ -206,7 +210,7 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current){
            20.10.2026) — полоска камеры той же длины, что у меньшего. */
         '<i class="mk-cav'+(small(i-1)||small(i)?' mk-smaller':'')+'">'+(bar?bar.svg:'')+'</i><em></em></div>');
     }
-    var surf=salesPaneSurfaces(i),face=salesSheetTreatmentFaces(salesRouteSurfaceTreatments(p,i));
+    var surf=salesPaneSurfaces(i),sb=sandOf(p,i,''),face=salesSheetTreatmentFaces(salesRouteSurfaceTreatments(p,i).concat(sb.faces));
     /* Ламинат — не один слой: внутри свои стёкла и плёнки между ними, и по
        хендофу 9м это ДВА отдельных стекла со своими L-номерами. Показываем их
        раздельно, иначе цех не увидит, что именно склеивают. */
@@ -215,9 +219,9 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current){
          только у наружного и внутреннего, среднее закрыто плёнками. */
       var lam=p.laminated||{},sides=salesLamSides(p),gaps=salesLamGaps(p);
       sides.forEach(function(side,k){
-        var tr=salesRouteSurfaceTreatments(p,i,side),first=k===0,last=k===sides.length-1;
-        var html='<div class="mk-row'+cur(i)+'"><span>Lite '+(i+1)+salesLamLetter(p,side)+': '+esc([salesSheetPlyText(lam[side]),salesSheetTreatmentCode(tr)].filter(Boolean).join(' '))+(first?sizeOf(i):'')+'</span>'+
-          '<i class="mk-pane'+salesSheetTreatmentFaces(tr)+small(i)+'">'+(first?'<!--seal-top-'+i+'-->':'')+(last?'<!--seal-bottom-'+i+'-->':'')+'</i>'+(first?salesSheetFaceNums(surf[0],''):last?salesSheetFaceNums('',surf[1]):salesSheetFaceNums('',''))+'</div>';
+        var tr=salesRouteSurfaceTreatments(p,i,side),ps=sandOf(p,i,side),first=k===0,last=k===sides.length-1;
+        var html='<div class="mk-row'+cur(i)+'"><span>Lite '+(i+1)+salesLamLetter(p,side)+': '+esc([salesSheetPlyText(lam[side]),salesSheetTreatmentCode(tr),ps.text].filter(Boolean).join(' '))+(first?sizeOf(i):'')+'</span>'+
+          '<i class="mk-pane'+salesSheetTreatmentFaces(tr.concat(ps.faces))+small(i)+'">'+(first?'<!--seal-top-'+i+'-->':'')+(last?'<!--seal-bottom-'+i+'-->':'')+'</i>'+(first?salesSheetFaceNums(surf[0],''):last?salesSheetFaceNums('',surf[1]):salesSheetFaceNums('',''))+'</div>';
         var n=row(html);if(first)top[i]=n;if(last)bot[i]=n;
         (gaps[k]||[]).forEach(function(f){
           row('<div class="mk-row"><span>film: '+esc(salesSheetFilmText(f))+'</span>'+
@@ -226,7 +230,7 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current){
       });
       return;
     }
-    top[i]=bot[i]=row('<div class="mk-row'+cur(i)+'"><span>Lite '+(i+1)+': '+esc(salesSheetPaneText(p,i))+sizeOf(i)+'</span>'+
+    top[i]=bot[i]=row('<div class="mk-row'+cur(i)+'"><span>Lite '+(i+1)+': '+esc([salesSheetPaneText(p,i),sb.text].filter(Boolean).join(' '))+sizeOf(i)+'</span>'+
       '<i class="mk-pane'+face+small(i)+'"><!--seal-top-'+i+'--><!--seal-bottom-'+i+'--></i>'+salesSheetFaceNums(surf[0],surf[1])+'</div>');
   });
   /* Шов ступеньки — на грани большего стекла, обращённой к меньшим, и тянется
@@ -345,7 +349,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   /* Лист одного стекла — его маршрут, без соседних лайтов. */
   if(stepLite&&route){var nm='Lite '+(liteIndex+1);route=Object.assign({},route,{lites:route.lites.filter(function(l){return String(l.label).replace(/[a-d]$/,'')===nm;})});}
 
-  var layered=salesSheetIsLayered(makeup),t=salesSheetTitleLines(makeup,line);
+  var sand=salesSurfaceMarks(line,stepLite?salesLineGeometryShape(line):shape,order),layered=salesSheetIsLayered(makeup,sand),t=salesSheetTitleLines(makeup,line);
   /* Одинарное стекло считают штуками, пакет и ламинат — юнитами: это разные
      вещи на складе и в отгрузке. */
   var rc=salesSheetRecut(),n=rc?rc.qty:line?(line.qty||1):0;
@@ -386,7 +390,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
           (qty?'<div class="sheet-qty">'+esc(qty)+'</div>':'')+
           (stepLite?'<div class="sheet-lite">Glass: Lite '+(liteIndex+1)+' of '+step.lites.length+'</div>':'')+
         '</div>'+
-        (layered?'<div class="sheet-mk">'+salesSheetMakeupHTML(makeup,shape,step,names,stepLite?liteIndex:null)+'</div>':'')+
+        (layered?'<div class="sheet-mk">'+salesSheetMakeupHTML(makeup,shape,step,names,stepLite?liteIndex:null,sand)+'</div>':'')+
         '<div class="sheet-nums">'+
           (size?'<div class="sheet-size">'+esc(size)+'</div>':'')+
           (mass?'<div class="sheet-mass">'+esc(mass)+'</div>':'')+
@@ -428,6 +432,7 @@ function salesLineDrawingOf(line,recut,liteIndex,order){
     sDraft=normalizeShapeDef(JSON.parse(JSON.stringify(shape)));salesBridge=Object.assign({kind:'shape',lineId:line.id,order:order},geo!==line?{recutId:recut.id}:{});
     sView='production';sEdgeLite=null;sManufacturingPlace=null;
     if(typeof salesApplyLineGlassThicknessToShape==='function')salesApplyLineGlassThicknessToShape(geo,sDraft,undefined,order);
+    salesApplyMarkSurfaces(geo,sDraft,null,order);
     var r=ShapeModule.compute(sDraft);
     if(!shapeSheetOk(r))return {line:line,error:String((r.errors&&r.errors[0])||r.reason||'Invalid geometry')};
     var step=liteIndex!=null&&typeof salesShapeStepInfo==='function'?salesShapeStepInfo(sDraft,geo,order):null,sheet=salesStepLiteSheet(r,geo,liteIndex,step);
@@ -444,6 +449,11 @@ function salesLineDrawingOf(line,recut,liteIndex,order){
 function salesStepLiteSheet(r,geo,liteIndex,step){
   var sl=step&&liteIndex!=null?step.lites[liteIndex]:null;if(!sl||!(step.step||sl.own))return null;
   var opts={liteIndex:liteIndex,step:step};
+  /* Sandblast соседнего стекла на лист этого стекла не ставим. */
+  if(!sl.own&&r.featureGeometry){
+    var faces=salesPaneSurfaces(+liteIndex),mine=(r.featureGeometry.sandblasts||[]).filter(function(s){var n=shapeMarkSurface(s.source);return !n||faces.indexOf(n)>=0;});
+    r=Object.assign({},r,{featureGeometry:Object.assign({},r.featureGeometry,{sandblasts:mine})});
+  }
   if(sl.asShape&&!sl.own)return {html:salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false,{noStep:true}),'PRODUCTION DRAWING',opts)};
   /* Меньшее стекло прямоугольника — тоже прямоугольник: его лист рисуется
      тем же путём, что лист большего, а не контурным слоем (пункт 1 плана
@@ -453,6 +463,7 @@ function salesStepLiteSheet(r,geo,liteIndex,step){
     var keep={draft:sDraft,bridge:salesBridge};
     try{
       sDraft=rect||normalizeShapeDef(JSON.parse(JSON.stringify(salesLineLiteShape(geo,liteIndex))));salesBridge=Object.assign({},salesBridge,{liteIndex:liteIndex});
+      if(sl.own)salesApplyMarkSurfaces(geo,sDraft,liteIndex,salesSheetOrder());
       var ro=ShapeModule.compute(sDraft);
       if(!shapeSheetOk(ro))return {error:String((ro.errors&&ro.errors[0])||ro.reason||'Invalid geometry')};
       return {html:salesShapeSheetHTML(sDraft,ro,shapeSheetSvg(ro,false,rect?{noStep:true}:undefined),'PRODUCTION DRAWING',opts)};
