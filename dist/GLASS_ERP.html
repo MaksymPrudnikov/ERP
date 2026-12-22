@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZGluGXJmmO2m1SOOyqdW04W3GIQBI5sKQuQ+9z5Q5/M=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0vcFRzLJT4WP0LcY+kHvBrhHLLC8N8hRgxV2kUXtX6I=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5273,7 +5273,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='77f38a4df03b',ERP_VERSION=50419;
+var ERP_BUILD='22353f1e6763',ERP_VERSION=50420;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -19251,10 +19251,15 @@ function shapeDxfFold(Pin,hints){
   for(i=0;i<n;i++){var dm=Infinity;for(k=0;k<out.length;k++)dm=Math.min(dm,shapeDxfArcDist(Q[i],out[k]));if(dm>SAG*1.01)return null;}
   return out;
 }
+/* Сначала — как всегда; не сложилось — ещё раз с запасными окружностями кромок (shapeDxfCornerHints, spare). */
+function shapeDxfFoldAny(P,hints){
+  var known=(hints||[]).filter(function(h){return h&&!h.spare;}),F=shapeDxfFold(P,known);
+  return F||known.length===(hints||[]).length?F:shapeDxfFold(P,hints);
+}
 /* Нижний левый угол петли по самой фигуре: у дуги — её крайняя точка, а не ближняя точка выборки (у овала она недотягивала
    на 0.000122″ — и все числа файла выходили 17.999878 вместо 18). Не сложилась — по точкам, как раньше. */
 function shapeDxfLowLeft(P,hints){
-  var F=shapeDxfFold(P,hints),x=Infinity,y=Infinity,see=function(q){x=Math.min(x,q[0]);y=Math.min(y,q[1]);};
+  var F=shapeDxfFoldAny(P,hints),x=Infinity,y=Infinity,see=function(q){x=Math.min(x,q[0]);y=Math.min(y,q[1]);};
   if(!F){(P||[]).forEach(see);return [x,y];}
   F.forEach(function(p){
     if(p.type==='circle'){see([p.cx-p.r,p.cy-p.r]);return;}
@@ -19273,11 +19278,21 @@ function shapeDxfArcDeg(a){var d=(a*180/Math.PI)%360;if(d<0)d+=360;return shapeD
 function shapeDxfCornerHints(result){
   var M=(result&&result.geometry&&result.geometry.radiusMeta)||{},out=[];
   Object.keys(M).forEach(function(k){var c=M[k];if(!c||!c.center)return;var cx=+c.center[0],cy=+c.center[1],r=+c.r;if(r>0&&isFinite(cx+cy+r))out.push({cx:cx,cy:cy,r:r});});
+  /* Дуги загруженного DXF и 2D sketch: какие точки — дуга, знает кромка. Запасная подсказка (spare): берётся, только когда контур без неё
+     не сложился. Без окружности радиус на тупом углу (от 150°) не узнавался, и
+     весь контур шёл точками (аудит 22.12.2026, №26). */
+  var g=function(v){var q=Math.round(v*1024)/1024;return Math.abs(q-v)<=1e-5?q:v;};
+  (result&&result.geometry&&result.geometry.edges||[]).forEach(function(e){
+    if(!e||e.type!=='arc'||!e.points||e.points.length<3)return;
+    var fits=function(c){return c&&c.r>0&&e.points.every(function(q){return shapeDxfArcOff(q,c)<=SHAPE_DXF_ARC_TIGHT;});};
+    var C=shapeDxfArcFit(e.points),S=C&&{cx:g(C.cx),cy:g(C.cy),r:g(C.r)};if(!fits(S))S=C;
+    if(fits(S))out.push({cx:S.cx,cy:S.cy,r:S.r,spare:true});
+  });
   return out;
 }
 /* Петля в DXF: прямые и дуги, не сложилась — POLYLINE точками, как раньше. */
 function shapeDxfContour(P,layer,hints){
-  var F=shapeDxfFold(P,hints);if(!F)return shapeDxfPolyline(P,layer);
+  var F=shapeDxfFoldAny(P,hints);if(!F)return shapeDxfPolyline(P,layer);
   var N=shapeDxfArcNum,o='';
   F.forEach(function(p){
     if(p.type==='line')o+='0\nLINE\n8\n'+layer+'\n10\n'+N(p.x0)+'\n20\n'+N(p.y0)+'\n30\n0\n11\n'+N(p.x1)+'\n21\n'+N(p.y1)+'\n31\n0\n';
@@ -19674,7 +19689,7 @@ function shapeDxfWindowHints(cutouts){
     [[X+r,Y+r],[X+W-r,Y+r],[X+W-r,Y+H-r],[X+r,Y+H-r]].forEach(function(q){out.push({cx:q[0],cy:q[1],r:r});});});
   return out;
 }
-function shapeDxfShiftHints(H,d){return (H||[]).map(function(h){return {cx:h.cx-d[0],cy:h.cy-d[1],r:h.r};});}
+function shapeDxfShiftHints(H,d){return (H||[]).map(function(h){return {cx:h.cx-d[0],cy:h.cy-d[1],r:h.r,spare:h.spare};});}
 /* Файл для станка: одна линия реза и ничего больше. */
 function shapeGenericDxf(result){
   var p=shapeMachinePayload(result);if(!p)return null;
@@ -22118,7 +22133,10 @@ ShapeModule.dxfManufacturingPoint=shapeDxfManufacturingPoint;
    ===================================================================== */
 const SHAPE_DXF_UNIT_INCHES={0:1,1:1,2:12,4:1/25.4,5:1/2.54,6:1000/25.4};
 const SHAPE_DXF_UNIT_NAMES={2:'feet',4:'mm',5:'cm',6:'m'};
-const SHAPE_DXF_SAG=1/2048,SHAPE_DXF_GAP=0.001;
+const SHAPE_DXF_SAG_IN=1/2048,SHAPE_DXF_GAP=0.001;
+/* Прогиб хорды — 1/2048″ у готового стекла; кривые раскладываются в единицах файла, поэтому на время разбора он делится на масштаб:
+   в метрах дуга отходила на 0,48 мм (аудит 22.12.2026, №34). */
+let SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN;
 const SHAPE_DXF_SOLIDS=['3DSOLID','REGION','BODY','SURFACE','MESH'];
 
 function shapeDxfFail(message){return {ok:false,error:message};}
@@ -22399,7 +22417,8 @@ function shapeParseFusionDxf(text){
   var k=SHAPE_DXF_UNIT_INCHES[units];
   if(!k)return shapeDxfFail('DXF units are not supported (INSUNITS = '+units+'). Export the file in inches.');
   var ctx={segs:[],blocks:shapeDxfBlocks(sections),hidden:shapeDxfHiddenLayers(sections),nextId:0,solids:0,fitOnly:0};
-  shapeDxfCollect(shapeDxfEntities(sections.ENTITIES||[]),[k,0,0,k,0,0],ctx,0);
+  SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN/k;
+  try{shapeDxfCollect(shapeDxfEntities(sections.ENTITIES||[]),[k,0,0,k,0,0],ctx,0);}finally{SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN;}
   var segs=ctx.segs.filter(function(s){return s.pts.length>=2&&s.pts.some(function(p){return shapeDxfDist(p,s.pts[0])>1e-9;});});
   /* Линия, нарисованная дважды (в AutoCAD — частое дело), — та же кромка и
      та же геометрия: читаем её один раз и говорим об этом. Иначе пара
@@ -22418,6 +22437,12 @@ function shapeParseFusionDxf(text){
   var ch=shapeDxfChains(segs),loops=ch.loops.map(function(l){var edges=shapeDxfLoopEdges(l),pts=shapeDxfEdgesPoints(edges);return {edges:edges,pts:pts,area:pts.length>=3?Math.abs(fabSignedArea(pts)):0};});
   var size=function(P){var b=fabEdgeBounds(P);return Math.max(b.maxX-b.minX,b.maxY-b.minY);};
   var openBig=ch.open.map(function(c){var e=shapeDxfLoopEdges(c),P=[];e.forEach(function(x){P=P.concat(x.pts);});return {pts:P,head:shapeDxfStart(c[0]),tail:shapeDxfEnd(c[c.length-1])};}).sort(function(a,b){return size(b.pts)-size(a.pts);})[0];
+  /* Лишняя линия от угла к углу (построение, диагональ «стекло»): в точке сходятся три линии, и от их порядка в файле зависело, что
+     загрузится, — верная фигура, отказ или другое стекло без слова об этом (дверь с вырезом 6 × 8 — со скосом; аудит 22.12.2026,
+     №13). «Что нельзя прочитать точно, не читается вовсе — с ответом, почему» (16.10). Отдельно висящая линия — как раньше. */
+  var knot=null;ch.open.forEach(function(c){[shapeDxfStart(c[0]),shapeDxfEnd(c[c.length-1])].forEach(function(p){
+    if(!knot&&ch.loops.some(function(l){return l.some(function(x){return shapeDxfDist(p,x.s.pts[0])<=SHAPE_DXF_GAP||shapeDxfDist(p,x.s.pts[x.s.pts.length-1])<=SHAPE_DXF_GAP;});}))knot=p;});});
+  if(knot)return shapeDxfFail('DXF has an extra line at a corner near X '+shapeDxfLen(knot[0])+', Y '+shapeDxfLen(knot[1])+'. Delete it and load the file again.');
   loops.sort(function(a,b){return b.area-a.area;});
   var outer=loops[0];
   if(!outer||openBig&&size(openBig.pts)>size(outer.pts)){
@@ -37321,6 +37346,10 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
 /* Зеркальный лайт: то же стекло, перевёрнутое. Отражаем контур по вертикальной
    оси его габарита и разворачиваем обход, чтобы обход остался прежним. Кромки
    сохраняют свои имена — это тот же кусок, просто повёрнутый другой стороной. */
+function salesMirrorFootprint(f){
+  if(!f||!f.pad)return f;
+  return Object.assign({},f,{pad:Object.assign({},f.pad,{left:f.pad.right||0,right:f.pad.left||0})});
+}
 function salesMirrorContour(points){
   var b=fabEdgeBounds(points),sum=b.minX+b.maxX;
   return points.map(function(p){return [sum-p[0],p[1]];});
@@ -37382,7 +37411,10 @@ function salesEffectiveCuttingPlan(line,shape,order){
     if(shapeLiteMirrored(shape,lite.index)||(lite.ownShape&&shapeLiteMirrored(liteShape,lite.index))){
       contour=Object.assign({},contour,{mirrored:true,
         finishedPoints:salesMirrorContour(contour.finishedPoints),
-        cuttingPoints:salesMirrorContour(contour.cuttingPoints)});
+        cuttingPoints:salesMirrorContour(contour.cuttingPoints),
+        /* Место под Safety Border — у той же стороны стекла: контур отражался, а бордер оставался, и скос резался впритык
+           (аудит 22.12.2026, №10). Размер заготовки и ft² те же. */
+        footprint:salesMirrorFootprint(contour.footprint)});
     }
     built.push(Object.assign({index:lite.index,label:lite.label,thickness:mm==null?fallbackMm:mm,plies:lite.plies,laminated:!!lite.laminated,allowanceMm:lite.allowanceMm,pliesVary:!!lite.pliesVary,baseEdgework:lite.baseEdgework,ownShape:!!lite.ownShape,shapeName:lite.ownShape?(liteShape.name||''):'',mirrored:!!contour.mirrored,groups:lite.groups},contour));
   }
@@ -48755,8 +48787,19 @@ function shapeLaySet(def,mode,edge,ask){
   src.lay={mode:mode,edge:pick.edge,from:from,c:pick.m.c,s:pick.m.s,dx:pick.m.dx,dy:pick.m.dy};
   return {ok:true,changed:changed};
 }
+function shapeLayKeepTurn(def,mode,edge,was){
+  var from=shapeLayFrom(def),m={c:was.c,s:was.s,dx:0,dy:0},R=from.map(function(p){return shapeLayMap(m,p);}),src=def.source;
+  m.dx=-Math.min.apply(null,R.map(function(p){return p[0];}));m.dy=-Math.min.apply(null,R.map(function(p){return p[1];}));
+  var P=shapeLayPoints(from,m);if(!shapeLayMoveHoles(def,shapeLayIdentity(),m,P))return false;
+  src.preview=Object.assign({},src.preview,{points:P},shapeLaySize(P));def.w=frac64(src.preview.width16/16);def.h=frac64(src.preview.height16/16);
+  src.lay={mode:mode,edge:edge,from:from,c:m.c,s:m.s,dx:m.dx,dy:m.dy};return true;
+}
 /* Новый контур (загрузка DXF, Save чертежа): если лечь не вышло — как нарисовано, с сообщением. */
-function shapeLayAdopt(def,mode,edge){
+/* was — как фигура лежала. Есть Stamp, Sandblast или Mirror — они стоят в осях лежащего стекла: контур ложится прежним поворотом, их не
+   трогая. Раньше поворот с ними отказывал, и Save без единой правки возвращал фигуру «как нарисовано»: другой штамп, 12,2 → 20,9 ft²
+   к оплате (аудит 22.12.2026, №11). */
+function shapeLayAdopt(def,mode,edge,was){
+  if(was&&(def.features||[]).length&&shapeLayKeepTurn(def,mode,edge,was))return '';
   var r=shapeLaySet(def,mode,edge);
   if(!r.ok){var d=shapeLaySet(def,'drawn',0);if(!d.ok)delete def.source.lay;}
   return r.ok?'':r.msg;
@@ -50886,7 +50929,7 @@ shapeAttachDxf=function(input){
     var items=shapeManufacturingItems();
     fresh.forEach(function(item){items.push(item);});
     /* Новый контур ложится на кромку сам (Auto); Replace того же контура — как было (shape-lay-edge-ui). */
-    var layMsg=shapeLayAdopt(sDraft,geometryChanged?'auto':oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0);
+    var layMsg=shapeLayAdopt(sDraft,geometryChanged?'auto':oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0,geometryChanged?null:oldLay);
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
     var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[],layMsg?[layMsg]:[]);
@@ -52954,18 +52997,24 @@ function shapeSketchSave(sketch){
   var same=own&&ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(old))===ShapeModule.dxfTopologyFingerprint(now),lost=0;
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
   /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
-  var picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0;
+  var picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):'auto',layEdge=own&&old.lay?old.lay.edge:0,layGone=false;
   if(!own){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
   else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
+  /* Pick edge — кромка, а не её порядковый номер: после радиуса или среза на другом углу номера сдвигались, и фигура ложилась на чужую
+     (аудит 22.12.2026, №12). Кромки больше нет — Auto, с сообщением. */
+  if(own&&layMode==='edge'){
+    var seg=(old.preview.segments||[]).findIndex(function(s){return s.at===layEdge;}),to=shapeSketchEdgeMap(old.keys,made.keys)['seg'+(seg+1)],now2=to&&made.preview.segments[+to.slice(3)-1];
+    if(seg>=0&&now2&&now2.kind==='line')layEdge=now2.at;else{layMode='auto';layEdge=0;layGone=true;}
+  }
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
   sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
-  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge),unpicked=shapeRefPickFollow(picks);
+  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge,own?old.lay:null),unpicked=shapeRefPickFollow(picks);
   sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
   shapeSketchClose();render();
   var notes=[];if(lost)notes.push(lost+(lost>1?' edge settings or hardware marks were':' edge setting or hardware mark was')+' on a removed side and cleared.');
-  if(outside)notes.push(outside+(outside>1?' holes are':' hole is')+' outside the glass and not added.');if(unpicked)notes.push(shapeRefPickLost(unpicked));if(layMsg)notes.push(layMsg);
+  if(outside)notes.push(outside+(outside>1?' holes are':' hole is')+' outside the glass and not added.');if(unpicked)notes.push(shapeRefPickLost(unpicked));if(layMsg)notes.push(layMsg);if(layGone)notes.push('The edge the shape lay on is gone. Orientation is Auto now.');
   if(notes.length)alert(notes.join(' '));
 }
 /* Угол, включённый в чертеже, стоит и на чертеже цеха; выключенный уходит. */
@@ -64829,9 +64878,11 @@ function cutStockBook(number,glass,sheetNo,rect){
  if(box.x<u.x0-1e-6||box.y<u.y0-1e-6||box.x+box.w>u.x1+1e-6||box.y+box.h>u.y1+1e-6)return {error:'Outside the sheet'};
  const hit=cutTaken(s).find(p=>box.x<p.x+p.w-1e-6&&p.x<box.x+box.w-1e-6&&box.y<p.y+p.h-1e-6&&p.y<box.y+box.h-1e-6);
  if(hit)return {error:'Overlaps '+hit.piece};
- const rec=stockOffcutAdd({glass:g.glass,mm:g.mm,w:box.w,h:box.h,batch:number,sheet:s.no,x:box.x,y:box.y});
+ const whole=cutSheetCutsFor(g,s).ok,rec=stockOffcutAdd({glass:g.glass,mm:g.mm,w:box.w,h:box.h,batch:number,sheet:s.no,x:box.x,y:box.y});
  s.stock.push(Object.assign({id:rec.id},box));s.locked=true;
- cutPlanRefresh(plan);cutSave(number);return {ok:true,id:rec.id};
+ cutPlanRefresh(plan);cutSave(number);
+ /* Кусок взят, а край стал тоньше Min dist — сказать сразу, не запрещая (аудит 22.12.2026, №33). */
+ return Object.assign({ok:true,id:rec.id},!whole||cutSheetCutsFor(g,s).ok?{}:{warn:'Leaves a strip thinner than Min dist. Check the sheet before cutting.'});
 }
 function cutStockTake(number,glass,sheetNo,index){
  if(cutEstIs(number))return {error:'Preview only.'};
@@ -71416,7 +71467,7 @@ function cutUiRepack(glass,no){
 }
 /* В сток: номер S-… и запись. Стикер не печатается сразу — он идёт вместе со
    стикерами листа (печать «By sheet»); перепечатать — кнопкой в таблице. */
-function cutUiStockDone(r){cutNotice=r&&r.error||'';render();}
+function cutUiStockDone(r){cutNotice=r&&(r.error||r.warn)||'';render();}
 function cutUiStockTake(glass,no,i){cutUi.glass=glass;cutUi.sheet=+no;cutUiStockDone(cutStockTake(cutUi.batch,glass,no,i));}
 function cutUiStockSplit(glass,no,i,axis,inputId){
  const el=document.getElementById(inputId);
