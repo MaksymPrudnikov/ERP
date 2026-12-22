@@ -373,6 +373,10 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
 /* Зеркальный лайт: то же стекло, перевёрнутое. Отражаем контур по вертикальной
    оси его габарита и разворачиваем обход, чтобы обход остался прежним. Кромки
    сохраняют свои имена — это тот же кусок, просто повёрнутый другой стороной. */
+function salesMirrorFootprint(f){
+  if(!f||!f.pad)return f;
+  return Object.assign({},f,{pad:Object.assign({},f.pad,{left:f.pad.right||0,right:f.pad.left||0})});
+}
 function salesMirrorContour(points){
   var b=fabEdgeBounds(points),sum=b.minX+b.maxX;
   return points.map(function(p){return [sum-p[0],p[1]];});
@@ -434,7 +438,10 @@ function salesEffectiveCuttingPlan(line,shape,order){
     if(shapeLiteMirrored(shape,lite.index)||(lite.ownShape&&shapeLiteMirrored(liteShape,lite.index))){
       contour=Object.assign({},contour,{mirrored:true,
         finishedPoints:salesMirrorContour(contour.finishedPoints),
-        cuttingPoints:salesMirrorContour(contour.cuttingPoints)});
+        cuttingPoints:salesMirrorContour(contour.cuttingPoints),
+        /* Место под Safety Border — у той же стороны стекла: контур отражался, а бордер оставался, и скос резался впритык
+           (аудит 22.12.2026, №10). Размер заготовки и ft² те же. */
+        footprint:salesMirrorFootprint(contour.footprint)});
     }
     built.push(Object.assign({index:lite.index,label:lite.label,thickness:mm==null?fallbackMm:mm,plies:lite.plies,laminated:!!lite.laminated,allowanceMm:lite.allowanceMm,pliesVary:!!lite.pliesVary,baseEdgework:lite.baseEdgework,ownShape:!!lite.ownShape,shapeName:lite.ownShape?(liteShape.name||''):'',mirrored:!!contour.mirrored,groups:lite.groups},contour));
   }

@@ -153,10 +153,15 @@ function shapeDxfFold(Pin,hints){
   for(i=0;i<n;i++){var dm=Infinity;for(k=0;k<out.length;k++)dm=Math.min(dm,shapeDxfArcDist(Q[i],out[k]));if(dm>SAG*1.01)return null;}
   return out;
 }
+/* Сначала — как всегда; не сложилось — ещё раз с запасными окружностями кромок (shapeDxfCornerHints, spare). */
+function shapeDxfFoldAny(P,hints){
+  var known=(hints||[]).filter(function(h){return h&&!h.spare;}),F=shapeDxfFold(P,known);
+  return F||known.length===(hints||[]).length?F:shapeDxfFold(P,hints);
+}
 /* Нижний левый угол петли по самой фигуре: у дуги — её крайняя точка, а не ближняя точка выборки (у овала она недотягивала
    на 0.000122″ — и все числа файла выходили 17.999878 вместо 18). Не сложилась — по точкам, как раньше. */
 function shapeDxfLowLeft(P,hints){
-  var F=shapeDxfFold(P,hints),x=Infinity,y=Infinity,see=function(q){x=Math.min(x,q[0]);y=Math.min(y,q[1]);};
+  var F=shapeDxfFoldAny(P,hints),x=Infinity,y=Infinity,see=function(q){x=Math.min(x,q[0]);y=Math.min(y,q[1]);};
   if(!F){(P||[]).forEach(see);return [x,y];}
   F.forEach(function(p){
     if(p.type==='circle'){see([p.cx-p.r,p.cy-p.r]);return;}
@@ -175,11 +180,21 @@ function shapeDxfArcDeg(a){var d=(a*180/Math.PI)%360;if(d<0)d+=360;return shapeD
 function shapeDxfCornerHints(result){
   var M=(result&&result.geometry&&result.geometry.radiusMeta)||{},out=[];
   Object.keys(M).forEach(function(k){var c=M[k];if(!c||!c.center)return;var cx=+c.center[0],cy=+c.center[1],r=+c.r;if(r>0&&isFinite(cx+cy+r))out.push({cx:cx,cy:cy,r:r});});
+  /* Дуги загруженного DXF и 2D sketch: какие точки — дуга, знает кромка. Запасная подсказка (spare): берётся, только когда контур без неё
+     не сложился. Без окружности радиус на тупом углу (от 150°) не узнавался, и
+     весь контур шёл точками (аудит 22.12.2026, №26). */
+  var g=function(v){var q=Math.round(v*1024)/1024;return Math.abs(q-v)<=1e-5?q:v;};
+  (result&&result.geometry&&result.geometry.edges||[]).forEach(function(e){
+    if(!e||e.type!=='arc'||!e.points||e.points.length<3)return;
+    var fits=function(c){return c&&c.r>0&&e.points.every(function(q){return shapeDxfArcOff(q,c)<=SHAPE_DXF_ARC_TIGHT;});};
+    var C=shapeDxfArcFit(e.points),S=C&&{cx:g(C.cx),cy:g(C.cy),r:g(C.r)};if(!fits(S))S=C;
+    if(fits(S))out.push({cx:S.cx,cy:S.cy,r:S.r,spare:true});
+  });
   return out;
 }
 /* Петля в DXF: прямые и дуги, не сложилась — POLYLINE точками, как раньше. */
 function shapeDxfContour(P,layer,hints){
-  var F=shapeDxfFold(P,hints);if(!F)return shapeDxfPolyline(P,layer);
+  var F=shapeDxfFoldAny(P,hints);if(!F)return shapeDxfPolyline(P,layer);
   var N=shapeDxfArcNum,o='';
   F.forEach(function(p){
     if(p.type==='line')o+='0\nLINE\n8\n'+layer+'\n10\n'+N(p.x0)+'\n20\n'+N(p.y0)+'\n30\n0\n11\n'+N(p.x1)+'\n21\n'+N(p.y1)+'\n31\n0\n';

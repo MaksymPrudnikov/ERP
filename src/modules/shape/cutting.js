@@ -384,7 +384,7 @@ function shapeDxfWindowHints(cutouts){
     [[X+r,Y+r],[X+W-r,Y+r],[X+W-r,Y+H-r],[X+r,Y+H-r]].forEach(function(q){out.push({cx:q[0],cy:q[1],r:r});});});
   return out;
 }
-function shapeDxfShiftHints(H,d){return (H||[]).map(function(h){return {cx:h.cx-d[0],cy:h.cy-d[1],r:h.r};});}
+function shapeDxfShiftHints(H,d){return (H||[]).map(function(h){return {cx:h.cx-d[0],cy:h.cy-d[1],r:h.r,spare:h.spare};});}
 /* Файл для станка: одна линия реза и ничего больше. */
 function shapeGenericDxf(result){
   var p=shapeMachinePayload(result);if(!p)return null;

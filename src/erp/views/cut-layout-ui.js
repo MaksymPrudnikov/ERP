@@ -462,7 +462,7 @@ function cutUiRepack(glass,no){
 }
 /* В сток: номер S-… и запись. Стикер не печатается сразу — он идёт вместе со
    стикерами листа (печать «By sheet»); перепечатать — кнопкой в таблице. */
-function cutUiStockDone(r){cutNotice=r&&r.error||'';render();}
+function cutUiStockDone(r){cutNotice=r&&(r.error||r.warn)||'';render();}
 function cutUiStockTake(glass,no,i){cutUi.glass=glass;cutUi.sheet=+no;cutUiStockDone(cutStockTake(cutUi.batch,glass,no,i));}
 function cutUiStockSplit(glass,no,i,axis,inputId){
  const el=document.getElementById(inputId);

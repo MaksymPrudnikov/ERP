@@ -102,6 +102,7 @@ edges and rules of this glass — and removes its **this batch** sizes and **+ s
 ### Leftover kept if — which leftover goes to stock
 
 A leftover goes to stock if it is at least **W × H** inches **or** at least the given **ft²**. Smaller — waste.
+A leftover taken so that a strip thinner than Min dist stays at the edge is still saved, and the ERP tells you to check the sheet (22 Dec 2026).
 **Rotate glass** — the optimizer may turn glass by 90°.
 
 ### The batch screen: head, glass list, block sizes
