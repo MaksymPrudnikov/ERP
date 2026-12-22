@@ -222,11 +222,14 @@ function stkIsRect(pts){
    зеркало). Прямоугольник без отверстий и вырезов контур не печатает.
    Владелец, 17 сентября 2026: форма подтягивалась не всегда — брали фигуру
    позиции, а не лайта, и в шаблонах лёжа и 3×4 блок был выключен. */
-function stkShapeOf(lite){
+function stkShapeOf(lite,def){
  if(!lite)return null;
  const pts=(lite.finishedPoints||[]).map(p=>[+p[0],+p[1]]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));if(pts.length<3)return null;
  const fg=lite.result&&lite.result.featureGeometry||{},src=(lite.result&&lite.result.points||pts).map(p=>+p[0]),minX=Math.min(...src),maxX=Math.max(...src),mx=x=>lite.mirrored?minX+maxX-x:x;
- const holes=(fg.holes||[]).map(h=>({x:mx(+h.center[0]),y:+h.center[1],d:+h.diameter})).filter(h=>h.d>0&&Number.isFinite(h.x)&&Number.isFinite(h.y));
+ /* Отверстия Fabrication лежат в manufacturingItems; featureGeometry.holes — старый вид, в меню его нет, и на стикере отверстий не было
+    ни у одной фигуры (аудит 22.12.2026, №32). def — фигура стекла; раскрой зовёт без неё: отверстия не делают прямоугольник фигурой. */
+ const made=(def&&def.manufacturingItems||[]).filter(o=>o&&o.type==='hole').flatMap(o=>shapeHoleCenters(o).map(c=>({center:c,diameter:inch(o.diameter)})));
+ const holes=(fg.holes||[]).concat(made).map(h=>({x:mx(+h.center[0]),y:+h.center[1],d:+h.diameter})).filter(h=>h.d>0&&Number.isFinite(h.x)&&Number.isFinite(h.y));
  const polys=[].concat(fg.cutouts||[],fg.hardware||[]).map(c=>(c.points||[]).map(p=>[mx(+p[0]),+p[1]])).filter(p=>p.length>2);
  if(stkIsRect(pts)&&!holes.length&&!polys.length)return null;
  return {points:pts,holes,polys,sides:stkShapeSides(lite,pts,mx)};
@@ -293,7 +296,7 @@ function stkGlassData(kind,o,l,c,unit,opts){
   glass:c.missing?{name:'Glass missing',code:'',mm:null,heat:'',heatSoak:false,surface:'',paint:[],ply:''}:stkGlassInfo(c.pane,c.index,c.ply),
   cut:stkCut(cut,stkFinished(cut,geo)),finished:stkFinished(cut,geo),area:stkPieceArea(geo,o,cut),weight:stkWeight(geo,o,c.lite),
   sheet:stkSheetOf(opts.batch,glassPieceAt(rec,unit)),
-  shape:stkShapeOf(cut),route:kind==='production'&&typeof stationRouteOf==='function'?stationRouteOf({o,l,c,unit}):kind==='production'?stkRoute(o,geo,c):null,summary:comps.length>1&&m?salesMakeupSummary(m):''});
+  shape:stkShapeOf(cut,cut&&cutLiteDef(geo,cut)),route:kind==='production'&&typeof stationRouteOf==='function'?stationRouteOf({o,l,c,unit}):kind==='production'?stkRoute(o,geo,c):null,summary:comps.length>1&&m?salesMakeupSummary(m):''});
 }
 /* Владелец, 8 октября 2026: обычный юнит — лайты одного размера; offset /
    step — стикер по большему лайту. Источник — вся действующая сборка,
@@ -328,7 +331,7 @@ function stkUnitData(o,l,unit,from){
  const mm=m?salesMakeupThicknessMm(m,o):null,type=m&&m.unitType==='triple'?'Triple IGU':m&&m.unitType==='double'?'IGU':lam?'Laminated glass':'Single lite',muntin=salesLineMuntin(l);
  return Object.assign(stkOrderData(o,l,li,Object.assign({},geo,{width16:finished.w*16,height16:finished.h*16})),{kind:'unit',id:unitIdAt(o.id,l.id,unit),unit,of:l.qty,lite:'',lites:panes.length,recut:'',batch:'',
   heading:type+(lam&&m.unitType!=='single'?' · laminated':''),thicknessMm:mm,code:m?salesMakeupSummary(m,'code'):'',rows,muntin:muntin?'Muntins · '+salesMuntinSections(l)+' sections':'',
-  finished,cut:null,area:stkPieceArea(geo,o,lite),weight:stkWeight(geo,o,null,plan),shape:stkShapeOf(lite)});
+  finished,cut:null,area:stkPieceArea(geo,o,lite),weight:stkWeight(geo,o,null,plan),shape:stkShapeOf(lite,lite&&cutLiteDef(geo,lite))});
 }
 /* Данные стикера остатка из записи DB.stockOffcut. */
 function stkStockData(r){

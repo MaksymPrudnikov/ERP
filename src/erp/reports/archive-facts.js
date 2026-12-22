@@ -123,8 +123,9 @@ function archColsJoin(parts){
    04.11.2026, вариант А: прошлое в отчётах как было). PR, который меняет
    функции фактов, ARCH_GENS или расчёт части, поднимает её руками — все
    месяцы пересчитаются один раз, на каждом компьютере и на сервере.
-   2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026). */
-const ARCH_RULES=2;
+   2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026).
+   3 — день вечернего заказа по Торонто, свой налог не продажа, On account без возвратов (аудит 22.12.2026). */
+const ARCH_RULES=3;
 const ARCH_ALL=Object.keys(ARCH_GENS);
 function archFactsGet(keys){return storageIdbTx(['facts'],'readonly',tx=>{const st=tx.objectStore('facts'),out={v:new Array(keys.length)};keys.forEach((k,i)=>{st.get(k).onsuccess=e=>{out.v[i]=e.target.result;};});return out;}).then(o=>o.v);}
 /* Запись месяца: заголовок последним — без него столбцы не читаются. Диск
@@ -218,7 +219,7 @@ function archiveScopeDrop(){
 }
 /* Жизнь заказа пересекает хоть один отрезок — от самой ранней до самой поздней
    из его дат: создан, срок (Due), «действительна до» у квоты, день ухода. */
-function archiveSpanIn(a,ranges){const span=[String(a.createdAt||'').slice(0,10),a.day,a.row&&a.row.due,a.row&&a.row.validUntil].filter(Boolean).map(String).sort(),lo=span[0],hi=span[span.length-1];return !!span.length&&ranges.some(r=>(!r[1]||lo<=r[1])&&(!r[0]||hi>=r[0]));}
+function archiveSpanIn(a,ranges){const span=[salesListIsoDay(a.createdAt),a.day,a.row&&a.row.due,a.row&&a.row.validUntil].filter(Boolean).map(String).sort(),lo=span[0],hi=span[span.length-1];return !!span.length&&ranges.some(r=>(!r[1]||lo<=r[1])&&(!r[0]||hi>=r[0]));}
 /* Сколько ушедших заказов в периоде — для надписи на экране. */
 function archiveScopeCount(ranges){let n=0;archiveIndex.forEach(a=>{if(archiveSpanIn(a,ranges))n++;});return n;}
 /* Ушли из отчётов — строки архива уходят из памяти. */

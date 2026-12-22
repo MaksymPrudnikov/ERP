@@ -447,7 +447,7 @@ function storageStatusHTML(){
   (admin&&storageUsage?'<small>DB '+esc(String(Math.max(1,Math.round(storageUsage.usage/1048576))))+' MB</small>':'')+
   (admin&&storageLastAction!=null?'<small data-last-action>Last action '+storageLastAction+' ms</small>':'')+'</div>';
 }
-function storageCloudWarnHide(){cloudSync.warn='';render();}
+function storageCloudWarnHide(){cloudWarnHide();render();}
 /* Упавшее действие молча ничего не делало (аудит 24.11.2026, Н2): ошибка
    страницы — полосой с её текстом, пока не скроют. Ошибку не гасим — консоль и
    тесты (t.errs) её видят. Картинки и скрипты, которые не загрузились, — не она. */

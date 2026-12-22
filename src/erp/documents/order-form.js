@@ -92,7 +92,7 @@ const DOC_FORM_FIELDS=[
  {k:'terms',g:'Document',label:'Terms and conditions',v:m=>m.terms},
  {k:'footer.left',g:'Document',label:'Footer text',v:m=>m.footerLeft},
  {k:'footer.right',g:'Document',label:'Company and number',v:m=>m.footerRight},
- {k:'printed',g:'Document',label:'Printed at',v:()=>{const d=new Date();return docDate(d.toISOString().slice(0,10))+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}},
+ {k:'printed',g:'Document',label:'Printed at',v:()=>{const d=new Date();return docDate(finToday())+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}},
  {k:'customerPo',g:'Order',label:'Customer PO',v:m=>m.data.customerPo},
  {k:'paymentTerms',g:'Order',label:'Payment terms',v:m=>m.data.terms},
  {k:'currency',g:'Order',label:'Currency',v:m=>m.data.currency},

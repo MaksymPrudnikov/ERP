@@ -427,7 +427,10 @@ function salesCancelOrder(orderId){
 }
 function salesRestoreOrder(orderId){
  const id=orderId||(soDraft&&soDraft.id),o=salesRecord(id);
- if(!o||o.status!=='cancelled'||!confirm('Restore order '+o.businessNumber+' as New? Batched lines stay locked.'))return;
+ if(!o||o.status!=='cancelled')return;
+ /* Отменены все юниты: Restore ставил New на $0, и первое же событие снова закрывало заказ (аудит 22.12.2026, №42). */
+ if((o.lines||[]).length&&o.lines.every(l=>shippingLineQty(l)<=0)){alert('Every unit is cancelled. Use Copy for a new order.');return;}
+ if(!confirm('Restore order '+o.businessNumber+' as New? Batched lines stay locked.'))return;
  salesSetRecordStatus(id,'new',{restore:true});render();
 }
 /* Оплата из очереди не сохраняет посторонний открытый черновик: форму

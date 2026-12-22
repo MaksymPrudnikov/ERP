@@ -197,7 +197,7 @@ a margin chart in a mixed report says "Needs Cost & margin access." A row is an 
 | Field | How it is counted |
 |---|---|
 | Created | the day the order was created — as the Created column in Sales (an archived one — from its creation time, in this PC's time zone); the period and months go by it |
-| Sales before HST | the order's Cost + Margin $: the total before HST, without the skid deposit |
+| Sales before HST | the order's Cost + Margin $: the total before HST and your own taxes (Setup → Tax), without the skid deposit |
 | Cost, Margin $ | the same numbers as the Cost and Margin $ columns in Sales; an archived order — its Sales row on the day it left |
 | Margin % | Margin $ ÷ Sales before HST × 100 over all orders of the report row — weighted, not an average of percents |
 | Overheads | overheads from Data → Setup: the monthly sum ÷ 30.4375 (365.25 / 12) for each day of the period, not past today |

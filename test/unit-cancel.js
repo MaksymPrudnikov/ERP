@@ -148,5 +148,8 @@ module.exports=async function({page,eq,ok}){
   ucOrder(2);const k=unitCancel(ucId,ucL().id,1,'x',{}).value;salesSetRecordStatus(ucId,'cancelled');const no=ucO().status==='cancelled'&&unitSetCharge(ucId,k.id,'5').error;
   return {a,b,z,back,field,log:/ → \$20\.00$/.test(log),no};
  }),{a:['closed',true],b:[true,'closed',true],z:['cancelled',0],back:['closed',true],field:true,log:true,no:'This order cannot change.'});
+ eq('№42: Restore заказа, где отменены все юниты, — ответ словами, а не New на $0; отменённый кнопкой — возвращается',await t.p.evaluate(()=>{
+  const said=[],keep=window.alert;window.alert=m=>said.push(m);window.confirm=()=>true;try{ucOrder(1);const id1=ucId;unitCancel(ucId,ucL().id,1,'x',{});salesRestoreOrder(ucId);const a=ucO().status;ucOrder(1);salesSetRecordStatus(ucId,'cancelled');salesRestoreOrder(ucId);return [a,ucO().status,said];}finally{window.alert=keep;}
+ }),['cancelled','new',['Every unit is cancelled. Use Copy for a new order.']]);
  eq('Unit cancel browser errors',t.errs,[]);await t.c.close();
 };

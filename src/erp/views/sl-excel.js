@@ -83,7 +83,7 @@ function salesListExcel(){
  const scope=salesListMenu&&salesListMenu.scope||salesListScope(),keep=typeof slScopeNow!=='undefined'?slScopeNow:'';
  if(typeof slScopeNow!=='undefined'&&SL_GENERIC[scope])slScopeNow=scope;
  try{
-  const d=salesListExcelData(),day=new Date().toISOString().slice(0,10);
+  const d=salesListExcelData(),day=finToday();
   salesListMenu=null;
   storageDownload(String(d.scope||'table').replace(/[^A-Za-z0-9_-]+/g,'_')+'_'+day+'.xlsx',xlsxBook(d.scope,d.head,d.rows,d.foot),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  }finally{if(typeof slScopeNow!=='undefined')slScopeNow=keep;}

@@ -35,7 +35,7 @@ function repCustomerFacts(){
  (DB.salesOrder||[]).forEach(o=>{if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled')return;seen.add(o.id);add(o.customerId,salesListIsoDay(o.createdAt),o);});
  if(typeof archiveIndex!=='undefined')archiveIndex.forEach((a,id)=>{
   if(seen.has(id)||a.kind!=='order'||a.status==='cancelled')return;
-  const t=a.row&&+a.row.total;add(a.customerId,String(a.createdAt||'').slice(0,10),null,Number.isFinite(t)?t:0);
+  const t=a.row&&+a.row.total;add(a.customerId,salesListIsoDay(a.createdAt),null,Number.isFinite(t)?t:0);
  });
  const rows=(DB.customer||[]).map(c=>{
   const x=by.get(c.id)||{first:'',last:'',orders:0,live:[],archived:0},a=repCustomerAddr(c),days=x.last?Math.max(0,repDaysBetween(x.last,today)):null,recency=repRecency(days);

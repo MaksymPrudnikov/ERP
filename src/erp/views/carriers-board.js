@@ -333,7 +333,7 @@ function carrierSheetHTML(m,cols,who){
  /* Шапка, цвета и что показывать — из формы Dolly / Skid sheet (erp/documents/carrier-form). */
  const tpl=carrierFormTpl(),st=carrierFormStyle(tpl),cell=k=>{const c=cells.find(x=>x[2]===k);return c?c[1]:'';};
  const fields=carrierSheetLastFields={companyBlockData:co,kind:carrierSheetKind(m),code:m.code||m.station,type:m.type?m.type.label:'',station:cell('station'),since:cell('since'),onIt:cell('onit'),weight:cell('weight'),
-  printedBy:me.name||'',printedLine:carrierPrintedLine(me,carrierPrintWhere),date:new Date().toISOString().slice(0,10),customer:one?salesCustomerDisplay(one.customerId):'',order:one?one.businessNumber||'':'',customerPo:one?one.customerPo||'':''};
+  printedBy:me.name||'',printedLine:carrierPrintedLine(me,carrierPrintWhere),date:finToday(),customer:one?salesCustomerDisplay(one.customerId):'',order:one?one.businessNumber||'':'',customerPo:one?one.customerPo||'':''};
  formCompanyFields().concat(formMyFields()).forEach(f=>{fields[f.k]=f.v;});
  const ctx={field:k=>{let v=fields[k];if(typeof v==='function')v=fields[k]=v();return v==null?'':v;},defs:carrierFormFields},edit=carrierFormPreview&&carrierFormPreview.edit;
  let customer='';

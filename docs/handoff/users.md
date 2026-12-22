@@ -57,10 +57,14 @@
   `erp_cold_of`. Без Cost & margin и без Purchasing — null вместо `purchasePrice`, `freightPct` (любая таблица),
   `price` строк заказа поставщику и приёмки (их читает Inventory), `was` / `now` журнала Data по полям цены
   (`MD_COST_FIELDS`); без Cost & margin — `cost`, `profit`, `margin` строки архива заказа. Замена — в тексте строки,
-  порядок ключей прежний. Запись такого человека эти поля не меняет: `erp_apply` берёт их из записанной строки (новая
-  строка — null). Доступ к ценам сменился — `cloudPriceRetake` берёт строки с ценами заново (известные версии тоже).
-  После слияния — прогнать `tools/supabase/schema.sql` на Supabase.
-- Сторожа: `test/cloud*.js`, `two-pcs` (на настоящем `schema.sql` через PGlite), `shop-sync`, `users-commands`, `csp`;
+  порядок ключей прежний. Запись такого человека эти поля не меняет: `erp_apply` берёт каждое с его места записанной строки, и из
+  `lines` по id (`erp_secret_keep`, 22.12); новая строка — null. Доступ к ценам сменился — `cloudPriceRetake` берёт строки с ценами заново (известные версии тоже).
+- **Пароль и PIN — по правам** (22.12, `erp_user_lock`): отпечаток пароля — только с Users, PIN — ещё компьютерам с Production или
+  Shipping; остальным нули («есть, но не подходит», `secretLocked`). Запись с нулями пароль не меняет (`erp_user_keep`). Права
+  сменились — строки людей берутся заново. PIN из 4 цифр — подпись, кто сканировал, а не защита.
+- **Версия SQL** (22.12): `schema` в `erp_whoami` = `CLOUD_SCHEMA` (`cloud-sync.js`); меняешь `schema.sql` — поменяй обе. На сервере
+  другая — администратору строка в Users → Cloud → Sync; ERP со старой работает. `erp_take` даёт блоки только внутренних номеров.
+- Сторожа: `test/cloud*.js`, `two-pcs` (на настоящем `schema.sql` через PGlite), `shop-sync`, `server-secrets`, `users-commands`, `csp`;
   `node tools/supabase/check-pglite.js`.
 
 **Открыто**: регистрация на Supabase открыта (`disable_signup`) — на решение; два настоящих ПК одновременно не

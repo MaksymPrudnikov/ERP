@@ -49,6 +49,10 @@ const CLOUD_BLOCK={
  offcut:[100,()=>DB.stockOffcutSeq],batch:[20,()=>typeof salesBatchTop==='function'?salesBatchTop():0],journal:[50,()=>finJournalTop()]};
 let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,vers:new Map(),out:[],parked:0,parkN:0,replay:[],scanFail:[],warnNames:[],intent:null,lost:new Set(),lostGrp:new Set(),blocks:new Map(),blockDirty:new Set(),refresh:new Set(),
  uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
+/* Версия tools/supabase/schema.sql, с которой эта программа проверена (аудит 22.12.2026, №24): на сервере другая — администратору строка
+   в Users → Cloud. Работать со старой ERP продолжает. */
+const CLOUD_SCHEMA='5.417';
+function cloudSchemaOld(){const s=cloudSync;return s.on&&s.schema!=null&&s.schema!==CLOUD_SCHEMA&&(s.rights||[]).includes('*');}
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
 /* Строки без хозяина здесь — не лишние: хозяин на сервере (заказ закрыт этому человеку или ещё не пришёл). Download — тоже. */
 let cloudDownloading=false;
@@ -183,7 +187,7 @@ async function cloudLoad(){
   else if(k==='rt')s.rights=Array.isArray(v)?v:null;
   else if(k==='lost'&&v){s.lost=new Set(v.rows);s.lostGrp=new Set(v.grps);}
  });
- s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;
+ s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;if(s.on)cloudWarnBack();
  /* Правки, сделанные до чтения склада, — в очередь теперь: каждая своей
     командой, как была сделана (отказ одной не тянет другие, скан помнит,
     как его повторить). */
@@ -495,7 +499,7 @@ async function cloudPushQueue(){
     s.out.forEach(o=>{if(cloudRenumber(o.changes,moved)){o.renum=true;const{key,hold,fails,...keep}=o;ops.push([key,keep]);}});
     if(typeof soDraft!=='undefined'&&soDraft)moved.forEach(([a,b])=>{if(soDraft.businessNumber===a)soDraft.businessNumber=b;});
     /* Номер сменился — видно, пока не закрыли: печать до этого шла с DRAFT (С3). */
-    cloudWarnNames(moved.map(([a,b])=>a+' → '+b),'Number changed');s.warnAt=0;
+    cloudWarnNames(moved.map(([a,b])=>a+' → '+b),'Number changed');s.warnAt=0;cloudWarnKeep();
    }
    if(moved.length||cmd.renum)rows.forEach(c=>{if(c.del)return;const k=cloudKey(c.tbl,c.id);s.refresh.add(k);ops.push(['r\u0000'+k,1]);});
    cloudWriteLocal([],ops.concat(cloudLostOps()));continue;
@@ -522,11 +526,16 @@ async function cloudPushQueue(){
 /* Предупреждение копит имена отклонённого (А4): раньше каждый отказ затирал
    прошлый, и видно было только последний. Заказ — номером, стекло — своим
    номером, а не внутренним ключом строки. */
-function cloudWarn(text){const s=cloudSync;s.warn=text;s.warnAt=Date.now();s.warnNames=[];}
+function cloudWarn(text){const s=cloudSync;s.warn=text;s.warnAt=Date.now();s.warnNames=[];cloudWarnKeep();}
+/* Предупреждение об отклонённой правке переживает F5 этой вкладки (аудит 22.12.2026, №38): время — то же, 2 минуты. */
+const CLOUD_WARN_KEY='glass_erp_cloud_warn',CLOUD_WARN_MS=120e3;
+function cloudWarnKeep(){const s=cloudSync;try{if(s.warn)sessionStorage.setItem(CLOUD_WARN_KEY,JSON.stringify([s.warn,s.warnAt]));else sessionStorage.removeItem(CLOUD_WARN_KEY);}catch(e){}}
+function cloudWarnBack(){const s=cloudSync;if(s.warn)return;try{const [text,at]=JSON.parse(sessionStorage.getItem(CLOUD_WARN_KEY)||'[]');if(text&&(!at||Date.now()-at<CLOUD_WARN_MS)){s.warn=String(text);s.warnAt=+at||0;}}catch(e){}}
+function cloudWarnHide(){const s=cloudSync;s.warn='';s.warnAt=0;s.warnNames=[];cloudWarnKeep();}
 function cloudWarnNames(names,head){
  const s=cloudSync,all=[...new Set((s.warn&&s.warnHead===head?s.warnNames:[]).concat(names))];
  s.warnNames=all;s.warnHead=head;s.warnAt=Date.now();
- s.warn=head+': '+all.slice(0,6).join(', ')+(all.length>6?' +'+(all.length-6)+' more':'')+(head==='Number changed'?'.':'. Server copy shown.');
+ s.warn=head+': '+all.slice(0,6).join(', ')+(all.length>6?' +'+(all.length-6)+' more':'')+(head==='Number changed'?'.':'. Server copy shown.');cloudWarnKeep();
 }
 function cloudRejectNames(cmd,r){
  const mine=new Map();cmd.changes.forEach(c=>mine.set(cloudKey(c.tbl,c.id),c));
@@ -537,6 +546,8 @@ function cloudRejectNames(cmd,r){
   if(!d&&Array.isArray(DB[x.tbl]))d=DB[x.tbl].find(y=>y&&y.id===x.id)||null;
   if(x.tbl==='salesOrder'||x.tbl==='financeTerms'){const o=x.tbl==='salesOrder'&&d||salesRecord(x.id);return o&&o.businessNumber||'order';}
   if(x.tbl==='stationScan')return d&&d.piece||'scan';
+  /* Запись журнала заказа называется номером заказа, а не внутренним ключом «OE-…» (аудит 22.12.2026, №38). */
+  if(x.tbl==='orderEvent')return d&&(d.no||(salesRecord(d.orderId)||{}).businessNumber)||'order';
   return d&&(d.number||d.name||d.code)||x.id;
  }))];
 }
@@ -589,11 +600,12 @@ function cloudNewBaseIn(rows){
 /* Таблицы, где сервер прячет цену; у остальных — те, где в строках есть
    закупочная цена или фрахт (карточки Data). */
 const CLOUD_PRICE_TABLES=['purchaseOrder','purchaseReceipt','purchaseDeliveryRequest','masterDataEvent','_archive'];
+function cloudVersDrop(tbl,ops){const s=cloudSync;(storageBase.get(tbl)||new Map()).forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});}
 function cloudPriceRetake(ops){
  const s=cloudSync,has=x=>/"(purchasePrice|freightPct)"/.test(typeof x==='string'?x:JSON.stringify(x));
  storageBase.forEach((rows,tbl)=>{
   if(!CLOUD_PRICE_TABLES.includes(tbl)&&![...rows.values()].some(has))return;
-  rows.forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
+  cloudVersDrop(tbl,ops);
  });
  /* Строки архива заказов (Cost, Margin $, Margin %) лежат не в storageBase, а в своём складе: их версии тоже
     сбрасываются, и опрос с нуля забирает их с новой видимостью (аудит Codex 08.12.2026, C11). Копии `L:` — по своим
@@ -603,7 +615,7 @@ function cloudPriceRetake(ops){
 }
 async function cloudRightsCheck(){
  const s=cloudSync;if(Date.now()-(s.rightsAt||0)<CLOUD_RIGHTS_MS)return;
- const me=await cloudRpc('erp_whoami');s.rightsAt=Date.now();if(!me||typeof me!=='object')return;
+ const me=await cloudRpc('erp_whoami');s.rightsAt=Date.now();if(!me||typeof me!=='object')return;s.schema=String(me.schema||'');
  const now=me.admin?['*']:[...(me.sections||[])].map(String).sort(),was=s.rights;
  const grew=!!was&&!was.includes('*')&&(now.includes('*')||now.some(x=>!was.includes(x)));
  if(JSON.stringify(now)===JSON.stringify(was))return;
@@ -614,6 +626,9 @@ async function cloudRightsCheck(){
     берутся заново, и те, что этот ПК уже знает в той же версии. */
  const sees=r=>!!r&&(r.includes('*')||r.includes('cost')||r.includes('purchasing')),costs=r=>!!r&&(r.includes('*')||r.includes('cost'));
  if(was&&(sees(was)!==sees(now)||costs(was)!==costs(now))){cloudPriceRetake(ops);if(!grew){s.since=0;ops.push(['since',0]);}}
+ /* Пароль и PIN сервер отдаёт по правам (erp_user_lock): права сменились — строки людей берутся заново. */
+ const locks=r=>!r?'':r.includes('*')||r.includes('users')?'all':r.includes('production')||r.includes('shipping')?'pin':'none';
+ if(was&&locks(was)!==locks(now)){cloudVersDrop('user',ops);if(s.since){s.since=0;ops.push(['since',0]);}}
  if(!shrank){storageWrite([],ops);return;}
  /* Права сузили — строки таблиц, которые больше не читаются, уходят с этого
     ПК (и из Export): раньше оставались до Download (аудит 24.11.2026, Н3).
@@ -644,7 +659,7 @@ async function cloudSyncTick(){
  if(s.running)return;
  const was=cloudSyncText();
  /* Предупреждение о конфликте сказало своё и уходит само. */
- if(s.warnAt&&Date.now()-s.warnAt>120e3){s.warn='';s.warnAt=0;s.warnNames=[];}
+ if(s.warnAt&&Date.now()-s.warnAt>CLOUD_WARN_MS)cloudWarnHide();
  /* Не пишет эта вкладка — склад cloud ведёт другая: и блоки номеров потом
     перечитать. */
  if(!storageWriter||storageStale||storageRecovery){s.loaded=false;s.blocksRead=false;}

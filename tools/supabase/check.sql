@@ -388,6 +388,80 @@ do $$ begin
     'запись без Cost стёрла маржу архива: ' || public.erp_get('[{"tbl":"_archive","id":"SO-9"}]')::text;
 end $$;
 
+-- Пароль и PIN (аудит 22.12.2026, №20): отпечаток пароля — только с Users, PIN — ещё станциям; остальным — нули.
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare a jsonb;
+begin
+  a := public.erp_apply('lock-1', 'b1', 'pc1', '[]', $j$[{"tbl":"user","id":"U-1","data":"{\"id\":\"U-1\",\"name\":\"Ann\",\"password\":{\"algo\":\"sha256-salt\",\"salt\":\"0123456789abcdef0123456789abcdef\",\"hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"pin\":{\"algo\":\"sha256-salt\",\"salt\":\"0123456789abcdef0123456789abcdef\",\"hash\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"access\":[\"sales\"]}"}]$j$);
+  assert (a->>'ok')::boolean, 'строка человека не записана: ' || a;
+end $$;
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{sales}');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare u jsonb := pg_temp.row_of(public.erp_get('[{"tbl":"user","id":"U-1"}]'), 'U-1'); d jsonb; t text;
+begin
+  t := u->'data' #>> '{}'; d := t::jsonb;
+  assert t !~ 'a{64}' and t !~ 'b{64}', 'Sales получил отпечаток: ' || t;
+  assert d->'password'->>'hash' = repeat('0', 64) and d->'pin'->>'hash' = repeat('0', 64) and d->>'name' = 'Ann' and d->'access' = '["sales"]', 'строка человека без Users: ' || t;
+  assert (public.erp_changes(0))::text !~ 'a{64}|b{64}', 'опрос отдал отпечаток';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{production}');
+-- Запись людей открыли и Production, запись приёмок — и складу (Users → Cloud → Access).
+select public.erp_rules_set((select jsonb_agg(x) from jsonb_array_elements(public.erp_rules()) x where x->>'tbl' not in ('user','purchaseReceipt'))
+  || '[{"tbl":"user","read":"","write":"users,production"},{"tbl":"purchaseReceipt","read":"purchasing,inventory","write":"purchasing,inventory"}]'::jsonb);
+do $$ declare a jsonb; begin
+  a := public.erp_apply('keep-1', 'b1', 'pc1', '[]', $j$[{"tbl":"purchaseReceipt","id":"GR-20","data":"{\"id\":\"GR-20\",\"note\":\"\",\"lines\":[{\"id\":\"L1\",\"qty\":2,\"price\":11.5},{\"id\":\"L2\",\"qty\":1,\"price\":40}],\"freightPct\":3}"}]$j$);
+  assert (a->>'ok')::boolean, 'приёмка не записана: ' || a;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare u jsonb := pg_temp.row_of(public.erp_get('[{"tbl":"user","id":"U-1"}]'), 'U-1'); d jsonb; w jsonb;
+begin
+  d := (u->'data' #>> '{}')::jsonb;
+  assert d->'pin'->>'hash' = repeat('b', 64) and d->'password'->>'hash' = repeat('0', 64), 'станция: PIN нужен, пароль — нет: ' || d;
+  w := public.erp_apply('lock-2', 'b1', 'pc2', jsonb_build_array(jsonb_build_object('tbl', 'user', 'id', 'U-1', 'ver', (u->>'ver')::bigint)),
+         jsonb_build_array(jsonb_build_object('tbl', 'user', 'id', 'U-1', 'data', replace(u->'data' #>> '{}', 'Ann', 'Anna'))));
+  assert (w->>'ok')::boolean, 'строка человека не записана с Production: ' || w;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ declare d jsonb := (pg_temp.row_of(public.erp_get('[{"tbl":"user","id":"U-1"}]'), 'U-1')->'data' #>> '{}')::jsonb; begin
+  assert d->>'name' = 'Anna' and d->'password'->>'hash' = repeat('a', 64) and d->'pin'->>'hash' = repeat('b', 64), 'замок стёр пароль: ' || d;
+end $$;
+-- Склад без цен дописал заметку, переставил строки и добавил свою: цены прихода на местах (№21).
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{inventory}');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare g jsonb := pg_temp.row_of(public.erp_get('[{"tbl":"purchaseReceipt","id":"GR-20"}]'), 'GR-20'); w jsonb;
+begin
+  assert g->'data' #>> '{}' = '{"id":"GR-20","note":"","lines":[{"id":"L1","qty":2,"price":null},{"id":"L2","qty":1,"price":null}],"freightPct":null}', 'склад видит цены: ' || g::text;
+  w := public.erp_apply('keep-2', 'b1', 'pc2', jsonb_build_array(jsonb_build_object('tbl', 'purchaseReceipt', 'id', 'GR-20', 'ver', (g->>'ver')::bigint)),
+         $j$[{"tbl":"purchaseReceipt","id":"GR-20","data":"{\"id\":\"GR-20\",\"note\":\"the \\\"price\\\": 5 box\",\"lines\":[{\"id\":\"L2\",\"qty\":1,\"price\":null},{\"id\":\"L3\",\"qty\":9,\"price\":7},{\"id\":\"L1\",\"qty\":2,\"price\":1}],\"freightPct\":null}"}]$j$);
+  assert (w->>'ok')::boolean, 'склад не записал заметку: ' || w;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ declare t text := pg_temp.row_of(public.erp_get('[{"tbl":"purchaseReceipt","id":"GR-20"}]'), 'GR-20')->'data' #>> '{}'; begin
+  assert t = '{"id":"GR-20","note":"the \"price\": 5 box","lines":[{"id":"L2","qty":1,"price":40},{"id":"L3","qty":9,"price":null},{"id":"L1","qty":2,"price":11.5}],"freightPct":3}', 'цены прихода после заметки склада: ' || t;
+end $$;
+-- Счётчики (№38): блоки — только внутренних номеров и не дальше разумного; служебные функции закрыты.
+do $$ begin
+  assert pg_temp.fails('select public.erp_take(''order'', 10, 5)', 'Unknown number block%'), 'номера заказов сдвинуты блоком';
+  assert pg_temp.fails('select public.erp_take(''scan'', 10, 900000000000)', 'Number block starts too far%'), 'счётчик улетел';
+  assert pg_temp.fails('select public.erp_secret_text(''{}'', ''{a}'')', 'permission denied%'), 'erp_secret_text открыта';
+  assert pg_temp.fails('select public.erp_user_keep(''{}'', ''{}'')', 'permission denied%'), 'erp_user_keep открыта';
+end $$;
+reset role;
+do $$ begin assert not has_function_privilege('anon', 'public.erp_redact(public.erp_member, text, text, jsonb)', 'execute')
+  and not has_function_privilege('anon', 'public.erp_can_write_row(public.erp_member, text, text)', 'execute'), 'служебная функция открыта без входа'; end $$;
+reset role;
 -- Отключённый человек больше ничего не может.
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');

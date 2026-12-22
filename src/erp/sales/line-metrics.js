@@ -233,8 +233,10 @@ function salesApplyOrderCharges(subtotal,raw,itemBase){
  const grand=salesMoney(Object.keys(amt).reduce((n,k)=>n+amt[k],base));
  /* Сборы вне базы комиссии агента (Setup → Commission; erp/finance/commissions). */
  const comExcluded=salesMoney([['energy',c.energy],['hst',c.hst],['card',c.card],['delivery',c.delivery],['skidDeposit',c.skidDeposit]].concat(c.extra.map(x=>[x.id,x])).reduce((n,[k,x])=>x.com===false?n+(amt[k]||0):n,0));
- return {charges:c,subtotal:base,comExcluded,energy:amt.energy,energyBase:bases.energy,hstBase:bases.hst,hst:amt.hst,cardBase:bases.card,card:amt.card,delivery:amt.delivery,skidDeposit:amt.skidDeposit,bases,
-  extra:c.extra.map(x=>({id:x.id,name:x.name,kind:x.kind,rate:x.kind==='percent'?x.value:null,amount:amt[x.id],enabled:x.enabled})),grand};
+ /* Налоги — не выручка: HST и свой сбор с галочкой Tax (Setup; владелец, 22.12.2026: «раз в год разово добавил кастомный налог»). */
+ const taxes=salesMoney(c.extra.reduce((n,x)=>x.tax?n+(amt[x.id]||0):n,amt.hst||0));
+ return {charges:c,subtotal:base,comExcluded,taxes,energy:amt.energy,energyBase:bases.energy,hstBase:bases.hst,hst:amt.hst,cardBase:bases.card,card:amt.card,delivery:amt.delivery,skidDeposit:amt.skidDeposit,bases,
+  extra:c.extra.map(x=>({id:x.id,name:x.name,kind:x.kind,rate:x.kind==='percent'?x.value:null,amount:amt[x.id],enabled:x.enabled,...(x.tax?{tax:true}:{})})),grand};
 }
 /* Набор сборов вещи со своим кодом (null — набор стекла и работ заказа).
    Работа — снимок заказа на Save (priceBook «snap:svcOn:…»), как цена;

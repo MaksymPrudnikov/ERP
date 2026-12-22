@@ -197,7 +197,7 @@ function salesMeasureRefreshAuto(){
  if(tab==='station'||!storageWriter||storageRecovery||storageStale||storageStarting||storageDepth||(typeof soDraft!=='undefined'&&soDraft)
   ||(typeof archiveVisit!=='undefined'&&archiveVisit)||(typeof archiveScope!=='undefined'&&archiveScope)||cloud&&(cloud.busy||cloud.uploading||cloud.running)
   ||typeof archiveInputAt!=='undefined'&&Date.now()-archiveInputAt<2000){next(10e3);return;}
- const day=new Date().toISOString().slice(0,10);
+ const day=finToday();
  if(cloud&&cloud.on&&salesMeasureRefreshLock!==day){
   salesMeasureRefreshTimer=-1;
   cloudRpc('erp_archive_take',{day,device:cloudDevice()}).then(ok=>{salesMeasureRefreshTimer=null;if(ok===true){salesMeasureRefreshLock=day;next(0);}else next(30*60e3);},()=>{salesMeasureRefreshTimer=null;next(10*60e3);});
