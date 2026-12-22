@@ -35,7 +35,8 @@ async function cloudFetch(path,body,token,method){
  /* Сервер старше ERP: нет функции, которую ждёт эта версия (08.11.2026 —
     erp_apply с grp) — нужен свежий schema.sql в SQL Editor. */
  if(!r.ok&&j&&j.code==='PGRST202')throw new Error('Server update needed: run schema.sql.');
- if(!r.ok)throw new Error(String(j&&(j.message||j.msg||j.error_description||j.error)||'Server error '+r.status));
+ /* Код Postgres и HTTP — чтобы отличить «сервер полон» от «данные не подходят» (cloudErrorKind). */
+ if(!r.ok)throw Object.assign(new Error(String(j&&(j.message||j.msg||j.error_description||j.error)||'Server error '+r.status)),{code:j&&j.code||'',status:r.status});
  return j;
 }
 function cloudSessionSave(tok){
@@ -48,7 +49,10 @@ async function cloudToken(){
  const s=cloudConfig().session;
  if(!s||!s.access)throw new Error('Not signed in to the server.');
  if(Date.now()<s.exp-60e3)return s.access;
- cloudSessionSave(await cloudFetch('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh}));
+ const tok=await cloudFetch('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh}),now=cloudConfig().session;
+ /* Пока ждали ответа, вошёл другой человек — его вход не затирать. */
+ if(now&&now.refresh!==s.refresh)return cloudToken();
+ cloudSessionSave(tok);
  return cloudConfig().session.access;
 }
 async function cloudRpc(fn,args){return cloudFetch('/rest/v1/rpc/'+fn,args||{},await cloudToken());}
@@ -60,6 +64,7 @@ async function cloudConnect(url,key,email,password){
  const c=cloudConfig(),u=cloudUrl(url),k=String(key||'').trim(),em=String(email||'').trim();
  const same=!!c.session&&c.url===u&&c.key===k&&(!em||em===c.session.email);
  if(same&&!password){await cloudCheck();return !cloudState.error;}
+ if(c.session&&!same&&c.url===u&&c.key===k&&typeof cloudSendBefore==='function')await cloudSendBefore();
  c.url=u;c.key=k;if(!same)delete c.session;cloudConfigSave(c);
  cloudState={busy:true,error:'',me:null};render();
  try{
@@ -81,7 +86,9 @@ async function cloudCheck(){
    сервер; не участник цеха — вход не принят и сеанс снят. */
 async function cloudLogin(email,password){
  const c=cloudConfig(),prev=c.session;
- cloudSessionSave(await cloudFetch('/auth/v1/token?grant_type=password',{email,password}));
+ const tok=await cloudFetch('/auth/v1/token?grant_type=password',{email,password});
+ if(prev&&prev.email!==email&&typeof cloudSendBefore==='function')await cloudSendBefore();
+ cloudSessionSave(tok);
  try{cloudState={busy:false,error:'',me:await cloudRpc('erp_whoami')};}
  catch(e){const n=cloudConfig();if(prev)n.session=prev;else delete n.session;cloudConfigSave(n);throw e;}
  if(!prev||prev.email!==email){if(typeof cloudSync!=='undefined'){cloudSync.loaded=false;cloudSoon();}cloudAccess.asked=false;}

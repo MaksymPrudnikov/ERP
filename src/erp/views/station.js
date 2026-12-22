@@ -532,8 +532,8 @@ function stationTop(who){
 function stationSyncChip(){
  const s=typeof cloudSync!=='undefined'?cloudSync:null;if(!s||!s.on)return '';
  const n=s.out.length+(s.loaded?0:s.parked||0);
- const text=s.newBase?'Server: new database':!cloudConfig().session?'Sign in'+(n?' · '+n:''):s.offline?'Offline · '+n:s.error?'Server error':n?n+' waiting':'Synced';
- const bad=s.newBase||!cloudConfig().session||s.offline||!!s.error;
+ const text=s.newBase?'Server: new database':!cloudConfig().session?'Sign in'+(n?' · '+n:''):s.offline?'Offline · '+n:s.down?s.down+(n?' · '+n:''):s.error?'Server error':n?n+' waiting':'Synced';
+ const bad=s.newBase||!cloudConfig().session||s.offline||!!s.down||!!s.error;
  return '<div class="st-chip st-sync'+(bad?' bad':n?' wait':'')+'" data-station-sync title="'+esc(cloudSyncText())+'">'+esc(text)+'</div>';
 }
 /* Тема на станции: бокового меню с логотипом GF здесь нет, а сменить тему
