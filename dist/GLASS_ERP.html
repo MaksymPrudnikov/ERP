@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 263 модулей, 30 стиля.
+  Состав сборки: 264 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ish4CEfJr4S3/TnpJttf3TZShx0bZCvQ6I0bgYYY1wQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1OxUJBrfYmn+vlFQOxpK7H7ioYEKZW7VYpqmbaeATlA=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5263,7 +5263,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='874b52d4648c',ERP_VERSION=50413;
+var ERP_BUILD='d9b84258a8dc',ERP_VERSION=50414;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -15739,6 +15739,59 @@ if(typeof document!=='undefined'&&document.addEventListener){
   document.addEventListener(t,ev=>{if(!ev.bubbles)actRun(ev,true);},{capture:true,passive:false});
  });
 }
+
+/* ==== src/core/number-input.js ==== */
+/* =====================================================================
+   core/number-input  ·  number-input-1.0
+   Запятая и минус в числовых полях: «12,50» — двенадцать с половиной, а не 1250.
+   IN : набор и вставка в <input type="number"> на любом экране
+   OUT: в поле — обычное число с точкой; обработчики экрана получают его как раньше
+
+   Владелец, 24.11.2026: американский формат «1,234.50» и десятичная запятая.
+   В Finance поля разбирает finMoneyIn; остальные (~90: цены Data, прайсы,
+   сборы, размеры) — type=number, где Chrome молча выбрасывал запятую: цена
+   стекла «12,50» записывалась как 1250 (аудит 22.12.2026, №9). Одно место на
+   все поля, экраны не меняются.
+   · Запятая становится точкой. Потом набрали точку («1,234.50») — запятая
+     была разделителем тысяч.
+   · Деньги и целые (step 0.01 и 1): ровно три знака после запятой — тысячи
+     («1,234» → 1234). У размеров (step any) — дробь: «6,125».
+   · Поле с min ≥ 0 минуса не принимает: раньше «−5» молча пропадало (№36).
+   ===================================================================== */
+(function(){
+ const of=e=>{const el=e.target;return el&&el.tagName==='INPUT'&&el.type==='number'?el:null;};
+ const whole=el=>el.step===''||el.step==='1'||el.step==='0.01';
+ const noMinus=el=>el.min!==''&&+el.min>=0;
+ let own=false;
+ const put=t=>{own=true;try{document.execCommand('insertText',false,t);}finally{own=false;}};
+ const marked=new WeakSet();
+ /* Запятая-разделитель тысяч: точка, стоявшая на её месте, уходит. */
+ const ungroup=el=>{const v=el.value.replace('.','');el.value='';el.value=v;};
+ /* Вставленный текст: число с точкой или null — не число. */
+ function numberText(raw,el){
+  let t=String(raw).replace(/[\s$]/g,'').replace(/^−/,'-');if(!/^-?[\d.,]+$/.test(t))return null;
+  const c=t.lastIndexOf(','),d=t.lastIndexOf('.');
+  if(c>=0&&d>=0)t=c>d?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+  else if(c>=0)t=t.split(',').length>2||whole(el)&&/^-?\d{1,3},\d{3}$/.test(t)?t.replace(/,/g,''):t.replace(',','.');
+  return Number.isFinite(+t)&&!(noMinus(el)&&+t<0)?t:null;
+ }
+ document.addEventListener('beforeinput',e=>{
+  const el=of(e);if(!el||own||e.inputType!=='insertText'||e.data==null||e.data.length!==1)return;
+  if((e.data==='-'||e.data==='−')&&noMinus(el)){e.preventDefault();return;}
+  if(e.data===','){e.preventDefault();if(el.value.includes('.')){if(!marked.has(el))return;ungroup(el);}marked.add(el);put('.');return;}
+  if(e.data==='.'&&marked.has(el)&&el.value.includes('.')){e.preventDefault();ungroup(el);marked.delete(el);put('.');}
+ },true);
+ document.addEventListener('paste',e=>{
+  const el=of(e);if(!el||!e.clipboardData)return;const raw=e.clipboardData.getData('text');if(!/[,−$\s-]/.test(raw.trim()))return;
+  const t=numberText(raw,el);e.preventDefault();if(t!=null)put(t);
+ },true);
+ /* До обработчиков экрана: «1.234», набранное запятой в деньгах, — тысячи. */
+ document.addEventListener('change',e=>{
+  const el=of(e);if(!el||!marked.has(el))return;marked.delete(el);
+  if(!whole(el)||!/^-?\d+\.\d{3}$/.test(el.value))return;
+  ungroup(el);el.dispatchEvent(new Event('input',{bubbles:true}));
+ },true);
+})();
 
 /* ==== src/modules/shape/consts.js ==== */
 /* =====================================================================
@@ -29869,7 +29922,9 @@ function salesQuoteContentKey(o){
  const shape=ref=>{const s=salesShapeByRef(ref);if(!s)return null;const c=JSON.parse(JSON.stringify(s));['id','ownerLineId','revision','createdAt','updatedAt'].forEach(k=>{delete c[k];});return c;};
  const n=normalizeSalesOrder(JSON.parse(JSON.stringify(o)));
  const lines=n.lines.map(l=>{const c=JSON.parse(JSON.stringify(l));delete c.id;delete c.batchedAt;c.shapeRef=shape(l.shapeRef);c.liteShapes={};Object.keys(l.liteShapes||{}).forEach(k=>{c.liteShapes[k]=shape(l.liteShapes[k]);});return c;});
- return JSON.stringify({customerId:n.customerId,customerPo:n.customerPo,dueDate:n.dueDate,priority:n.priority,branch:n.branch,delivery:n.delivery,currency:n.currency,notes:n.notes,validUntil:n.validUntil,
+ return JSON.stringify({customerId:n.customerId,contact:n.customerContactId||'',terms:n.paymentTerms,
+  /* Скидка и надбавка — без своих id: у копии ревизии они другие (аудит 22.12.2026, №6: Save был серый, Convert терял скидку). */
+  adjustments:(n.adjustments||[]).map(a=>{const c=Object.assign({},a);delete c.id;return c;}),customerPo:n.customerPo,dueDate:n.dueDate,priority:n.priority,branch:n.branch,delivery:n.delivery,currency:n.currency,notes:n.notes,validUntil:n.validUntil,
   servicePricing:n.servicePricing,surchargeRates:n.surchargeRates,...(n.minArea?{minArea:n.minArea}:{}),orderCharges:n.orderCharges,makeups:n.makeups,extraItems:n.extraItems,serviceSets:n.serviceSets,lines});
 }
 /* Квота на экране записана: несохранённые правки сохраняются (у отправленной
@@ -34953,7 +35008,9 @@ function salesRebaseDraft(current){
  const shapes=(soDraft.lines||[]).map((l,i)=>[l.shapeRef&&l.shapeRef.id].concat(Object.values(l.liteShapes||{}).map(r=>r&&r.id)).some(id=>soShapeConflicts.has(id))?i+1:0).filter(Boolean);
  if(shapes.length)return 'The shape of line '+shapes.join(', ')+' changed elsewhere. Reopen the order before updating; your draft is still available.';
  const base=JSON.parse(soSavedBaseline),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),conflicts=[];
- Object.keys(current).forEach(k=>{
+ /* Поле, которое на другом компьютере убрали совсем (последняя скидка, минимум площади), в current отсутствует: по одним его
+    ключам удаление не видно, и старое возвращалось (аудит 22.12.2026, №7). */
+ new Set(Object.keys(current).concat(Object.keys(base))).forEach(k=>{
   if(same(current[k],base[k]))return;
   if(!same(soDraft[k],base[k])&&!same(soDraft[k],current[k]))conflicts.push(k);
   else soDraft[k]=current[k]===undefined?undefined:JSON.parse(JSON.stringify(current[k]));
