@@ -179,6 +179,10 @@ function shapeOffsetUnloop(P,src,dist){
   }
   return P.length>=3&&!fabPolySelfIntersects(P)?P:null;
 }
+/* Острый угол режут как в Perfect Cut (владелец и оптимизатор, 22.12.2026: «оставлять так, как у Perfect Cut»): припуск со всех сторон,
+   стороны — до пересечения, кончик не срезан: 96 × 12 с припуском 1/8″ — рез 98,133 × 12,267. Докуда — 40 припусков, это угол 3°;
+   острее — ошибка чертежа. Было 10 припусков: угол меньше 11,5° ERP не принимала. */
+var SHAPE_SHARP_REACH=40;
 function shapeOffsetSigned(points,distances,unloop){
   if(!points||points.length<3)return {valid:false,error:'Offset requires a closed contour.'};
   var n=points.length,orient=fabSignedArea(points),lines=[],i;
@@ -189,9 +193,10 @@ function shapeOffsetSigned(points,distances,unloop){
   }
   var out=[];
   for(i=0;i<n;i++){
-    var prev=lines[(i-1+n)%n],cur=lines[i],hit=fabLineIntersection(prev.a,prev.b,cur.a,cur.b),v=points[i],lim=Math.max(.25,Math.max(Math.abs(prev.d),Math.abs(cur.d))*10);
+    var prev=lines[(i-1+n)%n],cur=lines[i],hit=fabLineIntersection(prev.a,prev.b,cur.a,cur.b),v=points[i],
+      sharp=prev.d>=0&&cur.d>=0&&shapeSharpVertex(points,i,orient),lim=Math.max(.25,Math.max(Math.abs(prev.d),Math.abs(cur.d))*(sharp?SHAPE_SHARP_REACH:10));
     if(!hit)hit=[(prev.b[0]+cur.a[0])/2,(prev.b[1]+cur.a[1])/2];
-    if(Math.hypot(hit[0]-v[0],hit[1]-v[1])>lim)return {valid:false,error:'Cutting offset creates an excessive miter at contour vertex '+(i+1)+'.'};
+    if(Math.hypot(hit[0]-v[0],hit[1]-v[1])>lim)return {valid:false,error:sharp?'Corner '+(i+1)+' is too sharp to cut.':'Cutting offset creates an excessive miter at contour vertex '+(i+1)+'.'};
     out.push(hit);
   }
   if(fabPolySelfIntersects(out)){
@@ -201,6 +206,11 @@ function shapeOffsetSigned(points,distances,unloop){
   }
   if(Math.abs(fabSignedArea(out))<1e-6)return {valid:false,error:'Cutting offset encloses no area.'};
   return {valid:true,points:out};
+}
+/* Острый угол стекла: выпуклый и меньше 90°. У почти прямого угла с разным припуском стороны тоже сходятся далеко — там предел прежний. */
+function shapeSharpVertex(P,i,orient){
+  var n=P.length,a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];
+  return !shapeConcaveVertex(P,i,orient)&&(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1])<0;
 }
 function shapeConcaveVertex(P,i,orient){
   var n=P.length,a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];
