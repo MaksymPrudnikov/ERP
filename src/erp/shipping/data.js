@@ -109,11 +109,14 @@ function shippingUnits(o,opts){
   fixed.forEach(i=>out.push(inspect(i)));
   const live=candidates.filter(i=>!i.pieces.some(p=>gone.has(p))).map(inspect).filter(i=>!labels.has(i.label)&&!i.broken);
   live.sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(!a.unit)-Number(!b.unit)||a.unit-b.unit||a.label.localeCompare(b.label));
+  /* Не больше, чем заказано за вычетом отменённых: стёкол бывает больше (Recut из заказа), и лишний юнит уходил бесплатно
+     (аудит 22.12.2026, №8). */
+  let room=shippingLineQty(l)-fixed.length;
   live.forEach(i=>{
    let n=i.unit;
-   if(mu&&taken.has(n))return;
+   if(room<=0||mu&&taken.has(n))return;
    if(!n||taken.has(n)){n=1;while(taken.has(n)&&n<=l.qty)n++;}
-   if(n>l.qty)return;taken.add(n);i.unit=n;out.push(i);
+   if(n>l.qty)return;taken.add(n);i.unit=n;room--;out.push(i);
   });
  });
  return out;
@@ -180,7 +183,7 @@ function shippingSyncOrder(o,now,opts){
  }else{
   delete o.statusDates.done;delete o.statusDates.closed;
   if(q.shipped>0){next='shipping';if(q.back>0&&!o.statusDates.shipping)o.statusDates.shipping=now;}
-  else if((q.glass>0&&q.physicalReady===q.glass)||(salesStockOnly(o)&&old!=='new'))next='ready';
+  else if((q.glass>0&&q.physicalReady>=q.glass)||(salesStockOnly(o)&&old!=='new'))next='ready';
   else if(['ready','shipping','done','closed'].includes(old))next=(o.lines||[]).some(salesLineLocked)?'batched':'verified';
  }
  if(o.productionUnbatchVerify){next='new';delete o.statusDates.done;delete o.statusDates.closed;}

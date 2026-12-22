@@ -766,6 +766,12 @@ Owner, 13.11.2026: only people with Finance cancel orders; without it — only O
   the order stays as it was.
 - Without Finance there is **On Hold** / **Release** — put the order on hold and ask Finance to cancel it.
 - **Cancel units** is an action inside the order and does not need Finance (owner, 14.11.2026).
+  No more units than are left can be cancelled: ordered − cancelled − already on packing slips; Recut glass adds no units. The
+  charge follows the prices of this order: not cut — $0; cut — the glass and the work done (a ft² price by hand is used as it is;
+  tempering not done is not paid; “temper required” glass such as 6Q272 — the full price even before the furnace); after the furnace — the lite price; assembled — the unit price. A unit price by hand scales the
+  charge in the same proportion. The amount is a suggestion: set your own in the cancel window or later in **Cancelled … Charge $**
+  under the order line, even when the order is already Closed (not in the archive). An empty field brings the calculation back.
+  The Sales section is needed (22 Dec 2026).
 - A **quote** and a **draft** are not orders: no glass, no money. Sales deletes them as before.
 - The command checks the rule, not only the screen: an order cannot be cancelled or deleted without Finance from
   Optimization, Shipping or a second tab either.

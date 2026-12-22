@@ -107,5 +107,46 @@ module.exports=async function({page,eq,ok}){
  },third),{third:{rows:['uncut','uncut','cut'],glass:true,paid:true},cancelled:3,held:false,strip:true,charge:true,glass:['','','customer'],qty:[1,4],draft:1,status:'batched'});
  await t.p.getByLabel('Cancellation charge').fill('25');await t.p.getByLabel('Cancellation charge').press('Tab');
  eq('The seller changes the charge in the strip and the order total follows',await t.p.evaluate(()=>{const o=ucO(),t=(salesOrderCommercialTotals(o));return {override:o.cancellations[0].chargeOverride,subtotal:t.subtotal===salesMoney(ucPrice().unit+25),log:DB.orderEvent.filter(e=>e.what==='Units cancelled'||e.what==='Cancellation charge').map(e=>e.what)};}),{override:25,subtotal:true,log:['Units cancelled','Cancellation charge']});
+/* Аудит 22.12.2026, №8 и №16. */
+ await t.p.evaluate(()=>{window.ucWhy=()=>{const r=(DB.ncrReason||[]).find(x=>x.active!==false);return r&&r.id;};window.ucRecut=()=>recutCreate({orderId:ucId,where:'Office',reasonId:ucWhy(),lines:{[ucL().id]:{on:true,qty:1,which:'unit'}},note:'scratch'});window.ucNow=()=>new Date().toISOString();});
+ eq('Units left: a Recut from the order adds glass, not units — no more than ordered can be cancelled or held',await t.p.evaluate(()=>{
+  ucOrder(3);[1,2,3].forEach(n=>ucMove(n,shippingStations().ship));const o=ucO(),l=ucL(),ready=shippingSummary(o).ready;
+  const s=shippingCreate({customerId:o.customerId,method:'pickup',shipTo:{},date:finToday(),items:shippingAvailable(o).slice(0,2).map(shippingItem)});shippingMarkShipped(s.value.id);const made=ucRecut();
+  return {ready,made:made.error||'',max:unitCancelPlan(ucO(),ucL(),1,ucNow()).max,hold:unitHoldable(ucO(),ucL()).length,two:unitCancel(ucId,l.id,2,'x',{}).error};
+ }),{ready:3,made:'',max:1,hold:1,two:'Only 1 unit can be cancelled.'});
+ eq('Shipping offers no more units than ordered less cancelled',await t.p.evaluate(()=>{
+  ucOrder(3);[1,2,3].forEach(n=>ucMove(n,shippingStations().ship));const l=ucL();ucRecut();
+  const c=unitCancel(ucId,l.id,1,'Changed mind',{}),q=shippingSummary(ucO());return {ok:c.ok,ordered:q.ordered,ready:q.ready,avail:shippingAvailable(ucO()).length,status:ucO().status};
+ }),{ok:true,ordered:2,ready:2,avail:2,status:'ready'});
+ eq('A held unit given out by Skip is no longer on hold and cannot be cancelled; Undo Skip brings the hold back',await t.p.evaluate(()=>{
+  ucOrder(2);unitHold(ucId,ucL().id,1,'Stop');const k=skipRun({orderId:ucId,lines:{[ucL().id]:'all'},to:'',date:finToday(),receivedBy:'X'});
+  const out={err:k.error||'',status:ucO().status,held:(ucL().heldUnits||[]).length,max:unitCancelPlan(ucO(),ucL(),1,ucNow()).max,no:unitCancel(ucId,ucL().id,1,'x',{}).error};
+  const u=skipUndo(DB.skip[DB.skip.length-1].id);out.undo=u&&u.error||'';out.back=(ucL().heldUnits||[]).length;return out;
+ }),{err:'',status:'done',held:0,max:0,no:'No units left to cancel.',undo:'',back:1});
+ eq('Glass of a held unit breaks — the new glass is on hold too, the number of units does not grow',await t.p.evaluate(()=>{
+  ucOrder(2);ucMove(1,ucAfter('CUT'));ucMove(2,ucAfter('CUT'));unitHold(ucId,ucL().id,1,'Stop');const id=ucL().heldUnits[0].pieces[0],p=stationPlace(stationGlass(id));
+  const b=stationBreak(p.waiting,stationCheck(p.waiting,id),{name:'Shop'},ucWhy(),{}),h=ucL().heldUnits[0].pieces;
+  return {err:b&&b.error||'',old:h.includes(id),n:h.length,max:unitCancelPlan(ucO(),ucL(),1,ucNow()).max,free:unitHoldable(ucO(),ucL()).length};
+ }),{err:'',old:false,n:2,max:2,free:1});
+ eq('The charge follows the prices of this order: ft² price by hand as it is (tempering not done — not paid), a unit price by hand scales the charge',await t.p.evaluate(()=>{
+  ucOrder(3);ucMove(1,ucAfter('CUT'));const l=ucL(),o=ucO(),m=o.makeups.find(m=>m.id===l.makeupId),cut=()=>{storageInvalidate();return unitCharge(o,l,unitList(o,l).find(u=>u.stage==='cut'),ucNow());},area=salesLineCommercialPrice(l,o).areas.billable;
+  m.panes.forEach(p=>{p.priceOverride=50;});const tempered=cut().glass;m.panes.forEach(p=>{p.heatTreatmentId='HT-AN';});const an=cut().glass;m.panes.forEach(p=>{p.priceOverride=5;});const five=cut();
+  storageInvalidate();const full=salesLineCommercialPrice(l,o).unit;l.priceManual=salesMoney(full/2);const half=cut(),unit=salesLineCommercialPrice(l,o).unit;delete l.priceManual;
+  const near=(a,b)=>Math.abs(a-b)<0.03;return {notTempered:tempered<an,an:near(an,2*50*area),five:near(five.glass,2*5*area),half:near(half.charge,five.charge/2),less:half.charge<unit};
+ }),{notTempered:true,an:true,five:true,half:true,less:true});
+ eq('Temper-only glass (6Q272) once cut is paid in full, furnace or not, even when Data has an annealed price for it',await t.p.evaluate(()=>{
+  ucOrder(2);ucMove(1,ucAfter('CUT'));const l=ucL(),o=ucO(),m=o.makeups.find(m=>m.id===l.makeupId),q=glassProductByCode('6Q272'),was=q.salePriceAnnealed;
+  const cut=()=>{storageInvalidate();return unitCharge(o,l,unitList(o,l).find(u=>u.stage==='cut'),ucNow()).glass;},area=salesLineCommercialPrice(l,o).areas.billable,near=(a,b)=>Math.abs(a-b)<0.03;
+  m.panes.forEach(p=>{p.glassProductId=q.id;p.priceOverride=null;});q.salePriceTempered=8.65;q.salePriceAnnealed=6;delete o.priceBook;const book=cut();m.panes.forEach(p=>{p.priceOverride=9;});const hand=cut();q.salePriceAnnealed=was;
+  return {book:near(book,2*8.65*area),hand:near(hand,2*9*area)};
+ }),{book:true,hand:true});
+ eq('The charge can be changed after every unit is cancelled and the order is closed; $0 makes it Cancelled, a sum — Closed again; Cancel order and the log',await t.p.evaluate(()=>{
+  ucOrder(1);ucMove(1,ucAfter('CUT'));const c=unitCancel(ucId,ucL().id,1,'x',{}).value,sum=()=>finOrderBalance(ucO()).total,a=[ucO().status,c.charge>0],first=sum();
+  const d=unitSetCharge(ucId,c.id,'20').ok,b=[d,ucO().status,sum()<first];unitSetCharge(ucId,c.id,'0');const z=[ucO().status,sum()];unitSetCharge(ucId,c.id,'');const back=[ucO().status,sum()===first];
+  tab='sales';salesOrderEdit(ucId);render();const el=document.querySelector('[aria-label="Cancellation charge"]'),field=!!el&&!el.disabled;salesDraftDrop();
+  const log=DB.orderEvent.filter(e=>e.what==='Cancellation charge').map(e=>e.note)[0]||'';
+  ucOrder(2);const k=unitCancel(ucId,ucL().id,1,'x',{}).value;salesSetRecordStatus(ucId,'cancelled');const no=ucO().status==='cancelled'&&unitSetCharge(ucId,k.id,'5').error;
+  return {a,b,z,back,field,log:/ → \$20\.00$/.test(log),no};
+ }),{a:['closed',true],b:[true,'closed',true],z:['cancelled',0],back:['closed',true],field:true,log:true,no:'This order cannot change.'});
  eq('Unit cancel browser errors',t.errs,[]);await t.c.close();
 };
