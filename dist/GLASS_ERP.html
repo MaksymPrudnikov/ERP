@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/PpUT2LX8nK/771uH+7Nre4FocyteB4RdgdzLwF3gPQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-r5KVBfKZwUqQXqt0B3Lc9EVybfc2a1bfQL/SmI1pYjo=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -3475,6 +3475,8 @@ tr.st-top1 td{background:var(--blue2);font-weight:600}
 .pb-prog{white-space:nowrap}
 .pb-bar{height:7px;border-radius:5px;background:var(--surface-3);overflow:hidden;width:64px;display:inline-block;vertical-align:middle;margin-right:6px}
 .pb-bar i{display:block;height:100%;background:var(--green)}
+/* На 1280 полоска съедала место у «0 / 8» — оставалось «0…» (22.12.2026). */
+@media (max-width:1366px){.pb-bar{width:28px}}
 .pb-sub td{background:var(--surface-2);font-size:12.5px;padding-top:5px;padding-bottom:5px}
 /* Станции в Master Data: параллельные — столбиком в одном шаге */
 .sf-step{width:64px}
@@ -3565,6 +3567,8 @@ tr.st-top1 td{background:var(--blue2);font-weight:600}
    темы, а с кнопкой Board — уже на 1280). Код станции и инициалы остаются,
    название станции и имя рабочего прячутся. */
 @media (max-width:1366px){.st-top:has(.st-topscan) .st-name{display:none}}
+/* Станция IGU со всеми кнопками на 1280 была шире окна на 8 px (аудит 22.12.2026, №39). */
+@media (max-width:1366px){.st-top{gap:10px}}
 /* Queue/Board с плашками «No dolly», «Putting on», батча и рабочего шапка
    была шире окна уже на 1440 (проход 11.10.2026: 1572 px, поле скана
    «Scan b», ERP за краем). С полем скана до 1600 — без названия станции и
@@ -5269,7 +5273,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='12906d0c0077',ERP_VERSION=50416;
+var ERP_BUILD='1e11e145c435',ERP_VERSION=50418;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -20639,7 +20643,7 @@ function shapeMetricOverallSvg(mo,key,dir,a,b,pos,feet,mmText,inText,role,side){
     /* Повёрнутое число растёт от своей линии влево: справа от размерной линии
        ему нужен отступ на высоту цифр, иначе линия идёт сквозь него. */
     var tx=side>0?pos-11:pos+22,hx=side>0?pos+20:pos-11;
-    label='<text data-metric-role="'+role+'" x="'+tx+'" y="'+mid+'" text-anchor="middle" font-size="'+fs+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate(-90 '+tx+' '+mid+')'+shapeUpright(mmText,-90,tx,mid-fs*.35)+'">'+shapeXml(mmText)+'</text>'+
+    label='<text data-metric-role="'+role+'" x="'+tx+'" y="'+mid+'" text-anchor="middle" font-size="'+fs+'" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke fill" transform="rotate(-90 '+tx+' '+mid+')'+shapeUpright(mmText,-90,tx,mid-parseFloat(fs)*.35)+'">'+shapeXml(mmText)+'</text>'+
       (inText?'<g class="shape-inch-reference-layer shape-inch-overall" data-units="in"><text class="shape-inch-reference shape-inch-compact" data-inch-role="'+role+'" x="'+hx+'" y="'+mid+'" text-anchor="middle" font-size="15" font-weight="600" fill="#98a2b3" stroke="#fff" stroke-width="3" paint-order="stroke fill" transform="rotate(-90 '+hx+' '+mid+')">'+shapeXml(inText)+'″</text></g>':'');
     cx=pos;cy=mid;
     line='<line x1="'+pos+'" y1="'+a+'" x2="'+pos+'" y2="'+b+'" stroke="'+c+'" stroke-width="1.15" marker-start="url(#shapeMetricArrow)" marker-end="url(#shapeMetricArrow)"/>';
@@ -23907,6 +23911,8 @@ function secretsNormalize(u){
  if(typeof u.pin==='string'||typeof u.pin==='number'){const p=String(u.pin);if(USER_PIN_RE.test(p))u.pin=secretMake(p);}
  if(!secretValid(u.pin))delete u.pin;
 }
+/* Сервер прислал нули вместо отпечатка: этому компьютеру пароль и PIN знать не положено (erp_user_lock в tools/supabase/schema.sql). */
+function secretLocked(s){return secretValid(s)&&/^0+$/.test(s.hash);}
 function userPasswordSet(u,password){u.password=secretMake(password);}
 function userPasswordCheck(u,password){return !!u&&secretCheck(u.password,password);}
 function userPinSet(u,pin){u.pin=secretMake(pin);}
@@ -27948,7 +27954,7 @@ function normalizeOrderSetup(){
  const cids=new Set(['energy','hst','card','delivery','skidDeposit']);
  out.charges=(Array.isArray(s.charges)?s.charges:[]).filter(x=>x&&typeof x==='object').map(x=>{
   let id=orderChargeId(x.id,'ch-');while(cids.has(id))id=id+'-2';cids.add(id);
-  return {id,name:String(x.name==null?'':x.name).trim().slice(0,60)||'Charge',kind:x.kind==='percent'?'percent':'fixed',value:orderSetupNumber(x.value,0),enabled:x.enabled===true,code:typeof x.code==='string'?x.code:'',com:x.com===true};
+  return {id,name:String(x.name==null?'':x.name).trim().slice(0,60)||'Charge',kind:x.kind==='percent'?'percent':'fixed',value:orderSetupNumber(x.value,0),enabled:x.enabled===true,code:typeof x.code==='string'?x.code:'',com:x.com===true&&x.tax!==true,tax:x.tax===true};
  });
  const pct=orderChargePctIds(out.charges);
  /* Коды. Нет вовсе (база до 27.11.2026) — засев, а прежние галочки базы
@@ -28024,7 +28030,7 @@ function salesOrderChargeDefaults(){
   card:{enabled:s.cardOn,network:n.id,name:n.name||'Card fee',rate:n.rate,com:s.cardCom},
   delivery:{enabled:s.deliveryOn,amount:s.deliveryAmount,code:s.deliveryCode,on:on(s.deliveryCode),com:s.deliveryCom},
   skidDeposit:{enabled:s.skidDepositOn,amount:s.skidDepositAmount,code:s.skidDepositCode,on:on(s.skidDepositCode),com:s.skidDepositCom},
-  extra:s.charges.map(x=>({id:x.id,name:x.name,kind:x.kind,value:x.value,enabled:x.enabled,code:x.code,on:on(x.code),com:x.com}))
+  extra:s.charges.map(x=>({id:x.id,name:x.name,kind:x.kind,value:x.value,enabled:x.enabled,code:x.code,on:on(x.code),com:x.com,...(x.tax?{tax:true}:{})}))
  };
 }
 function orderSetupFrit(){const s=orderSetup();return {dotMm:s.fritDotMm,margin16:s.fritMargin16,marginFrom:s.fritCorner};}
@@ -28211,7 +28217,7 @@ function normalizeSalesOrderCharges(raw){
  const s=orderSetup(),rc=raw.card&&typeof raw.card==='object'?raw.card:{};
  const network=salesRefId(rc.network)||((s.cardNetworks[0]?s.cardNetworks[0].id:'')),known=orderSetupNetwork(network);
  const ex=new Set(['energy','hst','card','delivery','skidDeposit']);
- const extra=(Array.isArray(raw.extra)?raw.extra:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&!ex.has(x.id)&&(ex.add(x.id),true)).map(x=>({id:x.id,name:salesString(x.name).slice(0,60)||'Charge',kind:x.kind==='percent'?'percent':'fixed',value:salesOrderChargeNumber(x.value,0),enabled:x.enabled===true,code:salesString(x.code),on:x.on,com:x.com===true}));
+ const extra=(Array.isArray(raw.extra)?raw.extra:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&!ex.has(x.id)&&(ex.add(x.id),true)).map(x=>({id:x.id,name:salesString(x.name).slice(0,60)||'Charge',kind:x.kind==='percent'?'percent':'fixed',value:salesOrderChargeNumber(x.value,0),enabled:x.enabled===true,code:salesString(x.code),on:x.on,com:x.com===true&&x.tax!==true,...(x.tax===true?{tax:true}:{})}));
  /* В базе комиссии агента (Setup → Commission, 28.11.2026); нет в снимке — как
     было: всё, кроме HST. */
  const com=(x,def)=>({com:x&&typeof x.com==='boolean'?x.com:def});
@@ -29695,7 +29701,10 @@ function salesCancelOrder(orderId){
 }
 function salesRestoreOrder(orderId){
  const id=orderId||(soDraft&&soDraft.id),o=salesRecord(id);
- if(!o||o.status!=='cancelled'||!confirm('Restore order '+o.businessNumber+' as New? Batched lines stay locked.'))return;
+ if(!o||o.status!=='cancelled')return;
+ /* Отменены все юниты: Restore ставил New на $0, и первое же событие снова закрывало заказ (аудит 22.12.2026, №42). */
+ if((o.lines||[]).length&&o.lines.every(l=>shippingLineQty(l)<=0)){alert('Every unit is cancelled. Use Copy for a new order.');return;}
+ if(!confirm('Restore order '+o.businessNumber+' as New? Batched lines stay locked.'))return;
  salesSetRecordStatus(id,'new',{restore:true});render();
 }
 /* Оплата из очереди не сохраняет посторонний открытый черновик: форму
@@ -33041,6 +33050,10 @@ const CLOUD_BLOCK={
  offcut:[100,()=>DB.stockOffcutSeq],batch:[20,()=>typeof salesBatchTop==='function'?salesBatchTop():0],journal:[50,()=>finJournalTop()]};
 let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,vers:new Map(),out:[],parked:0,parkN:0,replay:[],scanFail:[],warnNames:[],intent:null,lost:new Set(),lostGrp:new Set(),blocks:new Map(),blockDirty:new Set(),refresh:new Set(),
  uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
+/* Версия tools/supabase/schema.sql, с которой эта программа проверена (аудит 22.12.2026, №24): на сервере другая — администратору строка
+   в Users → Cloud. Работать со старой ERP продолжает. */
+const CLOUD_SCHEMA='5.417';
+function cloudSchemaOld(){const s=cloudSync;return s.on&&s.schema!=null&&s.schema!==CLOUD_SCHEMA&&(s.rights||[]).includes('*');}
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
 /* Строки без хозяина здесь — не лишние: хозяин на сервере (заказ закрыт этому человеку или ещё не пришёл). Download — тоже. */
 let cloudDownloading=false;
@@ -33175,7 +33188,7 @@ async function cloudLoad(){
   else if(k==='rt')s.rights=Array.isArray(v)?v:null;
   else if(k==='lost'&&v){s.lost=new Set(v.rows);s.lostGrp=new Set(v.grps);}
  });
- s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;
+ s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;if(s.on)cloudWarnBack();
  /* Правки, сделанные до чтения склада, — в очередь теперь: каждая своей
     командой, как была сделана (отказ одной не тянет другие, скан помнит,
     как его повторить). */
@@ -33487,7 +33500,7 @@ async function cloudPushQueue(){
     s.out.forEach(o=>{if(cloudRenumber(o.changes,moved)){o.renum=true;const{key,hold,fails,...keep}=o;ops.push([key,keep]);}});
     if(typeof soDraft!=='undefined'&&soDraft)moved.forEach(([a,b])=>{if(soDraft.businessNumber===a)soDraft.businessNumber=b;});
     /* Номер сменился — видно, пока не закрыли: печать до этого шла с DRAFT (С3). */
-    cloudWarnNames(moved.map(([a,b])=>a+' → '+b),'Number changed');s.warnAt=0;
+    cloudWarnNames(moved.map(([a,b])=>a+' → '+b),'Number changed');s.warnAt=0;cloudWarnKeep();
    }
    if(moved.length||cmd.renum)rows.forEach(c=>{if(c.del)return;const k=cloudKey(c.tbl,c.id);s.refresh.add(k);ops.push(['r\u0000'+k,1]);});
    cloudWriteLocal([],ops.concat(cloudLostOps()));continue;
@@ -33514,11 +33527,16 @@ async function cloudPushQueue(){
 /* Предупреждение копит имена отклонённого (А4): раньше каждый отказ затирал
    прошлый, и видно было только последний. Заказ — номером, стекло — своим
    номером, а не внутренним ключом строки. */
-function cloudWarn(text){const s=cloudSync;s.warn=text;s.warnAt=Date.now();s.warnNames=[];}
+function cloudWarn(text){const s=cloudSync;s.warn=text;s.warnAt=Date.now();s.warnNames=[];cloudWarnKeep();}
+/* Предупреждение об отклонённой правке переживает F5 этой вкладки (аудит 22.12.2026, №38): время — то же, 2 минуты. */
+const CLOUD_WARN_KEY='glass_erp_cloud_warn',CLOUD_WARN_MS=120e3;
+function cloudWarnKeep(){const s=cloudSync;try{if(s.warn)sessionStorage.setItem(CLOUD_WARN_KEY,JSON.stringify([s.warn,s.warnAt]));else sessionStorage.removeItem(CLOUD_WARN_KEY);}catch(e){}}
+function cloudWarnBack(){const s=cloudSync;if(s.warn)return;try{const [text,at]=JSON.parse(sessionStorage.getItem(CLOUD_WARN_KEY)||'[]');if(text&&(!at||Date.now()-at<CLOUD_WARN_MS)){s.warn=String(text);s.warnAt=+at||0;}}catch(e){}}
+function cloudWarnHide(){const s=cloudSync;s.warn='';s.warnAt=0;s.warnNames=[];cloudWarnKeep();}
 function cloudWarnNames(names,head){
  const s=cloudSync,all=[...new Set((s.warn&&s.warnHead===head?s.warnNames:[]).concat(names))];
  s.warnNames=all;s.warnHead=head;s.warnAt=Date.now();
- s.warn=head+': '+all.slice(0,6).join(', ')+(all.length>6?' +'+(all.length-6)+' more':'')+(head==='Number changed'?'.':'. Server copy shown.');
+ s.warn=head+': '+all.slice(0,6).join(', ')+(all.length>6?' +'+(all.length-6)+' more':'')+(head==='Number changed'?'.':'. Server copy shown.');cloudWarnKeep();
 }
 function cloudRejectNames(cmd,r){
  const mine=new Map();cmd.changes.forEach(c=>mine.set(cloudKey(c.tbl,c.id),c));
@@ -33529,6 +33547,8 @@ function cloudRejectNames(cmd,r){
   if(!d&&Array.isArray(DB[x.tbl]))d=DB[x.tbl].find(y=>y&&y.id===x.id)||null;
   if(x.tbl==='salesOrder'||x.tbl==='financeTerms'){const o=x.tbl==='salesOrder'&&d||salesRecord(x.id);return o&&o.businessNumber||'order';}
   if(x.tbl==='stationScan')return d&&d.piece||'scan';
+  /* Запись журнала заказа называется номером заказа, а не внутренним ключом «OE-…» (аудит 22.12.2026, №38). */
+  if(x.tbl==='orderEvent')return d&&(d.no||(salesRecord(d.orderId)||{}).businessNumber)||'order';
   return d&&(d.number||d.name||d.code)||x.id;
  }))];
 }
@@ -33581,11 +33601,12 @@ function cloudNewBaseIn(rows){
 /* Таблицы, где сервер прячет цену; у остальных — те, где в строках есть
    закупочная цена или фрахт (карточки Data). */
 const CLOUD_PRICE_TABLES=['purchaseOrder','purchaseReceipt','purchaseDeliveryRequest','masterDataEvent','_archive'];
+function cloudVersDrop(tbl,ops){const s=cloudSync;(storageBase.get(tbl)||new Map()).forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});}
 function cloudPriceRetake(ops){
  const s=cloudSync,has=x=>/"(purchasePrice|freightPct)"/.test(typeof x==='string'?x:JSON.stringify(x));
  storageBase.forEach((rows,tbl)=>{
   if(!CLOUD_PRICE_TABLES.includes(tbl)&&![...rows.values()].some(has))return;
-  rows.forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
+  cloudVersDrop(tbl,ops);
  });
  /* Строки архива заказов (Cost, Margin $, Margin %) лежат не в storageBase, а в своём складе: их версии тоже
     сбрасываются, и опрос с нуля забирает их с новой видимостью (аудит Codex 08.12.2026, C11). Копии `L:` — по своим
@@ -33595,7 +33616,7 @@ function cloudPriceRetake(ops){
 }
 async function cloudRightsCheck(){
  const s=cloudSync;if(Date.now()-(s.rightsAt||0)<CLOUD_RIGHTS_MS)return;
- const me=await cloudRpc('erp_whoami');s.rightsAt=Date.now();if(!me||typeof me!=='object')return;
+ const me=await cloudRpc('erp_whoami');s.rightsAt=Date.now();if(!me||typeof me!=='object')return;s.schema=String(me.schema||'');
  const now=me.admin?['*']:[...(me.sections||[])].map(String).sort(),was=s.rights;
  const grew=!!was&&!was.includes('*')&&(now.includes('*')||now.some(x=>!was.includes(x)));
  if(JSON.stringify(now)===JSON.stringify(was))return;
@@ -33606,6 +33627,9 @@ async function cloudRightsCheck(){
     берутся заново, и те, что этот ПК уже знает в той же версии. */
  const sees=r=>!!r&&(r.includes('*')||r.includes('cost')||r.includes('purchasing')),costs=r=>!!r&&(r.includes('*')||r.includes('cost'));
  if(was&&(sees(was)!==sees(now)||costs(was)!==costs(now))){cloudPriceRetake(ops);if(!grew){s.since=0;ops.push(['since',0]);}}
+ /* Пароль и PIN сервер отдаёт по правам (erp_user_lock): права сменились — строки людей берутся заново. */
+ const locks=r=>!r?'':r.includes('*')||r.includes('users')?'all':r.includes('production')||r.includes('shipping')?'pin':'none';
+ if(was&&locks(was)!==locks(now)){cloudVersDrop('user',ops);if(s.since){s.since=0;ops.push(['since',0]);}}
  if(!shrank){storageWrite([],ops);return;}
  /* Права сузили — строки таблиц, которые больше не читаются, уходят с этого
     ПК (и из Export): раньше оставались до Download (аудит 24.11.2026, Н3).
@@ -33636,7 +33660,7 @@ async function cloudSyncTick(){
  if(s.running)return;
  const was=cloudSyncText();
  /* Предупреждение о конфликте сказало своё и уходит само. */
- if(s.warnAt&&Date.now()-s.warnAt>120e3){s.warn='';s.warnAt=0;s.warnNames=[];}
+ if(s.warnAt&&Date.now()-s.warnAt>CLOUD_WARN_MS)cloudWarnHide();
  /* Не пишет эта вкладка — склад cloud ведёт другая: и блоки номеров потом
     перечитать. */
  if(!storageWriter||storageStale||storageRecovery){s.loaded=false;s.blocksRead=false;}
@@ -34041,8 +34065,9 @@ function usersCloudSyncHTML(){
  const y=cloudSync,text=cloudSyncText(),busy=!!y.busy;
  const pill=text?`<span class="pill${y.error||y.offline||y.down||y.oldTab?' warn':text==='Synced'?' ok':''}" data-cloud-sync="${y.on?'on':'busy'}">${esc(text)}</span>`:'<span class="mut" data-cloud-sync="off">Not synced</span>';
  const warn=y.warn?`<div class="hint warn" data-cloud-warn>${esc(y.warn)}</div>`:'';
+ const old=cloudSchemaOld()?'<div class="hint warn" data-cloud-schema>Server SQL is not up to date. Run schema.sql in Supabase.</div>':'';
  const err=!y.on&&y.error?`<div class="hint warn" data-cloud-sync-error>${esc(y.error)}</div>`:'';
- return `<h3>Sync</h3>${warn}${err}<div class="row">${pill}
+ return `<h3>Sync</h3>${warn}${err}${old}<div class="row">${pill}
   ${y.on?(y.newBase?`<button class="pri" data-cloud-download ${busy?'disabled':''} ${onAct('click',cloudDownload)}>Download from server</button>`:'')+`<button data-cloud-stop ${busy?'disabled':''} ${onAct('click',cloudSyncStop)}>Stop sync</button>`
    :`<button class="pri" data-cloud-upload ${busy?'disabled':''} ${onAct('click',cloudUpload)}>Upload this database</button><button data-cloud-download ${busy?'disabled':''} ${onAct('click',cloudDownload)}>Download from server</button>`}</div>`;
 }
@@ -38270,8 +38295,10 @@ function salesApplyOrderCharges(subtotal,raw,itemBase){
  const grand=salesMoney(Object.keys(amt).reduce((n,k)=>n+amt[k],base));
  /* Сборы вне базы комиссии агента (Setup → Commission; erp/finance/commissions). */
  const comExcluded=salesMoney([['energy',c.energy],['hst',c.hst],['card',c.card],['delivery',c.delivery],['skidDeposit',c.skidDeposit]].concat(c.extra.map(x=>[x.id,x])).reduce((n,[k,x])=>x.com===false?n+(amt[k]||0):n,0));
- return {charges:c,subtotal:base,comExcluded,energy:amt.energy,energyBase:bases.energy,hstBase:bases.hst,hst:amt.hst,cardBase:bases.card,card:amt.card,delivery:amt.delivery,skidDeposit:amt.skidDeposit,bases,
-  extra:c.extra.map(x=>({id:x.id,name:x.name,kind:x.kind,rate:x.kind==='percent'?x.value:null,amount:amt[x.id],enabled:x.enabled})),grand};
+ /* Налоги — не выручка: HST и свой сбор с галочкой Tax (Setup; владелец, 22.12.2026: «раз в год разово добавил кастомный налог»). */
+ const taxes=salesMoney(c.extra.reduce((n,x)=>x.tax?n+(amt[x.id]||0):n,amt.hst||0));
+ return {charges:c,subtotal:base,comExcluded,taxes,energy:amt.energy,energyBase:bases.energy,hstBase:bases.hst,hst:amt.hst,cardBase:bases.card,card:amt.card,delivery:amt.delivery,skidDeposit:amt.skidDeposit,bases,
+  extra:c.extra.map(x=>({id:x.id,name:x.name,kind:x.kind,rate:x.kind==='percent'?x.value:null,amount:amt[x.id],enabled:x.enabled,...(x.tax?{tax:true}:{})})),grand};
 }
 /* Набор сборов вещи со своим кодом (null — набор стекла и работ заказа).
    Работа — снимок заказа на Save (priceBook «snap:svcOn:…»), как цена;
@@ -38844,7 +38871,7 @@ function salesMeasureRefreshAuto(){
  if(tab==='station'||!storageWriter||storageRecovery||storageStale||storageStarting||storageDepth||(typeof soDraft!=='undefined'&&soDraft)
   ||(typeof archiveVisit!=='undefined'&&archiveVisit)||(typeof archiveScope!=='undefined'&&archiveScope)||cloud&&(cloud.busy||cloud.uploading||cloud.running)
   ||typeof archiveInputAt!=='undefined'&&Date.now()-archiveInputAt<2000){next(10e3);return;}
- const day=new Date().toISOString().slice(0,10);
+ const day=finToday();
  if(cloud&&cloud.on&&salesMeasureRefreshLock!==day){
   salesMeasureRefreshTimer=-1;
   cloudRpc('erp_archive_take',{day,device:cloudDevice()}).then(ok=>{salesMeasureRefreshTimer=null;if(ok===true){salesMeasureRefreshLock=day;next(0);}else next(30*60e3);},()=>{salesMeasureRefreshTimer=null;next(10*60e3);});
@@ -39842,7 +39869,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
      по умолчанию это прежние строки листа. Поля листа — его же числа. */
   var tpl=drawFormTpl(order),st=drawStyle(tpl,over),root=drawSheetRootAttrs(st,tpl),edit=drawFormPreview&&drawFormPreview.edit;
   var fields=drawSheetLastFields={customer:order?salesCustomerDisplay(order.customerId):'',customerPo:order&&order.customerPo||'',order:order&&order.businessNumber||'',
-    date:new Date().toISOString().slice(0,10),line:lineText,glass:t.name,spec:t.spec||'',qty:qty,finished:finished,mass:mass,note:note,tag:'',dueDate:order&&order.dueDate||''};
+    date:finToday(),line:lineText,glass:t.name,spec:t.spec||'',qty:qty,finished:finished,mass:mass,note:note,tag:'',dueDate:order&&order.dueDate||''};
   /* Поля компании — общий набор бланков (formCompanyFields); у заказа из
      архива — реквизиты дня его ухода. */
   var frozen=drawFrozenOf(order),co=frozen&&frozen.company||null;
@@ -42223,7 +42250,7 @@ const DOC_FORM_FIELDS=[
  {k:'terms',g:'Document',label:'Terms and conditions',v:m=>m.terms},
  {k:'footer.left',g:'Document',label:'Footer text',v:m=>m.footerLeft},
  {k:'footer.right',g:'Document',label:'Company and number',v:m=>m.footerRight},
- {k:'printed',g:'Document',label:'Printed at',v:()=>{const d=new Date();return docDate(d.toISOString().slice(0,10))+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}},
+ {k:'printed',g:'Document',label:'Printed at',v:()=>{const d=new Date();return docDate(finToday())+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}},
  {k:'customerPo',g:'Order',label:'Customer PO',v:m=>m.data.customerPo},
  {k:'paymentTerms',g:'Order',label:'Payment terms',v:m=>m.data.terms},
  {k:'currency',g:'Order',label:'Currency',v:m=>m.data.currency},
@@ -42846,7 +42873,7 @@ function carrierLabelFields(){
 let carrierLabelPreview=null;
 function carrierLabelTpl(){return carrierLabelPreview?carrierLabelPreview.tpl:formClean(DB.formTemplate&&DB.formTemplate[formUseKey('carrierLabel')],carrierLabelDefault());}
 function carrierLabelCtx(code){
- const t=carrierType(code)||{label:''},fields={code,type:String(t.label||'').toUpperCase(),typeName:t.label||'',date:new Date().toISOString().slice(0,10)};
+ const t=carrierType(code)||{label:''},fields={code,type:String(t.label||'').toUpperCase(),typeName:t.label||'',date:finToday()};
  formCompanyFields().concat(formMyFields()).forEach(f=>{fields[f.k]=f.v;});
  return {field:k=>{let v=fields[k];if(typeof v==='function')v=fields[k]=v();return v==null?'':v;},defs:carrierLabelFields};
 }
@@ -43227,17 +43254,20 @@ function cwSpread(table,a,box){
  const saved=cwWidths(table.dataset.cwTable),head=table.tHead&&table.tHead.rows[table.tHead.rows.length-1];if(!head)return;
  const rows=[...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);
  let fixed=a.lead.reduce((s,x)=>s+x,0)+a.trail;const cols=[];
+ /* Итог под колонкой — такая же ячейка: «$34,375…» в Due dates резался, хотя у Terms место было (аудит 22.12.2026, №39). */
+ const foot=[...(table.tFoot?table.tFoot.rows:[])].map(r=>{const at=[];let n=0;[...r.cells].forEach(td=>{if(td.colSpan===1)at[n]=td;n+=td.colSpan;});return at;});
+ const cells=i=>rows.map(r=>r.cells[i]).concat(foot.map(f=>f[i]).filter(Boolean));
  /* Колонка — по ключу заголовка (data-cw-key), ячейка — по месту заголовка в строке:
     у таблиц без кнопок справа последней <col> заголовка нет. */
  [...head.cells].forEach((th,i)=>{const k=th.dataset.cwKey,c=k&&table.querySelector(':scope>colgroup>col[data-cw-col="'+k+'"]');if(!c)return;
   if(saved[k]){fixed+=saved[k];return;}
   const w=parseFloat(c.style.width)||a.def(k);let cut=0;
-  rows.forEach(r=>{const td=r.cells[i];if(td.scrollWidth>td.clientWidth+1)cut=Math.max(cut,td.scrollWidth+2);});
+  cells(i).forEach(td=>{if(td.scrollWidth>td.clientWidth+1)cut=Math.max(cut,td.scrollWidth+2);});
   const type=(a.types||{})[k]||(th.classList.contains('n')?'number':'text');
   /* Колонка из одних галочек (Active) не растёт: галочка в 800 px — пустота. */
   const tick=rows.length&&rows.every(r=>!!r.cells[i].querySelector('input[type=checkbox],input[type=radio]')&&!r.cells[i].textContent.trim());
   /* Длина самого текста колонки (Range не режется overflow) — доля в остатке и предел роста. */
-  let text=0;rows.forEach(r=>{text=Math.max(text,cwTextWidth(r.cells[i]));});
+  let text=0;cells(i).forEach(td=>{text=Math.max(text,cwTextWidth(td));});
   cols.push({c,k,w,w0:w,auto:!c.style.width,head:Math.max(0,cwLabelNeed(th)-w),cut:Math.min(cut,CW_GROW_MAX),text:Math.max(40,Math.ceil(text)+24),grow:(type==='text'||type==='list')&&!tick,i,labelW:cwUsed(th)});});
  let spare=box.clientWidth-fixed-cols.reduce((s,x)=>s+x.w,0);if(!cols.length)return;
  /* Места не хватает (окно 1280–1440): лишнее у колонок шире своего текста и заголовка отдаётся тем, что режутся, — Size в
@@ -43247,7 +43277,7 @@ function cwSpread(table,a,box){
  const want=x=>Math.max(0,Math.max(x.w0+x.head,Math.min(CW_GROW_MAX,Math.max(x.cut,x.text)))-x.w);
  const trade=()=>{
   const short=cols.filter(x=>want(x)>0).sort((p,q)=>want(p)-want(q));if(!short.length)return;
-  const rich=cols.filter(x=>!short.includes(x)).map(x=>{let used=Math.max(x.labelW,(a.floor||{})[x.k]||0);rows.forEach(r=>{used=Math.max(used,cwUsed(r.cells[x.i]));});return {x,room:Math.max(0,Math.floor(x.w-used-4))};}).filter(x=>x.room>0);
+  const rich=cols.filter(x=>!short.includes(x)).map(x=>{let used=Math.max(x.labelW,(a.floor||{})[x.k]||0);cells(x.i).forEach(td=>{used=Math.max(used,cwUsed(td));});return {x,room:Math.max(0,Math.floor(x.w-used-4))};}).filter(x=>x.room>0);
   const have=rich.reduce((s,x)=>s+x.room,0),need=short.reduce((s,x)=>s+want(x),0);if(!have)return;
   let left=0;rich.forEach(p=>{const d=Math.floor(p.room*Math.min(1,need/have));p.x.w-=d;left+=d;});
   const give=(x,n)=>{const d=Math.min(left,Math.ceil(n));if(d>0){x.w+=d;left-=d;}};
@@ -43304,6 +43334,7 @@ function cwKeyOf(table,extra){
  let s=[id,tab,window.innerWidth,window.devicePixelRatio,table.className,table.style.width,cwCols(table).map(c=>c.style.width),JSON.stringify([a.widths(),a.types,a.lead,a.trail,a.floor,extra])].join('|');
  [...head.cells].forEach(c=>{s+=cell(c);});
  [...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40).forEach(r=>{s+='\r';[...r.cells].forEach(c=>{s+=cell(c);});});
+ if(table.tFoot)[...table.tFoot.rows].forEach(r=>{s+='\r';[...r.cells].forEach(c=>{s+=cell(c);});});
  return s;
 }
 function cwRecall(table,extra){
@@ -54822,7 +54853,9 @@ function viewMdSetup(){
    {k:'value',label:'Value',type:'text',w:190,v:x=>x.builtin?String(s[x.id==='energy'?'energyRate':x.id==='hst'?'hstRate':x.id+'Amount']??''):String(x.value),cell:x=>x.id==='card'?'<span class="mut">by card below</span>':x.builtin?num(x.id==='energy'?'energyRate':x.id==='hst'?'hstRate':x.id+'Amount',x.kind==='percent'?'%':cur):`<span class="md-num"><input type="number" min="0" step="0.01" data-setup-charge-value="${esc(x.id)}" value="${x.value}" ${onAct('change',orderSetupChargeSet,String(x.id),'value',EL_VALUE)}><span class="mut">${x.kind==='percent'?'%':cur}</span></span>`},
    {k:'code',label:'Charge code',type:'list',w:200,v:x=>x.id==='card'?'':((codes.find(c=>c.id===code(x))||{}).name||''),cell:x=>x.id==='card'?'<span class="mut">—</span>':codeSel(x.id,code(x))},
    /* В базе комиссии агента (Agents) — владелец 28.11.2026. */
-   {k:'com',label:'Commission',type:'list',w:120,v:x=>(x.builtin?s[x.id+'Com']:x.com)?'Yes':'No',cell:x=>x.builtin?on(x.id+'Com'):`<input type="checkbox" data-setup-charge-com="${esc(x.id)}" ${x.com?'checked':''} ${onAct('change',orderSetupChargeSet,String(x.id),'com',EL_CHECKED)}>`},
+   {k:'com',label:'Commission',type:'list',w:120,v:x=>(x.builtin?s[x.id+'Com']:x.com)?'Yes':'No',cell:x=>x.builtin?on(x.id+'Com'):`<input type="checkbox" data-setup-charge-com="${esc(x.id)}" ${x.com?'checked':''} ${x.tax?'disabled':''} ${onAct('change',orderSetupChargeSet,String(x.id),'com',EL_CHECKED)}>`},
+   /* Налог — не выручка: не идёт в маржу, Products · sold и комиссию (владелец 22.12.2026). */
+   {k:'tax',label:'Tax',type:'list',w:70,v:x=>(x.builtin?x.id==='hst':x.tax)?'Yes':'No',cell:x=>x.builtin?`<span class="mut">${x.id==='hst'?'Yes':'—'}</span>`:`<input type="checkbox" aria-label="Tax" data-setup-charge-tax="${esc(x.id)}" ${x.tax?'checked':''} ${onAct('change',orderSetupChargeSet,String(x.id),'tax',EL_CHECKED)}>`},
    {k:'means',label:'What it means',type:'text',v:x=>'',cell:x=>`<span class="mut">${x.id==='card'?'Rate by card below':esc(means(x.id,code(x),x.short||x.name))}</span>`}],
   row:i=>({attrs:` data-setup-charge="${esc(i.x.id)}"`,last:i.x.builtin?'':`<button type="button" class="sm dl" aria-label="Remove" title="Remove" ${onAct('click',orderSetupChargeRemove,String(i.x.id))}>×</button>`})});
  /* Коды: колонка на каждый процентный сбор; «What it means» — кто им пользуется. */
@@ -54881,7 +54914,7 @@ function orderSetupChargeAdd(){const s=DB.orderSetup;s.charges.push({id:'ch-'+Da
 function orderSetupChargeSet(id,k,v){
  const x=DB.orderSetup.charges.find(c=>c.id===id);if(!x)return;
  if(k==='value'){const n=Number(v);if(v===''||!Number.isFinite(n)||n<0){alert('Enter a value of zero or greater.');render();return;}x.value=n;}
- else if(k==='enabled')x.enabled=!!v;else if(k==='com')x.com=!!v;else if(k==='kind')x.kind=v==='percent'?'percent':'fixed';else if(k==='name')x.name=String(v);
+ else if(k==='enabled')x.enabled=!!v;else if(k==='com')x.com=!!v;else if(k==='tax')x.tax=!!v;else if(k==='kind')x.kind=v==='percent'?'percent':'fixed';else if(k==='name')x.name=String(v);
  normalizeOrderSetup();touch();render();
 }
 function orderSetupChargeRemove(id){
@@ -55940,7 +55973,7 @@ function mdTransferCard(){
   <input type="file" id="mdTransferFile" accept=".json,application/json" style="display:none" ${onAct('change',mdTransferPick,EL)}></div>
   ${p&&p.error?`<div class="hint" data-md-import-error>${esc(p.error)}</div>`:''}${p&&p.done?`<div class="hint" data-md-import-done>Imported.</div>`:''}${plan}</div>`;
 }
-function mdTransferExport(){storageDownload('master-data-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(mdExportData(),null,1));}
+function mdTransferExport(){storageDownload('master-data-'+finToday()+'.json',JSON.stringify(mdExportData(),null,1));}
 function mdTransferPick(inp){
  const f=inp.files[0];inp.value='';if(!f)return;
  const r=new FileReader();
@@ -56799,7 +56832,7 @@ function plFileView(){
 function plFileExport(){
  const s=plFileScope,c=s.indexOf('customer:')===0?salesFindCustomer(s.slice(9)):null,g=s.indexOf('list:')===0?priceListById(s.slice(5)):null;
  const part=c?(c.code||priceFileCustomerName(c)):g?(g.name||'group'):'all';
- customerDownload('prices_'+String(part).replace(/[^A-Za-z0-9-]+/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.csv',priceFileExport(s),'text/csv;charset=utf-8');
+ customerDownload('prices_'+String(part).replace(/[^A-Za-z0-9-]+/g,'_')+'_'+finToday()+'.csv',priceFileExport(s),'text/csv;charset=utf-8');
 }
 function plFileLoad(inp){
  const f=inp.files[0];inp.value='';if(!f)return;
@@ -59611,7 +59644,7 @@ let salesInvoicedCache=null;
 function salesInvoicedSet(){
  const ev=Array.isArray(DB.orderEvent)?DB.orderEvent:[];
  if(salesInvoicedCache&&salesInvoicedCache.ev===ev&&salesInvoicedCache.n===ev.length)return salesInvoicedCache.s;
- const s=new Map();ev.forEach(e=>{if(e&&(e.what==='Printed'||e.what==='Emailed')&&e.note==='Invoice'){const d=String(e.at||'').slice(0,10);if(!s.has(e.orderId)||d<s.get(e.orderId))s.set(e.orderId,d);}});
+ const s=new Map();ev.forEach(e=>{if(e&&(e.what==='Printed'||e.what==='Emailed')&&e.note==='Invoice'){const d=salesListIsoDay(e.at);if(!s.has(e.orderId)||d<s.get(e.orderId))s.set(e.orderId,d);}});
  salesInvoicedCache={ev,n:ev.length,s};return s;
 }
 /* Ячейка Invoice: Invoiced зелёным; Not invoiced — сколько дней заказ
@@ -60784,7 +60817,7 @@ function salesListExcel(){
  const scope=salesListMenu&&salesListMenu.scope||salesListScope(),keep=typeof slScopeNow!=='undefined'?slScopeNow:'';
  if(typeof slScopeNow!=='undefined'&&SL_GENERIC[scope])slScopeNow=scope;
  try{
-  const d=salesListExcelData(),day=new Date().toISOString().slice(0,10);
+  const d=salesListExcelData(),day=finToday();
   salesListMenu=null;
   storageDownload(String(d.scope||'table').replace(/[^A-Za-z0-9_-]+/g,'_')+'_'+day+'.xlsx',xlsxBook(d.scope,d.head,d.rows,d.foot),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  }finally{if(typeof slScopeNow!=='undefined')slScopeNow=keep;}
@@ -62572,11 +62605,14 @@ function stkIsRect(pts){
    зеркало). Прямоугольник без отверстий и вырезов контур не печатает.
    Владелец, 17 сентября 2026: форма подтягивалась не всегда — брали фигуру
    позиции, а не лайта, и в шаблонах лёжа и 3×4 блок был выключен. */
-function stkShapeOf(lite){
+function stkShapeOf(lite,def){
  if(!lite)return null;
  const pts=(lite.finishedPoints||[]).map(p=>[+p[0],+p[1]]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));if(pts.length<3)return null;
  const fg=lite.result&&lite.result.featureGeometry||{},src=(lite.result&&lite.result.points||pts).map(p=>+p[0]),minX=Math.min(...src),maxX=Math.max(...src),mx=x=>lite.mirrored?minX+maxX-x:x;
- const holes=(fg.holes||[]).map(h=>({x:mx(+h.center[0]),y:+h.center[1],d:+h.diameter})).filter(h=>h.d>0&&Number.isFinite(h.x)&&Number.isFinite(h.y));
+ /* Отверстия Fabrication лежат в manufacturingItems; featureGeometry.holes — старый вид, в меню его нет, и на стикере отверстий не было
+    ни у одной фигуры (аудит 22.12.2026, №32). def — фигура стекла; раскрой зовёт без неё: отверстия не делают прямоугольник фигурой. */
+ const made=(def&&def.manufacturingItems||[]).filter(o=>o&&o.type==='hole').flatMap(o=>shapeHoleCenters(o).map(c=>({center:c,diameter:inch(o.diameter)})));
+ const holes=(fg.holes||[]).concat(made).map(h=>({x:mx(+h.center[0]),y:+h.center[1],d:+h.diameter})).filter(h=>h.d>0&&Number.isFinite(h.x)&&Number.isFinite(h.y));
  const polys=[].concat(fg.cutouts||[],fg.hardware||[]).map(c=>(c.points||[]).map(p=>[mx(+p[0]),+p[1]])).filter(p=>p.length>2);
  if(stkIsRect(pts)&&!holes.length&&!polys.length)return null;
  return {points:pts,holes,polys,sides:stkShapeSides(lite,pts,mx)};
@@ -62643,7 +62679,7 @@ function stkGlassData(kind,o,l,c,unit,opts){
   glass:c.missing?{name:'Glass missing',code:'',mm:null,heat:'',heatSoak:false,surface:'',paint:[],ply:''}:stkGlassInfo(c.pane,c.index,c.ply),
   cut:stkCut(cut,stkFinished(cut,geo)),finished:stkFinished(cut,geo),area:stkPieceArea(geo,o,cut),weight:stkWeight(geo,o,c.lite),
   sheet:stkSheetOf(opts.batch,glassPieceAt(rec,unit)),
-  shape:stkShapeOf(cut),route:kind==='production'&&typeof stationRouteOf==='function'?stationRouteOf({o,l,c,unit}):kind==='production'?stkRoute(o,geo,c):null,summary:comps.length>1&&m?salesMakeupSummary(m):''});
+  shape:stkShapeOf(cut,cut&&cutLiteDef(geo,cut)),route:kind==='production'&&typeof stationRouteOf==='function'?stationRouteOf({o,l,c,unit}):kind==='production'?stkRoute(o,geo,c):null,summary:comps.length>1&&m?salesMakeupSummary(m):''});
 }
 /* Владелец, 8 октября 2026: обычный юнит — лайты одного размера; offset /
    step — стикер по большему лайту. Источник — вся действующая сборка,
@@ -62678,7 +62714,7 @@ function stkUnitData(o,l,unit,from){
  const mm=m?salesMakeupThicknessMm(m,o):null,type=m&&m.unitType==='triple'?'Triple IGU':m&&m.unitType==='double'?'IGU':lam?'Laminated glass':'Single lite',muntin=salesLineMuntin(l);
  return Object.assign(stkOrderData(o,l,li,Object.assign({},geo,{width16:finished.w*16,height16:finished.h*16})),{kind:'unit',id:unitIdAt(o.id,l.id,unit),unit,of:l.qty,lite:'',lites:panes.length,recut:'',batch:'',
   heading:type+(lam&&m.unitType!=='single'?' · laminated':''),thicknessMm:mm,code:m?salesMakeupSummary(m,'code'):'',rows,muntin:muntin?'Muntins · '+salesMuntinSections(l)+' sections':'',
-  finished,cut:null,area:stkPieceArea(geo,o,lite),weight:stkWeight(geo,o,null,plan),shape:stkShapeOf(lite)});
+  finished,cut:null,area:stkPieceArea(geo,o,lite),weight:stkWeight(geo,o,null,plan),shape:stkShapeOf(lite,lite&&cutLiteDef(geo,lite))});
 }
 /* Данные стикера остатка из записи DB.stockOffcut. */
 function stkStockData(r){
@@ -73523,7 +73559,7 @@ function orderCostLive(o){
  });
  /* Все деньги в ERP — CAD (владелец, 08.12.2026): заказ в другой валюте —
     без выручки для маржи (аудит Codex C2, Qwen К1). */
- const cur=String(o.currency||'CAD').toUpperCase(),t=finOrderTotals(o),revenue=cur==='CAD'&&t&&t.complete?salesMoney(t.grand-(t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
+ const cur=String(o.currency||'CAD').toUpperCase(),t=finOrderTotals(o),revenue=cur==='CAD'&&t&&t.complete?salesMoney(t.grand-(t.taxes!=null?t.taxes:t.hst||0)-(t.skidDeposit||0)):null,k=revenue!=null&&t.subtotal>0?revenue/t.subtotal:0;
  const r={cost:0,target:costTarget(),revenue,margin:null,pct:null,glass:0,glassFt2:0,sheetFt2:0,bought:0,est:0,estFt2:0,recut:0,recutN:0,film:0,filmFt2:0,materials:0,guess:false,lines,miss:[]};
  const miss=new Set();if(cur!=='CAD')miss.add(cur+' order · no margin');
  lines.forEach(l=>{
@@ -73917,7 +73953,7 @@ function stationLoginKey(k){
   if(stationPin.length===4){
    const u=(DB.user||[]).find(x=>x.no===+stationLoginNo);
    if(userPinCheck(u,stationPin))return stationLogin(u.viewProfileId);
-   stationPinError=u&&!userHasPin(u)?'No PIN yet — ask the office':'Wrong number or PIN';
+   stationPinError=u&&!userHasPin(u)?'No PIN yet — ask the office':u&&secretLocked(u.pin)?'This computer needs Production access':'Wrong number or PIN';
    stationLoginNo='';stationLoginStep='no';stationPin='';stationBeep('error');
   }
  }
@@ -76046,10 +76082,15 @@ function skidsOldSet(on){skidsOld=on;render();}
 function skidsListColumns(){return [{k:'customer',label:'Customer',type:'text'},{k:'code',label:'Skid',type:'text'},{k:'since',label:'Since',type:'date'},{k:'days',label:'Days',type:'number'},{k:'units',label:'Units',type:'number',sum:true},{k:'kg',label:'Weight kg',type:'number',sum:true,digits:1},{k:'makeup',label:'Makeup',type:'text',tokens:true},{k:'ps',label:'Packing slip',type:'text'},{k:'seen',label:'Seen there',type:'date'}].map(c=>Object.assign({def:true},c));}
 /* Что ушло на этом скиде — по тем же строкам, что на PS; PS без данных — пусто. */
 function skidsOnPs(s,code){try{return shippingDocument(s).skids.find(k=>k.code===code)||null;}catch(e){const n=(s.items||[]).filter(i=>i.skid===code).length;return n?{qty:n,kg:0,rows:[]}:null;}}
+/* Состав — коротко, как во всех внутренних таблицах; полное имя — на PS клиента (правило 29.10; аудит 22.12.2026, №39). */
+function skidsMakeups(s,code){
+ const lines=new Map((s.items||[]).filter(i=>i.skid===code).map(i=>[i.orderId+'|'+i.lineId,i]));
+ return [...new Set([...lines.values()].map(i=>{const o=salesRecord(i.orderId),l=o&&(o.lines||[]).find(x=>x.id===i.lineId),m=l&&salesMakeupById(o,l.makeupId);return m?salesMakeupSummary(m):'';}).filter(Boolean))].join(' · ');
+}
 function skidsListInfos(){
  return skidsByCustomer().flatMap(g=>{const chk=carrierCustomerChecks(g.customerId);return g.list.map(x=>{
   const s=shippingFind(x.psId),sk=s?skidsOnPs(s,x.code):null,seen=chk.filter(c=>c.at>=x.since&&c.codes.includes(x.code)).pop();
-  return {o:{id:x.code},x,g,memo:{customer:salesCustomerDisplay(g.customerId),code:x.code,since:finLocalDate(x.since),days:skidDays(x.since),units:sk?sk.qty:null,kg:sk?Math.round(sk.kg*10)/10:null,makeup:sk?[...new Set(sk.rows.map(r=>r.makeup).filter(Boolean))].join(' · '):'',ps:x.ps,seen:seen?finLocalDate(seen.at):''}};});});
+  return {o:{id:x.code},x,g,memo:{customer:salesCustomerDisplay(g.customerId),code:x.code,since:finLocalDate(x.since),days:skidDays(x.since),units:sk?sk.qty:null,kg:sk?Math.round(sk.kg*10)/10:null,makeup:sk?skidsMakeups(s,x.code):'',ps:x.ps,seen:seen?finLocalDate(seen.at):''}};});});
 }
 function skidsHTML(){
  const all=skidsByCustomer(),notice=skidsNotice?`<div class="shipping-notice ${skidsNotice.error?'bad':''}" role="${skidsNotice.error?'alert':'status'}" data-skids-notice>${esc(skidsNotice.text)}</div>`:'';
@@ -76973,7 +77014,7 @@ function carrierSheetHTML(m,cols,who){
  /* Шапка, цвета и что показывать — из формы Dolly / Skid sheet (erp/documents/carrier-form). */
  const tpl=carrierFormTpl(),st=carrierFormStyle(tpl),cell=k=>{const c=cells.find(x=>x[2]===k);return c?c[1]:'';};
  const fields=carrierSheetLastFields={companyBlockData:co,kind:carrierSheetKind(m),code:m.code||m.station,type:m.type?m.type.label:'',station:cell('station'),since:cell('since'),onIt:cell('onit'),weight:cell('weight'),
-  printedBy:me.name||'',printedLine:carrierPrintedLine(me,carrierPrintWhere),date:new Date().toISOString().slice(0,10),customer:one?salesCustomerDisplay(one.customerId):'',order:one?one.businessNumber||'':'',customerPo:one?one.customerPo||'':''};
+  printedBy:me.name||'',printedLine:carrierPrintedLine(me,carrierPrintWhere),date:finToday(),customer:one?salesCustomerDisplay(one.customerId):'',order:one?one.businessNumber||'':'',customerPo:one?one.customerPo||'':''};
  formCompanyFields().concat(formMyFields()).forEach(f=>{fields[f.k]=f.v;});
  const ctx={field:k=>{let v=fields[k];if(typeof v==='function')v=fields[k]=v();return v==null?'':v;},defs:carrierFormFields},edit=carrierFormPreview&&carrierFormPreview.edit;
  let customer='';
@@ -80552,7 +80593,7 @@ function repLazy(row,k,fn){
  Object.defineProperty(row,k,{enumerable:true,configurable:true,get(){const v=fn();Object.defineProperty(row,k,{value:v,enumerable:true,configurable:true,writable:true});return v;}});
 }
 function repOrderFacts(){
- const today=finToday(),stamp=[today,(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(','),(DB.shipment||[]).map(s=>s.id+s.status+s.date).join(','),repReadyScanCount()].join('|');
+ const today=finToday(),stamp=[today,(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(','),(DB.shipment||[]).map(s=>s.id+s.status+s.date).join(','),repReadyScanCount(),repCustomerStamp()].join('|');
  if(repOrderCache.stamp===stamp&&repOrderCache.rows)return repOrderCache.rows;
  const rows=[],days=(a,b)=>Math.round((Date.parse(b+'T12:00:00')-Date.parse(a+'T12:00:00'))/864e5);
  /* Когда стекло заказа стало готово к выдаче: последний скан станции готовности. */
@@ -80603,7 +80644,7 @@ function repOrderFacts(){
    на число стёкол. */
 let repOrderedCache={stamp:'',rows:null};
 function repOrderedFacts(){
- const stamp=(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(',');
+ const stamp=(DB.salesOrder||[]).map(o=>o.id+(o.updatedAt||'')+o.status).join(',')+'|'+repCustomerStamp();
  if(repOrderedCache.stamp===stamp&&repOrderedCache.rows)return repOrderedCache.rows;
  const rows=[];
  (DB.salesOrder||[]).forEach(o=>{if(salesIsDraft(o))return;
@@ -80690,22 +80731,22 @@ function repQuoteFacts(){
 }
 
 /* Оплаты (только с Finance): квитанция — дата, клиент, способ, сумма,
-   сколько разнесено на заказы и сколько осталось на счёте. Отменённые не
-   считаются. */
+   сколько разнесено на заказы и сколько осталось на счёте — за вычетом возвратов, как в Finance (аудит 22.12.2026, №18). Отменённые
+   не считаются. */
 function repReceiptFacts(){
  return (DB.receipt||[]).filter(r=>r&&!r.voided).map(r=>{
   const applied=(r.allocations||[]).reduce((n,a)=>n+(+a.amount||0),0),m=FIN_METHODS.find(x=>x.k===r.method);
   return {...repCustomerInfo(r.customerId),id:r.id,at:r.date,date:r.date,receipt:r.number,customerId:r.customerId||'',method:m?m.label:r.method,currency:r.currency||'CAD',
-   amount:r.amount,applied,onAccount:Math.max(0,r.amount-applied),orders:(r.allocations||[]).length};
+   amount:r.amount,applied,onAccount:Math.max(0,finReceiptOnAccount(r)),orders:(r.allocations||[]).length};
  });
 }
 
 /* Долги (только с Finance): заказ — сумма, оплачено, остаток, срок оплаты,
-   просрочка (как в Finance: finOrderFinancial). */
+   просрочка (как в Finance: finOrderFinancial; черновик — не долг, №17). */
 const REP_BAL_STATUS={paid:'Paid',due:'Due',overpaid:'Overpaid',incomplete:'Not priced',review:'Review',empty:'Empty'};
 function repBalanceFacts(){
  const today=finToday();
- return (DB.salesOrder||[]).filter(o=>o&&!salesIsQuote(o)&&o.status!=='cancelled').map(o=>{
+ return (DB.salesOrder||[]).filter(o=>finOrderCounts(o)&&!salesIsQuote(o)).map(o=>{
   let f=null;try{f=finOrderFinancial(o,today);}catch(e){return null;}
   const b=f.b||{},billed=typeof finBillingDate==='function'?finBillingDate(o)||'':'',late=f.overdue>0;
   return {...repOrderInfo(o),id:o.id,at:billed||o.createdAt||'',billed,due:f.dueOn||'',order:o.businessNumber||'',customerId:o.customerId||'',
@@ -80804,14 +80845,14 @@ function repSoldOrder(o,shipped,rows){
  (o.adjustments||[]).forEach(a=>put({category:'Adjustments',type:'Adjustment',product:a.label||'Adjustment',amount:a.amount}));
  const t=finOrderTotals(o);
  [['energy','Energy surcharge'],['delivery','Delivery'],['card','Card fee'],['skidDeposit','Skid deposit']].forEach(([k,label])=>{if(t[k])put({category:'Order charges',type:label,product:label,amount:t[k]});});
- /* Свои сборы Setup (27.11.2026) — тоже Order charges. */
- (t.extra||[]).forEach(x=>{if(x.amount)put({category:'Order charges',type:x.name,product:x.name,amount:x.amount});});
+ /* Свои сборы Setup (27.11.2026) — тоже Order charges; свой налог (галочка Tax) — не продажа, как HST (22.12.2026, №19). */
+ (t.extra||[]).forEach(x=>{if(x.amount&&!x.tax)put({category:'Order charges',type:x.name,product:x.name,amount:x.amount});});
  /* Копейки — от итога заказа (аудит Qwen 28.11.2026): позиция доведена до своей
     суммы, а итог заказа округляется один раз от точной суммы, — разница в цент
     на самую крупную строку заказа: сумма строк = итог до HST до цента. Больше
     полцента на строку — не округление, такое не прячем. */
  if(cad&&!free&&t.complete&&rows.length){
-  const sum=salesMoney(rows.reduce((n,x)=>n+(x.amount||0),0)),diff=salesMoney(salesMoney(t.grand-t.hst)-sum);
+  const sum=salesMoney(rows.reduce((n,x)=>n+(x.amount||0),0)),diff=salesMoney(salesMoney(t.grand-(t.taxes!=null?t.taxes:t.hst))-sum);
   if(diff&&Math.abs(diff)<=0.005*rows.length+1e-9){const big=rows.reduce((b,x)=>Math.abs(x.amount||0)>Math.abs(b.amount||0)?x:b,rows[0]);big.amount=salesMoney((big.amount||0)+diff);big.unitPrice=big.qty>0?big.amount/big.qty:null;}
  }
 }
@@ -81343,7 +81384,7 @@ function repPayStamp(){
 function repPayOrder(id){
  const o=salesRecord(id);if(o)return {o,number:o.businessNumber||'',customerId:o.customerId||'',created:salesListIsoDay(o.createdAt)};
  const a=typeof archiveKnown==='function'?archiveKnown(id):null;
- return a?{o:null,number:a.number||'',customerId:a.customerId||'',created:String(a.createdAt||'').slice(0,10)}:{o:null,number:'Deleted order',customerId:'',created:''};
+ return a?{o:null,number:a.number||'',customerId:a.customerId||'',created:salesListIsoDay(a.createdAt)}:{o:null,number:'Deleted order',customerId:'',created:''};
 }
 function repPayOrderFacts(){
  const stamp=readMemo('repPayStamp',[DB.receipt,DB.salesOrder,DB.financeTerms,DB.customer],repPayStamp);
@@ -81430,7 +81471,7 @@ function repCustomerFacts(){
  (DB.salesOrder||[]).forEach(o=>{if(!o||salesIsQuote(o)||salesIsDraft(o)||o.status==='cancelled')return;seen.add(o.id);add(o.customerId,salesListIsoDay(o.createdAt),o);});
  if(typeof archiveIndex!=='undefined')archiveIndex.forEach((a,id)=>{
   if(seen.has(id)||a.kind!=='order'||a.status==='cancelled')return;
-  const t=a.row&&+a.row.total;add(a.customerId,String(a.createdAt||'').slice(0,10),null,Number.isFinite(t)?t:0);
+  const t=a.row&&+a.row.total;add(a.customerId,salesListIsoDay(a.createdAt),null,Number.isFinite(t)?t:0);
  });
  const rows=(DB.customer||[]).map(c=>{
   const x=by.get(c.id)||{first:'',last:'',orders:0,live:[],archived:0},a=repCustomerAddr(c),days=x.last?Math.max(0,repDaysBetween(x.last,today)):null,recency=repRecency(days);
@@ -84409,8 +84450,9 @@ function archColsJoin(parts){
    04.11.2026, вариант А: прошлое в отчётах как было). PR, который меняет
    функции фактов, ARCH_GENS или расчёт части, поднимает её руками — все
    месяцы пересчитаются один раз, на каждом компьютере и на сервере.
-   2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026). */
-const ARCH_RULES=2;
+   2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026).
+   3 — день вечернего заказа по Торонто, свой налог не продажа, On account без возвратов (аудит 22.12.2026). */
+const ARCH_RULES=3;
 const ARCH_ALL=Object.keys(ARCH_GENS);
 function archFactsGet(keys){return storageIdbTx(['facts'],'readonly',tx=>{const st=tx.objectStore('facts'),out={v:new Array(keys.length)};keys.forEach((k,i)=>{st.get(k).onsuccess=e=>{out.v[i]=e.target.result;};});return out;}).then(o=>o.v);}
 /* Запись месяца: заголовок последним — без него столбцы не читаются. Диск
@@ -84504,7 +84546,7 @@ function archiveScopeDrop(){
 }
 /* Жизнь заказа пересекает хоть один отрезок — от самой ранней до самой поздней
    из его дат: создан, срок (Due), «действительна до» у квоты, день ухода. */
-function archiveSpanIn(a,ranges){const span=[String(a.createdAt||'').slice(0,10),a.day,a.row&&a.row.due,a.row&&a.row.validUntil].filter(Boolean).map(String).sort(),lo=span[0],hi=span[span.length-1];return !!span.length&&ranges.some(r=>(!r[1]||lo<=r[1])&&(!r[0]||hi>=r[0]));}
+function archiveSpanIn(a,ranges){const span=[salesListIsoDay(a.createdAt),a.day,a.row&&a.row.due,a.row&&a.row.validUntil].filter(Boolean).map(String).sort(),lo=span[0],hi=span[span.length-1];return !!span.length&&ranges.some(r=>(!r[1]||lo<=r[1])&&(!r[0]||hi>=r[0]));}
 /* Сколько ушедших заказов в периоде — для надписи на экране. */
 function archiveScopeCount(ranges){let n=0;archiveIndex.forEach(a=>{if(archiveSpanIn(a,ranges))n++;});return n;}
 /* Ушли из отчётов — строки архива уходят из памяти. */
@@ -85621,7 +85663,7 @@ function storageStatusHTML(){
   (admin&&storageUsage?'<small>DB '+esc(String(Math.max(1,Math.round(storageUsage.usage/1048576))))+' MB</small>':'')+
   (admin&&storageLastAction!=null?'<small data-last-action>Last action '+storageLastAction+' ms</small>':'')+'</div>';
 }
-function storageCloudWarnHide(){cloudSync.warn='';render();}
+function storageCloudWarnHide(){cloudWarnHide();render();}
 /* Упавшее действие молча ничего не делало (аудит 24.11.2026, Н2): ошибка
    страницы — полосой с её текстом, пока не скроют. Ошибку не гасим — консоль и
    тесты (t.errs) её видят. Картинки и скрипты, которые не загрузились, — не она. */
