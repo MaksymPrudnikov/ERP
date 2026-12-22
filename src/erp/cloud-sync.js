@@ -48,8 +48,11 @@ const CLOUD_BLOCK={
  glass:[1000,()=>DB.glassPieceSeq],unit:[500,()=>DB.glassUnitIdSeq],scan:[1000,()=>DB.stationScanSeq],
  offcut:[100,()=>DB.stockOffcutSeq],batch:[20,()=>typeof salesBatchTop==='function'?salesBatchTop():0],journal:[50,()=>finJournalTop()]};
 let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,vers:new Map(),out:[],parked:0,parkN:0,replay:[],scanFail:[],warnNames:[],intent:null,lost:new Set(),lostGrp:new Set(),blocks:new Map(),blockDirty:new Set(),refresh:new Set(),
- uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',at:''};
+ uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
+/* Строки без хозяина здесь — не лишние: хозяин на сервере (заказ закрыт этому человеку или ещё не пришёл). Download — тоже. */
+let cloudDownloading=false;
+function cloudKeepsRows(){return cloudSync.on||cloudDownloading;}
 function cloudKey(tbl,id){return tbl+'\u0000'+id;}
 /* Следующий внутренний номер name. Без связи — local, как раньше; связь
    есть, а блока нет (ещё не пришёл или кончился без сети) — тоже local, с
@@ -342,17 +345,21 @@ async function cloudColdOf(owners){
  }
  return out;
 }
+/* Клиента удалили на другом компьютере, а здесь ему в это время сделали заказ или оплату: оба принимались, и заказ
+   оставался ничьим, а копию базы Import не брал (аудит 22.12.2026, №23). Карточка возвращается — на сервер и всем. */
+function cloudCustomerUsed(id){return customerHasReferences(id)||typeof soDraft!=='undefined'&&!!soDraft&&soDraft.customerId===id;}
 /* Серверные строки → база этого компьютера (как запись другой вкладки:
    storageApplySaved). asked — ключи, о которых спрашивали: нет в ответе —
    строки нет на сервере, у нас её тоже не будет. */
 function cloudApplyServer(rows,asked,ops){
- const s=cloudSync,list=[],seen=new Set();
+ const s=cloudSync,list=[],seen=new Set(),back=[];
  rows.forEach(r=>{
   if(r.tbl===CLOUD_UPLOAD.tbl){if(r.id===CLOUD_UPLOAD.id)cloudBaseSeen(r.deleted?null:cloudUploadOf(r));return;}
   const k=cloudKey(r.tbl,r.id);seen.add(k);
   if(r.deleted){
    const b=storageBase.get(r.tbl);
    if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}
+   if(!asked&&r.tbl==='customer'&&b&&b.has(r.id)&&cloudCustomerUsed(r.id)){back.push({tbl:r.tbl,id:r.id,seq:b.get(r.id).s||0,data:b.get(r.id).t});return;}
    if(asked||r.tbl==='_archive'||b&&b.has(r.id))list.push({tbl:r.tbl,id:r.id,del:true});
    return;
   }
@@ -372,7 +379,9 @@ function cloudApplyServer(rows,asked,ops){
   list.push({tbl:r.tbl,id:r.id,seq:+r.seq||0,data:cloudText(r.data),warm:r.tbl!=='_archive'});
  });
  if(asked)asked.forEach(a=>{const k=cloudKey(a.tbl,a.id);if(seen.has(k))return;if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}list.push({tbl:a.tbl,id:a.id,del:true});});
+ const out=back.length?cloudOutbox(back):null;if(out)ops.push(...out.ops);
  cloudWriteLocal(list,ops);
+ if(out){out.done();cloudWarn(back.map(c=>{const x=DB.customer.find(x=>x.id===c.id);return x&&(x.displayName||x.legalName)||'Customer';}).join(', ')+': deleted on another computer, kept here — has orders.');}
  return list.length;
 }
 function cloudWriteLocal(list,ops){
@@ -639,13 +648,13 @@ async function cloudSyncTick(){
  /* Не пишет эта вкладка — склад cloud ведёт другая: и блоки номеров потом
     перечитать. */
  if(!storageWriter||storageStale||storageRecovery){s.loaded=false;s.blocksRead=false;}
- else if(cloudConfig().session&&!storageFailed&&!s.busy){
+ else if(cloudConfig().session&&!storageFailed&&!s.busy&&!s.oldTab){
   s.running=true;
   try{
    if(!s.loaded)await cloudLoad();
    /* Чья это база: до первой отправки и перед каждой (cloudBaseCheck). */
    if(s.loaded&&s.on&&storageWriter&&!s.newBase&&(s.base==null||s.out.some(c=>!c.hold)))await cloudBaseCheck();
-   if(s.loaded&&s.on&&storageWriter&&!s.newBase){await cloudPushAll();await cloudRightsCheck();await cloudPull();await cloudBlocksFill();s.offline=false;s.error='';s.down='';s.wait=CLOUD_POLL_MS;s.at=new Date().toISOString();}
+   if(s.loaded&&s.on&&storageWriter&&!s.newBase&&!s.oldTab){await cloudPushAll();await cloudRightsCheck();await cloudPull();await cloudBlocksFill();s.offline=false;s.error='';s.down='';s.wait=CLOUD_POLL_MS;s.at=new Date().toISOString();}
   }catch(e){
    /* Просрочен вход: сырой ответ сервера людям ни о чём не говорит. */
    const kind=cloudErrorKind(e);s.offline=false;s.error='';s.down='';
@@ -664,8 +673,8 @@ function cloudWaiting(){
  const c=left.find(c=>c.hold.why==='login');if(!c)return {n,why:'retry'};
  const u=(DB.user||[]).find(u=>u&&u.email&&u.email===c.by);return {n,why:u&&u.name||c.by||'another sign-in'};
 }
-/* Полоса сверху, на станции тоже: на сервере кончилось место — новое копится только здесь. */
-function cloudServerFullText(){const s=cloudSync,{n}=cloudWaiting();return s.on&&s.down==='Server is full'?'Server is full. '+(n?n+' changes wait on this computer. ':'')+'Tell admin.':'';}
+/* Полоса сверху, на станции тоже: вышла новая версия; на сервере кончилось место — новое копится только здесь. */
+function cloudAlertText(){const s=cloudSync,{n}=cloudWaiting();if(s.on&&s.oldTab)return 'A new version is out. Reload to sync.';return s.on&&s.down==='Server is full'?'Server is full. '+(n?n+' changes wait on this computer. ':'')+'Tell admin.':'';}
 /* За тем же компьютером входит другой человек — сначала уходит очередь прежнего, под его входом. Не успела за
    CLOUD_BEFORE_MS (нет связи, сервер занят) — ждёт его в очереди (by). */
 let CLOUD_BEFORE_MS=15000;
@@ -680,6 +689,7 @@ function cloudSyncText(){
  if(s.busy)return s.busy;
  if(!s.on)return '';
  if(s.newBase)return 'Server has a new database · Download';
+ if(s.oldTab)return 'New version · Reload'+(n?' · '+n+' waiting':'');
  if(!cloudConfig().session)return 'Sign in to sync'+(n?' · '+n+' waiting':'');
  if(s.offline)return 'Offline · '+n+' waiting';
  if(s.down)return s.down+(n?' · '+n+' waiting':'');
@@ -736,9 +746,22 @@ function cloudBaseSeen(id){
  if(s.base==null){s.base=now;storageWrite([],[['base',now]]);return;}
  if(id==null||now!==s.base)s.newBase=true;
 }
+/* Версия программы на сервере — в той же строке отметки (ver). Вкладка со вчера на другом компьютере записывает строки без
+   граф, которых ещё не знает, и новые данные пропадали молча (аудит 22.12.2026, №22). Её версия меньше — она ничего не
+   отправляет и просит Reload; больше — поднимает отметку. Перезагрузили, а версия та же (сайт вернули назад) — работает
+   дальше: второй раз на ту же версию не останавливает. */
+const CLOUD_VER_KEY='glass_farm_cloud_ver';
+function cloudAppVersion(){return typeof ERP_VERSION!=='undefined'?+ERP_VERSION||0:0;}
+async function cloudVersionCheck(r){
+ const s=cloudSync,my=cloudAppVersion();let x=null;try{x=JSON.parse(cloudText(r.data));}catch(e){}
+ if(!my||!x||typeof x!=='object')return;
+ const v=+x.ver||0;
+ if(v>my){let seen='';try{seen=sessionStorage.getItem(CLOUD_VER_KEY)||'';sessionStorage.setItem(CLOUD_VER_KEY,String(v));}catch(e){}if(seen!==String(v))s.oldTab=true;return;}
+ if(v<my)await cloudRpc('erp_apply',{command_id:'ver-'+cloudId(),build:storageBuildId(),device:cloudDevice(),expect:[{tbl:r.tbl,id:r.id,ver:r.ver}],changes:[{tbl:r.tbl,id:r.id,seq:0,data:JSON.stringify(Object.assign({},x,{ver:my}))}]});
+}
 async function cloudBaseCheck(){
  const got=await cloudRpc('erp_get',{keys:[CLOUD_UPLOAD]}),r=Array.isArray(got)&&got.find(x=>x.tbl===CLOUD_UPLOAD.tbl&&!x.deleted);
- if(r){cloudBaseSeen(cloudUploadOf(r));return;}
+ if(r){cloudBaseSeen(cloudUploadOf(r));await cloudVersionCheck(r);return;}
  /* Отметки нет: сервер залит до неё (номера изменений есть) — как прежде;
     пуст — его очистили. */
  const any=await cloudRpc('erp_changes',{since:0,lim:1});
@@ -822,7 +845,7 @@ function cloudDownload(){
   /* Связь снимается перед самой заменой (замена сама на сервер не уходит),
      а не раньше: Cancel на «Replace this browser database?» оставляет связь,
      версии и очередь этого ПК как были (аудит 25.10.2026, A-1). */
-  const ok=await storageImportState(state,{test:storageTest,cold:[],archive,cloud:true,before:()=>cloudSaveAll('',0,null)});
+  let ok;cloudDownloading=true;try{ok=await storageImportState(state,{test:storageTest,cold:[],archive,cloud:true,before:()=>cloudSaveAll('',0,null)});}finally{cloudDownloading=false;}
   if(!ok)return false;
   await cloudSaveAll(url,since,vers,up?up.id:'');cloudSoon();return true;
  });

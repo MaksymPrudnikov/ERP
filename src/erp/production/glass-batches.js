@@ -474,6 +474,8 @@ function glassPieceSeqTop(){
  DB.glassPieceSeq=top;
 }
 function glassUnitSeqTop(){DB.glassUnitIdSeq=Math.max(Number.isSafeInteger(DB.glassUnitIdSeq)&&DB.glassUnitIdSeq>0?DB.glassUnitIdSeq:0,...DB.glassUnitId.flatMap(r=>r.ids.map(unitIdNumber)));}
+/* Номера стёкол и юнитов удалённого заказа. */
+function glassPieceDropOrder(id){const other=r=>!r.key.startsWith(id+'|');DB.glassPiece=(DB.glassPiece||[]).filter(other);DB.glassUnitId=(DB.glassUnitId||[]).filter(other);}
 function normalizeGlassBatches(){
  if(!Array.isArray(DB.glassBatch))DB.glassBatch=[];
  if(!Array.isArray(DB.glassPiece))DB.glassPiece=[];
@@ -483,9 +485,11 @@ function normalizeGlassBatches(){
  /* F5 своей базы (normalizeSame): история не перебирается, только открытые заказы. */
  const orders=normalizeSame?(DB.salesOrder||[]).filter(o=>!salesOrderSettled(o)):(DB.salesOrder||[]),own=normalizeSame?new Set(orders.map(o=>o.id)):null;
  const byLine=()=>{const m=new Map();DB.glassBatch.forEach(batch=>batch.items.forEach((item,index)=>{const part=batch.parts[item.part];if(!part||own&&!own.has(part.orderId))return;const k=part.orderId+'|'+part.lineId;let a=m.get(k);if(!a)m.set(k,a=[]);a.push({batch,item,index,part});}));return m;};
- const ownOrder=r=>orderIds.has(r.key.slice(0,r.key.indexOf('|')));
+ /* С сервером номера заказа, которого здесь не видно, — чужие, а не лишние: старт стирал их у всех (аудит 22.12.2026, №5). Номера
+    удалённого заказа убирает сам Delete (glassPieceDropOrder). */
+ const ownOrder=r=>cloudKeepsRows()||orderIds.has(r.key.slice(0,r.key.indexOf('|')));
  if(normalizeSame)DB.glassPiece=DB.glassPiece.filter(ownOrder);
- else DB.glassPiece=DB.glassPiece.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===4&&Array.isArray(r.ids)&&orderIds.has(r.key.split('|')[0]))
+ else DB.glassPiece=DB.glassPiece.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===4&&Array.isArray(r.ids)&&ownOrder(r))
   .map(r=>{
    const out={key:r.key,ids:r.ids.map(id=>glassPieceValid(id)&&!ids.has(id)?(ids.add(id),id):'')};
    if(r.extra&&typeof r.extra==='object'){const extra={};Object.keys(r.extra).filter(nr=>/^(NCR|R)\d+$/.test(nr)&&Array.isArray(r.extra[nr])).forEach(nr=>{extra[nr]=r.extra[nr].map(id=>glassPieceValid(id)&&!ids.has(id)?(ids.add(id),id):'');});if(Object.keys(extra).length)out.extra=extra;}
@@ -535,7 +539,7 @@ function normalizeGlassBatches(){
  if(!Array.isArray(DB.glassUnitId))DB.glassUnitId=[];
  const unitIds=new Set(),unitKeys=new Set();
  if(normalizeSame)DB.glassUnitId=DB.glassUnitId.filter(ownOrder);
- else DB.glassUnitId=DB.glassUnitId.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===2&&Array.isArray(r.ids)&&orderIds.has(r.key.split('|')[0])&&!unitKeys.has(r.key)&&unitKeys.add(r.key))
+ else DB.glassUnitId=DB.glassUnitId.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===2&&Array.isArray(r.ids)&&ownOrder(r)&&!unitKeys.has(r.key)&&unitKeys.add(r.key))
   .map(r=>({key:r.key,ids:r.ids.map(id=>unitIdValid(id)&&!unitIds.has(id)?(unitIds.add(id),id):'')}));
  glassUnitSeqTop();
  const ctx=glassPieceCtx();orders.forEach(o=>glassPieceEnsure(o,ctx));

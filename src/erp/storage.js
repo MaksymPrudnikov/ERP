@@ -464,7 +464,7 @@ if(typeof window!=='undefined'){
 }
 function storageReload(){location.reload();}
 function storageAlertHTML(){
- const text=storageRecovery?'Database recovery needed. '+(storageLastError||''):!navigator.locks?'This browser cannot coordinate editing. Open Glass Farm in a current Chrome, Edge, Firefox or Safari.':storageStale?storageReadOnlyText():storageLastError||(storageUsageFull()?'Storage almost full. Export and tell admin.':'')||(typeof cloudServerFullText==='function'?cloudServerFullText():'');
+ const text=storageRecovery?'Database recovery needed. '+(storageLastError||''):!navigator.locks?'This browser cannot coordinate editing. Open Glass Farm in a current Chrome, Edge, Firefox or Safari.':storageStale?storageReadOnlyText():storageLastError||(storageUsageFull()?'Storage almost full. Export and tell admin.':'')||(typeof cloudAlertText==='function'?cloudAlertText():'');
  /* Скан, который сервер не принял и повтор не помог (erp/cloud-sync,
     cloudReplayRun): видно и на станции, пока не скроют. */
  const fail=!text&&typeof cloudSync!=='undefined'&&cloudSync.scanFail||[];
@@ -472,7 +472,7 @@ function storageAlertHTML(){
  if(fail.length)return '<span data-scan-fail>Not saved on the server: '+esc(fail.slice(0,3).map(f=>(f.undo?'Undo ':'')+f.piece+' · '+f.station).join(', ')+(fail.length>3?' +'+(fail.length-3)+' more':''))+'. Scan again.</span><button type="button" '+onAct('click',cloudScanFailHide)+'>Hide</button>';
  if(!text)return '';
  return '<span>'+esc(text)+'</span>'+
-  (storageStale?'<button type="button" '+onAct('click',storageReload)+'>Reload</button>':'')+
+  (storageStale||typeof cloudSync!=='undefined'&&cloudSync.oldTab?'<button type="button" '+onAct('click',storageReload)+'>Reload</button>':'')+
   (storageFailed&&!storageStale?'<button type="button" '+onAct('click',storageRetry)+'>Retry save</button>':'')+
   (!storageWriter&&!storageRecovery&&!storageStale&&navigator.locks?'<button type="button" '+onAct('click',storageTakeControl)+'>Edit here</button>':'')+
   (storageRecovery?'<button type="button" '+onAct('click',storageExportRecovery)+'>Export original data</button>':'')+

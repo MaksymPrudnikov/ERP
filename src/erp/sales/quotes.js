@@ -117,7 +117,7 @@ function salesQuoteDeleteGroup(o){
  const ids=new Set(ms.map(m=>m.id));
  DB.salesOrder=DB.salesOrder.filter(x=>!ids.has(x.id));
  if((soEdit&&ids.has(soEdit))||(soQuoteCopyOf&&ids.has(soQuoteCopyOf))){soEdit=null;soDraft=null;soQuoteCopyOf=null;}
- salesPruneOrphanShapes();touch();render();
+ salesPruneOrphanShapes(salesOwnShapeText([...ids]));touch();render();
 }
 
 /* ------------------------------ Экран ----------------------------------- */

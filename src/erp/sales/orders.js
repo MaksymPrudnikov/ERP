@@ -121,10 +121,10 @@ function salesDraftDrop(discard){
  soSavedBaseline=null;
  /* Строки заказа дорисовываются в простое и читают soDraft (views/list-window). */
  listWindowDrop('.sales-lines-table');
- const restored=!!discard&&salesShapeSnapshotRestore();
+ const restored=!!discard&&salesShapeSnapshotRestore(),own=salesOwnShapeText([soEdit]);
  if(typeof salesBridge!=='undefined'&&salesBridge&&typeof sEdit!=='undefined'){sEdit=null;sDraft=null;}
  salesExcelReset();soEdit=null;soDraft=null;soMakeupId=null;soSelectedLines=new Set();soOpenSectionKey=null;soPricingLineId=null;soServiceLineId=null;soServiceOrderOpen=false;soContactOpen=false;soContactMenu=false;soMailOpen=false;soMailText='';soMailError='';soGlassOpen=true;soStockPickerOpen=false;salesBridge=null;soQuoteCopyOf=null;soCopyOf=null;soShapeSnapshot=null;soShapeConflicts=new Set();
- if(salesPruneOrphanShapes()||restored)touch();
+ if(salesPruneOrphanShapes(own)||restored)touch();
  /* Заказ из архива на просмотре — его записи уходят из DB (erp/archive). */
  if(typeof archiveVisitEnd==='function')archiveVisitEnd();
 }
@@ -162,7 +162,7 @@ function salesOrderSaveDraft(){
   soDraft.updatedAt=new Date().toISOString();if(!soDraft.createdAt)soDraft.createdAt=soDraft.updatedAt;
   soDraft.priceBook=salesPriceBookOf(soDraft);
   if(soEdit==='new')DB.salesOrder.push(soDraft);else{const i=DB.salesOrder.findIndex(x=>x.id===soEdit);if(i>=0)DB.salesOrder[i]=soDraft;else DB.salesOrder.push(soDraft);}
-  normalizeSalesOrderIn(soDraft.id);salesPruneOrphanShapes();salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id));
+  normalizeSalesOrderIn(soDraft.id);salesPruneOrphanShapes(salesOwnShapeText([soDraft.id]));salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id));
   soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;
   return true;
  },salesOrderScope(soEdit));
@@ -386,7 +386,7 @@ function salesOrderSaveCommand(opts){
  if(soEdit==='new')DB.salesOrder.push(soDraft);else{const i=DB.salesOrder.findIndex(x=>x.id===soEdit);if(i>=0)DB.salesOrder[i]=soDraft;else DB.salesOrder.push(soDraft);}
  if(typeof finCaptureTerms==='function')finCaptureTerms(soDraft);
  if(typeof finReleaseCurrency==='function')finReleaseCurrency(soDraft);
- normalizeSalesOrderIn(soDraft.id);if(typeof glassPieceEnsure==='function'){glassPieceEnsure(DB.salesOrder.find(x=>x.id===soDraft.id));salesDropStaleHolds(DB.salesOrder.find(x=>x.id===soDraft.id));}shippingSyncOrder(DB.salesOrder.find(x=>x.id===soDraft.id));soQuoteCopyOf=null;salesPruneOrphanShapes();salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id),pre&&pre.measures);soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;touch();return true;
+ normalizeSalesOrderIn(soDraft.id);if(typeof glassPieceEnsure==='function'){glassPieceEnsure(DB.salesOrder.find(x=>x.id===soDraft.id));salesDropStaleHolds(DB.salesOrder.find(x=>x.id===soDraft.id));}shippingSyncOrder(DB.salesOrder.find(x=>x.id===soDraft.id));soQuoteCopyOf=null;salesPruneOrphanShapes(salesOwnShapeText([soDraft.id]));salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id),pre&&pre.measures);soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;touch();return true;
 }
 /* Экран рисует salesOrderSave после записи: внутри команды указатели
    отрисовки выключены, и заказ на 500 строк искал фигуру каждой строки
@@ -419,7 +419,7 @@ function salesOrderDelete(id){
    if(typeof shippingDropOrder==='function')shippingDropOrder(id);
   }
   if(typeof finReleaseOrder==='function')finReleaseOrder(id);
-  DB.salesOrder.splice(DB.salesOrder.indexOf(x),1);salesPruneOrphanShapes();return true;
+  DB.salesOrder.splice(DB.salesOrder.indexOf(x),1);salesPruneOrphanShapes(salesOwnShapeText([id]));if(typeof glassPieceDropOrder==='function')glassPieceDropOrder(id);return true;
  });
  /* Открытый черновик удалённого заказа (Delete из Optimization) закрывается:
     его Save вернул бы заказ в базу. */
@@ -1948,8 +1948,20 @@ function salesDropLineOwnedShape(line){
    убирало форму, закрытие черновика нет).
 
    Пока фигура открыта в редакторе, уборка не идёт: редактор держит её НОМЕР в
-   списке, и сдвиг списка записал бы правку в чужую фигуру. */
-function salesPruneOrphanShapes(){
+   списке, и сдвиг списка записал бы правку в чужую фигуру.
+
+   С сервером «ничья» фигура чаще всего чужая: её заказ ещё не пришёл (связь оборвалась между порциями) или закрыт этому
+   человеку в Access. Старт такого компьютера стирал на сервере чертежи всего цеха (аудит 22.12.2026, №5). Поэтому убирается
+   только та, чьего хозяина убрали здесь: own — записанные прежде строки этих заказов (salesOwnShapeText), и та, которой на
+   сервере ещё не было. */
+function salesOwnShapeText(ids){
+ const b=storageBase.get('salesOrder');
+ return (ids||[]).map(function(id){const r=b&&b.get(id);return r&&r.t||'';}).join('')+(typeof soDraft!=='undefined'&&soDraft?JSON.stringify(soDraft.lines||[]):'');
+}
+function salesShapeOrphanHere(s,own){
+ return !cloudKeepsRows()||[s.id,s.ownerLineId].some(function(k){return k&&own&&own.includes(k);})||cloudSync.loaded&&!cloudSync.vers.has(cloudKey('shapeDef',s.id));
+}
+function salesPruneOrphanShapes(own){
  if(typeof sEdit!=='undefined'&&sEdit!==null)return 0;
  if(!Array.isArray(DB.shapeDef))return 0;
  const ids=new Set(),lineIds=new Set();
@@ -1964,7 +1976,7 @@ function salesPruneOrphanShapes(){
  /* Чертёж Recut (erp/quality/recut) держит свои формы сам. */
  (DB.recut||[]).forEach(function(r){if(!r||!r.shapeRef)return;[r.shapeRef].concat(Object.values(r.liteShapes||{})).forEach(function(x){if(x&&x.id)ids.add(x.id);});});
  const before=DB.shapeDef.length;
- DB.shapeDef=DB.shapeDef.filter(function(s){return s&&(ids.has(s.id)||(s.ownerLineId&&lineIds.has(s.ownerLineId)));});
+ DB.shapeDef=DB.shapeDef.filter(function(s){return s&&(ids.has(s.id)||(s.ownerLineId&&lineIds.has(s.ownerLineId))||!salesShapeOrphanHere(s,own));});
  return before-DB.shapeDef.length;
 }
 function salesLineInSavedOrder(lineId){

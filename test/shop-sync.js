@@ -211,6 +211,71 @@ module.exports = async function ({ page, eq, ok }) {
     });
   }
 
+  /* №5 (аудит 22.12.2026): заказ не пришёл (связь оборвалась между порциями) или закрыт этому человеку — старт программы
+     считал его чертежи и номера стёкол ничьими и стирал их на сервере, у всего цеха. */
+  await run(2, async ({ pcs: [, B], seed, srv, tick, f5, quiet }) => {
+    const n = async () => [await srv.count('shapeDef'), await srv.count('glassPiece'), await srv.count('glassUnitId')], was = await n();
+    await B.p.evaluate(async id => { storageApplyRecords([{ tbl: 'salesOrder', id, del: true }]); storageWrite([{ tbl: 'salesOrder', id, del: true }]); await storageFlush(); await storageIdbMetaPut('build', 'old'); await storageIdbMetaPut('counted', 'old'); }, seed.id);
+    await f5(B); await tick(B); await B.p.evaluate(() => storageSweep()); await quiet();
+    ok('№5: в базе есть чертежи и номера', was.every(x => x > 0), was);
+    eq('№5: старт без заказа ничего не удалил на сервере', await n(), was);
+    eq('№5: … и здесь чертежи на месте', await B.p.evaluate(() => DB.shapeDef.length > 0 && DB.glassPiece.length > 0), true);
+  });
+  await run(2, async ({ pcs: [A, B], seed, srv, tick }) => {
+    const shapes = () => srv.count('shapeDef'), was = await shapes();
+    const q = await A.p.evaluate(() => { const id = oqOrder(DB.customer[0], { kind: 'quote' }); salesDraftDrop(); return id; }); await tick(A); await tick(B);
+    ok('№5: чертежи новой квоты на сервере', await shapes() > was);
+    await A.p.evaluate(id => { window.confirm = () => true; salesQuoteDeleteGroup(salesRecord(id)); }, q); await tick(A); await tick(B);
+    eq('№5: удалили квоту здесь — её чертежи убраны', [await shapes(), await B.p.evaluate(() => DB.shapeDef.length)], [was, was]);
+    await A.p.evaluate(id => { tab = 'sales'; salesOrderEdit(id); const l = soDraft.lines[1].id; soDraft.lines = soDraft.lines.filter(x => x.id !== l); salesOrderSave(); salesDraftDrop(); }, seed.id); await tick(A);
+    ok('№5: убрали строку заказа — её чертёж убран', await shapes() < was, [await shapes(), was]);
+  });
+
+  /* №22: вкладка со старой версией не отправляет строки без новых граф, а просит Reload. */
+  await run(2, async ({ pcs: [A, B], seed, srv, tick, f5 }) => {
+    const ver = async () => JSON.parse((await srv.row('_upload', 'state')).data).ver, bar = x => x.p.evaluate(() => { afterRender(); const el = document.getElementById('storageAlert'); return el && !el.hidden ? el.textContent : ''; });
+    await po(B, seed.id, 'PO-B1'); await tick(B); const my = await B.p.evaluate(() => cloudAppVersion());
+    ok('№22: версия программы известна', my >= 5412, my); eq('№22: отметка на сервере поднята', await ver(), my);
+    await tick(A); await A.p.evaluate(() => { ERP_VERSION = 99999; }); await po(A, seed.id, 'PO-NEW'); await tick(A); await tick(A);
+    eq('№22: новая версия подняла отметку и пишет', [await ver(), await poAt(srv, seed.id)], [99999, 'PO-NEW']);
+    const c = await B.p.evaluate(() => oqCustomer({ legalName: 'Old Tab', code: 'OT-1' }).id); await tick(B); await tick(B);
+    eq('№22: старая вкладка не отправляет и просит Reload', [!!(await srv.row('customer', c)), await B.p.evaluate(() => cloudSyncText()), await bar(B)], [false, 'New version · Reload · 1 waiting', 'A new version is out. Reload to sync.Reload']);
+    await f5(B); await tick(B); await tick(B);
+    eq('№22: перезагрузили — правка ушла, не застряла и на прежней версии', [!!(await srv.row('customer', c)), await B.p.evaluate(() => cloudSyncText())], [true, 'Synced']);
+  });
+
+  /* №24: порядок «Если с сервером беда» из руководства Users: Export → новый пустой сервер → Import → Upload → Download. */
+  await run(1, async ({ pcs: [A], seed, tick }) => {
+    await A.p.evaluate(p => shopScan(p, 'Op'), seed.pieces[0]); await tick(A);
+    /* Содержание строк, а не порядок полей: команда дописывает поле в конец, Import складывает их по схеме. */
+    const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((m, k) => (m[k] = canon(v[k]), m), {}) : v;
+    const rows = async x => (await x.p.evaluate(() => [...storageBase].filter(([t]) => t !== '_meta' && t !== 'authEvent').flatMap(([t, m]) => [...m].map(([id, r]) => [t, id, r.t])))).map(([t, id, j]) => t + '|' + id + '|' + JSON.stringify(canon(JSON.parse(j)))).sort();
+    const file = await A.p.evaluate(async () => new Blob(storageExportParts(await storageColdAll(), await storageIdbArchiveAll())).text()), was = await rows(A);
+    const srv2 = await require('./cloud-server')([]), open = async i => {
+      const x = await page(); await x.p.exposeFunction('a9rpc', (fn, a) => srv2.rpc(fn, a));
+      await x.p.evaluate(i => { window.confirm = () => true; window.GF_CLOUD_MANUAL = true; cloudRpc = (n, a) => window.a9rpc(n, a); cloudConfigSave({ url: 'https://new.invalid', key: 'k', device: 'n' + i, session: { access: 'x', refresh: 'y', exp: Date.now() + 864e5, email: 'admin@glass-erp.test' } }); }, i);
+      return x;
+    };
+    const C = await open(1), D = await open(2);
+    const up = await C.p.evaluate(async t => { await storageImportFile(new File([t], 'copy.ndjson')); await storageFlush(); const ok = await cloudUpload(); return [ok, cloudSync.error]; }, file);
+    const down = await D.p.evaluate(async () => { const ok = await cloudDownload(); await storageFlush(); return [ok, cloudSync.error, cloudSyncText()]; });
+    eq('№24: копия загружена на новый сервер, второй компьютер её скачал', [up, down], [[true, ''], [true, '', 'Synced']]);
+    const c = await rows(C), d = await rows(D), diff = (a, b) => a.filter(x => !b.includes(x)).map(x => x.slice(0, 400));
+    eq('№24: … строки те же, что были: пропали / появились', [diff(was, c).slice(0, 5), diff(c, was).slice(0, 5), diff(c, d).slice(0, 5), diff(d, c).slice(0, 5)], [[], [], [], []]);
+    await C.c.close(); await D.c.close(); await srv2.close();
+  });
+
+  /* №23: клиента удалили на одном компьютере, на другом ему в это время сделали заказ. */
+  await run(2, async ({ pcs: [A, B], srv, tick, quiet }) => {
+    const c = await A.p.evaluate(() => { const x = oqCustomer({ legalName: 'Twice Ltd', code: 'TW-1' }); return x.id; }); await tick(A); await tick(B);
+    B.offline = true; const o = await B.p.evaluate(id => { const n = oqOrder(DB.customer.find(x => x.id === id)); salesDraftDrop(); return n; }, c);
+    await A.p.evaluate(id => { window.confirm = () => true; customerDelete(id); }, c); await tick(A);
+    eq('№23: удалён на сервере', !!(await srv.row('customer', c)), false);
+    B.offline = false; await quiet();
+    eq('№23: у клиента есть заказ — карточка вернулась всем', [!!(await srv.row('customer', c)), ...(await Promise.all([A, B].map(x => x.p.evaluate(([c, o]) => !!DB.customer.find(x => x.id === c) && salesRecord(o).customerId === c, [c, o]))))], [true, true, true]);
+    eq('№23: … об этом сказано', await B.p.evaluate(() => cloudSync.warn), 'Twice Ltd: deleted on another computer, kept here — has orders.');
+  });
+
   /* А4: отклонено несколько команд — предупреждение называет все, а не последнюю. */
   await run(2, async ({ pcs: [A, B], srv, tick }) => {
     const ids = await A.p.evaluate(() => { const c = DB.customer[0]; const a = oqOrder(c); salesDraftDrop(); const b = oqOrder(c); salesDraftDrop(); return [a, b]; });
