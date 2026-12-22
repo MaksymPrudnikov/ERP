@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TleQMf0DBMp+oT3LpB2X+p/lPZgP2NEpzrLOpVcRDag=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RKGBkHcTlT/8YDFwq8km01CFVMUf59seEmidXorG0WQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5289,7 +5289,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='bcf827b47494',ERP_VERSION=50424;
+var ERP_BUILD='19f110a1793d',ERP_VERSION=50425;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -36102,11 +36102,13 @@ function salesPricingThickness(line,order){
    существует, функция возвращала `ok:false`, и отверстия, петли, зажимы, нотчи,
    вырезы и радиусы молча оставались без ставки: в счёте `Rate required` вместо
    денег. Кромка так считалась уже давно — тело отстало. */
-function salesLineThicknessGroups(line,order){
+/* on — только эти лайты (функция номера лайта): у стекла со своей формой работы свои (salesLineShapeParts). */
+function salesLineThicknessGroups(line,order,on){
  order=salesOrderArg(order);
  const m=line&&order?salesMakeupById(order,line.makeupId):null,out=[],index=Object.create(null);
  if(!m)return out;
- (m.panes||[]).forEach(p=>{
+ (m.panes||[]).forEach((p,i)=>{
+  if(on&&!on(i))return;
   salesPanePlies(p).forEach(ply=>{
    const ctx=salesPricingBandFor(ply.mm,order);
    const key=String(ctx.thickness);
@@ -36123,8 +36125,8 @@ function salesLineThicknessGroups(line,order){
    одной строкой на две штуки, а не двумя строками по одной. */
 /* Группы — по толщине, а строка счёта — по строке таблицы работы: 5 и 6 мм
    в одной строке таблицы дают одну строку счёта, их количество складывается. */
-function salesPerGlassRows(line,build,order){
- const groups=salesLineThicknessGroups(line,order);
+function salesPerGlassRows(line,build,order,on){
+ const groups=salesLineThicknessGroups(line,order,on);
  if(!groups.length)return build(salesPricingThickness(line,order));
  const rows=[],byKey=Object.create(null);
  groups.forEach(g=>{
@@ -36142,8 +36144,8 @@ function salesPerGlassRows(line,build,order){
    растёт, и занизить счёт хуже, чем завысить. Сегодня ни одна из этих ставок от
    полосы не зависит, поэтому цифры это не меняет, — но перестаёт молча терять
    ставку у юнита из разных стёкол. */
-function salesThickestGlassCtx(line,order){
- const v=salesLineGlassThicknesses(line,order);
+function salesThickestGlassCtx(line,order,on){
+ const v=salesLineGlassThicknesses(line,order,on);
  if(!v.length)return salesPricingThickness(line,order);
  return salesPricingBandFor(v[v.length-1],order);
 }
@@ -36408,7 +36410,8 @@ function salesChargeUnitAmount(row,rate){return rate==null?null:Math.max(row.bas
    начисления, решает сам расчёт: элемент убран — количество по ключу
    уменьшилось. Второго описания ключей всех видов работ нет. Форма строки
    своя — правится она; общая с другой строкой или из библиотеки — строке
-   делается своя копия, остальные строки не меняются. */
+   делается своя копия, остальные строки не меняются. Работа уходит и со своих
+   форм стёкол (Own shape, 22.12.2026). */
 /* Кромка приходит из обработки кромок формы (окно Edgework) или базовой кромки
    стекла — её убирает salesRemoveEdgeCharge ниже. */
 function salesShapeChargeRemovable(key){return /^(MI|FEATURE):/.test(String(key||''));}
@@ -36424,30 +36427,42 @@ function salesShapeElements(def,key){
 function salesRemoveShapeCharge(lineId,key){
  const line=(soDraft&&soDraft.lines||[]).find(l=>l.id===lineId);
  if(!line||!salesShapeChargeRemovable(key)||salesLockedLineGuard(line))return false;
- const s=salesShapeByRef(line.shapeRef);if(!s)return false;
- const draft=JSON.parse(JSON.stringify(s)),basis=()=>{const r=salesLineChargeRowsRaw(line,draft).find(x=>x.key===key);return r?r.basis:0;};
- let left=basis(),n=0;if(!(left>0))return false;
- salesShapeElements(draft,key).forEach(e=>{
-  if(!(left>0))return;
-  let undo;
-  if(e.smart){const was=e.smart.corners[e.corner];e.smart.corners[e.corner]='none';undo=()=>{e.smart.corners[e.corner]=was;};}
-  else{const i=e.list.indexOf(e.item);e.list.splice(i,1);undo=()=>{e.list.splice(i,0,e.item);};}
-  const now=basis();if(now<left-1e-9){left=now;n++;}else undo();
+ if(!salesShapeByRef(line.shapeRef))return false;
+ let done=false;
+ salesLineShapeTargets(line).forEach(x=>{
+  const draft=JSON.parse(JSON.stringify(x.shape)),basis=()=>{
+   if(x.lite!=null)salesLiteDraft={lineId:line.id,liteIndex:x.lite,shape:draft};
+   try{const r=salesLineChargeRowsRaw(line,x.lite==null?draft:salesShapeByRef(line.shapeRef)).find(y=>y.key===key);return r?r.basis:0;}finally{salesLiteDraft=null;}
+  };
+  let left=basis(),n=0;if(!(left>0))return;
+  salesShapeElements(draft,key).forEach(e=>{
+   if(!(left>0))return;
+   let undo;
+   if(e.smart){const was=e.smart.corners[e.corner];e.smart.corners[e.corner]='none';undo=()=>{e.smart.corners[e.corner]=was;};}
+   else{const i=e.list.indexOf(e.item);e.list.splice(i,1);undo=()=>{e.list.splice(i,0,e.item);};}
+   const now=basis();if(now<left-1e-9){left=now;n++;}else undo();
+  });
+  if(n){salesPutLineShape(line,x.shape,draft,key,x.lite);done=true;}
  });
- if(!n)return false;
- salesWriteLineShape(line,s,draft,key);return true;
+ if(!done)return false;
+ touch();render();return true;
+}
+/* Формы строки, с которых снимают работу: общая и своя у стёкол, где она есть. */
+function salesLineShapeTargets(line){
+ return [{shape:salesShapeByRef(line.shapeRef),lite:null}].concat(salesLineLites(line,soDraft).map(l=>({shape:salesLineLiteShape(line,l.index),lite:l.index}))).filter(x=>x.shape);
 }
 /* Правленая копия формы — в форму строки: своя форма правится на месте, общая с
-   другими строками или заказами — копируется в новую форму этой строки. */
-function salesWriteLineShape(line,s,draft,key){
+   другими строками или заказами — копируется в новую форму этой строки. lite —
+   своя форма этого стекла, без него — форма строки. */
+function salesPutLineShape(line,s,draft,key,lite){
  const others=(DB.salesOrder||[]).some(o=>o.id!==soDraft.id&&(o.lines||[]).some(l=>l.shapeRef&&l.shapeRef.id===s.id))||soDraft.lines.some(l=>l!==line&&l.shapeRef&&l.shapeRef.id===s.id);
  draft.revision=Math.max(0,Math.floor(+s.revision||0))+1;
  if(s.ownerLineId===line.id&&!others){const i=DB.shapeDef.findIndex(x=>x.id===s.id);DB.shapeDef[i]=normalizeShapeDef(draft);}
  else{const fresh=newShapeDef(draft.type||'rectangle');draft.id=fresh.id;draft.revision=0;draft.ownerLineId=line.id;
-  draft.name=(soDraft.businessNumber||'SO')+' · '+(line.mark||('Line '+(soDraft.lines.indexOf(line)+1)));DB.shapeDef.push(normalizeShapeDef(draft));}
- line.shapeRef=normalizeShapeRef({id:draft.id,revision:draft.revision});
+  draft.name=(soDraft.businessNumber||'SO')+' · '+(line.mark||('Line '+(soDraft.lines.indexOf(line)+1)))+(lite==null?'':' · Lite '+(lite+1));DB.shapeDef.push(normalizeShapeDef(draft));}
+ const ref=normalizeShapeRef({id:draft.id,revision:draft.revision});
+ if(lite==null)line.shapeRef=ref;else line.liteShapes[String(lite)]=ref;
  if(line.chargePricing)delete line.chargePricing[key];
- touch();render();
 }
 /* × у кромки в окне Services (владелец, 26.11.2026: «такие сервисы нельзя
    удалить — почему?»; × = работы нет совсем). С каждой кромки, где стоит эта
@@ -36479,18 +36494,24 @@ function salesRemoveEdgeCharge(lineId,key){
  const s=salesShapeByRef(line.shapeRef)||salesEnsureLineShape(line);if(!s)return false;
  const snap=salesEffectiveProductionSnapshot(line,s,soDraft);if(!snap.valid)return false;
  const ctx=salesPricingFor({},soDraft),hit=op=>{const m=salesEdgeChargeMetaForServiceSet(op,ctx);return !!m&&String(key).indexOf('EDGE:'+m.id+':')===0;};
- const found=[];
- (snap.lites&&snap.lites.length?snap.lites:[{groups:snap.groups}]).forEach(lv=>{if(lv.ownShape)return;(lv.groups||[]).forEach(g=>(g.ops||[]).forEach(op=>{if(hit(op)&&!found.some(f=>f.id===g.id&&f.type===op.type))found.push({id:g.id,type:op.type});}));});
- if(!found.length)return false;
- const draft=JSON.parse(JSON.stringify(s)),clean=(draft.edgeClean||[]).slice();
+ const views=snap.lites&&snap.lites.length?snap.lites:[{groups:snap.groups}];
  const drop=(store,ids,type)=>{if(!store)return;ids.forEach(id=>{if(!store[id])return;store[id]=store[id].filter(op=>op&&op.type!==type);if(!store[id].length)delete store[id];});};
- found.forEach(f=>{
-  const g=(snap.groups||[]).find(x=>x.id===f.id),ids=[f.id].concat(g&&g.parentEdges||[]);
-  drop(draft.edgeOps,ids,f.type);Object.keys(draft.lites||{}).forEach(k=>drop(draft.lites[k]&&draft.lites[k].edgeOps,ids,f.type));
-  if(SHAPE_PRIMARY_FINISHES.indexOf(f.type)>=0&&clean.indexOf(f.id)<0)clean.push(f.id);
+ let done=false;
+ salesLineShapeTargets(line).forEach(x=>{
+  const found=[],edges=x.lite==null?snap.groups||[]:salesShapePhysicalEdges(x.shape);
+  views.filter(lv=>x.lite==null?!lv.ownShape:lv.ownShape&&lv.index===x.lite).forEach(lv=>(lv.groups||[]).forEach(g=>(g.ops||[]).forEach(op=>{if(hit(op)&&!found.some(f=>f.id===g.id&&f.type===op.type))found.push({id:g.id,type:op.type});})));
+  if(!found.length)return;
+  const draft=JSON.parse(JSON.stringify(x.shape)),clean=(draft.edgeClean||[]).slice();
+  found.forEach(f=>{
+   const g=edges.find(y=>y.id===f.id),ids=[f.id].concat(g&&g.parentEdges||[]);
+   drop(draft.edgeOps,ids,f.type);Object.keys(draft.lites||{}).forEach(k=>drop(draft.lites[k]&&draft.lites[k].edgeOps,ids,f.type));
+   if(SHAPE_PRIMARY_FINISHES.indexOf(f.type)>=0&&clean.indexOf(f.id)<0)clean.push(f.id);
+  });
+  if(clean.length)draft.edgeClean=clean;
+  salesPutLineShape(line,x.shape,draft,key,x.lite);done=true;
  });
- if(clean.length)draft.edgeClean=clean;
- salesWriteLineShape(line,s,draft,key);return true;
+ if(!done)return false;
+ touch();render();return true;
 }
 function salesChargeGroupKey(row){
  const p=String(row&&row.key||'').split(':');if(p[0]==='MI'){if(p[1]==='hole')return 'MI:hole:'+(p[2]||'unpriced');return 'MI:'+(p[1]||'');}
@@ -36610,10 +36631,11 @@ function salesLineMuntinMisapplied(line,order){return !!salesLineMuntin(line)&&!
    not to a manually entered Shape thickness. The Shape editor keeps the legacy
    schema field only as an internal calculation input so old saved definitions and
    v4.5 fingerprints remain compatible. */
-function salesLineGlassThicknesses(line,order){
+function salesLineGlassThicknesses(line,order,on){
  order=salesOrderArg(order);
  const m=line&&order?salesMakeupById(order,line.makeupId):null,out=[];if(!m)return out;
- (m.panes||[]).forEach(p=>{
+ (m.panes||[]).forEach((p,i)=>{
+  if(on&&!on(i))return;
   salesPanePlies(p).forEach(ply=>{if(Number.isFinite(ply.mm)&&ply.mm>0&&out.indexOf(ply.mm)<0)out.push(ply.mm);});
  });
  return out.sort((a,b)=>a-b);
@@ -37554,16 +37576,26 @@ salesLineChargeRowsRaw=function(line,draft,order){
      зависят — до выхода по его отсутствию. */
   if(typeof salesExtraServiceRows==='function')salesExtraServiceRows(line,order).forEach(function(row){rows.push(row);});
   var shape=draft||salesLineGeometryShape(line),ctx=salesPricingThickness(line,order);if(!shape)return salesWorkMinArea(line,rows,order).filter(function(x){return x.basis>0;});
-  var items=saved&&Array.isArray(saved.manufacturingItems)?saved.manufacturingItems:[];
+  /* Работы Fabrication — с формы, на которой живёт стекло: общей или своей (Own shape). Одна работа с двух форм — одна строка
+     счёта, количество складывается. */
+  var parts=salesLineShapeParts(line,saved,order),add=function(row){
+    var twin=rows.find(function(r){return r.key===row.key;});
+    if(twin){twin.basis=+(twin.basis+row.basis).toFixed(4);if(twin.source!==row.source)twin.source=twin.source.split(' · ')[0];}else rows.push(row);
+  },put=function(part,list){list.forEach(function(row){add(part.label?Object.assign({},row,{source:row.source+' · '+part.label}):row);});};
   /* Разбор меток общий с обычной веткой расчёта — см. salesManufacturingChargeRows.
      Считается ПО СТЁКЛАМ: отверстие и петля делаются на каждом физическом
      стекле юнита, каждое по своей толщине. */
-  salesPerGlassRows(line,function(c){return salesManufacturingChargeRows(items,c);},order).forEach(function(row){rows.push(row);});
-  var marked=saved?ShapeModule.compute(saved):null,markValid=marked&&marked.valid;
-  var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
+  parts.forEach(function(part){
+    var items=part.shape&&Array.isArray(part.shape.manufacturingItems)?part.shape.manufacturingItems:[];
+    put(part,salesPerGlassRows(line,function(c){return salesManufacturingChargeRows(items,c);},order,part.on));
+  });
   /* Метки на поверхности живут на ОДНОМ стекле, поэтому не множатся: см.
      salesThickestGlassCtx. */
-  salesSurfaceMarkChargeRows(saved&&saved.features,salesThickestGlassCtx(line,order),sandArea,markPerimeter).forEach(function(row){rows.push(row);});
+  parts.forEach(function(part){
+    var marked=part.shape?ShapeModule.compute(part.shape):null,markValid=marked&&marked.valid;
+    var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
+    put(part,salesSurfaceMarkChargeRows(part.shape&&part.shape.features,salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter));
+  });
   /* Кромка тарифицируется ПО ЛАЙТАМ: у пакета 10 + 6 обрабатываются два разных
      стекла, каждое по своей ставке. Раньше строка считалась одним куском, и на
      любой комбинации толщин ставка не находилась вовсе. */
@@ -37617,17 +37649,27 @@ salesLineChargeRowsRaw=function(line,draft,order){
       rows.push(salesChargeRow('EDGE:'+x.id+':'+x.band,x.label+(manyThickness&&x.mm?' · '+Math.round(x.mm*100)/100+' mm':''),salesSoldInches(x.length),'in',x.rate,'Effective Edge Processing',x.from,x.svc));
     });
   }
-  if(saved&&!shapeIsDxfSource(saved)){
+  parts.forEach(function(part){
+    var own=part.shape;if(!own||shapeIsDxfSource(own))return;
     /* Радиус, вырез и нотч меняют форму КАЖДОГО стекла юнита, поэтому считаются
        по стёклам — так же, как отверстия и фурнитура. */
-    var radius=(saved.features||[]).filter(function(f){return f.type==='radius'&&inch(f.radius)>0;}).length;
-    if(radius)salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:radius:'+salesRateBandKey('radiusCorner',c),'Radius Corner',radius,'pc',salesCatalogRate('radiusCorner',c),'Shape feature')];},order).forEach(function(row){rows.push(row);});
-    var cutout=(saved.features||[]).filter(function(f){return f.type==='cutout';}).length;
-    if(cutout)salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:cutout:'+salesRateBandKey('cutout',c),'Cutout',cutout,'pc',salesCatalogRate('cutout',c),'Shape feature')];},order).forEach(function(row){rows.push(row);});
-    salesPerGlassRows(line,function(c){return salesNotchChargeRows(saved,c);},order).forEach(function(row){rows.push(row);});
-  }
+    var radius=(own.features||[]).filter(function(f){return f.type==='radius'&&inch(f.radius)>0;}).length;
+    if(radius)put(part,salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:radius:'+salesRateBandKey('radiusCorner',c),'Radius Corner',radius,'pc',salesCatalogRate('radiusCorner',c),'Shape feature')];},order,part.on));
+    var cutout=(own.features||[]).filter(function(f){return f.type==='cutout';}).length;
+    if(cutout)put(part,salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:cutout:'+salesRateBandKey('cutout',c),'Cutout',cutout,'pc',salesCatalogRate('cutout',c),'Shape feature')];},order,part.on));
+    put(part,salesPerGlassRows(line,function(c){return salesNotchChargeRows(own,c);},order,part.on));
+  });
   return salesWorkMinArea(line,rows,order).filter(function(row){return row.basis>0;});
 };
+/* Формы строки и стёкла, которые на них живут: своя форма (Own shape) — у своего стекла, общая — у остальных. До 22.12.2026 счёт
+   читал только общую: Sandblast, отверстия и вырезы своей формы клиенту не ставились (владелец: «я выбрал сандбласт для
+   определённого стекла»). Своих форм нет — одна часть на все стёкла, счёт прежний. */
+function salesLineShapeParts(line,saved,order){
+  var lites=salesLineLites(line,order),own=lites.map(function(l){return {shape:salesLineLiteShape(line,l.index),label:l.label,on:function(i){return i===l.index;}};});
+  if(!own.some(function(x){return x.shape;}))return [{shape:saved,label:'',on:null}];
+  var shared=lites.some(function(l,k){return !own[k].shape;})?[{shape:saved,label:'',on:function(i){return !own.some(function(x){return x.shape&&x.on(i);});}}]:[];
+  return shared.concat(own.filter(function(x){return x.shape;}));
+}
 /* Минимум площади работы Works за ft² (владелец 17.11.2026): своя карточка
    работы или число заказа по макапу, от стекла не зависит. Фрит и спандрел
    (GLAZE) считают свой минимум сами. Пустая карточка — по настоящей площади. */
@@ -61480,9 +61522,12 @@ function unitCharge(o,l,u,at){
  if(!known)return {stage,after,charge:null,glass:null,works:null};
  /* Работы строки — доля стёкол юнита, прошедших станцию этой работы до at. */
  let works=0;const allTempered=seen.every(x=>x.tempered);
+ /* Доля — от стёкол, которые на эту станцию идут: Sandblast одного стекла юнита сделан — работа сделана вся, а не половина
+    (22.12.2026). */
+ const goes=(x,station)=>{const g=stationGlass(x.id);return !g||!g.c||stationRouteOf(g).codes.includes(station);};
  salesLineChargeRows(l,o).forEach(row=>{
   const rate=salesChargePricingState(l,row,o).effectiveRate;if(rate==null)return;
-  const station=unitRowStation(row),share=station?seen.filter(x=>x.scans.some(s=>s.station===station)).length/seen.length:allTempered?1:0;
+  const station=unitRowStation(row),share=station?seen.filter(x=>x.scans.some(s=>s.station===station)).length/(seen.filter(x=>goes(x,station)).length||seen.length):allTempered?1:0;
   works+=salesChargeUnitAmount(row,rate)*share;
  });
  const base=salesMoney(glass+works);let running=base;
