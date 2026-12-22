@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1SkYeM8qd370qE8kQxuPsDLu7xeMlRtNnTH/NiU+N/A=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ish4CEfJr4S3/TnpJttf3TZShx0bZCvQ6I0bgYYY1wQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5261,8 +5261,9 @@ body.sk-open .shell{visibility:hidden}
 </div>
 <script>
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
-   а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='fefdfad0e888';
+   а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
+   ERP_VERSION — версия документации числом. */
+var ERP_BUILD='874b52d4648c',ERP_VERSION=50413;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -29911,7 +29912,7 @@ function salesQuoteDeleteGroup(o){
  const ids=new Set(ms.map(m=>m.id));
  DB.salesOrder=DB.salesOrder.filter(x=>!ids.has(x.id));
  if((soEdit&&ids.has(soEdit))||(soQuoteCopyOf&&ids.has(soQuoteCopyOf))){soEdit=null;soDraft=null;soQuoteCopyOf=null;}
- salesPruneOrphanShapes();touch();render();
+ salesPruneOrphanShapes(salesOwnShapeText([...ids]));touch();render();
 }
 
 /* ------------------------------ Экран ----------------------------------- */
@@ -32977,8 +32978,11 @@ const CLOUD_BLOCK={
  glass:[1000,()=>DB.glassPieceSeq],unit:[500,()=>DB.glassUnitIdSeq],scan:[1000,()=>DB.stationScanSeq],
  offcut:[100,()=>DB.stockOffcutSeq],batch:[20,()=>typeof salesBatchTop==='function'?salesBatchTop():0],journal:[50,()=>finJournalTop()]};
 let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,vers:new Map(),out:[],parked:0,parkN:0,replay:[],scanFail:[],warnNames:[],intent:null,lost:new Set(),lostGrp:new Set(),blocks:new Map(),blockDirty:new Set(),refresh:new Set(),
- uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',at:''};
+ uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
+/* Строки без хозяина здесь — не лишние: хозяин на сервере (заказ закрыт этому человеку или ещё не пришёл). Download — тоже. */
+let cloudDownloading=false;
+function cloudKeepsRows(){return cloudSync.on||cloudDownloading;}
 function cloudKey(tbl,id){return tbl+'\u0000'+id;}
 /* Следующий внутренний номер name. Без связи — local, как раньше; связь
    есть, а блока нет (ещё не пришёл или кончился без сети) — тоже local, с
@@ -33271,17 +33275,21 @@ async function cloudColdOf(owners){
  }
  return out;
 }
+/* Клиента удалили на другом компьютере, а здесь ему в это время сделали заказ или оплату: оба принимались, и заказ
+   оставался ничьим, а копию базы Import не брал (аудит 22.12.2026, №23). Карточка возвращается — на сервер и всем. */
+function cloudCustomerUsed(id){return customerHasReferences(id)||typeof soDraft!=='undefined'&&!!soDraft&&soDraft.customerId===id;}
 /* Серверные строки → база этого компьютера (как запись другой вкладки:
    storageApplySaved). asked — ключи, о которых спрашивали: нет в ответе —
    строки нет на сервере, у нас её тоже не будет. */
 function cloudApplyServer(rows,asked,ops){
- const s=cloudSync,list=[],seen=new Set();
+ const s=cloudSync,list=[],seen=new Set(),back=[];
  rows.forEach(r=>{
   if(r.tbl===CLOUD_UPLOAD.tbl){if(r.id===CLOUD_UPLOAD.id)cloudBaseSeen(r.deleted?null:cloudUploadOf(r));return;}
   const k=cloudKey(r.tbl,r.id);seen.add(k);
   if(r.deleted){
    const b=storageBase.get(r.tbl);
    if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}
+   if(!asked&&r.tbl==='customer'&&b&&b.has(r.id)&&cloudCustomerUsed(r.id)){back.push({tbl:r.tbl,id:r.id,seq:b.get(r.id).s||0,data:b.get(r.id).t});return;}
    if(asked||r.tbl==='_archive'||b&&b.has(r.id))list.push({tbl:r.tbl,id:r.id,del:true});
    return;
   }
@@ -33301,7 +33309,9 @@ function cloudApplyServer(rows,asked,ops){
   list.push({tbl:r.tbl,id:r.id,seq:+r.seq||0,data:cloudText(r.data),warm:r.tbl!=='_archive'});
  });
  if(asked)asked.forEach(a=>{const k=cloudKey(a.tbl,a.id);if(seen.has(k))return;if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}list.push({tbl:a.tbl,id:a.id,del:true});});
+ const out=back.length?cloudOutbox(back):null;if(out)ops.push(...out.ops);
  cloudWriteLocal(list,ops);
+ if(out){out.done();cloudWarn(back.map(c=>{const x=DB.customer.find(x=>x.id===c.id);return x&&(x.displayName||x.legalName)||'Customer';}).join(', ')+': deleted on another computer, kept here — has orders.');}
  return list.length;
 }
 function cloudWriteLocal(list,ops){
@@ -33568,13 +33578,13 @@ async function cloudSyncTick(){
  /* Не пишет эта вкладка — склад cloud ведёт другая: и блоки номеров потом
     перечитать. */
  if(!storageWriter||storageStale||storageRecovery){s.loaded=false;s.blocksRead=false;}
- else if(cloudConfig().session&&!storageFailed&&!s.busy){
+ else if(cloudConfig().session&&!storageFailed&&!s.busy&&!s.oldTab){
   s.running=true;
   try{
    if(!s.loaded)await cloudLoad();
    /* Чья это база: до первой отправки и перед каждой (cloudBaseCheck). */
    if(s.loaded&&s.on&&storageWriter&&!s.newBase&&(s.base==null||s.out.some(c=>!c.hold)))await cloudBaseCheck();
-   if(s.loaded&&s.on&&storageWriter&&!s.newBase){await cloudPushAll();await cloudRightsCheck();await cloudPull();await cloudBlocksFill();s.offline=false;s.error='';s.down='';s.wait=CLOUD_POLL_MS;s.at=new Date().toISOString();}
+   if(s.loaded&&s.on&&storageWriter&&!s.newBase&&!s.oldTab){await cloudPushAll();await cloudRightsCheck();await cloudPull();await cloudBlocksFill();s.offline=false;s.error='';s.down='';s.wait=CLOUD_POLL_MS;s.at=new Date().toISOString();}
   }catch(e){
    /* Просрочен вход: сырой ответ сервера людям ни о чём не говорит. */
    const kind=cloudErrorKind(e);s.offline=false;s.error='';s.down='';
@@ -33593,8 +33603,8 @@ function cloudWaiting(){
  const c=left.find(c=>c.hold.why==='login');if(!c)return {n,why:'retry'};
  const u=(DB.user||[]).find(u=>u&&u.email&&u.email===c.by);return {n,why:u&&u.name||c.by||'another sign-in'};
 }
-/* Полоса сверху, на станции тоже: на сервере кончилось место — новое копится только здесь. */
-function cloudServerFullText(){const s=cloudSync,{n}=cloudWaiting();return s.on&&s.down==='Server is full'?'Server is full. '+(n?n+' changes wait on this computer. ':'')+'Tell admin.':'';}
+/* Полоса сверху, на станции тоже: вышла новая версия; на сервере кончилось место — новое копится только здесь. */
+function cloudAlertText(){const s=cloudSync,{n}=cloudWaiting();if(s.on&&s.oldTab)return 'A new version is out. Reload to sync.';return s.on&&s.down==='Server is full'?'Server is full. '+(n?n+' changes wait on this computer. ':'')+'Tell admin.':'';}
 /* За тем же компьютером входит другой человек — сначала уходит очередь прежнего, под его входом. Не успела за
    CLOUD_BEFORE_MS (нет связи, сервер занят) — ждёт его в очереди (by). */
 let CLOUD_BEFORE_MS=15000;
@@ -33609,6 +33619,7 @@ function cloudSyncText(){
  if(s.busy)return s.busy;
  if(!s.on)return '';
  if(s.newBase)return 'Server has a new database · Download';
+ if(s.oldTab)return 'New version · Reload'+(n?' · '+n+' waiting':'');
  if(!cloudConfig().session)return 'Sign in to sync'+(n?' · '+n+' waiting':'');
  if(s.offline)return 'Offline · '+n+' waiting';
  if(s.down)return s.down+(n?' · '+n+' waiting':'');
@@ -33665,9 +33676,22 @@ function cloudBaseSeen(id){
  if(s.base==null){s.base=now;storageWrite([],[['base',now]]);return;}
  if(id==null||now!==s.base)s.newBase=true;
 }
+/* Версия программы на сервере — в той же строке отметки (ver). Вкладка со вчера на другом компьютере записывает строки без
+   граф, которых ещё не знает, и новые данные пропадали молча (аудит 22.12.2026, №22). Её версия меньше — она ничего не
+   отправляет и просит Reload; больше — поднимает отметку. Перезагрузили, а версия та же (сайт вернули назад) — работает
+   дальше: второй раз на ту же версию не останавливает. */
+const CLOUD_VER_KEY='glass_farm_cloud_ver';
+function cloudAppVersion(){return typeof ERP_VERSION!=='undefined'?+ERP_VERSION||0:0;}
+async function cloudVersionCheck(r){
+ const s=cloudSync,my=cloudAppVersion();let x=null;try{x=JSON.parse(cloudText(r.data));}catch(e){}
+ if(!my||!x||typeof x!=='object')return;
+ const v=+x.ver||0;
+ if(v>my){let seen='';try{seen=sessionStorage.getItem(CLOUD_VER_KEY)||'';sessionStorage.setItem(CLOUD_VER_KEY,String(v));}catch(e){}if(seen!==String(v))s.oldTab=true;return;}
+ if(v<my)await cloudRpc('erp_apply',{command_id:'ver-'+cloudId(),build:storageBuildId(),device:cloudDevice(),expect:[{tbl:r.tbl,id:r.id,ver:r.ver}],changes:[{tbl:r.tbl,id:r.id,seq:0,data:JSON.stringify(Object.assign({},x,{ver:my}))}]});
+}
 async function cloudBaseCheck(){
  const got=await cloudRpc('erp_get',{keys:[CLOUD_UPLOAD]}),r=Array.isArray(got)&&got.find(x=>x.tbl===CLOUD_UPLOAD.tbl&&!x.deleted);
- if(r){cloudBaseSeen(cloudUploadOf(r));return;}
+ if(r){cloudBaseSeen(cloudUploadOf(r));await cloudVersionCheck(r);return;}
  /* Отметки нет: сервер залит до неё (номера изменений есть) — как прежде;
     пуст — его очистили. */
  const any=await cloudRpc('erp_changes',{since:0,lim:1});
@@ -33751,7 +33775,7 @@ function cloudDownload(){
   /* Связь снимается перед самой заменой (замена сама на сервер не уходит),
      а не раньше: Cancel на «Replace this browser database?» оставляет связь,
      версии и очередь этого ПК как были (аудит 25.10.2026, A-1). */
-  const ok=await storageImportState(state,{test:storageTest,cold:[],archive,cloud:true,before:()=>cloudSaveAll('',0,null)});
+  let ok;cloudDownloading=true;try{ok=await storageImportState(state,{test:storageTest,cold:[],archive,cloud:true,before:()=>cloudSaveAll('',0,null)});}finally{cloudDownloading=false;}
   if(!ok)return false;
   await cloudSaveAll(url,since,vers,up?up.id:'');cloudSoon();return true;
  });
@@ -33953,7 +33977,7 @@ function usersDataHTML(){
    владелец видел «Server has a new database · Download», а кнопки не нашёл). */
 function usersCloudSyncHTML(){
  const y=cloudSync,text=cloudSyncText(),busy=!!y.busy;
- const pill=text?`<span class="pill${y.error||y.offline||y.down?' warn':text==='Synced'?' ok':''}" data-cloud-sync="${y.on?'on':'busy'}">${esc(text)}</span>`:'<span class="mut" data-cloud-sync="off">Not synced</span>';
+ const pill=text?`<span class="pill${y.error||y.offline||y.down||y.oldTab?' warn':text==='Synced'?' ok':''}" data-cloud-sync="${y.on?'on':'busy'}">${esc(text)}</span>`:'<span class="mut" data-cloud-sync="off">Not synced</span>';
  const warn=y.warn?`<div class="hint warn" data-cloud-warn>${esc(y.warn)}</div>`:'';
  const err=!y.on&&y.error?`<div class="hint warn" data-cloud-sync-error>${esc(y.error)}</div>`:'';
  return `<h3>Sync</h3>${warn}${err}<div class="row">${pill}
@@ -34815,10 +34839,10 @@ function salesDraftDrop(discard){
  soSavedBaseline=null;
  /* Строки заказа дорисовываются в простое и читают soDraft (views/list-window). */
  listWindowDrop('.sales-lines-table');
- const restored=!!discard&&salesShapeSnapshotRestore();
+ const restored=!!discard&&salesShapeSnapshotRestore(),own=salesOwnShapeText([soEdit]);
  if(typeof salesBridge!=='undefined'&&salesBridge&&typeof sEdit!=='undefined'){sEdit=null;sDraft=null;}
  salesExcelReset();soEdit=null;soDraft=null;soMakeupId=null;soSelectedLines=new Set();soOpenSectionKey=null;soPricingLineId=null;soServiceLineId=null;soServiceOrderOpen=false;soContactOpen=false;soContactMenu=false;soMailOpen=false;soMailText='';soMailError='';soGlassOpen=true;soStockPickerOpen=false;salesBridge=null;soQuoteCopyOf=null;soCopyOf=null;soShapeSnapshot=null;soShapeConflicts=new Set();
- if(salesPruneOrphanShapes()||restored)touch();
+ if(salesPruneOrphanShapes(own)||restored)touch();
  /* Заказ из архива на просмотре — его записи уходят из DB (erp/archive). */
  if(typeof archiveVisitEnd==='function')archiveVisitEnd();
 }
@@ -34856,7 +34880,7 @@ function salesOrderSaveDraft(){
   soDraft.updatedAt=new Date().toISOString();if(!soDraft.createdAt)soDraft.createdAt=soDraft.updatedAt;
   soDraft.priceBook=salesPriceBookOf(soDraft);
   if(soEdit==='new')DB.salesOrder.push(soDraft);else{const i=DB.salesOrder.findIndex(x=>x.id===soEdit);if(i>=0)DB.salesOrder[i]=soDraft;else DB.salesOrder.push(soDraft);}
-  normalizeSalesOrderIn(soDraft.id);salesPruneOrphanShapes();salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id));
+  normalizeSalesOrderIn(soDraft.id);salesPruneOrphanShapes(salesOwnShapeText([soDraft.id]));salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id));
   soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;
   return true;
  },salesOrderScope(soEdit));
@@ -35080,7 +35104,7 @@ function salesOrderSaveCommand(opts){
  if(soEdit==='new')DB.salesOrder.push(soDraft);else{const i=DB.salesOrder.findIndex(x=>x.id===soEdit);if(i>=0)DB.salesOrder[i]=soDraft;else DB.salesOrder.push(soDraft);}
  if(typeof finCaptureTerms==='function')finCaptureTerms(soDraft);
  if(typeof finReleaseCurrency==='function')finReleaseCurrency(soDraft);
- normalizeSalesOrderIn(soDraft.id);if(typeof glassPieceEnsure==='function'){glassPieceEnsure(DB.salesOrder.find(x=>x.id===soDraft.id));salesDropStaleHolds(DB.salesOrder.find(x=>x.id===soDraft.id));}shippingSyncOrder(DB.salesOrder.find(x=>x.id===soDraft.id));soQuoteCopyOf=null;salesPruneOrphanShapes();salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id),pre&&pre.measures);soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;touch();return true;
+ normalizeSalesOrderIn(soDraft.id);if(typeof glassPieceEnsure==='function'){glassPieceEnsure(DB.salesOrder.find(x=>x.id===soDraft.id));salesDropStaleHolds(DB.salesOrder.find(x=>x.id===soDraft.id));}shippingSyncOrder(DB.salesOrder.find(x=>x.id===soDraft.id));soQuoteCopyOf=null;salesPruneOrphanShapes(salesOwnShapeText([soDraft.id]));salesMeasureWrite(DB.salesOrder.find(x=>x.id===soDraft.id),pre&&pre.measures);soEdit=soDraft.id;soDraft=JSON.parse(JSON.stringify(DB.salesOrder.find(x=>x.id===soEdit)));salesShapeSnapshotTake(soDraft);if(!salesMakeupById(soDraft,soMakeupId))soMakeupId=soDraft.makeups[0].id;touch();return true;
 }
 /* Экран рисует salesOrderSave после записи: внутри команды указатели
    отрисовки выключены, и заказ на 500 строк искал фигуру каждой строки
@@ -35113,7 +35137,7 @@ function salesOrderDelete(id){
    if(typeof shippingDropOrder==='function')shippingDropOrder(id);
   }
   if(typeof finReleaseOrder==='function')finReleaseOrder(id);
-  DB.salesOrder.splice(DB.salesOrder.indexOf(x),1);salesPruneOrphanShapes();return true;
+  DB.salesOrder.splice(DB.salesOrder.indexOf(x),1);salesPruneOrphanShapes(salesOwnShapeText([id]));if(typeof glassPieceDropOrder==='function')glassPieceDropOrder(id);return true;
  });
  /* Открытый черновик удалённого заказа (Delete из Optimization) закрывается:
     его Save вернул бы заказ в базу. */
@@ -36642,8 +36666,20 @@ function salesDropLineOwnedShape(line){
    убирало форму, закрытие черновика нет).
 
    Пока фигура открыта в редакторе, уборка не идёт: редактор держит её НОМЕР в
-   списке, и сдвиг списка записал бы правку в чужую фигуру. */
-function salesPruneOrphanShapes(){
+   списке, и сдвиг списка записал бы правку в чужую фигуру.
+
+   С сервером «ничья» фигура чаще всего чужая: её заказ ещё не пришёл (связь оборвалась между порциями) или закрыт этому
+   человеку в Access. Старт такого компьютера стирал на сервере чертежи всего цеха (аудит 22.12.2026, №5). Поэтому убирается
+   только та, чьего хозяина убрали здесь: own — записанные прежде строки этих заказов (salesOwnShapeText), и та, которой на
+   сервере ещё не было. */
+function salesOwnShapeText(ids){
+ const b=storageBase.get('salesOrder');
+ return (ids||[]).map(function(id){const r=b&&b.get(id);return r&&r.t||'';}).join('')+(typeof soDraft!=='undefined'&&soDraft?JSON.stringify(soDraft.lines||[]):'');
+}
+function salesShapeOrphanHere(s,own){
+ return !cloudKeepsRows()||[s.id,s.ownerLineId].some(function(k){return k&&own&&own.includes(k);})||cloudSync.loaded&&!cloudSync.vers.has(cloudKey('shapeDef',s.id));
+}
+function salesPruneOrphanShapes(own){
  if(typeof sEdit!=='undefined'&&sEdit!==null)return 0;
  if(!Array.isArray(DB.shapeDef))return 0;
  const ids=new Set(),lineIds=new Set();
@@ -36658,7 +36694,7 @@ function salesPruneOrphanShapes(){
  /* Чертёж Recut (erp/quality/recut) держит свои формы сам. */
  (DB.recut||[]).forEach(function(r){if(!r||!r.shapeRef)return;[r.shapeRef].concat(Object.values(r.liteShapes||{})).forEach(function(x){if(x&&x.id)ids.add(x.id);});});
  const before=DB.shapeDef.length;
- DB.shapeDef=DB.shapeDef.filter(function(s){return s&&(ids.has(s.id)||(s.ownerLineId&&lineIds.has(s.ownerLineId)));});
+ DB.shapeDef=DB.shapeDef.filter(function(s){return s&&(ids.has(s.id)||(s.ownerLineId&&lineIds.has(s.ownerLineId))||!salesShapeOrphanHere(s,own));});
  return before-DB.shapeDef.length;
 }
 function salesLineInSavedOrder(lineId){
@@ -61682,6 +61718,8 @@ function glassPieceSeqTop(){
  DB.glassPieceSeq=top;
 }
 function glassUnitSeqTop(){DB.glassUnitIdSeq=Math.max(Number.isSafeInteger(DB.glassUnitIdSeq)&&DB.glassUnitIdSeq>0?DB.glassUnitIdSeq:0,...DB.glassUnitId.flatMap(r=>r.ids.map(unitIdNumber)));}
+/* Номера стёкол и юнитов удалённого заказа. */
+function glassPieceDropOrder(id){const other=r=>!r.key.startsWith(id+'|');DB.glassPiece=(DB.glassPiece||[]).filter(other);DB.glassUnitId=(DB.glassUnitId||[]).filter(other);}
 function normalizeGlassBatches(){
  if(!Array.isArray(DB.glassBatch))DB.glassBatch=[];
  if(!Array.isArray(DB.glassPiece))DB.glassPiece=[];
@@ -61691,9 +61729,11 @@ function normalizeGlassBatches(){
  /* F5 своей базы (normalizeSame): история не перебирается, только открытые заказы. */
  const orders=normalizeSame?(DB.salesOrder||[]).filter(o=>!salesOrderSettled(o)):(DB.salesOrder||[]),own=normalizeSame?new Set(orders.map(o=>o.id)):null;
  const byLine=()=>{const m=new Map();DB.glassBatch.forEach(batch=>batch.items.forEach((item,index)=>{const part=batch.parts[item.part];if(!part||own&&!own.has(part.orderId))return;const k=part.orderId+'|'+part.lineId;let a=m.get(k);if(!a)m.set(k,a=[]);a.push({batch,item,index,part});}));return m;};
- const ownOrder=r=>orderIds.has(r.key.slice(0,r.key.indexOf('|')));
+ /* С сервером номера заказа, которого здесь не видно, — чужие, а не лишние: старт стирал их у всех (аудит 22.12.2026, №5). Номера
+    удалённого заказа убирает сам Delete (glassPieceDropOrder). */
+ const ownOrder=r=>cloudKeepsRows()||orderIds.has(r.key.slice(0,r.key.indexOf('|')));
  if(normalizeSame)DB.glassPiece=DB.glassPiece.filter(ownOrder);
- else DB.glassPiece=DB.glassPiece.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===4&&Array.isArray(r.ids)&&orderIds.has(r.key.split('|')[0]))
+ else DB.glassPiece=DB.glassPiece.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===4&&Array.isArray(r.ids)&&ownOrder(r))
   .map(r=>{
    const out={key:r.key,ids:r.ids.map(id=>glassPieceValid(id)&&!ids.has(id)?(ids.add(id),id):'')};
    if(r.extra&&typeof r.extra==='object'){const extra={};Object.keys(r.extra).filter(nr=>/^(NCR|R)\d+$/.test(nr)&&Array.isArray(r.extra[nr])).forEach(nr=>{extra[nr]=r.extra[nr].map(id=>glassPieceValid(id)&&!ids.has(id)?(ids.add(id),id):'');});if(Object.keys(extra).length)out.extra=extra;}
@@ -61743,7 +61783,7 @@ function normalizeGlassBatches(){
  if(!Array.isArray(DB.glassUnitId))DB.glassUnitId=[];
  const unitIds=new Set(),unitKeys=new Set();
  if(normalizeSame)DB.glassUnitId=DB.glassUnitId.filter(ownOrder);
- else DB.glassUnitId=DB.glassUnitId.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===2&&Array.isArray(r.ids)&&orderIds.has(r.key.split('|')[0])&&!unitKeys.has(r.key)&&unitKeys.add(r.key))
+ else DB.glassUnitId=DB.glassUnitId.filter(r=>r&&typeof r.key==='string'&&r.key.split('|').length===2&&Array.isArray(r.ids)&&ownOrder(r)&&!unitKeys.has(r.key)&&unitKeys.add(r.key))
   .map(r=>({key:r.key,ids:r.ids.map(id=>unitIdValid(id)&&!unitIds.has(id)?(unitIds.add(id),id):'')}));
  glassUnitSeqTop();
  const ctx=glassPieceCtx();orders.forEach(o=>glassPieceEnsure(o,ctx));
@@ -74052,8 +74092,8 @@ function stationTop(who){
 function stationSyncChip(){
  const s=typeof cloudSync!=='undefined'?cloudSync:null;if(!s||!s.on)return '';
  const n=s.out.length+(s.loaded?0:s.parked||0);
- const text=s.newBase?'Server: new database':!cloudConfig().session?'Sign in'+(n?' · '+n:''):s.offline?'Offline · '+n:s.down?s.down+(n?' · '+n:''):s.error?'Server error':n?n+' waiting':'Synced';
- const bad=s.newBase||!cloudConfig().session||s.offline||!!s.down||!!s.error;
+ const text=s.newBase?'Server: new database':s.oldTab?'New version':!cloudConfig().session?'Sign in'+(n?' · '+n:''):s.offline?'Offline · '+n:s.down?s.down+(n?' · '+n:''):s.error?'Server error':n?n+' waiting':'Synced';
+ const bad=s.newBase||s.oldTab||!cloudConfig().session||s.offline||!!s.down||!!s.error;
  return '<div class="st-chip st-sync'+(bad?' bad':n?' wait':'')+'" data-station-sync title="'+esc(cloudSyncText())+'">'+esc(text)+'</div>';
 }
 /* Тема на станции: бокового меню с логотипом GF здесь нет, а сменить тему
@@ -85391,7 +85431,7 @@ if(typeof window!=='undefined'){
 }
 function storageReload(){location.reload();}
 function storageAlertHTML(){
- const text=storageRecovery?'Database recovery needed. '+(storageLastError||''):!navigator.locks?'This browser cannot coordinate editing. Open Glass Farm in a current Chrome, Edge, Firefox or Safari.':storageStale?storageReadOnlyText():storageLastError||(storageUsageFull()?'Storage almost full. Export and tell admin.':'')||(typeof cloudServerFullText==='function'?cloudServerFullText():'');
+ const text=storageRecovery?'Database recovery needed. '+(storageLastError||''):!navigator.locks?'This browser cannot coordinate editing. Open Glass Farm in a current Chrome, Edge, Firefox or Safari.':storageStale?storageReadOnlyText():storageLastError||(storageUsageFull()?'Storage almost full. Export and tell admin.':'')||(typeof cloudAlertText==='function'?cloudAlertText():'');
  /* Скан, который сервер не принял и повтор не помог (erp/cloud-sync,
     cloudReplayRun): видно и на станции, пока не скроют. */
  const fail=!text&&typeof cloudSync!=='undefined'&&cloudSync.scanFail||[];
@@ -85399,7 +85439,7 @@ function storageAlertHTML(){
  if(fail.length)return '<span data-scan-fail>Not saved on the server: '+esc(fail.slice(0,3).map(f=>(f.undo?'Undo ':'')+f.piece+' · '+f.station).join(', ')+(fail.length>3?' +'+(fail.length-3)+' more':''))+'. Scan again.</span><button type="button" '+onAct('click',cloudScanFailHide)+'>Hide</button>';
  if(!text)return '';
  return '<span>'+esc(text)+'</span>'+
-  (storageStale?'<button type="button" '+onAct('click',storageReload)+'>Reload</button>':'')+
+  (storageStale||typeof cloudSync!=='undefined'&&cloudSync.oldTab?'<button type="button" '+onAct('click',storageReload)+'>Reload</button>':'')+
   (storageFailed&&!storageStale?'<button type="button" '+onAct('click',storageRetry)+'>Retry save</button>':'')+
   (!storageWriter&&!storageRecovery&&!storageStale&&navigator.locks?'<button type="button" '+onAct('click',storageTakeControl)+'>Edit here</button>':'')+
   (storageRecovery?'<button type="button" '+onAct('click',storageExportRecovery)+'>Export original data</button>':'')+
