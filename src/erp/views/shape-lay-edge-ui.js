@@ -124,8 +124,19 @@ function shapeLaySet(def,mode,edge,ask){
   src.lay={mode:mode,edge:pick.edge,from:from,c:pick.m.c,s:pick.m.s,dx:pick.m.dx,dy:pick.m.dy};
   return {ok:true,changed:changed};
 }
+function shapeLayKeepTurn(def,mode,edge,was){
+  var from=shapeLayFrom(def),m={c:was.c,s:was.s,dx:0,dy:0},R=from.map(function(p){return shapeLayMap(m,p);}),src=def.source;
+  m.dx=-Math.min.apply(null,R.map(function(p){return p[0];}));m.dy=-Math.min.apply(null,R.map(function(p){return p[1];}));
+  var P=shapeLayPoints(from,m);if(!shapeLayMoveHoles(def,shapeLayIdentity(),m,P))return false;
+  src.preview=Object.assign({},src.preview,{points:P},shapeLaySize(P));def.w=frac64(src.preview.width16/16);def.h=frac64(src.preview.height16/16);
+  src.lay={mode:mode,edge:edge,from:from,c:m.c,s:m.s,dx:m.dx,dy:m.dy};return true;
+}
 /* Новый контур (загрузка DXF, Save чертежа): если лечь не вышло — как нарисовано, с сообщением. */
-function shapeLayAdopt(def,mode,edge){
+/* was — как фигура лежала. Есть Stamp, Sandblast или Mirror — они стоят в осях лежащего стекла: контур ложится прежним поворотом, их не
+   трогая. Раньше поворот с ними отказывал, и Save без единой правки возвращал фигуру «как нарисовано»: другой штамп, 12,2 → 20,9 ft²
+   к оплате (аудит 22.12.2026, №11). */
+function shapeLayAdopt(def,mode,edge,was){
+  if(was&&(def.features||[]).length&&shapeLayKeepTurn(def,mode,edge,was))return '';
   var r=shapeLaySet(def,mode,edge);
   if(!r.ok){var d=shapeLaySet(def,'drawn',0);if(!d.ok)delete def.source.lay;}
   return r.ok?'':r.msg;

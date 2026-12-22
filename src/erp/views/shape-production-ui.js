@@ -247,7 +247,7 @@ shapeAttachDxf=function(input){
     var items=shapeManufacturingItems();
     fresh.forEach(function(item){items.push(item);});
     /* Новый контур ложится на кромку сам (Auto); Replace того же контура — как было (shape-lay-edge-ui). */
-    var layMsg=shapeLayAdopt(sDraft,geometryChanged?'auto':oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0);
+    var layMsg=shapeLayAdopt(sDraft,geometryChanged?'auto':oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0,geometryChanged?null:oldLay);
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
     var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[],layMsg?[layMsg]:[]);

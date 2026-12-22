@@ -1718,9 +1718,11 @@ function cutStockBook(number,glass,sheetNo,rect){
  if(box.x<u.x0-1e-6||box.y<u.y0-1e-6||box.x+box.w>u.x1+1e-6||box.y+box.h>u.y1+1e-6)return {error:'Outside the sheet'};
  const hit=cutTaken(s).find(p=>box.x<p.x+p.w-1e-6&&p.x<box.x+box.w-1e-6&&box.y<p.y+p.h-1e-6&&p.y<box.y+box.h-1e-6);
  if(hit)return {error:'Overlaps '+hit.piece};
- const rec=stockOffcutAdd({glass:g.glass,mm:g.mm,w:box.w,h:box.h,batch:number,sheet:s.no,x:box.x,y:box.y});
+ const whole=cutSheetCutsFor(g,s).ok,rec=stockOffcutAdd({glass:g.glass,mm:g.mm,w:box.w,h:box.h,batch:number,sheet:s.no,x:box.x,y:box.y});
  s.stock.push(Object.assign({id:rec.id},box));s.locked=true;
- cutPlanRefresh(plan);cutSave(number);return {ok:true,id:rec.id};
+ cutPlanRefresh(plan);cutSave(number);
+ /* Кусок взят, а край стал тоньше Min dist — сказать сразу, не запрещая (аудит 22.12.2026, №33). */
+ return Object.assign({ok:true,id:rec.id},!whole||cutSheetCutsFor(g,s).ok?{}:{warn:'Leaves a strip thinner than Min dist. Check the sheet before cutting.'});
 }
 function cutStockTake(number,glass,sheetNo,index){
  if(cutEstIs(number))return {error:'Preview only.'};

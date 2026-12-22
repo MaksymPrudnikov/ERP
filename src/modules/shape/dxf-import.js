@@ -39,7 +39,10 @@
    ===================================================================== */
 const SHAPE_DXF_UNIT_INCHES={0:1,1:1,2:12,4:1/25.4,5:1/2.54,6:1000/25.4};
 const SHAPE_DXF_UNIT_NAMES={2:'feet',4:'mm',5:'cm',6:'m'};
-const SHAPE_DXF_SAG=1/2048,SHAPE_DXF_GAP=0.001;
+const SHAPE_DXF_SAG_IN=1/2048,SHAPE_DXF_GAP=0.001;
+/* Прогиб хорды — 1/2048″ у готового стекла; кривые раскладываются в единицах файла, поэтому на время разбора он делится на масштаб:
+   в метрах дуга отходила на 0,48 мм (аудит 22.12.2026, №34). */
+let SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN;
 const SHAPE_DXF_SOLIDS=['3DSOLID','REGION','BODY','SURFACE','MESH'];
 
 function shapeDxfFail(message){return {ok:false,error:message};}
@@ -320,7 +323,8 @@ function shapeParseFusionDxf(text){
   var k=SHAPE_DXF_UNIT_INCHES[units];
   if(!k)return shapeDxfFail('DXF units are not supported (INSUNITS = '+units+'). Export the file in inches.');
   var ctx={segs:[],blocks:shapeDxfBlocks(sections),hidden:shapeDxfHiddenLayers(sections),nextId:0,solids:0,fitOnly:0};
-  shapeDxfCollect(shapeDxfEntities(sections.ENTITIES||[]),[k,0,0,k,0,0],ctx,0);
+  SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN/k;
+  try{shapeDxfCollect(shapeDxfEntities(sections.ENTITIES||[]),[k,0,0,k,0,0],ctx,0);}finally{SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN;}
   var segs=ctx.segs.filter(function(s){return s.pts.length>=2&&s.pts.some(function(p){return shapeDxfDist(p,s.pts[0])>1e-9;});});
   /* Линия, нарисованная дважды (в AutoCAD — частое дело), — та же кромка и
      та же геометрия: читаем её один раз и говорим об этом. Иначе пара
@@ -339,6 +343,12 @@ function shapeParseFusionDxf(text){
   var ch=shapeDxfChains(segs),loops=ch.loops.map(function(l){var edges=shapeDxfLoopEdges(l),pts=shapeDxfEdgesPoints(edges);return {edges:edges,pts:pts,area:pts.length>=3?Math.abs(fabSignedArea(pts)):0};});
   var size=function(P){var b=fabEdgeBounds(P);return Math.max(b.maxX-b.minX,b.maxY-b.minY);};
   var openBig=ch.open.map(function(c){var e=shapeDxfLoopEdges(c),P=[];e.forEach(function(x){P=P.concat(x.pts);});return {pts:P,head:shapeDxfStart(c[0]),tail:shapeDxfEnd(c[c.length-1])};}).sort(function(a,b){return size(b.pts)-size(a.pts);})[0];
+  /* Лишняя линия от угла к углу (построение, диагональ «стекло»): в точке сходятся три линии, и от их порядка в файле зависело, что
+     загрузится, — верная фигура, отказ или другое стекло без слова об этом (дверь с вырезом 6 × 8 — со скосом; аудит 22.12.2026,
+     №13). «Что нельзя прочитать точно, не читается вовсе — с ответом, почему» (16.10). Отдельно висящая линия — как раньше. */
+  var knot=null;ch.open.forEach(function(c){[shapeDxfStart(c[0]),shapeDxfEnd(c[c.length-1])].forEach(function(p){
+    if(!knot&&ch.loops.some(function(l){return l.some(function(x){return shapeDxfDist(p,x.s.pts[0])<=SHAPE_DXF_GAP||shapeDxfDist(p,x.s.pts[x.s.pts.length-1])<=SHAPE_DXF_GAP;});}))knot=p;});});
+  if(knot)return shapeDxfFail('DXF has an extra line at a corner near X '+shapeDxfLen(knot[0])+', Y '+shapeDxfLen(knot[1])+'. Delete it and load the file again.');
   loops.sort(function(a,b){return b.area-a.area;});
   var outer=loops[0];
   if(!outer||openBig&&size(openBig.pts)>size(outer.pts)){

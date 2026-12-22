@@ -344,6 +344,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 - **Orientation** (a shape from 2D sketch or DXF): **As drawn** — as it was drawn, **Auto · smallest** — an edge down on X so that
   the cut is smaller (it turns only if the cut gets at least 2 % smaller, 5 % for an edge almost on the axis, up to 2°; holes do not matter; a new shape starts on Auto; with Point to point the cut side across a notch can go down on X too), **Pick edge** — click the edge on
   the drawing. The chosen mode is filled. The glass turns as a whole: holes and marks on the edges stay where they are on the glass.
+  Save in 2D sketch does not re-lay the shape: **Pick edge** keeps the same edge after a radius or a corner cut elsewhere; if the edge
+  is deleted, the ERP goes to Auto and says so. With Stamp, Sandblast or Mirror the shape stays as it lay (22 Dec 2026).
   If you change NOTCH and Auto wants to turn a shape with a hole row, pair or triple or with a reference chosen by hand, the ERP
   asks first: after the turn they become single holes measured from the nearest edges. Cancel — the new cut, the shape stays.
 - **Editing later.** Processing, allowances, clamps and hinges stay on their lines even after a corner cut or a notch is added. A
@@ -352,6 +354,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
 
 ## Shape from DXF: drawing and stamp
 
+- **An extra line in the file.** One more line starts at a corner of the outline (construction, a diagonal) — the file is not loaded
+  and the ERP names the place: “DXF has an extra line at a corner near X 36″, Y 76″”. Delete it in the drawing and load the file
+  again: otherwise another glass could come out (22 Dec 2026). A line that does not touch the outline is skipped with a note, as before.
 - **The cutting table cuts only the outer hull** — for every shape (2D sketch, DXF, Custom Shape, Smart shape; owner,
   10 Dec 2026: “no inner cuts on the cutting table — it can ruin the glass”). Only cut lines go to the table, no recess
   outlines and no dotted lines; inner corners and recesses are made after edgework (CNC, waterjet), the Cutting Shape says
