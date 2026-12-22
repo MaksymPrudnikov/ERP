@@ -44,22 +44,34 @@ module.exports=async function({page,eq}){
   const own=()=>{const k=msOrder('double',[]),s=salesDetachLiteShape(k.id,1);s.features=[{id:'O',type:'sandblast',coverage:'full',surface:3,x:'15',y:'30'}];DB.shapeDef[DB.shapeDef.findIndex(x=>x.id===s.id)]=normalizeShapeDef(s);return k;};
   return {single:go(msOrder('single',[{surface:2}])),plain:go(msOrder('single',[])),double:go(msOrder('double',[{surface:2}])),both:go(msOrder('double',[{surface:3},{surface:4}])),lam:go(msOrder('double',[{surface:4}],1)),own:go(own()),none:go(msOrder('double',[]))};
  }),{single:['1: SAND #2 in'],plain:[],double:['1: SAND #2 in','2:'],both:['1:','2: SAND #3, #4 out in'],lam:['1:','2a:','2b: SAND #4 in'],own:['1:','2: SAND #3 out'],none:['1:','2:']});
- eq('Mirror backer — по поверхности, Mirror sealant — по стеклу: на SAND идёт одно стекло, в счёте одно, в схеме «BACKER #2» и «SEALANT»',await t.p.evaluate(()=>{
+ eq('Mirror backer — всегда задняя сторона стекла (и у записи #1 или Front), Mirror sealant — по стеклу: на SAND идёт одно стекло, в счёте одно, в схеме отражающая сторона, под ней слой backer и стороны герметика; у ламината — у плиты',await t.p.evaluate(()=>{
   const go=(type,marks,lam)=>{const l=msOrder(type,marks,lam),s=salesLineGeometryShape(l),d=document.createElement('div');d.innerHTML=salesLineDrawing(l,null,null,soDraft).html;
-   return {route:salesPrintRoute(l,soDraft,s,ShapeModule.compute(s)).lites.map(x=>x.label.slice(5)+': '+x.stations.flatMap(y=>y.items).filter(y=>/MIRROR/.test(y)).join(' + ')),rows:salesLineChargeRows(l).filter(r=>/mirror/.test(r.key)).map(r=>[r.label,r.basis]),
-    scheme:[...d.querySelectorAll('.mk-pane')].map(x=>(x.parentElement.querySelector('span').textContent.match(/(BACKER|SEALANT).*/)||[''])[0]+(x.className.includes('coat-in')?' in':'')+(x.className.includes('coat-out')?' out':''))};};
+   return {bead:d.querySelectorAll('.shape-edge-sealant').length,route:salesPrintRoute(l,soDraft,s,ShapeModule.compute(s)).lites.map(x=>x.label.slice(5)+': '+x.stations.flatMap(y=>y.items).filter(y=>/MIRROR/.test(y)).join(' + ')),rows:salesLineChargeRows(l).filter(r=>/mirror/.test(r.key)).map(r=>[r.label,r.basis]),
+    scheme:[...d.querySelectorAll('.mk-row')].map(x=>x.textContent.replace(/^Lite (\d\w?): .*?(?=#|BACKER|SEALANT|$)/,'$1 ').trim()+(x.querySelector('.mk-mirror')?' =':'')+(x.querySelector('.coat-in')?' in':'')).filter(x=>/REFL|[Bb]acker|BACKER|[Ss]ealant|SEALANT/.test(x))};};
   const B=n=>({type:'mirrorbacker',surface:n}),S=n=>({type:'mirrorsealant',surface:n});
-  return {unit:go('double',[B(2),S(3)]),lam:go('single',[B(2),S(1)],0),old:go('double',[{type:'mirrorbacker',side:'back'},{type:'mirrorsealant'}]),single:go('single',[B(2),S(1)])};
- }),{unit:{route:['1: MIRROR SAFETY BACKER · #2','2: MIRROR EDGE SEALANT'],rows:[['Mirror Safety Backer · #2',12.5],['Mirror Edge Sealant',180]],scheme:['BACKER #2 in','SEALANT']},
-  lam:{route:['1a: MIRROR EDGE SEALANT','1b: MIRROR SAFETY BACKER · #2'],rows:[['Mirror Safety Backer · #2',12.5],['Mirror Edge Sealant',180]],scheme:['SEALANT','BACKER #2 in']},
-  old:{route:['1: MIRROR EDGE SEALANT','2: MIRROR SAFETY BACKER · #4'],rows:[['Mirror Safety Backer · #4',12.5],['Mirror Edge Sealant',180]],scheme:['SEALANT','BACKER #4 in']},
-  single:{route:['1: MIRROR SAFETY BACKER · #2 + MIRROR EDGE SEALANT'],rows:[['Mirror Safety Backer · #2',12.5],['Mirror Edge Sealant',180]],scheme:['BACKER #2 SEALANT in']}});
- eq('Fabrication: у Mirror backer — Surface, у Mirror sealant — Glass, когда стёкол больше одного (у ламината — плиты); у одиночного стекла не спрашивает',await t.p.evaluate(()=>{
+  return {unit:go('double',[B(2),S(3)]),lam:go('single',[B(2),S(1)],0),old:go('double',[{type:'mirrorbacker',side:'front'},{type:'mirrorsealant'}]),single:go('single',[B(1),S(1)])};
+ }),{unit:{bead:1,route:['1: MIRROR SAFETY BACKER','2: MIRROR EDGE SEALANT'],rows:[['Mirror Safety Backer',12.5],['Mirror Edge Sealant',180]],scheme:['1 #1 REFLECTIVE SIDE =','Safety backer#2 BACK SIDE','Cavity: 17/32 BWE+ARGSealant: Polysulphide','2 #3 REFLECTIVE SIDE =','Edge sealant: All edges']},
+  lam:{bead:1,route:['1a: MIRROR EDGE SEALANT','1b: MIRROR SAFETY BACKER'],rows:[['Mirror Safety Backer',12.5],['Mirror Edge Sealant',180]],scheme:['1a SEALANT#1','1b BACKER#2 in']},
+  old:{bead:1,route:['1: MIRROR SAFETY BACKER + MIRROR EDGE SEALANT','2: '],rows:[['Mirror Safety Backer',12.5],['Mirror Edge Sealant',180]],scheme:['1 #1 REFLECTIVE SIDE =','Safety backer#2 BACK SIDE','Edge sealant: All edges','Cavity: 17/32 BWE+ARGSealant: Polysulphide']},
+  single:{bead:1,route:['1: MIRROR SAFETY BACKER + MIRROR EDGE SEALANT'],rows:[['Mirror Safety Backer',12.5],['Mirror Edge Sealant',180]],scheme:['1 #1 REFLECTIVE SIDE =','Safety backer#2 BACK SIDE','Edge sealant: All edges']}});
+ eq('Fabrication: Mirror backer и Mirror sealant спрашивают только Glass, когда стёкол больше одного (у герметика ламината — плиты); сторону не спрашивают никогда',await t.p.evaluate(()=>{
   const open=(type,lam)=>{msOrder(type,[],lam);salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();const o=q=>[...document.querySelectorAll('.shape-sandblast-card.expanded '+q+' option')].map(x=>x.textContent.trim());
-   addShapeFeature('mirrorbacker');const surface=o('[data-sandblast-surface]');addShapeFeature('mirrorsealant');const glass=o('[data-mark-glass]');if(glass.length)setShapeSandblastSurface(1,String(document.querySelector('[data-mark-glass]').options[1].value));
-   saveShape();return {surface,glass,saved:salesShapeByRef(soDraft.lines[0].shapeRef).features.map(f=>f.surface)};};
+   addShapeFeature('mirrorbacker');const surface=o('[data-sandblast-surface]'),back=o('[data-mark-glass]');addShapeFeature('mirrorsealant');const glass=o('[data-mark-glass]');if(glass.length)setShapeSandblastSurface(1,String(document.querySelector('[data-mark-glass]').options[1].value));
+   saveShape();return {surface,back,glass,saved:salesShapeByRef(soDraft.lines[0].shapeRef).features.map(f=>f.surface)};};
   return {double:open('double'),lam:open('single',0),single:open('single')};
- }),{double:{surface:['#1 · Lite 1','#2 · Lite 1','#3 · Lite 2','#4 · Lite 2'],glass:['Lite 1','Lite 2'],saved:[1,3]},lam:{surface:['#1 · Lite 1','#2 · Lite 1'],glass:['Lite 1a','Lite 1b'],saved:[1,2]},single:{surface:['#1 · Lite 1','#2 · Lite 1'],glass:[],saved:[1,1]}});
+ }),{double:{surface:[],back:['Lite 1','Lite 2'],glass:['Lite 1','Lite 2'],saved:[2,3]},lam:{surface:[],back:[],glass:['Lite 1a','Lite 1b'],saved:[2,2]},single:{surface:[],back:[],glass:[],saved:[2,1]}});
+ eq('Mirror sealant — стороны (владелец, 22.12.2026): All, Width, Height, каждая; полоса, подпись, маршрут и дюймы в счёте — только выбранные; у зеркала без работ в схеме отражающая сторона',await t.p.evaluate(()=>{
+  const l=msOrder('single',[]);salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();addShapeFeature('mirrorsealant');
+  const on=()=>[...document.querySelectorAll('[data-seal-edge].on')].map(x=>x.textContent),press=n=>{[...document.querySelectorAll('[data-seal-edge]')].find(x=>x.textContent===n).click();return on();};
+  const out={start:on(),bottom:press('Bottom'),two:press('Left'),width:press('Width'),height:press('Height'),off:(press('Left'),press('Right')),keep:press('Bottom')};
+  saveShape();const k=soDraft.lines[0],s=salesShapeByRef(k.shapeRef),d=document.createElement('div');d.innerHTML=salesLineDrawing(k,null,null,soDraft).html;
+  out.saved=s.features[0].edges;out.rows=salesLineChargeRows(k).filter(r=>/mirror/.test(r.key)).map(r=>[r.key,r.label,r.basis]);
+  out.route=salesPrintRoute(k,soDraft,s,ShapeModule.compute(s)).lites[0].stations.flatMap(y=>y.items).filter(y=>/MIRROR/.test(y));
+  out.drawn=[...d.querySelectorAll('.shape-sandblast-mark text')].map(x=>x.textContent);out.bead=(d.querySelector('.shape-edge-sealant').getAttribute('d').match(/M/g)||[]).length;
+  const m=msOrder('single',[]),q=salesMakeupById(soDraft,m.makeupId).panes[0];DB.glassProduct.push(Object.assign({},glassProductById(q.glassProductId),{id:'GL-MIR',code:'6MIR',name:'6mm Mirror'}));q.glassProductId='GL-MIR';
+  d.innerHTML=salesLineDrawing(m,null,null,soDraft).html;out.plain=[...d.querySelectorAll('.mk-face-name')].map(x=>x.textContent);DB.glassProduct=DB.glassProduct.filter(x=>x.id!=='GL-MIR');return out;
+ }),{start:['All'],bottom:['Bottom'],two:['Left','Bottom'],width:['Width','Top','Bottom'],height:['Height','Left','Right'],off:['All'],keep:['Bottom'],saved:['B'],
+  rows:[['FEATURE:mirror-sealant:flat','Mirror Edge Sealant · Bottom',30]],route:['MIRROR EDGE SEALANT · BOTTOM'],drawn:['EDGE SEALANT','BOTTOM'],bead:1,plain:['#1 REFLECTIVE SIDE']});
  eq('надпись на чертеже — вариант A: «SANDBLAST #2» 15 и PATTERN 12 в рамке, на узком стекле не шире стекла; размеры до новой надписи спрятаны, Show возвращает',await t.p.evaluate(()=>{
   const l=msOrder('double',[{surface:2}]),spec=(f,w)=>shapeSandblastDrawingSpec(f,w),f={type:'sandblast',coverage:'pattern',surface:2},wide=spec(f,400),slim=spec(f,90);
   salesOrderConfigureShape(0);addShapeFeature('sandblast');addShapeFeature('mirrorsealant');addShapeFeature('stamp');const hid=sDraft.features.map(x=>shapeFabDimHidden(x.id,'h')&&shapeFabDimHidden(x.id,'v')),bar=shapeLayoutHiddenHTML();

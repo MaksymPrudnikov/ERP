@@ -304,7 +304,7 @@ function shapeDxfRequirements(def){
     }
   });
   (def.features||[]).filter(function(f){return shapeIsPointMark(f)&&f.type!=='stamp';}).forEach(function(s){
-    req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s),stationClass:'SAND',featureId:s.id,params:{coverage:s.type==='sandblast'?shapeSandblastCoverage(s):'',side:s.type==='mirrorsealant'?'':(s.type==='sandblast'?shapeSandblastSide(s):shapeMirrorSide(s))}});
+    req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s,shapeDxfPhysicalEdges(def)),stationClass:'SAND',featureId:s.id,params:{coverage:s.type==='sandblast'?shapeSandblastCoverage(s):'',side:s.type==='mirrorsealant'?'':(s.type==='sandblast'?shapeSandblastSide(s):shapeMirrorSide(s))}});
   });
   return req;
 }
@@ -409,7 +409,7 @@ function shapeDxfProductionResult(source){
     return {id:f.id,type:f.type,point:[inch(f.x),inch(f.y)],
       coverage:mirror?'':shapeSandblastCoverage(f),
       side:f.type==='mirrorsealant'?'':(mirror?shapeMirrorSide(f):shapeSandblastSide(f)),
-      text:shapeSurfaceMarkLabel(f).toUpperCase(),source:f};
+      text:shapeSurfaceMarkLabel(f,edges).toUpperCase(),source:f};
   });
   /* Метки по телу стекла нужны чертежу и тогда, когда рез заблокирован. */
   var featureGeometry={holes:cutting.holes||[],cutouts:[],hardware:[],stamps:stamps,sandblasts:sandblasts,radii:[],all:stamps.concat(sandblasts)};

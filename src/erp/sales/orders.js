@@ -1386,20 +1386,22 @@ function salesManufacturingChargeRows(items,ctx){
 function salesShapePerimeterIn(r){
  return +((r&&r.edges||[]).reduce(function(a,e){return a+(+e.length||0);},0).toFixed(4));
 }
-function salesSurfaceMarkChargeRows(features,ctx,areaFt2,perimeterIn){
+function salesSurfaceMarkChargeRows(features,ctx,areaFt2,perimeterIn,edges){
  const groups=Object.create(null),order=[];
  (Array.isArray(features)?features:[]).filter(f=>shapeIsPointMark(f)&&f.type!=='stamp').forEach(f=>{
   const key=shapeSurfaceMarkChargeKey(f);
-  if(!groups[key]){groups[key]={feature:f,qty:0,faces:[]};order.push(key);}
-  groups[key].qty++;if(shapeMarkSurface(f)&&f.type!=='mirrorsealant')groups[key].faces.push('#'+shapeMarkSurface(f));
+  if(!groups[key]){groups[key]={feature:f,all:[],qty:0,faces:[]};order.push(key);}
+  groups[key].qty++;groups[key].all.push(f);if(shapeMarkSurface(f)&&f.type==='sandblast')groups[key].faces.push('#'+shapeMarkSurface(f));
  });
  const area=+areaFt2>0?+areaFt2:0,perimeter=+perimeterIn>0?+perimeterIn:0;
  return order.map(key=>{
   /* Одна работа на двух поверхностях — одна строка: «Sandblast · Pattern · #2, #4». */
   const g=groups[key],f=g.feature,label=shapeSurfaceMarkLabel(f)+g.faces.slice(1).map(x=>', '+x).join('');
+  /* Герметик — дюймы выбранных сторон; все стороны — весь периметр. */
+  const sides=f.type==='mirrorsealant'&&edges&&perimeter>0?g.all.map(x=>shapeSealantSides(x,edges)):[],some=sides.some(x=>!x.all);
   if(f.type==='mirrorsealant')
-   return salesChargeRow('FEATURE:mirror-sealant:'+salesRateBandKey('mirrorSealant',ctx),label,
-    salesSoldInches(perimeter)*g.qty,'in',salesCatalogRate('mirrorSealant',ctx),'Shape feature');
+   return salesChargeRow('FEATURE:mirror-sealant:'+salesRateBandKey('mirrorSealant',ctx),label+(some?' · '+[...new Set(sides.map(x=>x.text))].join(', '):''),
+    some?sides.reduce((n,x)=>n+salesSoldInches(x.all?perimeter:x.length),0):salesSoldInches(perimeter)*g.qty,'in',salesCatalogRate('mirrorSealant',ctx),'Shape feature');
   if(f.type==='mirrorbacker')
    return salesChargeRow('FEATURE:mirror-backer-'+shapeMirrorSide(f)+':'+salesRateBandKey('mirrorBacker',ctx),label,
     +(area*g.qty).toFixed(4),'ft²',salesCatalogRate('mirrorBacker',ctx),'Shape feature');

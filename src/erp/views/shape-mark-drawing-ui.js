@@ -512,12 +512,13 @@ function shapeStampMarkerSvg(T){
   }).join('');
 }
 function shapeSandblastMarkerSvg(T){
+  var edges=shapeDraftEdges();
   return shapeSurfaceMarkFeatures().map(function(row){
     var f=row.f,
         px=shapeAt(T,[inch(f.x),inch(f.y)]),
         x=px[0],
         y=px[1],
-        spec=shapeSandblastDrawingSpec(f,T.W*T.sc),
+        spec=shapeSandblastDrawingSpec(f,T.W*T.sc,edges),
         selected=sFeatureExpandedId===f.id?' selected':'';
     if(!isFinite(x)||!isFinite(y))return '';
     return `<g class='shape-sandblast-mark external${selected}' data-sandblast-id='${esc(f.id)}' ${onActStop('click',toggleShapeFeatureCard,String(f.id??''))}><rect x='${x-spec.w/2}' y='${y-spec.h/2}' width='${spec.w}' height='${spec.h}' rx='2'/>${shapeMarkTextSvg(spec,x,y,' data-raw')}</g>`;
@@ -525,13 +526,14 @@ function shapeSandblastMarkerSvg(T){
 }
 function shapePointAnnotationDimsSvg(rows,T){
   if(!rows.length)return '';
+  var edges=shapeDraftEdges();
   return rows.map(function(row,i){
     var f=row.f,pos=shapeStampPosition(f,{P:T.P,b:T.b});if(!pos)return '';
     /* Оба размера надписи работы спрятаны — без кружков «+»: они ложились на буквы, вернуть — Show в карточке. */
     if(f.type!=='stamp'&&shapeFabDimHidden(f.id,'h')&&shapeFabDimHidden(f.id,'v'))return '';
     var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
-    var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
+    var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc,edges);
     return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
       `</g>`;

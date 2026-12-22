@@ -184,7 +184,7 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
     /* Зеркальные позиции идут на тот же участок, что и пескоструй: это работа
        по поверхности после закалки. Отдельной станции у цеха под них нет. */
     if(shapeIsPointMark(f)&&f.type!=='stamp')salesRoutePush(postMap,postOrder,salesRouteStationOf('sandblasting',''),
-      String(shapeSurfaceMarkLabel(f)).toUpperCase(),'sandblasting');
+      String(shapeSurfaceMarkLabel(f,shapeResultEdges(result))).toUpperCase(),'sandblasting');
   });
 
   /* Печатаем в порядке маршрута цеха, а не в порядке заполнения. */

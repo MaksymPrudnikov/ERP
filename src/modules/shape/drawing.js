@@ -883,7 +883,9 @@ function shapeProductionFeaturesSvg(result,F,ann){
   /* Штамп — только надпись: рамки вокруг нет (владелец, 25.11.2026: «штампу
      не нужна обводка»). Белая подложка без линии прячет контур под буквами. */
   fg.stamps.forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeStampDrawingSpec(s.source);out+='<g class="shape-temper-stamp" data-stamp-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="none"/><text x="'+x+'" y="'+(y+spec.font*.4)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#101828">'+shapeXml(s.text)+'</text></g>';});
-  (fg.sandblasts||[]).forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1"/>'+shapeMarkTextSvg(spec,x,y,' fill="#075e68"')+'</g>';});return out;
+  var sealed=(fg.sandblasts||[]).filter(function(s){return s.type==='mirrorsealant';}),edges=sealed.length?shapeResultEdges(result):[];
+  sealed.forEach(function(s){out+=shapeEdgeSealantSvg(F,s.source,edges);});
+  (fg.sandblasts||[]).forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc,edges);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1"/>'+shapeMarkTextSvg(spec,x,y,' fill="#075e68"')+'</g>';});return out;
 }
 /* The radius is a feature of the finished contour, not the length of its
    sampled arc.  Place one R callout at the displayed arc for every fillet. */
@@ -918,11 +920,19 @@ function shapeRadiusCalloutsSvg(result,L,opts){
 /* Надпись работы на теле стекла — вариант A владельца (22.12.2026: «отображение текста убогое, тяжело читаемое»): первая строка — работа и
    поверхность, 15, жирно; вторая — покрытие Sandblast, 12; тонкая рамка. Не помещается на узкое стекло — уменьшается вместе с рамкой.
    Множитель Text size — руками, поверх. */
-function shapePointMarkLines(f){
+function shapePointMarkLines(f,edges){
   var t=shapePlainObject(f).type,at=(shapeMarkSurface(f)?' ':' · ')+shapeSandblastFace(f).toUpperCase();
-  if(t==='mirrorbacker')return ['MIRROR BACKER'+at];
-  if(t==='mirrorsealant')return ['EDGE SEALANT'];
+  if(t==='mirrorbacker')return ['MIRROR BACKER','BACK SIDE'];
+  if(t==='mirrorsealant')return ['EDGE SEALANT',shapeSealantSides(f,edges).text.toUpperCase()];
   return ['SANDBLAST'+at,shapeSandblastCoverage(f)==='pattern'?'PATTERN':'FULL COVERED'];
+}
+/* Герметик зеркала — полосой по выбранным сторонам: его кладут по краям, а не там, где стоит надпись (владелец, 22.12.2026). */
+function shapeEdgeSealantSvg(F,f,edges){
+  var d=shapeSealantSides(f,edges).on.map(function(s){
+    var pts=[];s.segments.forEach(function(e){(e.points||[e.p1,e.p2]).forEach(function(p,i){if(i||!pts.length)pts.push(p);});});
+    return 'M'+pts.map(function(p){return shapeAt(F,p).join(' ');}).join('L');
+  }).join('');
+  return '<path class="shape-edge-sealant" d="'+d+'" fill="none" stroke="#101828" stroke-opacity=".4" stroke-width="9" stroke-linejoin="round" stroke-linecap="square" pointer-events="none"/>';
 }
 function shapeMarkTextSvg(spec,x,y,attrs){
   var at=y-spec.h/2+3*spec.fit;
@@ -932,8 +942,8 @@ function shapeStampDrawingSpec(f){
   var k=shapeMarkTextScale(f),font=9*k,w=Math.max(62,Math.min(164*k,(String(shapeStampText(f)||'').length*6+18)*k));
   return {w:Math.round(w*10)/10,h:Math.round((font+11)*10)/10,font:Math.round(font*10)/10};
 }
-function shapeSandblastDrawingSpec(f,glassPixelWidth){
-  var lines=shapePointMarkLines(f),k=shapeMarkTextScale(f),base=[15,12],round=function(v){return Math.round(v*10)/10;};
+function shapeSandblastDrawingSpec(f,glassPixelWidth,edges){
+  var lines=shapePointMarkLines(f,edges),k=shapeMarkTextScale(f),base=[15,12],round=function(v){return Math.round(v*10)/10;};
   var w=Math.max.apply(null,lines.map(function(t,i){return t.length*base[i]*.67;}))+16,h=lines.reduce(function(sum,t,i){return sum+base[i]+4;},0)+8;
   var room=Math.max(44,(+glassPixelWidth||0)*.9),fit=Math.min(1,room/w)*k;
   return {lines:lines,sizes:lines.map(function(t,i){return round(base[i]*fit);}),font:round(base[0]*fit),w:round(w*fit),h:round(h*fit),fit:fit,scale:k};
