@@ -649,7 +649,7 @@ async function cloudSyncTick(){
   }catch(e){
    /* Просрочен вход: сырой ответ сервера людям ни о чём не говорит. */
    const kind=cloudErrorKind(e);s.offline=false;s.error='';s.down='';
-   if(/No connection/.test(e.message))s.offline=true;else if(kind==='down'||kind==='hold')s.down=cloudDownText(e);else s.error=/JWT|refresh token/i.test(e.message)?'Sign in to the server again.':e.message;
+   if(/No connection/.test(e.message))s.offline=true;else if(kind==='down'||kind==='hold'&&(e.status||/timeout/i.test(e.message)))s.down=cloudDownText(e);else s.error=/JWT|refresh token/i.test(e.message)?'Sign in to the server again.':e.message;
    s.wait=Math.min(60000,s.wait*2);
   }finally{s.running=false;}
  }
@@ -672,7 +672,7 @@ let CLOUD_BEFORE_MS=15000;
 async function cloudSendBefore(){
  const s=cloudSync,end=Date.now()+CLOUD_BEFORE_MS,rest=ms=>new Promise(r=>setTimeout(r,ms));
  if(!s.on||!(s.out.length||s.parked)||!storageWriter)return;
- await Promise.race([(async()=>{while(s.running&&Date.now()<end)await rest(100);await cloudSyncTick();})(),rest(CLOUD_BEFORE_MS)]);
+ await Promise.race([(async()=>{while(s.running&&Date.now()<end)await rest(100);if(s.timer){clearTimeout(s.timer);s.timer=null;}await cloudSyncTick();})(),rest(CLOUD_BEFORE_MS)]);
 }
 /* Статус — в Users → Cloud и внизу экрана. */
 function cloudSyncText(){

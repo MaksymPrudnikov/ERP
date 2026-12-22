@@ -139,6 +139,16 @@ module.exports = async function ({ page, eq, ok }) {
     eq('№1: … сервер снова пишет — всё на нём', [await poAt(srv, seed.id), !!(await srv.row('customer', cust)), (await see(A, seed.id)).text], ['PO-KEEP', true, 'Synced']);
   });
 
+  /* Причину отказа различают код Postgres и HTTP (cloudFetch), а не только текст; ошибка самой программы видна как есть. */
+  await run(1, async ({ pcs: [A], tick }) => {
+    const kinds = await A.p.evaluate(() => [['x', '25006', 405], ['x', '53100', 503], ['x', '57014', 500], ['x', 'P0001', 400], ['x', '42501', 403], ['x', '', 502], ['x', '', 429], ['x', '', 413], ['No connection to the server.']].map(([m, code, status]) => cloudErrorKind(Object.assign(new Error(m), { code, status }))));
+    eq('№1: вид ошибки сервера', kinds, ['down', 'down', 'hold', 'data', 'wait', 'down', 'down', 'data', 'wait']);
+    const f = await A.p.evaluate(async () => { cloudConfigSave(Object.assign(cloudConfig(), { url: 'https://audit.invalid' })); const real = window.fetch; window.fetch = async () => ({ ok: false, status: 405, json: async () => ({ code: '25006', message: 'cannot execute INSERT in a read-only transaction' }) }); let e; try { await cloudFetch('/rest/v1/rpc/erp_apply', {}); } catch (x) { e = x; } window.fetch = real; return [e.code, e.status, cloudErrorKind(e), cloudDownText(e)]; });
+    eq('№1: … cloudFetch передаёт код', f, ['25006', 405, 'down', 'Server is full']);
+    A.err = fn => fn === 'erp_whoami' ? 'x is not a function' : ''; await A.p.evaluate(() => { cloudSync.rightsAt = 0; }); await tick(A);
+    eq('№1: … ошибка программы — своим текстом, не «Server is busy»', await A.p.evaluate(() => cloudSyncText()), 'x is not a function');
+  });
+
   /* №2: правка в тот миг, когда после F5 читается очередь, оставалась отложенной при «Synced», а следующий F5 писал её —
      старую — поверх новой. */
   await run(2, async ({ pcs: [A, B], seed, srv, tick, f5 }) => {
