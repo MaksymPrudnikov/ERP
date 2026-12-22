@@ -33,14 +33,14 @@ function mdCardTab(btn){
 }
 /* Поле карточки: подпись, ввод, короткая подсказка. */
 /* Подсказка поля ввода — серым внутри поля, не строкой под ним (владелец 12–13.12.2026: «подсказку оставил под
-   ячейкой, а не внутри»); был свой пример — через «·». Под полем остаются подсказки выпадающих списков (у них
-   серого текста внутри нет) и строки, которые сами — сведения (Nominal: 4.4 mm). */
+   ячейкой, а не внутри»); был свой пример — через «·». Подсказка выпадающего списка — при наведении на поле
+   (владелец, 22.12.2026: «снова много подсказок»); под полем — только строки, которые сами — сведения (Nominal: 4.4 mm). */
 function mdHintIn(input,hint){
  if(!hint||!/^\s*<input\b/.test(input)||/type="(checkbox|radio|color|date|hidden)"/.test(input)||/^Nominal:/.test(hint))return null;
  const text=String(hint).replace(/\.$/,''),cur=(input.match(/placeholder="([^"]*)"/)||[])[1];
  return cur!=null?input.replace(/placeholder="[^"]*"/,`placeholder="${cur&&cur!=='—'?cur+' · '+text:text}"`):input.replace(/<input\b/,`<input placeholder="${text}"`);
 }
-function mdField(label,input,hint){const inside=mdHintIn(input,hint);return `<div><label>${label}</label>${inside||input}${hint&&!inside?`<div class="hint">${hint}</div>`:''}</div>`;}
+function mdField(label,input,hint){const inside=mdHintIn(input,hint),fact=/^Nominal:/.test(hint||'');return `<div${hint&&!inside&&!fact?` title="${hint}"`:''}><label>${label}</label>${inside||input}${fact?`<div class="hint">${hint}</div>`:''}</div>`;}
 /* Где айтем есть в прайсах клиентов: своя строка или строка его группы. */
 function mdPriceListsHTML(target){
  const groups=(DB.itemGroup||[]).filter(g=>g.members.includes(target)),gIds=new Set(groups.map(g=>'group:'+g.id));

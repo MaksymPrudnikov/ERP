@@ -208,6 +208,11 @@ function stkGlassInfo(pane,index,ply){
  return {name:g?g.name:'Unknown glass',code:g?g.code:'',mm:g&&+g.thicknessMm||+(spec&&spec.thicknessMm)||null,heat:ht&&ht.code&&ht.code!=='AN'?ht.name:'',
   heatSoak:!!(spec&&spec.heatSoak&&ht&&ht.code==='FT'),surface:coat?coat.where:'',paint:treatments.filter(t=>t.kind!=='coating').map(t=>t.summary),ply:ply||''};
 }
+/* «Pattern ↕ 72″» — рисунок вдоль стороны этого размера. */
+function stkPattern(line,geo,c){
+ if(!glassPatternOf(glassProductById(c.glassId)))return {};
+ return {pattern:salesPatternGet(line,c.index)==='h'?'Pattern ↔ '+salesDimFrom16(geo.width16)+'″':'Pattern ↕ '+salesDimFrom16(geo.height16)+'″'};
+}
 function stkPieceArea(l,o,lite){
  if(lite)return (lite.result&&lite.result.valid?lite.result.area:Math.abs(fabSignedArea(lite.finishedPoints)))/144;
  const a=salesLineAreas(l,o);return a&&a.valid?a.actual:null;
@@ -293,7 +298,7 @@ function stkGlassData(kind,o,l,c,unit,opts){
  const geo=glassRecutLine(o,l,unit),plan=stkPlan(o,geo),cut=plan.valid&&(plan.lites||[]).find(x=>x.index===c.index);
  const rec=glassPieceMap(o.id).get(c.key),comps=glassBatchComponents(o,l);
  return Object.assign(stkOrderData(o,l,li,geo),{kind,id:glassPieceAt(rec,unit)||'',unit:recut?0:unit,of:l.qty,lite:c.lite,lites:panes.length,recut:recut?'RECUT '+nr.replace(/^R/,''):'',batch:opts.batch||'',
-  glass:c.missing?{name:'Glass missing',code:'',mm:null,heat:'',heatSoak:false,surface:'',paint:[],ply:''}:stkGlassInfo(c.pane,c.index,c.ply),
+  glass:c.missing?{name:'Glass missing',code:'',mm:null,heat:'',heatSoak:false,surface:'',paint:[],ply:''}:Object.assign(stkGlassInfo(c.pane,c.index,c.ply),stkPattern(l,geo,c)),
   cut:stkCut(cut,stkFinished(cut,geo)),finished:stkFinished(cut,geo),area:stkPieceArea(geo,o,cut),weight:stkWeight(geo,o,c.lite),
   sheet:stkSheetOf(opts.batch,glassPieceAt(rec,unit)),
   shape:stkShapeOf(cut,cut&&cutLiteDef(geo,cut)),route:kind==='production'&&typeof stationRouteOf==='function'?stationRouteOf({o,l,c,unit}):kind==='production'?stkRoute(o,geo,c):null,summary:comps.length>1&&m?salesMakeupSummary(m):''});

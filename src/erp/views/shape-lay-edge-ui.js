@@ -166,6 +166,8 @@ function shapeLayChoose(mode){
   sLayPick=false;var r=shapeLaySet(sDraft,mode,0);render();if(!r.ok&&r.msg)alert(r.msg);
 }
 function shapeLayRowHTML(){
+  /* Узорное стекло: вместо Orientation — Direction (views/sales-pattern-ui). */
+  var ribs=shapePatternRowHTML();if(ribs)return ribs;
   if(!sDraft||!shapeIsDxfSource(sDraft))return '';
   var mode=sLayPick?'edge':shapeLayModeOf(sDraft);
   /* Вид как у полей и переключателей шестерёнки чертежа: подпись сверху, выбранный режим залит (владелец 18.12.2026, вариант A). */
@@ -185,7 +187,8 @@ function shapeLayPickFromEvent(ev,svg){
     if(d<=tol&&(!best||d<best.d))best={i:e.i,d:d};
   });
   if(!best)return;
-  sLayPick=false;var r=shapeLaySet(sDraft,'edge',best.i);render();if(!r.ok&&r.msg)alert(r.msg);
+  /* Узорное стекло: рисунок идёт вдоль этой стороны. */
+  sLayPick=false;var r=shapeLaySet(sDraft,'edge',best.i);if(r.ok)shapePatternPut(null,'h');render();if(!r.ok&&r.msg)alert(r.msg);
 }
 function shapeLayPickOverlaySvg(T){
   if(!sLayPick||!T)return '';
