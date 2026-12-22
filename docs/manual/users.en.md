@@ -114,6 +114,11 @@ is a new server sign-in.
   computer and goes out by itself when there is space. Do not enter anything again, tell the administrator; do not clear this
   browser's data. **Server is busy · N waiting** — the server does not respond, it goes out by itself. **N waiting · will retry**
   — the server could not handle that record, ERP repeats it in a few minutes, the rest has gone (22 Dec 2026).
+- **New version · Reload** (and the bar “A new version is out. Reload to sync.”) — a new version of ERP is out and this tab
+  was opened before it. Press **Reload**: what you entered is already saved and goes out by itself. Until then nothing is sent
+  from here — an old tab would erase the new fields (22 Dec 2026).
+- “…: deleted on another computer, kept here — has orders.” — the customer was deleted on another computer but has an order
+  here: the card is back for everyone (22 Dec 2026).
 - **1 waiting for Ann** — someone else worked on this computer and their changes did not go out in time, and the person signed
   in now has no access to them (a payment, for example). They go out when that person signs in here again. Normally it does not
   get this far: before another person signs in, ERP sends the previous person's changes (22 Dec 2026).
@@ -132,6 +137,24 @@ is a new server sign-in.
   glass, a QuickBooks export. Facts never conflict: supplier payments and invoices, receiving, Add / Remove, write-offs,
   scans (9 Nov 2026).
 - On the right — the database size (DB … MB).
+
+### If the server is in trouble
+
+Whatever happens to the server, every computer keeps its own database in the browser: do not clear or reinstall anything.
+
+- **A copy for every day**: Users → Data → **Export JSON** — one file with the whole database and the archive (administrator;
+  the archive comes from the server, so a connection is needed). Keep it not only on this computer.
+- **The server does not respond for a while** (Offline, Server is busy, Server is full) — keep working: changes wait and go out
+  by themselves.
+- **The server is lost or damaged** — a new Supabase project, then:
+  1. Run `tools/supabase/schema.sql` (from the repository) in the SQL Editor, create people's logins.
+  2. On one administrator's computer: Users → Cloud → **Stop sync**, then Users → Data → **Import JSON** — the latest copy. If
+     that computer's own database is newer than the copy, Import is not needed.
+  3. **Connect server** — the new project's address and key, sign in, **Upload this database**. Wait for “Synced”.
+  4. On the other computers — Stop sync, Connect server with the new address: the database downloads by itself.
+- Changes that are neither in the copy nor on the computer from step 2 are still in the browsers of the others: before step 4
+  make an Export JSON on each and keep the file.
+- Walk through these steps once in advance, on a trial project (22 Dec 2026).
 
 ### Archive
 

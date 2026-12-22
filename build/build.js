@@ -49,11 +49,18 @@ function sources(loader) {
     .digest('hex')
     .slice(0, 12);
 
+  /* Версия документации — номер, который растёт с каждой правкой поведения: по нему старая вкладка на другом компьютере
+     узнаёт, что вышла новая (erp/cloud-sync, cloudVersionCheck). 5.412 → 50412. */
+  const ver = /Версия (\d+)\.(\d+)/.exec(read('docs/GLASS_ERP_HANDOFF.md'));
+  if (!ver) throw new Error('docs/GLASS_ERP_HANDOFF.md: нет строки «Версия N.NNN»');
+  const appVersion = +ver[1] * 1e4 + +ver[2];
+
   /* Метка сборки одна на обе версии: разные значения в шапках означают, что
      открыты разные сборки, и это видно сразу, без сверки файлов. */
   const stamp = `/* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
-   а не текущее время, поэтому повторная сборка остаётся воспроизводимой. */
-var ERP_BUILD='${buildFingerprint}';`;
+   а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
+   ERP_VERSION — версия документации числом. */
+var ERP_BUILD='${buildFingerprint}',ERP_VERSION=${appVersion};`;
 
   return { css, js, shell, buildFingerprint, stamp };
 }
