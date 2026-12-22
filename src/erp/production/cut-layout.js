@@ -178,8 +178,24 @@ function cutPieceFrom(o,l,c,lite,piece,unit,own,no,geo){
     копирует стекло на каждый из сотен вариантов (`cutFillOrder`), и три
     лишних поля у прямоугольника стоили 60 % времени Build — тест 2 шёл
     2,6 с вместо 1,65 с. */
+ const pat=glassPatternOf(g);
+ if(pat){row.dir=salesPatternDeg(geo||l,c.index);row.lay=cutPatternLay(row.dir,pat);if(own.across){row.lay=1-row.lay;row.across=true;}}
  if(geom){row.pts=geom.pts;row.machinePts=geom.machinePts;if(geom.pad>0)row.pad=geom.pad;if(geom.holes.length)row.holes=geom.holes;if(geom.cutouts.length)row.cutouts=geom.cutouts;}
  return row;
+}
+/* Узорное стекло (владелец, 22.12.2026: «он не запрещать должен, а ложить как правило, а если есть возможность, то при необходимости
+   давать управлять»; «базово пусть кладёт высоту стёкол по ширине листа»). dir — куда рисунок у готового стекла: 90 — вдоль высоты,
+   0 — вдоль ширины; lay — нужный поворот на листе: 0 — как есть, 1 — на 90°. X листа — его длинная сторона, кусок S- лежит так же, как
+   лежал в своём листе (cutStockPieces). across — человек повернул такие стёкла поперёк. Follow pattern снят — как обычное стекло. */
+function cutPatternLay(deg,pat){const d=Math.abs(+deg||0)%180,alongW=d<45||d>135;return alongW===(pat!=='short')?0:1;}
+function cutFollows(p,params){return !!p&&p.lay!=null&&!!params&&params.follow!==false;}
+/* Для укладчика стекло уже повёрнуто как надо и больше не крутится; после укладки cutLaidBack пишет поворот. */
+function cutLaid(p,lay){return Object.assign({},p,{norot:true,lay},lay===1?{w:p.h,h:p.w}:null);}
+function cutLaidBack(sheets,src){sheets.forEach(s=>s.pieces.forEach(q=>{const p=src.get(q.piece);if(p&&p.lay===1&&!cutPieceTurn(q)){q.turn=1;q.rot=true;}}));}
+/* Входит ли стекло в поле W × H с тем поворотом, который ему можно. */
+function cutFitsIn(p,W,H,params){
+ const as=(w,h)=>w<=W+1e-6&&h<=H+1e-6;if(cutFollows(p,params))return p.lay?as(p.h,p.w):as(p.w,p.h);
+ return as(p.w,p.h)||!!(params&&params.rotate)&&!p.norot&&as(p.h,p.w);
 }
 /* -------------------- Прикидка из Sales: номер EST --------------------
    Владелец, 2 октября 2026: отметить в Sales заказы и квоты и посмотреть их
@@ -283,7 +299,7 @@ function cutRunParams(mm,size,pick){
  return Object.assign({},p,{
   trimX:edge('trimX',p.trim),trimY:edge('trimY',p.trim),borderX:edge('borderX',p.border),borderY:edge('borderY',p.border),
   minDist:num(row.minDist,num(run.minDist,p.minDist)),
-  rotate:typeof run.rotate==='boolean'?run.rotate:p.rotate,
+  rotate:typeof run.rotate==='boolean'?run.rotate:p.rotate,follow:run.follow!==false,
   minOffcutW:num(run.minOffcutW,p.minOffcutW),minOffcutH:num(run.minOffcutH,p.minOffcutH),minOffcutFt2:num(run.minOffcutFt2,p.minOffcutFt2)});
 }
 function cutGroupParams(group,size){
@@ -377,10 +393,11 @@ function cutStockClaims(exceptBatch){
  return out;
 }
 function cutStockPieces(glassCode,mm,exceptBatch){
- const busy=cutStockClaims(exceptBatch);
+ /* Кусок узорного стекла не поворачивается: рисунок на нём идёт так же, как на листе, из которого он вырезан. */
+ const busy=cutStockClaims(exceptBatch),keep=!!glassPatternOf(glassProductByCode(glassCode));
  return (Array.isArray(DB.stockOffcut)?DB.stockOffcut:[])
   .filter(r=>r&&r.status==='stock'&&r.glass===glassCode&&(!mm||!r.mm||r.mm===mm)&&+r.w>0&&+r.h>0&&!busy.has(r.id))
-  .map(r=>({key:r.id,id:r.id,w:Math.max(+r.w,+r.h),h:Math.min(+r.w,+r.h),stock:true}))
+  .map(r=>keep?{key:r.id,id:r.id,w:+r.w,h:+r.h,stock:true}:{key:r.id,id:r.id,w:Math.max(+r.w,+r.h),h:Math.min(+r.w,+r.h),stock:true})
   .sort((a,b)=>b.w*b.h-a.w*a.h||a.key.localeCompare(b.key));
 }
 function cutStockFor(glassCode,pick,mm,batch){
@@ -1145,9 +1162,11 @@ function cutSheetRepack(number,glass,sheetNo){
  if(s.pieces.some(p=>p.locked))return {error:'A locked piece is on this sheet.'};
  if(!s.pieces.length)return {error:'No glass on this sheet.'};
  const src=cutPiecesOf(number,plan.settings||{});
- const list=s.pieces.map(p=>src.find(x=>x.piece===p.piece)).filter(Boolean);
+ const size=s.size||g.sheet,params=cutGroupParams(g,size);
+ /* Узорное остаётся в том положении, в котором лежит на листе, — и повёрнутое руками. */
+ const list=s.pieces.map(p=>{const x=src.find(q=>q.piece===p.piece);return cutFollows(x,params)?cutLaid(x,cutPieceTurn(p)%2):x;}).filter(Boolean);
  if(list.length!==s.pieces.length)return {error:'This glass is not in the cut any more.'};
- const size=s.size||g.sheet,params=cutGroupParams(g,size),u=cutUsable(size,params),cache=new Map();
+ const u=cutUsable(size,params),cache=new Map();
  let best=null,breaks=Infinity;
  /* Try the current geometry first: a small edge shift may repair it without
     moving any glass to a different sheet. Work on a clone until validated. */
@@ -1160,10 +1179,11 @@ function cutSheetRepack(number,glass,sheetNo){
   const trial=cutFillSheet(list,u,params,v,cache);if(trial.rest.length)continue;
   const candidate={pieces:trial.placed,stock:[]};cutHealEdgeSlivers(candidate,size,params);
   const cuts=cutSheetCuts(candidate,size,params);
-  if(cuts.ok&&cuts.breaks<breaks){best={placed:candidate.pieces};breaks=cuts.breaks;}
+  if(cuts.ok&&cuts.breaks<breaks){best={placed:candidate.pieces,fresh:true};breaks=cuts.breaks;}
  }
  if(!best)return {error:cutCutIssue(cutSheetCutsFor(g,s))+' Re-pack cannot keep all these pieces on this same sheet; move one to another sheet.'};
  s.pieces=best.placed.map(q=>Object.assign(q,{x:cutRound(q.x),y:cutRound(q.y)}));
+ if(best.fresh&&cutFollows(list[0],params))cutLaidBack([s],new Map(list.map(p=>[p.piece,p])));
  delete s.flip;
  cutPlanRefresh(plan);cutSave(number);return {ok:true};
 }
@@ -1259,7 +1279,24 @@ function cutTidyGroup(g,paramsFor){
   if(cutSheetCuts(s,size,paramsFor(size),s.flip).ok)moved++;
   else s.pieces.forEach((p,i)=>{p.x=was[i];});
  });
+ g.sheets.forEach(s=>{if(!s.locked&&s.pieces.length&&cutDropSheet(g,s,paramsFor(s.size||g.sheet)))moved++;});
  return moved;
+}
+/* То же вниз: стёкла не висят над пустой полосой (владелец, 22.12.2026, лист 4 рифлёного стекла: «не понравился оптимизация»). Сдвиг
+   остаётся, только если лист режется сквозными резами и годного остатка не меньше. */
+function cutDropSheet(g,s,params){
+ const size=s.size||g.sheet,u=cutUsable(size,params),was=s.pieces.map(p=>p.y),keep=()=>cutFreeRects(s,size,params).reduce((n,o)=>n+o.w*o.h,0),before=keep();let any=false;
+ s.pieces.slice().sort((a,b)=>a.y-b.y||a.x-b.x).forEach(p=>{
+  if(p.locked)return;let y=u.y0;
+  cutTaken(s).forEach(q=>{
+   if(q===p||q.piece===p.piece)return;const gap=cutGapBetween(p,q,params);
+   if(q.x<p.x+p.w+gap-1e-6&&p.x<q.x+q.w+gap-1e-6&&q.y+q.h<=p.y+1e-6)y=Math.max(y,cutRound(q.y+q.h+gap));
+  });
+  if(y<p.y-1e-6){p.y=y;any=true;}
+ });
+ if(!any)return false;
+ if(cutSheetCuts(s,size,params,s.flip).ok&&keep()>=before-1e-6)return true;
+ s.pieces.forEach((p,i)=>{p.y=was[i];});return false;
 }
 
 /* --------------------- Лишний лист после Build ---------------------
@@ -1367,7 +1404,7 @@ function cutStamp(pieces){
   p.piece,p.w,p.h,p.glass,+p.mm,!!p.shape,!!p.norot,
   p.shape?p.pts||null:null,p.shape?p.machinePts||null:null,p.shape?+p.pad||0:0,
   p.shape?p.holes||[]:null,p.shape?p.cutouts||[]:null
- ]));
+ ].concat(p.lay!=null?[p.lay]:[])));
 }
 function cutSettingsOf(number){const p=cutPlanFor(number);return p&&p.settings&&typeof p.settings==='object'?p.settings:{};}
 /* Build — по шагам: после каждого варианта раскладки (и после каждого листа
@@ -1413,7 +1450,7 @@ function* cutPlanSteps(number,probe,quick,restOnly){
    if(alive.length||(s.stock||[]).length){keptSheets.push({no:keptSheets.length+1,size:s.size||old.sheet,locked:true,stock:(s.stock||[]).map(x=>Object.assign({},x)),pieces:alive.map(p=>Object.assign({},p))});alive.forEach(p=>keptIds.add(p.piece));}
   });
   const kept=restOnly&&old?old.sheets.map(s=>JSON.parse(JSON.stringify(s))):null;
-  const rest=list.filter(p=>!keptIds.has(p.piece)),jobs=[];
+  const follow=paramsFor(stock[0]).follow,rest=list.filter(p=>!keptIds.has(p.piece)).map(p=>follow&&p.lay!=null?cutLaid(p,p.lay):p),jobs=[];
   /* Варианты раскладки; лучший выбирает cutScore. Полосы и столбики берут
      листы по порядку склада — при нескольких размерах каждый размер по
      очереди идёт первым. */
@@ -1438,7 +1475,7 @@ function* cutPlanSteps(number,probe,quick,restOnly){
   if(stock.filter(r=>!r.base).length>1||stock.some(r=>r.base))(quick?[0]:rest.length<=150?[1,2]:[1]).forEach(seed=>jobs.push({k:'fill-mix'+seed,w:CUT_FILL_WEIGHT*stock.length,steps:()=>cutPackFillSteps(rest,stock,paramsFor,keptSheets,false,seed,true,quick?CUT_FILL_PREVIEW:null)}));
   if(!quick&&rest.some(p=>p.priority>0))jobs.push({k:'fill-urgent',w:CUT_FILL_WEIGHT,steps:()=>cutPackFillSteps(rest,stock,paramsFor,keptSheets,true)});
   orders.slice(1).forEach(st=>{const tag='@'+st[0].key;strips(st,tag);columns(st,tag);});
-  sets.push({glass,mm,pick,stock,paramsFor,rest,jobs,kept,src:new Map(rest.map(p=>[p.piece,p])),miss:new Set(),sizeOrder:old&&old.sizeOrder});
+  sets.push({glass,mm,pick,stock,paramsFor,rest,jobs,kept,follow:follow&&rest.some(p=>p.lay!=null),src:new Map(rest.map(p=>[p.piece,p])),miss:new Set(),sizeOrder:old&&old.sizeOrder});
  });
  const total=sets.reduce((a,x)=>a+(x.jobs||[]).reduce((n,j)=>n+j.w,0),0)||1;
  let done=0;const groups=[];
@@ -1473,6 +1510,7 @@ function* cutPlanSteps(number,probe,quick,restOnly){
    }
    if(cutGroupCutQuality(win.g).bad===0&&cutConsolidateSheets(win.g,set.paramsFor,set.src))cutGroupNumbers(win.g,set.paramsFor);
   }
+  if(set.follow)cutLaidBack(win.g.sheets,set.src);
   if(!win.g.sheets.some(s=>s.locked||(s.stock||[]).length)){
    win.g.sizeOrder=set.sizeOrder||[];cutArrangeSheets(win.g);
   }
@@ -2024,13 +2062,13 @@ function cutSetStock(number,glass,key,field,value){
  if(rowField){if(edge==null)delete row[field];else row[field]=edge;}
  return cutPlanAdded(number,open);
 }
-const CUT_RUN_FIELDS=['trimX','trimY','borderX','borderY','minDist','minOffcutW','minOffcutH','minOffcutFt2','rotate'];
+const CUT_RUN_FIELDS=['trimX','trimY','borderX','borderY','minDist','minOffcutW','minOffcutH','minOffcutFt2','rotate','follow'];
 function cutSetParam(number,glass,field,value){
  if(!CUT_RUN_FIELDS.includes(field))return {error:'Unknown cutting parameter.'};
  const soft=/^minOffcut/.test(field),built=cutPlanFor(number);
  const open=soft&&built&&!built.reset?{ok:true,plan:built}:cutPlanEditable(number);if(open.error)return open;
  const plan=open.plan,pick=cutRunPick(plan,glass);
- if(field==='rotate')pick.rotate=!!value;
+ if(field==='rotate'||field==='follow')pick[field]=!!value;
  else{const v=typeof cutIn==='function'?cutIn(value,null):+value;if(v==null||!Number.isFinite(v))return {error:'Enter a size like 3/4 or 1 1/2.'};pick[field]=v;}
  if(plan.reset)return cutPlanRedraft(number);
  /* Собранный раскрой: стёкла стоят, пересчитываются подсказки остатков. */
@@ -2055,9 +2093,26 @@ function cutSettingMany(number,pieceIds,field,value){
   if(field==='off')own.off=!!value;
   if(field==='priority')own.priority=cutPriority(value);
   if(field==='norot')own.norot=!!value;
+  if(field==='across'){if(value)own.across=true;else delete own.across;}
  });
  return cutPlanRedraft(number);
 }
+/* Rotate all — узорные стёкла того же размера повернуть поперёк рисунка или обратно (владелец, 22.12.2026: «заказ как правило
+   массовый, то и правка массовая, а не по одному стеклу»). Листы под замком не трогаются; дальше — Build. */
+function cutSameSize(number,pieceId){
+ const plan=cutPlanFor(number);if(!plan)return [];
+ const all=cutPiecesOf(number,plan.settings||{}),src=all.find(p=>p.piece===pieceId);if(!src||src.lay==null)return [];
+ return all.filter(p=>{if(p.off||p.glass!==src.glass||p.mm!==src.mm||p.w!==src.w||p.h!==src.h||p.lay!==src.lay||p.shape!==src.shape)return false;const at=cutFind(plan,p.piece);return !at||!at.sheet.locked;}).map(p=>p.piece);
+}
+function cutAcrossSet(number,ids){
+ const plan=cutPlanFor(number);if(!plan||!(ids||[]).length)return {error:'Optimize first.'};
+ if(!plan.settings||typeof plan.settings!=='object')plan.settings={};
+ const on=!(plan.settings[ids[0]]||{}).across;
+ ids.forEach(id=>{const own=plan.settings[id]||(plan.settings[id]={});if(on)own.across=true;else delete own.across;});
+ return {ok:true};
+}
+/* Лежит ли узорное стекло поперёк того, что задано в заказе. */
+function cutIsAcross(p,placed){return !!p&&p.lay!=null&&(placed?cutPieceTurn(placed)%2!==(p.across?1-p.lay:p.lay):!!p.across);}
 /* Помещается ли деталь: внутри листа и не задевает соседей с их зазором. */
 function cutRoom(group,sheet,box,params,ignore,src){
  const u=cutUsable(sheet.size||group.sheet,params);
@@ -2121,7 +2176,7 @@ function cutPiecePlace(number,pieceId,sheetNo,x,y,turn){
  const sheet=group.sheets.find(s=>s.no===+sheetNo)||(at&&at.sheet);if(!sheet)return {error:'No such sheet.'};
  const params=cutGroupParams(group,sheet.size);
  if(sheet.locked||at&&at.sheet.locked)return {error:'Sheet is locked.'};
- let quarter=typeof turn==='boolean'?(turn?1:0):Number.isFinite(+turn)?cutTurnValue(turn,false):at?cutPieceTurn(at.piece):0;
+ let quarter=typeof turn==='boolean'?(turn?1:0):Number.isFinite(+turn)?cutTurnValue(turn,false):at?cutPieceTurn(at.piece):cutFollows(src,params)?src.lay:0;
  if(!src.shape)quarter%=2;
  const rot=quarter%2===1,w=rot?src.h:src.w,h=rot?src.w:src.h;
  const box={x:cutRound(+x),y:cutRound(+y),w,h},bad=cutRoom(group,sheet,box,params,pieceId,src);
@@ -2144,14 +2199,14 @@ function cutPieceAuto(number,pieceId,sheetNo){
  const params=cutGroupParams(group,sheet.size),u=cutUsable(sheet.size||group.sheet,params),xs=[u.x0].concat(cutTaken(sheet).map(p=>cutRound(p.x+p.w))),ys=[u.y0].concat(cutTaken(sheet).map(p=>cutRound(p.y+p.h)));
  /* При переносе сначала сохраняем ручной четверть-оборот. Автоматика может
     попробовать только соседнюю ориентацию 90°; сама 180° не выбирает. */
- const at=cutFind(plan,pieceId),base=at?(src.shape?cutPieceTurn(at.piece):cutPieceTurn(at.piece)%2):0;
+ const at=cutFind(plan,pieceId),base=at?(src.shape?cutPieceTurn(at.piece):cutPieceTurn(at.piece)%2):cutFollows(src,params)?src.lay:0;
  const alternate=base%2?base-1:base+1;
- const turns=[base].concat(params.rotate&&!src.norot&&src.w!==src.h?[alternate]:[]);
+ const turns=[base].concat(params.rotate&&!src.norot&&src.w!==src.h&&!cutFollows(src,params)?[alternate]:[]);
  for(const y of [...new Set(ys)].sort((a,b)=>a-b))for(const x of [...new Set(xs)].sort((a,b)=>a-b))for(const quarter of turns){
   const rot=quarter%2===1,box={x,y,w:rot?src.h:src.w,h:rot?src.w:src.h};
   if(!cutRoom(group,sheet,box,params,pieceId,src))return cutPiecePlace(number,pieceId,sheetNo,x,y,quarter);
  }
- return {error:'No room on this sheet.'};
+ return {error:cutFollows(src,params)?'No room along the pattern on this sheet.':'No room on this sheet.'};
 }
 function cutPieceRotate(number,pieceId,step){
  const plan=cutPlanFor(number),at=plan&&cutFind(plan,pieceId);if(!at)return {error:'Piece is not on a sheet.'};

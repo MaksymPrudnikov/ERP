@@ -105,6 +105,11 @@ A leftover goes to stock if it is at least **W × H** inches **or** at least the
 A leftover taken so that a strip thinner than Min dist stays at the edge is still saved, and the ERP tells you to check the sheet (22 Dec 2026).
 **Rotate glass** — the optimizer may turn glass by 90°.
 
+**Follow pattern** takes its place for glass with Pattern on the sheet set in Data: the layout itself puts the pattern as the order says
+(↕ — the glass height goes along the sheet pattern). The arrow is in the list next to the size; there is no pattern on the sheet itself or
+in machine files. Glass lying across has a yellow arrow and is not refused. Untick it and the glass is laid as plain glass. An S- offcut
+of such glass is never turned.
+
 ### The batch screen: head, glass list, block sizes
 
 Owner, 18 Nov 2026: "a more compact header that doesn't eat 10–20 % of the screen"; "Used, Scrap, Net as columns";
@@ -132,4 +137,5 @@ Owner, 18 Nov 2026: "a more compact header that doesn't eat 10–20 % of the scr
 ### On the sheet
 
 Drag glass onto the sheet, onto a sheet in the strip below or back to the list; double-click or R — rotate; right
-click — menu (Rotate, Take off, Lock); click a cut line to turn the cut.
+click — menu (Rotate, Take off, Lock; patterned glass also has **Rotate all 24 × 72 · ×40** — turn all of that size, unlocked sheets are
+laid again); click a cut line to turn the cut.

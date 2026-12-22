@@ -19,6 +19,11 @@
 - **Trim и Border** — четыре края листа (Trim X снизу, Trim Y слева, Border X сверху, Border Y справа, ноль слева
   внизу), свои у размера листа; Min distance — минимальная полоска отхода (18–22.09). Базовые настройки не менять,
   1/2″ — только руками оператора (05.10).
+- **Узорное стекло** (22.12): у стекла раскроя `dir` (угол рисунка), `lay` (нужный поворот: 0 | 1, `cutPatternLay`), `across` (повернули
+  руками). Follow pattern (`pick.follow`, на месте Rotate glass): укладчик получает стекло уже повёрнутым и с norot (`cutLaid`), поворот
+  пишется после укладки (`cutLaidBack`). Rotate all — `cutSameSize` + `cutAcrossSet` + Build. Повёрнутое руками Re-pack не трогает, выгрузка не
+  отказывает. S- узорного — в осях своего листа (`cutStockPieces`). Рёбер на листе нет, стрелка — в списке. Тест — `test/pattern-cut.js`.
+- После укладки стёкла прижимаются влево и вниз (`cutDropSheet`), если лист режется и остатка не меньше.
 - **Панель листов батча — вариант C** (17.11): одна таблица Sheets · стекло (Sheet, In stock, Qty, Offset, Trim, Border,
   Min dist, This batch), Leftover kept if и Rotate glass одним рядом; подсказок на экране нет — процесс в
   `docs/manual/optimization.*`. **Свой размер листа — только батча** (`cutAddBatchSize`, `pick.sizes[].own`): в Data →

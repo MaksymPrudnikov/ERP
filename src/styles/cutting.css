@@ -197,7 +197,9 @@ body.cut-dragging,body.cut-dragging *{cursor:grabbing!important}
 .cut-menu kbd{font-family:inherit;font-size:11px;color:var(--text-3)}
 .cut-menu-head{padding:6px 10px 4px;font-size:11px;font-weight:600;color:var(--text-2)}
 .cut-menu-sub{padding:6px 10px 2px;font-size:11px;color:var(--text-2)}
-.cut-menu-sheets{display:flex;flex-wrap:wrap;gap:4px;padding:2px 8px 6px}
+.cut-menu-sheets{display:flex;flex-wrap:wrap;gap:4px;padding:2px 8px 6px;max-width:264px}
+.cut-dir{color:var(--accent);font-weight:700}
+.cut-dir.warn{color:var(--warning)}
 .cut-menu-sheets button{width:auto;padding:3px 9px;border:1px solid var(--line-strong)}
 .cut-menu-split{display:flex;align-items:center;gap:4px;padding:2px 8px 6px;font-size:12px}
 .cut-menu-split input{width:58px;padding:3px 6px;font-size:12px;text-align:right}

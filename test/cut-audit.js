@@ -59,4 +59,13 @@ module.exports=async function({page,eq}){
   const g=cutPlanFor(b.number).groups[0],n=g.sheets[0].offcuts.length,r=[];for(let i=0;i<n;i++){const x=cutStockTake(b.number,g.glass,g.sheets[0].no,0);r.push(!x.ok?x.error:x.warn||'');}
   const s=cutPlanFor(b.number).groups[0].sheets[0];return [n>0,s.stock.length===n,r.some(x=>x.startsWith('Leaves a strip thinner than Min dist'))===!cutSheetCutsFor(cutPlanFor(b.number).groups[0],s).ok,r.some(Boolean)];})),
   [[true,true,true,false],[true,true,true,true]]);
+
+ eq('стёкла не висят над пустой полосой: сдвинуты вниз, лист режется, листов и годного остатка столько же',await p.evaluate(()=>{
+  oqReset();DB.shapeDef=[];DB.glassSheet=[normalizeGlassSheet({productCode:'6CLEAR',supplier:'Vitro',sheetWIn:130,sheetHIn:84,availability:'stock'})];
+  const id=oqOrder(oqCustomer({code:'CA-D'}));salesDraftDrop();salesOrderEdit(id);salesSelectMakeup(soDraft.makeups[0].id);salesSetUnitType('single');soDraft.makeups[0].panes.forEach(x=>{x.heatTreatmentId='HT-AN';});
+  soDraft.lines=[[72,24,8],[30,36,10],[60,18,12],[34,28,8]].map(([w,h,q])=>normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:w*16,height16:h*16,qty:q}));soDraft.lines.forEach(l=>salesLineChargeRows(l).forEach(r=>{salesEnsureChargePricing(l,r).orderRate=.01;}));
+  if(!salesOrderSave())return salesOrderErrorBox().textContent;salesDraftDrop();oqThrough(id,'verified');const b=glassBatchAssign(glassBatchRows([salesRecord(id)]),{});cutPlanReset(b.number);cutSetParam(b.number,'6CLEAR','rotate',false);cutPlanRun(b.number);
+  const g=cutPlanFor(b.number).groups[0],pr=cutGroupParams(g,g.sheets[0].size),u=cutUsable(g.sheets[0].size||g.sheet,pr);
+  const hang=g.sheets.flatMap(s=>s.pieces.filter(p=>p.y>u.y0+1e-6&&!s.pieces.some(q=>q!==p&&q.x<p.x+p.w-1e-6&&p.x<q.x+q.w-1e-6&&Math.abs(q.y+q.h-p.y)<1e-6))).length;
+  return [g.sheets.length,hang,g.sheets.every(s=>cutSheetCutsFor(g,s).ok),Math.round(g.sheets.reduce((n,s)=>n+s.offcuts.reduce((m,o)=>m+o.w*o.h,0),0)/144)];}),[6,0,true,77]);
 };
