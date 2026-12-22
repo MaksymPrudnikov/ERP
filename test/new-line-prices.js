@@ -6,7 +6,7 @@ module.exports=async function({page,eq}){
   DB.serviceRate.forEach(w=>(w.tiers||[]).forEach(x=>{if(!(x.price>0))x.price=.05;}));touch();
   const c=oqCustomer({legalName:'Price Ltd',code:'NL-1'}),grand=id=>salesOrderCommercialTotals(salesRecord(id)).grand;
   const make=po=>{tab='sales';salesOrderNew('order');salesSetUnitType('single');const m=soDraft.makeups[0];Object.assign(m.panes[0],{glassProductId:g.id,thicknessMm:6,heatTreatmentId:'HT-FT',priceOverride:null});m.edgework='Flat Polish';soDraft.lines=[];add(1);salesApplyCustomerDefaults(c.id);soDraft.customerPo=po;if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);const id=soDraft.id;salesDraftDrop();return id;};
-  const add=(n,op)=>{for(let i=0;i<n;i++){const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:480,height16:640,qty:2});soDraft.lines.push(l);const s=salesEnsureLineShape(l);if(op){const d=JSON.parse(JSON.stringify(s));op(d);salesWriteLineShape(l,s,d);}}};
+  const add=(n,op)=>{for(let i=0;i<n;i++){const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:480,height16:640,qty:2});soDraft.lines.push(l);const s=salesEnsureLineShape(l);if(op){const d=JSON.parse(JSON.stringify(s));op(d);salesPutLineShape(l,s,d);touch();render();}}};
   const hole=d=>{d.manufacturingItems=[shapeNormalizeManufacturingItem({type:'hole',x:6,y:6,diameter:'1'})];};
   const more=(id,op)=>{salesOrderEdit(id);add(1,op);if(!salesOrderSave())throw new Error(salesOrderErrorBox().textContent);salesDraftDrop();return grand(id);};
   const a=make('A'),b=make('B'),e=make('C'),one=grand(a),want=more(b),withHole=more(e,hole);

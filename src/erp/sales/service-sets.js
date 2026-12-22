@@ -551,16 +551,26 @@ salesLineChargeRowsRaw=function(line,draft,order){
      зависят — до выхода по его отсутствию. */
   if(typeof salesExtraServiceRows==='function')salesExtraServiceRows(line,order).forEach(function(row){rows.push(row);});
   var shape=draft||salesLineGeometryShape(line),ctx=salesPricingThickness(line,order);if(!shape)return salesWorkMinArea(line,rows,order).filter(function(x){return x.basis>0;});
-  var items=saved&&Array.isArray(saved.manufacturingItems)?saved.manufacturingItems:[];
+  /* Работы Fabrication — с формы, на которой живёт стекло: общей или своей (Own shape). Одна работа с двух форм — одна строка
+     счёта, количество складывается. */
+  var parts=salesLineShapeParts(line,saved,order),add=function(row){
+    var twin=rows.find(function(r){return r.key===row.key;});
+    if(twin){twin.basis=+(twin.basis+row.basis).toFixed(4);if(twin.source!==row.source)twin.source=twin.source.split(' · ')[0];}else rows.push(row);
+  },put=function(part,list){list.forEach(function(row){add(part.label?Object.assign({},row,{source:row.source+' · '+part.label}):row);});};
   /* Разбор меток общий с обычной веткой расчёта — см. salesManufacturingChargeRows.
      Считается ПО СТЁКЛАМ: отверстие и петля делаются на каждом физическом
      стекле юнита, каждое по своей толщине. */
-  salesPerGlassRows(line,function(c){return salesManufacturingChargeRows(items,c);},order).forEach(function(row){rows.push(row);});
-  var marked=saved?ShapeModule.compute(saved):null,markValid=marked&&marked.valid;
-  var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
+  parts.forEach(function(part){
+    var items=part.shape&&Array.isArray(part.shape.manufacturingItems)?part.shape.manufacturingItems:[];
+    put(part,salesPerGlassRows(line,function(c){return salesManufacturingChargeRows(items,c);},order,part.on));
+  });
   /* Метки на поверхности живут на ОДНОМ стекле, поэтому не множатся: см.
      salesThickestGlassCtx. */
-  salesSurfaceMarkChargeRows(saved&&saved.features,salesThickestGlassCtx(line,order),sandArea,markPerimeter).forEach(function(row){rows.push(row);});
+  parts.forEach(function(part){
+    var marked=part.shape?ShapeModule.compute(part.shape):null,markValid=marked&&marked.valid;
+    var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
+    put(part,salesSurfaceMarkChargeRows(part.shape&&part.shape.features,salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter));
+  });
   /* Кромка тарифицируется ПО ЛАЙТАМ: у пакета 10 + 6 обрабатываются два разных
      стекла, каждое по своей ставке. Раньше строка считалась одним куском, и на
      любой комбинации толщин ставка не находилась вовсе. */
@@ -614,17 +624,27 @@ salesLineChargeRowsRaw=function(line,draft,order){
       rows.push(salesChargeRow('EDGE:'+x.id+':'+x.band,x.label+(manyThickness&&x.mm?' · '+Math.round(x.mm*100)/100+' mm':''),salesSoldInches(x.length),'in',x.rate,'Effective Edge Processing',x.from,x.svc));
     });
   }
-  if(saved&&!shapeIsDxfSource(saved)){
+  parts.forEach(function(part){
+    var own=part.shape;if(!own||shapeIsDxfSource(own))return;
     /* Радиус, вырез и нотч меняют форму КАЖДОГО стекла юнита, поэтому считаются
        по стёклам — так же, как отверстия и фурнитура. */
-    var radius=(saved.features||[]).filter(function(f){return f.type==='radius'&&inch(f.radius)>0;}).length;
-    if(radius)salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:radius:'+salesRateBandKey('radiusCorner',c),'Radius Corner',radius,'pc',salesCatalogRate('radiusCorner',c),'Shape feature')];},order).forEach(function(row){rows.push(row);});
-    var cutout=(saved.features||[]).filter(function(f){return f.type==='cutout';}).length;
-    if(cutout)salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:cutout:'+salesRateBandKey('cutout',c),'Cutout',cutout,'pc',salesCatalogRate('cutout',c),'Shape feature')];},order).forEach(function(row){rows.push(row);});
-    salesPerGlassRows(line,function(c){return salesNotchChargeRows(saved,c);},order).forEach(function(row){rows.push(row);});
-  }
+    var radius=(own.features||[]).filter(function(f){return f.type==='radius'&&inch(f.radius)>0;}).length;
+    if(radius)put(part,salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:radius:'+salesRateBandKey('radiusCorner',c),'Radius Corner',radius,'pc',salesCatalogRate('radiusCorner',c),'Shape feature')];},order,part.on));
+    var cutout=(own.features||[]).filter(function(f){return f.type==='cutout';}).length;
+    if(cutout)put(part,salesPerGlassRows(line,function(c){return [salesChargeRow('FEATURE:cutout:'+salesRateBandKey('cutout',c),'Cutout',cutout,'pc',salesCatalogRate('cutout',c),'Shape feature')];},order,part.on));
+    put(part,salesPerGlassRows(line,function(c){return salesNotchChargeRows(own,c);},order,part.on));
+  });
   return salesWorkMinArea(line,rows,order).filter(function(row){return row.basis>0;});
 };
+/* Формы строки и стёкла, которые на них живут: своя форма (Own shape) — у своего стекла, общая — у остальных. До 22.12.2026 счёт
+   читал только общую: Sandblast, отверстия и вырезы своей формы клиенту не ставились (владелец: «я выбрал сандбласт для
+   определённого стекла»). Своих форм нет — одна часть на все стёкла, счёт прежний. */
+function salesLineShapeParts(line,saved,order){
+  var lites=salesLineLites(line,order),own=lites.map(function(l){return {shape:salesLineLiteShape(line,l.index),label:l.label,on:function(i){return i===l.index;}};});
+  if(!own.some(function(x){return x.shape;}))return [{shape:saved,label:'',on:null}];
+  var shared=lites.some(function(l,k){return !own[k].shape;})?[{shape:saved,label:'',on:function(i){return !own.some(function(x){return x.shape&&x.on(i);});}}]:[];
+  return shared.concat(own.filter(function(x){return x.shape;}));
+}
 /* Минимум площади работы Works за ft² (владелец 17.11.2026): своя карточка
    работы или число заказа по макапу, от стекла не зависит. Фрит и спандрел
    (GLAZE) считают свой минимум сами. Пустая карточка — по настоящей площади. */
