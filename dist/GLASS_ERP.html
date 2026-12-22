@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jhHw0IDYwHqx1dpC1SIlrAJhKUgpXDtUOxvQkRxaSKw=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FnJQVC/I6RlztwvkwAKp/ByjoiI0j2PXFFB6mu/edDA=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -822,6 +822,7 @@ svg .shape-mi-marker line.shape-mi-corner-ext{stroke:var(--text-3)!important;str
 .shape-temper-stamp.external text{fill:var(--text);font:700 9px ui-monospace,SFMono-Regular,Menlo,monospace}
 .shape-temper-stamp.external.selected text{fill:var(--warning)}
 .shape-drawn-production-interactive .shape-temper-stamp{cursor:move;touch-action:none}.shape-temper-stamp.dragging{opacity:.75}
+.shape-seal-edges{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px}.shape-seal-edges .on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .shape-sandblast-mark.external{cursor:pointer}.shape-sandblast-mark.external rect{fill:var(--surface);stroke:var(--accent);stroke-width:1}.shape-sandblast-mark.external text{fill:var(--accent);font-family:Arial,Helvetica,sans-serif}.shape-sandblast-mark.external.selected rect{stroke:var(--warning);stroke-width:2.4}
 .shape-stamp-dims.selected .shape-mi-prod-dims line:not(.shape-dim-hit){stroke:var(--violet)}
 @media(max-width:720px){.shape-stamp-card-body{grid-template-columns:1fr}}
@@ -1044,6 +1045,9 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
   background:repeating-linear-gradient(45deg,var(--inverse) 0 1.2px,var(--surface) 1.2px 2.6px)}
 .mk-pane.coat-out::before{top:0}
 .mk-pane.coat-in::after{bottom:0}
+/* Отражающая сторона зеркала — толстая линия по лицу стекла, сторона подписана словом. */
+.mk-pane.mk-mirror{border-top:4px solid var(--inverse)}
+.mk-row>.mk-face-name{font:700 9px Arial,sans-serif;color:var(--text)}
 .sheet-who{margin-top:3px;display:grid;grid-template-columns:auto minmax(0,1fr);
   gap:3px 10px;font-size:12px}
 .sheet-who span{font-size:8.5px;letter-spacing:.08em;color:var(--text-2);align-self:center}
@@ -5294,7 +5298,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='c4d00941e8b4',ERP_VERSION=50430;
+var ERP_BUILD='6e69d091d8e5',ERP_VERSION=50431;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -16545,15 +16549,16 @@ function shapeMarkTextScale(f){
   if(!isFinite(v)||v<=0)return 1;
   return Math.max(.6,Math.min(3,Math.round(v*100)/100));
 }
-/* Зеркальные позиции. Подложка клеится на сторону, поэтому сторону знает;
-   герметик идёт по кромке — стороны у него нет вовсе, и спрашивать её значило
-   бы просить у цеха ответ, которого не существует. */
-function shapeMirrorSide(f){return shapePlainObject(f).side==='back'?'back':'front';}
+/* Зеркальные позиции (владелец, 22.12.2026): подложку клеят только на заднюю
+   сторону зеркала, на отражающую — никогда, поэтому сторону не спрашивают;
+   герметик идёт только по краям — чтобы вода не попала под напыление. */
+function shapeMirrorSide(){return 'back';}
 /* Подпись и ключ начисления для меток на теле стекла. Держим их рядом со
    схемой, а не в экране: по ним считается счёт, и второй разбор в другом месте
    уже однажды разошёлся с первым. */
-function shapeSurfaceMarkLabel(f){
-  var t=shapePlainObject(f).type;
+function shapeSurfaceMarkLabel(f,edges){
+  var t=shapePlainObject(f).type,sides=t==='mirrorsealant'&&edges?shapeSealantSides(f,edges):null;
+  if(sides&&!sides.all)return shapeMirrorServiceLabel(f)+' · '+sides.text;
   if(t==='sandblast')return shapeSandblastServiceLabel(f);
   if(t==='mirrorbacker'||t==='mirrorsealant')return shapeMirrorServiceLabel(f);
   return '';
@@ -16564,10 +16569,31 @@ function shapeSurfaceMarkChargeKey(f){
   if(t==='mirrorbacker')return 'feature:mirrorbacker:'+shapeMirrorSide(f);
   return 'feature:'+t;
 }
+/* Стороны герметика (владелец, 22.12.2026: «вдруг заказчик попросит только по ширине, или высоте, или только по низу»):
+   f.edges — id выбранных сторон, пусто — все. Сторона зовётся словом (буквы на чертеже не печатают); две стороны с одним словом —
+   с длиной. Выбранных сторон у фигуры больше нет — снова все. */
+function shapeSealantSides(f,edges){
+  var groups=shapeEdgeGroups({edges:edges||[]}),X=[],Y=[],seen={};
+  groups.forEach(function(g){g.segments.forEach(function(e){(e.points||[e.p1,e.p2]).forEach(function(p){X.push(p[0]);Y.push(p[1]);});});});
+  var cx=(Math.min.apply(null,X)+Math.max.apply(null,X))/2,cy=(Math.min.apply(null,Y)+Math.max.apply(null,Y))/2;
+  var sides=groups.map(function(g){
+    var a=g.segments[0].p1,b=g.segments[g.segments.length-1].p2,wide=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]);
+    var name=wide?((a[1]+b[1])/2>cy?'Top':'Bottom'):((a[0]+b[0])/2>cx?'Right':'Left');seen[name]=(seen[name]||0)+1;
+    return {id:g.id,length:g.length,along:wide?'w':'h',name:name,segments:g.segments};
+  });
+  sides.forEach(function(s){if(seen[s.name]>1)s.name+=' '+shapeDrawingDim(s.length);});
+  var want=shapePlainObject(f).edges||[],on=sides.filter(function(s){return want.indexOf(s.id)>=0;}),all=!on.length||on.length===sides.length;
+  if(all)on=sides;
+  return {all:all,sides:sides,on:on,length:on.reduce(function(n,s){return n+s.length;},0),text:all?'All edges':on.length>4?on.length+' edges':on.map(function(s){return s.name;}).join(' + ')};
+}
+/* Стороны контура из расчёта; у фигуры из файла — её физические кромки. */
+function shapeResultEdges(result){
+  var own=result&&result.geometry&&result.geometry.edges;return own&&own.length?own:result&&result.definition?shapeDxfPhysicalEdges(result.definition):[];
+}
 function shapeMirrorServiceLabel(f){
   return shapePlainObject(f).type==='mirrorsealant'
     ? 'Mirror Edge Sealant'
-    : 'Mirror Safety Backer · '+shapeSandblastFace(f);
+    : 'Mirror Safety Backer';
 }
 /* A stamp is a free annotation on the production drawing. The selected text is
    intentionally short: it must remain readable inside the glass contour. Keep
@@ -16585,7 +16611,10 @@ function shapeStampText(f){
 function shapeSandblastCoverage(f){return shapePlainObject(f).coverage==='pattern'?'pattern':'full';}
 function shapeSandblastSide(f){return shapePlainObject(f).side==='back'?'back':'front';}
 /* Поверхность стекла #1–#6 ставит заказ (erp/sales/mark-surface); у фигуры без заказа её нет — остаётся сторона. */
-function shapeMarkSurface(f){var n=Math.floor(+shapePlainObject(f).surface);return n>=1&&n<=6?n:0;}
+function shapeMarkSurface(f){
+  f=shapePlainObject(f);var n=Math.floor(+f.surface);if(!(n>=1&&n<=6))return 0;
+  return f.type==='mirrorbacker'?n+n%2:n; /* задняя сторона стекла — #2, #4, #6 */
+}
 function shapeSandblastFace(f){var n=shapeMarkSurface(f);return n?'#'+n:shapeSandblastSide(f)==='back'?'Back':'Front';}
 function shapeSandblastServiceLabel(f){return 'Sandblast · '+(shapeSandblastCoverage(f)==='pattern'?'Pattern':'Full covered')+' · '+shapeSandblastFace(f);}
 function shapeNewEntityId(prefix){
@@ -16626,7 +16655,7 @@ function shapeNormalizeFeature(f){
   }
   if(type==='sandblast')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1'),coverage:shapeSandblastCoverage(f),side:shapeSandblastSide(f)},shapeMarkSurface(f)?{surface:shapeMarkSurface(f)}:{});
   if(type==='mirrorbacker')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1'),side:shapeMirrorSide(f)},shapeMarkSurface(f)?{surface:shapeMarkSurface(f)}:{});
-  if(type==='mirrorsealant')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1')},shapeMarkSurface(f)?{surface:shapeMarkSurface(f)}:{});
+  if(type==='mirrorsealant')Object.assign(out,{x:shapeTextValue(f.x,'3'),y:shapeTextValue(f.y,'1')},shapeMarkSurface(f)?{surface:shapeMarkSurface(f)}:{},Array.isArray(f.edges)&&f.edges.length?{edges:f.edges.map(String)}:{});
   if(shapeIsPointMark(out))out.textScale=shapeMarkTextScale(f);
   return out;
 }
@@ -17160,7 +17189,7 @@ function shapeFeatureGeometry(def,geo){
         coverage:mirror?'':shapeSandblastCoverage(f),
         /* У герметика стороны нет вовсе — он идёт по кромке. */
         side:f.type==='mirrorsealant'?'':(mirror?shapeMirrorSide(f):shapeSandblastSide(f)),
-        text:shapeSurfaceMarkLabel(f).toUpperCase(),source:f};
+        text:shapeSurfaceMarkLabel(f,geo.edges).toUpperCase(),source:f};
       out.sandblasts.push(sb);out.all.push(sb);
     }
   });
@@ -17441,7 +17470,7 @@ function shapeDerivedRequirements(def,geo,fg){
   /* Зеркальные позиции идут на тот же участок, что и пескоструй: это работа по
      поверхности, отдельной станции у цеха под них нет. Подпись берём общую,
      иначе подложка зеркала называлась бы в требованиях пескоструем. */
-  (fg.sandblasts||[]).forEach(function(s){req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s.source),stationClass:'SAND',featureId:s.id,params:{coverage:s.coverage,side:s.side}});});
+  (fg.sandblasts||[]).forEach(function(s){req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s.source,geo.edges),stationClass:'SAND',featureId:s.id,params:{coverage:s.coverage,side:s.side}});});
   if((fg.radii||[]).some(function(r){return r.radius>0;}))req.push({id:'CONTOUR:RADIUS',source:'CONTOUR',operation:'Radius / Fillet Machining',stationClass:'CNC',featureIds:fg.radii.map(function(r){return r.id;})});
   /* Нотч в контур реза не входит — его выпиливают после кромки, от обработанного
      края. Но работа существует и станцию требует: рукой или на станке. Без этой
@@ -21350,7 +21379,9 @@ function shapeProductionFeaturesSvg(result,F,ann){
   /* Штамп — только надпись: рамки вокруг нет (владелец, 25.11.2026: «штампу
      не нужна обводка»). Белая подложка без линии прячет контур под буквами. */
   fg.stamps.forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeStampDrawingSpec(s.source);out+='<g class="shape-temper-stamp" data-stamp-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="none"/><text x="'+x+'" y="'+(y+spec.font*.4)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#101828">'+shapeXml(s.text)+'</text></g>';});
-  (fg.sandblasts||[]).forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1"/>'+shapeMarkTextSvg(spec,x,y,' fill="#075e68"')+'</g>';});return out;
+  var sealed=(fg.sandblasts||[]).filter(function(s){return s.type==='mirrorsealant';}),edges=sealed.length?shapeResultEdges(result):[];
+  sealed.forEach(function(s){out+=shapeEdgeSealantSvg(F,s.source,edges);});
+  (fg.sandblasts||[]).forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc,edges);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1"/>'+shapeMarkTextSvg(spec,x,y,' fill="#075e68"')+'</g>';});return out;
 }
 /* The radius is a feature of the finished contour, not the length of its
    sampled arc.  Place one R callout at the displayed arc for every fillet. */
@@ -21385,11 +21416,19 @@ function shapeRadiusCalloutsSvg(result,L,opts){
 /* Надпись работы на теле стекла — вариант A владельца (22.12.2026: «отображение текста убогое, тяжело читаемое»): первая строка — работа и
    поверхность, 15, жирно; вторая — покрытие Sandblast, 12; тонкая рамка. Не помещается на узкое стекло — уменьшается вместе с рамкой.
    Множитель Text size — руками, поверх. */
-function shapePointMarkLines(f){
+function shapePointMarkLines(f,edges){
   var t=shapePlainObject(f).type,at=(shapeMarkSurface(f)?' ':' · ')+shapeSandblastFace(f).toUpperCase();
-  if(t==='mirrorbacker')return ['MIRROR BACKER'+at];
-  if(t==='mirrorsealant')return ['EDGE SEALANT'];
+  if(t==='mirrorbacker')return ['MIRROR BACKER','BACK SIDE'];
+  if(t==='mirrorsealant')return ['EDGE SEALANT',shapeSealantSides(f,edges).text.toUpperCase()];
   return ['SANDBLAST'+at,shapeSandblastCoverage(f)==='pattern'?'PATTERN':'FULL COVERED'];
+}
+/* Герметик зеркала — полосой по выбранным сторонам: его кладут по краям, а не там, где стоит надпись (владелец, 22.12.2026). */
+function shapeEdgeSealantSvg(F,f,edges){
+  var d=shapeSealantSides(f,edges).on.map(function(s){
+    var pts=[];s.segments.forEach(function(e){(e.points||[e.p1,e.p2]).forEach(function(p,i){if(i||!pts.length)pts.push(p);});});
+    return 'M'+pts.map(function(p){return shapeAt(F,p).join(' ');}).join('L');
+  }).join('');
+  return '<path class="shape-edge-sealant" d="'+d+'" fill="none" stroke="#101828" stroke-opacity=".4" stroke-width="9" stroke-linejoin="round" stroke-linecap="square" pointer-events="none"/>';
 }
 function shapeMarkTextSvg(spec,x,y,attrs){
   var at=y-spec.h/2+3*spec.fit;
@@ -21399,8 +21438,8 @@ function shapeStampDrawingSpec(f){
   var k=shapeMarkTextScale(f),font=9*k,w=Math.max(62,Math.min(164*k,(String(shapeStampText(f)||'').length*6+18)*k));
   return {w:Math.round(w*10)/10,h:Math.round((font+11)*10)/10,font:Math.round(font*10)/10};
 }
-function shapeSandblastDrawingSpec(f,glassPixelWidth){
-  var lines=shapePointMarkLines(f),k=shapeMarkTextScale(f),base=[15,12],round=function(v){return Math.round(v*10)/10;};
+function shapeSandblastDrawingSpec(f,glassPixelWidth,edges){
+  var lines=shapePointMarkLines(f,edges),k=shapeMarkTextScale(f),base=[15,12],round=function(v){return Math.round(v*10)/10;};
   var w=Math.max.apply(null,lines.map(function(t,i){return t.length*base[i]*.67;}))+16,h=lines.reduce(function(sum,t,i){return sum+base[i]+4;},0)+8;
   var room=Math.max(44,(+glassPixelWidth||0)*.9),fit=Math.min(1,room/w)*k;
   return {lines:lines,sizes:lines.map(function(t,i){return round(base[i]*fit);}),font:round(base[0]*fit),w:round(w*fit),h:round(h*fit),fit:fit,scale:k};
@@ -21961,7 +22000,7 @@ function shapeDxfRequirements(def){
     }
   });
   (def.features||[]).filter(function(f){return shapeIsPointMark(f)&&f.type!=='stamp';}).forEach(function(s){
-    req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s),stationClass:'SAND',featureId:s.id,params:{coverage:s.type==='sandblast'?shapeSandblastCoverage(s):'',side:s.type==='mirrorsealant'?'':(s.type==='sandblast'?shapeSandblastSide(s):shapeMirrorSide(s))}});
+    req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s,shapeDxfPhysicalEdges(def)),stationClass:'SAND',featureId:s.id,params:{coverage:s.type==='sandblast'?shapeSandblastCoverage(s):'',side:s.type==='mirrorsealant'?'':(s.type==='sandblast'?shapeSandblastSide(s):shapeMirrorSide(s))}});
   });
   return req;
 }
@@ -22066,7 +22105,7 @@ function shapeDxfProductionResult(source){
     return {id:f.id,type:f.type,point:[inch(f.x),inch(f.y)],
       coverage:mirror?'':shapeSandblastCoverage(f),
       side:f.type==='mirrorsealant'?'':(mirror?shapeMirrorSide(f):shapeSandblastSide(f)),
-      text:shapeSurfaceMarkLabel(f).toUpperCase(),source:f};
+      text:shapeSurfaceMarkLabel(f,edges).toUpperCase(),source:f};
   });
   /* Метки по телу стекла нужны чертежу и тогда, когда рез заблокирован. */
   var featureGeometry={holes:cutting.holes||[],cutouts:[],hardware:[],stamps:stamps,sandblasts:sandblasts,radii:[],all:stamps.concat(sandblasts)};
@@ -36250,20 +36289,22 @@ function salesManufacturingChargeRows(items,ctx){
 function salesShapePerimeterIn(r){
  return +((r&&r.edges||[]).reduce(function(a,e){return a+(+e.length||0);},0).toFixed(4));
 }
-function salesSurfaceMarkChargeRows(features,ctx,areaFt2,perimeterIn){
+function salesSurfaceMarkChargeRows(features,ctx,areaFt2,perimeterIn,edges){
  const groups=Object.create(null),order=[];
  (Array.isArray(features)?features:[]).filter(f=>shapeIsPointMark(f)&&f.type!=='stamp').forEach(f=>{
   const key=shapeSurfaceMarkChargeKey(f);
-  if(!groups[key]){groups[key]={feature:f,qty:0,faces:[]};order.push(key);}
-  groups[key].qty++;if(shapeMarkSurface(f)&&f.type!=='mirrorsealant')groups[key].faces.push('#'+shapeMarkSurface(f));
+  if(!groups[key]){groups[key]={feature:f,all:[],qty:0,faces:[]};order.push(key);}
+  groups[key].qty++;groups[key].all.push(f);if(shapeMarkSurface(f)&&f.type==='sandblast')groups[key].faces.push('#'+shapeMarkSurface(f));
  });
  const area=+areaFt2>0?+areaFt2:0,perimeter=+perimeterIn>0?+perimeterIn:0;
  return order.map(key=>{
   /* Одна работа на двух поверхностях — одна строка: «Sandblast · Pattern · #2, #4». */
   const g=groups[key],f=g.feature,label=shapeSurfaceMarkLabel(f)+g.faces.slice(1).map(x=>', '+x).join('');
+  /* Герметик — дюймы выбранных сторон; все стороны — весь периметр. */
+  const sides=f.type==='mirrorsealant'&&edges&&perimeter>0?g.all.map(x=>shapeSealantSides(x,edges)):[],some=sides.some(x=>!x.all);
   if(f.type==='mirrorsealant')
-   return salesChargeRow('FEATURE:mirror-sealant:'+salesRateBandKey('mirrorSealant',ctx),label,
-    salesSoldInches(perimeter)*g.qty,'in',salesCatalogRate('mirrorSealant',ctx),'Shape feature');
+   return salesChargeRow('FEATURE:mirror-sealant:'+salesRateBandKey('mirrorSealant',ctx),label+(some?' · '+[...new Set(sides.map(x=>x.text))].join(', '):''),
+    some?sides.reduce((n,x)=>n+salesSoldInches(x.all?perimeter:x.length),0):salesSoldInches(perimeter)*g.qty,'in',salesCatalogRate('mirrorSealant',ctx),'Shape feature');
   if(f.type==='mirrorbacker')
    return salesChargeRow('FEATURE:mirror-backer-'+shapeMirrorSide(f)+':'+salesRateBandKey('mirrorBacker',ctx),label,
     +(area*g.qty).toFixed(4),'ft²',salesCatalogRate('mirrorBacker',ctx),'Shape feature');
@@ -37642,7 +37683,7 @@ salesLineChargeRowsRaw=function(line,draft,order){
   parts.forEach(function(part){
     var marked=part.shape?ShapeModule.compute(part.shape):null,markValid=marked&&marked.valid;
     var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
-    put(part,salesSurfaceMarkChargeRows(salesMarkFeatures(part.shape&&part.shape.features,salesShapeSurfaces(line,part.lite,order)),salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter));
+    put(part,salesSurfaceMarkChargeRows(salesMarkFeatures(part.shape&&part.shape.features,salesShapeSurfaces(line,part.lite,order)),salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter,markValid?shapeResultEdges(marked):null));
   });
   /* Кромка тарифицируется ПО ЛАЙТАМ: у пакета 10 + 6 обрабатываются два разных
      стекла, каждое по своей ставке. Раньше строка считалась одним куском, и на
@@ -38070,7 +38111,7 @@ function salesStepDrawingData(info,names){
         salesMarkFeatures — метки формы с их поверхностью;
         salesGlassMarks — форма с метками только этого стекла;
         salesApplyMarkSurfaces — поверхность в черновик редактора и листа;
-        salesShapeGlasses — стёкла и плиты формы: выбор у Mirror sealant;
+        salesShapeGlasses, salesShapeBacks — стёкла формы: выбор у Mirror sealant и Mirror backer;
         salesSurfaceMarks — работы на поверхностях строки: схема стёкол на листе
    ===================================================================== */
 /* Метки, которые делают на одном стекле; штамп ставит печь каждому. */
@@ -38088,12 +38129,17 @@ function salesShapeGlasses(line,liteIndex,order){
     var sides=salesLamSides(pane);return [{n:s[0],label:name+salesLamLetter(pane,sides[0])},{n:s[1],label:name+salesLamLetter(pane,sides[sides.length-1])}];
   });
 }
-/* Поверхность не выбрана (старая запись) или такого стекла больше нет (Triple → Double): Front — первая, Back — последняя. */
+/* Стёкла формы для Mirror backer: n — задняя сторона стекла, она у подложки одна (владелец, 22.12.2026). */
+function salesShapeBacks(line,liteIndex,order){
+  return salesShapeSurfaces(line,liteIndex,order).filter(function(x){return x.n%2===0;}).map(function(x){return {n:x.n,label:'Lite '+(x.lite+1)};});
+}
+/* Поверхность не выбрана (старая запись) или такого стекла больше нет (Triple → Double): Front — первая, Back — последняя;
+   у зеркальных работ — первое стекло. */
 function salesMarkFeatures(features,list){
   return (Array.isArray(features)?features:[]).map(function(f){
     if(!salesMarkOneGlass(f)||!list.length)return f;
     var n=shapeMarkSurface(f);if(list.some(function(x){return x.n===n;}))return f;
-    return Object.assign({},f,{surface:(f.side==='back'?list[list.length-1]:list[0]).n});
+    return Object.assign({},f,{surface:(f.side==='back'&&f.type==='sandblast'?list[list.length-1]:list[0]).n});
   });
 }
 /* Поверхности одного стекла; у плиты ламината — только наружная: средние закрыты плёнкой. */
@@ -38115,18 +38161,18 @@ function salesSurfaceMarks(line,shared,order){
   function take(shape,index){
     salesMarkFeatures(shape&&shape.features,salesShapeSurfaces(line,index,order)).filter(salesMarkOneGlass).forEach(function(f){
       var n=shapeMarkSurface(f),seen=out.some(function(x){return x.n===n&&x.type===f.type;});
-      if(n&&!seen)out.push({n:n,type:f.type});
+      if(n&&!seen)out.push({n:n,type:f.type,edges:f.type==='mirrorsealant'?shapeSealantSides(f,shapeResultEdges(ShapeModule.compute(shape))).text:''});
     });
   }
   if(lites.some(function(l){return !salesLineLiteShape(line,l.index);}))take(shared,null);
   lites.forEach(function(l){var own=salesLineLiteShape(line,l.index);if(own)take(own,l.index);});
   return out.sort(function(a,b){return a.n-b.n;});
 }
-/* Подпись стекла в схеме: «SAND #2», «BACKER #2», «SEALANT». */
+/* Подпись стекла в схеме: «SAND #2», «BACKER + SEALANT»; сторону подложки показывает штриховка. */
 function salesSurfaceMarkText(marks){
   return [['sandblast','SAND'],['mirrorbacker','BACKER'],['mirrorsealant','SEALANT']].map(function(k){
-    var n=marks.filter(function(x){return x.type===k[0];}).map(function(x){return '#'+x.n;});return n.length?k[1]+(k[0]==='mirrorsealant'?'':' '+n.join(', ')):'';
-  }).filter(Boolean).join(' ');
+    var n=marks.filter(function(x){return x.type===k[0];}).map(function(x){return '#'+x.n;});return n.length?k[1]+(k[0]==='sandblast'?' '+n.join(', '):''):'';
+  }).filter(Boolean).join(' + ');
 }
 
 /* ==== src/erp/sales/extra-services.js ==== */
@@ -39528,7 +39574,7 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
     /* Зеркальные позиции идут на тот же участок, что и пескоструй: это работа
        по поверхности после закалки. Отдельной станции у цеха под них нет. */
     if(shapeIsPointMark(f)&&f.type!=='stamp')salesRoutePush(postMap,postOrder,salesRouteStationOf('sandblasting',''),
-      String(shapeSurfaceMarkLabel(f)).toUpperCase(),'sandblasting');
+      String(shapeSurfaceMarkLabel(f,shapeResultEdges(result))).toUpperCase(),'sandblasting');
   });
 
   /* Печатаем в порядке маршрута цеха, а не в порядке заполнения. */
@@ -39935,7 +39981,18 @@ function salesSheetTreatmentFaces(treatments){
 function salesSheetIsLayered(makeup,sand){
   var panes=(makeup&&makeup.panes)||[];
   if(panes.length>1||sand&&sand.length)return true;
-  return panes.some(function(p,i){return p&&(p.category==='laminated'||salesRouteSurfaceTreatments(p,i).length>0);});
+  return panes.some(function(p,i){return p&&(p.category==='laminated'||salesPaneIsMirror(p)||salesRouteSurfaceTreatments(p,i).length>0);});
+}
+/* Зеркало — стекло, у которого Mirror в имени или коде карточки. */
+function salesPaneIsMirror(pane){
+  var g=pane&&pane.category!=='laminated'?glassProductById(pane.glassProductId):null;return !!g&&/mirror/i.test([g.name,g.shortName,g.code].join(' '));
+}
+/* Зеркало в схеме — разрезом (владелец, 22.12.2026): толстая линия сверху — отражающая сторона, под стеклом слой подложки, ниже
+   стороны герметика. mine — работы этого стекла. */
+function salesSheetMirrorRows(mine,surf){
+  var seal=mine.filter(function(x){return x.type==='mirrorsealant';})[0],row=function(text,layer,face){return '<div class="mk-row"><span>'+esc(text)+'</span>'+layer+'<em class="mk-face-name">'+face+'</em></div>';};
+  return (mine.some(function(x){return x.type==='mirrorbacker';})?row('Safety backer','<i class="mk-film"></i>','#'+surf[1]+' BACK SIDE'):'')+
+    (seal?row('Edge sealant: '+seal.edges,'<i></i>',''):'');
 }
 function salesSheetPaneText(pane,index){
   if(!pane)return '';
@@ -40013,7 +40070,7 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current,sand){
   /* Схема нужна там, где слоёв больше одного: пакет, ламинат, спандрел с его
      поверхностью. У простого одинарного стекла всё сказано в заголовке слева. */
   if(!salesSheetIsLayered(makeup,sand))return '';
-  var sandOf=function(p,i,side){var own=salesGlassSurfaces(p,i,side),mine=(sand||[]).filter(function(x){return own.indexOf(x.n)>=0;}),surf=salesPaneSurfaces(i);
+  var sandOf=function(p,i,side,sandOnly){var own=salesGlassSurfaces(p,i,side),mine=(sand||[]).filter(function(x){return own.indexOf(x.n)>=0&&(!sandOnly||x.type==='sandblast');}),surf=salesPaneSurfaces(i);
     return {text:salesSurfaceMarkText(mine),faces:mine.filter(function(x){return x.type!=='mirrorsealant';}).map(function(x){return {face:x.n===surf[0]?'out':'in'};})};};
   var rows='',muntin=salesSheetMuntinInfo(shape),m=shape&&shape.muntin;
   /* Строки схемы по счёту: первая и последняя строка каждого лайта — по ним
@@ -40036,7 +40093,8 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current,sand){
            20.10.2026) — полоска камеры той же длины, что у меньшего. */
         '<i class="mk-cav'+(small(i-1)||small(i)?' mk-smaller':'')+'">'+(bar?bar.svg:'')+'</i><em></em></div>');
     }
-    var surf=salesPaneSurfaces(i),sb=sandOf(p,i,''),face=salesSheetTreatmentFaces(salesRouteSurfaceTreatments(p,i).concat(sb.faces));
+    var surf=salesPaneSurfaces(i),own=(sand||[]).filter(function(x){return surf.indexOf(x.n)>=0;}),works=own.filter(function(x){return x.type!=='sandblast';}),mirror=p.category!=='laminated'&&(works.length>0||salesPaneIsMirror(p));
+    var sb=sandOf(p,i,'',mirror),face=salesSheetTreatmentFaces(salesRouteSurfaceTreatments(p,i).concat(sb.faces));
     /* Ламинат — не один слой: внутри свои стёкла и плёнки между ними, и по
        хендофу 9м это ДВА отдельных стекла со своими L-номерами. Показываем их
        раздельно, иначе цех не увидит, что именно склеивают. */
@@ -40057,7 +40115,8 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current,sand){
       return;
     }
     top[i]=bot[i]=row('<div class="mk-row'+cur(i)+'"><span>Lite '+(i+1)+': '+esc([salesSheetPaneText(p,i),sb.text].filter(Boolean).join(' '))+sizeOf(i)+'</span>'+
-      '<i class="mk-pane'+face+small(i)+'"><!--seal-top-'+i+'--><!--seal-bottom-'+i+'--></i>'+salesSheetFaceNums(surf[0],surf[1])+'</div>');
+      '<i class="mk-pane'+face+small(i)+(mirror?' mk-mirror':'')+'"><!--seal-top-'+i+'--><!--seal-bottom-'+i+'--></i>'+(mirror?'<em class="mk-face-name">#'+surf[0]+' REFLECTIVE SIDE</em>':salesSheetFaceNums(surf[0],surf[1]))+'</div>');
+    if(mirror)salesSheetMirrorRows(works,surf).split(/(?=<div class="mk-row">)/).filter(Boolean).forEach(row);
   });
   /* Шов ступеньки — на грани большего стекла, обращённой к меньшим, и тянется
      до наружной грани самого дальнего меньшего стекла подряд. */
@@ -48413,12 +48472,13 @@ function shapeStampMarkerSvg(T){
   }).join('');
 }
 function shapeSandblastMarkerSvg(T){
+  var edges=shapeDraftEdges();
   return shapeSurfaceMarkFeatures().map(function(row){
     var f=row.f,
         px=shapeAt(T,[inch(f.x),inch(f.y)]),
         x=px[0],
         y=px[1],
-        spec=shapeSandblastDrawingSpec(f,T.W*T.sc),
+        spec=shapeSandblastDrawingSpec(f,T.W*T.sc,edges),
         selected=sFeatureExpandedId===f.id?' selected':'';
     if(!isFinite(x)||!isFinite(y))return '';
     return `<g class='shape-sandblast-mark external${selected}' data-sandblast-id='${esc(f.id)}' ${onActStop('click',toggleShapeFeatureCard,String(f.id??''))}><rect x='${x-spec.w/2}' y='${y-spec.h/2}' width='${spec.w}' height='${spec.h}' rx='2'/>${shapeMarkTextSvg(spec,x,y,' data-raw')}</g>`;
@@ -48426,13 +48486,14 @@ function shapeSandblastMarkerSvg(T){
 }
 function shapePointAnnotationDimsSvg(rows,T){
   if(!rows.length)return '';
+  var edges=shapeDraftEdges();
   return rows.map(function(row,i){
     var f=row.f,pos=shapeStampPosition(f,{P:T.P,b:T.b});if(!pos)return '';
     /* Оба размера надписи работы спрятаны — без кружков «+»: они ложились на буквы, вернуть — Show в карточке. */
     if(f.type!=='stamp'&&shapeFabDimHidden(f.id,'h')&&shapeFabDimHidden(f.id,'v'))return '';
     var px=shapeAt(T,pos.point),x=px[0],y=px[1],chosen=sFeatureExpandedId===f.id,sideRight=(pos.hSide||pos.hRef)==='right',sideTop=(pos.vSide||pos.vRef)==='top';
     var hRefX=shapeAt(T,[pos.hDatum,pos.point[1]])[0],vRefY=shapeAt(T,[pos.point[0],pos.vDatum])[1];
-    var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc);
+    var spec=f.type==='stamp'?shapeStampDrawingSpec(f):shapeSandblastDrawingSpec(f,T.W*T.sc,edges);
     return `<g class='shape-stamp-dims${chosen?' selected':''}'>`+shapeRefExtSvg(T,pos,f.id)+
       shapePointDims({id:f.id,at:[x,y],pos:pos,h:hRefX,v:vRefY,right:sideRight,top:sideTop,hText:shapeDrawingDim16(Math.abs(pos.hDistance)),vText:shapeDrawingDim16(Math.abs(pos.vDistance)),trim:[spec.w/2+3,spec.h/2+3],selected:chosen,T:T})+
       `</g>`;
@@ -49277,8 +49338,8 @@ function addShapeFeature(type){
     shapeDimEntry(f.id,'v').ref=centred&&g?(point[1]<=(g.b.minY+g.b.maxY)/2?'bottom':'top'):'bottom';
   }
   if(shapeIsPointMark(f)&&type!=='stamp'){
-    /* Первая свободная поверхность стёкол этой формы; у герметика — первое стекло. */
-    var faces=type==='mirrorsealant'?shapeMarkGlassList():shapeMarkSurfaceList();
+    /* Первая свободная поверхность стёкол этой формы; у зеркальных работ — первое свободное стекло. */
+    var faces=type==='sandblast'?shapeMarkSurfaceList():shapeMarkGlassList(type);
     var busy=(sDraft.features||[]).filter(function(x){return x&&x.type===type;}).map(shapeMarkSurface);
     var face=faces.find(function(x){return busy.indexOf(x.n)<0;})||faces[0];
     if(face)shapeMarkSurfaceSet(f,face.n);
@@ -49299,7 +49360,28 @@ render();
 }
 /* Поверхности стёкол строки под редактором; у фигуры без заказа их нет — остаются Front / Back. */
 function shapeMarkSurfaceList(){var line=shapeBridgeLine();return line?salesShapeSurfaces(line,salesBridge.liteIndex,salesSheetOrder()):[];}
-function shapeMarkGlassList(){var line=shapeBridgeLine();return line?salesShapeGlasses(line,salesBridge.liteIndex,salesSheetOrder()):[];}
+function shapeMarkGlassList(type){var line=shapeBridgeLine();return line?(type==='mirrorbacker'?salesShapeBacks:salesShapeGlasses)(line,salesBridge.liteIndex,salesSheetOrder()):[];}
+/* Стороны черновика — нужны, только когда на нём есть герметик зеркала. */
+function shapeDraftEdges(){
+  if(!sDraft||!(sDraft.features||[]).some(function(f){return f&&f.type==='mirrorsealant';}))return [];
+  return shapeIsDxfSource(sDraft)?shapeDxfPhysicalEdges(sDraft):shapeDraftGeometry().edges||[];
+}
+/* Кнопки сторон герметика: All, Width, Height и каждая сторона. Из All щелчок по стороне — только она, следующие добавляют
+   и убирают; убрали последнюю — снова все. */
+function setShapeSealantEdges(i,key){
+  var f=sDraft.features[i];if(!f)return;
+  var s=shapeSealantSides(f,shapeDraftEdges()),ids=function(list){return list.map(function(x){return x.id;});},next=[];
+  if(key==='w'||key==='h')next=ids(s.sides.filter(function(x){return x.along===key;}));
+  else if(key!=='all'){next=s.all?[]:ids(s.on);var at=next.indexOf(key.slice(3));if(at<0)next.push(key.slice(3));else next.splice(at,1);}
+  if(!next.length||next.length===s.sides.length)delete f.edges;else f.edges=next;
+  render();
+}
+function shapeSealantEdgesHTML(f,i){
+  var s=shapeSealantSides(f,shapeDraftEdges()),same=function(k){return !s.all&&s.on.every(function(x){return x.along===k;})&&s.on.length===s.sides.filter(function(x){return x.along===k;}).length;};
+  var chip=function(key,name,on){return `<button type='button' class='sm${on?' on':''}' aria-pressed='${on}' data-seal-edge='${esc(key)}' ${onAct('click',setShapeSealantEdges,i,key)}>${esc(name)}</button>`;};
+  if(s.sides.length<2)return ''; /* круг: край один */
+  return `<div class='shape-seal-edges'>${chip('all','All',s.all)}${chip('w','Width',same('w'))}${chip('h','Height',same('h'))}${s.sides.map(function(x){return chip('id:'+x.id,x.name,!s.all&&s.on.indexOf(x)>=0);}).join('')}</div>`;
+}
 function shapeMarkSurfaceSet(f,n){f.surface=+n;f.side=n%2?'front':'back';}
 function setShapeSandblastSurface(i,v){var f=sDraft.features[i];if(f)shapeMarkSurfaceSet(f,+v);render();}
 function setShapeStampType(i,v){
@@ -49347,18 +49429,16 @@ function shapeFeatureFields(f,i,geo){
       <div class='shape-mi-axis-card'><label>Horizontal reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'h',EL_VALUE)}>${shapeRefOptionsHTML('h',bp.hRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(bp.hDistance))}' ${onAct('change',shapeSetSandblastDistance,i,'h',EL_VALUE)}><small>${shapeRefHint('h',bp.hRef)}</small></label></div>
       <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',bp.vRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(bp.vDistance))}' ${onAct('change',shapeSetSandblastDistance,i,'v',EL_VALUE)}><small>${shapeRefHint('v',bp.vRef)}</small></label></div>
     </div>`:input('X from origin','x')+input('Y from origin','y');
-    /* Пескоструй спрашивает покрытие и сторону, подложка зеркала — только
-       сторону, герметик кромки — только стекло: он идёт по периметру, стороны у него
-       нет. Спрашивать её значило бы требовать от цеха ответ, которого не
-       существует, а пустое поле в наряде читается как «забыли заполнить». */
-    var side=f.type==='sandblast'?shapeSandblastSide(f):shapeMirrorSide(f);
+    /* Пескоструй спрашивает покрытие и поверхность, зеркальные работы — только
+       стекло, когда их больше одного: подложка всегда сзади, герметик всегда по
+       краям (владелец, 22.12.2026). */
+    var sand=f.type==='sandblast',side=shapeSandblastSide(f);
     var coverageField=f.type==='sandblast'?`<label>Coverage<select ${onAct('change',setShapeFeatureAndRender,i,'coverage',EL_VALUE)}><option value='full' ${shapeSandblastCoverage(f)==='full'?'selected':''}>Full covered</option><option value='pattern' ${shapeSandblastCoverage(f)==='pattern'?'selected':''}>Pattern</option></select></label>`:'';
-    var faces=f.type==='mirrorsealant'?[]:shapeMarkSurfaceList(),glasses=f.type==='mirrorsealant'?shapeMarkGlassList():[];
-    /* Герметик: какое стекло, когда их больше одного. */
+    var faces=sand?shapeMarkSurfaceList():[],glasses=sand?[]:shapeMarkGlassList(f.type);
     var glassOptions=glasses.map(function(x){return `<option value='${x.n}' ${[x.n,x.also].indexOf(shapeMarkSurface(f))>=0?'selected':''}>${esc(x.label)}</option>`;}).join('');
     var glassField=glasses.length>1?`<label>Glass<select data-mark-glass ${onAct('change',setShapeSandblastSurface,i,EL_VALUE)}>${glassOptions}</select></label>`:'';
-    var sideField=f.type==='mirrorsealant'?glassField:faces.length?`<label>Surface<select data-sandblast-surface ${onAct('change',setShapeSandblastSurface,i,EL_VALUE)}>${faces.map(function(x){return `<option value='${x.n}' ${shapeMarkSurface(f)===x.n?'selected':''}>#${x.n} · Lite ${x.lite+1}</option>`;}).join('')}</select></label>`:`<label>Glass side<select ${onAct('change',setShapeFeatureAndRender,i,'side',EL_VALUE)}><option value='front' ${side==='front'?'selected':''}>Front</option><option value='back' ${side==='back'?'selected':''}>Back</option></select><small>Printed explicitly on the production drawing</small></label>`;
-    return coverageField+sideField+shapeMarkTextSizeHTML(f,i)+
+    var sideField=!sand?glassField:faces.length?`<label>Surface<select data-sandblast-surface ${onAct('change',setShapeSandblastSurface,i,EL_VALUE)}>${faces.map(function(x){return `<option value='${x.n}' ${shapeMarkSurface(f)===x.n?'selected':''}>#${x.n} · Lite ${x.lite+1}</option>`;}).join('')}</select></label>`:`<label>Glass side<select ${onAct('change',setShapeFeatureAndRender,i,'side',EL_VALUE)}><option value='front' ${side==='front'?'selected':''}>Front</option><option value='back' ${side==='back'?'selected':''}>Back</option></select><small>Printed explicitly on the production drawing</small></label>`;
+    return coverageField+(f.type==='mirrorsealant'?shapeSealantEdgesHTML(f,i):'')+sideField+shapeMarkTextSizeHTML(f,i)+
       bPlacement+shapeDimControlsHTML(f.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}]);
   }
   if(f.type==='radius')return `<label>Physical vertex<select ${onAct('change',setShapeFeatureAndRender,i,'vertexId',EL_VALUE)}>${(geo.vertices||[]).map(function(v){return `<option value='${esc(v.id)}' ${v.id===f.vertexId?'selected':''}>${esc(v.id+' · '+v.label)}</option>`;}).join('')}</select></label>`+`<label>Radius<input value='${esc(f.radius)}' ${onAct('input',setShapeRadiusLive,i,EL_VALUE)} ${onAct('change',setShapeRadius,i,EL_VALUE)}></label>`;
