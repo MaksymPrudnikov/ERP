@@ -251,7 +251,7 @@ function shippingListColumns(){return [{k:'number',label:'Packing slip',type:'te
 /* Площадь, вес, стекло и баланс заказов PS — колонки списка Shipments (владелец, 03.11.2026). */
 function shippingListExtra(s){
  const orders=[...new Set(s.items.map(i=>i.orderId))].map(salesRecord).filter(Boolean);let area=0;
- s.items.forEach(i=>{const o=salesRecord(i.orderId),l=o&&(o.lines||[]).find(x=>x.id===i.lineId);if(l)area+=readLine('shipArea',l,o,()=>salesLineAreaFt2(l));});
+ s.items.forEach(i=>{const o=salesRecord(i.orderId),l=o&&(o.lines||[]).find(x=>x.id===i.lineId);if(l)area+=readLine('shipArea',l,o,()=>salesLineAreaFt2(l,o));});
  const bal=orders.map(o=>finOrderBalance(o).balance).filter(v=>v!=null);
  return {area:Math.round(area*10)/10,kg:Math.round(deliveryLoad(s).kg*10)/10,glass:[...new Set(orders.map(o=>salesListGlass(o,true)).join(' · ').split(/\s*·\s*/).filter(Boolean))].join(' · '),balance:bal.length?finMoney(bal.reduce((n,v)=>n+v,0)):null};
 }

@@ -368,8 +368,10 @@ function shapeLayoutKeyText(key){
 }
 function shapeLayoutHiddenHTML(only){
   var m=sDraft&&sDraft.drawingLayout;if(!m)return '';
+  var marks=(sDraft.features||[]).filter(function(f){return shapeIsPointMark(f)&&f.type!=='stamp';}).map(function(f){return f.id;});
   var keys=Object.keys(m).filter(function(k){
-    return m[k]&&m[k].hide===true&&!shapeAngleByChoice(k)&&(!only||only(k));
+    /* Размеры до надписи работы спрятаны всегда (вариант A, 22.12.2026) — в полосе не перечисляются, вернуть — Show в карточке. */
+    return m[k]&&m[k].hide===true&&!shapeAngleByChoice(k)&&!marks.some(function(id){return k===id+':h'||k===id+':v';})&&(!only||only(k));
   });
   if(!keys.length)return '';
   var buttons=keys.map(function(k){

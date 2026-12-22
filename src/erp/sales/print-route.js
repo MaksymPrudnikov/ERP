@@ -302,12 +302,14 @@ function salesPrintRoute(line,order,shape,result){
     views.forEach(function(v,i){
       var pane=(mk.panes||[])[i],lam=pane&&pane.category==='laminated';
       var liteShape=v.shape||shape,liteResult=liteShape===shape?result:ShapeModule.compute(liteShape);
+      var surfaces=salesShapeSurfaces(line,v.ownShape?v.index:null,order);
       var cut=(plan.lites||[]).find(function(c){return c.index===v.index;});
       liteResult=Object.assign({},liteResult,{cutting:cut?{valid:true,width:cut.cutW,height:cut.cutH}:null});
       (lam?salesLamSides(pane):['']).forEach(function(side){
         var glass=lam?(pane.laminated||{})[side]:pane,ht=salesRouteHeatOf(glass);
         var treatments=salesRouteSurfaceTreatments(pane,i,side);
-        var st=salesRouteLiteStations(liteShape,liteResult,v.groups,ht,treatments,glass&&glass.heatSoak);
+        /* Sandblast — только стеклу, чья это поверхность (sales/mark-surface). */
+        var st=salesRouteLiteStations(salesGlassMarks(liteShape,surfaces,salesGlassSurfaces(pane,i,side)),liteResult,v.groups,ht,treatments,glass&&glass.heatSoak);
         var g=glass&&glassProductById(glass.glassProductId);
         /* Покупное стекло или стекло клиента (галочка «We cut it» снята):
            пропускается только резка, остальное — по сервисам лайта, в обычном

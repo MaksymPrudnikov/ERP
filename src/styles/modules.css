@@ -465,7 +465,7 @@ svg .shape-mi-marker line.shape-mi-corner-ext{stroke:var(--text-3)!important;str
 .shape-temper-stamp.external text{fill:var(--text);font:700 9px ui-monospace,SFMono-Regular,Menlo,monospace}
 .shape-temper-stamp.external.selected text{fill:var(--warning)}
 .shape-drawn-production-interactive .shape-temper-stamp{cursor:move;touch-action:none}.shape-temper-stamp.dragging{opacity:.75}
-.shape-sandblast-mark.external{cursor:pointer}.shape-sandblast-mark.external rect{fill:var(--surface);stroke:var(--accent);stroke-width:1.4;stroke-dasharray:5 3}.shape-sandblast-mark.external text{fill:var(--accent);font:700 9px ui-monospace,SFMono-Regular,Menlo,monospace}.shape-sandblast-mark.external.selected rect{stroke:var(--warning);stroke-width:2.4}
+.shape-sandblast-mark.external{cursor:pointer}.shape-sandblast-mark.external rect{fill:var(--surface);stroke:var(--accent);stroke-width:1}.shape-sandblast-mark.external text{fill:var(--accent);font-family:Arial,Helvetica,sans-serif}.shape-sandblast-mark.external.selected rect{stroke:var(--warning);stroke-width:2.4}
 .shape-stamp-dims.selected .shape-mi-prod-dims line:not(.shape-dim-hit){stroke:var(--violet)}
 @media(max-width:720px){.shape-stamp-card-body{grid-template-columns:1fr}}
 
@@ -726,6 +726,11 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
    «обводка ужасная… и сам текст какой-то странный»). */
 .print-shape-sheet .sheet-field svg :is(.shape-temper-stamp,.shape-temper-stamp rect){stroke:none!important}
 .print-shape-sheet .sheet-field svg .shape-temper-stamp rect{fill:var(--surface)!important}
+/* Та же серая обводка делала мутными надписи работ, вырезов и радиусов окна, а ореол цифр отверстий и фурнитуры был серым
+   (владелец, 22.12.2026: «отображение текста убогое, тяжело читаемое»). Рамка надписи работы — чёрная, как текст. */
+.print-shape-sheet .sheet-field svg :is(.shape-sandblast-mark,.shape-sandblast-mark text,.shape-feature-text){stroke:none!important}
+.print-shape-sheet .sheet-field svg .shape-sandblast-mark rect{stroke:var(--dw-text,var(--text))!important;stroke-width:1!important}
+.print-shape-sheet .sheet-field svg :is(.shape-mb-num,.shape-mi-marker) text{stroke:var(--surface)!important}
 /* Фон листа обводки не имеет и получать её не должен: иначе вокруг чертежа
    появляется лишняя рамка. Фон — прямоугольник без x/y; бары раскладки — тоже
    прямоугольники в корне чертежа, и когда salesSheetFitDrawing убирает фон,

@@ -75,11 +75,20 @@ function addShapeFeature(type){
     /* Все метки, кроме штампа, встают в центр стекла и расходятся, если центр
        уже занят. Штамп сохраняет своё историческое место у нижней кромки. */
     var g=shapeManufacturingGeometry(),centred=type!=='stamp';
-    var point=centred?shapeFreeMarkPoint(g,shapeDefaultSandblastPoint(g)):shapeDefaultStampPoint(g,f);
+    var point=centred?shapeFreeMarkPoint(g,shapeDefaultSandblastPoint(g),f):shapeDefaultStampPoint(g,f);
     f.x=shapeFrac16(point[0]);f.y=shapeFrac16(point[1]);
     shapeDimEntry(f.id,'h').ref=centred&&g?(point[0]<=(g.b.minX+g.b.maxX)/2?'left':'right'):'right';
     shapeDimEntry(f.id,'v').ref=centred&&g?(point[1]<=(g.b.minY+g.b.maxY)/2?'bottom':'top'):'bottom';
   }
+  if(shapeIsPointMark(f)&&type!=='stamp'){
+    /* Первая свободная поверхность стёкол этой формы; у герметика — первое стекло. */
+    var faces=type==='mirrorsealant'?shapeMarkGlassList():shapeMarkSurfaceList();
+    var busy=(sDraft.features||[]).filter(function(x){return x&&x.type===type;}).map(shapeMarkSurface);
+    var face=faces.find(function(x){return busy.indexOf(x.n)<0;})||faces[0];
+    if(face)shapeMarkSurfaceSet(f,face.n);
+  }
+  /* Работа на всё стекло: размеры до надписи цеху ничего не говорят — спрятаны, Show в карточке вернёт (вариант A, 22.12.2026). */
+  if(shapeIsPointMark(f)&&type!=='stamp'){shapeLayoutEntry(f.id+':h').hide=true;shapeLayoutEntry(f.id+':v').hide=true;}
   /* Новое окно, радиус, штамп — открыто и с курсором в числе (11.12.2026). */
   sFeatureExpandedId=f.id;sShapeFocusCard=f.id;if(shapeIsPointMark(f))sMarksTop=f.type==='stamp'?'stamp':'surface';
   sDraft.features.push(f);if(f.type==='radius')shapeRadiusInheritAR(f.vertexId);render();
@@ -92,6 +101,11 @@ if(f)f[k]=v;
 if(f&&f.type==='radius'&&k==='vertexId')shapeRadiusInheritAR(v);
 render();
 }
+/* Поверхности стёкол строки под редактором; у фигуры без заказа их нет — остаются Front / Back. */
+function shapeMarkSurfaceList(){var line=shapeBridgeLine();return line?salesShapeSurfaces(line,salesBridge.liteIndex,salesSheetOrder()):[];}
+function shapeMarkGlassList(){var line=shapeBridgeLine();return line?salesShapeGlasses(line,salesBridge.liteIndex,salesSheetOrder()):[];}
+function shapeMarkSurfaceSet(f,n){f.surface=+n;f.side=n%2?'front':'back';}
+function setShapeSandblastSurface(i,v){var f=sDraft.features[i];if(f)shapeMarkSurfaceSet(f,+v);render();}
 function setShapeStampType(i,v){
   var f=sDraft.features[i];if(!f||f.type!=='stamp'||SHAPE_STAMP_TYPES.indexOf(v)<0)return;
   f.stampType=v;f.text=v==='OWN Stamp'?'':v;render();
@@ -101,6 +115,7 @@ function removeShapeFeature(i){var f=sDraft.features[i];if(f&&f.type==='radius'&
      видно в карточке, ничего не пропадает молча. */
   if(f&&f.type==='cutout')shapeManufacturingItems().forEach(function(it){if(it.cutoutId===f.id)delete it.cutoutId;});
   if(f&&sDraft.dims)delete sDraft.dims[f.id];
+  if(f&&sDraft.drawingLayout)['h','v'].forEach(function(axis){delete sDraft.drawingLayout[f.id+':'+axis];});
   if(f&&sFeatureExpandedId===f.id)sFeatureExpandedId=null;
   sDraft.features.splice(i,1);
   render();
@@ -137,12 +152,16 @@ function shapeFeatureFields(f,i,geo){
       <div class='shape-mi-axis-card'><label>Vertical reference<select ${onAct('change',shapeSetDimRef,String(f.id??''),'v',EL_VALUE)}>${shapeRefOptionsHTML('v',bp.vRef)}</select></label><label>Distance to center<input value='${esc(shapeFrac16(bp.vDistance))}' ${onAct('change',shapeSetSandblastDistance,i,'v',EL_VALUE)}><small>${shapeRefHint('v',bp.vRef)}</small></label></div>
     </div>`:input('X from origin','x')+input('Y from origin','y');
     /* Пескоструй спрашивает покрытие и сторону, подложка зеркала — только
-       сторону, герметик кромки — ничего: он идёт по периметру, стороны у него
+       сторону, герметик кромки — только стекло: он идёт по периметру, стороны у него
        нет. Спрашивать её значило бы требовать от цеха ответ, которого не
        существует, а пустое поле в наряде читается как «забыли заполнить». */
     var side=f.type==='sandblast'?shapeSandblastSide(f):shapeMirrorSide(f);
     var coverageField=f.type==='sandblast'?`<label>Coverage<select ${onAct('change',setShapeFeatureAndRender,i,'coverage',EL_VALUE)}><option value='full' ${shapeSandblastCoverage(f)==='full'?'selected':''}>Full covered</option><option value='pattern' ${shapeSandblastCoverage(f)==='pattern'?'selected':''}>Pattern</option></select></label>`:'';
-    var sideField=f.type==='mirrorsealant'?'':`<label>Glass side<select ${onAct('change',setShapeFeatureAndRender,i,'side',EL_VALUE)}><option value='front' ${side==='front'?'selected':''}>Front</option><option value='back' ${side==='back'?'selected':''}>Back</option></select><small>Printed explicitly on the production drawing</small></label>`;
+    var faces=f.type==='mirrorsealant'?[]:shapeMarkSurfaceList(),glasses=f.type==='mirrorsealant'?shapeMarkGlassList():[];
+    /* Герметик: какое стекло, когда их больше одного. */
+    var glassOptions=glasses.map(function(x){return `<option value='${x.n}' ${[x.n,x.also].indexOf(shapeMarkSurface(f))>=0?'selected':''}>${esc(x.label)}</option>`;}).join('');
+    var glassField=glasses.length>1?`<label>Glass<select data-mark-glass ${onAct('change',setShapeSandblastSurface,i,EL_VALUE)}>${glassOptions}</select></label>`:'';
+    var sideField=f.type==='mirrorsealant'?glassField:faces.length?`<label>Surface<select data-sandblast-surface ${onAct('change',setShapeSandblastSurface,i,EL_VALUE)}>${faces.map(function(x){return `<option value='${x.n}' ${shapeMarkSurface(f)===x.n?'selected':''}>#${x.n} · Lite ${x.lite+1}</option>`;}).join('')}</select></label>`:`<label>Glass side<select ${onAct('change',setShapeFeatureAndRender,i,'side',EL_VALUE)}><option value='front' ${side==='front'?'selected':''}>Front</option><option value='back' ${side==='back'?'selected':''}>Back</option></select><small>Printed explicitly on the production drawing</small></label>`;
     return coverageField+sideField+shapeMarkTextSizeHTML(f,i)+
       bPlacement+shapeDimControlsHTML(f.id,[{key:'h',label:'Horizontal'},{key:'v',label:'Vertical'}]);
   }

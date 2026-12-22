@@ -159,12 +159,21 @@ function salesLineCutRect(line,shape,order){
  });
  return best;
 }
+/* Форма, по которой юнит продаётся, — самое большое стекло (владелец: деньги — по площади юнита, 20.10.2026; «исправь и размер своей
+   формы больше строки», 22.12.2026). Своя форма стекла больше строки — она; меньше — форма строки, как раньше. Тот же юнит, введённый
+   большей строкой с отступом у второго стекла, стоит столько же. */
+function salesLineUnitShape(line,order){
+ const size=s=>{const r=s?ShapeModule.compute(s):null;return r&&(r.valid||r.externalFile&&r.sourceValid)&&+r.width>0&&+r.height>0?r.width*r.height:0;};
+ let best=salesShapeByRef(line&&line.shapeRef),max=best?size(best):(+(line&&line.width16)||0)*(+(line&&line.height16)||0)/256;
+ if(Object.keys(line&&line.liteShapes||{}).length)salesLineLites(line,order).forEach(l=>{const own=salesLineLiteShape(line,l.index),v=own?size(own):0;if(v>max+1e-6){best=own;max=v;}});
+ return best;
+}
 function salesLineAreasLive(line,order){
  order=salesOrderArg(order);
  /* Записано при Save (sales/line-measure) — без расчёта фигуры. */
  const kept=salesMeasureFor(line,order);if(kept)return Object.assign({},kept.areas);
  const lineW=(+(line&&line.width16)||0)/16,lineH=(+(line&&line.height16)||0)/16;
- const shape=salesShapeByRef(line&&line.shapeRef),r=shape?ShapeModule.compute(shape):null;
+ const shape=salesLineUnitShape(line,order),r=shape?ShapeModule.compute(shape):null;
  const shapeValid=!!(r&&(r.valid||r.externalFile&&r.sourceValid)),w=shapeValid&&+r.width>0?+r.width:lineW,h=shapeValid&&+r.height>0?+r.height:lineH;
  const valid=(!shape||shapeValid)&&lineW>0&&lineH>0&&w>0&&h>0;
  const actual=valid?(shapeValid?r.area/144:w*h/144):null;
@@ -174,7 +183,7 @@ function salesLineAreasLive(line,order){
     Припуск CNC лежит внутри, к площади не добавляется. Прямоугольник (и с
     отверстиями, вырезами) — по габариту; заказ, созданный до правила (без
     order.shapeCut), — тоже. Обработка — по контуру, ниже. */
- const cut=valid&&order&&order.shapeCut&&shape&&(shape.type!=='rectangle'||shapeIsDxfSource(shape))?salesLineCutRect(line,shape,order):null,bw=cut?cut.w:w,bh=cut?cut.h:h;
+ const cut=valid&&order&&order.shapeCut&&shape&&(shape.type!=='rectangle'||shapeIsDxfSource(shape))?salesLineCutRect(line,salesLineGeometryShape(line),order):null,bw=cut?cut.w:w,bh=cut?cut.h:h;
  /* Коммерческая площадь всегда идёт к следующей десятой. Обычный round
     занижал 33 × 80 с 18.3333 до 18.3 вместо подтверждённых 18.4 ft². */
  const rounded=valid?Math.ceil((salesSoldInches(bw)*salesSoldInches(bh)/144-1e-10)*10)/10:null;

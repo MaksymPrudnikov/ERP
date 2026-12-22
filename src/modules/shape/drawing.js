@@ -883,7 +883,7 @@ function shapeProductionFeaturesSvg(result,F,ann){
   /* Штамп — только надпись: рамки вокруг нет (владелец, 25.11.2026: «штампу
      не нужна обводка»). Белая подложка без линии прячет контур под буквами. */
   fg.stamps.forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeStampDrawingSpec(s.source);out+='<g class="shape-temper-stamp" data-stamp-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="none"/><text x="'+x+'" y="'+(y+spec.font*.4)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#101828">'+shapeXml(s.text)+'</text></g>';});
-  (fg.sandblasts||[]).forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1.4" stroke-dasharray="5 3"/><text x="'+x+'" y="'+(y-2)+'" text-anchor="middle" font-size="'+spec.font+'" font-weight="700" fill="#075e68"><tspan x="'+x+'">'+shapeXml(spec.lines[0])+'</tspan><tspan x="'+x+'" dy="'+(spec.font+2)+'">'+shapeXml(spec.lines[1])+'</tspan></text></g>';});return out;
+  (fg.sandblasts||[]).forEach(function(s){var at=shapeAt(F,s.point),x=at[0],y=at[1],spec=shapeSandblastDrawingSpec(s.source,F.W*F.sc);out+='<g class="shape-sandblast-mark" data-sandblast-id="'+shapeXml(s.id)+'"><rect x="'+(x-spec.w/2)+'" y="'+(y-spec.h/2)+'" width="'+spec.w+'" height="'+spec.h+'" rx="2" fill="#fff" stroke="#087e8b" stroke-width="1"/>'+shapeMarkTextSvg(spec,x,y,' fill="#075e68"')+'</g>';});return out;
 }
 /* The radius is a feature of the finished contour, not the length of its
    sampled arc.  Place one R callout at the displayed arc for every fillet. */
@@ -915,27 +915,28 @@ function shapeRadiusCalloutsSvg(result,L,opts){
   });
   return out;
 }
-/* Подпись метки на теле стекла. Пескоструй, подложка зеркала и герметик кромки
-   рисуются одинаково — двумя строками в рамке, — поэтому спека одна на всех.
-   Множитель размера задаёт владелец руками; при увеличении растёт и рамка,
-   иначе текст вылезал бы за неё. Верхняя граница ширины поднята вместе с
-   множителем: без этого «увеличить текст» упиралось бы в прежние 190 px. */
+/* Надпись работы на теле стекла — вариант A владельца (22.12.2026: «отображение текста убогое, тяжело читаемое»): первая строка — работа и
+   поверхность, 15, жирно; вторая — покрытие Sandblast, 12; тонкая рамка. Не помещается на узкое стекло — уменьшается вместе с рамкой.
+   Множитель Text size — руками, поверх. */
 function shapePointMarkLines(f){
-  var t=shapePlainObject(f).type;
-  if(t==='mirrorbacker')return ['MIRROR BACKER',shapeMirrorSide(f)==='back'?'BACK':'FRONT'];
-  if(t==='mirrorsealant')return ['MIRROR EDGE SEALANT','PERIMETER'];
-  return ['SANDBLAST',(shapeSandblastCoverage(f)==='pattern'?'PATTERN':'FULL COVERED')+' · '+(shapeSandblastSide(f)==='back'?'BACK':'FRONT')];
+  var t=shapePlainObject(f).type,at=(shapeMarkSurface(f)?' ':' · ')+shapeSandblastFace(f).toUpperCase();
+  if(t==='mirrorbacker')return ['MIRROR BACKER'+at];
+  if(t==='mirrorsealant')return ['EDGE SEALANT'];
+  return ['SANDBLAST'+at,shapeSandblastCoverage(f)==='pattern'?'PATTERN':'FULL COVERED'];
+}
+function shapeMarkTextSvg(spec,x,y,attrs){
+  var at=y-spec.h/2+3*spec.fit;
+  return spec.lines.map(function(line,i){at+=spec.sizes[i];var out='<text x="'+x+'" y="'+(Math.round(at*10)/10)+'" text-anchor="middle" font-size="'+spec.sizes[i]+'" font-weight="'+(i?400:700)+'"'+(attrs||'')+'>'+shapeXml(line)+'</text>';at+=4*spec.fit;return out;}).join('');
 }
 function shapeStampDrawingSpec(f){
   var k=shapeMarkTextScale(f),font=9*k,w=Math.max(62,Math.min(164*k,(String(shapeStampText(f)||'').length*6+18)*k));
   return {w:Math.round(w*10)/10,h:Math.round((font+11)*10)/10,font:Math.round(font*10)/10};
 }
 function shapeSandblastDrawingSpec(f,glassPixelWidth){
-  var lines=shapePointMarkLines(f),line2=lines[1],k=shapeMarkTextScale(f);
-  var available=Math.max(44,(+glassPixelWidth||0)*.72);
-  var desired=Math.max(72,line2.length*5.4+16),w=Math.max(44,Math.min(190,available,desired)),font=Math.max(6,Math.min(9,(w-12)/Math.max(8,line2.length*.62)));
-  font=font*k;w=Math.max(44,Math.min(190*k,w*k));
-  return {lines:lines,w:Math.round(w*10)/10,h:Math.round((font*2+10)*10)/10,font:Math.round(font*10)/10,scale:k};
+  var lines=shapePointMarkLines(f),k=shapeMarkTextScale(f),base=[15,12],round=function(v){return Math.round(v*10)/10;};
+  var w=Math.max.apply(null,lines.map(function(t,i){return t.length*base[i]*.67;}))+16,h=lines.reduce(function(sum,t,i){return sum+base[i]+4;},0)+8;
+  var room=Math.max(44,(+glassPixelWidth||0)*.9),fit=Math.min(1,room/w)*k;
+  return {lines:lines,sizes:lines.map(function(t,i){return round(base[i]*fit);}),font:round(base[0]*fit),w:round(w*fit),h:round(h*fit),fit:fit,scale:k};
 }
 function shapeTitleBlock(result,kind,F){
   /* У формы из файла пресета нет: в шапке «DXF» (или «2D sketch»), а не «RECT / Rectangle», с
