@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1OxUJBrfYmn+vlFQOxpK7H7ioYEKZW7VYpqmbaeATlA=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Cpir6dViSco00ZgDMbzppvy2eSvAlfgmBC+mPJfsbXQ=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5263,7 +5263,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='d9b84258a8dc',ERP_VERSION=50414;
+var ERP_BUILD='3d031d387b1a',ERP_VERSION=50415;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -29598,7 +29598,7 @@ function salesRecordTransitionAllowed(o,next,opts){
  if(opts.restore)return o.status==='cancelled'&&next==='new';
  if(opts.back)return !['cancelled','batched','ready','shipping','done'].includes(o.status)&&salesPrevStatus(o)===next&&!shippingHasCommitment(o);
  if(next==='cancelled')return !['closed','cancelled'].includes(o.status)&&!shippingHasSent(o)&&!shippingHasCommitment(o)&&salesCancelDeleteAllowed(o);
- if(next==='ready'){const q=shippingSummary(o);return !o.onHold&&o.status!=='new'&&q.glass>0&&q.physicalReady===q.glass&&!q.shipped;}
+ if(next==='ready'){const q=shippingSummary(o);return !o.onHold&&o.status!=='new'&&q.glass>0&&q.physicalReady>=q.glass&&!q.shipped;}
  if(next==='done'||next==='shipping')return false;
  if(o.onHold&&(next==='verified'||next==='batched'))return false;
  if(next==='batched'){
@@ -38458,7 +38458,7 @@ function salesLinePriceLive(line,order){
  const out={areas:areas,materialRate:rate.total,billedArea:areas.valid?rate.billed:null,materialRows:rate.rows,chargeRows:services.rows,materials:salesExact(materials),services:salesExact(services.total/q),base:base,adjustments:adjustments,unit:incomplete?null:running,exact:incomplete?null:salesExact(running*live),line:incomplete?null:salesCents(running*live),knownSubtotal:running,complete:!incomplete,unsupportedCurrency:unsupportedCurrency,missingMaterials:!m||!rate.known,missingServices:services.unpriced,qty:live,ordered:q,cancelled:q-live};
  /* Цена руками: итоговая цена юнита, наценки к ней не прибавляются; расчёт
     остаётся для справки (computedUnit). */
- if(line.priceManual!=null&&Number.isFinite(+line.priceManual)&&+line.priceManual>=0){const v=salesMoney(+line.priceManual);Object.assign(out,{manual:true,computedUnit:out.unit,adjustments:[],unit:v,exact:salesExact(v*live),line:salesCents(v*live),complete:true,unsupportedCurrency:false});}
+ if(line.priceManual!=null&&Number.isFinite(+line.priceManual)&&+line.priceManual>=0){const v=salesMoney(+line.priceManual);Object.assign(out,{manual:true,computedUnit:out.unit,computedAdjustments:out.adjustments,adjustments:[],unit:v,exact:salesExact(v*live),line:salesCents(v*live),complete:true,unsupportedCurrency:false});}
  return out;
 }
 function salesLineCommercialAdjustments(line,order){
@@ -61035,7 +61035,7 @@ function salesLineUnitsRow(l,span){
  const glass=c=>{const k=[...new Set(c.units.map(u=>u.glass).filter(Boolean))][0];return k==='customer'?' · customer takes'+(c.units.some(u=>u.glass==='customer'&&!u.takenPs)?' on the next packing slip':''):k==='stock'?' · glass to stock':k==='scrap'?' · glass scrapped':'';};
  return `<tr class="line-units-row" data-units-row="${id}"><td colspan="${span}">`+
   (held.length?`<div class="line-units-hold" data-units-held><b>${shippingCount(held.length,'unit')} on hold</b><span>${esc(held[0].reason)} · ${esc(salesListShortDay(salesListIsoDay(held[0].at)))}</span>${open?`<button type="button" class="sm" data-units-release ${onAct('click',salesLineUnitsStrip,EVENT,String(id),'release')}>Release</button><button type="button" class="sm" data-units-cancel ${onAct('click',salesLineUnitsStrip,EVENT,String(id),'cancel')}>Cancel units</button>`:''}</div>`:'')+
-  cancels.map(c=>`<div class="line-units-cancelled" data-units-cancelled><b>Cancelled ${shippingCount(c.units.length,'unit')}</b><span>${esc(c.reason)}${glass(c)} · work done</span><label>Charge $<input type="number" min="0" step="0.01" aria-label="Cancellation charge" ${open?'':'disabled'} value="${unitChargeOf(c)==null?'':unitChargeOf(c).toFixed(2)}" placeholder="${c.charge==null?'Enter':c.charge.toFixed(2)}" ${onAct('change',salesLineUnitsCharge,String(c.id??''),EL_VALUE)}></label></div>`).join('')+
+  cancels.map(c=>`<div class="line-units-cancelled" data-units-cancelled><b>Cancelled ${shippingCount(c.units.length,'unit')}</b><span>${esc(c.reason)}${glass(c)} · work done</span><label>Charge $<input type="number" min="0" step="0.01" aria-label="Cancellation charge" ${unitChargeOpen(saved)?'':'disabled'} value="${unitChargeOf(c)==null?'':unitChargeOf(c).toFixed(2)}" placeholder="${c.charge==null?'Enter':c.charge.toFixed(2)}" ${onAct('change',salesLineUnitsCharge,String(c.id??''),EL_VALUE)}></label></div>`).join('')+
   `</td></tr>`;
 }
 /* Hold units / Cancel units — обычное окно системы, как окна переходов. */
@@ -61116,6 +61116,14 @@ function unitCancelledSet(o){const s=new Set();(o&&o.cancellations||[]).forEach(
 /* Стекло на станции: на Hold (возвращает запись) / отменено. */
 function unitPieceHold(g){return g&&g.l&&(g.l.heldUnits||[]).find(h=>h.pieces.includes(g.id))||null;}
 function unitPieceCancelled(g){return !!g&&!!g.o&&(g.o.cancellations||[]).some(c=>c.units.some(u=>u.pieces.includes(g.id)));}
+/* Юниты строки, уже стоящие в накладной или отгруженные, и их стёкла. */
+function unitOnPs(o,l){const items=(DB.shipment||[]).filter(shippingActive).flatMap(s=>s.items).filter(i=>i.orderId===o.id&&i.lineId===l.id);return {n:items.length,pieces:new Set(items.flatMap(i=>i.pieces))};}
+/* Сколько юнитов ещё можно остановить или отменить: заказано − отменено − в накладных. Стёкол бывает больше (Recut из заказа,
+   новое вместо разбитого) — юнитов от этого не прибавилось: отменяли лишний, и клиент платил за 1 из 2 полученных (аудит
+   22.12.2026, №8). */
+function unitLeft(o,l){return Math.max(0,shippingLineQty(l)-unitOnPs(o,l).n);}
+/* Юниты на Hold, которые ещё здесь: выданные через Skip — уже нет. */
+function unitHeldHere(o,l){const ps=unitOnPs(o,l).pieces;return (l.heldUnits||[]).filter(h=>!h.pieces.some(p=>ps.has(p)));}
 function unitHeatStations(){return [salesRouteStationOf('tempering','HEAT'),salesRouteStationOf('heat_strengthening','HEAT')];}
 const UNIT_STAGES=['uncut','cut','tempered','assembled'];
 const UNIT_STAGE_LABEL={uncut:'Not cut',cut:'Cut',tempered:'Tempered',assembled:'Assembled'};
@@ -61126,7 +61134,7 @@ const UNIT_STAGE_LABEL={uncut:'Not cut',cut:'Cut',tempered:'Tempered',assembled:
    полного пути 6.10.2026 — вместо непорезанного юнита отменялся порезанный). */
 function unitList(o,l){
  const comps=glassBatchComponents(o,l).filter(c=>!c.missing),map=glassPieceMap(o.id),index=stationPieceIndex(),batches=stationBatchIndex(),heat=unitHeatStations(),held=unitHeldSet(l);
- const gone=unitCancelledSet(o),onPs=new Set((DB.shipment||[]).filter(shippingActive).flatMap(s=>s.items).filter(i=>i.orderId===o.id&&i.lineId===l.id).flatMap(i=>i.pieces));
+ const gone=unitCancelledSet(o),onPs=unitOnPs(o,l).pieces;
  const far=new Map(),live=id=>{
   if(!id||gone.has(id)||onPs.has(id)||held.has(id))return false;const g=stationGlass(id,index,batches);if(!g)return false;
   const p=stationPlace(g);if(p.broken||p.shipped)return false;far.set(id,p.far);return true;
@@ -61139,7 +61147,7 @@ function unitList(o,l){
   const st=u.pieces.map(p=>{const sc=stationScansFor(p);return {n:sc.length,t:sc.some(s=>heat.includes(s.station))};});
   u.stage=u.assembled?'assembled':st.some(x=>x.t)?'tempered':st.some(x=>x.n)?'cut':'uncut';u.work=st.reduce((n,x)=>n+x.n,0);
  });
- return units.sort((a,b)=>UNIT_STAGES.indexOf(a.stage)-UNIT_STAGES.indexOf(b.stage)||a.work-b.work||a.pieces[0].localeCompare(b.pieces[0]));
+ return units.sort((a,b)=>UNIT_STAGES.indexOf(a.stage)-UNIT_STAGES.indexOf(b.stage)||a.work-b.work||a.pieces[0].localeCompare(b.pieces[0])).slice(0,Math.max(0,unitLeft(o,l)-unitHeldHere(o,l).length));
 }
 /* Станция работы строки по ключу её начисления. Пусто — неизвестна: такую
    работу считаем только у закалённого или собранного стекла (в пользу клиента). */
@@ -61172,8 +61180,11 @@ function unitCharge(o,l,u,at){
   if(x.c.ply){const plies=seen.filter(y=>y.c&&y.c.paneId===x.c.paneId);
    if(plies.length>1&&plies.every(y=>y.scans.some(s=>s.station===lam&&s.joined))){if(glued.has(x.c.paneId))return;glued.add(x.c.paneId);const v=x.c.pane.priceOverride!=null?x.c.pane.priceOverride:salesPaneCatalogPrice(x.c.pane,o);if(v==null)known=false;else glass+=v*area(x.c,true);return;}}
   const full=x.c.ply?salesPlyPrice(spec,o):(x.c.pane.priceOverride!=null?x.c.pane.priceOverride:salesPaneCatalogPrice(x.c.pane,o));
-  /* Цену продавца не превышаем: отожжённое по прайсу — не дороже цены лайта в заказе. */
-  const an=g?salesGlassSalePrice(g,false,o):null,rate=x.tempered||full==null?money(full):money(an!=null?Math.min(an,full):full);
+  /* Цена ft² лайта, поставленная руками, — она и есть (владелец, 22.12.2026: «проставили 5 долларов за сквер фит… он отменил —
+     считать по 5 долларов»). Закалка заказана, но ещё не сделана — за неё не платят (5.10.2026): по отожжённому, не дороже
+     цены лайта в заказе. Стекло «только закалённым» (Q, VT) порезано — полная цена: «это специальное стекло и оно не может уже
+     по факту быть использованным» (22.12.2026). */
+  const ht=mdById('heatTreatment',spec.heatTreatmentId),asIs=glassNeedsFurnace(g)||!x.c.ply&&x.c.pane.priceOverride!=null&&(!ht||ht.code==='AN'),an=g?salesGlassSalePrice(g,false,o):null,rate=x.tempered||asIs||full==null?money(full):money(an!=null?Math.min(an,full):full);
   if(rate==null)known=false;else glass+=rate*area(x.c);
  });
  if(!known)return {stage,after,charge:null,glass:null,works:null};
@@ -61185,8 +61196,11 @@ function unitCharge(o,l,u,at){
   works+=salesChargeUnitAmount(row,rate)*share;
  });
  const base=salesMoney(glass+works);let running=base;
- p.adjustments.forEach(a=>{running=salesMoney(running+salesMoney((a.onTop?running:base)*a.percent/100));});
- return {stage,after,charge:running,glass:salesMoney(glass),works:salesMoney(works)};
+ (p.manual?p.computedAdjustments:p.adjustments).forEach(a=>{running=salesMoney(running+salesMoney((a.onTop?running:base)*a.percent/100));});
+ /* Цена всего юнита руками действует и на отмену, в той же доле: −50 % на юнит — −50 % за порезанный (22.12.2026, №16: порезанный
+    выходил дороже готового). */
+ const k=p.manual&&p.computedUnit>0?p.unit/p.computedUnit:1;
+ return {stage,after,charge:k===1?running:salesMoney(running*k),glass:salesMoney(glass),works:salesMoney(works)};
 }
 function unitLine(orderId,lineId){
  const o=salesRecord(orderId),l=o&&(o.lines||[]).find(x=>x.id===lineId);
@@ -61220,7 +61234,7 @@ function unitStageNow(o,l,pieces){
 /* Что будет отменено: сначала юниты на Hold (цена — по их времени Hold),
    потом остальные по порядку выбора (цена — на сейчас). */
 function unitCancelPlan(o,l,count,now){
- const held=(l.heldUnits||[]).map(h=>({pieces:h.pieces.slice(),heldAt:h.at})),rest=unitHoldable(o,l).map(u=>({pieces:u.pieces,heldAt:''}));
+ const held=unitHeldHere(o,l).slice(0,unitLeft(o,l)).map(h=>({pieces:h.pieces.slice(),heldAt:h.at})),rest=unitHoldable(o,l).map(u=>({pieces:u.pieces,heldAt:''}));
  const all=held.concat(rest);
  return {max:all.length,units:all.slice(0,Math.max(0,Math.floor(+count)||0)).map(u=>Object.assign(u,unitCharge(o,l,u,u.heldAt||now),{now:unitStageNow(o,l,u.pieces)}))};
 }
@@ -61253,10 +61267,21 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  o.updatedAt=now;orderLogPush(o,'Units cancelled',unitLineNo(o,l)+' · '+shippingCount(rec.units.length,'unit')+' · '+why);
  shippingSyncOrder(o,now);salesSyncRecordLifecycle(o);return rec;
 });}
+/* Сумму отмены меняют и в закрытом заказе, пока он не в архиве (владелец, 22.12.2026: бухгалтер «решит сделать скидку»): отменили
+   всё — заказ закрывался в ту же минуту, и поправить было нельзя. Заказ, отменённый кнопкой Cancel order, — нет. */
+function unitChargeOpen(o){
+ if(!o||salesIsQuote(o)||!(o.cancellations||[]).length||typeof archiveViewing==='function'&&archiveViewing(o))return false;
+ return o.status!=='cancelled'||shippingSummary(o).ordered===0;
+}
 function unitSetCharge(orderId,cancelId,value){return storageCommand(()=>{
- const o=salesRecord(orderId),c=o&&(o.cancellations||[]).find(x=>x.id===cancelId);unitAssert(o&&c&&!['closed','cancelled'].includes(o.status),'This order cannot change.');
+ const o=salesRecord(orderId),c=o&&(o.cancellations||[]).find(x=>x.id===cancelId);unitAssert(o&&c&&unitChargeOpen(o),'This order cannot change.');
  const v=value===''||value==null?null:salesNonNegOrNull(value);unitAssert(value===''||value==null||v!=null,'Check the charge.');unitAssert(v!=null||c.charge!=null,'Pricing is not complete. Enter the charge.');
- c.chargeOverride=v;o.updatedAt=new Date().toISOString();orderLogPush(o,'Cancellation charge',finFmt(unitChargeOf(c)));salesSyncRecordLifecycle(o);return c;
+ const was=unitChargeOf(c),now=new Date().toISOString();c.chargeOverride=v;o.updatedAt=now;
+ orderLogPush(o,'Cancellation charge',(was==null?'':finFmt(was)+' → ')+finFmt(unitChargeOf(c)));
+ /* Отменено всё: сумма стала $0 — заказ Cancelled, появилась — Closed, как в день отмены. Через batched: закрытый
+    без накладных Shipping считает прежним и не пересчитывает (shippingLegacy). */
+ if(['closed','cancelled'].includes(o.status)&&shippingSummary(o).ordered===0){o.status='batched';delete o.statusDates.cancelled;delete o.statusDates.closed;shippingSyncOrder(o,now);}
+ salesSyncRecordLifecycle(o);return c;
 });}
 /* Стекло, которое клиент забирает: ждёт следующего PS этого заказа. */
 function unitTakes(o){
@@ -68546,6 +68571,8 @@ function stationBreakCommand(station,check,who,reasonId,opts){
  if(src)recutInheritDrawing(r,src);
  const rec=(DB.glassPiece||[]).find(x=>x.key===c.key),fresh=rec&&rec.extra&&rec.extra[ref]?rec.extra[ref].filter(Boolean):[];
  const allNew=(r.keys||[]).flatMap(k=>{const x=(DB.glassPiece||[]).find(p=>p.key===k);return x&&x.extra&&x.extra[ref]?x.extra[ref].filter(Boolean):[];});
+ /* Разбилось стекло юнита на Hold — на Hold и новое: иначе оно шло в батч и считалось ещё одним юнитом (аудит 22.12.2026, №8). */
+ (l.heldUnits||[]).forEach(h=>{if(h.pieces.some(p=>plan.pieces.includes(p)))h.pieces=h.pieces.filter(p=>!plan.pieces.includes(p)).concat(allNew);});
  if(!Array.isArray(DB.stationScan))DB.stationScan=[];
  const by=String(who&&who.name||''),byId=String(who&&who.id||'');
  const batches=station===stationCutCode()&&typeof invScanSheet==='function'?stationBatchIndex():null;
@@ -77787,11 +77814,14 @@ function shippingUnits(o,opts){
   fixed.forEach(i=>out.push(inspect(i)));
   const live=candidates.filter(i=>!i.pieces.some(p=>gone.has(p))).map(inspect).filter(i=>!labels.has(i.label)&&!i.broken);
   live.sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(!a.unit)-Number(!b.unit)||a.unit-b.unit||a.label.localeCompare(b.label));
+  /* Не больше, чем заказано за вычетом отменённых: стёкол бывает больше (Recut из заказа), и лишний юнит уходил бесплатно
+     (аудит 22.12.2026, №8). */
+  let room=shippingLineQty(l)-fixed.length;
   live.forEach(i=>{
    let n=i.unit;
-   if(mu&&taken.has(n))return;
+   if(room<=0||mu&&taken.has(n))return;
    if(!n||taken.has(n)){n=1;while(taken.has(n)&&n<=l.qty)n++;}
-   if(n>l.qty)return;taken.add(n);i.unit=n;out.push(i);
+   if(n>l.qty)return;taken.add(n);i.unit=n;room--;out.push(i);
   });
  });
  return out;
@@ -77858,7 +77888,7 @@ function shippingSyncOrder(o,now,opts){
  }else{
   delete o.statusDates.done;delete o.statusDates.closed;
   if(q.shipped>0){next='shipping';if(q.back>0&&!o.statusDates.shipping)o.statusDates.shipping=now;}
-  else if((q.glass>0&&q.physicalReady===q.glass)||(salesStockOnly(o)&&old!=='new'))next='ready';
+  else if((q.glass>0&&q.physicalReady>=q.glass)||(salesStockOnly(o)&&old!=='new'))next='ready';
   else if(['ready','shipping','done','closed'].includes(old))next=(o.lines||[]).some(salesLineLocked)?'batched':'verified';
  }
  if(o.productionUnbatchVerify){next='new';delete o.statusDates.done;delete o.statusDates.closed;}
@@ -79646,7 +79676,9 @@ function skipCommand(d){
   /* Отметки SHIP этого PS — тоже Skip, а не скан у ворот. */
   (s.scanIds||[]).forEach(sid=>{const r=(DB.stationScan||[]).find(x=>x.id===sid);if(r)r.by=who.name;});
   if(to!==stations.ship){const got=shippingMarkDelivered(s.id,skip.receivedBy,date);shippingAssert(got.ok,got.error);}
-  o.onHold=holds.o;holds.lines.forEach(([l,h,u])=>{l.onHold=h;if(u)l.heldUnits=u;});
+  /* Выданный юнит больше не на Hold: полоса оставалась, и Cancel units отменял уже отданное (аудит 22.12.2026, №8). Undo Skip
+     возвращает и этот Hold (skip.held). */
+  o.onHold=holds.o;holds.lines.forEach(([l,h,u])=>{l.onHold=h;if(!u)return;const out=u.filter(x=>x.pieces.some(p=>sel.has(p))),rest=u.filter(x=>!out.includes(x));if(out.length)(skip.held=skip.held||[]).push({lineId:l.id,units:out});if(rest.length)l.heldUnits=rest;else delete l.heldUnits;});
  }
  shippingSyncOrder(o,at);
  const ps=skip.shipments.map(id=>shippingFind(id)).filter(Boolean).map(s=>s.number);
@@ -79686,6 +79718,7 @@ function skipUndoCommand(id){
    if(e&&e.item.cutStartedAt===r.at){e.item.cutStartedAt='';const oo=salesRecord(e.part.orderId),l=oo&&(oo.lines||[]).find(x=>x.id===e.part.lineId);if(oo&&l)glassBatchSyncLine(oo,l);}
   }
  });
+ (k.held||[]).forEach(h=>{const l=(o.lines||[]).find(x=>x.id===h.lineId);if(l)l.heldUnits=(l.heldUnits||[]).concat(h.units);});
  shippingSyncOrder(o,now,{reopen:true});
  if(k.status==='new'&&o.status==='verified'){o.status='new';o.statusDates={new:(o.statusDates||{}).new||o.createdAt||now};o.updatedAt=now;salesSyncRecordLifecycle(o);}
  k.undoneAt=now;k.undoneBy=who.by||'Office';
@@ -79697,7 +79730,7 @@ function normalizeSkips(){
  const ids=new Set(),s=v=>typeof v==='string'?v:'';
  DB.skip=DB.skip.filter(k=>k&&typeof k==='object'&&salesRefId(k.id)&&!ids.has(k.id)&&salesRefId(k.orderId)&&(ids.add(k.id),true)).map(k=>({id:k.id,orderId:k.orderId,at:s(k.at),date:s(k.date),to:s(k.to)||SKIP_PICKUP,reason:s(k.reason).slice(0,200),receivedBy:s(k.receivedBy).slice(0,100),
   by:s(k.by).slice(0,80),byId:s(k.byId),actionId:STATION_SCAN_ID_RE.test(s(k.actionId))?k.actionId:'',pieces:(Array.isArray(k.pieces)?k.pieces:[]).filter(glassPieceValid),shipments:(Array.isArray(k.shipments)?k.shipments:[]).filter(salesRefId),
-  status:s(k.status),eventId:s(k.eventId),undoneAt:s(k.undoneAt),undoneBy:s(k.undoneBy).slice(0,80)}));
+  status:s(k.status),eventId:s(k.eventId),undoneAt:s(k.undoneAt),undoneBy:s(k.undoneBy).slice(0,80),...(Array.isArray(k.held)&&k.held.length?{held:k.held}:{})}));
 }
 function validateSkipPayload(src){
  if(src.skip==null)return;
