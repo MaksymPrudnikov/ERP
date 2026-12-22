@@ -163,7 +163,7 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  const known=plan.units.every(u=>u.charge!=null),charge=known?salesMoney(plan.units.reduce((s,u)=>s+u.charge,0)):null;
  unitAssert(charge!=null||override!=null,'Pricing is not complete. Enter the charge.');
  const pieces=new Set(plan.units.flatMap(u=>u.pieces)),who=orderLogActor();
- const rec={id:salesUid('CU'),at:now,by:who.by||'',lineId:l.id,reason:why,units:plan.units.map(u=>({pieces:u.pieces.slice(),stage:u.stage,heldAt:u.heldAt||'',charge:u.charge,glass:u.now==='uncut'?'':glass})),charge,chargeOverride:override};
+ const rec={id:salesUid('CU'),at:now,by:who.by||'',lineId:l.id,reason:why,units:plan.units.map(u=>({pieces:u.pieces.slice(),stage:u.stage,heldAt:u.heldAt||'',charge:u.charge==null?null:salesMoney(u.charge),glass:u.now==='uncut'?'':glass})),charge,chargeOverride:override};
  /* Порезанное в сток: размер реза и стекло каждого лайта. */
  if(glass==='stock'){const index=stationPieceIndex(),comps=glassBatchComponents(o,l);rec.units.forEach(u=>{if(!u.glass)return;u.pieces.forEach(id=>{
   if(!stationScansFor(id).length)return;const h=index.get(id),c=h&&comps.find(x=>x.key===h.key);if(!c||c.missing)return;

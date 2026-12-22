@@ -180,6 +180,6 @@ function consEventValid(e){return !!(e&&typeof e==='object'&&typeof e.id==='stri
 function normalizeConsumables(){
  const ids=new Set();
  DB.consumableEvent=(Array.isArray(DB.consumableEvent)?DB.consumableEvent:[]).filter(e=>consEventValid(e)&&!ids.has(e.id)&&(ids.add(e.id),true))
-  .map(e=>({id:e.id,key:e.key,...(e.kind==='used'?{kind:'used'}:{}),qty:+e.qty,before:Number.isFinite(+e.before)?+e.before:null,after:Number.isFinite(+e.after)?+e.after:null,
+  .map(e=>({id:e.id,key:e.key,...(e.kind==='used'?{kind:'used'}:{}),qty:+e.qty,before:e.before!=null&&Number.isFinite(+e.before)?+e.before:null,after:e.after!=null&&Number.isFinite(+e.after)?+e.after:null,
    reason:String(e.reason||'').slice(0,80),note:String(e.note||'').slice(0,200),at:e.at,by:String(e.by||''),byId:String(e.byId||'')}));
 }
