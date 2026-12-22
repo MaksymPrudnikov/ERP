@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-T9akJfEOCW2eFD2hiYyeGUlYq6OaQUd1kNSgPx/oNk0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TleQMf0DBMp+oT3LpB2X+p/lPZgP2NEpzrLOpVcRDag=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5289,7 +5289,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='f6bf74114b27',ERP_VERSION=50423;
+var ERP_BUILD='bcf827b47494',ERP_VERSION=50424;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -36738,7 +36738,10 @@ function salesLineLiteShapeRef(line,liteIndex){
  const map=(line&&line.liteShapes)||{};
  return map[String(liteIndex)]||null;
 }
+/* Своя форма стекла открыта в редакторе и ещё не сохранена: лист и маршрут строки — по ней (sales/print-sheet). */
+let salesLiteDraft=null;
 function salesLineLiteShape(line,liteIndex){
+ const d=salesLiteDraft;if(d&&line&&d.lineId===line.id&&d.liteIndex===+liteIndex)return d.shape;
  const ref=salesLineLiteShapeRef(line,liteIndex);
  return ref?salesShapeByRef(ref):null;
 }
@@ -37905,12 +37908,14 @@ function salesShapeStepInfo(shape,line,order){
 function salesLineStepInfo(line,order){return salesShapeStepInfo(line&&salesLineGeometryShape(line),line,order);}
 /* Лайты строки со своим листом: у ступенчатого юнита — каждое стекло
    (владелец, 20.10.2026: «для производства каждому стеклу нужен
-   персональный чертёж» — «только для такого сложного варианта»). Обычный
-   юнит печатается одним листом строки. */
-function salesLineStepSheets(line,order){
-  var info=salesLineStepInfo(line,order);
-  return info&&info.step?info.lites.map(function(l){return l.index;}):[];
+   персональный чертёж» — «только для такого сложного варианта»); у юнита
+   одного размера — стекло со своей формой (22.12.2026: Sandblast задан
+   одному стеклу, на общем листе его не видно). Обычный юнит печатается одним
+   листом строки. */
+function salesStepSheetLites(info){
+  return info?info.lites.filter(function(l){return info.step||l.own;}).map(function(l){return l.index;}):[];
 }
+function salesLineStepSheets(line,order){return salesStepSheetLites(salesLineStepInfo(line,order));}
 /* Количество строки Step Unit — по единице строки прайса, чтобы владелец мог
    сменить её в Master Data без кода: pc — юнит, in — ступенька, ft² — площадь. */
 function salesStepUnitQty(info,line,order,unit){
@@ -39955,8 +39960,15 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   /* Форма своего лайта, открытая из строки, — это лист того стекла. */
   var ownLite=typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null?salesBridge.liteIndex:null;
   var liteIndex=opts.liteIndex!=null?opts.liteIndex:ownLite;
+  /* shape — своя форма одного стекла, в редакторе ещё не сохранённая: остальные стёкла юнита живут на общей форме. Раньше
+     она шла в маршрут как форма юнита, и Sandblast одного стекла вставал обоим (владелец, 22.12.2026). */
+  if(ownLite!=null&&line&&!salesLiteDraft&&!(opts.step&&!opts.step.lites[ownLite].own)){
+    salesLiteDraft={lineId:line.id,liteIndex:+ownLite,shape:shape};
+    try{return salesShapeSheetHTML(shape,result,svg,kind,opts);}finally{salesLiteDraft=null;}
+  }
   var step=opts.step||(line&&typeof salesShapeStepInfo==='function'?(liteIndex!=null?salesLineStepInfo(line,order):salesShapeStepInfo(shape,line,order)):null);
-  var stepLite=step&&step.step&&liteIndex!=null?step.lites[liteIndex]:null;
+  /* Лист одного стекла — у ступенчатого юнита и у стекла со своей формой. */
+  var stepLite=step&&liteIndex!=null&&step.lites[liteIndex]&&(step.step||step.lites[liteIndex].own)?step.lites[liteIndex]:null;
   var names=result&&result.geometry&&typeof shapeEdgeNames==='function'?shapeEdgeNames(result.geometry):null;
   if(step&&step.step&&liteIndex!=null&&line&&typeof salesLineGeometryShape==='function'){var mainR=ShapeModule.compute(salesLineGeometryShape(line));if(mainR&&mainR.geometry)names=shapeEdgeNames(mainR.geometry);}
   var areaFt2=stepLite?stepLite.area/144:ok?result.area/144:0;
@@ -39970,7 +39982,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var lineText=salesSheetLineNumber(line);
   var route=salesPrintRoute(line,order,stepLite&&line&&typeof salesLineGeometryShape==='function'?salesLineGeometryShape(line):shape,result);
   /* Лист одного стекла — его маршрут, без соседних лайтов. */
-  if(stepLite&&route){var nm='Lite '+(liteIndex+1);route=Object.assign({},route,{lites:route.lites.filter(function(l){return l.label===nm||l.label===nm+'a'||l.label===nm+'b';})});}
+  if(stepLite&&route){var nm='Lite '+(liteIndex+1);route=Object.assign({},route,{lites:route.lites.filter(function(l){return String(l.label).replace(/[a-d]$/,'')===nm;})});}
 
   var layered=salesSheetIsLayered(makeup),t=salesSheetTitleLines(makeup,line);
   /* Одинарное стекло считают штуками, пакет и ламинат — юнитами: это разные
@@ -40063,14 +40075,15 @@ function salesLineDrawingOf(line,recut,liteIndex,order){
   }catch(e){return {line:line,error:String(e&&e.message||e)};}
   finally{sDraft=keep.draft;salesBridge=keep.bridge;sView=keep.view;sEdgeLite=keep.lite;sManufacturingPlace=keep.place;}
 }
-/* Лист одного стекла ступенчатого юнита по текущей форме (sDraft, r) —
-   общий для окна Drawings, станции и печати из редактора формы. Лайт с
-   отступом — его контур, своя форма — её чертёж, размером с форму — чертёж
-   формы без пунктира. Не ступенчатый юнит — null. */
+/* Лист одного стекла по текущей форме (sDraft, r) — общий для окна
+   Drawings, станции и печати из редактора формы. Своя форма — её чертёж (и
+   когда размер тот же: отверстия, вырезы и Sandblast у неё свои), лайт с
+   отступом — его контур, размером с форму — чертёж формы без пунктира.
+   Юнит без ступеньки и стекло на общей форме — null: лист строки. */
 function salesStepLiteSheet(r,geo,liteIndex,step){
-  var sl=step&&step.step&&liteIndex!=null?step.lites[liteIndex]:null;if(!sl)return null;
+  var sl=step&&liteIndex!=null?step.lites[liteIndex]:null;if(!sl||!(step.step||sl.own))return null;
   var opts={liteIndex:liteIndex,step:step};
-  if(sl.asShape)return {html:salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false,{noStep:true}),'PRODUCTION DRAWING',opts)};
+  if(sl.asShape&&!sl.own)return {html:salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false,{noStep:true}),'PRODUCTION DRAWING',opts)};
   /* Меньшее стекло прямоугольника — тоже прямоугольник: его лист рисуется
      тем же путём, что лист большего, а не контурным слоем (пункт 1 плана
      v1.16: на листах 4/7/15 появлялись «90.00°», заливка и другие размеры). */
@@ -45045,7 +45058,7 @@ function shapePrintMenuToggle(){sPrintMenu=!sPrintMenu;render();}
 function shapeStepPrintLites(){
   if(sView==='cutting'||typeof salesShapeStepInfo!=='function'||(typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.liteIndex!=null))return [];
   var line=shapeBridgeLine(),info=line&&sDraft?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
-  return info&&info.step?info.lites.map(function(l){return l.index;}):[];
+  return salesStepSheetLites(info);
 }
 function shapePrintButtonHTML(){
   var lites=shapeStepPrintLites();
