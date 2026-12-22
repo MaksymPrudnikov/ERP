@@ -14,7 +14,7 @@
         salesMarkFeatures — метки формы с их поверхностью;
         salesGlassMarks — форма с метками только этого стекла;
         salesApplyMarkSurfaces — поверхность в черновик редактора и листа;
-        salesShapeGlasses — стёкла и плиты формы: выбор у Mirror sealant;
+        salesShapeGlasses, salesShapeBacks — стёкла формы: выбор у Mirror sealant и Mirror backer;
         salesSurfaceMarks — работы на поверхностях строки: схема стёкол на листе
    ===================================================================== */
 /* Метки, которые делают на одном стекле; штамп ставит печь каждому. */
@@ -32,12 +32,17 @@ function salesShapeGlasses(line,liteIndex,order){
     var sides=salesLamSides(pane);return [{n:s[0],label:name+salesLamLetter(pane,sides[0])},{n:s[1],label:name+salesLamLetter(pane,sides[sides.length-1])}];
   });
 }
-/* Поверхность не выбрана (старая запись) или такого стекла больше нет (Triple → Double): Front — первая, Back — последняя. */
+/* Стёкла формы для Mirror backer: n — задняя сторона стекла, она у подложки одна (владелец, 22.12.2026). */
+function salesShapeBacks(line,liteIndex,order){
+  return salesShapeSurfaces(line,liteIndex,order).filter(function(x){return x.n%2===0;}).map(function(x){return {n:x.n,label:'Lite '+(x.lite+1)};});
+}
+/* Поверхность не выбрана (старая запись) или такого стекла больше нет (Triple → Double): Front — первая, Back — последняя;
+   у зеркальных работ — первое стекло. */
 function salesMarkFeatures(features,list){
   return (Array.isArray(features)?features:[]).map(function(f){
     if(!salesMarkOneGlass(f)||!list.length)return f;
     var n=shapeMarkSurface(f);if(list.some(function(x){return x.n===n;}))return f;
-    return Object.assign({},f,{surface:(f.side==='back'?list[list.length-1]:list[0]).n});
+    return Object.assign({},f,{surface:(f.side==='back'&&f.type==='sandblast'?list[list.length-1]:list[0]).n});
   });
 }
 /* Поверхности одного стекла; у плиты ламината — только наружная: средние закрыты плёнкой. */
@@ -59,16 +64,16 @@ function salesSurfaceMarks(line,shared,order){
   function take(shape,index){
     salesMarkFeatures(shape&&shape.features,salesShapeSurfaces(line,index,order)).filter(salesMarkOneGlass).forEach(function(f){
       var n=shapeMarkSurface(f),seen=out.some(function(x){return x.n===n&&x.type===f.type;});
-      if(n&&!seen)out.push({n:n,type:f.type});
+      if(n&&!seen)out.push({n:n,type:f.type,edges:f.type==='mirrorsealant'?shapeSealantSides(f,shapeResultEdges(ShapeModule.compute(shape))).text:''});
     });
   }
   if(lites.some(function(l){return !salesLineLiteShape(line,l.index);}))take(shared,null);
   lites.forEach(function(l){var own=salesLineLiteShape(line,l.index);if(own)take(own,l.index);});
   return out.sort(function(a,b){return a.n-b.n;});
 }
-/* Подпись стекла в схеме: «SAND #2», «BACKER #2», «SEALANT». */
+/* Подпись стекла в схеме: «SAND #2», «BACKER + SEALANT»; сторону подложки показывает штриховка. */
 function salesSurfaceMarkText(marks){
   return [['sandblast','SAND'],['mirrorbacker','BACKER'],['mirrorsealant','SEALANT']].map(function(k){
-    var n=marks.filter(function(x){return x.type===k[0];}).map(function(x){return '#'+x.n;});return n.length?k[1]+(k[0]==='mirrorsealant'?'':' '+n.join(', ')):'';
-  }).filter(Boolean).join(' ');
+    var n=marks.filter(function(x){return x.type===k[0];}).map(function(x){return '#'+x.n;});return n.length?k[1]+(k[0]==='sandblast'?' '+n.join(', '):''):'';
+  }).filter(Boolean).join(' + ');
 }

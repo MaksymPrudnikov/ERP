@@ -87,7 +87,7 @@ function shapeFeatureGeometry(def,geo){
         coverage:mirror?'':shapeSandblastCoverage(f),
         /* У герметика стороны нет вовсе — он идёт по кромке. */
         side:f.type==='mirrorsealant'?'':(mirror?shapeMirrorSide(f):shapeSandblastSide(f)),
-        text:shapeSurfaceMarkLabel(f).toUpperCase(),source:f};
+        text:shapeSurfaceMarkLabel(f,geo.edges).toUpperCase(),source:f};
       out.sandblasts.push(sb);out.all.push(sb);
     }
   });
@@ -368,7 +368,7 @@ function shapeDerivedRequirements(def,geo,fg){
   /* Зеркальные позиции идут на тот же участок, что и пескоструй: это работа по
      поверхности, отдельной станции у цеха под них нет. Подпись берём общую,
      иначе подложка зеркала называлась бы в требованиях пескоструем. */
-  (fg.sandblasts||[]).forEach(function(s){req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s.source),stationClass:'SAND',featureId:s.id,params:{coverage:s.coverage,side:s.side}});});
+  (fg.sandblasts||[]).forEach(function(s){req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s.source,geo.edges),stationClass:'SAND',featureId:s.id,params:{coverage:s.coverage,side:s.side}});});
   if((fg.radii||[]).some(function(r){return r.radius>0;}))req.push({id:'CONTOUR:RADIUS',source:'CONTOUR',operation:'Radius / Fillet Machining',stationClass:'CNC',featureIds:fg.radii.map(function(r){return r.id;})});
   /* Нотч в контур реза не входит — его выпиливают после кромки, от обработанного
      края. Но работа существует и станцию требует: рукой или на станке. Без этой

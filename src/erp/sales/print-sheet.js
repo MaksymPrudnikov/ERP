@@ -109,7 +109,18 @@ function salesSheetTreatmentFaces(treatments){
 function salesSheetIsLayered(makeup,sand){
   var panes=(makeup&&makeup.panes)||[];
   if(panes.length>1||sand&&sand.length)return true;
-  return panes.some(function(p,i){return p&&(p.category==='laminated'||salesRouteSurfaceTreatments(p,i).length>0);});
+  return panes.some(function(p,i){return p&&(p.category==='laminated'||salesPaneIsMirror(p)||salesRouteSurfaceTreatments(p,i).length>0);});
+}
+/* Зеркало — стекло, у которого Mirror в имени или коде карточки. */
+function salesPaneIsMirror(pane){
+  var g=pane&&pane.category!=='laminated'?glassProductById(pane.glassProductId):null;return !!g&&/mirror/i.test([g.name,g.shortName,g.code].join(' '));
+}
+/* Зеркало в схеме — разрезом (владелец, 22.12.2026): толстая линия сверху — отражающая сторона, под стеклом слой подложки, ниже
+   стороны герметика. mine — работы этого стекла. */
+function salesSheetMirrorRows(mine,surf){
+  var seal=mine.filter(function(x){return x.type==='mirrorsealant';})[0],row=function(text,layer,face){return '<div class="mk-row"><span>'+esc(text)+'</span>'+layer+'<em class="mk-face-name">'+face+'</em></div>';};
+  return (mine.some(function(x){return x.type==='mirrorbacker';})?row('Safety backer','<i class="mk-film"></i>','#'+surf[1]+' BACK SIDE'):'')+
+    (seal?row('Edge sealant: '+seal.edges,'<i></i>',''):'');
 }
 function salesSheetPaneText(pane,index){
   if(!pane)return '';
@@ -187,7 +198,7 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current,sand){
   /* Схема нужна там, где слоёв больше одного: пакет, ламинат, спандрел с его
      поверхностью. У простого одинарного стекла всё сказано в заголовке слева. */
   if(!salesSheetIsLayered(makeup,sand))return '';
-  var sandOf=function(p,i,side){var own=salesGlassSurfaces(p,i,side),mine=(sand||[]).filter(function(x){return own.indexOf(x.n)>=0;}),surf=salesPaneSurfaces(i);
+  var sandOf=function(p,i,side,sandOnly){var own=salesGlassSurfaces(p,i,side),mine=(sand||[]).filter(function(x){return own.indexOf(x.n)>=0&&(!sandOnly||x.type==='sandblast');}),surf=salesPaneSurfaces(i);
     return {text:salesSurfaceMarkText(mine),faces:mine.filter(function(x){return x.type!=='mirrorsealant';}).map(function(x){return {face:x.n===surf[0]?'out':'in'};})};};
   var rows='',muntin=salesSheetMuntinInfo(shape),m=shape&&shape.muntin;
   /* Строки схемы по счёту: первая и последняя строка каждого лайта — по ним
@@ -210,7 +221,8 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current,sand){
            20.10.2026) — полоска камеры той же длины, что у меньшего. */
         '<i class="mk-cav'+(small(i-1)||small(i)?' mk-smaller':'')+'">'+(bar?bar.svg:'')+'</i><em></em></div>');
     }
-    var surf=salesPaneSurfaces(i),sb=sandOf(p,i,''),face=salesSheetTreatmentFaces(salesRouteSurfaceTreatments(p,i).concat(sb.faces));
+    var surf=salesPaneSurfaces(i),own=(sand||[]).filter(function(x){return surf.indexOf(x.n)>=0;}),works=own.filter(function(x){return x.type!=='sandblast';}),mirror=p.category!=='laminated'&&(works.length>0||salesPaneIsMirror(p));
+    var sb=sandOf(p,i,'',mirror),face=salesSheetTreatmentFaces(salesRouteSurfaceTreatments(p,i).concat(sb.faces));
     /* Ламинат — не один слой: внутри свои стёкла и плёнки между ними, и по
        хендофу 9м это ДВА отдельных стекла со своими L-номерами. Показываем их
        раздельно, иначе цех не увидит, что именно склеивают. */
@@ -231,7 +243,8 @@ function salesSheetMakeupHTML(makeup,shape,step,names,current,sand){
       return;
     }
     top[i]=bot[i]=row('<div class="mk-row'+cur(i)+'"><span>Lite '+(i+1)+': '+esc([salesSheetPaneText(p,i),sb.text].filter(Boolean).join(' '))+sizeOf(i)+'</span>'+
-      '<i class="mk-pane'+face+small(i)+'"><!--seal-top-'+i+'--><!--seal-bottom-'+i+'--></i>'+salesSheetFaceNums(surf[0],surf[1])+'</div>');
+      '<i class="mk-pane'+face+small(i)+(mirror?' mk-mirror':'')+'"><!--seal-top-'+i+'--><!--seal-bottom-'+i+'--></i>'+(mirror?'<em class="mk-face-name">#'+surf[0]+' REFLECTIVE SIDE</em>':salesSheetFaceNums(surf[0],surf[1]))+'</div>');
+    if(mirror)salesSheetMirrorRows(works,surf).split(/(?=<div class="mk-row">)/).filter(Boolean).forEach(row);
   });
   /* Шов ступеньки — на грани большего стекла, обращённой к меньшим, и тянется
      до наружной грани самого дальнего меньшего стекла подряд. */

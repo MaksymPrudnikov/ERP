@@ -5181,7 +5181,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
       return salesLineChargeRows(line)
         .filter(r => r.key.indexOf('FEATURE:mirror') === 0)
         .map(r => [r.label, r.basis, r.unit, r.catalogRate]);
-    }), [['Mirror Safety Backer · #2', 5.5556, 'ft²', 4],
+    }), [['Mirror Safety Backer', 5.5556, 'ft²', 4],
          ['Mirror Edge Sealant', 120, 'in', 0.07]]);
 
     /* Размер подписи правится руками — «я бы хотел увеличивать и уменьшать текст
@@ -5199,10 +5199,10 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
         мусорДаётЕдиницу: shapeMarkTextScale({ textScale: 'нет' }),
         текстРастёт: spec(big).font > spec(base).font,
         рамкаРастётВместе: spec(big).w > spec(base).w,
-        подписьСвоя: spec(base).lines[0]
+        подписьСвоя: spec(base).lines.join(' · ')
       };
     }), { поумолчанию: 1, зажатСверху: 3, зажатСнизу: 1, мусорДаётЕдиницу: 1,
-          текстРастёт: true, рамкаРастётВместе: true, подписьСвоя: 'MIRROR BACKER · FRONT' });
+          текстРастёт: true, рамкаРастётВместе: true, подписьСвоя: 'MIRROR BACKER · BACK SIDE' });
 
     /* Штамп получил те же кнопки Text size 11 сентября 2026: хранилище уже было
        общим для всех точечных меток, форма и чертёж — нет. Проверяем оба места

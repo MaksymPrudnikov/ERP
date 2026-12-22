@@ -465,6 +465,7 @@ svg .shape-mi-marker line.shape-mi-corner-ext{stroke:var(--text-3)!important;str
 .shape-temper-stamp.external text{fill:var(--text);font:700 9px ui-monospace,SFMono-Regular,Menlo,monospace}
 .shape-temper-stamp.external.selected text{fill:var(--warning)}
 .shape-drawn-production-interactive .shape-temper-stamp{cursor:move;touch-action:none}.shape-temper-stamp.dragging{opacity:.75}
+.shape-seal-edges{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px}.shape-seal-edges .on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .shape-sandblast-mark.external{cursor:pointer}.shape-sandblast-mark.external rect{fill:var(--surface);stroke:var(--accent);stroke-width:1}.shape-sandblast-mark.external text{fill:var(--accent);font-family:Arial,Helvetica,sans-serif}.shape-sandblast-mark.external.selected rect{stroke:var(--warning);stroke-width:2.4}
 .shape-stamp-dims.selected .shape-mi-prod-dims line:not(.shape-dim-hit){stroke:var(--violet)}
 @media(max-width:720px){.shape-stamp-card-body{grid-template-columns:1fr}}
@@ -687,6 +688,9 @@ body.shape-workspace-mode .shape-artifacts.dxf-source>span{overflow:hidden;text-
   background:repeating-linear-gradient(45deg,var(--inverse) 0 1.2px,var(--surface) 1.2px 2.6px)}
 .mk-pane.coat-out::before{top:0}
 .mk-pane.coat-in::after{bottom:0}
+/* Отражающая сторона зеркала — толстая линия по лицу стекла, сторона подписана словом. */
+.mk-pane.mk-mirror{border-top:4px solid var(--inverse)}
+.mk-row>.mk-face-name{font:700 9px Arial,sans-serif;color:var(--text)}
 .sheet-who{margin-top:3px;display:grid;grid-template-columns:auto minmax(0,1fr);
   gap:3px 10px;font-size:12px}
 .sheet-who span{font-size:8.5px;letter-spacing:.08em;color:var(--text-2);align-self:center}

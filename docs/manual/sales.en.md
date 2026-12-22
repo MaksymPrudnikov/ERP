@@ -336,11 +336,14 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   Sandblast twice. Full covered / Pattern, place and sizes are in the same card. Old records: Front is the first surface of the unit,
   Back the last one. A shape without an order keeps Front / Back.
 - **The work label on the drawing** (Dec 22, 2026): large, in a frame — “SANDBLAST #2” with PATTERN or FULL COVERED below, “MIRROR
-  BACKER #2”, “EDGE SEALANT”; on narrow glass it gets smaller. The sizes to a new label are hidden — the work covers the whole glass;
+  BACKER”, “EDGE SEALANT”; on narrow glass it gets smaller. The sizes to a new label are hidden — the work covers the whole glass;
   if you need them, press **Show** in the card. Text size changes the text.
-- **Mirror backer and Mirror sealant** work the same way, for one glass (Dec 22, 2026): Mirror backer has **Surface**, Mirror sealant has
-  **Glass** (Lite 1, Lite 2; in a laminate, ply 1a or 1b) when there is more than one glass: the sealant runs along the edge and has no
-  side. The glass scheme says “BACKER #2” and “SEALANT”.
+- **Mirror backer and Mirror sealant** (Dec 22, 2026). The backer goes only on the back of a mirror, so ERP does not ask for the side: the
+  drawing says “MIRROR BACKER / BACK SIDE”. The edge sealant goes along the edges, to keep water out from under the silver. Buttons **All,
+  Width, Height** and each side: from All, a click on a side picks only that side, the next clicks add and remove sides. The grey band and
+  the label are on the picked sides, the price is by inches of those sides. With more than one glass the card has **Glass**.
+- **A mirror in the glass scheme**: a thick line and “REFLECTIVE SIDE” mark the reflective side, below the glass are the “Safety backer ·
+  BACK SIDE” layer and the sealant sides. A mirror without these works is known by the word Mirror in the name or code of the glass card.
 - **Own shape of one glass** (Lites of the unit → **Own shape**): work for one glass of the unit — a hole, a cutout,
   another contour. Open Own shape at that glass and add the work there: only that glass goes to the station and carries it on the
   sticker. Such a glass has its own sheet “Glass: Lite 1 of 2” — in Drawings, in the customer PDF, at the station, in the batch print
