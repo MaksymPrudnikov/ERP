@@ -543,7 +543,7 @@ function shapePrintMenuToggle(){sPrintMenu=!sPrintMenu;render();}
 function shapeStepPrintLites(){
   if(sView==='cutting'||typeof salesShapeStepInfo!=='function'||(typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.liteIndex!=null))return [];
   var line=shapeBridgeLine(),info=line&&sDraft?salesShapeStepInfo(sDraft,line,salesSheetOrder()):null;
-  return info&&info.step?info.lites.map(function(l){return l.index;}):[];
+  return salesStepSheetLites(info);
 }
 function shapePrintButtonHTML(){
   var lites=shapeStepPrintLites();

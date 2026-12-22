@@ -85,11 +85,13 @@
   кромка. Вырез — `notchCut`: 'chord' у новых DXF и 2D.
 - **Inset лайта** (`shape/cutting`, 05.12): каждая точка лайта не ближе своего отступа к каждой кромке — по всему отрезку
   (`shapeInsetKeeps`); иначе контур из годных кусков (шапка модуля), не собрался — «the inset cannot be kept along every edge.».
+- **Своя форма стекла** (`line.liteShapes`, 22.12): её работы — только у этого стекла: маршрут, стикер, свой лист
+  (`salesStepSheetLites`; в редакторе до Save — `salesLiteDraft`).
 - **Paste Excel Rows** в mm → 1/16″ по `=ROUND(mm/25.4*16,0)`; «1,042» и «1.042» — тысячи (1042 мм), «915,5» — дробь
   (`salesExcelMm`, 01.12); frit «2 x 2 diamond», «4 x 4 diamond» (26.11).
 - **Митра** (27.11) — одна работа `miter` за одни деньги при любом угле: угол числом до десятой (> 0°, < 90°,
   `shapeMiterAngle`), в счёте одна строка Mitering; пределы цеха — карточка работы (`angleMin`/`angleMax`, 10°–45°),
-  за ними — вопрос при Save (`salesMiterWarnings`). Две прежние работы сводит `serviceRateMiterMerge`.
+  за ними — вопрос при Save (`salesMiterWarnings`).
 - **Ламинат** 2–4 стекла (26.11): m1/m2, `m1Films`/`m2Films` (`salesLamSides`). Плиты на 1/4″ больше, CNC сразу в
   чистовой (29.09); «LAM 12.76 (6CLEAR + 0.76 EVA-CL + 6CLEAR)» (08.11). Финиши — две группы, в группе одна (29.09).
   Бордер, припуск, толщина формы — по плите (разные — по толстой). Lami Polish (и CNC) — один проход, за дюйм —
@@ -105,14 +107,12 @@
 - Окно **Production** из Sales (правый клик): где стекло, долли под станцией (08.11). **Cut preview** — только
   просмотр, ничего не пишет (02.10); свой разовый размер листа и поле у «No sheet size» — только в окне (01.12). Сервис «+»: работа Master Data или свой разовый (только деньги, без станции).
 - Список Sales: Open и Delete над таблицей; Draft — своя кнопка; колонка Invoice с «Not invoiced · N d»; Created by
-  скрыта (11.10); Activity log — коротко (02.10). Cost/Margin — Cost & margin. Шапка без SO-uuid.
+  скрыта (11.10); Activity log — коротко (02.10). Cost/Margin — Cost & margin.
 - **Письмо Gmail в заказе** (заказчик задания, 15.11): письмо — второстепенное, как контакт: конверт с числом веток у
   поля Customer, строка писем под шапкой на месте строки контакта (открыта одна из двух). Привязка — одна на ветку,
   пишется сразу, без Save, и у закрытого заказа; **сама система ничего не привязывает и ничего не угадывает**. Текст
-  письма не хранится. Copy писем не копирует, ревизия квоты и Convert — переносят. В Sales — конверт в ячейке PO
-  (места нет: без прокрутки вбок), колонка Email — в ⚙ Columns, `Open email`
-  правой кнопкой. Заказ рядом с письмом показывает панель Glass Farm в Gmail; дальше — задание
-  `docs/ЗАДАЧА_ПОЧТА_ЗАКАЗЫ.md`.
+  письма не хранится. Copy писем не копирует, ревизия квоты и Convert — переносят. В Sales — конверт в ячейке PO, колонка Email — в ⚙ Columns, `Open email`
+  правой кнопкой. Дальше — `docs/ЗАДАЧА_ПОЧТА_ЗАКАЗЫ.md`.
 
 **Как устроено**
 - Сборы — `salesApplyOrderCharges` (база сбора — вещи с ним в наборе: `salesOrderChargeDeltas`, работа — снимок
@@ -125,8 +125,7 @@
 - Цены: `salesBook`, `salesPriceBookOf`; надбавки `surchargeRates`, `salesSurcharges`; минимум `salesMinAreaFor`.
 - Письма Gmail: `erp/sales/order-emails.js`, шаблоны ответов `mail-templates.js`, прогресс заказа `order-progress.js`,
   адрес `#order=<номер>` (`salesOrderHashOpen`), мост для панели `erp/mail-bridge.js`, чертежи одним PDF
-  `erp/documents/drawings-pdf.js`; расширение `extension/gmail/`. Как устроено по шагам — `extension/gmail/README.md`,
-  раздел «Сторона ERP».
+  `erp/documents/drawings-pdf.js`; расширение `extension/gmail/`. Подробно — `extension/gmail/README.md`.
 - Сторожа: `test/order-totals.js` + эталоны `order-totals-fixture.js`, `money`, `line-metrics`, `line-measure`, `order-keeps`,
   `shape-cut-billing`, `order-delete`, `order-draft`, `copy-order`, `unit-cancel`, `batched-line-qty`, `dxf-import`,
   `quotes`, `lifecycle`, `save-job`, `order-emails`, `order-progress`, `mail-bridge`, `mail-templates`,

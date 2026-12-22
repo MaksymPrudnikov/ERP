@@ -330,6 +330,11 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   by the inset radius around the vertex: a V cut with insets 0 and 3″ — a 3″ arc. An arch, a corner radius and a gothic arch with a
   different inset on the arc and the walls are built. If it cannot be done — a refusal in words: «the inset cannot be kept along
   every edge.» (Dec 5, 2026).
+- **Own shape of one glass** (Lites of the unit → **Own shape**): work for one glass of the unit — Sandblast, a hole, a cutout,
+  another contour. Open Own shape at that glass and add the work there: only that glass goes to the station and carries it on the
+  sticker. Such a glass has its own sheet “Glass: Lite 1 of 2” — in Drawings, in the customer PDF, at the station, in the batch print
+  and in Print / PDF ▾ — with its mark and route (Dec 22, 2026). Work on the shared shape belongs to every glass of the unit except
+  those with their own shape. **Back to shared** puts the glass back on the shared shape.
 - **The step in the sheet header and on the drawing** (Dec 16, 2026): a lite shows its size and the step, no smaller / larger. One step
   on every edge — `step 1 1/16 all sides` and one label `STEP 1 1/16` with `ALL SIDES` on a second line; different — edges with one value together
   (`step A,C 1 1/16 · B 1/2`), each STEP label at the middle of its edge.
