@@ -655,6 +655,11 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   struck through — not charged. In the Services window such a service carries its code tag.
 - **Adjustments** in the same window have a **Code** too: empty — as glass, an order code or **Custom…** (ticks under
   the code). So an adjustment or a one-off amount can go without ES, without tax or without any charges (28 Nov 2026).
+- Prices and sizes may be typed with a comma: “12,50” = 12.50, “1,234.50” = 1234.50; in money “1,234” is one thousand two hundred
+  thirty-four, in sizes “6,125” is six and one eighth. The same in every number field of ERP and when pasting from Excel. A price
+  below zero cannot be typed; a discount goes to Adjustments, where a minus is fine (22 Dec 2026).
+- A discount or a surcharge in a sent quote is an edit like any other: Save writes a new revision, Convert takes its total
+  (22 Dec 2026).
 - A work has its own code on its card (Data → Works → Charge code); the order records it at Save, like the price.
 - Under the total — what each charge was taken on and what is charged nothing: “ES on … · HST on … · Card fee on … ·
   not charged: City permit 50.00”.

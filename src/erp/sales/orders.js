@@ -235,7 +235,9 @@ function salesRebaseDraft(current){
  const shapes=(soDraft.lines||[]).map((l,i)=>[l.shapeRef&&l.shapeRef.id].concat(Object.values(l.liteShapes||{}).map(r=>r&&r.id)).some(id=>soShapeConflicts.has(id))?i+1:0).filter(Boolean);
  if(shapes.length)return 'The shape of line '+shapes.join(', ')+' changed elsewhere. Reopen the order before updating; your draft is still available.';
  const base=JSON.parse(soSavedBaseline),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),conflicts=[];
- Object.keys(current).forEach(k=>{
+ /* Поле, которое на другом компьютере убрали совсем (последняя скидка, минимум площади), в current отсутствует: по одним его
+    ключам удаление не видно, и старое возвращалось (аудит 22.12.2026, №7). */
+ new Set(Object.keys(current).concat(Object.keys(base))).forEach(k=>{
   if(same(current[k],base[k]))return;
   if(!same(soDraft[k],base[k])&&!same(soDraft[k],current[k]))conflicts.push(k);
   else soDraft[k]=current[k]===undefined?undefined:JSON.parse(JSON.stringify(current[k]));

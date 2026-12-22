@@ -74,7 +74,9 @@ function salesQuoteContentKey(o){
  const shape=ref=>{const s=salesShapeByRef(ref);if(!s)return null;const c=JSON.parse(JSON.stringify(s));['id','ownerLineId','revision','createdAt','updatedAt'].forEach(k=>{delete c[k];});return c;};
  const n=normalizeSalesOrder(JSON.parse(JSON.stringify(o)));
  const lines=n.lines.map(l=>{const c=JSON.parse(JSON.stringify(l));delete c.id;delete c.batchedAt;c.shapeRef=shape(l.shapeRef);c.liteShapes={};Object.keys(l.liteShapes||{}).forEach(k=>{c.liteShapes[k]=shape(l.liteShapes[k]);});return c;});
- return JSON.stringify({customerId:n.customerId,customerPo:n.customerPo,dueDate:n.dueDate,priority:n.priority,branch:n.branch,delivery:n.delivery,currency:n.currency,notes:n.notes,validUntil:n.validUntil,
+ return JSON.stringify({customerId:n.customerId,contact:n.customerContactId||'',terms:n.paymentTerms,
+  /* Скидка и надбавка — без своих id: у копии ревизии они другие (аудит 22.12.2026, №6: Save был серый, Convert терял скидку). */
+  adjustments:(n.adjustments||[]).map(a=>{const c=Object.assign({},a);delete c.id;return c;}),customerPo:n.customerPo,dueDate:n.dueDate,priority:n.priority,branch:n.branch,delivery:n.delivery,currency:n.currency,notes:n.notes,validUntil:n.validUntil,
   servicePricing:n.servicePricing,surchargeRates:n.surchargeRates,...(n.minArea?{minArea:n.minArea}:{}),orderCharges:n.orderCharges,makeups:n.makeups,extraItems:n.extraItems,serviceSets:n.serviceSets,lines});
 }
 /* Квота на экране записана: несохранённые правки сохраняются (у отправленной
