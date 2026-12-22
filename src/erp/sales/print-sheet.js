@@ -321,8 +321,15 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   /* Форма своего лайта, открытая из строки, — это лист того стекла. */
   var ownLite=typeof salesBridge!=='undefined'&&salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null?salesBridge.liteIndex:null;
   var liteIndex=opts.liteIndex!=null?opts.liteIndex:ownLite;
+  /* shape — своя форма одного стекла, в редакторе ещё не сохранённая: остальные стёкла юнита живут на общей форме. Раньше
+     она шла в маршрут как форма юнита, и Sandblast одного стекла вставал обоим (владелец, 22.12.2026). */
+  if(ownLite!=null&&line&&!salesLiteDraft&&!(opts.step&&!opts.step.lites[ownLite].own)){
+    salesLiteDraft={lineId:line.id,liteIndex:+ownLite,shape:shape};
+    try{return salesShapeSheetHTML(shape,result,svg,kind,opts);}finally{salesLiteDraft=null;}
+  }
   var step=opts.step||(line&&typeof salesShapeStepInfo==='function'?(liteIndex!=null?salesLineStepInfo(line,order):salesShapeStepInfo(shape,line,order)):null);
-  var stepLite=step&&step.step&&liteIndex!=null?step.lites[liteIndex]:null;
+  /* Лист одного стекла — у ступенчатого юнита и у стекла со своей формой. */
+  var stepLite=step&&liteIndex!=null&&step.lites[liteIndex]&&(step.step||step.lites[liteIndex].own)?step.lites[liteIndex]:null;
   var names=result&&result.geometry&&typeof shapeEdgeNames==='function'?shapeEdgeNames(result.geometry):null;
   if(step&&step.step&&liteIndex!=null&&line&&typeof salesLineGeometryShape==='function'){var mainR=ShapeModule.compute(salesLineGeometryShape(line));if(mainR&&mainR.geometry)names=shapeEdgeNames(mainR.geometry);}
   var areaFt2=stepLite?stepLite.area/144:ok?result.area/144:0;
@@ -336,7 +343,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var lineText=salesSheetLineNumber(line);
   var route=salesPrintRoute(line,order,stepLite&&line&&typeof salesLineGeometryShape==='function'?salesLineGeometryShape(line):shape,result);
   /* Лист одного стекла — его маршрут, без соседних лайтов. */
-  if(stepLite&&route){var nm='Lite '+(liteIndex+1);route=Object.assign({},route,{lites:route.lites.filter(function(l){return l.label===nm||l.label===nm+'a'||l.label===nm+'b';})});}
+  if(stepLite&&route){var nm='Lite '+(liteIndex+1);route=Object.assign({},route,{lites:route.lites.filter(function(l){return String(l.label).replace(/[a-d]$/,'')===nm;})});}
 
   var layered=salesSheetIsLayered(makeup),t=salesSheetTitleLines(makeup,line);
   /* Одинарное стекло считают штуками, пакет и ламинат — юнитами: это разные
@@ -429,14 +436,15 @@ function salesLineDrawingOf(line,recut,liteIndex,order){
   }catch(e){return {line:line,error:String(e&&e.message||e)};}
   finally{sDraft=keep.draft;salesBridge=keep.bridge;sView=keep.view;sEdgeLite=keep.lite;sManufacturingPlace=keep.place;}
 }
-/* Лист одного стекла ступенчатого юнита по текущей форме (sDraft, r) —
-   общий для окна Drawings, станции и печати из редактора формы. Лайт с
-   отступом — его контур, своя форма — её чертёж, размером с форму — чертёж
-   формы без пунктира. Не ступенчатый юнит — null. */
+/* Лист одного стекла по текущей форме (sDraft, r) — общий для окна
+   Drawings, станции и печати из редактора формы. Своя форма — её чертёж (и
+   когда размер тот же: отверстия, вырезы и Sandblast у неё свои), лайт с
+   отступом — его контур, размером с форму — чертёж формы без пунктира.
+   Юнит без ступеньки и стекло на общей форме — null: лист строки. */
 function salesStepLiteSheet(r,geo,liteIndex,step){
-  var sl=step&&step.step&&liteIndex!=null?step.lites[liteIndex]:null;if(!sl)return null;
+  var sl=step&&liteIndex!=null?step.lites[liteIndex]:null;if(!sl||!(step.step||sl.own))return null;
   var opts={liteIndex:liteIndex,step:step};
-  if(sl.asShape)return {html:salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false,{noStep:true}),'PRODUCTION DRAWING',opts)};
+  if(sl.asShape&&!sl.own)return {html:salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false,{noStep:true}),'PRODUCTION DRAWING',opts)};
   /* Меньшее стекло прямоугольника — тоже прямоугольник: его лист рисуется
      тем же путём, что лист большего, а не контурным слоем (пункт 1 плана
      v1.16: на листах 4/7/15 появлялись «90.00°», заливка и другие размеры). */

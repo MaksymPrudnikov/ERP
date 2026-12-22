@@ -1883,7 +1883,10 @@ function salesLineLiteShapeRef(line,liteIndex){
  const map=(line&&line.liteShapes)||{};
  return map[String(liteIndex)]||null;
 }
+/* Своя форма стекла открыта в редакторе и ещё не сохранена: лист и маршрут строки — по ней (sales/print-sheet). */
+let salesLiteDraft=null;
 function salesLineLiteShape(line,liteIndex){
+ const d=salesLiteDraft;if(d&&line&&d.lineId===line.id&&d.liteIndex===+liteIndex)return d.shape;
  const ref=salesLineLiteShapeRef(line,liteIndex);
  return ref?salesShapeByRef(ref):null;
 }

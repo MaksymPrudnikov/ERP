@@ -81,12 +81,14 @@ function salesShapeStepInfo(shape,line,order){
 function salesLineStepInfo(line,order){return salesShapeStepInfo(line&&salesLineGeometryShape(line),line,order);}
 /* Лайты строки со своим листом: у ступенчатого юнита — каждое стекло
    (владелец, 20.10.2026: «для производства каждому стеклу нужен
-   персональный чертёж» — «только для такого сложного варианта»). Обычный
-   юнит печатается одним листом строки. */
-function salesLineStepSheets(line,order){
-  var info=salesLineStepInfo(line,order);
-  return info&&info.step?info.lites.map(function(l){return l.index;}):[];
+   персональный чертёж» — «только для такого сложного варианта»); у юнита
+   одного размера — стекло со своей формой (22.12.2026: Sandblast задан
+   одному стеклу, на общем листе его не видно). Обычный юнит печатается одним
+   листом строки. */
+function salesStepSheetLites(info){
+  return info?info.lites.filter(function(l){return info.step||l.own;}).map(function(l){return l.index;}):[];
 }
+function salesLineStepSheets(line,order){return salesStepSheetLites(salesLineStepInfo(line,order));}
 /* Количество строки Step Unit — по единице строки прайса, чтобы владелец мог
    сменить её в Master Data без кода: pc — юнит, in — ступенька, ft² — площадь. */
 function salesStepUnitQty(info,line,order,unit){
