@@ -97,6 +97,11 @@ function salesRouteHoleStation(diameter){
   return salesRouteStationOf(salesRouteHoleWork(diameter),'');
 }
 
+/* Стороны обработки: у прямоугольника и Smart — буквы; у DXF, 2D sketch и Custom букв нет, а их номера (seg1, E:PV1) цеху ничего не
+   говорят (аудит 23.12.2026, №11) — пишем, сколько сторон; какие — на чертеже, у самой стороны (RA, FP). */
+function salesRouteEdgeNames(ids){
+  return ids.some(function(id){return /^(seg\d+|E:)/i.test(id);})?ids.length+(ids.length>1?' sides':' side'):ids.join(', ');
+}
 /* Один лайт: что с ним делают и на какой станции. */
 function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,heatSoak){
   /* Геометрия фигуры здесь больше не нужна: её брали только ради координат
@@ -125,7 +130,7 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
        одна сторона отличается, список остаётся и прямо показывает разницу. */
     var allEdges=contourEdges.length>0&&group.edges.length===contourEdges.length&&
       contourEdges.every(function(id){return group.edges.indexOf(id)>=0;});
-    var code=SALES_ROUTE_EDGE_OP[t],station=salesRouteStationOf(code,''),text=(allEdges?'':group.edges.join(', ')+' · ')+t;
+    var code=SALES_ROUTE_EDGE_OP[t],station=salesRouteStationOf(code,''),text=(allEdges?'':salesRouteEdgeNames(group.edges)+' · ')+t;
     if(op.angle)text+=' '+op.angle+'°';
     if(op.width)text+=' · Width '+dimIn16(inch(op.width));
     if(op.side)text+=' · '+(op.side==='back'?'Back':'Front');

@@ -49,11 +49,16 @@ function shapeFoundSelect(w,how,act){
   if(hows.length<2)return `<b class='shape-found-kind'>${esc(hows[0][1])}</b>`;
   return `<select class='shape-found-kind' aria-label='${esc('Type of '+w.size)}' title='${esc(tip)}' ${act}>${hows.map(function(h){return `<option value='${h[0]}' ${h[0]===how?'selected':''}>${esc(h[1])}</option>`;}).join('')}</select>`;
 }
-/* Рисунок выемки: кромка стекла и то, что из него вынуто. */
+/* Линия выемки: у выреза внутри — замкнутая, на кромке — без захода, стекла там нет (у угловой последняя точка — сам угол). */
+function shapeFoundLine(w,P){
+  var L=w.corner?P.slice(0,-1):P;
+  return 'M'+L.map(function(q){return q.map(function(v){return Math.round(v*10)/10;}).join(' ');}).join('L')+(w.kind==='cutout'?'Z':'');
+}
+/* Рисунок выемки: кромка стекла с вырезом. */
 function shapeFoundPic(w){
   var b=fabEdgeBounds(w.points),z=Math.max(b.maxX-b.minX,b.maxY-b.minY)||1,k=25/z,cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2,at=function(q){return [Math.round((21+(q[0]-cx)*k)*10)/10,Math.round((21-(q[1]-cy)*k)*10)/10];},edge='';
   if(w.ends)w.ends.forEach(function(e,i){var o=w.corner?w.mouth:w.ends[1-i],dx=e[0]-o[0],dy=e[1]-o[1],L=Math.hypot(dx,dy)||1,p=at(e),q=at([e[0]+dx/L*2*z,e[1]+dy/L*2*z]);edge+=`<line x1='${p[0]}' y1='${p[1]}' x2='${q[0]}' y2='${q[1]}'/>`;});
-  return `<svg class='shape-found-pic' viewBox='0 0 42 42' aria-hidden='true'>${edge}<path d='M${w.points.map(function(q){return at(q).join(' ');}).join('L')}Z'/></svg>`;
+  return `<svg class='shape-found-pic' viewBox='0 0 42 42' aria-hidden='true'>${edge}<path d='${shapeFoundLine(w,w.points.map(at))}'/></svg>`;
 }
 function shapeFoundPrice(list){
   var works=list.map(function(w){return shapeFoundAs(w,shapeFoundNow(w));});
@@ -151,7 +156,10 @@ function shapeFoundMarksSvg(T,under){
     var how=p[w.key],byMark=shapeFoundByMark(w,how),fresh=!how&&screen&&!byMark,kind=byMark?w.marked:how&&how!=='skip'||fresh?shapeFoundNow(w):'';
     var P=w.points.map(function(q){return shapeAt(T,q);}),at=shapeAt(T,w.at),mouth=shapeAt(T,w.mouth),L=Math.hypot(at[0]-mouth[0],at[1]-mouth[1])||1,dir=[(at[0]-mouth[0])/L,(at[1]-mouth[1])/L];
     var cls='shape-found-mark'+(fresh?' fresh':''),text=shapeFoundName(w,kind).toUpperCase()+(w.n>1&&!SHAPE_FOUND_HARDWARE[kind]?' · × '+w.n:''),badge=function(x,y){return screen&&fresh?'<circle class="num" cx="'+x+'" cy="'+y+'" r="9.5"/><text class="num" x="'+x+'" y="'+(y+4.3)+'" text-anchor="middle" font-size="12">'+(i+1)+'</text>':'';};
-    if(w.kind!=='half'||w.drawn)out+='<path class="'+cls+'" d="M'+P.map(function(q){return q.map(function(v){return Math.round(v*10)/10;}).join(' ');}).join('L')+'Z"/>';
+    /* Без заливки, как обычный вырез (владелец, 23.12.2026: «почему нотчи и прочие выглядят заполненными»): у выемки на кромке линия —
+       сам контур стекла, у выреза внутри — своя. На экране ещё не добавленное обведено оранжевым. */
+    if(w.kind==='cutout')out+='<path class="'+(fresh?cls:'shape-feature')+'" d="'+shapeFoundLine(w,P)+'" fill="none" stroke="#101828" stroke-width="1.5"/>';
+    else if(fresh&&(w.kind!=='half'||w.drawn))out+='<path class="'+cls+'" d="'+shapeFoundLine(w,P)+'"/>';
     /* Имя полуотверстия стоит на выноске радиуса (shape/slope-outs); здесь — только номер у самой кромки. */
     if(w.kind==='half'&&!w.drawn){out+='<g class="'+cls+'">'+badge(mouth[0]-dir[0]*17,mouth[1]-dir[1]*17)+'</g>';return;}
     if(w.kind==='cutout')out+=shapeFoundCutDims(T,w.box,extra.concat(T.found).filter(function(b){return b.cut!==w.key;}),T.foundLines);

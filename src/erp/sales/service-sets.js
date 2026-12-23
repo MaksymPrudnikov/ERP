@@ -407,7 +407,9 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
   });
   var fb=fabEdgeBounds(inner.points),cb=fabEdgeBounds(cut.points);
   var border=salesEffectiveBorderPlan(shape,bmm==null?mm:bmm,contour.points,contour.ids,types,cut.points);
-  return {valid:true,inset:true,finishedPoints:inner.points,cuttingPoints:cut.points,
+  /* Вырезы внутри стекла отступ не двигает: они остаются на месте, и на стикере меньшего стекла — тоже (аудит 23.12.2026, №17). */
+  var fg=base.result&&base.result.featureGeometry||{};
+  return {valid:true,inset:true,fileCutouts:base.fileCutouts||[].concat(fg.cutouts||[],fg.hardware||[]),finishedPoints:inner.points,cuttingPoints:cut.points,
     finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,
     perimeter:fabPolylineLength(inner.points,true),safetyBorder:border.border,footprint:border.footprint};
 }
