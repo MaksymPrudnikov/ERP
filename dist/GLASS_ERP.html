@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ekdF8kS/ikLHzSbu/kCrs56tSyDKknxHh/4SxMMuwws=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+8DH2iUUPUVE19KKxAVtGsJJGgQM9BVLxIQBIHx1zJ8=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5323,7 +5323,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='f38e72d029ec',ERP_VERSION=50436;
+var ERP_BUILD='58e0b39e3b7b',ERP_VERSION=50437;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -38399,7 +38399,7 @@ function salesFoundRoute(def){
   var by={},out=[];
   shapeFoundPicked(def).forEach(function(w){
     var work=salesFoundWorkId(w,w.how),k=w.how+'|'+w.name;if(by[k]){by[k].count++;return;}
-    out.push(by[k]={count:1,station:w.kind==='half'&&w.how==='drill'?salesRouteHoleStation(w.dia):salesRouteStationOf(work,''),text:(w.kind==='cutout'?'INTERNAL ':'')+w.name.toUpperCase(),work:work});
+    out.push(by[k]={count:1,station:w.kind==='half'&&w.how==='drill'?salesRouteHoleStation(w.dia):salesFeatureStation(work),text:(w.kind==='cutout'?'INTERNAL ':'')+w.name.toUpperCase(),work:work});
   });
   return out.map(function(x){return {station:x.station,text:(x.count>1?x.count+' × ':'')+x.text,work:x.work};});
 }
@@ -39889,6 +39889,18 @@ function salesRouteStationOf(code,fallback){
   var w=salesRouteWork(code);
   return (w&&w.station)||fallback;
 }
+/* Работа прайса у строки счёта FEATURE:<k> и у метки на поверхности — одна на маршрут, отмену юнита и отчёты. Раньше у каждого был свой
+   список: станцию в карточке Patch, Clamp, Sandblast или зеркала сменили — маршрут шёл по старой, отмена и отчёт по новой
+   (аудит 23.12.2026, №12). */
+function salesFeatureWorkId(k){
+  k=String(k||'');
+  var id={radius:'radiusCorner',cutout:'cutout','notch-cnc':'notchCnc','notch-hand':'notchHand','mirror-sealant':'mirrorSealant'}[k];
+  return id||(/^mirror-backer/.test(k)?'mirrorBacker':/^sandblast-pattern/.test(k)?'sandblastPattern':/^sandblast-/.test(k)?'sandblastFull':salesFoundWorkOfKey(k));
+}
+function salesMarkWorkId(f){return f.type==='mirrorbacker'?'mirrorBacker':f.type==='mirrorsealant'?'mirrorSealant':shapeSandblastCoverage(f)==='pattern'?'sandblastPattern':'sandblastFull';}
+/* В карточке станции нет — общая: у фурнитуры Hinge, у работ по поверхности Sandblasting. */
+function salesHardwareStation(kind){return salesRouteStationOf(kind,salesRouteStationOf('hinge',''));}
+function salesFeatureStation(id){return SHAPE_FOUND_HARDWARE[id]?salesHardwareStation(id):id?salesRouteStationOf(id,/^(sandblast|mirror)/.test(id)?salesRouteStationOf('sandblasting',''):''):'';}
 /* Кромочные операции названы ключами ПРАЙСА, а не кодами цеха: по этому же
    ключу считается цена, и станция обязана приезжать из той же строки. */
 const SALES_ROUTE_EDGE_OP={'Rough Arris':'roughArris','Flat Polish':'flatPolish',
@@ -39996,7 +40008,7 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
   var marks=[],markBy={};
   (shape&&shape.manufacturingItems||[]).forEach(function(item){
     if(item.ask)return;
-    var st=hardware,work=item.type;
+    var st=salesHardwareStation(item.type),work=item.type;
     if(item.type==='hole'){var d=fabParseDimStrict(item.diameter);st=salesRouteHoleStation(d.ok?d.v:0);work=salesRouteHoleWork(d.ok?d.v:0);}
     var base=salesRouteMarkBase(item),key=st+'|'+base+'|'+work,n=item.type==='hole'?shapeHoleCount(item):1;
     if(!markBy[key]){markBy[key]={st:st,base:base,work:work,n:0};marks.push(markBy[key]);}
@@ -40041,8 +40053,8 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
       salesRoutePush(heatMap,heatOrder,heatStation,String(shapeStampText(f)).toUpperCase(),heatWork);
     /* Зеркальные позиции идут на тот же участок, что и пескоструй: это работа
        по поверхности после закалки. Отдельной станции у цеха под них нет. */
-    if(shapeIsPointMark(f)&&f.type!=='stamp')salesRoutePush(postMap,postOrder,salesRouteStationOf('sandblasting',''),
-      String(shapeSurfaceMarkLabel(f,shapeResultEdges(result))).toUpperCase(),'sandblasting');
+    if(shapeIsPointMark(f)&&f.type!=='stamp')salesRoutePush(postMap,postOrder,salesFeatureStation(salesMarkWorkId(f)),
+      String(shapeSurfaceMarkLabel(f,shapeResultEdges(result))).toUpperCase(),salesMarkWorkId(f));
   });
 
   /* Печатаем в порядке маршрута цеха, а не в порядке заполнения. */
@@ -62495,8 +62507,8 @@ function unitList(o,l){
 function unitRowStation(row){
  const p=String(row&&row.key||'').split(':');
  if(p[0]==='EDGE')return salesRouteStationOf(p[1],'');
- if(p[0]==='MI')return p[1]==='hole'?salesRouteStationOf('hole:'+p[2],''):salesRouteStationOf(p[1],salesRouteStationOf('hinge',''));
- if(p[0]==='FEATURE'){const k=String(p[1]||'');return k==='radius'?salesRouteStationOf('radiusCorner',''):k==='cutout'?salesRouteStationOf('cutout',''):k==='notch-cnc'?salesRouteStationOf('notchCnc',''):k==='notch-hand'?salesRouteStationOf('notchHand',''):/^(half|hw)-/.test(k)?salesRouteStationOf(salesFoundWorkOfKey(k),''):/^(sandblast|mirror)-/.test(k)?salesRouteStationOf('sandblasting',''):'';}
+ if(p[0]==='MI')return p[1]==='hole'?salesRouteStationOf('hole:'+p[2],''):salesHardwareStation(p[1]);
+ if(p[0]==='FEATURE')return salesFeatureStation(salesFeatureWorkId(p[1]));
  if(p[0]==='HEATSOAK')return salesRouteStationOf('heat_soak','');
  return '';
 }
@@ -81677,7 +81689,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&productionUnbatchDi
    станции она есть (лайты пакета полируют по-разному). Станцию работе даёт
    то же правило, что маршруту стикера (sales/print-route). */
 const REP_EDGE_TYPE={roughArris:'Rough Arris',flatPolish:'Flat Polish',cncShapePolish:'CNC Shape Polish',lamiPolish:'Lami Polish',cncLamiPolish:'CNC Lami Polish',bevel:'Beveling'};
-const REP_FEATURE_WORK={radius:'radiusCorner',cutout:'cutout','notch-cnc':'notchCnc','notch-hand':'notchHand','mirror-sealant':'mirrorSealant'};
 function repWorkStation(id){const w=salesRouteWork(id);return w&&w.station||'';}
 function repChargeStation(row){
  const p=String(row&&row.key||'').split(':');
@@ -81685,10 +81696,9 @@ function repChargeStation(row){
   const t=REP_EDGE_TYPE[p[1]]||(/^miter/.test(p[1])?'Mitering':'');
   return t?salesRouteStationOf(SALES_ROUTE_EDGE_OP[t],''):'';
  }
- if(p[0]==='MI'){const w=row.svc&&salesServiceRateRow(row.svc);return w&&w.family==='hole'?w.station||'':p[1]==='hole'?repWorkStation('hole:'+p[2]):salesRouteStationOf('hinge','');}
+ if(p[0]==='MI'){const w=row.svc&&salesServiceRateRow(row.svc);return w&&w.family==='hole'?w.station||'':p[1]==='hole'?repWorkStation('hole:'+p[2]):salesHardwareStation(p[1]);}
  if(p[0]==='FEATURE'){
-  const f=p[1]||'',id=REP_FEATURE_WORK[f]||(/^mirror-backer/.test(f)?'mirrorBacker':/^sandblast-pattern/.test(f)?'sandblastPattern':/^sandblast-/.test(f)?'sandblastFull':salesFoundWorkOfKey(f));
-  return id?repWorkStation(id):'';
+  return salesFeatureStation(salesFeatureWorkId(p[1]));
  }
  if(p[0]==='HEATSOAK')return repWorkStation('heat_soak');
  if(p[0]==='MUNTIN')return repWorkStation('muntinSection');
@@ -82178,7 +82188,7 @@ const REP_SOLD_UNIT={in:'in',inch:'in','ft²':'ft²',sqft:'ft²',pc:'pcs',pcs:'p
 function repSoldCharge(row){
  const p=String(row.key||'').split(':'),f=p[0]==='FEATURE'?p[1]||'':'';
  const category=p[0]==='FEATURE'?(/^sandblast-/.test(f)?'Sandblasting':/^mirror-/.test(f)?'Mirror':'Fabrication'):REP_SOLD_KIND[p[0]]||'Other services';
- const id=row.svc||(p[0]==='MI'&&p[1]!=='hole'?p[1]:p[0]==='FEATURE'?REP_FEATURE_WORK[f]||salesFoundWorkOfKey(f):p[0]==='EDGE'?p[1]:p[0]==='HEATSOAK'?'heat_soak':p[0]==='MUNTIN'?'muntinSection':'');
+ const id=row.svc||(p[0]==='MI'&&p[1]!=='hole'?p[1]:p[0]==='FEATURE'?salesFeatureWorkId(f):p[0]==='EDGE'?p[1]:p[0]==='HEATSOAK'?'heat_soak':p[0]==='MUNTIN'?'muntinSection':'');
  const w=id?salesServiceRateRow(id):null,product=String(row.label||'').replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,'').replace(/ × \d+ glass layers?$/,'');
  const fam=w&&w.family?w.family.charAt(0).toUpperCase()+w.family.slice(1):'';
  return {category,type:fam||(w&&w.name)||product,product,station:w&&w.station||''};
