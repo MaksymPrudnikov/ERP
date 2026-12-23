@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pdk29Mx1oGPLL2/e/dyGLwj6WG41rAcyyxQy137FjE4=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Z2YhiebFFSKsllprLS5TLX8UHdaaCi+Kn/7lmgC50e4=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5323,7 +5323,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='eca9b83791af',ERP_VERSION=50434;
+var ERP_BUILD='1757c2338b4a',ERP_VERSION=50435;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -23706,8 +23706,9 @@ function shapeLayNotes(notes,src){
    Smart считает свои нотчи сам (ssNotchList), здесь его нет.
    IN : форма (контур DXF, 2D sketch, Custom), выбор человека def.foundWorks
    OUT: shapeDxfCutouts — вырезы файла в координатах лежащей фигуры;
-        shapeFoundWorks — найденное: [{key, kind, name, where, w, h, dia, n, points, at}];
-        shapeFoundPicked — то, что человек добавил, с выбранным способом;
+        shapeFoundWorks — найденное: [{key, kind, name, where, w, h, dia, n, points, at, marked}]; marked — на выемке уже стоит
+        петля, клемма или патч, поставленные руками: работа посчитана меткой;
+        shapeFoundPicked — то, что человек добавил, с выбранным способом; shapeFoundAs — найденное с этим способом;
         shapeFoundName — имя работы с выбором: «Hinge 2 1/2 × 1 3/4»; shapeFoundHardware — выемка может быть под фурнитуру;
         shapeFoundMids — середины выемок на кромке: размеры сторон файла DXF идут до них (shape/slope, shapeSharpEnds);
         shapeFoundInnerEdges — стороны простой выемки: её размер уже в подписи;
@@ -23718,6 +23719,8 @@ function shapeLayNotes(notes,src){
 var SHAPE_FOUND_HARDWARE={hinge:'Hinge',clamp:'Clamp',patch:'Patch'},SHAPE_FOUND_HOWS=['cnc','hand','drill','skip'].concat(Object.keys(SHAPE_FOUND_HARDWARE));
 /* До 12″ вдоль кромки — выемка: меряется до середины. Шире — это форма самого стекла (П-образное), размеры до краёв. */
 var SHAPE_FOUND_WIDE=12;
+/* Метка фурнитуры на стенке выемки или до 1″ от неё — про эту выемку. */
+var SHAPE_FOUND_NEAR=1;
 function shapeFoundHardware(w){return w.kind==='notch'&&w.n===1&&w.w<=SHAPE_FOUND_WIDE;}
 function shapeFoundName(w,how){var h=w.kind==='notch'&&SHAPE_FOUND_HARDWARE[how];return h?h+' '+w.size:w.name;}
 /* [{a, b, m}] — концы выемки на кромке и её середина. Только файл клиента: в 2D sketch размеры ставит сам чертёжник. */
@@ -23823,8 +23826,20 @@ function shapeFoundWorks(def){
     var m=[c.x+c.width/2,c.y+c.height/2],size=f(c.size[0])+' × '+f(c.size[1])+(c.cornerRadius>0?' · R '+f(c.cornerRadius):'');
     out.push({key:'c:'+c.index,kind:'cutout',name:'Cutout '+size,size:size,where:'Inside the glass',box:c,w:c.size[0],h:c.size[1],n:1,points:c.points,at:[m[0],c.y+c.height],mouth:m});
   });
+  if(dxf)shapeFoundMark(def,out);
   return out;
 }
+/* Петлю на DXF ставили руками, а выемка под неё нашлась в контуре: Add считал её второй раз (аудит 23.12.2026, №8). Одна метка —
+   одна выемка, ближайшая. */
+function shapeFoundMark(def,works){
+  (def.manufacturingItems||[]).forEach(function(item){
+    if(!SHAPE_FOUND_HARDWARE[item.type])return;var p=shapeDxfManufacturingPoint(item,def),best=null;if(!p)return;
+    works.forEach(function(w){if(w.marked||!shapeFoundHardware(w))return;var d=fabPointInPoly(p.point,w.points)?0:fabPointPolyDistance(p.point,w.points);if(d<=SHAPE_FOUND_NEAR&&(!best||d<best.d))best={d:d,w:w};});
+    if(best)best.w.marked=item.type;
+  });
+}
+/* Считает метка, а не найденное: вид не выбран или выбрана фурнитура. Нотч, добавленный человеком, остаётся своей работой. */
+function shapeFoundByMark(w,how){return !!w.marked&&(!how||!!SHAPE_FOUND_HARDWARE[how]);}
 /* Размер выемки — длина × глубина, как её назовёт человек: у нотча с ровным дном сверловка углов размера не меняет (6 × 3, а не
    6 1/4 × 3 1/8), у «ключа» и круглого паза длина — самое широкое место. Ступеней столько, сколько раз контур уходит внутрь («дабл — это два, клиент платит за каждую», 02.09.2026); закругление и сверловка угла ступенью не считаются. */
 /* Радиус, нарисованный мелкими отрезками, дугой не складывается: выемка по окружности — то же полуотверстие. */
@@ -23896,8 +23911,9 @@ function shapeFoundInnerEdges(def){
 }
 function shapeFoundPicked(def){
   var pick=def&&def.foundWorks;if(!pick||!Object.keys(pick).length)return [];
-  return shapeFoundWorks(def).filter(function(w){return pick[w.key]&&pick[w.key]!=='skip';}).map(function(w){var how=pick[w.key];return Object.assign({},w,{how:how,name:shapeFoundName(w,how),n:SHAPE_FOUND_HARDWARE[how]?1:w.n});});
+  return shapeFoundWorks(def).filter(function(w){return pick[w.key]&&pick[w.key]!=='skip'&&!shapeFoundByMark(w,pick[w.key]);}).map(function(w){return shapeFoundAs(w,pick[w.key]);});
 }
+function shapeFoundAs(w,how){return Object.assign({},w,{how:how,name:shapeFoundName(w,how),n:SHAPE_FOUND_HARDWARE[how]?1:w.n});}
 
 /* ==== src/modules/muntin/catalog.js ==== */
 /* =====================================================================
@@ -36815,7 +36831,8 @@ function salesRemoveShapeCharge(lineId,key){
   salesShapeElements(draft,key).forEach(e=>{
    if(!(left>0))return;
    let undo;
-   if(e.found){const was=draft.foundWorks[e.found];delete draft.foundWorks[e.found];undo=()=>{draft.foundWorks[e.found]=was;};}
+   /* Убрали с чертежа клиента — «не нужно», как × в рамке Found: Save больше не спрашивает (аудит 23.12.2026, №14). */
+   if(e.found){const was=draft.foundWorks[e.found];draft.foundWorks[e.found]='skip';undo=()=>{draft.foundWorks[e.found]=was;};}
    else if(e.smart){const was=e.smart.corners[e.corner];e.smart.corners[e.corner]='none';undo=()=>{e.smart.corners[e.corner]=was;};}
    else{const i=e.list.indexOf(e.item);e.list.splice(i,1);undo=()=>{e.list.splice(i,0,e.item);};}
    const now=basis();if(now<left-1e-9){left=now;n++;}else undo();
@@ -38315,7 +38332,7 @@ function salesEffectiveMachinePayload(line,order){
    IN : форма с выбором def.foundWorks, полоса толщины, строка заказа
    OUT: salesFoundSuggest — вид или способ, который программа предлагает; salesFoundModels — модели с таким вырезом;
         salesFoundWorkId — работа прайса у найденного с выбранным способом;
-        salesFoundChargeRows — строки счёта на одно стекло;
+        salesFoundChargeRows — строки счёта на одно стекло; salesFoundRowsOf — они же для списка найденного (рамка);
         salesFoundWorkOfKey — работа прайса по ключу строки (станция, отчёты);
         salesFoundRoute — [{station, text, work}] для маршрута;
         salesFoundLeft — найденное на строке, о чём человек ещё не решил;
@@ -38339,9 +38356,10 @@ function salesFoundWorkId(w,how){
   return how==='hand'?'notchHand':'notchCnc';
 }
 /* Полуотверстие — своей строкой: «Half hole Ø 7/8», с ценой отверстия или нотча. */
-function salesFoundChargeRows(def,ctx){
+function salesFoundChargeRows(def,ctx){return salesFoundRowsOf(shapeFoundPicked(def),ctx);}
+function salesFoundRowsOf(works,ctx){
   var by={},order=[];
-  shapeFoundPicked(def).forEach(function(w){
+  works.forEach(function(w){
     var work=salesFoundWorkId(w,w.how),hw=SHAPE_FOUND_HARDWARE[w.how],kind=hw?'hw-'+w.how:w.kind==='cutout'?'cutout':w.kind==='notch'?'notch-'+(w.how==='hand'?'hand':'cnc'):'half-'+(w.how==='drill'?String(work).replace('hole:',''):'cnc')+'@'+shapeDrawingDim(w.dia).replace(/\s+/g,'-');
     if(!by[kind]){by[kind]={work:work,n:0,label:hw?hw:w.kind==='cutout'?'Cutout':w.kind==='notch'?ssNotchLabel(w.how):w.name};order.push(kind);}by[kind].n+=w.n;
   });
@@ -38373,7 +38391,7 @@ function salesFoundHoles(def){
 function salesFoundLeft(line,order){
   var out=[];
   salesLineShapeParts(line,salesShapeByRef(line&&line.shapeRef),order).forEach(function(p){
-    var pick=p.shape&&p.shape.foundWorks||{},all=p.shape?shapeFoundWorks(p.shape):[];all.forEach(function(w){if(!pick[w.key])out.push(Object.assign({glass:p.label},w,{name:shapeFoundName(w,salesFoundSuggest(w,all))}));});
+    var pick=p.shape&&p.shape.foundWorks||{},all=p.shape?shapeFoundWorks(p.shape):[];all.forEach(function(w){if(!pick[w.key]&&!shapeFoundByMark(w))out.push(Object.assign({glass:p.label},w,{name:shapeFoundName(w,salesFoundSuggest(w,all))}));});
     salesFoundHoles(p.shape).forEach(function(h){out.push(Object.assign({glass:p.label},h));});
   });
   return out;
@@ -52230,18 +52248,26 @@ function shapeFoundState(){var id=sDraft?sDraft.id+'@'+(sDraft.revision||0):'';i
 var shapeFoundKept=null;
 function shapeFoundList(){
   if(!sDraft)return [];
-  var key=JSON.stringify([sDraft.type,sDraft.w,sDraft.h,sDraft.source&&sDraft.source.preview,sDraft.source&&sDraft.source.lay,sDraft.polygon,sDraft.params]);
+  var key=JSON.stringify([sDraft.type,sDraft.w,sDraft.h,sDraft.source&&sDraft.source.preview,sDraft.source&&sDraft.source.lay,sDraft.polygon,sDraft.params,(sDraft.manufacturingItems||[]).map(function(o){return o.type==='hole'?0:[o.type,o.edgeId,o.distance];})]);
   if(!shapeFoundKept||shapeFoundKept.key!==key)shapeFoundKept={key:key,list:shapeFoundWorks(sDraft)};
   return shapeFoundKept.list;
 }
-function shapeFoundNew(){var p=sDraft&&sDraft.foundWorks||{};return shapeFoundList().filter(function(w){return !p[w.key];});}
-function shapeFoundOpen(){if(shapeFoundNew().length||salesFoundHoles(sDraft).length){sWorkspaceTab='cutout';shapeFoundState().later=false;}}
+function shapeFoundNew(){var p=sDraft&&sDraft.foundWorks||{};return shapeFoundList().filter(function(w){return !p[w.key]&&!shapeFoundByMark(w);});}
+/* Новый файл — рамка с чистого листа: галочка и вид прежнего файла не переходят. Снятое Ø 7/8 убирало отверстия Ø 7/8 нового
+   чертежа со стекла, из счёта и из маршрута (аудит 23.12.2026, №3). */
+function shapeFoundOpen(){sFoundPick={shape:'',off:{},how:{},later:false};if(shapeFoundNew().length||salesFoundHoles(sDraft).length){sWorkspaceTab='cutout';shapeFoundState().later=false;}}
 /* Чем это может быть: [выбор, слово в списке]. У выреза внутри стекла способ один. */
 function shapeFoundHows(w){
   if(w.kind==='cutout')return [['cnc','Cutout']];if(w.kind==='half')return [['drill','Half hole drill'],['cnc','Half hole CNC']];
   return [['cnc','Notch CNC'],['hand','Notch by hand']].concat(shapeFoundHardware(w)?Object.keys(SHAPE_FOUND_HARDWARE).map(function(k){return [k,SHAPE_FOUND_HARDWARE[k]];}):[]);
 }
-function shapeFoundCtx(){var line=shapeBridgeLine();return line?salesThickestGlassCtx(line,salesSheetOrder(),salesBridge.liteIndex==null?null:function(i){return i===+salesBridge.liteIndex;}):null;}
+/* Цена рамки — теми же строками, что счёт: за каждое стекло, где живёт эта форма, ценами заказа. Раньше — за одно самое толстое:
+   пакет 6 + 6 показывал $50, а в заказ вставало $100 (аудит 23.12.2026, №7). */
+function shapeFoundBill(build){
+  var line=shapeBridgeLine(),order=salesSheetOrder(),lite=salesBridge&&salesBridge.liteIndex;if(!line)return null;
+  var on=lite!=null?function(i){return i===+lite;}:Object.keys(line.liteShapes||{}).length?function(i){return !salesLineLiteShape(line,i);}:null;
+  return salesPerGlassRows(line,build,order,on).reduce(function(sum,row){var rate=salesChargePricingState(line,row,order).effectiveRate;return sum==null||rate==null?null:sum+salesChargeUnitAmount(row,rate);},0);
+}
 /* Что выбрано сейчас: добавленное, выбор в рамке или предложение программы. */
 function shapeFoundNow(w){var p=(sDraft.foundWorks||{})[w.key];return p&&p!=='skip'?p:shapeFoundState().how[w.key]||salesFoundSuggest(w,shapeFoundList());}
 function shapeFoundSelect(w,how,act){
@@ -52256,12 +52282,12 @@ function shapeFoundPic(w){
   return `<svg class='shape-found-pic' viewBox='0 0 42 42' aria-hidden='true'>${edge}<path d='M${w.points.map(function(q){return at(q).join(' ');}).join('L')}Z'/></svg>`;
 }
 function shapeFoundPrice(list){
-  var ctx=shapeFoundCtx(),sum=0;if(!ctx)return null;
-  list.forEach(function(w){var how=shapeFoundNow(w),id=salesFoundWorkId(w,how),rate=id?salesCatalogRate(id,ctx):null;sum=sum==null||rate==null?null:sum+rate*(SHAPE_FOUND_HARDWARE[how]?1:w.n);});
-  return sum;
+  var works=list.map(function(w){return shapeFoundAs(w,shapeFoundNow(w));});
+  return shapeFoundBill(function(ctx){return salesFoundRowsOf(works,ctx);});
 }
 function shapeFoundHolePrice(h){
-  var ctx=shapeFoundCtx(),b=salesPricingHoleBand(h.dia),rate=ctx&&b?salesCatalogRate(b.key,ctx):null;return rate==null?null:rate*h.n;
+  var items=shapeManufacturingItems().filter(function(o){return o.ask&&'hole:'+o.diameter===h.key;}).map(function(o){return Object.assign({},o,{ask:false});});
+  return shapeFoundBill(function(ctx){return salesManufacturingChargeRows(items,ctx);});
 }
 function shapeFoundHoleRow(h){
   var on=!shapeFoundState().off[h.key];
@@ -52306,7 +52332,7 @@ function shapeFoundPanelHTML(){
       var w=g[0],keys=shapeFoundKeys(g);
       return `<div class='shape-found-row'><input type='checkbox' aria-label='${esc(shapeFoundName(w,shapeFoundNow(w)))}' ${s.off[w.key]?'':'checked'} ${onAct('change',shapeFoundToggle,keys,EL_CHECKED)}>${shapeFoundPic(w)}${shapeFoundSelect(w,shapeFoundNow(w),onAct('change',shapeFoundHowSet,keys,EL_VALUE))}${shapeFoundSizeHTML(g,num)}<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b></div>`;}).join('')}
       <div class='shape-found-foot'><button type='button' class='pri' data-found-add ${n||drill.length<holes.length?'':'disabled'} ${onAct('click',shapeFoundAdd)}>${(n>1?'Add '+n+' to Services':'Add to Services')+(n&&sum!=null?' · '+shapeFoundMoney(sum):'')}</button><button type='button' data-found-later ${onAct('click',shapeFoundLater)}>Not now</button></div></div>`;
-  var done=shapeFoundGroups(all.filter(function(w){return p[w.key];}));
+  var done=shapeFoundGroups(all.filter(function(w){return p[w.key]&&!shapeFoundByMark(w,p[w.key]);}));
   return ask+(done.length?`<div class='shape-found-list'>${done.map(function(g){
     var w=g[0],keys=shapeFoundKeys(g),skip=p[w.key]==='skip';
     return `<div class='shape-found-row done${skip?' skip':''}' data-found-row='${esc(keys)}'>${shapeFoundPic(w)}${skip?`<b class='shape-found-kind'>Not added</b>`:shapeFoundSelect(w,p[w.key],onAct('change',shapeFoundChange,keys,EL_VALUE))}${shapeFoundSizeHTML(g)}${skip?`<button type='button' class='sm' ${onAct('click',shapeFoundBack,keys)}>+ Add</button>`:`<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b><button type='button' class='shape-found-x' aria-label='Remove ${esc(shapeFoundName(w,p[w.key]))}' ${onAct('click',shapeFoundChange,keys,'skip')}>×</button>`}</div>`;}).join('')}</div>`:'');
@@ -52334,7 +52360,7 @@ function shapeFoundMarksSvg(T,under){
   extra=extra.concat(shapeSvgNumBoxes(String(under||'').replace(/<g[^>]*transform=['"](?:translate|rotate)[\s\S]*?<\/g>/g,'')));
   all.forEach(function(w){if(w.kind!=='cutout')return;var b=fabEdgeBounds(w.points.map(function(q){return shapeAt(T,q);}));extra.push({cut:w.key,x:b.minX-2,y:b.minY-2,w:b.maxX-b.minX+4,h:b.maxY-b.minY+4});});
   all.forEach(function(w,i){
-    var how=p[w.key],fresh=!how&&screen,kind=how&&how!=='skip'||fresh?shapeFoundNow(w):'';
+    var how=p[w.key],byMark=shapeFoundByMark(w,how),fresh=!how&&screen&&!byMark,kind=byMark?w.marked:how&&how!=='skip'||fresh?shapeFoundNow(w):'';
     var P=w.points.map(function(q){return shapeAt(T,q);}),at=shapeAt(T,w.at),mouth=shapeAt(T,w.mouth),L=Math.hypot(at[0]-mouth[0],at[1]-mouth[1])||1,dir=[(at[0]-mouth[0])/L,(at[1]-mouth[1])/L];
     var cls='shape-found-mark'+(fresh?' fresh':''),text=shapeFoundName(w,kind).toUpperCase()+(w.n>1&&!SHAPE_FOUND_HARDWARE[kind]?' · × '+w.n:''),badge=function(x,y){return screen&&fresh?'<circle class="num" cx="'+x+'" cy="'+y+'" r="9.5"/><text class="num" x="'+x+'" y="'+(y+4.3)+'" text-anchor="middle" font-size="12">'+(i+1)+'</text>':'';};
     if(w.kind!=='half'||w.drawn)out+='<path class="'+cls+'" d="M'+P.map(function(q){return q.map(function(v){return Math.round(v*10)/10;}).join(' ');}).join('L')+'Z"/>';
