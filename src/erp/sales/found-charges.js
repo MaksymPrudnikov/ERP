@@ -52,7 +52,7 @@ function salesFoundRoute(def){
   var by={},out=[];
   shapeFoundPicked(def).forEach(function(w){
     var work=salesFoundWorkId(w,w.how),k=w.how+'|'+w.name;if(by[k]){by[k].count++;return;}
-    out.push(by[k]={count:1,station:w.kind==='half'&&w.how==='drill'?salesRouteHoleStation(w.dia):salesRouteStationOf(work,''),text:(w.kind==='cutout'?'INTERNAL ':'')+w.name.toUpperCase(),work:work});
+    out.push(by[k]={count:1,station:w.kind==='half'&&w.how==='drill'?salesRouteHoleStation(w.dia):salesFeatureStation(work),text:(w.kind==='cutout'?'INTERNAL ':'')+w.name.toUpperCase(),work:work});
   });
   return out.map(function(x){return {station:x.station,text:(x.count>1?x.count+' × ':'')+x.text,work:x.work};});
 }

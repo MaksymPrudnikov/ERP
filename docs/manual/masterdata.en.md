@@ -123,7 +123,8 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
 - **Works** — the shop's works (edges, holes, cutouts, radii, notches…): the station that does them and a **price table**
   by thickness — rows “from–to mm → price”, as many as needed; one row without limits is one price for everything. An
   overlap or a gap in thicknesses is a warning (the order line will show Rate required); saving is not blocked. A work
-  without a station is not lost: the sheet prints “NO STATION”, Save warns.
+  without a station is not lost: the sheet prints “NO STATION”, Save warns. Clamp, Patch, Sandblast, Mirror backer and sealant take the
+  station from their own card; empty — the common one, as for Hinge or Sandblasting (23 Dec 2026).
   A work billed per ft² (Heat Soak, Shape Unit, sandblasting…) has **Min area, ft²** on the Prices tab: its own
   minimum, empty — by the real area (set to 4 on the 17 Nov 2026 switch).
   There is also **Charge code** — which ES / HST / Card fee go on the work; empty — Default, as glass (27 Nov 2026).
