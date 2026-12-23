@@ -63,8 +63,8 @@ function unitList(o,l){
 function unitRowStation(row){
  const p=String(row&&row.key||'').split(':');
  if(p[0]==='EDGE')return salesRouteStationOf(p[1],'');
- if(p[0]==='MI')return p[1]==='hole'?salesRouteStationOf('hole:'+p[2],''):salesRouteStationOf(p[1],salesRouteStationOf('hinge',''));
- if(p[0]==='FEATURE'){const k=String(p[1]||'');return k==='radius'?salesRouteStationOf('radiusCorner',''):k==='cutout'?salesRouteStationOf('cutout',''):k==='notch-cnc'?salesRouteStationOf('notchCnc',''):k==='notch-hand'?salesRouteStationOf('notchHand',''):/^(half|hw)-/.test(k)?salesRouteStationOf(salesFoundWorkOfKey(k),''):/^(sandblast|mirror)-/.test(k)?salesRouteStationOf('sandblasting',''):'';}
+ if(p[0]==='MI')return p[1]==='hole'?salesRouteStationOf('hole:'+p[2],''):salesHardwareStation(p[1]);
+ if(p[0]==='FEATURE')return salesFeatureStation(salesFeatureWorkId(p[1]));
  if(p[0]==='HEATSOAK')return salesRouteStationOf('heat_soak','');
  return '';
 }

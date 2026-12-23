@@ -23,7 +23,6 @@
    станции она есть (лайты пакета полируют по-разному). Станцию работе даёт
    то же правило, что маршруту стикера (sales/print-route). */
 const REP_EDGE_TYPE={roughArris:'Rough Arris',flatPolish:'Flat Polish',cncShapePolish:'CNC Shape Polish',lamiPolish:'Lami Polish',cncLamiPolish:'CNC Lami Polish',bevel:'Beveling'};
-const REP_FEATURE_WORK={radius:'radiusCorner',cutout:'cutout','notch-cnc':'notchCnc','notch-hand':'notchHand','mirror-sealant':'mirrorSealant'};
 function repWorkStation(id){const w=salesRouteWork(id);return w&&w.station||'';}
 function repChargeStation(row){
  const p=String(row&&row.key||'').split(':');
@@ -31,10 +30,9 @@ function repChargeStation(row){
   const t=REP_EDGE_TYPE[p[1]]||(/^miter/.test(p[1])?'Mitering':'');
   return t?salesRouteStationOf(SALES_ROUTE_EDGE_OP[t],''):'';
  }
- if(p[0]==='MI'){const w=row.svc&&salesServiceRateRow(row.svc);return w&&w.family==='hole'?w.station||'':p[1]==='hole'?repWorkStation('hole:'+p[2]):salesRouteStationOf('hinge','');}
+ if(p[0]==='MI'){const w=row.svc&&salesServiceRateRow(row.svc);return w&&w.family==='hole'?w.station||'':p[1]==='hole'?repWorkStation('hole:'+p[2]):salesHardwareStation(p[1]);}
  if(p[0]==='FEATURE'){
-  const f=p[1]||'',id=REP_FEATURE_WORK[f]||(/^mirror-backer/.test(f)?'mirrorBacker':/^sandblast-pattern/.test(f)?'sandblastPattern':/^sandblast-/.test(f)?'sandblastFull':salesFoundWorkOfKey(f));
-  return id?repWorkStation(id):'';
+  return salesFeatureStation(salesFeatureWorkId(p[1]));
  }
  if(p[0]==='HEATSOAK')return repWorkStation('heat_soak');
  if(p[0]==='MUNTIN')return repWorkStation('muntinSection');

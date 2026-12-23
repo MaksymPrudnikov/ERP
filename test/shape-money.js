@@ -41,5 +41,13 @@ module.exports=async function({page,eq}){
    return [salesMuntinWarnings(soDraft).length,smRows(l,/^MUNTIN/).map(r=>r[0]).join()];};
   const out={custom:[go('custom'),go('custom',1)],sketch:[go('sketch'),go('sketch',1)],dxf:go('dxf')[0]};delete w.countBy;w.unit='pc';touch();return out;
  }),{custom:[[1,'Muntin sections'],[1,'Muntin does not fit']],sketch:[[1,'Muntin sections'],[1,'Muntin does not fit']],dxf:0});
+ /* №12: станцию даёт карточка своей работы. */
+ eq('станцию в карточке работы сменили — маршрут, отмена юнита и отчёт идут на неё: Sandblast Full и Pattern, backer, sealant, Hinge, Clamp, Patch и найденный на DXF Clamp; станции в карточке нет — общая (Sandblasting, Hinge)',await t.p.evaluate(()=>{
+  const box=[[0,0],[60,0],[60,48],[0,48]],hw=type=>d=>{d.manufacturingItems=[{id:'H1',type,edge:'left',distance:10}];},door=[[0,0],[32,0],[32,78],[0,78],[0,70],[1.75,70],[1.75,67.5],[0,67.5]],
+   cases={sandblastFull:['custom',box,smMark('sandblast')],sandblastPattern:['custom',box,smMark('sandblast',{coverage:'pattern'})],mirrorBacker:['custom',box,smMark('mirrorbacker')],mirrorSealant:['custom',box,smMark('mirrorsealant')],hinge:['custom',box,hw('hinge')],clamp:['custom',box,hw('clamp')],patch:['custom',box,hw('patch')],
+    found:['dxf',door,d=>{d.foundWorks={[shapeFoundWorks(d)[0].key]:'clamp'};}]},out={};
+  Object.keys(cases).forEach(k=>{const [kind,P,change]=cases[k],card=DB.serviceRate.find(w=>w.id===(k==='found'?'clamp':k)),was=card.station,l=smOrder(smDef(kind,P),'single',change),see=()=>{touch();const s=salesShapeByRef(l.shapeRef),row=salesLineChargeRows(l).find(r=>/^(MI|FEATURE)/.test(r.key)),st=salesPrintRoute(l,soDraft,s,ShapeModule.compute(s)).lites[0].stations.map(x=>x.code).filter(c=>!['CUT','ARRIS','HEAT'].includes(c)).join();return new Set([st,unitRowStation(row),repChargeStation(row)]).size===1?st:[st,unitRowStation(row),repChargeStation(row)].join('/');};
+   const a=see();card.station='CNC';const b=see();card.station='';const c=see();card.station=was;touch();out[k]=[a,b,c].join(' ');});return out;
+ }),{sandblastFull:'SAND CNC SAND',sandblastPattern:'SAND CNC SAND',mirrorBacker:'SAND CNC SAND',mirrorSealant:'SAND CNC SAND',hinge:'DRILL CNC ',clamp:'DRILL CNC DRILL',patch:'DRILL CNC DRILL',found:'DRILL CNC DRILL'});
  eq('shape-money: без ошибок страницы',t.errs,[]);await t.c.close();
 };

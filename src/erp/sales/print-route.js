@@ -33,6 +33,18 @@ function salesRouteStationOf(code,fallback){
   var w=salesRouteWork(code);
   return (w&&w.station)||fallback;
 }
+/* Работа прайса у строки счёта FEATURE:<k> и у метки на поверхности — одна на маршрут, отмену юнита и отчёты. Раньше у каждого был свой
+   список: станцию в карточке Patch, Clamp, Sandblast или зеркала сменили — маршрут шёл по старой, отмена и отчёт по новой
+   (аудит 23.12.2026, №12). */
+function salesFeatureWorkId(k){
+  k=String(k||'');
+  var id={radius:'radiusCorner',cutout:'cutout','notch-cnc':'notchCnc','notch-hand':'notchHand','mirror-sealant':'mirrorSealant'}[k];
+  return id||(/^mirror-backer/.test(k)?'mirrorBacker':/^sandblast-pattern/.test(k)?'sandblastPattern':/^sandblast-/.test(k)?'sandblastFull':salesFoundWorkOfKey(k));
+}
+function salesMarkWorkId(f){return f.type==='mirrorbacker'?'mirrorBacker':f.type==='mirrorsealant'?'mirrorSealant':shapeSandblastCoverage(f)==='pattern'?'sandblastPattern':'sandblastFull';}
+/* В карточке станции нет — общая: у фурнитуры Hinge, у работ по поверхности Sandblasting. */
+function salesHardwareStation(kind){return salesRouteStationOf(kind,salesRouteStationOf('hinge',''));}
+function salesFeatureStation(id){return SHAPE_FOUND_HARDWARE[id]?salesHardwareStation(id):id?salesRouteStationOf(id,/^(sandblast|mirror)/.test(id)?salesRouteStationOf('sandblasting',''):''):'';}
 /* Кромочные операции названы ключами ПРАЙСА, а не кодами цеха: по этому же
    ключу считается цена, и станция обязана приезжать из той же строки. */
 const SALES_ROUTE_EDGE_OP={'Rough Arris':'roughArris','Flat Polish':'flatPolish',
@@ -140,7 +152,7 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
   var marks=[],markBy={};
   (shape&&shape.manufacturingItems||[]).forEach(function(item){
     if(item.ask)return;
-    var st=hardware,work=item.type;
+    var st=salesHardwareStation(item.type),work=item.type;
     if(item.type==='hole'){var d=fabParseDimStrict(item.diameter);st=salesRouteHoleStation(d.ok?d.v:0);work=salesRouteHoleWork(d.ok?d.v:0);}
     var base=salesRouteMarkBase(item),key=st+'|'+base+'|'+work,n=item.type==='hole'?shapeHoleCount(item):1;
     if(!markBy[key]){markBy[key]={st:st,base:base,work:work,n:0};marks.push(markBy[key]);}
@@ -185,8 +197,8 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
       salesRoutePush(heatMap,heatOrder,heatStation,String(shapeStampText(f)).toUpperCase(),heatWork);
     /* Зеркальные позиции идут на тот же участок, что и пескоструй: это работа
        по поверхности после закалки. Отдельной станции у цеха под них нет. */
-    if(shapeIsPointMark(f)&&f.type!=='stamp')salesRoutePush(postMap,postOrder,salesRouteStationOf('sandblasting',''),
-      String(shapeSurfaceMarkLabel(f,shapeResultEdges(result))).toUpperCase(),'sandblasting');
+    if(shapeIsPointMark(f)&&f.type!=='stamp')salesRoutePush(postMap,postOrder,salesFeatureStation(salesMarkWorkId(f)),
+      String(shapeSurfaceMarkLabel(f,shapeResultEdges(result))).toUpperCase(),salesMarkWorkId(f));
   });
 
   /* Печатаем в порядке маршрута цеха, а не в порядке заполнения. */
