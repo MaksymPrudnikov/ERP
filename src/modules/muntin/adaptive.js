@@ -14,7 +14,7 @@ function productionGeometryForLine(M,S){
   fallback.horizontalSegments=fallback.h.map(function(pos,bar){return {bar:bar,segment:0,segments:1,pos:pos,y:pos,x1:fallback.ix+fallback.ec,x2:fallback.W-fallback.ix-fallback.ec,cut:fallback.horizontalCut};});
   fallback.missedVertical=[];fallback.missedHorizontal=[];fallback.edgeMode='axis';fallback.edgeModeForced=false;fallback.offsetInset=0;
   if(typeof shapeGeometry!=='function'||typeof fabOutlinePoints!=='function')return fallback;
-  /* Контур 2D sketch уже готов: S.outline. */
+  /* Контур 2D sketch и DXF уже готов: S.outline. */
   var G;try{G=S.outline?{ok:true,type:'dxf'}:shapeGeometry(S);}catch(e){return fallback;}if(!G||!G.ok)return fallback;
   var outline;try{outline=S.outline||fabOutlinePoints(S,G);}catch(e2){outline=(G.pts||[]).slice();}
   if(!outline||outline.length<3)return fallback;

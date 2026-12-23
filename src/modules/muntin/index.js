@@ -41,7 +41,8 @@ function muntinLayoutError(M,geo){
 }
 function realMuntinResult(shape,mdef){
   if(!shape)return {valid:false,code:'MUNTIN_SHAPE_NOT_FOUND',reason:'Shape not found'};
-  var sr=ShapeModule.compute(shape);if(shapeIsSketch(shape)&&sr.sourceValid)sr={valid:true,fingerprint:sr.fingerprint,line:{w:shape.w,h:shape.h,outline:shapeNormalizeSource(shape.source).preview.points}};
+  /* Контур из точек (2D sketch и DXF клиента) — готовый: compute() у него valid:false, раскладка идёт по точкам файла. */
+  var sr=ShapeModule.compute(shape);if(shapeIsDxfSource(shape)&&sr.sourceValid)sr={valid:true,fingerprint:sr.fingerprint,line:{w:shape.w,h:shape.h,outline:shapeNormalizeSource(shape.source).preview.points}};
   if(!sr.valid)return {valid:false,code:'MUNTIN_SHAPE_INVALID',reason:'Shape is invalid: '+sr.reason};
   if(mdef&&mdef.shapeFingerprint&&mdef.shapeFingerprint!==sr.fingerprint)return {valid:false,code:'MUNTIN_SHAPE_REVISION',reason:'Shape revision changed. Revalidate this Muntin layout against the current Shape revision.',expectedFingerprint:mdef.shapeFingerprint,currentFingerprint:sr.fingerprint,currentRevision:sr.definition.revision||0};
   var M=normalizeMuntinModel((mdef&&mdef.muntin)||mdef||{}),geo=productionGeometryForLine(M,sr.line);

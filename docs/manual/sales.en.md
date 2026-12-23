@@ -580,7 +580,10 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   bars or a unit; the order line reads “Muntin sections”, “Muntin bar length”, “Muntin bars” or “Muntin”); the rate is the
   customer price list, else the profile's own price, else the Works price; the form shows the same rate as the order line.
   A switched-off profile of an old order stays in its list. The work order shows width and colour:
-  `Muntin · 5/8″ Black` (14 Dec 2026).
+  `Muntin · 5/8″ Black` (14 Dec 2026). **A shape from a DXF** works like any other (23 Dec 2026): load the file, Fabrication →
+  Muntin bar → “+” — the bars are on the drawing along the contour of the file, in the bill and in the weight. Bars drawn in the
+  customer file itself are not recognised: customers describe them in words. Lines are skipped; a bar drawn as a strip comes up
+  in Found as a Cutout — clear its tick and add the Muntin yourself.
 - **Angles** are your choice: move the mouse over the drawing and **∠** appears at the corners (hint: degrees); click —
   the angle stays on the drawing and in print (a square mark for a right angle). To remove it click the angle →
   **hide**. In mm — the same (from 8 Dec 2026; before, mm angles were always on).

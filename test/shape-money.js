@@ -36,11 +36,23 @@ module.exports=async function({page,eq}){
    while(stationPlace(stationGlass(p)).waiting!=='SAND')step();const before=charge();step();return [before<unit,charge()===unit];};
   return ['mirrorbacker','mirrorsealant','sandblast'].map(go);
  }),[[true,true],[true,true],[true,true]]);
- eq('Prairie 8″ не влезает в 14 × 40: 2D sketch предупреждает, как Custom; по футам — строка без ставки, а не молча без Muntin; на DXF Muntin не чертят — не спрашивает',await t.p.evaluate(()=>{
+ eq('Prairie 8″ не влезает в 14 × 40: 2D sketch и DXF предупреждают, как Custom; по футам — строка без ставки, а не молча без Muntin',await t.p.evaluate(()=>{
   const w=DB.serviceRate.find(r=>r.id==='muntinSection'),box=[[0,0],[14,0],[14,40],[0,40]],go=(k,by)=>{if(by){w.countBy='length';w.unit='ft';}else{delete w.countBy;w.unit='pc';}touch();const l=smOrder(smDef(k,box),'double',d=>{d.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:2,horizontalBars:2,fromEdge:'8'});});
    return [salesMuntinWarnings(soDraft).length,smRows(l,/^MUNTIN/).map(r=>r[0]).join()];};
-  const out={custom:[go('custom'),go('custom',1)],sketch:[go('sketch'),go('sketch',1)],dxf:go('dxf')[0]};delete w.countBy;w.unit='pc';touch();return out;
- }),{custom:[[1,'Muntin sections'],[1,'Muntin does not fit']],sketch:[[1,'Muntin sections'],[1,'Muntin does not fit']],dxf:0});
+  const out={custom:[go('custom'),go('custom',1)],sketch:[go('sketch'),go('sketch',1)],dxf:[go('dxf'),go('dxf',1)]};delete w.countBy;w.unit='pc';touch();return out;
+ }),{custom:[[1,'Muntin sections'],[1,'Muntin does not fit']],sketch:[[1,'Muntin sections'],[1,'Muntin does not fit']],dxf:[[1,'Muntin sections'],[1,'Muntin does not fit']]});
+ /* Владелец, 23.12.2026: загрузили DXF, добавили Muntin — решётка на чертеже, как у 2D sketch, и футы бара в счёте. */
+ eq('Muntin на DXF — те же бары, футы, счёт и вес, что у Custom и 2D sketch; решётка на чертеже; у арки концы баров — в стекле',await t.p.evaluate(()=>{
+  const w=DB.serviceRate.find(r=>r.id==='muntinSection'),cut=[[0,0],[48,0],[48,20],[24,40],[0,40]],arch=[[0,0],[48,0]].concat(Array.from({length:41},(_,i)=>[24+24*Math.cos(i/40*Math.PI),30+24*Math.sin(i/40*Math.PI)]));
+  const on=d=>{d.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:2,horizontalBars:1});};
+  const go=k=>{const l=smOrder(smDef(k,cut),'double',on),s=salesShapeByRef(l.shapeRef),g=shapeMuntinGeoFor(s),q=[];
+   for(const by of ['sections','length','bars']){if(by==='sections'){delete w.countBy;w.unit='pc';}else{w.countBy=by;w.unit=by==='length'?'ft':'pc';}touch();q.push(...smRows(l,/^MUNTIN/).map(r=>r.join(' ')));}
+   delete w.countBy;w.unit='pc';touch();const kg=salesLineWeight(l,soDraft).rows.find(r=>/^Muntin · /.test(r.label));
+   return JSON.stringify([q,g.geo.verticalSegments.concat(g.geo.horizontalSegments).map(x=>+x.cut.toFixed(3)),(salesLineDrawing(l,null,null,soDraft).html.match(/class='shape-muntin-bar'/g)||[]).length,kg.basis&&+kg.basis.toFixed(3)]);};
+  const all=['custom','sketch','dxf'].map(go),l=smOrder(smDef('dxf',arch),'double',on),s=salesShapeByRef(l.shapeRef),P=s.source.preview.points,g=shapeMuntinGeoFor(s).geo;
+  const ends=g.verticalSegments.flatMap(x=>[[x.x,x.y1+.01],[x.x,x.y2-.01]]).concat(g.horizontalSegments.flatMap(x=>[[x.x1+.01,x.y],[x.x2-.01,x.y]]));
+  return {same:new Set(all).size,dxf:JSON.parse(all[2]),arch:[ends.length,ends.every(p=>fabPointInPoly(p,P))]};
+ }),{same:1,dxf:[['Muntin sections 6','Muntin bar length 9.87','Muntin bars 3'],[39.125,32.378,46.879],3,3.007],arch:[6,true]});
  /* №12: станцию даёт карточка своей работы. */
  eq('станцию в карточке работы сменили — маршрут, отмена юнита и отчёт идут на неё: Sandblast Full и Pattern, backer, sealant, Hinge, Clamp, Patch и найденный на DXF Clamp; станции в карточке нет — общая (Sandblasting, Hinge)',await t.p.evaluate(()=>{
   const box=[[0,0],[60,0],[60,48],[0,48]],hw=type=>d=>{d.manufacturingItems=[{id:'H1',type,edge:'left',distance:10}];},door=[[0,0],[32,0],[32,78],[0,78],[0,70],[1.75,70],[1.75,67.5],[0,67.5]],

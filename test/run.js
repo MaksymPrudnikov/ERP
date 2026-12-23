@@ -1459,7 +1459,7 @@ const ok = (name, cond, info) => eq(name, cond ? true : (info || false), true);
     eq('legacy Shape получает drawn source без изменения fingerprint', {source:dxfSource.legacySource,stable:dxfSource.legacyFingerprintStable}, {source:{kind:'drawn',fileName:'',fileSize:0,uploadedAt:'',note:''},stable:true});
     eq('Fusion DXF читается в inches и округляется до 1/16; файл в мм пересчитывается', dxfSource.parsed, {ok:true,width16:391,height16:1295,points:4,mm:[15,51],open:false});
     eq('DXF source fail-closed для Cutting Geometry, но даёт габариты и billable area', dxfSource.external, {valid:false,external:true,sourceValid:true,cutting:false,fingerprint:true,width16:391,height16:1295,billable:13.7355});
-    eq('Muntin не использует внешний DXF как рассчитанную ERP-геометрию', dxfSource.muntin, {valid:false,code:'MUNTIN_SHAPE_INVALID'});
+    eq('Muntin ложится на контур внешнего DXF (владелец, 23.12.2026), хотя сам DXF — не рассчитанная ERP-геометрия', dxfSource.muntin, {valid:true});
     eq('битый DXF source отклоняется', dxfSource.bad, {sourceValid:false});
     /* С 10.12.2026 стол режет внешнюю оболочку и у DXF (владелец: «никаких внутренних в cutting table — может угробить стекло»):
        вогнутый файл на стол — 4 точки оболочки, выемка после кромки; чертёж и Finished DXF — файл как есть. С 10.12 DXF пишет
