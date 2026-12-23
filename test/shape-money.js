@@ -1,0 +1,45 @@
+/* Одно стекло — одна цена, как бы фигуру ни ввели (аудит 23.12.2026, №1, 2, 4, 13). У DXF и 2D sketch ShapeModule.compute() отвечает
+   valid:false, и Sandblast с зеркальными работами шли в счёт за 0, а Heat Soak — по габариту, когда у Custom — по контуру. */
+module.exports=async function({page,eq}){
+ console.log('shape-money');const t=await page();
+ await require('./optimization-fixture')(t.p);
+ await t.p.evaluate(()=>{
+  const L=(a,b)=>['0','LINE','8','0','10',a[0],'20',a[1],'11',b[0],'21',b[1]],poly=q=>q.flatMap((x,i)=>L(x,q[(i+1)%q.length]));
+  const dxf=q=>['0','SECTION','2','HEADER','9','$INSUNITS','70','1','0','ENDSEC','0','SECTION','2','ENTITIES'].concat(q.flatMap(poly),['0','ENDSEC','0','EOF']).join('\n')+'\n';
+  /* Контур P (и вырезы cuts у файла) в общую форму строки: custom, dxf или sketch. */
+  window.smDef=(kind,P,cuts)=>{
+   const s=newShapeDef(kind==='custom'?'custom':'rectangle');
+   if(kind==='custom')s.polygon=P.map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
+   else if(kind==='dxf'){const r=shapeParseFusionDxf(dxf([P].concat(cuts||[])));if(!r.ok)throw new Error(r.error);s.source={kind:'dxf',fileName:'a.dxf',fileSize:9,uploadedAt:'2026-12-23T00:00:00Z',preview:r.preview};}
+   else{const k=ShapeSketch.empty(),ids=P.map(q=>ShapeSketch.addPt(k,q[0],q[1]).id);ids.forEach((q,i)=>ShapeSketch.addSide(k,q,ids[(i+1)%ids.length],null));const m=shapeSketchPreview(k);s.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:'2026-12-23T00:00:00Z',preview:m.preview,sketch:k,keys:m.keys};}
+   return normalizeShapeDef(s);};
+  window.smOrder=(def,unit,change)=>{oqReset();const id=oqOrder(oqCustomer({legalName:'Money Co'}));salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);salesSetUnitType(unit||'single');const l=soDraft.lines[0],m=salesMakeupById(soDraft,l.makeupId),g=glassProductByCode('6CLEAR');l.qty=1;
+   m.panes.forEach(p=>Object.assign(p,{glassProductId:g.id,thicknessMm:6,heatTreatmentId:'HT-FT',heatSoak:false}));def=JSON.parse(JSON.stringify(def));def.id='SM-1';def.ownerLineId=l.id;if(change)change(def,m);const d=normalizeShapeDef(def);DB.shapeDef=DB.shapeDef.filter(x=>x.id!=='SM-1').concat(d);salesSyncLineFromShape(l,d);l.shapeRef=salesShapeRefFrom(d);touch();return l;};
+  window.smRows=(l,re)=>salesLineChargeRows(l).filter(r=>re.test(r.key)).map(r=>[r.label,+r.basis.toFixed(4)]);
+  window.smMark=(type,x)=>def=>{def.features=[Object.assign({id:'M1',type,x:'10',y:'10',coverage:'full',side:'front'},x)];};
+  window.SM_TRI=[[0,0],[60,0],[0,48]];
+ });
+ eq('Sandblast, Mirror backer, sealant и Heat Soak: треугольник 60 × 48 через Custom, DXF и 2D sketch стоит одинаково — работы по стеклу 10 ft² и краю 185″, Heat Soak по прямоугольнику 20 ft² (владелец, 23.12.2026)',await t.p.evaluate(()=>{
+  const go=k=>{const d=smDef(k,SM_TRI),out=['sandblast','mirrorbacker','mirrorsealant'].map(x=>{const l=smOrder(d,'single',smMark(x));return (smRows(l,/^FEATURE/)[0]||['no row']).concat(salesMoney(salesLineCommercialPrice(l,soDraft).unit));});
+   const l=smOrder(d,'double',(s,m)=>{m.panes[0].heatSoak=true;});return out.concat([smRows(l,/^HEATSOAK/)[0]]);};
+  const custom=go('custom');return {custom,dxf:JSON.stringify(go('dxf'))===JSON.stringify(custom),sketch:JSON.stringify(go('sketch'))===JSON.stringify(custom)};
+ }),{custom:[['Sandblast · Full covered · #1',10,157.85],['Mirror Safety Backer',10,157.85],['Mirror Edge Sealant',185,130.8],['Heat Soak · Lite 1 · 6 mm',20]],dxf:true,sketch:true});
+ eq('вырез внутри DXF — не стекло: Sandblast 60 × 48 без окна 10 × 10; у своей формы стекла — тоже, один раз; прямоугольник с Heat Soak — прежние 20 ft²; площадь стекла DXF для письма и Shipping — по контуру',await t.p.evaluate(()=>{
+  const box=[[0,0],[60,0],[60,48],[0,48]],win=[[[20,20],[30,20],[30,30],[20,30]]],cut=smRows(smOrder(smDef('dxf',box,win),'single',smMark('sandblast')),/sandblast/);
+  const l=smOrder(newShapeDef('rectangle'),'double',(d,m)=>{d.w='60';d.h='48';m.panes[1].heatSoak=true;}),own=salesDetachLiteShape(l.id,1),d=smDef('dxf',box,win);
+  own.source=d.source;own.type=d.type;smMark('sandblast',{surface:3})(own);DB.shapeDef[DB.shapeDef.findIndex(x=>x.id===own.id)]=normalizeShapeDef(own);l.liteShapes['1']=salesShapeRefFrom(salesShapeByRef({id:own.id}));touch();
+  const both=smRows(l,/sandblast|HEATSOAK/).sort();return {cut,both,area:salesLineAreaFt2(smOrder(smDef('dxf',SM_TRI)),soDraft)};
+ }),{cut:[['Sandblast · Full covered · #1',19.3056]],both:[['Heat Soak · Lite 2 · 6 mm',20],['Sandblast · Full covered · #3',19.3056]],area:10});
+ eq('готовое зеркало с backer или sealant отменили — клиент платит за сделанную работу, как у Sandblast; до SAND — без неё',await t.p.evaluate(()=>{
+  const go=type=>{smOrder(smDef('custom',[[0,0],[60,0],[60,48],[0,48]]),'single',(d,m)=>{smMark(type)(d);m.panes[0].heatTreatmentId='HT-AN';});soDraft.customerPo='P';if(!salesOrderSave())throw new Error('save');const id=soDraft.id;salesDraftDrop();oqThrough(id,'batched');
+   const o=()=>salesRecord(id),p=[...stationPieceIndex()].find(([k,h])=>h.orderId===id)[0],step=()=>{const w=stationPlace(stationGlass(p)).waiting;stationMove(w,stationCheck(w,p),{name:'A'},{});return w;},charge=()=>unitCharge(o(),o().lines[0],{pieces:[p]},null).charge,unit=salesMoney(salesLineCommercialPrice(o().lines[0],o()).unit);
+   while(stationPlace(stationGlass(p)).waiting!=='SAND')step();const before=charge();step();return [before<unit,charge()===unit];};
+  return ['mirrorbacker','mirrorsealant','sandblast'].map(go);
+ }),[[true,true],[true,true],[true,true]]);
+ eq('Prairie 8″ не влезает в 14 × 40: 2D sketch предупреждает, как Custom; по футам — строка без ставки, а не молча без Muntin; на DXF Muntin не чертят — не спрашивает',await t.p.evaluate(()=>{
+  const w=DB.serviceRate.find(r=>r.id==='muntinSection'),box=[[0,0],[14,0],[14,40],[0,40]],go=(k,by)=>{if(by){w.countBy='length';w.unit='ft';}else{delete w.countBy;w.unit='pc';}touch();const l=smOrder(smDef(k,box),'double',d=>{d.muntin=shapeNormalizeMuntin({enabled:true,productId:'mb058_black',verticalBars:2,horizontalBars:2,fromEdge:'8'});});
+   return [salesMuntinWarnings(soDraft).length,smRows(l,/^MUNTIN/).map(r=>r[0]).join()];};
+  const out={custom:[go('custom'),go('custom',1)],sketch:[go('sketch'),go('sketch',1)],dxf:go('dxf')[0]};delete w.countBy;w.unit='pc';touch();return out;
+ }),{custom:[[1,'Muntin sections'],[1,'Muntin does not fit']],sketch:[[1,'Muntin sections'],[1,'Muntin does not fit']],dxf:0});
+ eq('shape-money: без ошибок страницы',t.errs,[]);await t.c.close();
+};
