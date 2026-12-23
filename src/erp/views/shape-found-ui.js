@@ -12,6 +12,7 @@
    IN : черновик формы sDraft, найденное (shape/found-works), прайс строки
    OUT: shapeFoundPanelHTML — рамка с предложением и строки добавленного;
         shapeFoundOpen — открыть Fabrication после загрузки файла;
+        shapeFoundAskSave — вопрос при Save revision о том, что не добавлено; true — окно открыто, форма ждёт ответа;
         shapeFoundMarksSvg — закраска, подписи и номера на чертеже
    ===================================================================== */
 var sFoundPick={shape:'',off:{},how:{},later:false};
@@ -111,6 +112,20 @@ function shapeFoundPanelHTML(){
     return `<div class='shape-found-row done${skip?' skip':''}' data-found-row='${esc(keys)}'>${shapeFoundPic(w)}${skip?`<b class='shape-found-kind'>Not added</b>`:shapeFoundSelect(w,p[w.key],onAct('change',shapeFoundChange,keys,EL_VALUE))}${shapeFoundSizeHTML(g)}${skip?`<button type='button' class='sm' ${onAct('click',shapeFoundBack,keys)}>+ Add</button>`:`<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b><button type='button' class='shape-found-x' aria-label='Remove ${esc(shapeFoundName(w,p[w.key]))}' ${onAct('click',shapeFoundChange,keys,'skip')}>×</button>`}</div>`;}).join('')}</div>`:'');
 }
 function shapeFoundAgain(){shapeFoundState().later=false;render();}
+/* Спросить сразу, у самой фигуры (владелец, 23.12.2026: «если не сохранить правильно, то фигура и не получит сервис — зачем вести аж
+   до батча»). То же у чертежа Recut: там до батча не спрашивал никто, и перерез уходил в печь без отверстий. Снятое галочкой в
+   рамке — «not needed»: Add and save решает и его. */
+function shapeFoundAskSave(){
+  if(!shapeBridgeLine())return false;
+  var fresh=shapeFoundNew(),holes=salesFoundHoles(sDraft);if(!fresh.length&&!holes.length)return false;
+  var s=shapeFoundState(),sum=0,n=0,rows=[],put=function(name,off,price){rows.push([name,off?'not needed':shapeFoundMoney(price)]);if(!off){n++;sum=sum==null||price==null?null:sum+price;}};
+  holes.forEach(function(h){put((h.n>1?h.n+' × ':'')+h.name,s.off[h.key],shapeFoundHolePrice(h));});
+  shapeFoundGroups(fresh).forEach(function(g){var how=shapeFoundNow(g[0]),kind=shapeFoundHows(g[0]).find(function(h){return h[0]===how;});put((g.length>1?g.length+' × ':'')+(kind?kind[1]+' '+g[0].size:g[0].name),s.off[g[0].key],shapeFoundPrice(g));});
+  salesDialogOpen({title:'Found in the drawing — not in Services',sub:'The shop will not drill or cut these.',rows:rows,buttons:[{label:'Back'},{label:'Save without them',run:shapeFoundSaveBare},{label:n?'Add and save'+(sum==null?'':' · '+shapeFoundMoney(sum)):'Save',kind:'pri',run:shapeFoundSaveAdded}]});
+  return true;
+}
+function shapeFoundSaveBare(){render();saveShape(true);}
+function shapeFoundSaveAdded(){shapeFoundAdd();saveShape(true);}
 /* ---------- На чертеже ----------
    Закраска выемки и подпись тем же именем, что в списке. На экране ещё не добавленное — оранжевым и с номером. Имя, размер и место
    выемки стоят на листе всегда, и на печати, и если в Services её не взяли (тогда — просто Notch): цех видит, что вырезано. Подпись встаёт в свободное место стекла (план листа, shape/slope-outs). */

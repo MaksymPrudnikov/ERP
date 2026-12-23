@@ -268,7 +268,11 @@ sheet.
   hole too. Click the number: **centre** or **edge**. A cut wider than 12″ is measured to its edges. Only for a DXF file.
 - **Add to Services** puts the work on the invoice and in the route, and the box closes. The name, size and place of a cut are always on
   the drawing. An unticked row is not
-  needed. **Not now** adds nothing; Save asks “Found in the drawing, not in Services”, and you can still save.
+  needed. **Not now** folds the box and adds nothing.
+- **Save revision asks** when something on the drawing is still not decided, with a list and prices: **Add and save** adds the ticked work and
+  saves, **Save without them** saves without this work, **Back** returns to the form. The same for a **Recut** drawing. Save of the order reminds
+  about what was saved without the work, but not about a line that is already in a batch.
+- **You change the 2D sketch or Orientation** — the added work stays with its cut. A cut is removed — ERP says so.
 - Added work is listed below in the same rows: change the type, or remove it with **×**. The × in the line Services window does the same: the work is not needed, and Save does not ask about it.
 - **Replace** starts the box again: ticks and types of the old file do not go to the new one.
 - **A hinge, clamp or patch already placed by hand** at that cut (on its wall or up to 1″ from it): the box does not offer it, and the invoice has one work. DXF and 2D sketch.

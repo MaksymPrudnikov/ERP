@@ -77,7 +77,8 @@ function salesFoundLeft(line,order){
 function salesFoundWarnings(order){
   var out=[];
   (order&&order.lines||[]).forEach(function(line,i){
-    if(!line.shapeRef)return;
+    /* Строку в батче не открыть: спрашивать о ней при каждом Save нечего (аудит 23.12.2026, №6). */
+    if(!line.shapeRef||salesLineLocked(line))return;
     var left=salesFoundLeft(line,order);if(left.length)out.push('Line '+(i+1)+(line.mark?' · '+line.mark:'')+': '+left.map(function(w){return w.name+(w.n>1?' × '+w.n:'')+(w.glass?' ('+w.glass+')':'');}).join(', '));
   });
   return out;
