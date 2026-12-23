@@ -18,13 +18,12 @@
 /* Как лист в окне Drawings (.doc-drawing): 850 × 1100 и поле 34 px — на бумаге 0,34″. */
 const DOC_DRAW_PX={w:850,h:1100},DOC_DRAW_PAD=34,DOC_DRAW_SCALE=2,DOC_DRAW_JPEG=0.86;
 /* Листы в порядке окна Drawings: строка, за ней листы её стёкол. */
-/* Клиенту — базовый вид из Forms → Drawing: кнопка Metric detail редактора
-   фигуры (своя у компьютера, мм-вид) на PDF не влияет (владелец, 16.11.2026:
+/* Клиенту — базовый вид из Forms → Drawing: On screen редактора фигуры
+   (in / mm / in + mm, свой у компьютера) на PDF не влияет (владелец, 16.11.2026:
    «почему открыло чертёж в мм, а не базово в инчах»). */
 function docDrawingSheetsOf(o){
- const metric=typeof sMetricDetail!=='undefined'&&sMetricDetail;
- if(metric)sMetricDetail=false;
- try{return docDrawingSheetsBase(o);}finally{if(metric)sMetricDetail=true;}
+ const metric=sMetricDetail,units=sShapeUnits;sMetricDetail=false;sShapeUnits='';
+ try{return docDrawingSheetsBase(o);}finally{sMetricDetail=metric;sShapeUnits=units;}
 }
 function docDrawingSheetsBase(o){
  const lines=o&&o.lines||[],lites=l=>typeof salesLineStepSheets==='function'?salesLineStepSheets(l,o):[];

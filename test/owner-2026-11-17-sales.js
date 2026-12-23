@@ -6,14 +6,14 @@ module.exports=async function({page,eq}){
  const t=await page(undefined,{width:1600,height:1000});await require('./optimization-fixture')(t.p);
  const run=fn=>t.p.evaluate(fn).catch(e=>({error:String(e.message).split('\n')[0]}));
 
- eq('Shape с чистого: открытые раньше панели, вкладка Cutout, Metric detail и место метки не переживают новый вход',await run(()=>{
+ eq('Shape с чистого: открытые раньше панели, вкладка Cutout, Show in и место метки не переживают новый вход',await run(()=>{
   const id=oqOrder(oqCustomer({legalName:'Fresh Shape'}));salesOrderEdit(id);
   salesOrderConfigureShape(0);
-  sWorkspaceTab='cutout';sSourceOpen=true;sManufacturingOpen=true;sManufacturingPlace={type:'hole'};sMuntinOpen=true;sLiteSplitOpen=true;sPrintMenu=true;sMetricDetail=true;shapeDimUi=false;sFeaturesOpen=true;sEdgeworkOpen=true;
+  sWorkspaceTab='cutout';sSourceOpen=true;sManufacturingOpen=true;sManufacturingPlace={type:'hole'};sMuntinOpen=true;sLiteSplitOpen=true;sPrintMenu=true;sShapeUnits='mm';shapeDimUi=false;sFeaturesOpen=true;sEdgeworkOpen=true;
   tab='sales';salesOrderEdit(id);salesOrderConfigureShape(0);
-  const r=[sWorkspaceTab,sSourceOpen,sManufacturingOpen,sManufacturingPlace,sMuntinOpen,sLiteSplitOpen,sPrintMenu,sMetricDetail,shapeDimUi,sFeaturesOpen,sEdgeworkOpen,sView];
+  const r=[sWorkspaceTab,sSourceOpen,sManufacturingOpen,sManufacturingPlace,sMuntinOpen,sLiteSplitOpen,sPrintMenu,sShapeUnits,shapeDimUi,sFeaturesOpen,sEdgeworkOpen,sView];
   sEdit=null;sDraft=null;salesBridge=null;tab='sales';salesDraftDrop(true);return r;
- }),['designer',false,false,null,false,false,false,false,true,false,false,'setup']);
+ }),['designer',false,false,null,false,false,false,'',true,false,false,'setup']);
 
  eq('«Shift+click — range» больше нигде не пишется',await run(()=>{
   tab='optimization';render();return document.body.textContent.includes('Shift+click');

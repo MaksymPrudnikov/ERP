@@ -68,15 +68,38 @@ function dimPrintText(v){
   var main=dimUnitText(v,p.units||'in16',true);
   return p.alt&&p.alt!==p.units?main+' ('+dimUnitText(v,p.alt,true)+')':main;
 }
+/* Ширину подписи с двумя единицами задаёт длинная из двух строк, а не обе подряд (вторая — кеглем 80%). */
+function dimPrintWide(t){
+  var s=String(t==null?'':t),i=s.indexOf(DIM_ALT);if(i<0)return s;
+  var main=s.slice(0,i),alt=s.slice(i+DIM_ALT.length);
+  return alt.length*.8>main.length?alt.slice(0,Math.ceil(alt.length*.8)):main;
+}
+/* Размер из нескольких чисел (NOTCH 2 1/2 × 2): вторые единицы — одной строкой под всей подписью. say(f) собирает размер из
+   чисел, f пишет одно число; size — его дюймовая запись внутри text. */
+function dimPrintSize(text,size,say){
+  var p=DIM_PRINT;if(!p)return text;
+  var put=function(u){return say(function(v){return dimUnitText(v,u,false);});},main=p.units==='in16'||!p.units?text:text.replace(size,put(p.units));
+  return p.alt&&p.alt!==p.units?main+DIM_ALT+'('+put(p.alt)+(p.alt==='mm'?' mm)':'″)'):main;
+}
+/* Размер у линии: пара строк целиком уходит от своей линии, а не садится на неё второй строкой (владелец, 23.12.2026: вид
+   «дюймы, под ними миллиметры»). dx, dy — куда подпись отстоит от линии; сторона — в повёрнутых осях самой подписи. */
+function dimAltAside(label,dx,dy){
+  if(label.indexOf(DIM_ALT)<0)return label;
+  return label.replace(/<text\b[^>]*(?=>)/,function(open){
+    var turn=0;open.replace(/rotate\(([-\d.]+)/g,function(m,a){turn+=+a;return m;});
+    var r=turn*Math.PI/180,up=dy*Math.cos(r)-dx*Math.sin(r)<=0;return open+' data-alt="'+(up?'up':'down')+'"';
+  });
+}
 /* Вторые единицы в готовом SVG — серой подписью меньшим кеглем, строкой под
    числом (владелец, 17.12.2026: «одно под другим», как в Metric detail). Пара
    стоит на месте прежнего числа: число поднимается на полстроки, вторые
-   единицы — на полстроки ниже. У подписи без x (или с tspan внутри) — как
+   единицы — на полстроки ниже; у размерной линии — вся по свою сторону (dimAltAside). У подписи без x (или с tspan внутри) — как
    раньше, в скобках рядом. Маркер в атрибуте (подсказка, data-) просто
    становится пробелом. */
 function dimPrintAltSvg(svg){
   return String(svg).replace(/(<text\b[^>]*?\sx=["']([-\d.e]+)["'][^>]*>)([^<]*)⁣([^<"⁣]*)(?=<\/text>)/g,function(m,open,x,main,alt){
-    return open+'<tspan dy="-0.5em">'+main+'</tspan><tspan class="shape-alt-units" x="'+x+'" dy="1.05em" font-size="80%">'+alt+'</tspan>';
+    var side=(/ data-alt="(up|down)"/.exec(open)||[])[1];
+    return open+'<tspan dy="'+(side==='up'?'-1':side==='down'?'0':'-0.5')+'em">'+main+'</tspan><tspan class="shape-alt-units" x="'+x+'" dy="1.05em" font-size="80%">'+alt+'</tspan>';
   }).replace(/⁣([^<"⁣]*)(?=<)/g,'<tspan class="shape-alt-units" font-size="80%"> $1</tspan>').replace(/⁣/g,' ');
 }
 function fabParseDimStrict(v){

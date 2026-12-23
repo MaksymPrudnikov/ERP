@@ -26,6 +26,12 @@ var SHAPE_FOUND_WIDE=12;
 /* Метка фурнитуры на стенке выемки или до 1″ от неё — про эту выемку. */
 var SHAPE_FOUND_NEAR=1;
 function shapeFoundHardware(w){return w.kind==='notch'&&w.n===1&&w.w<=SHAPE_FOUND_WIDE;}
+/* Имя и размер работы — всегда в дюймах: их же печатают Services, счёт и маршрут. Единицы чертежа — только у подписи на нём. */
+function shapeFoundIn(v){return frac16(v);}
+function shapeFoundDrawText(w,text){
+  var R=w.kind==='cutout'&&w.box&&w.box.cornerRadius;
+  return dimPrintSize(text,w.size,function(f){return w.kind==='half'?'Ø '+f(w.dia):f(w.w)+' × '+f(w.h)+(R>0?' · R '+f(R):'');});
+}
 function shapeFoundName(w,how){var h=w.kind==='notch'&&SHAPE_FOUND_HARDWARE[how];return h?h+' '+w.size:w.name;}
 /* [{a, b, m}] — концы выемки на кромке и её середина. Только файл клиента: в 2D sketch размеры ставит сам чертёжник. */
 function shapeFoundMids(def){
@@ -113,7 +119,7 @@ function shapeFoundWorks(def){
   var dxf=shapeIsDxfSource(def),lay=dxf?def.source.lay:null,P=null,out=[];
   if(dxf)P=def.source.preview&&def.source.preview.points;else{var G=shapeGeometry(shapeDefToLine(def));P=G&&G.ok?G.points:null;}
   if(!P||P.length<3)return out;
-  var box=fabEdgeBounds(P),orient=fabSignedArea(P)>=0?1:-1,S=shapeFoundSegs(P),f=shapeDrawingDim;
+  var box=fabEdgeBounds(P),orient=fabSignedArea(P)>=0?1:-1,S=shapeFoundSegs(P),f=shapeFoundIn;
   if(S){
     var half=shapeFoundHalfHoles(S,orient);
     half.forEach(function(i){
@@ -165,7 +171,7 @@ function shapeFoundPocket(P,k,orient,box,lay,S){
   var n=P.length,R=k.run.map(function(i){return P[i];}),a=R[0],b=R[R.length-1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1/16)return null;
   var ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,off=function(p){return Math.abs((p[0]-a[0])*uy-(p[1]-a[1])*ux);},deep=Math.max.apply(null,R.map(off));if(deep<1/16)return null;
   var ring=shapeFoundRound(R);
-  if(ring&&deep>ring.r*.65){var mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];return {key:shapeFoundKey('h',mid,lay),kind:'half',drawn:true,name:'Half hole Ø '+shapeDrawingDim(2*ring.r),size:'Ø '+shapeDrawingDim(2*ring.r),ends:[a,b],where:shapeFoundWhere(mid,box,false,a,b,orient),dia:2*ring.r,n:1,points:R,at:R[Math.floor(R.length/2)],mouth:mid,centre:[ring.cx,ring.cy]};}
+  if(ring&&deep>ring.r*.65){var mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];return {key:shapeFoundKey('h',mid,lay),kind:'half',drawn:true,name:'Half hole Ø '+shapeFoundIn(2*ring.r),size:'Ø '+shapeFoundIn(2*ring.r),ends:[a,b],where:shapeFoundWhere(mid,box,false,a,b,orient),dia:2*ring.r,n:1,points:R,at:R[Math.floor(R.length/2)],mouth:mid,centre:[ring.cx,ring.cy]};}
   var i0=k.run[0],i1=k.run[k.run.length-1],ta=shapeFoundTip(a,R[1],true,S,orient),tb=shapeFoundTip(b,R[R.length-2],false,S,orient),a0=a,b0=b;
   if(ta)a=ta.p;if(tb)b=tb.p;
   var pre=ta?ta.from:P[(i0-1+n)%n],post=tb?tb.from:P[(i1+1)%n],x=fabLineIntersection(pre,a,b,post),w=L,h=deep,corner=false;
@@ -193,7 +199,7 @@ function shapeFoundPocket(P,k,orient,box,lay,S){
     if(t<-1e-6){if(!inside)steps++;inside=true;}else if(t>.35&&!P[i].round)inside=false;
   });
   var m=corner?x:[(a[0]+b[0])/2,(a[1]+b[1])/2],far=R.slice().sort(function(p,q){return off(q)-off(p);})[0];
-  return {key:shapeFoundKey('n',[(a0[0]+b0[0])/2,(a0[1]+b0[1])/2],lay),kind:'notch',name:'Notch '+shapeDrawingDim(w)+' × '+shapeDrawingDim(h),size:shapeDrawingDim(w)+' × '+shapeDrawingDim(h),ends:corner?[a,b]:[ta?ta.edge:a,tb?tb.edge:b],where:shapeFoundWhere(m,box,corner,a,b,orient),corner:corner,w:w,h:h,n:Math.max(1,steps),points:corner?(ta?[a]:[]).concat(R,tb?[b]:[],[x]):R,at:far,mouth:m};
+  return {key:shapeFoundKey('n',[(a0[0]+b0[0])/2,(a0[1]+b0[1])/2],lay),kind:'notch',name:'Notch '+shapeFoundIn(w)+' × '+shapeFoundIn(h),size:shapeFoundIn(w)+' × '+shapeFoundIn(h),ends:corner?[a,b]:[ta?ta.edge:a,tb?tb.edge:b],where:shapeFoundWhere(m,box,corner,a,b,orient),corner:corner,w:w,h:h,n:Math.max(1,steps),points:corner?(ta?[a]:[]).concat(R,tb?[b]:[],[x]):R,at:far,mouth:m};
 }
 /* Ключ выбора — место, а место меняется: нотч сдвинули на 1/16″, стекло стало шире, фигуру положили на другую кромку (середина на
    1/16″ округлялась в соседнюю клетку) — и добавленная работа молча уходила из счёта и маршрута (аудит 23.12.2026, №9). Выемку

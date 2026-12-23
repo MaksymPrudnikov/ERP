@@ -180,9 +180,11 @@ batch print. One setting works everywhere; by default the sheet is exactly what 
 - **An archived order prints with the look of the day it went to the archive** (owner: "so nothing changes by
   accident"): editing Drawing or the company details does not change its sheet. Archived before this setting — the
   default look. Back in work (NCR) — today's look again.
-- The Metric detail button in the shape editor is its own detailed mm view (angles, hundredths): while it is on on a
-  computer, that computer prints drawings in it, as before. Off — prints follow Drawing. Since 16 Dec 2026 it is inside
-  the gear.
+- **Show in** in the gear of the shape editor (On screen, 23 Dec 2026, replaces the Metric detail button) has three positions:
+  **in** — inches, **mm** — every number in mm, to one decimal, **in + mm** — inches with small mm under each number. Cutout names
+  (NOTCH, CUTOUT, HINGE) use the same units. It is a choice of the computer: while this shape is open and until the next entry to
+  Shape, it prints drawings the same way. It is not stored in the shape; PDF drawings for the customer always follow Drawing.
+  The ROUTE stays in inches. To keep mm on one drawing for good, use Units below.
 - **The gear in the shape editor** (between Cutting Shape and Print, 16 Dec 2026): the printed sheet of **this** drawing —
   switches for Units (in / mm), Second units, Text (Bold / Normal), Hole Ø labels (One per size / Each hole), Text size
   (S / M / L: ×0.8 / as in Drawing / ×1.25) and Lines (Thin / Normal / Thick: ×0.7 / as in Drawing / ×1.4). The chosen
