@@ -244,6 +244,9 @@ sheet.
   layout and the billed shape area.
 - Next to it — **Cutting allowance** (CNC stock per side): the piece is larger than finished by the edge removal; it
   is not part of the billed area. Up to 10″.
+- **A sharp corner** is cut as in Perfect Cut (Dec 22, 2026): the allowance is added on every side, the tip gets longer until the sides
+  meet and is not cut off. A 96 × 12 transom, 10 mm, 1/8″ polish, is cut 98.133 × 12.267. A corner sharper than 3° is refused, and ERP
+  says which corner it is.
 
 ## Pasting rows from Excel (Paste Excel Rows)
 
