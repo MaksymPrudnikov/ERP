@@ -72,6 +72,26 @@ module.exports=async function({page,eq}){
   one('36','48',2,2);const inside=colX().every(x=>x>glassLeft());
   return {tight,inside,inch:texts,band:!!b0&&b1!==b0,dashed,mm};
  }),{tight:true,inside:true,inch:false,band:true,dashed:0,mm:'180.98'});
+ /* Владелец, 23.12.2026: «арка не имеет силикона… именно 7/16». Ширину меряем внутрь от кромки в двухстах точках контура. */
+ eq('силикон (чёрная полоса) — 7/16″ вдоль всей кромки: дуга и срез из DXF, Custom, Triangle, вокруг выемки; шире GAP — шире везде',await p.evaluate(()=>{
+  const arch=[[0,0],[48,0]].concat(Array.from({length:61},(_,i)=>[24+24*Math.cos(i/60*Math.PI),30+24*Math.sin(i/60*Math.PI)])),cut=[[0,0],[48,0],[48,30],[36,40],[0,40]];
+  const notch=[[0,0],[32,0],[32,50],[0,50],[0,42],[1.75,42],[1.75,39.5],[0,39.5]];
+  const file=P=>{const L=P.flatMap((a,i)=>{const b=P[(i+1)%P.length];return ['0','LINE','8','0','10',a[0],'20',a[1],'11',b[0],'21',b[1]];});
+   return shapeParseFusionDxf(['0','SECTION','2','HEADER','9','$INSUNITS','70','1','0','ENDSEC','0','SECTION','2','ENTITIES'].concat(L,['0','ENDSEC','0','EOF']).join('\n')+'\n').preview;};
+  const show=(type,P,dxf,gap)=>{tab='configurators';openShapeNew(type);sDraft.manufacturingItems=[];if(dxf)sDraft.source={kind:'dxf',fileName:'a.dxf',fileSize:9,uploadedAt:'2026-12-23T00:00:00Z',preview:file(P)};else if(P)sDraft.polygon=P.map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
+   else{sDraft.w='37';sDraft.h='50';}
+   sDraft.muntin=shapeNormalizeMuntin(Object.assign({enabled:true,productId:'mb058_black',verticalBars:1,horizontalBars:1},gap?{edgeInsetX:gap,edgeInsetY:gap}:{}));sDraft=normalizeShapeDef(sDraft);sView='production';render();
+   const band=document.querySelector('#shapeLivePreview .shape-muntin-gap'),svg=band.ownerSVGElement,glass=svg.querySelector('#'+band.parentNode.getAttribute('clip-path').slice(5,-1)+' path');
+   const k=band.transform.baseVal[0].matrix,box=glass.getBBox(),sc=box.width/(sDraft.source&&sDraft.source.preview?Math.max(...sDraft.source.preview.points.map(q=>q[0]))-Math.min(...sDraft.source.preview.points.map(q=>q[0])):P?Math.max(...P.map(q=>q[0])):37);
+   const at=(x,y)=>{const q=svg.createSVGPoint();q.x=x/k.a;q.y=y/k.d;return band.isPointInStroke(q);},inside=(x,y)=>{const q=svg.createSVGPoint();q.x=x;q.y=y;return glass.isPointInFill(q);};
+   const n=glass.getTotalLength(),want=(gap?+gap:.4375)*sc;let bad=0,seen=0;
+   for(let i=0;i<200;i++){const t=(i+.5)/200*n,a=glass.getPointAtLength(t-.2),b=glass.getPointAtLength(t+.2),c=glass.getPointAtLength(t),l=Math.hypot(b.x-a.x,b.y-a.y);
+    if(l<.399)continue;let nx=-(b.y-a.y)/l,ny=(b.x-a.x)/l;if(!inside(c.x+nx,c.y+ny)){nx=-nx;ny=-ny;}
+    /* У угла точка ближе к соседней стороне — там полоса шире, это верно. */
+    const on=d=>at(c.x+nx*d,c.y+ny*d);if(!on(want*.93))bad++;else if(!on(want*1.07))seen++;}
+   return [bad,seen>150];};
+  return [show('custom',arch,true),show('custom',cut,true),show('custom',cut),show('custom',notch,true),show('triangle'),show('rectangle'),show('custom',arch,true,'1')];
+ }),Array(7).fill([0,true]));
  eq('аудит подписей: меню вертикальной подписи кромки и панель размера отверстия — не на числе; кнопки меню — поверх листа; число раскладки не на размере фурнитуры',await p.evaluate(()=>{
   tab='configurators';openShapeNew('custom');sDraft.polygon=[[0,0],[0,85.1875],[32.4375,85.1875],[32.4375,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
   const mk=o=>shapeNormalizeManufacturingItem(Object.assign({id:shapeNewEntityId('mi-'),note:''},o));

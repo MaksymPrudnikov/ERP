@@ -105,23 +105,24 @@ function shapeMuntinBarsSvg(T){
   });
   return out+shapeMuntinSightlineSvg(T,g,half);
 }
-/* Зазор от кромки стекла до пунктира раскладки — чёрная полоса (владелец, 08.12.2026: «от края стекла до GAP сделай
-   чёрную заливку; если GAP увеличивается, то и заполнение»). Контур стекла минус прямоугольник зазора; на скошенной
-   фигуре заливка обрезана по стеклу. */
+/* Герметик и спейсер между кромкой стекла и раскладкой — чёрная полоса шириной в GAP. Базово 7/16″: 3/16″ силикон или
+   полисульфид + 1/4″ высота спейсера (владелец, 23.12.2026); меняют Gap X и Gap Y фигуры (владелец, 08.12.2026: «от
+   края стекла до GAP сделай чёрную заливку; если GAP увеличивается, то и заполнение»). Идёт вдоль всей кромки — и по дуге,
+   и по косой стороне, и вокруг выемки (владелец, 23.12.2026: «арка не имеет силикона»): обводка контура, обрезанная по
+   стеклу; внутрь попадает половина обводки. scale — разный GAP X и Y. */
 var SHAPE_MB_CLIP=0;
 function shapeMuntinGapSvg(T,g){
-  var b=T.b,ix=Math.max(0,+g.ix||0),iy=Math.max(0,+g.iy||0);
+  var ix=Math.max(0,+g.ix||0),iy=Math.max(0,+g.iy||0);
   if(!(ix>0||iy>0))return '';
-  var left=b.minX+ix,right=b.maxX-ix,bottom=b.minY+iy,top=b.maxY-iy;
-  if(!(right>left&&top>bottom))return '';
+  var rx=Math.max(.01,ix*T.sc),ry=Math.max(.01,iy*T.sc);
   var glass=(T.px||T.P.map(function(p){return shapeAt(T,p);}));
-  var gap=[[left,bottom],[left,top],[right,top],[right,bottom]].map(function(p){return shapeAt(T,p);});
-  var path=function(points){
-    return 'M '+points.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' L ')+' Z';
+  var path=function(kx,ky,d){
+    return 'M '+glass.map(function(p){return (p[0]/kx).toFixed(d)+' '+(p[1]/ky).toFixed(d);}).join(' L ')+' Z';
   };
-  var outer=path(glass),inner=path(gap),id='shapeMbGap'+(++SHAPE_MB_CLIP);
-  return `<defs><clipPath id='${id}'><path d='${outer}'/></clipPath></defs>`
-    +`<path class='shape-muntin-gap' d='${outer} ${inner}' fill='#000' fill-rule='evenodd' clip-path='url(#${id})'/>`;
+  var id='shapeMbGap'+(++SHAPE_MB_CLIP);
+  return `<defs><clipPath id='${id}'><path d='${path(1,1,1)}'/></clipPath></defs><g clip-path='url(#${id})'>`
+    +`<path class='shape-muntin-gap' d='${path(rx,ry,3)}' transform='scale(${rx.toFixed(4)} ${ry.toFixed(4)})'`
+    +` fill='none' stroke='#000' stroke-width='2' stroke-linejoin='round'/></g>`;
 }
 /* Sightline: расстояния в свету — от зазора до первого бара, между барами и до
    противоположной кромки. Это главное, что читает цех: бар ставят по этим
