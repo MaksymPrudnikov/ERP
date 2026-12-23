@@ -39,10 +39,20 @@ function setShapeMetricDetail(value){
   render();
 }
 function toggleShapeMetricDetail(){setShapeMetricDetail(!sMetricDetail);}
-/* Metric detail — внутри шестерёнки (D2, shape-draw-settings-ui): подписан словами. */
-function shapeMetricToggleButton(disabled){
-  var off=!!disabled;
-  return `<button type='button' class='shape-metric-toggle ${sMetricDetail&&!off?'on':''}' ${off?'disabled':''} ${onAct('click',toggleShapeMetricDetail)} title='Metric detail · mm and angles' aria-label='Metric detail · mm and angles' aria-pressed='${sMetricDetail&&!off?'true':'false'}'>Metric detail · mm and angles</button>`;
+/* Единицы на экране (⚙ → On screen; владелец, 23.12.2026: «оба вида, три положения на выбор» вместо кнопки Metric detail):
+   in, mm или both — дюймы и под ними мм. Пусто — как у самого чертежа (строки Units и Second units). В фигуре не хранится: Shape
+   открывается в единицах чертежа; этот компьютер печатает в выбранных, PDF клиенту — всегда в единицах чертежа. */
+var sShapeUnits='',SHAPE_UNIT_VIEWS=[['in','in'],['mm','mm'],['both','in + mm']];
+function shapeUnitsStyle(own){
+  if(!sShapeUnits)return own;
+  var mm=sShapeUnits==='mm';return Object.assign({},own||{},{units:mm?'mm':drawStyle().units==='in'?'in':'in16',alt:sShapeUnits==='both'?'mm':'none'});
+}
+function shapeUnitsNow(own){var st=drawStyle(undefined,shapeUnitsStyle(own)),mm=st.units==='mm';return mm?st.alt?'':'mm':st.alt==='mm'?'both':st.alt?'':'in';}
+function setShapeUnits(v){sShapeUnits='';if(shapeUnitsNow(sDraft&&sDraft.drawingStyle)!==v)sShapeUnits=v;sMetricDimEdit=null;render();}
+function shapeUnitsRow(disabled){
+  var now=shapeUnitsNow(sDraft&&sDraft.drawingStyle);
+  return `<div class="shape-draw-row"><span>Show in</span><div class="shape-draw-seg" data-shape-units>${SHAPE_UNIT_VIEWS.map(function(u){
+    return `<button type="button" class="${now===u[0]?'on':''}" aria-pressed="${now===u[0]}" ${disabled?'disabled':''} ${onAct('click',setShapeUnits,u[0])}>${u[1]}</button>`;}).join('')}</div></div>`;
 }
 
 function shapeMetricSelectedLite(){
@@ -134,7 +144,7 @@ function shapeFreshUi(){
  sPatternEdit=null;
  shapeResetMarkAnchors();sShapeCenterMigrate=true;sShapeOpenSeq++;sWorkspaceTab='designer';sEdgeLite=null;sEdgeworkOpen=false;sFeaturesOpen=false;sFeatureExpandedId=null;sSourceOpen=false;
  sManufacturingOpen=false;sManufacturingPlace=null;sManufacturingSelected=null;sManufacturingCustomId=null;sDimEdit=null;sMetricDimEdit=null;if(typeof sHwLib!=='undefined'){sHwLib=null;sHwModal=null;sHwFocus=null;sHwDxf=null;}
- sLayoutEdit=null;sLayoutDrag=null;shapeDimUi=true;sPrintMenu=false;sDrawSetOpen=false;sLiteSplitOpen=false;sMuntinOpen=false;sMetricDetail=false;
+ sLayoutEdit=null;sLayoutDrag=null;shapeDimUi=true;sPrintMenu=false;sDrawSetOpen=false;sLiteSplitOpen=false;sMuntinOpen=false;sMetricDetail=false;sShapeUnits='';
  if(typeof shapeProdExceptionsOpen!=='undefined'){shapeProdExceptionsOpen=false;shapeProdSelectedEdgeId=null;}
 }
 function openShapeNew(type){shapeFreshUi();sEdit='new';sView='production';sDraft=newShapeDef(type||'smart');sDraft.name=shapePresetInfo(sDraft.type).label;if(typeof setSidebarCollapsed==='function')setSidebarCollapsed(true,false);render();}
@@ -490,8 +500,7 @@ function refreshShapeEditor(){
   /* У DXF мм есть с 25.11.2026 — кнопка гаснет только на вкладке реза. Раньше
      здесь стоял запрет для DXF: после Cutting DXF кнопка мм оставалась
      выключенной и на Production Drawing. */
-  var metricButton=document.querySelector('.shape-metric-toggle'),metricOff=sView==='cutting';
-  if(metricButton){metricButton.disabled=metricOff;metricButton.classList.toggle('on',sMetricDetail&&!metricOff);metricButton.setAttribute('aria-pressed',sMetricDetail&&!metricOff?'true':'false');}
+  document.querySelectorAll('[data-shape-units] button').forEach(function(b){b.disabled=sView==='cutting';});
 
 }
 
@@ -514,11 +523,10 @@ function shapeFitPreview(){
    DXF; внутренних размеров нет — исходный файл ERP не хранит. */
 function shapeSheetOk(r){return !!r&&(r.valid||!!(r.externalFile&&r.sourceValid));}
 /* Единицы, кегли и вторые единицы — из настройки чертежа (Data → Forms →
-   Drawing). Включённый на компьютере Metric detail печатает, как раньше,
-   свой подробный мм-вид (возможность не снимаем, test/step-unit). */
+   Drawing), поверх — выбранные в ⚙ → On screen (shapeUnitsStyle). */
 function shapeSheetSvg(r,cutting,extra){
   if(cutting||sMetricDetail)return shapeSheetSvgBody(r,cutting,extra);
-  return drawWithStyle(function(){return dimPrintAltSvg(shapeSheetSvgBody(r,cutting,extra));},r&&r.definition&&r.definition.drawingStyle);
+  return drawWithStyle(function(){return dimPrintAltSvg(shapeSheetSvgBody(r,cutting,extra));},shapeUnitsStyle(r&&r.definition&&r.definition.drawingStyle));
 }
 function shapeSheetSvgBody(r,cutting,extra){
   /* Лист одного стекла ступенчатого юнита — по его контуру, у DXF тоже. */

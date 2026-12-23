@@ -4,12 +4,12 @@
    это не имеет смысла: я не могу управлять и двигать». Экран редактора рисует
    теми же единицами, кеглями, толщинами и Bold, что и печатный лист
    (Data → Forms → Drawing + шестерёнка этого чертежа, drawStyle). Цвета на
-   экране свои: ими редактор показывает выбор и наведение. Metric detail
-   (мм и углы) остаётся своим видом, как был.
+   экране свои: ими редактор показывает выбор и наведение. On screen → Show in
+   (in / mm / in + mm, sales-shape-ui) ставит единицы поверх единиц чертежа.
    Поле числа в меню размера — в единицах чертежа: в мм показывает мм и
    набранное читает как мм; внутри фигура по-прежнему в дюймах.
    IN : drawWithStyle, dimPrintAltSvg, dimUnitText, fabParseDimStrict,
-        shapeDrawnProductionSvg, sMetricDetail
+        shapeDrawnProductionSvg, sMetricDetail, shapeUnitsStyle
    OUT: shapeScreenStyleOn, shapeScreenStyledSvg — экранный чертёж;
         shapeEditUnits — поле числа в единицах чертежа
    ===================================================================== */
@@ -26,7 +26,7 @@ function shapeScreenStyledSvg(result,extra){
       var svg=dimPrintAltSvg(shapeDrawnProductionSvg(result,true,extra)),a=shapeScreenStyleAttrs(st);
       if(a.cls)svg=svg.replace('class="shape-drawn-production-interactive','class="shape-drawn-production-interactive'+a.cls);
       return a.style?svg.replace('<svg ','<svg style="'+a.style+'" '):svg;
-    },result&&result.definition&&result.definition.drawingStyle);
+    },shapeUnitsStyle(result&&result.definition&&result.definition.drawingStyle));
   }finally{sShapeScreenStyling=false;SHAPE_SCREEN_UNITS='in16';}
 }
 /* Те же классы dw-* и переменные, что у листа (drawSheetRootAttrs), — без цвета, бумаги и частей листа. */

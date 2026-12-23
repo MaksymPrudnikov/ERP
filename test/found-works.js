@@ -147,5 +147,28 @@ module.exports=async function({page,eq}){
    const d=document.createElement('div');d.innerHTML=salesLineDrawing(soDraft.lines[0],null,null,soDraft).html;out[k]=[pic,fresh,added,[paths(d),cuts(d)]];}
   return out;
  }),{slot:['none',['none false'],[[],[]],[[],[]]],cut:['none',['none true'],[[],['none true']],[[],['none true']]],big:['none',['none false'],[[],[]],[[],[]]]});
+ /* Владелец, 23.12.2026: «Делай оба вида, три положения на выбор» — вместо кнопки Metric detail. */
+ eq('⚙ → Show in: in / mm / in + mm; в мм и имя выреза; имена в Services и маршрут — в дюймах; в фигуру не пишется, на PDF клиенту не влияет, новый вход — снова in',await t.p.evaluate(async()=>{
+  const out={},now=()=>[...document.querySelectorAll('[data-shape-units] button')].filter(b=>b.classList.contains('on')).map(b=>b.textContent).join(),pick=i=>document.querySelectorAll('[data-shape-units] button')[i].click();
+  const texts=root=>[...root.querySelectorAll('svg text:not(.num)')].map(x=>[...x.querySelectorAll('tspan')].map(q=>q.textContent.trim()).join(' / ')||x.textContent.trim()).filter(x=>/CUTOUT|^(Ø )?(60|1524|1)\b/.test(x)),
+   sheet=()=>{const d=document.createElement('div');d.innerHTML=salesLineDrawing(soDraft.lines[0],null,null,soDraft).html;return [[...new Set(texts(d))].sort(),(/Finished [^<]*/.exec(d.innerHTML)||[''])[0]];};
+  fwOpen();await fwLoad('cut');out.start=now();const fp=shapeFingerprint(normalizeShapeDef(sDraft));
+  for(const i of [1,2,0]){pick(i);out[i]=[now(),[...new Set(texts(document.getElementById('shapeLivePreview')))].sort(),[...document.querySelectorAll('.shape-found-size b')].map(x=>x.textContent).join(' | ')];}
+  pick(1);out.same=[shapeFingerprint(normalizeShapeDef(sDraft))===fp,normalizeShapeDef(sDraft).drawingStyle===undefined];document.querySelector('[data-found-add]').click();
+  setShapeDrawStyle('units','mm');out.row=[sShapeUnits,now()];pick(0);out.over=now();shapeDrawStyleReset();out.reset=now();
+  pick(2);saveShape();out.print=sheet();out.services=salesLineChargeRows(soDraft.lines[0]).filter(r=>/FEATURE/.test(r.key)).map(r=>r.label);
+  const client=docDrawingSheetsOf(soDraft)[0].html;out.client=!/mm\)/.test(client.replace(/[\s\S]*?<svg/,'<svg'))&&sShapeUnits==='both';
+  salesOrderConfigureShape(0);out.again=now();sEdit=null;sDraft=null;salesBridge=null;return out;
+ }),{start:'in',
+  0:['in',['60','CUTOUT 5 × 5 · R 1/2','Ø 1'],'Ø 1 | 5 × 5 · R 1/2'],1:['mm',['1524','CUTOUT 127 × 127 · R 12.7'],'Ø 1 | 5 × 5 · R 1/2'],2:['in + mm',['60 / (1524 mm)','CUTOUT 5 × 5 · R 1/2 / (127 × 127 · R 12.7 mm)','Ø 1 / (25.4 mm)'],'Ø 1 | 5 × 5 · R 1/2'],
+  same:[true,true],row:['','mm'],over:'in',reset:'in',print:[['60 / (1524 mm)','CUTOUT 5 × 5 · R 1/2 / (127 × 127 · R 12.7 mm)','Ø 1 / (25.4 mm)'],'Finished 60″ (1524 mm) × 48″ (1219.2 mm)'],services:['Cutout'],client:true,again:'in'});
+ eq('числа не лежат на своих размерных линиях: 1016 (40″) прямо, пара «дюймы и мм», DXF и Rectangle',await t.p.evaluate(async()=>{
+  const over=()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;width:900px;background:#fff;z-index:99999';d.innerHTML=shapeSheetSvg(shapeDraftResult(),false);document.body.appendChild(d);
+   const L=[...d.querySelectorAll('svg line')].filter(e=>!e.closest('defs,marker,.shape-glass-hatch')).map(e=>e.getBoundingClientRect()).filter(r=>Math.min(r.width,r.height)<1&&Math.max(r.width,r.height)>30);
+   const T=[...d.querySelectorAll('svg text')].flatMap(x=>x.querySelector('tspan')?[...x.querySelectorAll('tspan')]:[x]).filter(x=>/\d/.test(x.textContent));
+   const hit=T.filter(x=>{const r=x.getBoundingClientRect(),h=r.width>r.height,px=h?1:r.width*.2,py=h?r.height*.2:1;return L.some(l=>l.left<r.right-px&&l.right>r.left+px&&l.top<r.bottom-py&&l.bottom>r.top+py);}).map(x=>x.textContent.trim());d.remove();return [T.length>3,hit.join()];};
+  const out=[];for(const k of ['rect','plain'])for(const u of ['in','mm','both']){if(k==='rect'){tab='configurators';openShapeNew('rectangle');sDraft.w='48';sDraft.h='40';}else{fwOpen();await fwLoad('plain');}sShapeUnits=u==='in'?'':u;out.push(over());}
+  sShapeUnits='';sEdit=null;sDraft=null;salesBridge=null;return out;
+ }),Array(6).fill([true,'']));
  eq('found-works: без ошибок страницы',t.errs,[]);await t.c.close();
 };

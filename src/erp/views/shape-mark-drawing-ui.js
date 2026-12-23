@@ -198,7 +198,7 @@ function shapeManufacturingMarkersSvg(source,T){
      Ширина считается по моноширинному шрифту: 18 px даёт ~10.8 px на знак. */
   var placedLabels=[],LABEL_H=18,LABEL_CH=10.8;
   function labelBaseline(x,y,text,anchor){
-    var w=String(text).length*LABEL_CH;
+    var w=dimPrintWide(text).length*LABEL_CH;
     var left=anchor==='end'?x-w:(anchor==='middle'?x-w/2:x);
     /* Зазор в рамке: две подписи, сошедшиеся вплотную, читаются как одна строка. */
     var box={x:left-6,y:y-LABEL_H-2,w:w+12,h:LABEL_H+8};
@@ -220,7 +220,7 @@ function shapeManufacturingMarkersSvg(source,T){
      контур, метки, уходы, углы, размеры и другие подписи. */
   function labelSpot(spots,text,free,from){
     if(!T.at&&!free){var s=spots[0].slice();s[1]=labelBaseline(s[0],s[1],text,s[2]);return s;}
-    var w=String(text).length*LABEL_CH,best=null;
+    var w=dimPrintWide(text).length*LABEL_CH,best=null;
     spots.forEach(function(s,i){
       var box={x:(s[2]==='end'?s[0]-w:s[2]==='middle'?s[0]-w/2:s[0])-2,y:s[1]-LABEL_H+3,w:w+4,h:LABEL_H},cost=i*3;
       if(s[3])box={x:s[4]-6,y:s[1]-w/2-2,w:12,h:w+4};
@@ -240,7 +240,7 @@ function shapeManufacturingMarkersSvg(source,T){
      сторону (nx, ny) — внутрь стекла. Занято — рядом вдоль кромки, потом глубже; в
      узком стекле — повёрнута. Место — [x, базовая линия, якорь, повёрнута, её середина]. */
   function markSpots(x,y,nx,ny,text){
-    var w=String(text).length*LABEL_CH,side=Math.abs(nx)>Math.abs(ny),anchor=Math.abs(ny)<.2?(nx>0?'start':'end'):'middle',out=[];
+    var w=dimPrintWide(text).length*LABEL_CH,side=Math.abs(nx)>Math.abs(ny),anchor=Math.abs(ny)<.2?(nx>0?'start':'end'):'middle',out=[];
     var deeper=function(list){list.forEach(function(deep){
       var d=(side?16:17)+deep+(anchor==='middle'?Math.abs(nx)*w/2+Math.abs(ny)*9:8);out.push([x+nx*d,y+ny*d+6,anchor]);
     });},aside=function(list){list.forEach(function(k){out.push(side?[out[0][0],out[0][1]+k,anchor]:[x+Math.sign(k)*(Math.abs(k)>30?64:22),out[0][1],k>0?'start':'end']);
@@ -251,7 +251,7 @@ function shapeManufacturingMarkersSvg(source,T){
     return out;
   }
   function markLabel(item,label,spot,x,y){
-    var w=String(label).length*LABEL_CH;
+    var w=dimPrintWide(label).length*LABEL_CH;
     /* Подпись ушла далеко — тонкая выноска к её метке. */
     var cx=spot[0]+(spot[3]?0:spot[2]==='end'?-w/2:spot[2]==='start'?w/2:0),cy=spot[1]-6,ax=Math.abs(cx-x)-w/2,ay=Math.abs(cy-y)-9,lead='';
     if(!spot[3]&&Math.max(ax,ay)>38&&!shapeLayoutMoved(lay,'feat:'+item.id)&&!shapeLayoutHidden(lay,'feat:'+item.id)){
@@ -367,7 +367,7 @@ function shapeManufacturingMarkersSvg(source,T){
           /* Подпись отвели мышью — короткого отвода нет: выноска идёт прямо от края отверстия к подписи, а не ломаной
              от его конца (09.12.2026). */
           if(!diameterText)return '';
-          var by=diamSpot[1],tx=diamSpot[0],w=String(diameterText).length*LABEL_CH,key='feat:'+item.id+':dia',ax=tx+(diamAnchor==='end'?-w/2:w/2),ay=by-6,
+          var by=diamSpot[1],tx=diamSpot[0],w=dimPrintWide(diameterText).length*LABEL_CH,key='feat:'+item.id+':dia',ax=tx+(diamAnchor==='end'?-w/2:w/2),ay=by-6,
               rec=shapeLayoutRec(lay,key),mx=ax+(+rec.dx||0)-x,my=ay+(+rec.dy||0)-y,L=Math.hypot(mx,my)||1,moved=Math.hypot(+rec.dx||0,+rec.dy||0)>12,
               from=moved?[Math.round((x+mx/L*r)*10)/10,Math.round((y+my/L*r)*10)/10]:[diamX,diamY];
           /* Выноска — от самой окружности (по диагонали r·√½): у отверстия в настоящем размере угол квадрата r × r висел в стороне. */
@@ -459,7 +459,7 @@ function shapeSvgNumBoxes(svg){
   svg=String(svg||'').replace(/<g class=['"]shape-dim-btn[^>]*>[\s\S]*?<\/g>/g,'').replace(/<foreignObject[\s\S]*?<\/foreignObject>/g,'');
   var out=[];if(!svg||/<g[^>]*transform=['"](translate|rotate)/.test(svg))return out;
   svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g,function(m,attr,txt){
-    var at=function(k){var r=attr.match(new RegExp('\\b'+k+"=['\"]([^'\"]*)['\"]"));return r?r[1]:'';},x=+at('x'),y=+at('y'),a=at('text-anchor')||'start',w=txt.trim().length*10.8;
+    var at=function(k){var r=attr.match(new RegExp('\\b'+k+"=['\"]([^'\"]*)['\"]"));return r?r[1]:'';},x=+at('x'),y=+at('y'),a=at('text-anchor')||'start',w=dimPrintWide(txt.trim()).length*10.8;
     if(!txt.trim()||!isFinite(x)||!isFinite(y))return m;
     /* Середина числа и поворот: rotate(a cx cy) применяются справа налево (6 и 9 стоят прямо двумя поворотами). */
     var c=[a==='middle'?x:a==='end'?x-w/2:x+w/2,y-5],turn=0,rs=[],re=/rotate\(([-\d.]+)[ ,]+([-\d.]+)[ ,]+([-\d.]+)\)/g,k;

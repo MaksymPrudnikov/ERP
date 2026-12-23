@@ -92,11 +92,11 @@ module.exports=async function({page,eq}){
   mb('threadLog',{threadId:'18c3f2a9b1d4e5cc',account:'',subject:'Pickup 2',messages:[m('05','anna@abcglass.example'),m('06','daniel@infinity.example')]});
   return DB.orderEvent.filter(e=>e.orderId===mtB&&/^OEM-/.test(e.id)).sort((a,b)=>a.at.localeCompare(b.at)).map(e=>e.by+' · '+e.what);
  }),['john@abcglass.example · Customer email','sales@infinity.example · Reply sent','daniel@infinity.example · Reply sent','bob@other.example · Customer email','anna@abcglass.example · Customer email','daniel@infinity.example · Reply sent']);
- eq('Чертежи клиенту — базовый вид из Forms → Drawing: Metric detail этого компьютера (мм) на PDF не влияет и остаётся включённым',await run(()=>{
+ eq('Чертежи клиенту — базовый вид из Forms → Drawing: Show in этого компьютера (мм) на PDF не влияет и остаётся включённым',await run(()=>{
   const o=salesRecord(mtA),mm=()=>docDrawingSheetsOf(o)[0].html,base=mm();
-  setShapeMetricDetail(true);const withMetric=mm(),still=sMetricDetail;setShapeMetricDetail(false);
+  sShapeUnits='mm';const withMetric=mm(),still=sShapeUnits;sShapeUnits='';
   return {same:withMetric===base,still};
- }),{same:true,still:true});
+ }),{same:true,still:'mm'});
  eq('Шаблоны: без ошибок в странице',t.errs,[]);
  await t.c.close();
 };

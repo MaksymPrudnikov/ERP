@@ -8,7 +8,7 @@
    Custom (рисунок D2_шестерёнка_9, согласован 16.12): в ячейке число, стрелки ▲▼ — текст шагом 1 px,
    линии шагом 0,1 px; у общей строки это числа размеров / размерных линий, у строк By kind — свой вид.
    Свой вид хранится числом (dimSize, edgeW…) и стоит поверх общего множителя.
-   Metric detail (мм и углы на экране) — здесь же.
+   Единицы на экране (in / mm / in + mm, shapeUnitsRow) — здесь же.
    IN : sDraft, drawStyle, shapeNormalizeDrawStyle, shapeMetricToggleButton
    OUT: shapeDrawSetButton — шестерёнка и панель; shapeDrawSetToggle, setShapeDrawStyle,
         shapeDrawPick, shapeDrawStyleReset, shapeDrawCustomOn, shapeDrawCustomSet, shapeDrawCustomStep,
@@ -40,7 +40,7 @@ function shapeDrawNow(k){
 }
 /* Пустое значение или то же, что в Data, не хранится. */
 function setShapeDrawStyle(k,v){
-  var own=Object.assign({},sDraft.drawingStyle||{});
+  var own=Object.assign({},sDraft.drawingStyle||{});if(k==='units'||k==='alt')sShapeUnits='';
   if(v===''||v==null)delete own[k];else own[k]=v;
   own=shapeNormalizeDrawStyle(own);
   if(own)sDraft.drawingStyle=own;else delete sDraft.drawingStyle;
@@ -51,7 +51,7 @@ function shapeDrawPick(k,v){
       same=unit?shapeDrawUnitFam(data[k])===shapeDrawUnitFam(v):data[k]===v;
   setShapeDrawStyle(k,same?'':unit?(v==='in'?'in16':v||'none'):v);
 }
-function shapeDrawStyleReset(){delete sDraft.drawingStyle;sDrawCustom={};render();}
+function shapeDrawStyleReset(){delete sDraft.drawingStyle;sShapeUnits='';sDrawCustom={};render();}
 function shapeDrawGroup(g){return SHAPE_DRAW_SIZES.filter(function(x){return x.k===g;})[0];}
 function shapeDrawRound(G,v){return G.step<1?Math.round(v*10)/10:Math.round(v);}
 /* Число вида в Data (пусто — обычное) и на этом чертеже сейчас. */
@@ -115,7 +115,7 @@ function shapeDrawSetPanel(metricOff){
     return '<div class="shape-draw-row"><span>'+esc(p[1])+'</span><div class="shape-draw-seg" data-draw-pick="'+k+'">'+p[2].map(function(o){
       return '<button type="button" class="'+(now===o[0]?'on':'')+'" '+onAct('click',shapeDrawPick,k,o[0])+'>'+esc(o[1])+'</button>';}).join('')+'</div></div>';};
   return '<div class="shape-draw-panel" data-draw-panel'+(sDrawSetOpen?'':' hidden')+'>'+
-    '<b>On screen</b>'+shapeMetricToggleButton(metricOff)+
+    '<b>On screen</b>'+shapeUnitsRow(metricOff)+
     '<b>Drawing · screen and print</b>'+SHAPE_DRAW_PICKS.map(row).join('')+SHAPE_DRAW_SIZES.map(shapeDrawSizeRows).join('')+
     (sDraft.drawingStyle?'<button type="button" class="shape-draw-reset" '+onAct('click',shapeDrawStyleReset)+'>Reset</button>':'')+'</div>';
 }

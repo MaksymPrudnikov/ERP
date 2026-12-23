@@ -238,7 +238,7 @@ function shapeDimChainSvg(o){
   /* ↻ чертёжника (dims.<id>.<axis>.turn): число поворачивается вокруг своей середины на листе. */
   /* Размер раскладки (free) поворачивает ↻ своего числа — turn в drawingLayout (shapeMbDimItem). */
   var own=(sDraft&&sDraft.dims&&sDraft.dims[o.id]&&sDraft.dims[o.id][o.axis])||{};
-  var dturn=free?0:+own.turn||0,tw=text.length*F18*.6,tc=null;
+  var dturn=free?0:+own.turn||0,tw=dimPrintWide(text).length*F18*.6,tc=null;
   /* Число и его середина: tc нужен размеру, который тянут мышью (shapeMbDimItem). */
   var spin=function(svg,cx,cy){
     tc={svg:svg,x:cx,y:cy};
@@ -313,7 +313,7 @@ function shapeDimChainSvg(o){
    o = {id, at:[x,y], h, v — кромки отсчёта, right, top, hText, vText, trim:[по
    ряду, по столбцу], lane, half, selected, T}. */
 function shapePointDims(o){
-  var x=o.at[0],y=o.at[1],trim=o.trim||[0,0],ch=10.8,hw=o.hText.length*ch,vw=o.vText.length*ch;
+  var x=o.at[0],y=o.at[1],trim=o.trim||[0,0],ch=10.8,hw=dimPrintWide(o.hText).length*ch,vw=dimPrintWide(o.vText).length*ch;
   var room=Math.abs(x-o.h),span=Math.abs(y-o.v),toward=o.right?1:-1,lane=+o.lane||0;
   /* Отверстия одного ряда с отсчётом от одной кромки: второе и дальше — своей строкой, иначе «10 30» читается цепочкой. */
   var row=+o.row||0;

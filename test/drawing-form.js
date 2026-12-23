@@ -133,13 +133,13 @@ module.exports=async function({page,eq}){
   await archiveReturn(id);await storageFlush();salesOrderEdit(id);const back=look();salesDraftDrop();
   return {run:run.ok!==false,key:/^D[0-9a-f]{16}$/.test(key||''),stored,archived,back};
  }),{run:true,key:true,stored:true,archived:{mm:false,land:false,co:'Old Glass Co'},back:{mm:true,land:true,co:'New Glass Co'}});
- /* План правок 15.12, D2: шестерёнка в редакторе фигуры вместо иконки мм. В ней Metric detail (экран) и вид печатного
+ /* План правок 15.12, D2: шестерёнка в редакторе фигуры вместо иконки мм. В ней единицы на экране (Show in) и вид печатного
     листа этого чертежа поверх Data: хранится в фигуре только поменянное, отпечаток ревизии тот же, Reset — снова как в Data. */
  eq('D2: шестерёнка — переключатели без «As Data»; Units mm у этого чертежа печатает мм при Data в дюймах; L ×1,25, Thick ×1,4; в фигуре только поменянное; Reset',await t.p.evaluate(()=>{
   DB.formTemplate={};cancelShapeEdit();tab='configurators';openShapeNew('rectangle');sDraft.w='37';sDraft.h='71';sDraft.thickness='6';sDraft=normalizeShapeDef(sDraft);render();
   const nums=()=>{const r=shapeDraftResult();return [...dfDoc(salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false),'PRODUCTION DRAWING')).querySelectorAll('.sheet-field svg text')].map(e=>e.textContent).filter(x=>/\d/.test(x)).sort();};
   const fp0=shapeFingerprint(normalizeShapeDef(sDraft)),before=nums(),gear=document.querySelector('.shape-view-tabs .shape-draw-gear'),hidden0=document.querySelector('[data-draw-panel]').hidden;
-  gear.click();const panel=document.querySelector('[data-draw-panel]'),inside=!!panel.querySelector('.shape-metric-toggle');
+  gear.click();const panel=document.querySelector('[data-draw-panel]'),inside=[...panel.querySelectorAll('[data-shape-units] button')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join(' | ');
   const pick=(k,label)=>[...document.querySelectorAll('[data-draw-pick="'+k+'"] button')].find(x=>x.textContent===label).click();
   const asData=document.querySelector('[data-draw-pick="units"] button.on').textContent,words=/As Data/.test(document.querySelector('[data-draw-panel]').textContent);
   pick('units','mm');pick('textScale','M');
@@ -150,7 +150,7 @@ module.exports=async function({page,eq}){
   shapeDrawStyleReset();const back=nums(),gone=normalizeShapeDef(sDraft).drawingStyle===undefined;
   sDrawSetOpen=false;cancelShapeEdit();
   return {hidden0,inside,asData,words,own,big,ownL,thick,before,mm,sameFp:fp0===fp1,lit,back:back.join()===before.join(),gone};
- }),{hidden0:true,inside:true,asData:'in',words:false,own:{units:'mm'},big:22.5,ownL:1.25,thick:2.7,before:['37','37','71','71'],mm:['1803.4','1803.4','939.8','939.8'],sameFp:true,lit:true,back:true,gone:true});
+ }),{hidden0:true,inside:'in* | mm | in + mm',asData:'in',words:false,own:{units:'mm'},big:22.5,ownL:1.25,thick:2.7,before:['37','37','71','71'],mm:['1803.4','1803.4','939.8','939.8'],sameFp:true,lit:true,back:true,gone:true});
  /* D2, рисунок D2_шестерёнка_9 (согласован 16.12): Custom — число в ячейке, ▲▼ шагом 1 px у текста и 0,1 px у линий;
     By kind — S / M / L / Custom у каждого вида; свой вид стоит поверх общей строки, она тогда без выбора и с «—». */
  eq('D2: Custom со стрелками и By kind — числа на листе, общая строка с «—», S / M / L всей строки снимают свои виды',await t.p.evaluate(()=>{

@@ -56,6 +56,13 @@ function shapeUpright(txt,ang,cx,cy){
   var a=((+ang||0)%180+180)%180;
   return a>=75&&a<=105&&shapeTurnsInto(txt)?' rotate('+(-ang)+' '+cx+' '+cy+')':'';
 }
+/* Число из трёх и больше цифр, стоящее прямо у вертикальной линии (1016, 889, 108), шире своего отступа — отодвигаем от линии.
+   dx — где середина числа от линии. */
+function shapeWideAside(label,dx){
+  var m=/<text\b[^>]*transform=['"]rotate\([^)]*\) rotate\([^)]*\)['"][^>]*>(\d{3,})<\/text>/.exec(label);if(!m||!dx)return label;
+  var size=+(/font-size=['"]([\d.]+)/.exec(m[0])||[])[1]||SHAPE_DIM_FONT,more=m[1].length*size*.3+4-Math.abs(dx);
+  return more>0?label.replace(m[0],m[0].replace('<text ','<text dx="'+Math.round((dx<0?-more:more)*10)/10+'" ')):label;
+}
 function shapeAnnText(x,y,txt,o){
   o=o||{};var rot=o.rot?' transform="rotate('+o.rot+' '+x+' '+y+')'+((o.anchor||'middle')==='middle'?shapeUpright(txt,o.rot,x,y-(o.size||11)*.35):'')+'"':'';
   return '<text x="'+x+'" y="'+y+'" text-anchor="'+(o.anchor||'middle')+'" font-size="'+(o.size||11)+'" fill="'+(o.color||'#101828')+'" font-family="Arial,sans-serif"'+(o.weight?' font-weight="'+o.weight+'"':'')+' stroke="#fff" stroke-width="'+(o.halo==null?3.2:o.halo)+'" stroke-linejoin="round" paint-order="stroke fill"'+rot+'>'+shapeXml(txt)+'</text>';
@@ -137,6 +144,7 @@ function shapeAnnAxisShift(o,dx,dy){
 }
 function shapeAnnItem(opts,key,label,ax,ay,o){
   o=o||{};if(!label)return '';
+  var aside=o.away||(o.axis==='dim'&&o.from?[ax-o.from[0],ay-o.from[1]]:null);if(aside)label=shapeWideAside(dimAltAside(label,aside[0],aside[1]),aside[0]);
   if(!key||!opts)return label;
   var rec=shapeLayoutRec(opts,key),ui=!!opts.interactive,k=shapeXml(key);
   SHAPE_LAYOUT_TEXT[key]=shapeLayoutPlain(label).slice(0,40);
@@ -196,7 +204,7 @@ function shapeAnnSeedContour(pts){
   }
 }
 function shapeAnnBoxOf(x,y,txt,o){
-  var size=o.size||11,w=String(txt).length*size*.62,h=size*1.15;
+  var size=o.size||11,w=dimPrintWide(txt).length*size*.62,h=size*1.15;
   if(o.rot){var q=w;w=h;h=q;}
   var ax=o.anchor==='start'?0:(o.anchor==='end'?-w:-w/2);
   return {x1:x+ax-1.5,y1:y-h,x2:x+ax+w+1.5,y2:y+3};

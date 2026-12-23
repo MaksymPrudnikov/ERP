@@ -353,7 +353,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var w=salesSheetWeight(line,order,stepLite?liteIndex:null),weight=salesSheetWeightText(w);
 
   /* Единицы листа — из настройки чертежа (Data → Forms → Drawing). */
-  var over=shape&&shape.drawingStyle;
+  var over=shapeUnitsStyle(shape&&shape.drawingStyle);
   var finished=drawWithStyle(function(){var u=dimPrintText;return stepLite?u(stepLite.w)+' × '+u(stepLite.h):ok?u(result.width)+' × '+u(result.height):'';},over);
   var size=finished?'Finished '+finished:'';
   var mass=[areaFt2?areaFt2.toFixed(2)+' sq ft':'',weight?weight:''].filter(Boolean).join(' · ');

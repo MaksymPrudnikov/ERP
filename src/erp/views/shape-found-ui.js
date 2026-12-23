@@ -155,7 +155,7 @@ function shapeFoundMarksSvg(T,under){
   all.forEach(function(w,i){
     var how=p[w.key],byMark=shapeFoundByMark(w,how),fresh=!how&&screen&&!byMark,kind=byMark?w.marked:how&&how!=='skip'||fresh?shapeFoundNow(w):'';
     var P=w.points.map(function(q){return shapeAt(T,q);}),at=shapeAt(T,w.at),mouth=shapeAt(T,w.mouth),L=Math.hypot(at[0]-mouth[0],at[1]-mouth[1])||1,dir=[(at[0]-mouth[0])/L,(at[1]-mouth[1])/L];
-    var cls='shape-found-mark'+(fresh?' fresh':''),text=shapeFoundName(w,kind).toUpperCase()+(w.n>1&&!SHAPE_FOUND_HARDWARE[kind]?' · × '+w.n:''),badge=function(x,y){return screen&&fresh?'<circle class="num" cx="'+x+'" cy="'+y+'" r="9.5"/><text class="num" x="'+x+'" y="'+(y+4.3)+'" text-anchor="middle" font-size="12">'+(i+1)+'</text>':'';};
+    var cls='shape-found-mark'+(fresh?' fresh':''),text=shapeFoundDrawText(w,shapeFoundName(w,kind).toUpperCase()+(w.n>1&&!SHAPE_FOUND_HARDWARE[kind]?' · × '+w.n:'')),badge=function(x,y){return screen&&fresh?'<circle class="num" cx="'+x+'" cy="'+y+'" r="9.5"/><text class="num" x="'+x+'" y="'+(y+4.3)+'" text-anchor="middle" font-size="12">'+(i+1)+'</text>':'';};
     /* Без заливки, как обычный вырез (владелец, 23.12.2026: «почему нотчи и прочие выглядят заполненными»): у выемки на кромке линия —
        сам контур стекла, у выреза внутри — своя. На экране ещё не добавленное обведено оранжевым. */
     if(w.kind==='cutout')out+='<path class="'+(fresh?cls:'shape-feature')+'" d="'+shapeFoundLine(w,P)+'" fill="none" stroke="#101828" stroke-width="1.5"/>';

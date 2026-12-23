@@ -140,8 +140,8 @@ How it is counted:
 ## Shape opens clean
 
 Owner, 17 Nov 2026: the Shape window should not remember the previous one. Every entry to Shape — from an order line,
-a lite, NCR / Recut, the library — opens the Designer tab with all panels closed, Metric detail off and no mark waiting
-for a place.
+a lite, NCR / Recut, the library — opens the Designer tab with all panels closed, Show in back to the units
+of the drawing and no mark waiting for a place.
 
 ## Selecting rows
 

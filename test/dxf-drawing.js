@@ -35,7 +35,7 @@ module.exports=async function({page,eq}){
   setShapeMetricDetail(true);const mm=txt(document.getElementById('shapeLivePreview').innerHTML);setShapeMetricDetail(false);
   return {sides:(inch.match(/93 1\/8/g)||[]).length,apex:inch.includes('39 7/16'),angle:[...document.querySelectorAll('#shapeLivePreview .shape-angle-arc')].length,noHead:!inch.includes('PRODUCTION DRAWING')&&!inch.includes('Tri · DXF'),
    oldRed:!!document.querySelector('#shapeLivePreview .shape-dxf-dim-line'),print:print.includes('39 7/16')&&print.includes('93 1/8'),
-   mm:mm.includes('2365.34')&&mm.includes('1000.92')&&!mm.includes('(50.06°)')&&!document.querySelector('#shapeLivePreview .shape-angle-label'),mmButton:!document.querySelector('.shape-metric-toggle').disabled};
+   mm:mm.includes('2365.34')&&mm.includes('1000.92')&&!mm.includes('(50.06°)')&&!document.querySelector('#shapeLivePreview .shape-angle-label'),mmButton:!document.querySelector('[data-shape-units] button').disabled};
  }),{sides:2,apex:true,angle:0,noHead:true,oldRed:false,print:true,mm:true,mmButton:true});
  eq('Cutting allowance: 5″ принимается, 12″ — нет',await t.p.evaluate(()=>{
   dxTri();setShapeEdgeAllowanceEdge('seg1','5');const a=(sDraft.edgeAllowances||{}).seg1;setShapeEdgeAllowanceEdge('seg2','12');
@@ -68,15 +68,15 @@ module.exports=async function({page,eq}){
   const out=[cs.stroke,cs.fill!=='none',tx.stroke];sheet.remove();return out;
  }),['none',true,'none']);
 
- eq('подписи DXF тянутся и в дюймах, и в мм; кнопка мм возвращается после Cutting DXF',await t.p.evaluate(()=>{
-  dxTri();setShapeMetricDetail(false);sView='production';render();
+ eq('подписи DXF тянутся и в дюймах, и в мм; Show in возвращается после Cutting DXF',await t.p.evaluate(()=>{
+  dxTri();setShapeUnits('in');sView='production';render();
   const items=()=>document.querySelectorAll('#shapeLivePreview .shape-layout-item[data-layout-key]').length;
-  const btn=()=>{const b=document.querySelector('.shape-metric-toggle');return (b.disabled?'off':'on')+(b.classList.contains('on')?'+mm':'');};
-  const inch=items()>0;setShapeMetricDetail(true);const mm=items()>0;
+  const btn=()=>{const b=document.querySelectorAll('[data-shape-units] button')[1];return (b.disabled?'off':'on')+(b.classList.contains('on')?'+mm':'');};
+  const inch=items()>0;setShapeUnits('mm');const mm=items()>0;
   setShapeView('cutting');const cut=btn();setShapeView('production');const back=btn();
   const tabOn=document.querySelector('.shape-view-tabs [data-shape-view="production"]').classList.contains('on');
-  setShapeMetricDetail(false);return {inch,mm,cut,back,tabOn};
- }),{inch:true,mm:true,cut:'off',back:'on+mm',tabOn:true});
+  setShapeUnits('in');return {inch,mm,cut,back,tabOn};
+ }),{inch:true,mm:true,cut:'off+mm',back:'on+mm',tabOn:true});
  /* Владелец, 02.12.2026: «клемы и отверстия на фигуру добавить смогу?» — клик
     точно по линии DXF при + Clamp ничего не ставил: его забирал выбор кромки. */
  eq('DXF: + Clamp и клик мышкой точно по линии ставит клему; без установки клик по линии выбирает кромку',await (async()=>{
