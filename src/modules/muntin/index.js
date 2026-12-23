@@ -1,7 +1,7 @@
 /* =====================================================================
    muntin/index  ·  v4.5-port
    ПУБЛИЧНЫЙ КОНТРАКТ модуля: MuntinModule.compute(shape, mdef).
-   IN : shape (из ShapeModule), определение мунтина
+   IN : shape (из ShapeModule), определение мунтина; outline в нём — контур меньшего стекла ступенчатого пакета
    OUT: {valid, geo, count, totalLengthIn, segments}
    Правило: файл не знает про цены, клиентов и заказы. Только вход→выход.
    ===================================================================== */
@@ -41,7 +41,10 @@ function muntinLayoutError(M,geo){
 }
 function realMuntinResult(shape,mdef){
   if(!shape)return {valid:false,code:'MUNTIN_SHAPE_NOT_FOUND',reason:'Shape not found'};
-  var sr=ShapeModule.compute(shape);if(shapeIsSketch(shape)&&sr.sourceValid)sr={valid:true,fingerprint:sr.fingerprint,line:{w:shape.w,h:shape.h,outline:shapeNormalizeSource(shape.source).preview.points}};
+  /* Контур из точек (2D sketch и DXF клиента) — готовый: compute() у него valid:false, раскладка идёт по точкам файла. */
+  var sr=ShapeModule.compute(shape);if(shapeIsDxfSource(shape)&&sr.sourceValid)sr={valid:true,fingerprint:sr.fingerprint,line:{w:shape.w,h:shape.h,outline:shapeNormalizeSource(shape.source).preview.points}};
+  /* Ступенчатый пакет: спейсер и бары — по контуру меньшего стекла, его даёт вызывающий (mdef.outline). */
+  if(sr.valid&&mdef&&mdef.outline)sr=Object.assign({},sr,{line:Object.assign({},sr.line,{outline:mdef.outline})});
   if(!sr.valid)return {valid:false,code:'MUNTIN_SHAPE_INVALID',reason:'Shape is invalid: '+sr.reason};
   if(mdef&&mdef.shapeFingerprint&&mdef.shapeFingerprint!==sr.fingerprint)return {valid:false,code:'MUNTIN_SHAPE_REVISION',reason:'Shape revision changed. Revalidate this Muntin layout against the current Shape revision.',expectedFingerprint:mdef.shapeFingerprint,currentFingerprint:sr.fingerprint,currentRevision:sr.definition.revision||0};
   var M=normalizeMuntinModel((mdef&&mdef.muntin)||mdef||{}),geo=productionGeometryForLine(M,sr.line);

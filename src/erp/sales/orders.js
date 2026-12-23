@@ -1776,11 +1776,10 @@ function salesMuntinChargeRows(line,order){
  /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
  return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];
 }
-/* Раскладка задана, а на этом размере её не построить: на чертеже баров нет. 2D sketch — тоже (compute() у него valid:false); на
-   фигуре из DXF Muntin не чертится никогда. */
+/* Раскладка задана, а на этом размере её не построить: на чертеже баров нет. 2D sketch и DXF — тоже (compute() у них valid:false). */
 function salesMuntinMisfit(line){
  const m=salesLineMuntin(line);if(!m||!(m.verticalBars||m.horizontalBars))return false;
- const s=salesShapeByRef(line.shapeRef),r=s&&ShapeModule.compute(s);return !!(r&&(r.valid||r.sourceValid&&shapeIsSketch(s)))&&!shapeMuntinGeoFor(s);
+ const s=salesShapeByRef(line.shapeRef),r=s&&ShapeModule.compute(s);return !!(r&&(r.valid||r.sourceValid))&&!shapeMuntinGeoFor(s);
 }
 function salesMuntinWarnings(order){
  return (order.lines||[]).map((l,i)=>salesLineAllowsMuntin(l,order)&&salesMuntinMisfit(l)?'Line '+(i+1)+': the muntin bars do not fit '+(salesDimFrom16(l.width16)||'?')+' × '+(salesDimFrom16(l.height16)||'?')+'″ — no bars on the drawing.':'').filter(Boolean);
