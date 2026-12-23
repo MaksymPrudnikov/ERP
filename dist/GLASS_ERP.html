@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-avyEuXRLugllkJu3xuPZ1RPgNji58QxXU2+mrHF4jt0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pdk29Mx1oGPLL2/e/dyGLwj6WG41rAcyyxQy137FjE4=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5323,7 +5323,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='fe8971a249cf',ERP_VERSION=50433;
+var ERP_BUILD='eca9b83791af',ERP_VERSION=50434;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -36654,6 +36654,9 @@ function salesGlazingChargeRows(line,areaFt2,order){
  const m=(order&&Array.isArray(order.makeups)?order.makeups:[]).find(x=>x.id===line.makeupId);
  if(!m)return rows;
  const frit=Object.create(null),spandrel=Object.create(null),seq=[];
+ /* Heat Soak фигуры — по её прямоугольнику, как стекло и фрит (владелец, 23.12.2026: «прямоугольник бери»). Раньше Custom и Smart
+    шли по контуру, а тот же контур из DXF — по габариту: одно стекло, две цены. */
+ const a=salesLineAreas(line,order),soak=a&&a.valid?a.width*a.height/144:area;
  (m.panes||[]).forEach(function(p,i){
   /* Ключ плиты: outer 0, inner 1 (как до средних стёкол), m1 2, m2 3. */
   const targets=p.category==='laminated'?salesLamSides(p).map(k=>[p.laminated[k],k]):[[p,'']];
@@ -36661,7 +36664,7 @@ function salesGlazingChargeRows(line,areaFt2,order){
    const ply=t[0],j=t[1]==='inner'?1:t[1]==='m1'?2:t[1]==='m2'?3:0;
    if(!ply||!ply.heatSoak||ply.heatTreatmentId!=='HT-FT')return;
    const mm=salesPlyThicknessMm(ply),label='Lite '+(i+1)+(p.category==='laminated'?salesLamLetter(p,t[1]):'');
-   rows.push(salesChargeRow('HEATSOAK:'+p.id+':'+j+':'+mm,'Heat Soak · '+label+' · '+mm+' mm',area,'ft²',salesCatalogRate('heat_soak',salesPricingFor({},order)),'Makeup'));
+   rows.push(salesChargeRow('HEATSOAK:'+p.id+':'+j+':'+mm,'Heat Soak · '+label+' · '+mm+' mm',soak,'ft²',salesCatalogRate('heat_soak',salesPricingFor({},order)),'Makeup'));
   });
   if(p.category==='spandrel'){
    const id=(p.spandrel&&p.spandrel.productId)||'';
@@ -36683,7 +36686,7 @@ function salesGlazingChargeRows(line,areaFt2,order){
     самодостаточный айтем»). Площадь — коммерческая, как у стекла и в Spiel
     (стороны вверх до дюйма, вверх до десятой ft²), не меньше минимума
     карточки или числа заказа по макапу. Периметр — как у материалов. */
- const a=salesLineAreas(line,order),base=a&&a.valid?a.rounded:area;
+ const base=a&&a.valid?a.rounded:area;
  seq.forEach(function(k){
   const isFrit=k.indexOf('frit:')===0,table=isFrit?'fritProduct':'spandrelProduct';
   const g=isFrit?frit[k]:spandrel[k];
@@ -36711,7 +36714,7 @@ function salesGlazeUnit(u){return SALES_GLAZE_UNITS.includes(u)?u:'sqft';}
    фрит наносят и на прямоугольник, у которого никакого Shape нет. */
 function salesLineAreaFt2(line,order){
  const s=salesLineUnitShape(line,order);
- if(s){const r=ShapeModule.compute(s);if(r&&r.valid)return r.area/144;}
+ if(s){const r=ShapeModule.compute(s);if(r&&(r.valid||r.externalFile&&r.sourceValid))return r.area/144;}
  const w=(+(line&&line.width16)||0)/16,h=(+(line&&line.height16)||0)/16;
   return (w>0&&h>0)?(w*h)/144:0;
 }
@@ -36991,10 +36994,11 @@ function salesMuntinChargeRows(line,order){
  /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
  return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];
 }
-/* Раскладка задана, а на этом размере её не построить: на чертеже баров нет. */
+/* Раскладка задана, а на этом размере её не построить: на чертеже баров нет. 2D sketch — тоже (compute() у него valid:false); на
+   фигуре из DXF Muntin не чертится никогда. */
 function salesMuntinMisfit(line){
  const m=salesLineMuntin(line);if(!m||!(m.verticalBars||m.horizontalBars))return false;
- const s=salesShapeByRef(line.shapeRef),r=s&&ShapeModule.compute(s);return !!(r&&r.valid)&&!shapeMuntinGeoFor(s);
+ const s=salesShapeByRef(line.shapeRef),r=s&&ShapeModule.compute(s);return !!(r&&(r.valid||r.sourceValid&&shapeIsSketch(s)))&&!shapeMuntinGeoFor(s);
 }
 function salesMuntinWarnings(order){
  return (order.lines||[]).map((l,i)=>salesLineAllowsMuntin(l,order)&&salesMuntinMisfit(l)?'Line '+(i+1)+': the muntin bars do not fit '+(salesDimFrom16(l.width16)||'?')+' × '+(salesDimFrom16(l.height16)||'?')+'″ — no bars on the drawing.':'').filter(Boolean);
@@ -38003,9 +38007,8 @@ salesLineChargeRowsRaw=function(line,draft,order){
   /* Метки на поверхности живут на ОДНОМ стекле, поэтому не множатся: см.
      salesThickestGlassCtx. */
   parts.forEach(function(part){
-    var marked=part.shape?ShapeModule.compute(part.shape):null,markValid=marked&&marked.valid;
-    var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
-    put(part,salesSurfaceMarkChargeRows(salesMarkFeatures(part.shape&&part.shape.features,salesShapeSurfaces(line,part.lite,order)),salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter,markValid?shapeResultEdges(marked):null));
+    var glass=salesMarkGeometry(part.shape);
+    put(part,salesSurfaceMarkChargeRows(salesMarkFeatures(part.shape&&part.shape.features,salesShapeSurfaces(line,part.lite,order)),salesThickestGlassCtx(line,order,part.on),glass?glass.area:0,glass?glass.perimeter:0,glass?glass.edges:null));
   });
   /* Кромка тарифицируется ПО ЛАЙТАМ: у пакета 10 + 6 обрабатываются два разных
      стекла, каждое по своей ставке. Раньше строка считалась одним куском, и на
@@ -38074,6 +38077,16 @@ salesLineChargeRowsRaw=function(line,draft,order){
   });
   return salesWorkMinArea(line,rows,order).filter(function(row){return row.basis>0;});
 };
+/* Готовое стекло для работ по поверхности: ft², периметр, кромки. У DXF и 2D sketch ShapeModule.compute() всегда отвечает
+   valid:false (их контур — не геометрия ERP), и Sandblast, Mirror backer и sealant на них шли в счёт за 0 (аудит 23.12.2026, №1). */
+function salesMarkGeometry(shape){
+  if(!shape)return null;
+  var dxf=shapeIsDxfSource(shape),r=dxf?ShapeModule.dxfProductionResult(shape):ShapeModule.compute(shape);
+  if(!r||!(dxf?r.sourceValid:r.valid))return null;
+  /* Вырез внутри файла — не стекло: у остальных фигур compute() его уже вычел. */
+  var cut=dxf?shapeDxfCutouts(shape).reduce(function(n,c){return n+Math.abs(fabSignedArea(c.points));},0):0;
+  return {area:(r.area-cut)/144,perimeter:salesShapePerimeterIn(r),edges:shapeResultEdges(r)};
+}
 /* Формы строки и стёкла, которые на них живут: своя форма (Own shape) — у своего стекла, общая — у остальных. До 22.12.2026 счёт
    читал только общую: Sandblast, отверстия и вырезы своей формы клиенту не ставились (владелец: «я выбрал сандбласт для
    определённого стекла»). Своих форм нет — одна часть на все стёкла, счёт прежний. */
@@ -62412,7 +62425,7 @@ function unitRowStation(row){
  const p=String(row&&row.key||'').split(':');
  if(p[0]==='EDGE')return salesRouteStationOf(p[1],'');
  if(p[0]==='MI')return p[1]==='hole'?salesRouteStationOf('hole:'+p[2],''):salesRouteStationOf(p[1],salesRouteStationOf('hinge',''));
- if(p[0]==='FEATURE'){const k=String(p[1]||'');return k==='radius'?salesRouteStationOf('radiusCorner',''):k==='cutout'?salesRouteStationOf('cutout',''):k==='notch-cnc'?salesRouteStationOf('notchCnc',''):k==='notch-hand'?salesRouteStationOf('notchHand',''):/^(half|hw)-/.test(k)?salesRouteStationOf(salesFoundWorkOfKey(k),''):k.indexOf('sandblast')===0?salesRouteStationOf('sandblasting',''):'';}
+ if(p[0]==='FEATURE'){const k=String(p[1]||'');return k==='radius'?salesRouteStationOf('radiusCorner',''):k==='cutout'?salesRouteStationOf('cutout',''):k==='notch-cnc'?salesRouteStationOf('notchCnc',''):k==='notch-hand'?salesRouteStationOf('notchHand',''):/^(half|hw)-/.test(k)?salesRouteStationOf(salesFoundWorkOfKey(k),''):/^(sandblast|mirror)-/.test(k)?salesRouteStationOf('sandblasting',''):'';}
  if(p[0]==='HEATSOAK')return salesRouteStationOf('heat_soak','');
  return '';
 }
