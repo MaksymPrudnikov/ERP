@@ -313,8 +313,10 @@ function shapeMuntinSightlineSvg(T,g,half){
     var xx=at.x(x);
     return chain(id,value,cls,q,{axis:'v',vertical:true,a:[xx,a],b:[xx,c],pos:xx,flat:flat});
   }
-  var v=(g.v||[]).slice().sort(function(a,c){return a-c;});
-  var h=(g.h||[]).slice().sort(function(a,c){return a-c;});
+  /* Места баров g.v, g.h — от края раскладки; на листе — точки фигуры: у Smart с уходом влево, Corner Offset и Custom не от
+     нуля край не в нуле. */
+  function places(list,from){return (list||[]).map(function(p){return p+from;}).sort(function(a,c){return a-c;});}
+  var v=places(g.v,g.minX||0),h=places(g.h,g.minY||0);
   var box=shapeBoxPx(T),outX=h.length?box.left-SHAPE_MUNTIN_COL_GAP:null;
   var place=shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX),rowY=place.y,colX=place.x;
   T.munLeft=place.outX!=null;

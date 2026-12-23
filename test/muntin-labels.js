@@ -92,6 +92,24 @@ module.exports=async function({page,eq}){
    return [bad,seen>150];};
   return [show('custom',arch,true),show('custom',cut,true),show('custom',cut),show('custom',notch,true),show('triangle'),show('rectangle'),show('custom',arch,true,'1')];
  }),Array(7).fill([0,true]));
+ /* Фигуры, у которых край не в нуле: числа в свету — между настоящими барами. */
+ await require('./optimization-fixture')(p);
+ await p.evaluate(()=>{
+  window.mbOpen=(set,unit)=>{oqReset();const id=oqOrder(oqCustomer({legalName:'Bars Co'}));salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);salesSetUnitType(unit||'double');soDraft.lines[0].qty=1;soDraft.makeups[0].panes.forEach(x=>Object.assign(x,{glassProductId:glassProductByCode('6CLEAR').id,thicknessMm:6}));tab='sales';
+   salesOrderConfigureShape(0);set();sDraft=normalizeShapeDef(sDraft);setShapeMuntinEnabled(true);sView='production';render();};
+  /* Числа чертежа против мест баров. */
+  window.mbClear=()=>{const g=shapeMuntinGeoForDraft().geo,half=g.face/2,cells=(list,lo,hi)=>{const o=[];let q=lo;[...new Set(list)].sort((x,y)=>x-y).forEach(x=>{o.push(x-half-q);q=x+half;});return o.concat(hi-q).map(v=>frac64(v));};
+   const read=k=>[...document.querySelectorAll('#shapeLivePreview [data-mb-dim^="mb:'+k+'"]')].map(e=>(e.querySelector('.shape-mb-num text')||e).textContent.trim());
+   const want=[cells(g.verticalSegments.map(s=>s.x),g.minX+g.ix,g.maxX-g.ix),cells(g.horizontalSegments.map(s=>s.y),g.minY+g.iy,g.maxY-g.iy)],got=[read('cv'),read('ch')];
+   return JSON.stringify(want)===JSON.stringify(got)?got.map(x=>x.join(' | ')).join(' // '):{want,got};};
+ });
+ eq('размеры в свету — между настоящими барами и там, где край фигуры не в нуле: Smart с уходом влево, Corner Offset, Custom',await p.evaluate(()=>{
+  const out=[];
+  mbOpen(()=>{setShapeType('smart');sDraft.w='37';sDraft.h='71';sDraft.smart=ssNormalize({elbowsOn:false,A:{len:'71 1/16',out:'3',dir:'left'},B:{len:'40',out:'0'},C:{len:'71',out:'0'}});});out.push(mbClear());
+  mbOpen(()=>{setShapeType('corner-offset');sDraft.w='37';sDraft.h='71';sDraft.params=Object.assign({},sDraft.params,{tlx:'3',blx:'1'});});out.push(mbClear());
+  mbOpen(()=>{setShapeType('custom');sDraft.polygon=[[5,2],[53,2],[53,42],[5,42]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));});out.push(mbClear());
+  return out;
+ }),['19 1/4 | 19 1/4 // 34 3/4 | 34 3/4','17 1/4 | 17 1/4 // 34 3/4 | 34 3/4','23 1/4 | 23 1/4 // 19 1/4 | 19 1/4']);
  eq('аудит подписей: меню вертикальной подписи кромки и панель размера отверстия — не на числе; кнопки меню — поверх листа; число раскладки не на размере фурнитуры',await p.evaluate(()=>{
   tab='configurators';openShapeNew('custom');sDraft.polygon=[[0,0],[0,85.1875],[32.4375,85.1875],[32.4375,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
   const mk=o=>shapeNormalizeManufacturingItem(Object.assign({id:shapeNewEntityId('mi-'),note:''},o));
