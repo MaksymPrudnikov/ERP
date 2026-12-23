@@ -91,5 +91,29 @@ module.exports=async function({page,eq}){
   out.button=[...document.querySelectorAll('.shape-dim-control button')].slice(0,1).map(b=>b.textContent);shapeFabDimToggle(h.id,'v');shapeMiSelect('');saveShape();
   const p=salesLineDrawing(soDraft.lines[0],null,null,soDraft).html;out.print=(p.match(/>20</g)||[]).length;return out;
  }),{legend:['8 × Ø 7/8',true],off:0,on:1,ring:1,button:['Show'],print:1});
+ /* Аудит 23.12.2026, №3, 7, 8, 14. */
+ eq('Replace DXF — рамка с чистого листа: сняли галочку у отверстий прежнего файла и выбрали By hand — у нового файла отверстия отмечены, вид снова Notch CNC, Add ставит всё в счёт',await t.p.evaluate(async()=>{
+  const q=s=>document.querySelector(s),set=(e,v)=>{if(typeof v==='boolean')e.checked=v;else e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));},see=()=>[q('[data-found-hole] input').checked,q('.shape-found-row select').value],out={};
+  fwDxf.first=fwDxf.slot.replace('0\nENDSEC\n0\nEOF','0\nCIRCLE\n8\n0\n10\n30\n20\n30\n40\n0.4375\n0\nENDSEC\n0\nEOF');fwDxf.second=fwDxf.first.replace('10\n30\n20\n30\n40','10\n40\n20\n36\n40');
+  fwOpen();await fwLoad('first');set(q('[data-found-hole] input'),false);set(q('.shape-found-row select'),'hand');out.first=see();q('[data-found-add]').click();
+  const was=confirm;window.confirm=()=>true;await fwLoad('second');window.confirm=was;out.second=see();q('[data-found-add]').click();saveShape();out.rows=fwRows();out.holes=salesShapeByRef(soDraft.lines[0].shapeRef).manufacturingItems.map(o=>o.x);sEdit=null;sDraft=null;salesBridge=null;return out;
+ }),{first:[false,'hand'],second:[true,'cnc'],rows:[['CNC notch',1,15]],holes:[40]});
+ eq('цена в рамке — как в счёте, за каждое стекло: одно 6 мм, пакет, ламинат, тройной; пакет со своей формой у Lite 2 — за одно; цена заказа, поставленная руками, — она',await t.p.evaluate(async()=>{
+  const out={},price=()=>+document.querySelector('[data-found-add]').textContent.split('$')[1],bill=()=>salesLineChargeRows(soDraft.lines[0]).filter(r=>/^(MI|FEATURE)/.test(r.key)).reduce((n,r)=>n+r.basis*salesChargePricingState(soDraft.lines[0],r,soDraft).effectiveRate,0);
+  for(const [k,a] of [['single',['single']],['double',['double']],['lam',['single',true]],['triple',['triple']]]){fwOpen(...a);await fwLoad('cut');const p=price();document.querySelector('[data-found-add]').click();saveShape();out[k]=[p,bill()];}
+  fwOpen('double');sEdit=null;sDraft=null;salesBridge=null;tab='sales';salesDetachLiteShape(soDraft.lines[0].id,1);salesOrderConfigureShape(0);await fwLoad('cut');out.own=price();
+  fwOpen();salesEnsureOrderServicePricing()['FEATURE:cutout']={catalogRate:null,orderRate:0};await fwLoad('cut');out.zero=price();sEdit=null;sDraft=null;salesBridge=null;return out;
+ }),{single:[20,20],double:[40,40],lam:[40,40],triple:[60,60],own:20,zero:5});
+ eq('петля на DXF поставлена руками у выемки: рамка и Save про эту выемку не спрашивают, в счёте и маршруте одна петля, на чертеже — HINGE; вторая выемка — в рамке; добавленная раньше Hinge второй раз не считается, Notch CNC, выбранный человеком, — отдельно',await t.p.evaluate(async()=>{
+  const out={},marks=()=>[...document.querySelectorAll('.shape-found-mark text')].map(x=>x.textContent).filter(x=>/[A-Z]{4}/.test(x)),row=()=>document.querySelectorAll('[data-found] .shape-found-row').length,rows=()=>salesLineChargeRows(soDraft.lines[0]).filter(r=>/^(MI|FEATURE)/.test(r.key)).map(r=>r.key.split(':').slice(0,2).join(':')+' '+r.basis);
+  fwOpen();await fwLoad('door');const w=shapeFoundWorks(sDraft).filter(x=>x.kind==='notch'),wall=ShapeModule.dxfEdges(sDraft).find(e=>Math.abs(e.p1[0]-1.75)<1e-6&&Math.abs(e.p2[0]-1.75)<1e-6&&Math.abs((e.p1[1]+e.p2[1])/2-w[0].mouth[1])<1e-6);
+  out.before=row();sDraft.manufacturingItems.push(shapeNormalizeManufacturingItem({id:'H1',type:'hinge',edgeId:wall.id,distance:wall.length/2}));render();out.after=[row(),document.querySelectorAll('.shape-found-size b')[1].textContent,marks()];
+  saveShape();out.ask=salesFoundWarnings(soDraft);out.rows=rows();
+  const s=salesShapeByRef(soDraft.lines[0].shapeRef),put=how=>{s.foundWorks={[w[0].key]:how};touch();return rows();};out.twice=put('hinge');out.notch=put('cnc');out.route=fwRoute();sEdit=null;sDraft=null;salesBridge=null;return out;
+ }),{before:2,after:[2,'2 1/2 × 1 3/4',['HINGE 2 1/2 × 1 3/4','HINGE 2 1/2 × 1 3/4']],ask:['Line 1 · Kitchen: Half hole Ø 1, Hinge 2 1/2 × 1 3/4'],rows:['MI:hinge 1'],twice:['MI:hinge 1'],notch:['MI:hinge 1','FEATURE:notch-cnc 1'],route:['CNC NOTCH 2 1/2 × 1 3/4 > DRILL HINGE']});
+ eq('× в окне Services у работы с чертежа — «не нужно», как × в рамке: Save больше не спрашивает, в рамке — Not added и + Add',await t.p.evaluate(async()=>{
+  fwOpen();await fwLoad('slot');document.querySelector('[data-found-add]').click();saveShape();const l=soDraft.lines[0],key=salesLineChargeRows(l).find(r=>/notch/.test(r.key)).key,done=salesRemoveShapeCharge(l.id,key),ask=salesFoundWarnings(soDraft);
+  salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();const list=document.querySelector('.shape-found-list').textContent;sEdit=null;sDraft=null;salesBridge=null;return {done,rows:fwRows(),ask,list:/Not added/.test(list)&&/\+ Add/.test(list)};
+ }),{done:true,rows:[],ask:[],list:true});
  eq('found-works: без ошибок страницы',t.errs,[]);await t.c.close();
 };

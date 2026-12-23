@@ -1596,7 +1596,8 @@ function salesRemoveShapeCharge(lineId,key){
   salesShapeElements(draft,key).forEach(e=>{
    if(!(left>0))return;
    let undo;
-   if(e.found){const was=draft.foundWorks[e.found];delete draft.foundWorks[e.found];undo=()=>{draft.foundWorks[e.found]=was;};}
+   /* Убрали с чертежа клиента — «не нужно», как × в рамке Found: Save больше не спрашивает (аудит 23.12.2026, №14). */
+   if(e.found){const was=draft.foundWorks[e.found];draft.foundWorks[e.found]='skip';undo=()=>{draft.foundWorks[e.found]=was;};}
    else if(e.smart){const was=e.smart.corners[e.corner];e.smart.corners[e.corner]='none';undo=()=>{e.smart.corners[e.corner]=was;};}
    else{const i=e.list.indexOf(e.item);e.list.splice(i,1);undo=()=>{e.list.splice(i,0,e.item);};}
    const now=basis();if(now<left-1e-9){left=now;n++;}else undo();
