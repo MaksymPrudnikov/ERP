@@ -29,6 +29,8 @@ module.exports=async function({page,eq}){
   window.fwOpen=(type,lam)=>{oqReset();const id=oqOrder(oqCustomer({legalName:'Found Co'}));salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);salesSetUnitType(type||'single');const l=soDraft.lines[0],m=salesMakeupById(soDraft,l.makeupId),g=glassProductByCode('6CLEAR');l.qty=1;soDraft.customerPo='P1';
    m.panes.forEach(q=>{if(lam){q.category='laminated';['outer','inner'].forEach(k=>Object.assign(q.laminated[k],{glassProductId:g.id,thicknessMm:6}));}else Object.assign(q,{glassProductId:g.id,thicknessMm:6});});m.panes=m.panes.map((q,i)=>normalizeSalesPane(q,i));tab='sales';salesOrderConfigureShape(0);return l;};
   window.fwLoad=k=>new Promise(done=>{const was=alert;window.alert=m=>{window.alert=was;done(m);};shapeAttachDxf({files:[new File([fwDxf[k]],'client.dxf')],value:''});setTimeout(()=>{window.alert=was;done('');},700);});
+  /* Save revision с неучтённым спрашивает (v5.436): «Save without them». */
+  window.fwBare=()=>{saveShape();if(!salesDialog)throw new Error('no question');salesDialogChoose(1);};
   window.fwRows=()=>salesLineChargeRows(soDraft.lines[0]).filter(r=>/FEATURE/.test(r.key)).map(r=>[r.label,r.basis,r.catalogRate]);
   window.fwRoute=()=>{const l=soDraft.lines[0],s=salesShapeByRef(l.shapeRef);return salesPrintRoute(l,soDraft,s,ShapeModule.compute(s)).lites.map(x=>x.stations.filter(y=>/^(CNC|DRILL)$/.test(y.code)).map(y=>y.code+' '+y.items.join(' + ')).join(' > '));};
  });
@@ -56,7 +58,7 @@ module.exports=async function({page,eq}){
   const out={};fwOpen();await fwLoad('rail');const q=s=>document.querySelector(s),row=i=>document.querySelectorAll('.shape-found-row')[i];
   const sel=row(1).querySelector('select');sel.value='drill';sel.dispatchEvent(new Event('change',{bubbles:true}));const c=row(2).querySelector('input');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));q('[data-found-add]').click();
   saveShape();out.picked=[fwRows(),fwRoute(),salesFoundWarnings(soDraft)];
-  fwOpen();await fwLoad('slot');q('[data-found-later]').click();const later=!!q('.shape-found.later');saveShape();out.later=[later,fwRows(),salesFoundWarnings(soDraft)];
+  fwOpen();await fwLoad('slot');q('[data-found-later]').click();const later=!!q('.shape-found.later');fwBare();out.later=[later,fwRows(),salesFoundWarnings(soDraft)];
   out.bare=['NOTCH 6 × 3','13','47'].map(x=>salesLineDrawing(soDraft.lines[0],null,null,soDraft).html.includes('>'+x+'<'));
   salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();q('[data-found-add]').click();saveShape();const key=salesLineChargeRows(soDraft.lines[0]).find(r=>/notch/.test(r.key)).key;out.x=[fwRows(),salesRemoveShapeCharge(soDraft.lines[0].id,key),fwRows()];
   fwOpen('single',true);await fwLoad('cut');q('[data-found-add]').click();saveShape();out.lam=[fwRows(),fwRoute()];sEdit=null;sDraft=null;salesBridge=null;return out;
@@ -80,7 +82,7 @@ module.exports=async function({page,eq}){
  eq('отверстия файла — первой строкой рамки: до Add на чертеже и в Finished DXF стоят, в счёте, маршруте и требованиях нет, Save спрашивает; Add — в счёт; снята галочка — круг уходит с чертежа',await t.p.evaluate(async()=>{
   const out={},q=s=>document.querySelector(s),holes=()=>salesLineChargeRows(soDraft.lines[0]).filter(r=>/^MI:hole/.test(r.key)).map(r=>r.basis),shape=()=>salesShapeByRef(soDraft.lines[0].shapeRef),
    see=()=>{const s=shape(),r=ShapeModule.compute(s),h=salesLineDrawing(soDraft.lines[0],null,null,soDraft).html;return [holes(),/\d × HOLE Ø 7\/8/.test(fwRoute().join()),r.requirements.filter(x=>/Hole/.test(x.operation)&&!/Half/.test(x.operation)).length,h.includes('>8 × Ø 7/8<')];},file=()=>{const r=ShapeModule.dxfProductionResult(sDraft);return shapeHwGlassCuts(r.points,[]).holes.length;};
-  fwOpen();await fwLoad('rail');out.cards=document.querySelectorAll('.shape-mi-card').length;out.file=file();q('[data-found-later]').click();out.later=q('.shape-found.later b').textContent;saveShape();out.before=see();out.ask=salesFoundWarnings(soDraft);
+  fwOpen();await fwLoad('rail');out.cards=document.querySelectorAll('.shape-mi-card').length;out.file=file();q('[data-found-later]').click();out.later=q('.shape-found.later b').textContent;fwBare();out.before=see();out.ask=salesFoundWarnings(soDraft);
   salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();q('[data-found-add]').click();saveShape();out.added=see();out.left=salesFoundWarnings(soDraft);
   fwOpen();await fwLoad('rail');const c=q('[data-found-hole] input');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));out.button=q('[data-found-add]').textContent;q('[data-found-add]').click();saveShape();out.off=see();sEdit=null;sDraft=null;salesBridge=null;return out;
  }),{cards:0,file:8,later:'10 found in the drawing, not in Services',before:[[],false,0,true],ask:['Line 1 · Kitchen: Half hole Ø 7/8, Notch 13 7/8 × 2 1/4, Hole Ø 7/8 × 8'],added:[[8],true,8,true],left:[],button:'Add 2 to Services · $30',off:[[],false,0,false]});
@@ -88,7 +90,7 @@ module.exports=async function({page,eq}){
   fwOpen();await fwLoad('rail');const h=shapeManufacturingItems()[2],svg=()=>[...document.querySelectorAll('.shape-hole-legend text')][0],near=()=>[...document.querySelectorAll('.shape-dim-chain,.shape-point-dim,.shape-mi-dim')].length,out={},html=()=>document.querySelector('.shape-preview svg,.shape-drawing svg,svg[aria-label]')?1:0;
   const L=svg(),box=shapeAt(shapeProductionDrawingFrame({points:sDraft.source.preview.points,definition:sDraft,geometry:{}},{}),[0,0]);out.legend=[L.textContent,+L.getAttribute('x')>150&&+L.getAttribute('y')>60];
   const count=()=>[...document.querySelectorAll('svg text')].filter(x=>x.textContent===shapeDrawingDim16(20)).length;out.off=count();shapeMiSelect(String(h.id));out.on=count();out.ring=document.querySelectorAll('circle.pick').length;
-  out.button=[...document.querySelectorAll('.shape-dim-control button')].slice(0,1).map(b=>b.textContent);shapeFabDimToggle(h.id,'v');shapeMiSelect('');saveShape();
+  out.button=[...document.querySelectorAll('.shape-dim-control button')].slice(0,1).map(b=>b.textContent);shapeFabDimToggle(h.id,'v');shapeMiSelect('');fwBare();
   const p=salesLineDrawing(soDraft.lines[0],null,null,soDraft).html;out.print=(p.match(/>20</g)||[]).length;return out;
  }),{legend:['8 × Ø 7/8',true],off:0,on:1,ring:1,button:['Show'],print:1});
  /* Аудит 23.12.2026, №3, 7, 8, 14. */
@@ -108,12 +110,36 @@ module.exports=async function({page,eq}){
   const out={},marks=()=>[...document.querySelectorAll('.shape-found-mark text')].map(x=>x.textContent).filter(x=>/[A-Z]{4}/.test(x)),row=()=>document.querySelectorAll('[data-found] .shape-found-row').length,rows=()=>salesLineChargeRows(soDraft.lines[0]).filter(r=>/^(MI|FEATURE)/.test(r.key)).map(r=>r.key.split(':').slice(0,2).join(':')+' '+r.basis);
   fwOpen();await fwLoad('door');const w=shapeFoundWorks(sDraft).filter(x=>x.kind==='notch'),wall=ShapeModule.dxfEdges(sDraft).find(e=>Math.abs(e.p1[0]-1.75)<1e-6&&Math.abs(e.p2[0]-1.75)<1e-6&&Math.abs((e.p1[1]+e.p2[1])/2-w[0].mouth[1])<1e-6);
   out.before=row();sDraft.manufacturingItems.push(shapeNormalizeManufacturingItem({id:'H1',type:'hinge',edgeId:wall.id,distance:wall.length/2}));render();out.after=[row(),document.querySelectorAll('.shape-found-size b')[1].textContent,marks()];
-  saveShape();out.ask=salesFoundWarnings(soDraft);out.rows=rows();
+  fwBare();out.ask=salesFoundWarnings(soDraft);out.rows=rows();
   const s=salesShapeByRef(soDraft.lines[0].shapeRef),put=how=>{s.foundWorks={[w[0].key]:how};touch();return rows();};out.twice=put('hinge');out.notch=put('cnc');out.route=fwRoute();sEdit=null;sDraft=null;salesBridge=null;return out;
  }),{before:2,after:[2,'2 1/2 × 1 3/4',['HINGE 2 1/2 × 1 3/4','HINGE 2 1/2 × 1 3/4']],ask:['Line 1 · Kitchen: Half hole Ø 1, Hinge 2 1/2 × 1 3/4'],rows:['MI:hinge 1'],twice:['MI:hinge 1'],notch:['MI:hinge 1','FEATURE:notch-cnc 1'],route:['CNC NOTCH 2 1/2 × 1 3/4 > DRILL HINGE']});
  eq('× в окне Services у работы с чертежа — «не нужно», как × в рамке: Save больше не спрашивает, в рамке — Not added и + Add',await t.p.evaluate(async()=>{
   fwOpen();await fwLoad('slot');document.querySelector('[data-found-add]').click();saveShape();const l=soDraft.lines[0],key=salesLineChargeRows(l).find(r=>/notch/.test(r.key)).key,done=salesRemoveShapeCharge(l.id,key),ask=salesFoundWarnings(soDraft);
   salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();const list=document.querySelector('.shape-found-list').textContent;sEdit=null;sDraft=null;salesBridge=null;return {done,rows:fwRows(),ask,list:/Not added/.test(list)&&/\+ Add/.test(list)};
  }),{done:true,rows:[],ask:[],list:true});
+ /* Аудит 23.12.2026, №5, 6, 9: спросить сразу у фигуры («зачем вести аж до батча») и не терять добавленное при правке. */
+ eq('Save revision с неучтённым — окно со списком и ценой: Back — форма открыта; Add and save — в счёте и маршруте; снятое галочкой — not needed и решено; Save without them — сохранено без работ, Save заказа напомнит, у строки в батче — нет; всё решено или форма без заказа — окна нет',await t.p.evaluate(async()=>{
+  const out={},box=()=>salesDialog&&[salesDialog.rows.map(r=>r.join(' ')),salesDialog.buttons.map(b=>b.label)],open=()=>sEdit!==null;
+  fwOpen();await fwLoad('door');saveShape();out.ask=box();out.seen=!!document.querySelector('.sales-dialog');salesDialogChoose(0);out.back=[open(),fwRows()];saveShape();salesDialogChoose(2);out.add=[open(),fwRows(),salesFoundWarnings(soDraft)];
+  salesOrderConfigureShape(0);saveShape();out.again=[!!salesDialog,open()];
+  fwOpen();await fwLoad('rail');const c=document.querySelector('[data-found-hole] input');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));saveShape();out.off=box();salesDialogChoose(2);out.offSaved=[fwRows().length,salesShapeByRef(soDraft.lines[0].shapeRef).manufacturingItems.length,salesFoundWarnings(soDraft)];
+  fwOpen();await fwLoad('slot');fwBare();const l=soDraft.lines[0],order=soDraft;out.bare=[open(),fwRows(),salesFoundWarnings(order).length];l.batchedAt='2026-12-23T00:00:00Z';out.locked=salesFoundWarnings(order).length;l.batchedAt='';
+  salesDraftDrop();tab='configurators';openShapeNew('rectangle');sDraft=fwDef('slot');sDraft.name='Free';render();saveShape();out.free=[!!salesDialog,open()];return out;
+ }),{ask:[['Half hole drill Ø 1 $5','2 × Hinge 2 1/2 × 1 3/4 $20'],['Back','Save without them','Add and save · $25']],seen:true,back:[true,[]],add:[false,[['Half hole Ø 1',1,5],['Hinge',2,10]],[]],again:[false,false],
+  off:[['8 × Hole Ø 7/8 not needed','Half hole CNC Ø 7/8 $15','Notch CNC 13 7/8 × 2 1/4 $15'],['Back','Save without them','Add and save · $30']],offSaved:[2,0,[]],bare:[false,[],1],locked:0,free:[false,false]});
+ eq('чертёж Recut: новый DXF без Add — то же окно; Add and save — CNC и DRILL в маршруте перереза',await t.p.evaluate(async()=>{
+  const was=[confirm,alert];window.confirm=()=>true;window.alert=()=>{};try{
+   fwOpen();await fwLoad('first');document.querySelector('[data-found-add]').click();saveShape();if(!salesOrderSave())throw new Error('save');const id=soDraft.id;salesDraftDrop();oqThrough(id,'batched');
+   const l=salesRecord(id).lines[0],r=recutCreate({orderId:id,where:'OFFICE',reasonId:ncrReasonsFor('OFFICE',{activeOnly:true})[0].id,lines:{[l.id]:{on:true,qty:1,which:'unit'}}}).recuts[0],route=()=>stationRouteOf(stationGlass(recutPieces(recutFind(r.id))[0])).codes.filter(c=>/CNC|DRILL/.test(c)).join();
+   salesOrderEdit(id);salesOpenRecutShape(r.id,null);await fwLoad('second');saveShape();const asked=!!salesDialog&&sEdit!==null;salesDialogChoose(2);return {asked,saved:sEdit===null,route:route()};
+  }finally{[window.confirm,window.alert]=was;}
+ }),{asked:true,saved:true,route:'CNC,DRILL'});
+ eq('добавленная работа остаётся за своей выемкой: 2D sketch — нотч сдвинули, стекло шире, выемка стала больше 12″ (Hinge → Notch CNC); выемку убрали — сказано; Orientation — середина на 1/16″ не теряется ни на одной кромке',await t.p.evaluate(async()=>{
+  const out={},said=[],was=alert;window.alert=m=>said.push(m);const cut=(w,x,n)=>[[0,0],[x,0],[x,3],[x+n,3],[x+n,0],[w,0],[w,48],[0,48]],draw=P=>{const s=ShapeSketch.empty(),ids=P.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);ids.forEach((q,i)=>ShapeSketch.addSide(s,q,ids[(i+1)%ids.length],null));return s;},
+   save=s=>{shapeSketchOpen();shapeSketchWin.app.set(s);document.querySelector("[data-sk='save']").click();},move=P=>{const s=JSON.parse(JSON.stringify(shapeNormalizeSource(sDraft.source).sketch));P.forEach((q,i)=>Object.assign(s.P[i],{x:q[0],y:q[1]}));s.D=[];save(s);},now=()=>shapeFoundPicked(sDraft).map(w=>w.name+' '+w.how);
+  fwOpen();save(draw(cut(60,20,6)));shapeFoundPut(shapeFoundWorks(sDraft)[0].key,'hinge');out.start=now();move(cut(60,20.0625,6));out.near=now();move(cut(72,31,6));out.far=now();move(cut(72,31,14));out.wide=now();said.length=0;save(draw([[0,0],[60,0],[60,48],[0,48]]));out.gone=[now(),said.join()];
+  sEdit=null;sDraft=null;salesBridge=null;let lost=0,n=0;[[10.6875,2.5,2],[10.75,3.125,5],[11.4375,3,3.375]].forEach(q=>{const d=fwDef2([[0,0],[q[0],0],[q[0],1.75],[q[0]+q[1],1.75],[q[0]+q[1],0],[40,0],[40,60],[q[2],60]]);d.foundWorks={[shapeFoundWorks(d)[0].key]:'cnc'};d.source.preview.segments.forEach(s=>{if(shapeLaySet(d,'edge',s.at).ok){n++;if(shapeFoundPicked(d).length!==1)lost++;}});});
+  window.alert=was;out.turn=[n>15,lost];return out;
+ }),{start:['Hinge 6 × 3 hinge'],near:['Hinge 6 × 3 hinge'],far:['Hinge 6 × 3 hinge'],wide:['Notch 14 × 3 cnc'],gone:[[],'1 work of a removed cut left Services.'],turn:[true,0]});
  eq('found-works: без ошибок страницы',t.errs,[]);await t.c.close();
 };

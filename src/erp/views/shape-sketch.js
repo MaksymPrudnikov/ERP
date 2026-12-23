@@ -53,7 +53,7 @@ function shapeSketchSave(sketch){
   var same=own&&ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(old))===ShapeModule.dxfTopologyFingerprint(now),lost=0;
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
   /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
-  var picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):shapePatternDeg()!=null?'drawn':'auto',layEdge=own&&old.lay?old.lay.edge:0,layGone=false;
+  var found=own?shapeFoundMemo(sDraft):[],picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):shapePatternDeg()!=null?'drawn':'auto',layEdge=own&&old.lay?old.lay.edge:0,layGone=false;
   if(!own){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
   else lost=shapeSketchMoveEdges(sDraft,shapeSketchEdgeMap(old.keys,made.keys));
   /* Pick edge — кромка, а не её порядковый номер: после радиуса или среза на другом углу номера сдвигались, и фигура ложилась на чужую
@@ -65,11 +65,12 @@ function shapeSketchSave(sketch){
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
   sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
-  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge,own?old.lay:null),unpicked=shapeRefPickFollow(picks);
+  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge,own?old.lay:null),unpicked=shapeRefPickFollow(picks),unfound=shapeFoundFollow(sDraft,found);
   sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
   shapeSketchClose();render();
   var notes=[];if(lost)notes.push(lost+(lost>1?' edge settings or hardware marks were':' edge setting or hardware mark was')+' on a removed side and cleared.');
+  if(unfound)notes.push(unfound+(unfound>1?' works':' work')+' of a removed cut left Services.');
   if(outside)notes.push(outside+(outside>1?' holes are':' hole is')+' outside the glass and not added.');if(unpicked)notes.push(shapeRefPickLost(unpicked));if(layMsg)notes.push(layMsg);if(layGone)notes.push('The edge the shape lay on is gone. Orientation is Auto now.');
   if(notes.length)alert(notes.join(' '));
 }

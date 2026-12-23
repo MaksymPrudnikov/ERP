@@ -113,7 +113,7 @@ function shapeLaySet(def,mode,edge,ask){
     if(!shapeLayEdges(from,src.preview.segments).some(function(e){return e.i===edge;}))return {ok:false,msg:'Pick a straight edge.'};
     pick={edge:edge,m:shapeLayMatrix(from,edge)};
   }else{mode='auto';pick=shapeLayBest(def,from);}
-  var changed=!shapeLaySame(old,pick.m),P=changed?shapeLayPoints(from,pick.m):src.preview.points;
+  var changed=!shapeLaySame(old,pick.m),P=changed?shapeLayPoints(from,pick.m):src.preview.points,found=changed?shapeFoundMemo(def):[];
   if(changed){
     var why=changed?shapeLayRefuse(def):'';
     if(why)return {ok:false,msg:'This shape has '+why+'. They can’t turn with the glass exactly yet, so the shape stays as it is. Lay the shape on an edge before adding them.'};
@@ -122,6 +122,7 @@ function shapeLaySet(def,mode,edge,ask){
   }
   if(changed){src.preview=Object.assign({},src.preview,{points:P},shapeLaySize(P));def.w=frac64(src.preview.width16/16);def.h=frac64(src.preview.height16/16);}
   src.lay={mode:mode,edge:pick.edge,from:from,c:pick.m.c,s:pick.m.s,dx:pick.m.dx,dy:pick.m.dy};
+  shapeFoundFollow(def,found);
   return {ok:true,changed:changed};
 }
 function shapeLayKeepTurn(def,mode,edge,was){

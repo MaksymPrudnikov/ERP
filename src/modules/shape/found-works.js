@@ -15,7 +15,8 @@
         shapeFoundName — имя работы с выбором: «Hinge 2 1/2 × 1 3/4»; shapeFoundHardware — выемка может быть под фурнитуру;
         shapeFoundMids — середины выемок на кромке: размеры сторон файла DXF идут до них (shape/slope, shapeSharpEnds);
         shapeFoundInnerEdges — стороны простой выемки: её размер уже в подписи;
-        shapeNormalizeFoundWorks — выбор человека из сохранённой формы
+        shapeNormalizeFoundWorks — выбор человека из сохранённой формы;
+        shapeFoundMemo / shapeFoundFollow — до и после правки чертежа или поворота: работа остаётся за своей выемкой
    ===================================================================== */
 /* Выемка на кромке бывает нотчем и местом под петлю, клемму, патч — работы разные, рисунок один. Вид выбирает человек; программа
    предлагает по размеру из библиотеки фурнитуры (sales/found-charges, владелец 23.12.2026). */
@@ -193,6 +194,30 @@ function shapeFoundPocket(P,k,orient,box,lay,S){
   });
   var m=corner?x:[(a[0]+b[0])/2,(a[1]+b[1])/2],far=R.slice().sort(function(p,q){return off(q)-off(p);})[0];
   return {key:shapeFoundKey('n',[(a0[0]+b0[0])/2,(a0[1]+b0[1])/2],lay),kind:'notch',name:'Notch '+shapeDrawingDim(w)+' × '+shapeDrawingDim(h),size:shapeDrawingDim(w)+' × '+shapeDrawingDim(h),ends:corner?[a,b]:[ta?ta.edge:a,tb?tb.edge:b],where:shapeFoundWhere(m,box,corner,a,b,orient),corner:corner,w:w,h:h,n:Math.max(1,steps),points:corner?(ta?[a]:[]).concat(R,tb?[b]:[],[x]):R,at:far,mouth:m};
+}
+/* Ключ выбора — место, а место меняется: нотч сдвинули на 1/16″, стекло стало шире, фигуру положили на другую кромку (середина на
+   1/16″ округлялась в соседнюю клетку) — и добавленная работа молча уходила из счёта и маршрута (аудит 23.12.2026, №9). Выемку
+   узнают по её стенкам: линии 2D sketch держат имя (source.keys), у файла при повороте те же номера кромок. */
+function shapeFoundWalls(def,w){
+  if(w.kind==='cutout')return [w.key];
+  var keys=def.source&&def.source.keys||[],on=function(p){return w.points.some(function(q){return Math.hypot(p[0]-q[0],p[1]-q[1])<1/64;});};
+  return shapeDxfPhysicalEdges(def).filter(function(e){return on(e.p1)&&on(e.p2);}).map(function(e){return keys[+e.id.slice(3)-1]||e.id;});
+}
+function shapeFoundMemo(def){
+  var pick=def&&def.foundWorks;if(!pick||!shapeIsDxfSource(def))return [];
+  return shapeFoundWorks(def).filter(function(w){return pick[w.key];}).map(function(w){return {how:pick[w.key],kind:w.kind,walls:shapeFoundWalls(def,w)};});
+}
+/* Сколько добавленных работ осталось без выемки: линию удалили. */
+function shapeFoundFollow(def,was){
+  if(!was.length)return 0;
+  var left=shapeFoundWorks(def).map(function(w){return {w:w,walls:shapeFoundWalls(def,w)};}),out={},lost=0;
+  was.forEach(function(x){
+    var best=null;left.forEach(function(y){var n=y.w.kind===x.kind?y.walls.filter(function(k){return x.walls.indexOf(k)>=0;}).length:0;if(n&&(!best||n>best.n))best={n:n,y:y};});
+    if(!best){if(x.how!=='skip')lost++;return;}
+    left.splice(left.indexOf(best.y),1);out[best.y.w.key]=SHAPE_FOUND_HARDWARE[x.how]&&!shapeFoundHardware(best.y.w)?'cnc':x.how;
+  });
+  if(Object.keys(out).length)def.foundWorks=out;else delete def.foundWorks;
+  return lost;
 }
 /* Способ по умолчанию: полуотверстие рядом с нотчем — на том же CNC, одиночное — сверлят (владелец, 22.12.2026: «и так и так
    можно, в зависимости от фигуры»). */
