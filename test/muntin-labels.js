@@ -92,11 +92,14 @@ module.exports=async function({page,eq}){
    return [bad,seen>150];};
   return [show('custom',arch,true),show('custom',cut,true),show('custom',cut),show('custom',notch,true),show('triangle'),show('rectangle'),show('custom',arch,true,'1')];
  }),Array(7).fill([0,true]));
- /* Фигуры, у которых край не в нуле: числа в свету — между настоящими барами. */
+ /* Ступенчатый пакет (владелец, 23.12.2026: «спейсер, силикон идёт уже от меньшего юнита, а не от большего») и фигуры, у которых
+    край не в нуле: числа в свету — между настоящими барами. */
  await require('./optimization-fixture')(p);
  await p.evaluate(()=>{
   window.mbOpen=(set,unit)=>{oqReset();const id=oqOrder(oqCustomer({legalName:'Bars Co'}));salesOrderEdit(id);soDraft.lines=soDraft.lines.slice(0,1);salesSetUnitType(unit||'double');soDraft.lines[0].qty=1;soDraft.makeups[0].panes.forEach(x=>Object.assign(x,{glassProductId:glassProductByCode('6CLEAR').id,thicknessMm:6}));tab='sales';
    salesOrderConfigureShape(0);set();sDraft=normalizeShapeDef(sDraft);setShapeMuntinEnabled(true);sView='production';render();};
+  window.mbBox=(w,h,lites)=>()=>{setShapeType('rectangle');sDraft.w=w;sDraft.h=h;if(lites)sDraft.lites=lites;};
+  window.mbStep=v=>({edgeOps:{},mirror:false,inset:v});
   /* Числа чертежа против мест баров. */
   window.mbClear=()=>{const g=shapeMuntinGeoForDraft().geo,half=g.face/2,cells=(list,lo,hi)=>{const o=[];let q=lo;[...new Set(list)].sort((x,y)=>x-y).forEach(x=>{o.push(x-half-q);q=x+half;});return o.concat(hi-q).map(v=>frac64(v));};
    const read=k=>[...document.querySelectorAll('#shapeLivePreview [data-mb-dim^="mb:'+k+'"]')].map(e=>(e.querySelector('.shape-mb-num text')||e).textContent.trim());
@@ -110,6 +113,19 @@ module.exports=async function({page,eq}){
   mbOpen(()=>{setShapeType('custom');sDraft.polygon=[[5,2],[53,2],[53,42],[5,42]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));});out.push(mbClear());
   return out;
  }),['19 1/4 | 19 1/4 // 34 3/4 | 34 3/4','17 1/4 | 17 1/4 // 34 3/4 | 34 3/4','23 1/4 | 23 1/4 // 19 1/4 | 19 1/4']);
+ eq('ступенчатый пакет: бары, полоса, числа и футы — от меньшего стекла своей камеры; подписи меньшего стекла не под барами, пунктир — только где полосы нет',await p.evaluate(()=>{
+  const w=DB.serviceRate.find(r=>r.id==='muntinSection'),out={},all=v=>({A:v,B:v,C:v,D:v});w.countBy='length';w.unit='ft';touch();
+  const one=(n,set,unit,cav)=>{mbOpen(set,unit);if(cav!=null)setShapeMuntinSetup('cavityIndex',String(cav));const g=shapeMuntinGeoForDraft().geo,svg=document.querySelector('#shapeLivePreview svg');
+   const bars=[...svg.querySelectorAll('.shape-muntin-bar')].map(b=>b.getBoundingClientRect()),hit=[...svg.querySelectorAll('.shape-step-layer text')].filter(t=>{const r=t.getBoundingClientRect();return bars.some(b=>r.left<b.right-1&&b.left<r.right-1&&r.top+3<b.bottom&&b.top<r.bottom-3);}).map(t=>t.textContent);
+   const glass=svg.querySelector('#'+svg.querySelector('.shape-muntin-gap').parentNode.getAttribute('clip-path').slice(5,-1)+' path').getBBox(),sheet=svg.querySelector('.shape-sheet-glass').getBBox(),clear=mbClear();
+   const dash=svg.querySelectorAll('.shape-step-lite').length;saveShape();out[n]=[dash,[+(glass.width/sheet.width*37).toFixed(1),+(glass.height/sheet.height*50).toFixed(1)],[g.verticalSegments[0].cut,g.horizontalSegments[0].cut],clear,salesLineChargeRows(soDraft.lines[0]).filter(r=>/MUNTIN/.test(r.key)).map(r=>r.basis)[0],hit];};
+  one('one size',mbBox('37','50'));one('4 left and top',mbBox('37','50',{'0':mbStep({A:'4',B:'4'})}));one('lite 2',mbBox('37','50',{'1':mbStep(all('2'))}));
+  one('both',mbBox('37','50',{'0':mbStep({A:'3'}),'1':mbStep({C:'2'})}));
+  one('triple, cavity 1',mbBox('37','50',{'2':mbStep(all('3'))}),'triple',0);one('triple, cavity 2',mbBox('37','50',{'2':mbStep(all('3'))}),'triple',1);
+  delete w.countBy;w.unit='pc';touch();return out;
+ }),{'one size':[0,[37,50],[49.125,36.125],'17 3/4 | 17 3/4 // 24 1/4 | 24 1/4',7.1,[]],'4 left and top':[0,[33,46],[45.125,32.125],'15 3/4 | 15 3/4 // 22 1/4 | 22 1/4',6.44,[]],
+  'lite 2':[0,[33,46],[45.125,32.125],'15 3/4 | 15 3/4 // 22 1/4 | 22 1/4',6.44,[]],both:[2,[32,50],[49.125,31.125],'15 1/4 | 15 1/4 // 24 1/4 | 24 1/4',6.69,[]],
+  'triple, cavity 1':[1,[37,50],[49.125,36.125],'17 3/4 | 17 3/4 // 24 1/4 | 24 1/4',7.1,[]],'triple, cavity 2':[0,[31,44],[43.125,30.125],'14 3/4 | 14 3/4 // 21 1/4 | 21 1/4',6.1,[]]});
  eq('аудит подписей: меню вертикальной подписи кромки и панель размера отверстия — не на числе; кнопки меню — поверх листа; число раскладки не на размере фурнитуры',await p.evaluate(()=>{
   tab='configurators';openShapeNew('custom');sDraft.polygon=[[0,0],[0,85.1875],[32.4375,85.1875],[32.4375,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
   const mk=o=>shapeNormalizeManufacturingItem(Object.assign({id:shapeNewEntityId('mi-'),note:''},o));

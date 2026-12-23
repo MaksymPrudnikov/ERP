@@ -20,6 +20,23 @@
    ним считает модуль: бар режется реальным контуром формы, поэтому позиции
    берутся из его сегментов, а не раскладываются здесь заново. */
 function shapeMuntinGeoForDraft(){return shapeMuntinGeoFor(sDraft);}
+/* Ступенчатый пакет: спейсер, герметик и бары — от края меньшего стекла камеры, иначе юнит не загерметизировать (владелец,
+   23.10.2026 — вес, 23.12.2026 — чертёж и бары). На каждой кромке берётся больший отступ из двух стёкол камеры; ступеньки
+   нет — null. Меньшее стекло со своей формой (не отступом) места на общей фигуре не имеет — по общей фигуре. */
+function shapeMuntinSeal(shape){
+  var m=shape&&shape.muntin,i=m&&m.cavityIndex===1?1:0;
+  if(![i,i+1].some(function(k){return Object.keys(shapeLiteSpec(shape,k).inset||{}).length;}))return null;
+  var base=salesStepBaseContour(shape);if(!base)return null;
+  var D=base.ids.map(function(id){return Math.max(shapeLiteInsetFor(shape,i,id),shapeLiteInsetFor(shape,i+1,id));});
+  if(!D.some(function(d){return d>0;}))return null;
+  var inner=shapeInsetVariable(base.points,D);
+  return inner.valid?inner.points:null;
+}
+/* Лист чертежа T с контуром меньшего стекла вместо общего; box — прежний: размеры снаружи стоят за большим стеклом. */
+function shapeMuntinSheet(T){
+  var P=T&&shapeMuntinSeal(sDraft);if(!P)return T;
+  return Object.assign({},T,{P:P,b:fabEdgeBounds(P),px:P.map(function(p){return shapeAt(T,p);}),box:shapeBoxPx(T)});
+}
 function shapeMuntinGeoFor(shape){
   var cav=shape&&shape.muntin&&shape.muntin.enabled?shape.muntin:null;
   if(!cav||!(cav.verticalBars||cav.horizontalBars))return null;
@@ -36,6 +53,7 @@ function shapeMuntinGeoFor(shape){
     if(p&&p.ok&&p.v>=0)def.muntin.production[k]=p.v;
   });
   if(cav.edgeMode==='axis')def.muntin.production.edgeMode='axis';
+  var seal=shapeMuntinSeal(shape);if(seal)def.outline=seal;
   var r=MuntinModule.compute(shape,def);
   /* Позиции, сдвинутые вручную, сильнее равномерной раскладки: «двигать бар не
      эквивалентно» делают здесь, на чертеже. Модуль в ручном режиме требует ось
@@ -96,14 +114,16 @@ function shapeMuntinBarsSvg(T){
      развёрнутого двухцветного профиля это вторая. */
   var flip=!!(got.def&&got.def.flipped);
   var fill=(flip?bar.interiorHex:bar.exteriorHex)||'#202020',half=face/2;
-  var out=shapeMuntinGapSvg(T,g);
+  var S=shapeMuntinSheet(T),out=shapeMuntinGapSvg(S,g);
   /* Концы бара — на кромке своей стороны. */
   shapeMuntinBoxes(T).forEach(function(r){
     if(!(r.w>0&&r.h>0))return;
     out+=`<rect x='${r.x.toFixed(2)}' y='${r.y.toFixed(2)}' width='${r.w.toFixed(2)}' height='${r.h.toFixed(2)}'`
       +` class='shape-muntin-bar' fill='${fill}' stroke='#101828' stroke-width='.6'/>`;
   });
-  return out+shapeMuntinSightlineSvg(T,g,half);
+  out+=shapeMuntinSightlineSvg(S,g,half);
+  T.munLeft=S.munLeft;
+  return out;
 }
 /* Герметик и спейсер между кромкой стекла и раскладкой — чёрная полоса шириной в GAP. Базово 7/16″: 3/16″ силикон или
    полисульфид + 1/4″ высота спейсера (владелец, 23.12.2026); меняют Gap X и Gap Y фигуры (владелец, 08.12.2026: «от
@@ -313,8 +333,8 @@ function shapeMuntinSightlineSvg(T,g,half){
     var xx=at.x(x);
     return chain(id,value,cls,q,{axis:'v',vertical:true,a:[xx,a],b:[xx,c],pos:xx,flat:flat});
   }
-  /* Места баров g.v, g.h — от края раскладки; на листе — точки фигуры: у Smart с уходом влево, Corner Offset и Custom не от
-     нуля край не в нуле. */
+  /* Места баров g.v, g.h — от края раскладки; на листе — точки фигуры: у Smart с уходом влево, Corner Offset, Custom не от
+     нуля и меньшего стекла ступенчатого пакета край не в нуле. */
   function places(list,from){return (list||[]).map(function(p){return p+from;}).sort(function(a,c){return a-c;});}
   var v=places(g.v,g.minX||0),h=places(g.h,g.minY||0);
   var box=shapeBoxPx(T),outX=h.length?box.left-SHAPE_MUNTIN_COL_GAP:null;

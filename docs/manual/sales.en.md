@@ -525,7 +525,9 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   **left** — the ladder is on the right — and the overall size moves out. Sealant and spacer are a black
   band along the whole edge, on an arc, on a slanted side and around a notch too (23 Dec 2026). The default is 7/16″: 3/16″ of
   silicone or polysulphide + 1/4″ spacer height (the spacer width, 17/32 and so on, is the unit thickness and does not change the band); for another band use **Gap X** and **Gap Y** in Muntin bar → Gaps, the bars
-  start from it; no dashed line. Muntin numbers keep clear of the sizes of holes, cutouts and hardware.
+  start from it; no dashed line. **Step unit** (an inset in Lites of the unit): the band, the bars, the clear sizes and the bar feet start
+  from the edge of the smaller glass of that cavity; the dashed line of the smaller glass stays only where there is no band. A smaller
+  glass with its own shape instead of an inset has no known place on the larger one — the bars follow the shared shape. Muntin numbers keep clear of the sizes of holes, cutouts and hardware.
   A size line is easy to grab (G2, 17 Dec 2026): the grab band is wide, and the line nearest the pointer is highlighted
   and taken. The height column can be moved inside the glass: its extension lines run from the edge to where the line
   is now and do not stick out past the glass (G3).

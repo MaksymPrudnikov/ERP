@@ -179,13 +179,13 @@ module.exports=async function({page,eq}){
   sMetricDetail=false;return out;
  }),[]);
 
- eq('Inset стекла стеклопакета по дуге и Muntin на арке: второе стекло меньше на Inset, бары входят в контур',await run(()=>{
+ eq('Inset стекла стеклопакета по дуге и Muntin на арке: второе стекло меньше на Inset, бары — по меньшему',await run(()=>{
   const id=oqOrder(oqCustomer());salesOrderEdit(id);salesOrderConfigureShape(0);shapeSketchOpen();shapeSketchSave(SKEX.arch());
   shapeLiteGroups().forEach((g,i)=>setShapeLiteInsetFor(0,i,'1'));
   const pl=salesShapeStepInfo(sDraft,shapeBridgeLine(),soDraft),r={lites:pl.lites.map(x=>[skNum(x.w),skNum(x.h)])};
   setShapeMuntinEnabled(true);const g=shapeMuntinGeoForDraft();r.bars=g.geo.verticalSegments.concat(g.geo.horizontalSegments).map(x=>x.cut).map(skNum);
   saveShape();const l=soDraft.lines[0];r.size=[l.width16/16,l.height16/16];r.keep=shapeIsSketch(salesLineGeometryShape(l));return r;
- }),{lites:[[34,58],[36,60]],bars:[59.125,35.125],size:[36,60],keep:true});
+ }),{lites:[[34,58],[36,60]],bars:[57.125,33.125],size:[36,60],keep:true});
 
  eq('Offset, Extend, Trim, Radius движка: два отступа и обрезка — вырез, площадь точная',await run(()=>{
   const s=SKEX.notch(),L=ShapeSketch.loop(s),m=shapeSketchPreview(s);return {sides:L.length,area:skNum(Math.abs(fabSignedArea(m.preview.points)))};

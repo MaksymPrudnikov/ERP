@@ -248,6 +248,8 @@ function shapeSheetBusy(P){
     shapeManufacturingMarkersSvg(null,T);shapeCutoutDimsSvg(T);shapeAnnotationDimsSvg(T);if(!T.lite||T.unit)shapeMuntinBarsSvg(T);
     return T.collect;
   };
+  /* Контур, вдоль которого нарисована полоса герметика ступенчатого пакета с Muntin. */
+  busy.seal=function(){return shapeMuntinGeoForDraft()?shapeMuntinSeal(sDraft):null;};
   busy.bars=function(F,points){return shapeMuntinBoxes(Object.assign({},F,{P:points,b:fabEdgeBounds(points)}));};
   return busy;
 }
