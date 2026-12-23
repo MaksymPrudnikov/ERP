@@ -326,7 +326,7 @@ function glassBatchAssignCommand(rows,opts){
  batch.history.push({at:now,action:added?'Added':'Created',pieces:chosen.map(r=>r.piece),qty:chosen.length});
  glassBatchRushFirst(batch);
  [...new Set(chosen.map(r=>r.orderId))].forEach(id=>{
-  const o=salesRecord(id);if(o.status==='new'){o.updatedAt=now;salesSyncRecordLifecycle(o);return;}o.status=shippingHasSent(o)?'shipping':'batched';o.batchNo=number;o.batchHistory=[...new Set((o.batchHistory||[]).concat(number))];
+  const o=salesRecord(id);if(o.status==='new'){o.batchHistory=[...new Set((o.batchHistory||[]).concat(number))];o.updatedAt=now;salesSyncRecordLifecycle(o);return;}o.status=shippingHasSent(o)?'shipping':'batched';o.batchNo=number;o.batchHistory=[...new Set((o.batchHistory||[]).concat(number))];
   o.statusDates=Object.assign({},o.statusDates,{batched:now});if(!shippingHasSent(o)){['ready','done','closed'].forEach(k=>delete o.statusDates[k]);o.fulfilledVia='';}o.updatedAt=now;salesSyncRecordLifecycle(o);
   /* Выдан целиком, а в батч ушёл его Recut — остаётся Done, а не «Shipping» (аудит 22.12.2026, №15). */
   if(shippingHasSent(o))shippingSyncOrder(o,now);

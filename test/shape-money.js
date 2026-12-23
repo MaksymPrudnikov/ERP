@@ -49,5 +49,20 @@ module.exports=async function({page,eq}){
   Object.keys(cases).forEach(k=>{const [kind,P,change]=cases[k],card=DB.serviceRate.find(w=>w.id===(k==='found'?'clamp':k)),was=card.station,l=smOrder(smDef(kind,P),'single',change),see=()=>{touch();const s=salesShapeByRef(l.shapeRef),row=salesLineChargeRows(l).find(r=>/^(MI|FEATURE)/.test(r.key)),st=salesPrintRoute(l,soDraft,s,ShapeModule.compute(s)).lites[0].stations.map(x=>x.code).filter(c=>!['CUT','ARRIS','HEAT'].includes(c)).join();return new Set([st,unitRowStation(row),repChargeStation(row)]).size===1?st:[st,unitRowStation(row),repChargeStation(row)].join('/');};
    const a=see();card.station='CNC';const b=see();card.station='';const c=see();card.station=was;touch();out[k]=[a,b,c].join(' ');});return out;
  }),{sandblastFull:'SAND CNC SAND',sandblastPattern:'SAND CNC SAND',mirrorBacker:'SAND CNC SAND',mirrorSealant:'SAND CNC SAND',hinge:'DRILL CNC ',clamp:'DRILL CNC DRILL',patch:'DRILL CNC DRILL',found:'DRILL CNC DRILL'});
+ /* №11, 17: бумага цеха. */
+ eq('обработка на части сторон: в маршруте, на стикере и в Work Order у DXF, 2D sketch и Custom — число сторон, а не seg1 и E:PV1; у прямоугольника — буквы; весь контур — без перечня. Ступенчатый юнит: вырез есть на стикере и меньшего стекла',await t.p.evaluate(()=>{
+  const route=(k,all)=>{const l=smOrder(k==='rect'?Object.assign(newShapeDef('rectangle'),{w:'60',h:'48'}):smDef(k,[[0,0],[60,0],[60,30],[0,48]]),'single',d=>{const n=normalizeShapeDef(d),E=shapeIsDxfSource(n)?ShapeModule.dxfEdges(n):ShapeModule.compute(n).edges;d.edgeOps={};E.forEach((e,i)=>{d.edgeOps[e.id]=[{type:all||i%4===3?'Flat Polish':'Rough Arris'}];});}),s=salesShapeByRef(l.shapeRef);
+    return salesPrintRoute(l,soDraft,s,ShapeModule.compute(s)).lites[0].stations.filter(x=>/ARRIS|POLISH/.test(x.code)).map(x=>x.items.join()).join(' > ');};
+  const box=[[0,0],[60,0],[60,48],[0,48]],step=(def,edge)=>{const l=smOrder(def,'double',d=>{d.lites={'0':{inset:{[edge]:'1'},edgeOps:{},mirror:false}};}),s=salesLineGeometryShape(l);return salesEffectiveCuttingPlan(l,s,soDraft).lites.map(x=>stkShapeOf(x,s).polys.length);};
+  const own=Object.assign(newShapeDef('rectangle'),{w:'60',h:'48',features:[{id:'C1',type:'cutout',x:'10',y:'20',width:'5',height:'5'}]});
+  return {dxf:route('dxf'),sketch:route('sketch'),custom:route('custom'),rect:/^[A-D](, [A-D])+ · Rough Arris > [A-D] · Flat Polish$/.test(route('rect')),all:route('dxf',true),step:[step(smDef('dxf',box,[[[10,20],[15,20],[15,25],[10,25]]]),'seg1'),step(own,'A')]};
+ }),{dxf:'3 sides · Rough Arris > 1 side · Flat Polish',sketch:'3 sides · Rough Arris > 1 side · Flat Polish',custom:'3 sides · Rough Arris > 1 side · Flat Polish',rect:true,all:'Flat Polish',step:[[1,1],[1,1]]});
+ eq('готовый заказ отменили, вернули и проверили (Verify) — статус Ready, а не Verified; Recut заказа New ушёл в батч — номер в истории батчей сразу',await t.p.evaluate(()=>{
+  oqReset();const id=oqOrder(oqCustomer({legalName:'Back Co'}));oqThrough(id,'batched');oqReady(id);const st=()=>salesRecord(id).status,out=[st()];salesSetRecordStatus(id,'cancelled');salesSetRecordStatus(id,'new',{restore:true});out.push(st());salesSetRecordStatus(id,'verified');out.push(st());
+  /* Recut заказа New идёт в батч без Verify. */
+  const b=oqOrder(oqCustomer({legalName:'New Co'})),o=()=>salesRecord(b);oqThrough(b,'batched');oqReady(b);salesSetRecordStatus(b,'cancelled');salesSetRecordStatus(b,'new',{restore:true});
+  const r=recutCreate({orderId:b,where:'OFFICE',reasonId:ncrReasonsFor('OFFICE',{activeOnly:true})[0].id,lines:{[o().lines[0].id]:{on:true,qty:1,which:'unit'}}}),n=glassBatchAssign(glassBatchRows([o()]).filter(x=>!x.reason&&x.cut&&x.piece),{});
+  return {out,recut:r.error||'',status:o().status,history:!!n&&o().batchHistory.includes(n.number)};
+ }),{out:['ready','new','ready'],recut:'',status:'new',history:true});
  eq('shape-money: без ошибок страницы',t.errs,[]);await t.c.close();
 };

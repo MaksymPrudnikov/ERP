@@ -252,8 +252,8 @@ sheet.
 
 ## Found in the drawing — work from the customer’s drawing (Dec 23, 2026)
 
-- Load a DXF (or draw a 2D sketch or a Custom shape). If ERP finds a **Hole**, **Notch**, **Half hole** or **Cutout**, Fabrication opens
-  with the **Found in the drawing** box. Every cut has a number, and the same number is on the drawing.
+- Load a DXF: if ERP finds a **Hole**, **Notch**, **Half hole** or **Cutout**, Fabrication opens with the **Found in the drawing** box. For
+  a 2D sketch and a Custom shape the box waits on the Fabrication tab, and the cut is orange with a number on the drawing. The number is the same.
 - **Holes of the file** are the first row, by diameter: “9 pcs · Ø 7/8”. Before Add to Services they are on the drawing and in the Finished
   DXF, but not on the invoice or in the route. Unticked means it is not a hole: the circle leaves the drawing. After Add they are cards.
 - A row has a picture of the cut, the type of work as a list, the size, the side and the price as on the invoice: for each glass of the unit, by the customer’s price list and the order prices. The type is written once:

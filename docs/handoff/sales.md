@@ -59,7 +59,8 @@
   по одному правилу (`shapePrepareCuttingContour`); W × H строки — к 1/16″,
   продажа — вверх до целого дюйма, как у всех; сплайн по точкам — отказ; Replace DXF заменяет фигуру
   и все отверстия. Frit — от кромок стекла, образец паттерна — в середине. Чертёж DXF — как у обычной, с мм;
-  Clean cut — `edgeClean`. Петля на краю выреза — от его угла, `cutoutId`; на не крайней
+  Clean cut — `edgeClean`. **Найденное на чертеже** (`shape/found-works`, 23.12): нотч, полуотверстие, вырез и круги файла — в счёт и
+  маршрут по Add (`foundWorks`, `ask`); не решено — спрашивает Save revision, и у Recut, не батч; петля руками на выемке — её работа. Петля на краю выреза — от его угла, `cutoutId`; на не крайней
   кромке Custom и Smart — `onEdge`; на скосе — вдоль кромки или ↔ ↕, `dims.<id>.e.by`.
 - **Чертёж цеха** (`shape/slope`, `shape/slope-outs`): малый уход нарисован шире, каждый — под своё число
   (`shapeSlopeNeed`; до 10 % фигуры и 16°), Smart — тоже; рез и размеры — по настоящим точкам. План листа стекла (2D sketch, DXF) — один на перерисовку (`shapeLiteFrame`).
@@ -102,14 +103,14 @@
 - **Количества работ — в строке при Save** (`line.measure`, 27.10): Save считает по фигуре правленую строку, прочие держит
   до Update prices (14.12); отпечаток `salesMeasureSig`
   с меткой `SALES_MEASURE_RULES` (`inches-4`, 18.12); сменили правило — сменить метку: старые строки в простое
-  пишутся заново, как при Save, суммы те же (`salesMeasureRefreshAuto`; сторожа `line-measure`, `measure-refresh`).
+  пишутся заново, как при Save, суммы те же (`salesMeasureRefreshAuto`).
 - **Большой заказ** (от 100 строк) сохраняется в фоне с процентом, заказ read-only, «Saved» — после записи.
   Количество > 2000 — вопрос при Save.
 - Окно **Production** из Sales (правый клик): где стекло, долли под станцией (08.11). **Cut preview** — только
-  просмотр, ничего не пишет (02.10); свой разовый размер листа и поле у «No sheet size» — только в окне (01.12). Сервис «+»: работа Master Data или свой разовый (только деньги, без станции).
+  просмотр (02.10); свой размер листа — только в окне (01.12). Сервис «+»: работа Master Data или свой разовый (только деньги, без станции).
 - Список Sales: Open и Delete над таблицей; Draft — своя кнопка; колонка Invoice с «Not invoiced · N d»; Created by
   скрыта (11.10); Activity log — коротко (02.10). Cost/Margin — Cost & margin.
-- **Письмо Gmail в заказе** (15.11): письмо — второстепенное, как контакт: конверт с числом веток у
+- **Письмо Gmail в заказе** (15.11): конверт с числом веток у
   поля Customer, строка писем под шапкой на месте строки контакта. Привязка — одна на ветку,
   пишется сразу, без Save, и у закрытого заказа; **сама система ничего не привязывает и ничего не угадывает**. Текст
   письма не хранится. Copy писем не копирует, ревизия квоты и Convert — переносят. В Sales — конверт в ячейке PO, колонка Email — в ⚙ Columns, `Open email`
@@ -119,15 +120,14 @@
 - Сборы — `salesApplyOrderCharges` (база сбора — вещи с ним в наборе: `salesOrderChargeDeltas`, работа — снимок
   `snap:svcOn:` в priceBook, Save пишет всегда), окно — `salesOrderChargesPanel`, под итогом — базы (`salesChargeBasesHTML`).
 - Заказ — параметр расчёта: `salesOrderCommercialTotals(order)`, чужой заказ — `salesOrderArg`; `soDraft` только для
-  открытого в Sales (этап 4 «до 10»). Расчёт строки `erp/sales/line-metrics`, работы `line-measure`, фигура
+  открытого в Sales. Расчёт строки `erp/sales/line-metrics`, работы `line-measure`, фигура
   `salesLineCutRect`, Save в фоне `save-job.js`, журнал `order-log.js` (`DB.orderEvent`), Hold `line-hold.js`.
-- Экраны Sales, фигуры, списки — без кода в разметке (действия `onAct`, см. Общее): поле шапки заказа пишет в
-  черновик через `salesDraftSet(k,v)`, поле строки — `salesLineSet(i,k,v)`, окна Hold — `salesLineHoldField`.
+- Поле шапки заказа пишет в черновик через `salesDraftSet(k,v)`, строки — `salesLineSet(i,k,v)`, окна Hold — `salesLineHoldField`.
 - Цены: `salesBook`, `salesPriceBookOf`; надбавки `surchargeRates`, `salesSurcharges`; минимум `salesMinAreaFor`.
 - Письма Gmail: `erp/sales/order-emails.js`, шаблоны ответов `mail-templates.js`, прогресс заказа `order-progress.js`,
   адрес `#order=<номер>` (`salesOrderHashOpen`), мост для панели `erp/mail-bridge.js`, чертежи одним PDF
-  `erp/documents/drawings-pdf.js`; расширение `extension/gmail/`. Подробно — `extension/gmail/README.md`.
-- Сторожа: `test/order-totals.js` + эталоны `order-totals-fixture.js`, `money`, `line-metrics`, `line-measure`, `order-keeps`,
+  `erp/documents/drawings-pdf.js`; расширение — `extension/gmail/README.md`.
+- Сторожа: `test/order-totals.js` + эталоны `order-totals-fixture.js`, `money`, `line-metrics`, `line-measure`, `measure-refresh`, `found-works`, `shape-money`, `order-keeps`,
   `shape-cut-billing`, `order-delete`, `order-draft`, `copy-order`, `unit-cancel`, `batched-line-qty`, `dxf-import`,
   `quotes`, `lifecycle`, `save-job`, `order-emails`, `mail-bridge`, `gmail-extension`.
 

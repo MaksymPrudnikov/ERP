@@ -392,7 +392,8 @@ function salesSetRecordStatusCommand(orderId,next,opts){
  if(next==='done'&&!opts.back)o.fulfilledVia=opts.delivery==='delivery'?'delivery':opts.delivery==='pickup'?'pickup':o.delivery;
  o.status=next;o.updatedAt=now;
  if(next==='verified'&&!opts.back){o.productionUnbatchVerify=false;glassPieceEnsure(o);}
- if(next==='verified'&&(salesStockOnly(o)||unbatchVerify)||next==='batched'&&shippingHasSent(o))shippingSyncOrder(o,now);
+ /* Заказ отменили и вернули, а стекло уже делали: Verify — по тому, что готово, а не просто Verified (аудит 23.12.2026, №18). */
+ if(next==='verified'&&(salesStockOnly(o)||unbatchVerify||!opts.back)||next==='batched'&&shippingHasSent(o))shippingSyncOrder(o,now);
  if(next==='cancelled'){o.fulfilledVia='';finReleaseOrder(o.id);}
  salesSyncRecordLifecycle(o);
  if(!opts.deferTouch)touch();

@@ -141,5 +141,11 @@ module.exports=async function({page,eq}){
   sEdit=null;sDraft=null;salesBridge=null;let lost=0,n=0;[[10.6875,2.5,2],[10.75,3.125,5],[11.4375,3,3.375]].forEach(q=>{const d=fwDef2([[0,0],[q[0],0],[q[0],1.75],[q[0]+q[1],1.75],[q[0]+q[1],0],[40,0],[40,60],[q[2],60]]);d.foundWorks={[shapeFoundWorks(d)[0].key]:'cnc'};d.source.preview.segments.forEach(s=>{if(shapeLaySet(d,'edge',s.at).ok){n++;if(shapeFoundPicked(d).length!==1)lost++;}});});
   window.alert=was;out.turn=[n>15,lost];return out;
  }),{start:['Hinge 6 × 3 hinge'],near:['Hinge 6 × 3 hinge'],far:['Hinge 6 × 3 hinge'],wide:['Notch 14 × 3 cnc'],gone:[[],'1 work of a removed cut left Services.'],turn:[true,0]});
+ eq('выемка и вырез на чертеже — без заливки, как обычный вырез («почему нотчи и прочие выглядят заполненными», 23.12.2026): неучтённое на экране — оранжевой линией, на кромке без захода; добавленное и печать — у нотча только контур стекла, у выреза внутри — своя линия',await t.p.evaluate(async()=>{
+  const out={},paths=root=>[...root.querySelectorAll('path.shape-found-mark')].map(x=>[getComputedStyle(x).fill,/Z$/.test(x.getAttribute('d'))].join(' ')),cuts=root=>[...root.querySelectorAll('path.shape-feature')].map(x=>x.getAttribute('fill')+' '+/Z$/.test(x.getAttribute('d')));
+  for(const k of ['slot','cut','big']){fwOpen();await fwLoad(k);const pic=[...document.querySelectorAll('.shape-found-row:not([data-found-hole]) .shape-found-pic path')].map(x=>getComputedStyle(x).fill).join(),fresh=paths(document);document.querySelector('[data-found-add]').click();const added=[paths(document),cuts(document)];saveShape();
+   const d=document.createElement('div');d.innerHTML=salesLineDrawing(soDraft.lines[0],null,null,soDraft).html;out[k]=[pic,fresh,added,[paths(d),cuts(d)]];}
+  return out;
+ }),{slot:['none',['none false'],[[],[]],[[],[]]],cut:['none',['none true'],[[],['none true']],[[],['none true']]],big:['none',['none false'],[[],[]],[[],[]]]});
  eq('found-works: без ошибок страницы',t.errs,[]);await t.c.close();
 };
