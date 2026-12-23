@@ -156,7 +156,7 @@ function shapeMuntinGapSvg(T,g){
 const SHAPE_MUNTIN_DIM='mb:',SHAPE_MUNTIN_COL_GAP=24;
 /* Число размера раскладки — без знака дюйма (владелец, 08.12.2026: «и так ясно, что используем»); на листе в мм — мм. */
 function shapeMbMm(T){return !!(T&&(T.metric||T.inchMark));}
-function shapeMbText(T,v){return shapeMbMm(T)?shapeMetricFormat(v*SHAPE_MM_PER_INCH):frac64(v);}
+function shapeMbText(T,v){return shapeMbMm(T)?shapeMetricFormat(v*SHAPE_MM_PER_INCH):dimPrint(v,frac64(v));}
 /* Где стоят ряд и столбец размеров в свету: обычное место — 0.94 высоты и 0.86
    ширины; если там число встаёт на бар, на кромку или на линию другого размера —
    другое место той же ячейки или другая ячейка (у Prairie — средняя). Число
@@ -200,7 +200,7 @@ function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX){
     var p=f(a),q=f(b);
     return a+(b-a)*(px-p)/((q-p)||1);
   }
-  function width(c){return shapeMbText(T,c[1]-c[0]).length*10.8;}
+  function width(c){return dimPrintWide(shapeMbText(T,c[1]-c[0])).length*10.8;}
   /* Линия задевает рамку b: x — вертикальная, без x — горизонтальная y. */
   function on(b,x,y,gap){
     return x!=null?b.x<x+gap&&b.x+b.w>x-gap:b.y<y+gap&&b.y+b.h>y-gap;
@@ -216,12 +216,13 @@ function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX){
     return (onBar?3:0)+(onNumber?2.5:0)+(offGlass(b)?2:0);
   }
   /* Рамка числа: в ряду ширин (число над линией y) и в столбце высот (слева от линии x). tight — число шире ячейки и
-     повёрнуто. */
+     повёрнуто. pair — вторая строка у «in + mm». */
+  var pair=shapeMbText(T,1).indexOf(DIM_ALT)>=0?15:0;
   function rowBox(m,tight,w,y){
-    return tight?{x:m-8,y:y-12-w,w:16,h:w+14}:{x:m-w/2,y:y-28,w:w,h:30};
+    return tight?{x:m-8,y:y-12-w,w:16,h:w+14}:{x:m-w/2,y:y-28-pair,w:w,h:30+pair};
   }
   function colBox(m,tight,w,x){
-    return tight?{x:x-8-w,y:m-8,w:w+10,h:15}:{x:x-36,y:m-w/2,w:38,h:w};
+    return tight?{x:x-8-w,y:m-8,w:w+10,h:15+pair}:{x:x-36-pair,y:m-w/2,w:38+pair,h:w};
   }
   /* Число ячейки [a, c]: по центру, а задевает линию line другого размера — по одну её сторону. */
   function spot(a,c,w,box,pos,line,vertical){
@@ -275,9 +276,9 @@ function shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX){
   }
 
   var xs=[at.x(left+(right-left)*.86)],ys=[at.y(bottom+(top-bottom)*.94)];
-  if(H.length)(V.length?V:[[left,right]]).slice().reverse().forEach(function(c){xs.push(at.x(c[1])-7,at.x(c[0])+40);});
+  if(H.length)(V.length?V:[[left,right]]).slice().reverse().forEach(function(c){xs.push(at.x(c[1])-7,at.x(c[0])+40+pair);});
   if(outX!=null)xs.push(outX);
-  if(V.length)(H.length?H:[[bottom,top]]).slice().reverse().forEach(function(c){ys.push(at.y(c[1])+36,at.y(c[0])-10);});
+  if(V.length)(H.length?H:[[bottom,top]]).slice().reverse().forEach(function(c){ys.push(at.y(c[1])+36+pair,at.y(c[0])-10);});
   var best=null;
   ys.forEach(function(y,j){
     xs.forEach(function(x,i){
@@ -331,7 +332,7 @@ function shapeMuntinSightlineSvg(T,g,half){
     /* Столбец снаружи слева: линия за кромкой, выносные от кромки, число наружу. */
     if(outside)return chain(id,value,cls,q,{axis:'v',vertical:true,a:[box.left,a],b:[box.left,c],pos:place.outX,flat:flat,witness:true});
     var xx=at.x(x);
-    return chain(id,value,cls,q,{axis:'v',vertical:true,a:[xx,a],b:[xx,c],pos:xx,flat:flat});
+    return chain(id,value,cls,q,{axis:'v',vertical:true,a:[xx,a],b:[xx,c],pos:xx,flat:flat,side:q&&q.side||-1});
   }
   /* Места баров g.v, g.h — от края раскладки; на листе — точки фигуры: у Smart с уходом влево, Corner Offset, Custom не от
      нуля и меньшего стекла ступенчатого пакета край не в нуле. */
@@ -341,8 +342,12 @@ function shapeMuntinSightlineSvg(T,g,half){
   var place=shapeMuntinDimPlace(T,at,half,left,right,bottom,top,v,h,outX),rowY=place.y,colX=place.x;
   T.munLeft=place.outX!=null;
   /* Зазор подписан отдельно — по нему видно, откуда идёт отсчёт; число — за кромкой. */
-  out+=dimH('gx',b.minX,left,ix,'gap',{m:shapeAt(T,[b.minX,rowY])[0]-11,tight:true});
-  out+=dimV('gy',b.minY,bottom,iy,'gap',{m:shapeAt(T,[colX,b.minY])[1]+11,tight:true});
+  var off=shapeMbText(T,iy).indexOf(DIM_ALT)>=0?18:11; /* «in + mm» — две строки, дальше от кромки */
+  out+=dimH('gx',b.minX,left,ix,'gap',{m:shapeAt(T,[b.minX,rowY])[0]-off,tight:true});
+  /* Под серединой стекла стоит габарит (у круга — прямо под кромкой): число зазора — с другой стороны своей линии. */
+  var gyX=at.x(colX),mid=(box.left+box.right)/2,clash=dimPrintWide(shapeDrawingDim(T.W)).length*5.4+6;
+  var gyLeft=gyX-8-dimPrintWide(shapeMbText(T,iy)).length*10.8,gySide=gyX-8>mid-clash&&gyLeft<mid+clash&&gyX>=mid?1:-1;
+  out+=dimV('gy',b.minY,bottom,iy,'gap',{m:shapeAt(T,[colX,b.minY])[1]+off,tight:true,side:gySide});
   var prev=left,n=0;
   v.forEach(function(x){
     n++;

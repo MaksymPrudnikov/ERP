@@ -505,10 +505,15 @@ function shapeMetricLayerSvg(result,F,L,metric,opts){
 /* Где ищут свободное место подписи ступенчатого юнита: у фигуры из точек — на плане листа; у остальных с Muntin — среди
    баров, их размеров и полосы герметика (бары стоят по середине меньшего стекла — там же, где его размеры и «Lite 1»,
    23.12.2026); без Muntin подписи на обычных местах — null. */
+/* Рамка числа с двумя единицами («in + mm»): вторая строка — от линии наружу. */
+function shapeStepPair(o,boxes){
+  if(String(o.text||'').indexOf(DIM_ALT)<0)return boxes;
+  return boxes.map(function(b){return o.vertical?{x:b.x-(o.side>0?0:14),y:b.y,w:b.w+14,h:b.h}:{x:b.x,y:b.y-(o.side>0?0:14),w:b.w,h:b.h+14};});
+}
 function shapeStepRoom(F,busy,points,inner){
   var dxf=F.plan&&F.plan.dxf,bars=busy&&busy.bars&&points?busy.bars(F,points):[];
   if(!bars.length)return dxf?F:null;
-  var Z=dxf?F:{lines:[],bars:bars,blocks:bars.concat([].concat.apply([],(busy.dims?busy.dims(F,points):[]).map(function(o){return shapeSlopeChainBoxes(o);})))};
+  var Z=dxf?F:{lines:[],bars:bars,blocks:bars.concat([].concat.apply([],(busy.dims?busy.dims(F,points):[]).map(function(o){return shapeStepPair(o,shapeSlopeChainBoxes(o));})))};
   inner.forEach(function(Q){Z.lines=Z.lines.concat(Q.map(function(p,i){return {p:p,q:Q[(i+1)%Q.length]};}));});
   return Z;
 }
@@ -570,7 +575,7 @@ function shapeStepOverlaySvg(result,F,L,step,ann,metricMode,busy){
    («ALL SIDES») на gap ниже: место нужно обеим. */
 function shapeStepSpot(F,text,size,spots,take,below,gap){
   var at=function(p){
-    var r=p[2]*Math.PI/180,box=function(t,d){return shapeSlopeTurned(p[0]-Math.sin(r)*d,p[1]+Math.cos(r)*d,shapeSlopeWide(t,size),size+2,r);};
+    var r=p[2]*Math.PI/180,box=function(t,d){return shapeSlopeTurned(p[0]-Math.sin(r)*d,p[1]+Math.cos(r)*d,shapeSlopeWide(t,size),size+(String(t).indexOf(DIM_ALT)<0?2:16),r);};
     return below?box(text,0).concat(box(below,gap)):box(text,0);
   },find=function(ok){return spots.filter(function(p){return at(p).every(ok);})[0];};
   /* Свободного места нет — хотя бы не на чужой подписи (линия под числом терпима), а нет и такого — не под баром: он сплошной. */
@@ -1108,7 +1113,8 @@ function shapeProductionSvg(result,opts){
     /* Габарит — сразу за подписями сторон этой стороны (подпись ширины стоит
        над линией, между деталью и линией; подпись высоты — снаружи линии).
        Раньше 118 и 128 px запаса: деталь на листе выходила мелкой. */
-    var wy=L.box.bottom+Math.max(34,edgeExt.B+36)+shapeAnnUiShift(annOpts,wKey),hx=L.box.left-Math.max(24,edgeExt.L+14)-shapeAnnUiShift(annOpts,hKey);
+    var pair=shapeDrawingDim(F.W).indexOf(DIM_ALT)>=0?16:0; /* «in + mm» — две строки между деталью и линией */
+    var wy=L.box.bottom+Math.max(34,edgeExt.B+36)+pair+shapeAnnUiShift(annOpts,wKey),hx=L.box.left-Math.max(24,edgeExt.L+14)-pair-shapeAnnUiShift(annOpts,hKey);
     if(!edgeExt.fullW)o+=shapeAnnUiWrap(annOpts,wKey,shapeDimH(L.box.left,L.box.right,wy,shapeDrawingDim(F.W),null,annOpts,'overall:width'),(L.box.left+L.box.right)/2,wy+28,F);
     if(!edgeExt.fullH)o+=shapeAnnUiWrap(annOpts,hKey,shapeDimV(hx,L.box.top,L.box.bottom,shapeDrawingDim(F.H),null,annOpts,'overall:height'),hx-58,(L.box.top+L.box.bottom)/2,F);
   }

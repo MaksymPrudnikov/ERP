@@ -126,6 +126,18 @@ module.exports=async function({page,eq}){
  }),{'one size':[0,[37,50],[49.125,36.125],'17 3/4 | 17 3/4 // 24 1/4 | 24 1/4',7.1,[]],'4 left and top':[0,[33,46],[45.125,32.125],'15 3/4 | 15 3/4 // 22 1/4 | 22 1/4',6.44,[]],
   'lite 2':[0,[33,46],[45.125,32.125],'15 3/4 | 15 3/4 // 22 1/4 | 22 1/4',6.44,[]],both:[2,[32,50],[49.125,31.125],'15 1/4 | 15 1/4 // 24 1/4 | 24 1/4',6.69,[]],
   'triple, cavity 1':[1,[37,50],[49.125,36.125],'17 3/4 | 17 3/4 // 24 1/4 | 24 1/4',7.1,[]],'triple, cavity 2':[0,[31,44],[43.125,30.125],'14 3/4 | 14 3/4 // 21 1/4 | 21 1/4',6.1,[]]});
+ /* Владелец, 23.12.2026: «исправь на круге 7/16, чтобы не налезало на 37». Числа Muntin оставались в дюймах и на листе в мм (v5.439). */
+ eq('Show in: числа Muntin — в единицах листа (in, mm, in + mm); число зазора не лежит на других подписях, и на круге',await p.evaluate(()=>{
+  const out={};
+  for(const [n,set] of [['circle 37',()=>{setShapeType('circle');sDraft.w='37';sDraft.h='37';}],['circle 20',()=>{setShapeType('circle');sDraft.w='20';sDraft.h='20';}],['rectangle',mbBox('37','50')]])for(const u of ['in','mm','both']){
+   mbOpen(set);setShapeUnits(u);render();
+   const all=[...document.querySelectorAll('#shapeLivePreview svg text')].filter(t=>t.textContent.trim()).map(t=>({t:t.textContent.trim(),r:t.getBoundingClientRect(),k:(t.closest('[data-mb-dim]')||{getAttribute:()=>''}).getAttribute('data-mb-dim')}));
+   const hit=[];all.filter(a=>/mb:g[xy]$/.test(a.k)).forEach(a=>all.forEach(b=>{if(b!==a&&Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left)>1.5&&Math.min(a.r.bottom,b.r.bottom)-Math.max(a.r.top,b.r.top)>3)hit.push(a.t+' / '+b.t);}));
+   out[n+' '+u]=[(all.find(a=>/mb:gy$/.test(a.k))||{t:''}).t,all.find(a=>/mb:cv1$/.test(a.k)).t,hit];}
+  setShapeUnits('in');return out;
+ }),{'circle 37 in':['7/16','17 3/4',[]],'circle 37 mm':['11.1','450.9',[]],'circle 37 both':['7/16(11.1 mm)','17 3/4(450.9 mm)',[]],
+  'circle 20 in':['7/16','9 1/4',[]],'circle 20 mm':['11.1','235',[]],'circle 20 both':['7/16(11.1 mm)','9 1/4(235 mm)',[]],
+  'rectangle in':['','17 3/4',[]],'rectangle mm':['','450.9',[]],'rectangle both':['','17 3/4(450.9 mm)',[]]});
  eq('аудит подписей: меню вертикальной подписи кромки и панель размера отверстия — не на числе; кнопки меню — поверх листа; число раскладки не на размере фурнитуры',await p.evaluate(()=>{
   tab='configurators';openShapeNew('custom');sDraft.polygon=[[0,0],[0,85.1875],[32.4375,85.1875],[32.4375,0]].map((q,i)=>({id:'PV'+(i+1),x:String(q[0]),y:String(q[1])}));
   const mk=o=>shapeNormalizeManufacturingItem(Object.assign({id:shapeNewEntityId('mi-'),note:''},o));
