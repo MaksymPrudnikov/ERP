@@ -218,6 +218,8 @@ bounding size.
   The same for edge-work inches (Flat Polish, arris, Lami Polish, CNC) and mirror sealant: a shape 42 × 30 with a point at
   30.0001 — Flat Polish 144″, like the perimeter (before Dec 5, 2026 it was 145).
 - A shape is anything that is not a rectangle, DXF and 2D sketch. A rectangle with holes, cutouts and radii — by its size.
+- **Heat Soak** counts by the W × H rectangle of the shape, however it was entered: a 60 × 48 triangle is 20 ft². **Sandblast** and
+  **Mirror backer** count by the area of the glass itself (10 ft²), **Mirror sealant** by its edge; the same for DXF and 2D sketch (Dec 23, 2026).
 - A radius on a corner next to a notch does not change the cutting rectangle: 48 × 60 with a notch and radii is cut from 48 × 60.
 - In the line, under the Rounded Area number — `cut 40 × 61`; the area window (click the cell) shows the math:
   finished size + border by side → cutting rectangle.

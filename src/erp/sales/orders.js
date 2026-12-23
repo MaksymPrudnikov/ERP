@@ -1435,6 +1435,9 @@ function salesGlazingChargeRows(line,areaFt2,order){
  const m=(order&&Array.isArray(order.makeups)?order.makeups:[]).find(x=>x.id===line.makeupId);
  if(!m)return rows;
  const frit=Object.create(null),spandrel=Object.create(null),seq=[];
+ /* Heat Soak фигуры — по её прямоугольнику, как стекло и фрит (владелец, 23.12.2026: «прямоугольник бери»). Раньше Custom и Smart
+    шли по контуру, а тот же контур из DXF — по габариту: одно стекло, две цены. */
+ const a=salesLineAreas(line,order),soak=a&&a.valid?a.width*a.height/144:area;
  (m.panes||[]).forEach(function(p,i){
   /* Ключ плиты: outer 0, inner 1 (как до средних стёкол), m1 2, m2 3. */
   const targets=p.category==='laminated'?salesLamSides(p).map(k=>[p.laminated[k],k]):[[p,'']];
@@ -1442,7 +1445,7 @@ function salesGlazingChargeRows(line,areaFt2,order){
    const ply=t[0],j=t[1]==='inner'?1:t[1]==='m1'?2:t[1]==='m2'?3:0;
    if(!ply||!ply.heatSoak||ply.heatTreatmentId!=='HT-FT')return;
    const mm=salesPlyThicknessMm(ply),label='Lite '+(i+1)+(p.category==='laminated'?salesLamLetter(p,t[1]):'');
-   rows.push(salesChargeRow('HEATSOAK:'+p.id+':'+j+':'+mm,'Heat Soak · '+label+' · '+mm+' mm',area,'ft²',salesCatalogRate('heat_soak',salesPricingFor({},order)),'Makeup'));
+   rows.push(salesChargeRow('HEATSOAK:'+p.id+':'+j+':'+mm,'Heat Soak · '+label+' · '+mm+' mm',soak,'ft²',salesCatalogRate('heat_soak',salesPricingFor({},order)),'Makeup'));
   });
   if(p.category==='spandrel'){
    const id=(p.spandrel&&p.spandrel.productId)||'';
@@ -1464,7 +1467,7 @@ function salesGlazingChargeRows(line,areaFt2,order){
     самодостаточный айтем»). Площадь — коммерческая, как у стекла и в Spiel
     (стороны вверх до дюйма, вверх до десятой ft²), не меньше минимума
     карточки или числа заказа по макапу. Периметр — как у материалов. */
- const a=salesLineAreas(line,order),base=a&&a.valid?a.rounded:area;
+ const base=a&&a.valid?a.rounded:area;
  seq.forEach(function(k){
   const isFrit=k.indexOf('frit:')===0,table=isFrit?'fritProduct':'spandrelProduct';
   const g=isFrit?frit[k]:spandrel[k];
@@ -1492,7 +1495,7 @@ function salesGlazeUnit(u){return SALES_GLAZE_UNITS.includes(u)?u:'sqft';}
    фрит наносят и на прямоугольник, у которого никакого Shape нет. */
 function salesLineAreaFt2(line,order){
  const s=salesLineUnitShape(line,order);
- if(s){const r=ShapeModule.compute(s);if(r&&r.valid)return r.area/144;}
+ if(s){const r=ShapeModule.compute(s);if(r&&(r.valid||r.externalFile&&r.sourceValid))return r.area/144;}
  const w=(+(line&&line.width16)||0)/16,h=(+(line&&line.height16)||0)/16;
   return (w>0&&h>0)?(w*h)/144:0;
 }
@@ -1772,10 +1775,11 @@ function salesMuntinChargeRows(line,order){
  /* Ключ строки прежний (MUNTIN:section): ручная ставка заказа и отчёты по нему. */
  return [salesChargeRow('MUNTIN:section',SALES_MUNTIN_LABEL[by],n,by==='length'?'ft':'pc',salesMuntinCatalogRate(order,line),'Shape')];
 }
-/* Раскладка задана, а на этом размере её не построить: на чертеже баров нет. */
+/* Раскладка задана, а на этом размере её не построить: на чертеже баров нет. 2D sketch — тоже (compute() у него valid:false); на
+   фигуре из DXF Muntin не чертится никогда. */
 function salesMuntinMisfit(line){
  const m=salesLineMuntin(line);if(!m||!(m.verticalBars||m.horizontalBars))return false;
- const s=salesShapeByRef(line.shapeRef),r=s&&ShapeModule.compute(s);return !!(r&&r.valid)&&!shapeMuntinGeoFor(s);
+ const s=salesShapeByRef(line.shapeRef),r=s&&ShapeModule.compute(s);return !!(r&&(r.valid||r.sourceValid&&shapeIsSketch(s)))&&!shapeMuntinGeoFor(s);
 }
 function salesMuntinWarnings(order){
  return (order.lines||[]).map((l,i)=>salesLineAllowsMuntin(l,order)&&salesMuntinMisfit(l)?'Line '+(i+1)+': the muntin bars do not fit '+(salesDimFrom16(l.width16)||'?')+' × '+(salesDimFrom16(l.height16)||'?')+'″ — no bars on the drawing.':'').filter(Boolean);

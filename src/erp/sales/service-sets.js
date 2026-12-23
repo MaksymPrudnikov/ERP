@@ -567,9 +567,8 @@ salesLineChargeRowsRaw=function(line,draft,order){
   /* Метки на поверхности живут на ОДНОМ стекле, поэтому не множатся: см.
      salesThickestGlassCtx. */
   parts.forEach(function(part){
-    var marked=part.shape?ShapeModule.compute(part.shape):null,markValid=marked&&marked.valid;
-    var sandArea=markValid?marked.area/144:0,markPerimeter=markValid?salesShapePerimeterIn(marked):0;
-    put(part,salesSurfaceMarkChargeRows(salesMarkFeatures(part.shape&&part.shape.features,salesShapeSurfaces(line,part.lite,order)),salesThickestGlassCtx(line,order,part.on),sandArea,markPerimeter,markValid?shapeResultEdges(marked):null));
+    var glass=salesMarkGeometry(part.shape);
+    put(part,salesSurfaceMarkChargeRows(salesMarkFeatures(part.shape&&part.shape.features,salesShapeSurfaces(line,part.lite,order)),salesThickestGlassCtx(line,order,part.on),glass?glass.area:0,glass?glass.perimeter:0,glass?glass.edges:null));
   });
   /* Кромка тарифицируется ПО ЛАЙТАМ: у пакета 10 + 6 обрабатываются два разных
      стекла, каждое по своей ставке. Раньше строка считалась одним куском, и на
@@ -638,6 +637,16 @@ salesLineChargeRowsRaw=function(line,draft,order){
   });
   return salesWorkMinArea(line,rows,order).filter(function(row){return row.basis>0;});
 };
+/* Готовое стекло для работ по поверхности: ft², периметр, кромки. У DXF и 2D sketch ShapeModule.compute() всегда отвечает
+   valid:false (их контур — не геометрия ERP), и Sandblast, Mirror backer и sealant на них шли в счёт за 0 (аудит 23.12.2026, №1). */
+function salesMarkGeometry(shape){
+  if(!shape)return null;
+  var dxf=shapeIsDxfSource(shape),r=dxf?ShapeModule.dxfProductionResult(shape):ShapeModule.compute(shape);
+  if(!r||!(dxf?r.sourceValid:r.valid))return null;
+  /* Вырез внутри файла — не стекло: у остальных фигур compute() его уже вычел. */
+  var cut=dxf?shapeDxfCutouts(shape).reduce(function(n,c){return n+Math.abs(fabSignedArea(c.points));},0):0;
+  return {area:(r.area-cut)/144,perimeter:salesShapePerimeterIn(r),edges:shapeResultEdges(r)};
+}
 /* Формы строки и стёкла, которые на них живут: своя форма (Own shape) — у своего стекла, общая — у остальных. До 22.12.2026 счёт
    читал только общую: Sandblast, отверстия и вырезы своей формы клиенту не ставились (владелец: «я выбрал сандбласт для
    определённого стекла»). Своих форм нет — одна часть на все стёкла, счёт прежний. */
