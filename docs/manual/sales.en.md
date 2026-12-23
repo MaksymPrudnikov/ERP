@@ -248,6 +248,34 @@ sheet.
   meet and is not cut off. A 96 × 12 transom, 10 mm, 1/8″ polish, is cut 98.133 × 12.267. A corner sharper than 3° is refused, and ERP
   says which corner it is.
 
+## Found in the drawing — work from the customer’s drawing (Dec 23, 2026)
+
+- Load a DXF (or draw a 2D sketch or a Custom shape). If ERP finds a **Hole**, **Notch**, **Half hole** or **Cutout**, Fabrication opens
+  with the **Found in the drawing** box. Every cut has a number, and the same number is on the drawing.
+- **Holes of the file** are the first row, by diameter: “9 pcs · Ø 7/8”. Before Add to Services they are on the drawing and in the Finished
+  DXF, but not on the invoice or in the route. Unticked means it is not a hole: the circle leaves the drawing. After Add they are cards.
+- A row has a picture of the cut, the type of work as a list, the size, the side and the price from Data → Works. The type is written once:
+  change it, and the name on the drawing, the price and the total on the button change. Equal cuts on one side are one row (“2 pcs”).
+- A cut on the edge is **Notch CNC**, **Notch by hand**, **Hinge**, **Clamp** or **Patch**. In the file they are the same lines, so ERP
+  compares the size with the cutouts of the hardware library (to 1/32″): a hinge size gives Hinge, a clamp size Clamp, a patch size Patch;
+  no match gives Notch CNC. The matching models are in the hint of the list. A model without cutout numbers (clamps SCU4, UC77, Zoom,
+  ZenZone) cannot be found: enter its cutout in **+ Clamp** → **✎ Edit**. A cut wider than 12″ or with steps is always a notch.
+- A half hole is **Half hole drill** (price of a hole of that size) or **Half hole CNC** (price of a notch); next to a notch it starts as
+  CNC, a single one as drill. A cut inside the glass is **Cutout**.
+- **Cuts on the edge are measured to their centre**, like a clamp placed in ERP: two hinges on 78″ are 9 1/4 · 59 1/2 · 9 1/4. A half
+  hole too. Click the number: **centre** or **edge**. A cut wider than 12″ is measured to its edges. Only for a DXF file.
+- **Add to Services** puts the work on the invoice and in the route, and the box closes. The name, size and place of a cut are always on
+  the drawing. An unticked row is not
+  needed. **Not now** adds nothing; Save asks “Found in the drawing, not in Services”, and you can still save.
+- Added work is listed below in the same rows: change the type, or remove it with **×**. The × in the line Services window works too.
+- In laminated glass and sealed units the work is charged for each glass, like a hole. A cut corner is not offered: the table cuts it.
+- **A cutout inside a DXF** is loaded exactly as in the file: straight, slanted or curved, in straight and slanted glass. The drawing
+  has its size, R and the distances from **the centre of the cutout** at 90° to the two nearest sides of the glass (as for holes; the centre
+  has a cross, and for a slanted cutout it is the centre of its size, 16 × 12); a slanted cutout also has the length of
+  each side, measured to the corner without the radius; the Finished DXF has it on the CUTOUTS layer, and the table does not cut it. Circles inside the cutout are its corner drilling, not holes. A circle
+  across the edge of a cutout is refused: join the lines into one outline.
+- More than six holes: the drawing says “12 × Ø 7/8”, sizes are shown for the picked hole; **Show** in its card keeps them on the print.
+
 ## Pasting rows from Excel (Paste Excel Rows)
 
 - Columns — Qty | Width | Height | Mark: select a block in Excel, click a cell of the window and paste.
@@ -414,7 +442,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   With Rectangle a sloped top runs on to the corner: the cut can be taller than the glass.
 - **A notch larger than the rest of the side** is allowed in Smart (37 × 71 with a 20 × 51 notch: A 71, B 37, C 20, E 51, F 20).
   Top notches that run into each other — “the corner notches overlap”. In Smart the notch has its own work (Hand notch / CNC
-  notch); for Custom, 2D sketch and DXF add it yourself (+ Add service).
+  notch); for Custom, 2D sketch and DXF the **Found in the drawing** box offers it (below).
 - **DXF files from ERP are lines and arcs** (Finished DXF with and without cutouts, Cutting DXF, the check file, a lite DXF):
   a radius is one ARC, with points only at its start and end where it meets the lines; a circle is one CIRCLE, as in Smart
   glass files (owner, 10 Dec 2026). Hardware cutouts and window corner radii keep their exact numbers (R 3/16, R 3/8,

@@ -227,9 +227,9 @@ function shapeGeometryBodyHTML(geo){
 function shapeCutoutItemCount(){
   var external=shapeIsDxfSource(sDraft),
       annotations=shapeStampFeatures().length+shapeSurfaceMarkFeatures().length,
-      marks=shapeManufacturingItems().length+annotations,
+      marks=shapeServiceEntries().length+annotations,
       cuts=external?0:(sDraft.features||[]).filter(function(f){return !shapeIsPointMark(f);}).length;
-  return marks+cuts+shapeNotchCorners().length;
+  return marks+cuts+shapeNotchCorners().length+shapeFoundPicked(sDraft).length;
 }
 function shapeCutoutEditor(geo,workspace){
   var external=shapeIsDxfSource(sDraft),total=shapeCutoutItemCount();

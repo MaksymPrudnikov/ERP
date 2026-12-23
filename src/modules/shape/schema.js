@@ -178,6 +178,9 @@ function shapeNormalizeDxfPreview(raw){
   var width16=Math.max(0,Math.floor(+raw.width16||0)),height16=Math.max(0,Math.floor(+raw.height16||0));
   var out={units:raw.units==='in'?'in':'',points:clean,width16:width16,height16:height16},segments=shapeNormalizeDxfSegments(raw.segments,clean.length);
   if(segments)out.segments=segments;
+  /* Вырезы внутри стекла — часть контура файла: в его координатах, точно (владелец, 22.12.2026). */
+  var cuts=(Array.isArray(raw.cutouts)?raw.cutouts:[]).map(function(c){return (Array.isArray(c)?c:[]).map(function(p){return [shapeDxfCoord((p||[])[0]),shapeDxfCoord((p||[])[1])];});}).filter(function(c){return c.length>=3&&c.every(function(p){return isFinite(p[0])&&isFinite(p[1]);});});
+  if(cuts.length)out.cutouts=cuts;
   return out;
 }
 function shapeNormalizeSource(raw){
@@ -265,6 +268,9 @@ function shapeNormalizeManufacturingItem(raw){
     /* exact — отверстие, повёрнутое вместе с фигурой (shape/lay-edge): стоит там, где было на стекле, не по сетке. */
     out.x=fromFile||exact?x:Math.round(x*16)/16;out.y=fromFile||exact?y:Math.round(y*16)/16;out.diameter=shapeTextValue(raw.diameter,'1/2');
     if(fromFile)out.fromFile=true;if(exact)out.exact=true;
+    /* ask — круг файла клиента, который человек ещё не подтвердил рамкой Found in the drawing (владелец, 23.12.2026: «да, всё
+       вместе»): на чертеже и в DXF он стоит, в счёт и в маршрут не идёт. Пишется только когда есть. */
+    if(fromFile&&raw.ask===true)out.ask=true;
     var pickRef=function(v){return typeof v==='string'&&/^[ec]\d+$/.test(v);};
     out.hRef=raw.hRef==='right'||raw.hRef==='center'||pickRef(raw.hRef)?raw.hRef:'left';out.vRef=raw.vRef==='top'||raw.vRef==='center'||pickRef(raw.vRef)?raw.vRef:'bottom';
     var count=shapeHoleCount(raw);
@@ -522,6 +528,8 @@ function normalizeShapeDef(s){
   /* Рез выреза в углу (shape/cutting): 'chord' — от вершины до вершины, ставится новой фигуре из DXF и 2D sketch. Пусто —
      прямоугольник: Smart, пресеты, Custom и всё, что сохранено до 18.12.2026 (рез и площадь к оплате сами не меняются). */
   if(s.notchCut==='chord')out.notchCut='chord';
+  /* Работы с чертежа, которые человек добавил или убрал (shape/found-works). Пишутся только когда есть. */
+  var picked=shapeNormalizeFoundWorks(s.foundWorks);if(Object.keys(picked).length)out.foundWorks=picked;
   if(source.kind==='dxf'&&source.preview.width16>0&&source.preview.height16>0){out.w=frac64(source.preview.width16/16);out.h=frac64(source.preview.height16/16);}
   else if(type==='circle'&&s.h==null)out.h=out.w;
   if(type==='parallelogram'){

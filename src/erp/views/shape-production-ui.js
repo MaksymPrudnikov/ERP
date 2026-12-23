@@ -27,7 +27,7 @@ function shapeProdHasGeometryBoundData(){
 }
 function shapeProdClearGeometryBoundData(){
   if(!sDraft)return;
-  sDraft.edgeOps={};delete sDraft.edgeClean;sDraft.manufacturingItems=[];sDraft.features=[];
+  sDraft.edgeOps={};delete sDraft.edgeClean;delete sDraft.foundWorks;sDraft.manufacturingItems=[];sDraft.features=[];
   sManufacturingPlace=null;sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;shapeProdExceptionsOpen=false;
 }
@@ -213,8 +213,8 @@ shapeAttachDxf=function(input){
     var parsed=shapeParseFusionDxf(String(reader.result||''));
     if(!parsed.ok){input.value='';alert(parsed.error||'DXF file could not be parsed.');render();return;}
     var oldLay=shapeIsDxfSource(sDraft)?shapeNormalizeSource(sDraft.source).lay:null,oldTopology=shapeIsDxfSource(sDraft)?ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(shapeNormalizeSource(sDraft.source))):'',newTopology=ShapeModule.dxfTopologyFingerprint(parsed.preview),geometryChanged=!oldTopology||oldTopology!==newTopology;
-    /* Круги внутри стекла — отверстия этой фигуры (владелец, 16.10): ставим
-       их как обычный Hole, без обработки и без условий, центр и диаметр —
+    /* Круги внутри стекла — отверстия этой фигуры (владелец, 16.10); в счёт и маршрут — по кнопке рамки Found in the drawing
+       (ask, 23.12.2026). Ставим их как обычный Hole, без обработки и без условий, центр и диаметр —
        точно из файла (дробь, только если диаметр ровно кратен 1/64″). Тот
        же центр и диаметр второй раз не добавляем. Больше предела фигуры
        (200) файл не грузим: лишние молча отрезались бы при сохранении.
@@ -227,7 +227,7 @@ shapeAttachDxf=function(input){
     var holeCount=function(list){return list.reduce(function(n,o){return n+(o.type==='hole'?shapeHoleCount(o):0);},0);};
     (parsed.holes||[]).forEach(function(h){
       var n64=Math.round(h.diameter*64),dia=Math.abs(h.diameter*64-n64)<1e-6?frac64(n64/64):String(+h.diameter.toFixed(6));
-      var item=shapeNormalizeManufacturingItem({type:'hole',x:h.x,y:h.y,diameter:dia,fromFile:true}),d=inch(item.diameter);
+      var item=shapeNormalizeManufacturingItem({type:'hole',x:h.x,y:h.y,diameter:dia,fromFile:true,ask:true}),d=inch(item.diameter);
       if(fresh.some(function(o){return Math.abs(o.x-item.x)<1e-9&&Math.abs(o.y-item.y)<1e-9&&Math.abs(inch(o.diameter)-d)<1e-9;}))return;
       fresh.push(item);
     });
@@ -250,9 +250,9 @@ shapeAttachDxf=function(input){
     var layMsg=shapeLayAdopt(sDraft,geometryChanged?(shapePatternDeg()!=null?'drawn':'auto'):oldLay?oldLay.mode:'drawn',oldLay?oldLay.edge:0,geometryChanged?null:oldLay);
     /* Что стало с отверстиями — на виду: при Replace без сообщения старые
        отверстия молча оставались (аудит 19.10.2026, F14). */
-    var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' added from the file.']:[]).concat(parsed.notes||[],layMsg?[layMsg]:[]);
+    var notes=(replaced?(was||added?['Holes: '+was+' → '+added+'.']:[]):added?[added+(added>1?' holes were':' hole was')+' found in the file.']:[]).concat(parsed.notes||[],layMsg?[layMsg]:[]);
     /* E2: толщина только из Makeup строки — как у Smart; своего значения DXF не подставляет. */
-    sView='production';sSourceOpen=false;render();
+    sView='production';sSourceOpen=false;delete sDraft.foundWorks;shapeFoundOpen();render();
     if(notes.length)alert((replaced?'DXF replaced. ':'DXF loaded. ')+notes.join(' '));
   };
   reader.readAsText(file);
@@ -463,24 +463,48 @@ shapeSetManufacturingDistance=function(id,value){
 };
 /* Отверстия DXF на чертеже (владелец, 18.10.2026). До 6 отверстий — как у
    обычной фигуры: у каждого своя цепочка от кромки и высоты. Больше — цепочки
-   ложатся друг на друга («просто хлам»), а координаты линией тоже путают
-   («после 6 не показывай вообще размеры, чтобы никого не запутать»): только
-   кружки на своих местах и диаметр одной строкой на группу («Ø 3/8″ × 21»).
-   Точное место берут из DXF. */
+   ложатся друг на друга («просто хлам»), «после 6 не показывай вообще размеры,
+   чтобы никого не запутать»: кружки на своих местах, диаметр — одной строкой
+   «12 × Ø 7/8» внутри стекла, как у обычной фигуры (shapeHoleLegendSvg). Раньше
+   строка стояла в углу листа и ложилась на «1 unit» (22.12.2026).
+   Размеры одного отверстия видны, когда оно выбрано («нажимаю на отверстие,
+   хочу видеть размеры»), и на печати — если в карточке нажали Show. */
 const SHAPE_DXF_HOLES_AS_SHAPE=6;
+function shapeDxfQuietHoles(){
+  if(!sDraft||!shapeIsDxfSource(sDraft))return [];
+  var holes=(sDraft.manufacturingItems||[]).filter(function(x){return x.type==='hole';});
+  return holes.reduce(function(n,h){return n+shapeHoleCenters(h).length;},0)>SHAPE_DXF_HOLES_AS_SHAPE?holes:[];
+}
+function shapeDxfQuietHole(id){return shapeDxfQuietHoles().some(function(h){return String(h.id)===String(id);});}
+function shapeDxfHoleShown(id,axis){var r=((sDraft&&sDraft.drawingLayout)||{})[id+':'+axis];return !!(r&&r.show===true);}
+const __shapeProdDimHidden=shapeFabDimHidden,__shapeProdDimToggle=shapeFabDimToggle;
+shapeFabDimHidden=function(id,axis){return shapeDxfQuietHole(id)?!shapeDxfHoleShown(id,axis):__shapeProdDimHidden(id,axis);};
+shapeFabDimToggle=function(id,axis){
+  if(!shapeDxfQuietHole(id))return __shapeProdDimToggle(id,axis);
+  var key=id+':'+axis,rec=shapeLayoutEntry(key);if(rec.show===true)delete rec.show;else{rec.show=true;delete rec.hide;}
+  shapeLayoutPrune(key);refreshShapeEditor();
+};
 function shapeProdDxfHolesSvg(holes,T){
   if(!holes.length)return '';
-  var groups={},order=[],out='';
+  var plan=shapeHoleLabelPlan(holes),out='';
   holes.forEach(function(item){
-    var d=fabParseDimStrict(item.diameter),dia=d.ok&&d.v>0?d.v:.75,key=shapeDrawingDim(dia),px=shapeHoleCenters(item);
-    if(!groups[key]){groups[key]={n:0,dia:dia};order.push(key);}
-    groups[key].n+=px.length;
-    var r=Math.max(4,Math.min(14,dia*T.sc/2)),sel=item.id===sManufacturingSelected?' selected':'';
-    out+=`<g class='shape-mi-marker hole${sel}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${px.map(function(c){var q=shapeAt(T,c);return `<circle cx='${q[0]}' cy='${q[1]}' r='${r}'/>`;}).join('')}</g>`;
+    var d=fabParseDimStrict(item.diameter),dia=d.ok&&d.v>0?d.v:.75,px=shapeHoleCenters(item),r=Math.max(4,Math.min(14,dia*T.sc/2)),sel=item.id===sManufacturingSelected?' selected':'',letter=(plan.ids[item.id]||{}).letter;
+    /* Подпись у каждого (Hole Ø labels → Each hole) и у одиночного диаметра — у самого отверстия. */
+    var own=letter||(plan.ids[item.id]?'':(px.length>1?px.length+' × ':'')+'Ø '+shapeDrawingDim(dia)+(T.metric||T.inchMark?'″':''));
+    out+=`<g class='shape-mi-marker hole${sel}' ${onActStop('click',shapeMiSelect,String(item.id??''))}>${px.map(function(c,i){var q=shapeAt(T,c);return `${sel&&shapeDimUi?`<circle class='pick' cx='${q[0]}' cy='${q[1]}' r='${r+4.5}'/>`:''}<circle cx='${q[0]}' cy='${q[1]}' r='${r}'/>`+(own&&!i?shapeAnnText(q[0]+r+4,q[1]-r-1,own,{size:13,weight:700,anchor:'start'}):'');}).join('')}</g>`;
   });
-  /* Каждый диаметр — своей строкой, от меньшего к большему. */
-  order.sort(function(a,c){return groups[a].dia-groups[c].dia;});
-  return out+order.map(function(k,i){return `<text x='8' y='${16+i*14}' font-size='11' font-family='Arial, sans-serif' fill='#344054'>${esc('Ø '+k+'″ × '+groups[k].n)}</text>`;}).join('');
+  var lines=(T.lines||[]).map(function(l){return `<line x1='${l.p[0]}' y1='${l.p[1]}' x2='${l.q[0]}' y2='${l.q[1]}'/>`;}).join('');
+  var lay={layout:sDraft.drawingLayout||{},interactive:shapeDimUi,layoutSelected:shapeDimUi&&sLayoutEdit?sLayoutEdit.key:null,vw:T.vw},outline=T.px||(T.P||[]).map(function(p){return shapeAt(T,p);});
+  return out+shapeHoleLegendSvg(plan,T,lay,out+lines,outline,T.blocks);
+}
+/* Размеры одного отверстия рисует обычная фигура: выбранного — на экране, с Show — и на печати. */
+function shapeProdDxfHoleDims(source,T){
+  var quiet=shapeDxfQuietHoles(),on={},pick=quiet.filter(function(h){
+    var see=['h','v'].filter(function(a){return shapeDxfHoleShown(h.id,a)||shapeDimUi&&h.id===sManufacturingSelected;});on[h.id]=see;return see.length;});
+  if(!pick.length)return '';
+  var items=sDraft.manufacturingItems,layout=sDraft.drawingLayout,own=Object.assign({},layout);
+  pick.forEach(function(h){['h','v'].forEach(function(a){var k=h.id+':'+a;if(on[h.id].indexOf(a)<0)own[k]=Object.assign({},own[k],{hide:true,auto:true});});});
+  try{sDraft.manufacturingItems=pick;sDraft.drawingLayout=own;return __shapeProdManufacturingMarkers(source,Object.assign({},T,{quietHoles:true}));}finally{sDraft.manufacturingItems=items;if(layout)sDraft.drawingLayout=layout;else delete sDraft.drawingLayout;}
 }
 const __shapeProdManufacturingMarkers=shapeManufacturingMarkersSvg;
 shapeManufacturingMarkersSvg=function(source,T){
@@ -493,7 +517,7 @@ shapeManufacturingMarkersSvg=function(source,T){
      угла нет — подпись с отрезком. */
   var holes=items.filter(function(item){return item.type==='hole';}),holesSvg='',centers=holes.reduce(function(n,item){return n+shapeHoleCenters(item).length;},0),
       onEdge=items.filter(function(item){return item.type!=='hole'&&shapeDxfItemSide(item,sDraft);}),drawn=(centers>SHAPE_DXF_HOLES_AS_SHAPE?[]:holes).concat(onEdge.map(function(item){return Object.assign({},item,{edge:shapeDxfItemSide(item,sDraft)});}));
-  if(centers>SHAPE_DXF_HOLES_AS_SHAPE)holesSvg=shapeProdDxfHolesSvg(holes,T);
+  if(centers>SHAPE_DXF_HOLES_AS_SHAPE)holesSvg=shapeProdDxfHolesSvg(holes,T)+shapeProdDxfHoleDims(source,T);
   if(drawn.length){var all=sDraft.manufacturingItems;try{sDraft.manufacturingItems=drawn;holesSvg+=__shapeProdManufacturingMarkers(source,T);}finally{sDraft.manufacturingItems=all;}}
   return shapeDimArrowDefs()+holesSvg+items.filter(function(item){return item.type!=='hole'&&onEdge.indexOf(item)<0;}).map(function(item,i){
     var chosen=item.id===sManufacturingSelected,selected=chosen?' selected':'',label=shapeMarkDrawingLabel(item);
@@ -506,7 +530,8 @@ shapeManufacturingMarkersSvg=function(source,T){
 const __shapeProdMarksBody=shapeMarksBodyHTML;
 shapeMarksBodyHTML=function(){
   if(!sDraft||!shapeIsDxfSource(sDraft))return __shapeProdMarksBody();
-  var items=shapeManufacturingItems(),placing=sManufacturingPlace,edges=ShapeModule.dxfEdges(sDraft);
+  /* Неподтверждённые отверстия — строкой рамки Found in the drawing; карточка — только у выбранного на чертеже. */
+  var asked=shapeManufacturingItems().some(function(o){return o.ask;}),items=shapeManufacturingItems().filter(function(o){return !o.ask||o.id===sManufacturingSelected;}),placing=sManufacturingPlace,edges=ShapeModule.dxfEdges(sDraft);
   var body=shapeMarksToolbarHTML('Hardware binds to an exact physical SEG. Hole keeps coordinate references.');
   if(placing)body+=`<div class='shape-mi-place'><b>${placing.moveId?'Move':'Add'}: ${placing.type==='hole'?esc(shapeHoleName({count:placing.holeCount,row:placing.row})):raw(shapeManufacturingItemTitle(placing.type))}</b><span>${placing.type==='hole'?'Click the first center inside the glass.':'Click near the exact DXF segment.'}</span><button class='sm' ${onAct('click',shapeCancelManufacturingPlacement)}>Cancel</button></div>`;
   /* Новый — первым и открыт, как у обычной формы (11.12.2026); только показ. */
@@ -528,7 +553,7 @@ shapeMarksBodyHTML=function(){
       </div>`;
     }
     return `<div class='shape-mi-card${expanded?' selected expanded':''}' data-mi-card='${esc(item.id)}'><div class='shape-mi-card-head'><button type='button' class='shape-mi-card-toggle' ${onAct('click',shapeMiCardSet,expanded?null:String(item.id??''))}><span class='shape-mi-kind ${esc(item.type)}'>${esc(shapeManufacturingShort(item.type,item))}</span><span><b>${shapeMarkTitleHTML(item)}</b><small>${shapeCutFlagHTML(false)}<span data-raw>${esc(summary)}</span></small></span><i>${expanded?'−':'+'}</i></button>${shapeCardDeleteHTML(shapeRemoveManufacturingItem,String(item.id??''))}</div>${expanded?`<div class='shape-mi-card-body'>${fields}<label>Note<input data-raw value='${esc(item.note||'')}' ${onAct('input',shapeSetManufacturingField,String(item.id??''),'note',EL_VALUE)}></label><div class='shape-mi-actions'><button class='sm' ${onAct('click',shapeMoveManufacturingItem,String(item.id??''))}>Pick on drawing</button></div></div>`:''}</div>`;
-  }).join(''):(shapeStampFeatures().length||shapeSurfaceMarkFeatures().length?'':'<div class="empty compact">No manufacturing items yet</div>')}</div>`;
+  }).join(''):(asked||shapeStampFeatures().length||shapeSurfaceMarkFeatures().length?'':'<div class="empty compact">No manufacturing items yet</div>')}</div>`;
   body+=shapeMarkListsHTML(list,shapeManufacturingGeometry());
   return body;
 };

@@ -302,6 +302,8 @@ function shapeManufacturingMarkersSvg(source,T){
   if(!T.collect)items.forEach(function(item){if(item.type==='hole')placedLabels.push.apply(placedLabels,shapeSvgNumBoxes(holeDims(item)));});
   /* Чертёж DXF (T.plan) строку D3 не ставит, своего контура в рамке нет — подписи Ø остаются у отверстий, как раньше. */
   var holePlan=outline.length&&!T.plan?shapeHoleLabelPlan(items):{ids:{},legend:[]};
+  /* Размеры выбранного отверстия у DXF с рядом отверстий: Ø уже назван общей строкой. */
+  if(T.quietHoles)items.forEach(function(h){holePlan.ids[h.id]={hide:true};});
   var markers=shapeDimArrowDefs()+items.map(function(item,i){
     var pt=item.type==='hole'?{x:item.x,y:item.y}:shapeManufacturingEdgePoint(item,g);if(!pt)return '';
     var AT=shapeMarkAt(T,pt),

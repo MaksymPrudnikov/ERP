@@ -235,7 +235,7 @@ function stkShapeOf(lite,def){
     ни у одной фигуры (аудит 22.12.2026, №32). def — фигура стекла; раскрой зовёт без неё: отверстия не делают прямоугольник фигурой. */
  const made=(def&&def.manufacturingItems||[]).filter(o=>o&&o.type==='hole').flatMap(o=>shapeHoleCenters(o).map(c=>({center:c,diameter:inch(o.diameter)})));
  const holes=(fg.holes||[]).concat(made).map(h=>({x:mx(+h.center[0]),y:+h.center[1],d:+h.diameter})).filter(h=>h.d>0&&Number.isFinite(h.x)&&Number.isFinite(h.y));
- const polys=[].concat(fg.cutouts||[],fg.hardware||[]).map(c=>(c.points||[]).map(p=>[mx(+p[0]),+p[1]])).filter(p=>p.length>2);
+ const polys=[].concat(fg.cutouts||lite.fileCutouts||[],fg.hardware||[]).map(c=>(c.points||[]).map(p=>[mx(+p[0]),+p[1]])).filter(p=>p.length>2);
  if(stkIsRect(pts)&&!holes.length&&!polys.length)return null;
  return {points:pts,holes,polys,sides:stkShapeSides(lite,pts,mx)};
 }
