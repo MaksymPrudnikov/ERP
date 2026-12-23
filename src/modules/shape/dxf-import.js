@@ -358,14 +358,29 @@ function shapeParseFusionDxf(text){
   }
   /* «Бабочка»: замкнута, но площади нет — она пересекает сама себя. */
   if(!(outer.area>1e-8))return shapeDxfFail(outer.pts.length>=4&&fabPolySelfIntersects(outer.pts)?'DXF contour self-intersects.':'DXF contour encloses no area.');
-  var holes=[],cutouts=0,separate=0;
+  var holes=[],cutouts=[],separate=0,crossed=null,touch=null,relief=0;
   loops.slice(1).filter(function(l){return l.area>1e-8;}).forEach(function(l){
     if(!l.pts.every(function(p){return fabPointInPoly(p,outer.pts);})){separate++;return;}
     var c=shapeDxfLoopCircle(l.edges);
-    if(c)holes.push(c);else cutouts++;
+    if(c)holes.push(c);else cutouts.push(l);
   });
   if(separate)return shapeDxfFail('DXF contains '+(separate+1)+' separate outlines. Keep one glass per file.');
-  if(cutouts)return shapeDxfFail('DXF has '+(cutouts>1?cutouts+' inner cutouts':'an inner cutout')+'. Inner cutouts are not supported for DXF yet, so the file was not loaded.');
+  /* Вырез внутри стекла грузится как в файле (владелец, 22.12.2026: «чертёж безобидный… значит, мы не доработали»). Круг внутри
+     выреза — сверловка его угла, часть выреза, а не отверстие («Да, входят»). Круг поперёк края выреза и вырез в вырезе точно не
+     прочитать — отказ словами. */
+  cutouts.forEach(function(l,i){
+    if(!crossed&&fabPolySelfIntersects(l.pts))crossed=l.pts[0];
+    /* Вырез у самой кромки — это нотч, нарисованный отдельной фигурой: без общего контура стекло осталось бы целым. */
+    if(!touch)touch=l.pts.find(function(p){return fabPointPolyDistance(p,outer.pts)<1/64;})||null;
+    cutouts.forEach(function(o,j){if(!crossed&&j>i&&(o.pts.some(function(p){return fabPointInPoly(p,l.pts);})||l.pts.some(function(p){return fabPointInPoly(p,o.pts);})))crossed=o.pts[0];});
+  });
+  holes=holes.filter(function(c){
+    var home=cutouts.find(function(l){return fabPointInPoly([c.cx,c.cy],l.pts)||fabPointPolyDistance([c.cx,c.cy],l.pts)<c.r-1e-4;});if(!home)return true;
+    if(fabPointInPoly([c.cx,c.cy],home.pts)&&fabPointPolyDistance([c.cx,c.cy],home.pts)>=c.r-1/64){relief++;return false;}
+    crossed=crossed||[c.cx,c.cy];return true;
+  });
+  if(touch)return shapeDxfFail('DXF has an inner cutout that touches the glass edge near X '+shapeDxfLen(touch[0])+', Y '+shapeDxfLen(touch[1])+'. Draw it as part of the outline and load the file again.');
+  if(crossed)return shapeDxfFail('DXF has lines crossing at an inner cutout near X '+shapeDxfLen(crossed[0])+', Y '+shapeDxfLen(crossed[1])+'. Join them into one outline and load the file again.');
   var edges=shapeDxfMergeEdges(outer.edges),points=[],segments=[];
   edges.forEach(function(e){segments.push({at:points.length,kind:e.kind});for(var j=0;j<e.pts.length-1;j++)points.push(e.pts[j]);});
   if(points.length>SHAPE_DXF_PREVIEW_MAX_POINTS)return shapeDxfFail('DXF contour has too many points ('+points.length+'). Simplify the curves.');
@@ -392,6 +407,9 @@ function shapeParseFusionDxf(text){
   if(units>1)notes.push('Converted from '+SHAPE_DXF_UNIT_NAMES[units]+' to inches.');
   if(dupes)notes.push(dupes+' line'+(dupes>1?'s':'')+' drawn twice '+(dupes>1?'were':'was')+' read once.');
   if(ch.open.length)notes.push(ch.open.length+' open line'+(ch.open.length>1?'s were':' was')+' ignored.');
-  return {ok:true,preview:{units:'in',points:keep,width16:width16,height16:height16,segments:segments},exactWidth:w,exactHeight:h,
+  if(cutouts.length)notes.push(cutouts.length+' inner cutout'+(cutouts.length>1?'s were':' was')+' read'+(relief?', with '+relief+' corner hole'+(relief>1?'s':''):'')+'.');
+  var preview={units:'in',points:keep,width16:width16,height16:height16,segments:segments};
+  if(cutouts.length)preview.cutouts=cutouts.map(function(l){var q=[];l.pts.forEach(function(p){var z=[shapeDxfCoord(p[0]-b.minX),shapeDxfCoord(p[1]-b.minY)],w=q[q.length-1];if(!w||Math.hypot(z[0]-w[0],z[1]-w[1])>1e-8)q.push(z);});while(q.length>3&&Math.hypot(q[0][0]-q[q.length-1][0],q[0][1]-q[q.length-1][1])<1e-8)q.pop();return q;});
+  return {ok:true,preview:preview,exactWidth:w,exactHeight:h,
     holes:holes.map(function(c){return {x:shapeDxfCoord(c.cx-b.minX),y:shapeDxfCoord(c.cy-b.minY),diameter:2*c.r};}),notes:notes};
 }

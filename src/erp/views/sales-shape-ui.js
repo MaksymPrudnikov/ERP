@@ -363,7 +363,7 @@ function shapePreviewMarkup(r){
 function shapeRequirementRows(req){
   var out=[];
   req.forEach(function(q){
-    var p=q.params||{},dia=+p.diameter>0?' Ø '+shapeDrawingDim(+p.diameter):'',label=String(q.operation||'').replace(/ × \d+$/,'')+dia+(q.edgeIds?' · '+q.edgeIds.join(', '):''),n=+p.count>1?+p.count:1;
+    var p=q.params||{},dia=+p.diameter>0?' Ø '+shapeDrawingDim(+p.diameter):'',label=(+p.count>1?String(q.operation||'').replace(/ × \d+$/,''):String(q.operation||''))+dia+(q.edgeIds?' · '+q.edgeIds.join(', '):''),n=+p.count>1?+p.count:1;
     var g=out.find(function(x){return x.stationClass===q.stationClass&&x.label===label;});
     if(g)g.n+=n;else out.push({stationClass:q.stationClass,label:label,n:n});
   });

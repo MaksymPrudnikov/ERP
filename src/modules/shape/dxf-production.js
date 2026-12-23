@@ -296,6 +296,7 @@ function shapeDxfRequirements(def){
     req.push({id:'EDGE:'+key,source:'EDGE',operation:g.operation,stationClass:station,edgeIds:g.edgeIds,params:g.params});
   });
   (def.manufacturingItems||[]).forEach(function(item){
+    if(item.ask)return;
     if(item.type==='hole'){
       var d=fabParseDimStrict(item.diameter),dia=d.ok?d.v:0;
       req.push({id:'MANUFACTURING:'+item.id,source:'MANUFACTURING',operation:shapeHoleOperation(item,dia),stationClass:shapeHoleStationClass(dia),manufacturingItemId:item.id,params:shapeHoleRequirementParams(item,dia)});
@@ -303,6 +304,7 @@ function shapeDxfRequirements(def){
       req.push({id:'MANUFACTURING:'+item.id,source:'MANUFACTURING',operation:shapeMiOperationName(item.type),stationClass:'SERVICE',manufacturingItemId:item.id,params:{edgeId:item.edgeId||'',distance:item.distance,model:item.model||''}});
     }
   });
+  shapeFoundPicked(def).forEach(function(w){req.push({id:'FOUND:'+w.key,source:'MANUFACTURING',operation:w.name+(w.n>1?' × '+w.n:''),stationClass:w.how==='cnc'?'CNC':'DRILL',params:{how:w.how,count:w.n}});});
   (def.features||[]).filter(function(f){return shapeIsPointMark(f)&&f.type!=='stamp';}).forEach(function(s){
     req.push({id:'SURFACE:'+s.id,source:'MANUFACTURING',operation:shapeSurfaceMarkLabel(s,shapeDxfPhysicalEdges(def)),stationClass:'SAND',featureId:s.id,params:{coverage:s.type==='sandblast'?shapeSandblastCoverage(s):'',side:s.type==='mirrorsealant'?'':(s.type==='sandblast'?shapeSandblastSide(s):shapeMirrorSide(s))}});
   });
@@ -381,6 +383,7 @@ shapeFingerprint=function(def){
   var annotations=(def.features||[]).filter(function(f){return f.type==='stamp'||f.type==='sandblast';});
   if(annotations.length)payload.features=annotations;
   if(def.notchCut)payload.notchCut=def.notchCut;
+  if(def.foundWorks)payload.foundWorks=def.foundWorks;
   return shapeStableHash('shp-',payload);
 };
 
@@ -412,7 +415,7 @@ function shapeDxfProductionResult(source){
       text:shapeSurfaceMarkLabel(f,edges).toUpperCase(),source:f};
   });
   /* Метки по телу стекла нужны чертежу и тогда, когда рез заблокирован. */
-  var featureGeometry={holes:cutting.holes||[],cutouts:[],hardware:[],stamps:stamps,sandblasts:sandblasts,radii:[],all:stamps.concat(sandblasts)};
+  var featureGeometry={holes:cutting.holes||[],cutouts:shapeDxfCutouts(def),hardware:[],stamps:stamps,sandblasts:sandblasts,radii:[],all:stamps.concat(sandblasts)};
   if(!cutting.valid)return {valid:false,sourceValid:true,reason:cutting.error,errors:cutting.errors||[cutting.error],warns:(sv.warns||[]).concat(cutting.warns||[]),definition:def,fingerprint:fingerprint,width:width,height:height,points:points,area:area,billableArea:width*height,perimeter:fabPolylineLength(points,true),edges:edges,segs:edges,requirements:requirements,cutting:cutting,featureGeometry:featureGeometry};
   return {valid:true,sourceValid:true,reason:'',errors:[],warns:sv.warns||[],definition:def,fingerprint:fingerprint,width:width,height:height,points:points,area:area,grossArea:area,billableArea:width*height,perimeter:fabPolylineLength(points,true),edges:edges,segs:edges,vertices:[],geometry:{ok:true,points:points,edges:edges,vertices:[],bboxW:width,bboxH:height},featureGeometry:featureGeometry,requirements:requirements,cutting:cutting};
 }

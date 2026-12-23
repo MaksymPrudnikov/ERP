@@ -384,6 +384,7 @@ function shapeDerivedRequirements(def,geo,fg){
      by hand from a named template. The mark therefore carries what and where,
      never a machined shape. */
   (def.manufacturingItems||[]).forEach(function(item){
+    if(item.ask)return;
     if(item.type==='hole'){
       var d=fabParseDimStrict(item.diameter),dia=d.ok?d.v:0;
       req.push({id:'MANUFACTURING:'+item.id,source:'MANUFACTURING',operation:shapeHoleOperation(item,dia),stationClass:shapeHoleStationClass(dia),manufacturingItemId:item.id,params:shapeHoleRequirementParams(item,dia)});

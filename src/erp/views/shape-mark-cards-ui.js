@@ -155,7 +155,7 @@ function shapeSetManufacturingModelText(id,value){
 }
 function shapeManufacturingModelIsCustom(item){return hardwareItemIsCustomModel(item)||sManufacturingCustomId===(item&&item.id);}
 function shapeHoleServiceBand(d){return salesPricingHoleBand(d);}
-function shapeServiceEntries(){return shapeManufacturingItems().map(function(item){return {id:item.id,type:item.type,diameter:item.diameter||'',count:shapeHoleCount(item)};});
+function shapeServiceEntries(){return shapeManufacturingItems().filter(function(item){return !item.ask;}).map(function(item){return {id:item.id,type:item.type,diameter:item.diameter||'',count:shapeHoleCount(item)};});
 }
 function shapeDerivedServices(){
   var groups=Object.create(null),invalid=[];
@@ -190,6 +190,8 @@ function shapeDerivedServices(){
   /* Нотч оплачивается как работа, а не как геометрия: контур раскроя от него не
      меняется, но вырезать и обработать угол цех обязан. */
   shapeNotchCorners().forEach(function(n){var key='notch:'+n.method;if(!groups[key])groups[key]={label:shapeNotchMethodLabel(n.method),qty:0};groups[key].qty+=n.pieces;});
+  /* Найденное на чертеже клиента и добавленное в Services (shape/found-works) — теми же строками. */
+  shapeFoundPicked(sDraft).forEach(function(w){var key='found:'+w.kind+':'+w.how+(w.kind==='half'?w.size:''),hw=SHAPE_FOUND_HARDWARE[w.how];if(!groups[key])groups[key]={label:hw||(w.kind==='notch'?ssNotchLabel(w.how):w.kind==='half'?w.name:'Cutout'),qty:0};groups[key].qty+=w.n;});
   return {rows:Object.keys(groups).map(function(k){return groups[k];}),invalid:invalid};
 }
 function shapeManufacturingServicesHTML(){

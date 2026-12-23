@@ -39,7 +39,9 @@ function shapeNearAxisRun(p1,p2){return Math.max(Math.abs(p2[0]-p1[0]),Math.abs(
    радиус, конец — точка, где она встретила бы прямую за радиусом, если радиус убрать. Так считает 2D sketch: L 60 × 60 с R2
    и R3 — 40 · 44 · 20 · 16, а не 38 · 39 · 15 · 14. segs — кромки контура [{p, q, line}] в любом порядке (дуга — line
    false), i — номер прямой. Ответ {p, q, ext: [у p, у q]} — продолжен ли конец. Нет прямой за радиусом, прямые почти
-   параллельны или угол дальше трёх хорд радиуса — конец как есть. */
+   параллельны или угол дальше трёх хорд радиуса — конец как есть.
+   segs.mids — выемки на кромке файла DXF (shapeFoundMids): сторона, упёршаяся в выемку, меряется до её середины, как отверстие и
+   клемма, поставленная в программе (владелец, 23.12.2026: «до центра, а не до краёв»); mid — такой конец есть. */
 function shapeSharpEnds(segs,i){
   var s=segs[i],end=[s.p,s.q],ext=[false,false],eps=1e-6;
   var same=function(a,b){return Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;};
@@ -52,11 +54,17 @@ function shapeSharpEnds(segs,i){
     var dx=s.q[0]-s.p[0],dy=s.q[1]-s.p[1],along=((c[0]-at[0])*dx+(c[1]-at[1])*dy)*(k?1:-1),d=Math.hypot(c[0]-at[0],c[1]-at[1]);
     if(d>eps&&along>0&&d<=3*Math.hypot(far[0]-at[0],far[1]-at[1])){end[k]=c;ext[k]=true;}
   });
-  return {p:end[0],q:end[1],ext:ext};
+  var mid=false,D=[s.q[0]-s.p[0],s.q[1]-s.p[1]],L=Math.hypot(D[0],D[1])||1;
+  [0,1].forEach(function(k){
+    var own=k?s.q:s.p,m=(segs.mids||[]).find(function(c){return [c.a,c.b].some(function(e){return Math.hypot(e[0]-own[0],e[1]-own[1])<1/64;});});if(!m)return;
+    var x=m.m[0]-own[0],y=m.m[1]-own[1];if(Math.abs(x*D[1]-y*D[0])/L>1/64||(x*D[0]+y*D[1])*(k?1:-1)<=0)return;
+    end[k]=m.m;ext[k]=mid=true;
+  });
+  return {p:end[0],q:end[1],ext:ext,mid:mid};
 }
 /* Кромки для shapeSharpEnds из точек контура и id рёбер (у дуги точек много — одна кромка): segs и at — номер кромки у
    отрезка i. Прямая, разбитая на куски (все точки на одной линии), остаётся прямой. */
-function shapeSharpSegs(points,ids){
+function shapeSharpSegs(points,ids,def){
   var n=(points||[]).length,segs=[],at=[];
   for(var i=0;i<n;i++){
     var id=String(ids[i]),last=segs[segs.length-1];
@@ -72,6 +80,7 @@ function shapeSharpSegs(points,ids){
     var dx=s.q[0]-s.p[0],dy=s.q[1]-s.p[1],L=Math.hypot(dx,dy)||1;
     s.line=s.pts.every(function(q){return Math.abs((q[0]-s.p[0])*dy-(q[1]-s.p[1])*dx)/L<1e-6;});
   });
+  segs.mids=shapeFoundMids(def);
   return {segs:segs,at:at};
 }
 /* Размер стороны — до угла, если в меню числа не выбрали tangent (drawingLayout['edge:<id>'].to). */
@@ -80,10 +89,10 @@ function shapeSharpWanted(def,id){
   return !(r&&r.to==='tangent');
 }
 /* Меню числа такой стороны: corner — до угла (по умолчанию), straight — прямой участок (shapeSetEdgeTo). can — сторона
-   уходит в радиус; нет — кнопок нет. */
-function shapeSharpMenu(key,id,can,on){
+   уходит в радиус; нет — кнопок нет. mid — сторона меряется до середины выемки: centre и edge. */
+function shapeSharpMenu(key,id,can,on,mid){
   if(!can){if(SHAPE_LAYOUT_EDIT[key]&&SHAPE_LAYOUT_EDIT[key].sharp)delete SHAPE_LAYOUT_EDIT[key];return;}
-  SHAPE_LAYOUT_EDIT[key]={sharp:true,extra:[['corner',[shapeSetEdgeTo,String(id),''],54,on],['straight',[shapeSetEdgeTo,String(id),'tangent'],62,!on]]};
+  SHAPE_LAYOUT_EDIT[key]={sharp:true,extra:[[mid?'centre':'corner',[shapeSetEdgeTo,String(id),''],54,on],[mid?'edge':'straight',[shapeSetEdgeTo,String(id),'tangent'],62,!on]]};
 }
 /* Уход кромки: сколько она отходит от отвеса ('v') или уровня ('h'). База —
    нижняя точка: отвес и уровень ведут от неё. Крутой наклон (больше 4%) виден

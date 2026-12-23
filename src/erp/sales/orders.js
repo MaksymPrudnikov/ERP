@@ -356,6 +356,9 @@ function salesOrderSaveCommand(opts){
  if(miterWarnings.length&&!ask('Miter angle warning:\n\n- '+miterWarnings.join('\n- ')+'\n\nSave this order anyway?'))return;
  const liteSize=salesLiteSizeWarnings(soDraft);
  if(liteSize.length&&!ask('Line size warning:\n\n- '+liteSize.join('\n- ')+'\n\nSave this order anyway?'))return;
+ /* Выемка видна на чертеже, а работы за неё нет: стол её не режет, и цеху о ней не сказано. Спросить, сохранить можно. */
+ const foundLeft=salesFoundWarnings(soDraft);
+ if(foundLeft.length&&!ask('Found in the drawing, not in Services:\n\n- '+foundLeft.join('\n- ')+'\n\nAdd them in Shape → Fabrication. Save this order anyway?'))return;
  const muntinWarnings=salesMuntinWarnings(soDraft);
  if(muntinWarnings.length&&!ask('Muntin warning:\n\n- '+muntinWarnings.join('\n- ')+'\n\nSave this order anyway?'))return;
  /* Габарит станции — тот же приём, что у закалки: предупредить и дать сохранить.
@@ -1359,6 +1362,7 @@ function salesChargeRow(key,label,basis,unit,rate,source,from,svc){
 function salesManufacturingChargeRows(items,ctx){
  const rows=[],groups=Object.create(null),order=[];
  (Array.isArray(items)?items:[]).forEach(function(item){
+  if(item.ask)return;/* круг файла клиента, ещё не подтверждён (sales/found-charges) */
   if(item.type==='hole'){const d=fabParseDimStrict(item.diameter),hb=d.ok?salesPricingHoleBand(d.v):null,key=hb?hb.key:'hole:unpriced';if(!groups[key]){groups[key]={qty:0,holeBand:hb};order.push(key);}groups[key].qty+=shapeHoleCount(item);return;}
   const key=item.type;if(!groups[key]){groups[key]={qty:0,kind:item.type};order.push(key);}groups[key].qty++;
  });
@@ -1569,6 +1573,7 @@ function salesShapeChargeRemovable(key){return /^(MI|FEATURE):/.test(String(key|
    в метках, нотч — в углах фигуры, остальное с чертежа — в его элементах. */
 function salesShapeElements(def,key){
  const out=[],kind=String(key).split(':')[0];
+ if(kind==='FEATURE'&&/^(notch-|half-|hw-|cutout)/.test(String(key).split(':')[1]))Object.keys(def.foundWorks||{}).forEach(k=>out.push({found:k}));
  if(kind==='MI')(def.manufacturingItems||[]).forEach(x=>out.push({list:def.manufacturingItems,item:x}));
  else if(/^FEATURE:notch-/.test(key)){const m=def.smart;if(m&&m.corners)Object.keys(m.corners).forEach(k=>{if(m.corners[k]&&m.corners[k]!=='none')out.push({corner:k,smart:m});});}
  else (def.features||[]).forEach(x=>out.push({list:def.features,item:x}));
@@ -1588,7 +1593,8 @@ function salesRemoveShapeCharge(lineId,key){
   salesShapeElements(draft,key).forEach(e=>{
    if(!(left>0))return;
    let undo;
-   if(e.smart){const was=e.smart.corners[e.corner];e.smart.corners[e.corner]='none';undo=()=>{e.smart.corners[e.corner]=was;};}
+   if(e.found){const was=draft.foundWorks[e.found];delete draft.foundWorks[e.found];undo=()=>{draft.foundWorks[e.found]=was;};}
+   else if(e.smart){const was=e.smart.corners[e.corner];e.smart.corners[e.corner]='none';undo=()=>{e.smart.corners[e.corner]=was;};}
    else{const i=e.list.indexOf(e.item);e.list.splice(i,1);undo=()=>{e.list.splice(i,0,e.item);};}
    const now=basis();if(now<left-1e-9){left=now;n++;}else undo();
   });
@@ -1730,7 +1736,7 @@ function salesChargeShortLabel(row){
     владельцем вида имени в этом коде нет и быть не может. */
  const kp=String(row.key||'').split(':');
  if(kp[0]==='MI'&&kp[1]&&kp[1]!=='hole'&&hardwareKindIsKnown(kp[1]))return hardwareKindShort(kp[1]);
- const code=SALES_CHARGE_SHORT[kp[0]+':'+kp[1]];
+ const code=SALES_CHARGE_SHORT[kp[0]+':'+kp[1]]||(/^half-/.test(kp[1])?'HALF HOLE':/^hw-/.test(kp[1])?hardwareKindShort(kp[1].slice(3)):'');
  if(code)return code;
  return String(row.label||'').slice(0,8).toUpperCase();
 }

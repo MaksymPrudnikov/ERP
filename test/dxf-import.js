@@ -59,7 +59,7 @@ module.exports=async function({page,eq}){
    gap:dxRead(dxDoc(dxLine([0,0],[40,0])+dxLine([40,0],[40,30])+dxLine([40,30],[0,30])+dxLine([0,30],[0,0.12]))),
    smallGap:dxRead(dxDoc(dxLine([0,0],[40,0])+dxLine([40,0],[40,30])+dxLine([40,30],[0,30])+dxLine([0,30],[0,0.01]))),
    numberNoise:dxRead(dxDoc(dxLine([0,0],[40,0])+dxLine([40,0],[40,30])+dxLine([40,30],[0,30])+dxLine([0,30],[0,0.0005]))).size,
-   cutout:dxRead(dxDoc(dxLw([[0,0],[40,0],[40,30],[0,30]])+dxLw([[25,3],[30,3],[30,6],[25,6]]))),
+   cutout:shapeParseFusionDxf(dxDoc(dxLw([[0,0],[40,0],[40,30],[0,30]])+dxLw([[25,3],[30,3],[30,6],[25,6]]))).preview.cutouts,
    fitOnly:dxRead(dxDoc(g(0,'SPLINE',8,'0',70,8,71,3,74,4,11,0,21,0,11,10,21,20,11,30,21,20,11,40,21,0)+dxLine([0,0],[40,0]))),
    two:dxRead(dxDoc(dxLw([[0,0],[10,0],[10,10],[0,10]])+dxLw([[20,0],[30,0],[30,10],[20,10]]))),
    text:dxRead(dxDoc(g(0,'TEXT',8,'0',10,0,20,0,40,1,1,'NOTE'))),
@@ -67,7 +67,7 @@ module.exports=async function({page,eq}){
    binary:dxRead('AutoCAD Binary DXF\r\n\x1a\x00'),
    units:dxRead(dxDoc(dxLw([[0,0],[1,0],[1,1],[0,1]]),3))};
  }),{gap:'DXF outline is not closed: gap of 0.12″ near X 0″, Y 0.12″.',smallGap:'DXF outline is not closed: gap of 0.01″ near X 0″, Y 0.01″.',numberNoise:[40,30],
-  cutout:'DXF has an inner cutout. Inner cutouts are not supported for DXF yet, so the file was not loaded.',
+  cutout:[[[25,3],[30,3],[30,6],[25,6]]],
   fitOnly:'DXF has a spline saved by fit points only. Save it with control points so the curve stays exact.',two:'DXF contains 2 separate outlines. Keep one glass per file.',
   text:'DXF has no lines, arcs or polylines to read.',solid:'DXF has no lines, arcs or polylines to read. It stores the shape as a solid or region; export the outline as lines and arcs.',
   binary:'Binary DXF is not supported. Save the file as ASCII DXF.',units:'DXF units are not supported (INSUNITS = 3). Export the file in inches.'});
@@ -113,15 +113,15 @@ module.exports=async function({page,eq}){
  eq('upload: holes from the file land in Fabrication, the person is told, a failed file leaves the type as it was',await t.p.evaluate(async()=>{
   const said=[],was=window.alert;window.alert=m=>said.push(String(m));
   tab='configurators';subtab='shape';render();openShapeNew('rectangle');
-  const pick=async text=>{const file=new File([text],'arch.dxf',{type:'application/dxf'});shapeAttachDxf({files:[file],value:'x'});for(let i=0;i<50&&said.length===said.n;i++)await new Promise(r=>setTimeout(r,10));await new Promise(r=>setTimeout(r,30));};
-  said.n=0;await pick(dxDoc(dxLw([[0,0],[40,0],[40,10,Math.tan(Math.PI/8)],[20,30,Math.tan(Math.PI/8)],[0,10]])+dxCircle([10,5],0.25)+dxCircle([30,5],0.25)));
+  const pick=async text=>{const file=new File([text],'arch.dxf',{type:'application/dxf'});shapeAttachDxf({files:[file],value:'x'});for(let i=0;i<50&&said.length===said.n;i++)await new Promise(r=>setTimeout(r,10));await new Promise(r=>setTimeout(r,30));tabs.push(sWorkspaceTab);setShapeWorkspaceTab('designer');};
+  const tabs=[];said.n=0;await pick(dxDoc(dxLw([[0,0],[40,0],[40,10,Math.tan(Math.PI/8)],[20,30,Math.tan(Math.PI/8)],[0,10]])+dxCircle([10,5],0.25)+dxCircle([30,5],0.25)));
   const holes=shapeManufacturingItems().map(h=>[h.type,h.x,h.y,h.diameter]),label=[...document.querySelectorAll('select option')].find(o=>o.value==='__DXF__').textContent,first=said.slice();
   said.n=said.length;await pick(dxDoc(dxLw([[0,0],[40,0],[40,10,Math.tan(Math.PI/8)],[20,30,Math.tan(Math.PI/8)],[0,10]])+dxCircle([10,5],0.25)+dxCircle([30,5],0.25)));
   const again=shapeManufacturingItems().length;
   removeShapeDxf();said.n=said.length;await pick(dxDoc(dxLine([0,0],[40,0])));
   const sel=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='__DXF__'));
-  window.alert=was;const out={holes,label,said:first,again,failed:said[said.length-1],type:sel&&sel.value};sEdit=null;sDraft=null;render();return out;
- }),{holes:[['hole',10,5,'1/2'],['hole',30,5,'1/2']],label:'DXF file',said:['DXF loaded. 2 holes were added from the file.'],again:2,failed:'DXF outline is not closed: gap of 40″ near X 40″, Y 0″.',type:'rectangle'});
+  window.alert=was;const out={holes,label,said:first,again,failed:said[said.length-1],type:sel&&sel.value,tabs};sEdit=null;sDraft=null;render();return out;
+ }),{holes:[['hole',10,5,'1/2'],['hole',30,5,'1/2']],label:'DXF file',said:['DXF loaded. 2 holes were found in the file.'],again:2,failed:'DXF outline is not closed: gap of 40″ near X 40″, Y 0″.',type:'rectangle',tabs:['cutout','cutout','designer']});
  eq('holes from the file keep their exact centre and diameter, not the 1/16″ grid',await t.p.evaluate(async()=>{
   const was=window.alert;window.alert=()=>{};tab='configurators';subtab='shape';render();openShapeNew('rectangle');
   const text=dxDoc(dxLw([[0,0],[1016,0],[1016,762],[0,762]])+dxCircle([254.762,127.1],6),4),file=new File([text],'mm.dxf',{type:'application/dxf'});
@@ -148,17 +148,17 @@ module.exports=async function({page,eq}){
   const load=async(circles)=>{tab='configurators';subtab='shape';render();openShapeNew('rectangle');sDraft.thickness='6';
    const text=dxDoc(dxLw([[0,0],[60,0],[60,30],[0,30]])+circles.map(c=>dxCircle(c,c[2]||0.25)).join(''));shapeAttachDxf({files:[new File([text],'h.dxf',{type:'application/dxf'})],value:'x'});
    for(let i=0;i<50&&!(sDraft.source&&sDraft.source.kind==='dxf');i++)await new Promise(r=>setTimeout(r,10));
-   const svg=shapeProdDxfProductionSvg(),doc=new DOMParser().parseFromString(svg,'text/html'),texts=[...doc.querySelectorAll('svg text')].map(x=>x.textContent);
+   shapeFoundAdd();const svg=shapeProdDxfProductionSvg(),doc=new DOMParser().parseFromString(svg,'text/html'),texts=[...doc.querySelectorAll('svg text')].map(x=>x.textContent);
    const req=shapeRequirementRows(ShapeModule.dxfProductionResult(sDraft).requirements).map(q=>q.stationClass+' '+q.label+(q.n>1?' × '+q.n:''));
    const route=salesRouteLiteStations(sDraft,null,[],null,[],false).list.map(st=>st.items.join(';')).join('|');
-   const out={holes:shapeManufacturingItems().length,legend:texts.filter(x=>/^Ø .+ × \d+$/.test(x)),perHole:texts.filter(x=>x==='Ø 1/2').length,group:texts.filter(x=>/^\d+ × Ø /.test(x)),label:texts.some(x=>/Hole Single/.test(x)),req,route,dims:texts.filter(x=>/^(0|57 1\/8|57 1\/4|10|20|28)$/.test(x)).length};
+   const out={holes:shapeManufacturingItems().length,legend:texts.filter(x=>/^Ø .+ × \d+$/.test(x)),perHole:texts.filter(x=>x==='Ø 1/2').length,group:texts.filter(x=>/^([A-Z]: )?\d+ × Ø /.test(x)),label:texts.some(x=>/Hole Single/.test(x)),req,route,dims:texts.filter(x=>/^(0|57 1\/8|57 1\/4|10|20|28)$/.test(x)).length};
    sEdit=null;sDraft=null;render();return out;};
   const many=await load([[2,2],[10,2],[20,2],[30,2],[40,2],[57.125,10],[57.25,20],[58,28]]),few=await load([[5,5],[30,15],[55,25]]);
-  const mixed=(await load([[3,3,.3125],[12,3,.3125],[24,3],[36,3],[45,3],[3,27],[24,27],[45,27],[12,27,.3125],[36,27,.3125]])).legend;
+  const mixed=(await load([[3,3,.3125],[12,3,.3125],[24,3],[36,3],[45,3],[3,27],[24,27],[45,27],[12,27,.3125],[36,27,.3125]])).group;
   window.alert=was;return {many,few,mixed};
- }),{many:{holes:8,legend:['Ø 1/2″ × 8'],perHole:0,group:[],label:false,req:['DRILLING Drill Hole Ø 1/2 × 8'],route:'8 × HOLE Ø 1/2',dims:0},
+ }),{many:{holes:8,legend:[],perHole:0,group:['8 × Ø 1/2'],label:false,req:['DRILLING Drill Hole Ø 1/2 × 8'],route:'8 × HOLE Ø 1/2',dims:0},
   few:{holes:3,legend:[],perHole:3,group:[],label:false,req:['DRILLING Drill Hole Ø 1/2 × 3'],route:'3 × HOLE Ø 1/2',dims:0},
-  mixed:['Ø 1/2″ × 6','Ø 5/8″ × 4']});
+  mixed:['6 × Ø 1/2','A: 4 × Ø 5/8']});
  eq('constructor: 8 holes keep their dimensions, one «8 × Ø» label (D3), requirements are one line with the count',await t.p.evaluate(()=>{
   tab='configurators';subtab='shape';render();openShapeNew('rectangle');sDraft.w='48';sDraft.h='30';sDraft.thickness='6';
   [[3,3],[12,3],[24,3],[36,3],[45,3],[3,27],[24,27],[45,27]].forEach(p=>sDraft.manufacturingItems.push(shapeNormalizeManufacturingItem({type:'hole',x:p[0],y:p[1],diameter:'1/2'})));
@@ -175,7 +175,7 @@ module.exports=async function({page,eq}){
    for(let i=0;i<50&&!said.length;i++)await new Promise(r=>setTimeout(r,10));
    const out={dxf:!!(sDraft.source&&sDraft.source.kind==='dxf'),holes:shapeManufacturingItems().length,said:said[0]||''};sEdit=null;sDraft=null;render();return out;};
   const many=await load(201),few=await load(3);window.alert=was;return {many,few};
- }),{many:{dxf:false,holes:0,said:'DXF has 201 holes. A shape keeps up to 200 items, so the file was not loaded.'},few:{dxf:true,holes:3,said:'DXF loaded. 3 holes were added from the file.'}});
+ }),{many:{dxf:false,holes:0,said:'DXF has 201 holes. A shape keeps up to 200 items, so the file was not loaded.'},few:{dxf:true,holes:3,said:'DXF loaded. 3 holes were found in the file.'}});
  /* Аудит 19.10.2026 (F14/F15): Replace с тем же контуром оставлял отверстия
     прошлого файла — лишние на чертеже, в цене и в метках стола, — а
     совпавшее с ручным отверстие файла не метилось. Владелец, 19.10: «при

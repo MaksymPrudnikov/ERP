@@ -355,7 +355,7 @@ function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
     if(!off.valid)return {valid:false,reason:'Effective cutting offset failed: '+off.error};
     var fb=fabEdgeBounds(points),cb=fabEdgeBounds(off.points);
     var dxfB=salesEffectiveBorderPlan(shape,bmm,contour.points,contour.ids,dxfTypes,off.points);
-    return {valid:true,external:true,finishedPoints:points,cuttingPoints:off.points,finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,perimeter:fabPolylineLength(points,true),safetyBorder:dxfB.border,footprint:dxfB.footprint};
+    return {valid:true,external:true,fileCutouts:shapeDxfCutouts(shape),finishedPoints:points,cuttingPoints:off.points,finishedW:fb.maxX-fb.minX,finishedH:fb.maxY-fb.minY,cutW:cb.maxX-cb.minX,cutH:cb.maxY-cb.minY,perimeter:fabPolylineLength(points,true),safetyBorder:dxfB.border,footprint:dxfB.footprint};
   }
   /* Толщина формы здесь даёт только бордер: припуск каждой кромки задан ниже по плите. */
   var effective=normalizeShapeDef(salesServiceClone(shape));effective.thickness=String(bmm);effective.edgeOps={};
@@ -625,7 +625,9 @@ salesLineChargeRowsRaw=function(line,draft,order){
     });
   }
   parts.forEach(function(part){
-    var own=part.shape;if(!own||shapeIsDxfSource(own))return;
+    var own=part.shape;if(!own)return;
+    put(part,salesPerGlassRows(line,function(c){return salesFoundChargeRows(own,c);},order,part.on));
+    if(shapeIsDxfSource(own))return;
     /* Радиус, вырез и нотч меняют форму КАЖДОГО стекла юнита, поэтому считаются
        по стёклам — так же, как отверстия и фурнитура. */
     var radius=(own.features||[]).filter(function(f){return f.type==='radius'&&inch(f.radius)>0;}).length;

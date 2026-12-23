@@ -139,6 +139,7 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
      видно, сколько их (владелец, 18.10.2026). */
   var marks=[],markBy={};
   (shape&&shape.manufacturingItems||[]).forEach(function(item){
+    if(item.ask)return;
     var st=hardware,work=item.type;
     if(item.type==='hole'){var d=fabParseDimStrict(item.diameter);st=salesRouteHoleStation(d.ok?d.v:0);work=salesRouteHoleWork(d.ok?d.v:0);}
     var base=salesRouteMarkBase(item),key=st+'|'+base+'|'+work,n=item.type==='hole'?shapeHoleCount(item):1;
@@ -153,6 +154,7 @@ function salesRouteLiteStations(shape,result,groups,heatTreatment,treatments,hea
     var st=n.method==='cnc'?salesRouteStationOf('notchCnc',''):salesRouteStationOf('notchHand','');
     salesRoutePush(map,order,st,ssNotchLabel(n.method).toUpperCase()+' · '+n.corner.toUpperCase(),n.method==='cnc'?'notchCnc':'notchHand');
   });
+  salesFoundRoute(shape).forEach(function(w){salesRoutePush(map,order,w.station,w.text,w.work);});
   var featHoles=[],featBy={};
   (shape&&shape.features||[]).forEach(function(f){
     if(f.type==='hole'){var fd=inch(f.diameter),fk='HOLE Ø '+dimIn16(fd);if(!featBy[fk]){featBy[fk]={d:fd,text:fk,n:0};featHoles.push(featBy[fk]);}featBy[fk].n++;}
