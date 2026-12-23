@@ -365,7 +365,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var sand=salesSurfaceMarks(line,stepLite?salesLineGeometryShape(line):shape,order),layered=salesSheetIsLayered(makeup,sand),t=salesSheetTitleLines(makeup,line);
   /* Одинарное стекло считают штуками, пакет и ламинат — юнитами: это разные
      вещи на складе и в отгрузке. */
-  var rc=salesSheetRecut(),n=rc?rc.qty:line?(line.qty||1):0;
+  var rc=salesSheetRecut(),n=rc?rc.qty:line?Math.max(0,(line.qty||1)-unitCancelled(line)):0;
   var assembled=makeup&&((makeup.panes||[]).length>1||(makeup.panes||[]).some(function(p){return p.category==='laminated';}));
   var qty=line?(n+' '+(assembled?(n===1?'unit':'units'):(n===1?'pc':'pcs'))):'';
   /* Метка строки — это примечание цеху, поэтому она стоит в NOTE, а не рядом с

@@ -32,7 +32,10 @@ module.exports=async function({page,eq}){
   rows:Object.fromEntries(DB.salesOrder.map(o=>{const i=salesListInfo(o);return [o.id,SALES_LIST_COLUMNS.map(c=>salesListValue(i,c.k))];})),
   inv:invSheetRows().map(r=>[r.key,r.onRack,r.free,r.cut]).concat(consRows().map(r=>[r.key,+r.used.toFixed(6),+r.onHand.toFixed(6),r.status])),deposit:DB.customer.map(c=>finCustomerDeposit(c.id)),
   next:[nextSalesOrderNumber(),salesNextBatchNumber(),finNextReceiptNumber()],
-  statements:DB.customer.map(c=>JSON.stringify([finStatementData(c.id,'',''),finStatementData(c.id,'2026-01-01','2026-01-31'),finStatementOrders(c.id,'','').map(x=>[x.o.businessNumber,x.billed,x.f.b.total,x.f.b.paid])])),
+  statements:DB.customer.map(c=>JSON.stringify([finStatementData(c.id,'',''),finStatementData(c.id,'2026-01-01','2026-01-31'),finStatementOrders(c.id,'','').map(x=>[x.o.businessNumber,x.billed,x.f.b.total,x.f.b.paid]),
+   /* 12 января: выданы 10-го, оплачены 15-го — на этот день ещё должны. */
+   finStatementData(c.id,'','2026-01-12').overdue,finStatementOrders(c.id,'2026-01-01','2026-01-12').map(x=>[x.o.businessNumber,x.billed,x.f.b.total,x.f.b.paid,x.f.b.balance]),
+   (finStatementModel(c.id,'2026-01-01','2026-01-12').summary||[]).map(x=>x.value)])),
   reports:JSON.stringify(['glass','cutting','orders','payments','sheets'].map(src=>{const S=REP_SRC[src],r=repQuery({source:src,date:{from:'2025-12-01',to:'2026-01-31'},dims:[],metrics:S.metrics.map(m=>m.k),filters:[]});return [src,r.count,r.total];})),
   agents:comWithScope(()=>{const r=comFind('RFR-T');return JSON.stringify([null,{from:'2026-01-01',to:'2026-01-31'}].map(g=>{const x=comSummary(r,g);return [x.orders,x.base,x.paid,x.com,x.earned,x.paidOut,x.toPay,x.rows.map(y=>[y.number,y.date,y.total,y.paid,y.base,y.pct,y.com])];})
    .concat([[...comDue(r).values()].map(y=>[y.number,y.com,y.paidOut,y.due]).sort()]));})})));

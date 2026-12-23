@@ -272,8 +272,10 @@ function docUnitWeightText(w,unit){
  return w.complete?(w.estimated?'≈ ':'')+docNum(w.kg,1)+' '+unit:w.knownKg>0?'≈ '+docNum(w.knownKg,1)+' '+unit:'— kg';
 }
 function docShopItem(model,line,index,order){
- const opts=model.opts,m=salesMakeupById(order,line.makeupId),a=salesLineAreas(line,order),q=salesPositiveInt(line.qty,1);
+ const opts=model.opts,m=salesMakeupById(order,line.makeupId),a=salesLineAreas(line,order),q=shippingLineQty(line);
  const it=docItemBase(opts,line,index,m,q),info=[];
+ /* Цех делает то, что осталось: отменённые юниты в число не входят. */
+ if(unitCancelled(line))it.qty+=' · was '+line.qty;
  if(opts.actualArea&&a.valid)info.push(docNum(a.actual,1)+' ft²');
  if(opts.weight)info.push(docUnitWeightText(salesLineWeight(line,order),'kg/unit'));
  it.info=info.join(' · ');
@@ -300,8 +302,10 @@ function docScanIndex(order){
  if(typeof stationPieceIndex!=='function'||!order||!order.id)return out;
  stationPieceIndex().forEach((h,id)=>{
   if(h.orderId!==order.id)return;const g=stationGlass(id);if(!g)return;
+  if(unitPieceCancelled(g))return;
   const scans=stationScansFor(id);let a=out.lines.get(h.lineId);if(!a)out.lines.set(h.lineId,a=[]);
-  a.push({id,g,unit:String(g.unit),place:stationPlace(g,scans),scans});
+  /* queued — ещё не в батче (как To batch в Production): номер у стекла есть с первого Save, на станции его нет. */
+  a.push({id,g,unit:String(g.unit),place:stationPlace(g,scans),scans,queued:!g.entry&&!scans.length&&glassComponentCut(g.c)});
  });
  (DB.shipment||[]).forEach(s=>{if(s.status==='cancelled'||(typeof shippingSent==='function'&&shippingSent(s)))return;(s.items||[]).forEach(i=>(i.pieces||[]).forEach(p=>out.ps.set(p,s.number)));});
  return out;
@@ -310,7 +314,7 @@ function docScanOn(p){let last=null;p.scans.forEach(s=>{if(!last||String(s.at)>S
 function docScanChip(ps,code,psOf){
  const live=ps.filter(p=>!p.place.broken),on=live.filter(p=>p.place.route.includes(code));
  const done=on.filter(p=>p.place.route.indexOf(code)<=p.place.far).length,here=new Map();
- on.filter(p=>!p.place.shipped&&(p.place.far<0?p.place.route[0]:p.place.waiting)===code).forEach(p=>{const k=docScanOn(p)+(psOf.get(p.id)?' · '+psOf.get(p.id):'');here.set(k,(here.get(k)||0)+1);});
+ on.filter(p=>!p.queued&&!p.place.shipped&&(p.place.far<0?p.place.route[0]:p.place.waiting)===code).forEach(p=>{const k=docScanOn(p)+(psOf.get(p.id)?' · '+psOf.get(p.id):'');here.set(k,(here.get(k)||0)+1);});
  return {done:on.length>0&&done===on.length,tag:!here.size&&done&&done<on.length?done+'/'+on.length:'',here:[...here].map(([k,n])=>n+' · '+k).join(', ')};
 }
 function docScanStatus(it,index,order,line){
@@ -330,7 +334,7 @@ function docScanStatus(it,index,order,line){
  (typeof recutForOrder==='function'?recutForOrder(order.id):[]).filter(r=>r.lineId===line.id&&!have.has(String(r.no))).forEach(r=>rows.push({label:'Recut '+r.no,glass:'',chips:[],recut:true,pending:['Not in a batch yet',r.reason].filter(Boolean).join(' · ')}));
  it.lites=rows;
  const live=ps.filter(p=>!p.place.broken),prod=live.some(p=>!p.place.shipped&&p.place.waiting!==sh.ready&&p.place.waiting!==sh.ship);
- const st=!ps.length?'Not in a batch':live.every(p=>p.place.shipped)?'Shipped':prod?'In work':'Made · waiting to ship';
+ const st=!shippingLineQty(line)?'Cancelled':live.every(p=>p.queued)?'Not in a batch':live.every(p=>p.place.shipped)?'Shipped':prod?'In work':'Made · waiting to ship';
  it.info=[st,it.info].filter(Boolean).join(' · ');
 }
 /* Кто ввёл заказ — первая запись журнала заказа (без станции), и когда. */
@@ -346,7 +350,7 @@ function docTruckText(order){
 /* Строка Work order в итогах: юниты, стёкла (Panels), ft², кг (владелец
    06.11.2026: юниты и стёкла — раздельно, «в кашу» — баг Spiel). */
 function docLineTotals(l,order){
- const q=salesPositiveInt(l.qty,1),m=salesMakeupById(order,l.makeupId),n=m?Math.max(1,(m.panes||[]).length):1,a=salesLineAreas(l,order),w=salesLineWeight(l,order);
+ const q=shippingLineQty(l),m=salesMakeupById(order,l.makeupId),n=m?Math.max(1,(m.panes||[]).length):1,a=salesLineAreas(l,order),w=salesLineWeight(l,order);
  return {units:q,igu:n>1?q:0,single:n>1?0:q,panels:q*n,area:a.valid?a.actual*q:0,kg:(w.kg==null?w.knownKg||0:w.kg)*q};
 }
 function docShopSummary(order,w,weightText){
@@ -517,7 +521,7 @@ function docBuildModelOf(kind,order,opts){
     раньше только в бланках без цен). Вес — известное и Partial с тем, что не
     учтено, строкой под блоком: на бумаге без наведения. */
  let units=0,area=0;
- (order.lines||[]).forEach(l=>{const q=salesPositiveInt(l.qty,1),a=salesLineAreas(l,order);units+=q;if(a.valid)area+=a.actual*q;});
+ (order.lines||[]).forEach(l=>{const q=shippingLineQty(l),a=salesLineAreas(l,order);units+=q;if(a.valid)area+=a.actual*q;});
  /* Quantity на бланке — штуки заказа: юниты стекла и штуки позиций (одна дверь —
     1, а не 0). Area — только у заказа со стеклом (владелец 01.12.2026). */
  const pieces=units+(order.extraItems||[]).reduce((n,x)=>n+salesPositiveInt(x.qty,1),0),glassArea=(order.lines||[]).length>0;

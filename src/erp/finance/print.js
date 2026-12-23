@@ -121,12 +121,9 @@ function finPeriodText(from,to){
 function finStatementOrders(customerId,from,to,today){
  const inPeriod=d=>!!d&&(!from||d>=from)&&(!to||d<=to);
  const paidIn=new Set(finActiveReceipts().filter(r=>r.customerId===customerId&&inPeriod(r.date)).flatMap(r=>r.allocations.map(a=>a.orderId)));
- /* Ушедшие в архив (erp/archive) — оплачены целиком: в выписке, если выданы
-    или оплачены в этом периоде. */
- const old=typeof archiveLedgerFor==='function'?archiveLedgerFor(customerId).filter(e=>e.order&&(inPeriod(e.order.billed)||paidIn.has(e.id)||e.order.paidOn.some(inPeriod)))
-  .map(e=>({o:{id:e.id,businessNumber:e.order.number,customerPo:e.order.po},f:e.order.f,billed:e.order.billed,archived:true})):[];
- return (DB.salesOrder||[]).filter(o=>o.customerId===customerId&&finOrderCounts(o)&&finCurrency(o)==='CAD').map(o=>({o,f:finOrderFinancial(o,today),billed:finBillingDate(o)}))
-  .filter(x=>x.f.b.total!=null&&(x.f.b.status==='review'||x.f.b.balance>0||paidIn.has(x.o.id)||inPeriod(x.billed)||!x.billed&&x.f.b.paid>0)).concat(old)
+ /* Ушедшие в архив (erp/archive) — теми же правилами: оплаченный позже To на этот день ещё должен. */
+ return finStatementOpen(customerId,to,today)
+  .filter(x=>x.f.b.status==='review'||x.f.b.balance>0||paidIn.has(x.o.id)||(x.paidOn||[]).some(inPeriod)||inPeriod(x.billed)||!x.billed&&x.f.b.paid>0)
   .sort((a,b)=>(a.billed||'9999').localeCompare(b.billed||'9999')||String(a.o.businessNumber).localeCompare(String(b.o.businessNumber)));
 }
 /* Выписка за период — клиенту раз в месяц для его учёта: какие заказы и на
@@ -135,7 +132,7 @@ function finStatementDoc(customerId,from,to,today,due,activity){const m=finState
 /* Due now (владелец 06.11.2026): бухгалтер выбирает, что выставить к оплате —
    счета до даты (неделя, понедельник…) и галочки по одному; выделены
    жёлтым, их сумма — Due now, остальное — Current. Было — в Excel руками. */
-function finStatementDueOpen(x){return !x.archived&&!!x.billed&&x.f.b.status!=='review'&&x.f.b.balance>0;}
+function finStatementDueOpen(x){return !!x.billed&&x.f.b.status!=='review'&&x.f.b.balance>0;}
 function finStatementDuePick(x,due){if(!due||!finStatementDueOpen(x))return false;const p=due.pick&&due.pick[x.o.id];return p!=null?!!p:!!due.by&&x.billed<=due.by;}
 /* Дни просрочки и «к оплате сейчас»: просроченный счёт — всегда (он не
    может быть Current), ещё не просроченный — если его выбрал бухгалтер. */
@@ -161,14 +158,16 @@ function finStatementRows(orders,day,due){
   return out;
  });
 }
+/* «Now» — только у выписки на сегодня. */
+function finStatementOverdueLabel(d,today){return d.day<(today||finToday())?'Overdue':'Overdue now';}
 function finStatementModel(customerId,from,to,today,due,activity){
  const c=salesFindCustomer(customerId);if(!c)return null;
- const day=today||finToday(),money=docMoney,company=DB.company||{},d=finStatementData(c.id,from,to);
+ const day=finStatementDay(to,today),money=docMoney,company=DB.company||{},d=finStatementData(c.id,from,to,today);
  const m=finDocBase('STATEMENT','Statement',c.code||'—',c);m.numberLabel='Account';m.kind='statement';
  m.meta=[{label:'Period',value:finPeriodText(from,to)},{label:'Statement date',value:docDate(day)},{label:'Terms',value:paymentTermsLabel(paymentTermsFrom(c))},{label:'Currency',value:'CAD'}];
  const limit=finCustomerAccount(c).creditLimit;if(limit!=null)m.meta.push({label:'Credit limit',value:money(limit)});
  m.boxes=[{label:'Bill to',title:m.customerName||'—',lines:[finDocAddress(c)].filter(Boolean)}];
- const orders=finStatementOrders(c.id,from,to,day);
+ const orders=finStatementOrders(c.id,from,to,today);
  m.sections=[
   /* Счета как в таблице Spiel (владелец 06.11.2026): каждый один раз;
      к оплате сейчас — красным, сроки — в итогах внизу. 07.11.2026 — по
@@ -184,7 +183,7 @@ function finStatementModel(customerId,from,to,today,due,activity){
  if(orders.some(x=>!x.billed))left.push({label:'In work',text:'Orders not yet picked up are billed on pickup.'+(d.prepaid>0?' '+money(d.prepaid)+' already paid on them is in the balance.':'')});
  const rows=[{label:'Balance forward',value:finSigned(d.opening)},{label:'Orders billed',value:money(d.billed)},{label:'Payments received',value:d.paid>0?'-'+money(d.paid):money(0)}];
  if(d.refunded>0)rows.push({label:'Refunds',value:money(d.refunded)});
- m.end={left,rows,grand:review&&d.closing<0?{label:'Review required',value:finSigned(d.closing)}:d.closing>=0?{label:'Balance due',value:money(d.closing)}:{label:'Credit balance',value:money(-d.closing)},paid:d.overdue>0?[{label:'Overdue now',value:money(d.overdue),tone:'due'}]:null};
+ m.end={left,rows,grand:review&&d.closing<0?{label:'Review required',value:finSigned(d.closing)}:d.closing>=0?{label:'Balance due',value:money(d.closing)}:{label:'Credit balance',value:money(-d.closing)},paid:d.overdue>0?[{label:finStatementOverdueLabel(d,today),value:money(d.overdue),tone:'due'}]:null};
  /* Итоги по срокам (как у Spiel, вместе — весь долг по счетам): просрочка
     90+ и 60+ дней; Due now — просроченное моложе 60 дней и выбранное
     бухгалтером; Current — остальное. */

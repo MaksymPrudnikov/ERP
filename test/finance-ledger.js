@@ -104,6 +104,16 @@ module.exports=async function({page,eq}){
    data:[d.opening,d.billed,d.paid,d.refunded,d.closing],lines:d.rows.map(l=>l.kind+':'+l.balance),orders:statement.includes('91001')&&statement.includes('Invoices')&&!statement.includes('Account activity')&&finDocText(finStatementDoc('CUS-FIN','2026-09-02','2026-09-30','2026-10-01',null,true)).includes('Account activity'),
    closing:statement.includes('Balance forward')&&statement.includes('-$100.00')&&statement.includes('Credit balance')&&statement.includes('$5.00'),later:!!later};
  }),{company:true,title:true,after:true,refund:true,data:[-100,100,30,25,-5],lines:['refund:-75','order:25','payment:-5'],orders:true,closing:true,later:true});
+ eq('statement for a past period stands on its last day: invoices handed over later are In work or left out, payments made later do not count, aging and overdue are of that day; the cells add up to Balance due',await t.p.evaluate(()=>{
+  const {o}=financeSeed();financePayment(100,40);const [,later,fresh]=[o,'SO-LATER','SO-FRESH'].map(x=>{if(x===o)return o;const n=normalizeSalesOrder(Object.assign(finCopy(o),{id:x,businessNumber:x==='SO-LATER'?'91002':'91003'}));DB.salesOrder.push(n);finCaptureTerms(n);return n;});
+  const done=(x,day)=>{x.status='done';x.statusDates.done=new Date(day+'T15:00:00').toISOString();};
+  o.createdAt=later.createdAt=new Date('2026-08-01T15:00:00').toISOString();fresh.createdAt=new Date('2026-10-05T15:00:00').toISOString();done(o,'2026-08-20');done(later,'2026-10-02');done(fresh,'2026-10-06');
+  const r=DB.receipt[0];finSaveReceiptRecord({...finCopy(r),allocations:[{orderId:'SO-FIN',amount:40},{orderId:'SO-LATER',amount:60}]},r.id,'Deposit for the next order');
+  finSaveReceiptRecord({customerId:'CUS-FIN',currency:'CAD',date:'2026-10-03',method:'cash',reference:'',amount:60,note:'',allocations:[{orderId:'SO-FIN',amount:60}]});
+  const look=(from,to,today)=>{const m=finStatementModel('CUS-FIN',from,to,today),cell=k=>(m.summary||[]).filter(c=>c.label===k).map(c=>c.value)[0];return {date:m.meta.find(x=>x.label==='Statement date').value,rows:m.sections[0].rows.filter(x=>x.cells).map(x=>[x.cells[0],x.cells[1],x.cells[3],x.cells[5]].join(' ')),grand:m.end.grand.label+' '+m.end.grand.value,late:(m.end.paid||[]).map(x=>x.label+' '+x.value).join(),now:cell('Due now'),current:cell('Current'),work:(m.end.left.find(x=>x.label==='In work')||{}).text};};
+  return {sep:look('2026-09-01','2026-09-30','2026-10-20'),oct:look('2026-10-01','2026-10-20','2026-10-20')};
+ }),{sep:{date:'Sep 30, 2026',rows:['91001 Aug 20, 2026 11 d $60.00','91002 In work  $40.00'],grand:'Balance due $0.00',late:'',now:'$60.00',current:'$0.00',work:'Orders not yet picked up are billed on pickup. $60.00 already paid on them is in the balance.'},
+  oct:{date:'Oct 20, 2026',rows:['91001 Aug 20, 2026  $0.00','91002 Oct 2, 2026  $40.00','91003 Oct 6, 2026  $100.00'],grand:'Balance due $140.00',late:'',now:'$0.00',current:'$140.00'}});
  eq('monthly statements: last month range, customers with activity only, CSV for the customer books, email text with totals',await t.p.evaluate(()=>{
   const {o}=financeSeed();financePayment(100,100);o.status='done';o.statusDates.done=new Date('2026-09-10T15:00:00').toISOString();
   DB.customer.push(normalizeCustomer({id:'CUS-IDLE',code:'IDLE',legalName:'Idle Ltd'}));
