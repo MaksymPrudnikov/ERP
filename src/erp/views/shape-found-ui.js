@@ -21,18 +21,26 @@ function shapeFoundState(){var id=sDraft?sDraft.id+'@'+(sDraft.revision||0):'';i
 var shapeFoundKept=null;
 function shapeFoundList(){
   if(!sDraft)return [];
-  var key=JSON.stringify([sDraft.type,sDraft.w,sDraft.h,sDraft.source&&sDraft.source.preview,sDraft.source&&sDraft.source.lay,sDraft.polygon,sDraft.params]);
+  var key=JSON.stringify([sDraft.type,sDraft.w,sDraft.h,sDraft.source&&sDraft.source.preview,sDraft.source&&sDraft.source.lay,sDraft.polygon,sDraft.params,(sDraft.manufacturingItems||[]).map(function(o){return o.type==='hole'?0:[o.type,o.edgeId,o.distance];})]);
   if(!shapeFoundKept||shapeFoundKept.key!==key)shapeFoundKept={key:key,list:shapeFoundWorks(sDraft)};
   return shapeFoundKept.list;
 }
-function shapeFoundNew(){var p=sDraft&&sDraft.foundWorks||{};return shapeFoundList().filter(function(w){return !p[w.key];});}
-function shapeFoundOpen(){if(shapeFoundNew().length||salesFoundHoles(sDraft).length){sWorkspaceTab='cutout';shapeFoundState().later=false;}}
+function shapeFoundNew(){var p=sDraft&&sDraft.foundWorks||{};return shapeFoundList().filter(function(w){return !p[w.key]&&!shapeFoundByMark(w);});}
+/* Новый файл — рамка с чистого листа: галочка и вид прежнего файла не переходят. Снятое Ø 7/8 убирало отверстия Ø 7/8 нового
+   чертежа со стекла, из счёта и из маршрута (аудит 23.12.2026, №3). */
+function shapeFoundOpen(){sFoundPick={shape:'',off:{},how:{},later:false};if(shapeFoundNew().length||salesFoundHoles(sDraft).length){sWorkspaceTab='cutout';shapeFoundState().later=false;}}
 /* Чем это может быть: [выбор, слово в списке]. У выреза внутри стекла способ один. */
 function shapeFoundHows(w){
   if(w.kind==='cutout')return [['cnc','Cutout']];if(w.kind==='half')return [['drill','Half hole drill'],['cnc','Half hole CNC']];
   return [['cnc','Notch CNC'],['hand','Notch by hand']].concat(shapeFoundHardware(w)?Object.keys(SHAPE_FOUND_HARDWARE).map(function(k){return [k,SHAPE_FOUND_HARDWARE[k]];}):[]);
 }
-function shapeFoundCtx(){var line=shapeBridgeLine();return line?salesThickestGlassCtx(line,salesSheetOrder(),salesBridge.liteIndex==null?null:function(i){return i===+salesBridge.liteIndex;}):null;}
+/* Цена рамки — теми же строками, что счёт: за каждое стекло, где живёт эта форма, ценами заказа. Раньше — за одно самое толстое:
+   пакет 6 + 6 показывал $50, а в заказ вставало $100 (аудит 23.12.2026, №7). */
+function shapeFoundBill(build){
+  var line=shapeBridgeLine(),order=salesSheetOrder(),lite=salesBridge&&salesBridge.liteIndex;if(!line)return null;
+  var on=lite!=null?function(i){return i===+lite;}:Object.keys(line.liteShapes||{}).length?function(i){return !salesLineLiteShape(line,i);}:null;
+  return salesPerGlassRows(line,build,order,on).reduce(function(sum,row){var rate=salesChargePricingState(line,row,order).effectiveRate;return sum==null||rate==null?null:sum+salesChargeUnitAmount(row,rate);},0);
+}
 /* Что выбрано сейчас: добавленное, выбор в рамке или предложение программы. */
 function shapeFoundNow(w){var p=(sDraft.foundWorks||{})[w.key];return p&&p!=='skip'?p:shapeFoundState().how[w.key]||salesFoundSuggest(w,shapeFoundList());}
 function shapeFoundSelect(w,how,act){
@@ -47,12 +55,12 @@ function shapeFoundPic(w){
   return `<svg class='shape-found-pic' viewBox='0 0 42 42' aria-hidden='true'>${edge}<path d='M${w.points.map(function(q){return at(q).join(' ');}).join('L')}Z'/></svg>`;
 }
 function shapeFoundPrice(list){
-  var ctx=shapeFoundCtx(),sum=0;if(!ctx)return null;
-  list.forEach(function(w){var how=shapeFoundNow(w),id=salesFoundWorkId(w,how),rate=id?salesCatalogRate(id,ctx):null;sum=sum==null||rate==null?null:sum+rate*(SHAPE_FOUND_HARDWARE[how]?1:w.n);});
-  return sum;
+  var works=list.map(function(w){return shapeFoundAs(w,shapeFoundNow(w));});
+  return shapeFoundBill(function(ctx){return salesFoundRowsOf(works,ctx);});
 }
 function shapeFoundHolePrice(h){
-  var ctx=shapeFoundCtx(),b=salesPricingHoleBand(h.dia),rate=ctx&&b?salesCatalogRate(b.key,ctx):null;return rate==null?null:rate*h.n;
+  var items=shapeManufacturingItems().filter(function(o){return o.ask&&'hole:'+o.diameter===h.key;}).map(function(o){return Object.assign({},o,{ask:false});});
+  return shapeFoundBill(function(ctx){return salesManufacturingChargeRows(items,ctx);});
 }
 function shapeFoundHoleRow(h){
   var on=!shapeFoundState().off[h.key];
@@ -97,7 +105,7 @@ function shapeFoundPanelHTML(){
       var w=g[0],keys=shapeFoundKeys(g);
       return `<div class='shape-found-row'><input type='checkbox' aria-label='${esc(shapeFoundName(w,shapeFoundNow(w)))}' ${s.off[w.key]?'':'checked'} ${onAct('change',shapeFoundToggle,keys,EL_CHECKED)}>${shapeFoundPic(w)}${shapeFoundSelect(w,shapeFoundNow(w),onAct('change',shapeFoundHowSet,keys,EL_VALUE))}${shapeFoundSizeHTML(g,num)}<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b></div>`;}).join('')}
       <div class='shape-found-foot'><button type='button' class='pri' data-found-add ${n||drill.length<holes.length?'':'disabled'} ${onAct('click',shapeFoundAdd)}>${(n>1?'Add '+n+' to Services':'Add to Services')+(n&&sum!=null?' · '+shapeFoundMoney(sum):'')}</button><button type='button' data-found-later ${onAct('click',shapeFoundLater)}>Not now</button></div></div>`;
-  var done=shapeFoundGroups(all.filter(function(w){return p[w.key];}));
+  var done=shapeFoundGroups(all.filter(function(w){return p[w.key]&&!shapeFoundByMark(w,p[w.key]);}));
   return ask+(done.length?`<div class='shape-found-list'>${done.map(function(g){
     var w=g[0],keys=shapeFoundKeys(g),skip=p[w.key]==='skip';
     return `<div class='shape-found-row done${skip?' skip':''}' data-found-row='${esc(keys)}'>${shapeFoundPic(w)}${skip?`<b class='shape-found-kind'>Not added</b>`:shapeFoundSelect(w,p[w.key],onAct('change',shapeFoundChange,keys,EL_VALUE))}${shapeFoundSizeHTML(g)}${skip?`<button type='button' class='sm' ${onAct('click',shapeFoundBack,keys)}>+ Add</button>`:`<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b><button type='button' class='shape-found-x' aria-label='Remove ${esc(shapeFoundName(w,p[w.key]))}' ${onAct('click',shapeFoundChange,keys,'skip')}>×</button>`}</div>`;}).join('')}</div>`:'');
@@ -125,7 +133,7 @@ function shapeFoundMarksSvg(T,under){
   extra=extra.concat(shapeSvgNumBoxes(String(under||'').replace(/<g[^>]*transform=['"](?:translate|rotate)[\s\S]*?<\/g>/g,'')));
   all.forEach(function(w){if(w.kind!=='cutout')return;var b=fabEdgeBounds(w.points.map(function(q){return shapeAt(T,q);}));extra.push({cut:w.key,x:b.minX-2,y:b.minY-2,w:b.maxX-b.minX+4,h:b.maxY-b.minY+4});});
   all.forEach(function(w,i){
-    var how=p[w.key],fresh=!how&&screen,kind=how&&how!=='skip'||fresh?shapeFoundNow(w):'';
+    var how=p[w.key],byMark=shapeFoundByMark(w,how),fresh=!how&&screen&&!byMark,kind=byMark?w.marked:how&&how!=='skip'||fresh?shapeFoundNow(w):'';
     var P=w.points.map(function(q){return shapeAt(T,q);}),at=shapeAt(T,w.at),mouth=shapeAt(T,w.mouth),L=Math.hypot(at[0]-mouth[0],at[1]-mouth[1])||1,dir=[(at[0]-mouth[0])/L,(at[1]-mouth[1])/L];
     var cls='shape-found-mark'+(fresh?' fresh':''),text=shapeFoundName(w,kind).toUpperCase()+(w.n>1&&!SHAPE_FOUND_HARDWARE[kind]?' · × '+w.n:''),badge=function(x,y){return screen&&fresh?'<circle class="num" cx="'+x+'" cy="'+y+'" r="9.5"/><text class="num" x="'+x+'" y="'+(y+4.3)+'" text-anchor="middle" font-size="12">'+(i+1)+'</text>':'';};
     if(w.kind!=='half'||w.drawn)out+='<path class="'+cls+'" d="M'+P.map(function(q){return q.map(function(v){return Math.round(v*10)/10;}).join(' ');}).join('L')+'Z"/>';

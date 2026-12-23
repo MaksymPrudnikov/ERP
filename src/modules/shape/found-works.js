@@ -9,8 +9,9 @@
    Smart считает свои нотчи сам (ssNotchList), здесь его нет.
    IN : форма (контур DXF, 2D sketch, Custom), выбор человека def.foundWorks
    OUT: shapeDxfCutouts — вырезы файла в координатах лежащей фигуры;
-        shapeFoundWorks — найденное: [{key, kind, name, where, w, h, dia, n, points, at}];
-        shapeFoundPicked — то, что человек добавил, с выбранным способом;
+        shapeFoundWorks — найденное: [{key, kind, name, where, w, h, dia, n, points, at, marked}]; marked — на выемке уже стоит
+        петля, клемма или патч, поставленные руками: работа посчитана меткой;
+        shapeFoundPicked — то, что человек добавил, с выбранным способом; shapeFoundAs — найденное с этим способом;
         shapeFoundName — имя работы с выбором: «Hinge 2 1/2 × 1 3/4»; shapeFoundHardware — выемка может быть под фурнитуру;
         shapeFoundMids — середины выемок на кромке: размеры сторон файла DXF идут до них (shape/slope, shapeSharpEnds);
         shapeFoundInnerEdges — стороны простой выемки: её размер уже в подписи;
@@ -21,6 +22,8 @@
 var SHAPE_FOUND_HARDWARE={hinge:'Hinge',clamp:'Clamp',patch:'Patch'},SHAPE_FOUND_HOWS=['cnc','hand','drill','skip'].concat(Object.keys(SHAPE_FOUND_HARDWARE));
 /* До 12″ вдоль кромки — выемка: меряется до середины. Шире — это форма самого стекла (П-образное), размеры до краёв. */
 var SHAPE_FOUND_WIDE=12;
+/* Метка фурнитуры на стенке выемки или до 1″ от неё — про эту выемку. */
+var SHAPE_FOUND_NEAR=1;
 function shapeFoundHardware(w){return w.kind==='notch'&&w.n===1&&w.w<=SHAPE_FOUND_WIDE;}
 function shapeFoundName(w,how){var h=w.kind==='notch'&&SHAPE_FOUND_HARDWARE[how];return h?h+' '+w.size:w.name;}
 /* [{a, b, m}] — концы выемки на кромке и её середина. Только файл клиента: в 2D sketch размеры ставит сам чертёжник. */
@@ -126,8 +129,20 @@ function shapeFoundWorks(def){
     var m=[c.x+c.width/2,c.y+c.height/2],size=f(c.size[0])+' × '+f(c.size[1])+(c.cornerRadius>0?' · R '+f(c.cornerRadius):'');
     out.push({key:'c:'+c.index,kind:'cutout',name:'Cutout '+size,size:size,where:'Inside the glass',box:c,w:c.size[0],h:c.size[1],n:1,points:c.points,at:[m[0],c.y+c.height],mouth:m});
   });
+  if(dxf)shapeFoundMark(def,out);
   return out;
 }
+/* Петлю на DXF ставили руками, а выемка под неё нашлась в контуре: Add считал её второй раз (аудит 23.12.2026, №8). Одна метка —
+   одна выемка, ближайшая. */
+function shapeFoundMark(def,works){
+  (def.manufacturingItems||[]).forEach(function(item){
+    if(!SHAPE_FOUND_HARDWARE[item.type])return;var p=shapeDxfManufacturingPoint(item,def),best=null;if(!p)return;
+    works.forEach(function(w){if(w.marked||!shapeFoundHardware(w))return;var d=fabPointInPoly(p.point,w.points)?0:fabPointPolyDistance(p.point,w.points);if(d<=SHAPE_FOUND_NEAR&&(!best||d<best.d))best={d:d,w:w};});
+    if(best)best.w.marked=item.type;
+  });
+}
+/* Считает метка, а не найденное: вид не выбран или выбрана фурнитура. Нотч, добавленный человеком, остаётся своей работой. */
+function shapeFoundByMark(w,how){return !!w.marked&&(!how||!!SHAPE_FOUND_HARDWARE[how]);}
 /* Размер выемки — длина × глубина, как её назовёт человек: у нотча с ровным дном сверловка углов размера не меняет (6 × 3, а не
    6 1/4 × 3 1/8), у «ключа» и круглого паза длина — самое широкое место. Ступеней столько, сколько раз контур уходит внутрь («дабл — это два, клиент платит за каждую», 02.09.2026); закругление и сверловка угла ступенью не считаются. */
 /* Радиус, нарисованный мелкими отрезками, дугой не складывается: выемка по окружности — то же полуотверстие. */
@@ -199,5 +214,6 @@ function shapeFoundInnerEdges(def){
 }
 function shapeFoundPicked(def){
   var pick=def&&def.foundWorks;if(!pick||!Object.keys(pick).length)return [];
-  return shapeFoundWorks(def).filter(function(w){return pick[w.key]&&pick[w.key]!=='skip';}).map(function(w){var how=pick[w.key];return Object.assign({},w,{how:how,name:shapeFoundName(w,how),n:SHAPE_FOUND_HARDWARE[how]?1:w.n});});
+  return shapeFoundWorks(def).filter(function(w){return pick[w.key]&&pick[w.key]!=='skip'&&!shapeFoundByMark(w,pick[w.key]);}).map(function(w){return shapeFoundAs(w,pick[w.key]);});
 }
+function shapeFoundAs(w,how){return Object.assign({},w,{how:how,name:shapeFoundName(w,how),n:SHAPE_FOUND_HARDWARE[how]?1:w.n});}

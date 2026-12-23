@@ -10,7 +10,7 @@
    IN : форма с выбором def.foundWorks, полоса толщины, строка заказа
    OUT: salesFoundSuggest — вид или способ, который программа предлагает; salesFoundModels — модели с таким вырезом;
         salesFoundWorkId — работа прайса у найденного с выбранным способом;
-        salesFoundChargeRows — строки счёта на одно стекло;
+        salesFoundChargeRows — строки счёта на одно стекло; salesFoundRowsOf — они же для списка найденного (рамка);
         salesFoundWorkOfKey — работа прайса по ключу строки (станция, отчёты);
         salesFoundRoute — [{station, text, work}] для маршрута;
         salesFoundLeft — найденное на строке, о чём человек ещё не решил;
@@ -34,9 +34,10 @@ function salesFoundWorkId(w,how){
   return how==='hand'?'notchHand':'notchCnc';
 }
 /* Полуотверстие — своей строкой: «Half hole Ø 7/8», с ценой отверстия или нотча. */
-function salesFoundChargeRows(def,ctx){
+function salesFoundChargeRows(def,ctx){return salesFoundRowsOf(shapeFoundPicked(def),ctx);}
+function salesFoundRowsOf(works,ctx){
   var by={},order=[];
-  shapeFoundPicked(def).forEach(function(w){
+  works.forEach(function(w){
     var work=salesFoundWorkId(w,w.how),hw=SHAPE_FOUND_HARDWARE[w.how],kind=hw?'hw-'+w.how:w.kind==='cutout'?'cutout':w.kind==='notch'?'notch-'+(w.how==='hand'?'hand':'cnc'):'half-'+(w.how==='drill'?String(work).replace('hole:',''):'cnc')+'@'+shapeDrawingDim(w.dia).replace(/\s+/g,'-');
     if(!by[kind]){by[kind]={work:work,n:0,label:hw?hw:w.kind==='cutout'?'Cutout':w.kind==='notch'?ssNotchLabel(w.how):w.name};order.push(kind);}by[kind].n+=w.n;
   });
@@ -68,7 +69,7 @@ function salesFoundHoles(def){
 function salesFoundLeft(line,order){
   var out=[];
   salesLineShapeParts(line,salesShapeByRef(line&&line.shapeRef),order).forEach(function(p){
-    var pick=p.shape&&p.shape.foundWorks||{},all=p.shape?shapeFoundWorks(p.shape):[];all.forEach(function(w){if(!pick[w.key])out.push(Object.assign({glass:p.label},w,{name:shapeFoundName(w,salesFoundSuggest(w,all))}));});
+    var pick=p.shape&&p.shape.foundWorks||{},all=p.shape?shapeFoundWorks(p.shape):[];all.forEach(function(w){if(!pick[w.key]&&!shapeFoundByMark(w))out.push(Object.assign({glass:p.label},w,{name:shapeFoundName(w,salesFoundSuggest(w,all))}));});
     salesFoundHoles(p.shape).forEach(function(h){out.push(Object.assign({glass:p.label},h));});
   });
   return out;

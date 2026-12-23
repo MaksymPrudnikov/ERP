@@ -256,7 +256,7 @@ sheet.
   with the **Found in the drawing** box. Every cut has a number, and the same number is on the drawing.
 - **Holes of the file** are the first row, by diameter: “9 pcs · Ø 7/8”. Before Add to Services they are on the drawing and in the Finished
   DXF, but not on the invoice or in the route. Unticked means it is not a hole: the circle leaves the drawing. After Add they are cards.
-- A row has a picture of the cut, the type of work as a list, the size, the side and the price from Data → Works. The type is written once:
+- A row has a picture of the cut, the type of work as a list, the size, the side and the price as on the invoice: for each glass of the unit, by the customer’s price list and the order prices. The type is written once:
   change it, and the name on the drawing, the price and the total on the button change. Equal cuts on one side are one row (“2 pcs”).
 - A cut on the edge is **Notch CNC**, **Notch by hand**, **Hinge**, **Clamp** or **Patch**. In the file they are the same lines, so ERP
   compares the size with the cutouts of the hardware library (to 1/32″): a hinge size gives Hinge, a clamp size Clamp, a patch size Patch;
@@ -269,7 +269,10 @@ sheet.
 - **Add to Services** puts the work on the invoice and in the route, and the box closes. The name, size and place of a cut are always on
   the drawing. An unticked row is not
   needed. **Not now** adds nothing; Save asks “Found in the drawing, not in Services”, and you can still save.
-- Added work is listed below in the same rows: change the type, or remove it with **×**. The × in the line Services window works too.
+- Added work is listed below in the same rows: change the type, or remove it with **×**. The × in the line Services window does the same: the work is not needed, and Save does not ask about it.
+- **Replace** starts the box again: ticks and types of the old file do not go to the new one.
+- **A hinge, clamp or patch already placed by hand** at that cut (on its wall or up to 1″ from it): the box does not offer it, and the invoice has one work. DXF and 2D sketch.
+- **Price 0** in a customer’s price list is a normal price, and ERP does not ask about it. An empty price leaves the order incomplete.
 - In laminated glass and sealed units the work is charged for each glass, like a hole. A cut corner is not offered: the table cuts it.
 - **A cutout inside a DXF** is loaded exactly as in the file: straight, slanted or curved, in straight and slanted glass. The drawing
   has its size, R and the distances from **the centre of the cutout** at 90° to the two nearest sides of the glass (as for holes; the centre
