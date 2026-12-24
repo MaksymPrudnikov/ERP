@@ -214,6 +214,11 @@ statement sheet as it will go to the customer, with two rows of settings above i
 From after To — the line “From must be on or before To.”, no sheet, Print and Email PDF are off. An empty From — from
 the very start, an empty To — up to today.
 
+The statement stands **on the last day of the period** (that is its Statement date). A November statement printed on
+24 December shows November: invoices billed in December are not in it (an order entered before the end of November is
+under In work), December payments are not taken off, Days late and the aging cells are as of 30 November. So Balance due
+and the invoices agree. For the debt and overdue as of today, leave To as today.
+
 Next to them: **Account activity** — add the money movement sheet (every charge and payment by date, Balance forward
 first); **Invoices** — after the statement, attach the invoices of every order handed over in the period as one PDF
 (while they are prepared — “Preparing invoices…”, Print and Email wait); **CSV** — money movement for the customer's
@@ -241,7 +246,7 @@ The choice shows on the sheet at once, and Print / Email PDF go out with it.
   add up to the Due now cell.
 - Orders in work with a prepayment — the **In work** group (billed on pickup).
 - Totals on the right: Balance forward (balance at the start of the period), Orders billed, Payments received,
-  Refunds; **Balance due** (or Credit balance) and **Overdue now**.
+  Refunds; **Balance due** (or Credit balance) and **Overdue now** (for a past period — **Overdue**, on its last day).
 - At the bottom, four aging cells — **Overdue 90+ days**, **Overdue 60+ days**, **Due now**, **Current** — together
   all the debt on invoices, and a bar of shares with percents.
 - Orders without a price are not in the statement — a line above the sheet, “Not priced, left out: …”.

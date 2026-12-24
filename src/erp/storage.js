@@ -97,6 +97,8 @@ function storageInvalidate(lines,orders){
  /* Reports: доставка узнавала перемену по длине и статусу PS — смену
     водителя, города, времени выезда не видела (аудит 25.10.2026, R-6). */
  if(typeof repDeliveryCache!=='undefined')repDeliveryCache={stamp:'',rows:null};
+ /* Shop — по числу сканов и заказов: отмену юнитов, Hold и новый срок не видел до следующего скана (24.12.2026). */
+ if(typeof repShopCache!=='undefined')repShopCache={stamp:'',rows:null};
  if(typeof repCustomerNames!=='undefined')repCustomerNames=null;
  if(typeof repSoldCache!=='undefined'){repSoldCache={stamp:'',sets:new Map()};repSoldByOrder=new Map();}
  /* Посчитанные графики отчёта — по прежним данным (views/reports). */

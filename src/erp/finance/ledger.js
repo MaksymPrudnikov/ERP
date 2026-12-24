@@ -280,16 +280,35 @@ function finStatementRefundLine(x){
  if(x.voided||x.currency!=='CAD')return null;
  return {date:x.date,sort:2,doc:x.number,kind:'refund',text:'Refund · '+finMethodLabel(x.method),charge:x.amount,payment:0};
 }
-function finStatementData(customerId,from,to){
- const {lines,skipped}=finStatementLines(customerId);
+/* Выписка — на последний день периода (24.12.2026): за прошлый месяц в неё попадали счета, выданные после To, а остатки
+   и просрочка были на сегодня — Balance due с суммой счетов не сходился. День, на который она составлена: */
+function finStatementDay(to,today){const day=today||finToday();return to&&to<day?to:day;}
+/* Заказы клиента на этот день: оплачено — квитанциями до To (с ушедшими в архив), выданный позже — ещё в работе, заведённого
+   позже и без оплат до To — нет. */
+function finStatementOpen(customerId,to,today){
+ const day=finStatementDay(to,today),by=d=>!to||d<=to,paid=new Map(),out=[],old=typeof archiveLedgerFor==='function'?archiveLedgerFor(customerId):[];
+ const pay=(date,list)=>{if(by(date))list.forEach(a=>paid.set(a.orderId,(paid.get(a.orderId)||0)+a.amount));};
+ finActiveReceipts().forEach(r=>{if(r.customerId===customerId&&finCurrency(r)==='CAD')pay(r.date,r.allocations);});
+ old.forEach(e=>{if(e.alloc&&e.line)pay(e.date,e.alloc);});
+ const add=(x,f,billed,created)=>{
+  const p=finMoney(paid.get(x.o.id)),on=billed&&by(billed)?billed:'';if(f.b.total==null||!on&&!p&&!by(created))return;
+  const balance=finMoney(f.b.total-p);
+  out.push(Object.assign(x,{billed:on,f:Object.assign({},f,{b:Object.assign({},f.b,{paid:p,balance}),overdue:balance>0&&f.dueOn&&f.dueOn<day?balance:0})}));
+ };
+ (DB.salesOrder||[]).forEach(o=>{if(o.customerId===customerId&&finOrderCounts(o)&&finCurrency(o)==='CAD')add({o},finOrderFinancial(o,day),finBillingDate(o),finLocalDate(o.createdAt));});
+ old.forEach(e=>{if(e.order)add({o:{id:e.id,businessNumber:e.order.number,customerPo:e.order.po},archived:true,paidOn:e.order.paidOn},e.order.f,e.order.billed,finLocalDate(e.com&&e.com.created));});
+ return out;
+}
+function finStatementData(customerId,from,to,today){
+ const {lines,skipped}=finStatementLines(customerId),day=finStatementDay(to,today),open=finStatementOpen(customerId,to,today),late=new Set(open.filter(x=>x.f.overdue>0).map(x=>x.o.businessNumber));
  const opening=finMoney(lines.filter(l=>from&&l.date<from).reduce((s,l)=>s+l.charge-l.payment,0));
- const rows=lines.filter(l=>(!from||l.date>=from)&&(!to||l.date<=to)).map(l=>Object.assign({},l));
+ const rows=lines.filter(l=>(!from||l.date>=from)&&(!to||l.date<=to)).map(l=>Object.assign({},l,l.kind==='order'?{overdue:late.has(l.doc)}:{}));
  let run=opening;rows.forEach(l=>{run=finMoney(run+l.charge-l.payment);l.balance=run;});
  const sum=(kind,k)=>finMoney(rows.filter(l=>l.kind===kind).reduce((s,l)=>s+l[k],0));
- /* Просрочка «сейчас» не больше текущего долга: свободный депозит клиента
+ /* Просрочка не больше долга на этот день: свободный депозит клиента
     уже уменьшил его счёт, даже если к заказу ещё не привязан. */
- const money=finCustomerMoney(customerId),today=finToday(),current=finMoney(lines.filter(l=>l.date<=today).reduce((s,l)=>s+l.charge-l.payment,0));
- return {from,to,opening,rows,closing:run,current,billed:sum('order','charge'),paid:sum('payment','payment'),refunded:sum('refund','charge'),overdue:finMoney(Math.min(money.overdue,Math.max(0,current))),prepaid:money.prepaid,skipped};
+ const current=finMoney(lines.filter(l=>l.date<=day).reduce((s,l)=>s+l.charge-l.payment,0)),sumOpen=(k,fits)=>finMoney(open.filter(fits).reduce((s,x)=>s+k(x),0));
+ return {from,to,day,opening,rows,closing:run,current,billed:sum('order','charge'),paid:sum('payment','payment'),refunded:sum('refund','charge'),overdue:finMoney(Math.min(sumOpen(x=>x.f.overdue,()=>true),Math.max(0,current))),prepaid:sumOpen(x=>x.f.b.paid,x=>!x.billed),skipped};
 }
 /* Прошлый месяц (или текущий) целиком — по местному календарю. */
 function finMonthRange(offset,today){

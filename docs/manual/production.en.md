@@ -11,7 +11,8 @@ station where the glass waits. Every scan is a log record: who, when, at which s
 number can be typed as digits (“1234” = G-0001234); such a scan is marked “hand”.
 
 The shop sees only optimized glass: glass without a batch does not wait at any station (owner, 19 Oct 2026). An order
-whose glass has all left is not shown in Production — it stays in Sales and Shipping (1 Nov 2026).
+whose glass has all left is not shown in Production — it stays in Sales and Shipping (1 Nov 2026). Cancelled units
+(Cancel units) are not counted in Production, even when their glass is already cut (24 Dec 2026).
 
 ## The Production screen
 

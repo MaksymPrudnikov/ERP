@@ -139,7 +139,7 @@ function finStatementMail(id,from,to,invoices){
  const d=finStatementData(id,from,to),lines=['Please find attached your statement for '+finPeriodText(from,to)+(invoices?' and '+invoices+' invoice'+(invoices===1?'':'s')+' for the period':'')+'.',''];
  lines.push('Orders billed: '+docMoney(d.billed)+'.','Payments received: '+docMoney(d.paid)+'.');
  lines.push(d.closing>=0?'Balance due: '+docMoney(d.closing)+'.':'Credit balance: '+docMoney(-d.closing)+'.');
- if(d.overdue>0)lines.push('Overdue now: '+docMoney(d.overdue)+'.');
+ if(d.overdue>0)lines.push(finStatementOverdueLabel(d)+': '+docMoney(d.overdue)+'.');
  return lines.join('\n');
 }
 function finPreviewInfo(){
@@ -168,7 +168,7 @@ function finStatementDue(p){return p&&(p.dueBy||Object.keys(p.duePick||{}).lengt
 function finStatementDueBy(v){const p=finPreview;if(!p)return;p.dueBy=finDateValid(v)?v:'';p.duePick={};p.status='';render();}
 function finStatementDueToggle(id,on){const p=finPreview;if(!p)return;p.duePick=Object.assign({},p.duePick,{[id]:!!on});p.status='';render();}
 function finStatementDueHTML(p){
- const due=finStatementDue(p),day=finToday(),open=finStatementOrders(p.id,p.from,p.to,day).filter(finStatementDueOpen);if(!open.length)return '';
+ const due=finStatementDue(p),day=finStatementDay(p.to),open=finStatementOrders(p.id,p.from,p.to).filter(finStatementDueOpen);if(!open.length)return '';
  const picks=open.map(x=>{const late=finStatementLate(x,day)>0,on=late||finStatementDuePick(x,due);return `<label class="chk${late?' fin-due':''}"${late?' title="Overdue · always due"':''}><input type="checkbox" data-statement-due-pick="${esc(x.o.id)}" ${on?'checked':''} ${late?'disabled':''} ${onAct('change',finStatementDueToggle,String(x.o.id??''),EL_CHECKED)}> ${esc(x.o.businessNumber)} · ${esc(docDate(x.billed))} · ${esc(docMoney(x.f.b.balance))}</label>`;}).join('');
  return `<div class="sales-toolbar fin-preview-period fin-due-now"><b>Due now</b><label class="fin-date-field">up to <input type="date" data-statement-due value="${esc(p.dueBy||'')}" max="${esc(day)}" ${onAct('change',finStatementDueBy,EL_VALUE)}></label>${due?'<button type="button" data-statement-due-clear '+onAct('click',finStatementDueBy,'')+'>Clear</button>':''}<div class="fin-due-picks" data-statement-due-picks>${picks}</div></div>`;
 }

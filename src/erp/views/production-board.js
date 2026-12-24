@@ -46,7 +46,7 @@ function prodBoard(){
  (DB.stationScan||[]).forEach(s=>{if(s.undoneAt)return;if(!scansBy.has(s.piece))scansBy.set(s.piece,[]);scansBy.get(s.piece).push(s);});
  (DB.salesOrder||[]).forEach(o=>{
   if(!o||salesIsQuote(o)||['cancelled','closed'].includes(o.status))return;
-  const pieces=glassPieceMap(o.id);if(!pieces.size)return;
+  const pieces=glassPieceMap(o.id),gone=unitCancelledSet(o);if(!pieces.size)return;
   const counts={queue:0},route={},lines=[],codes=[],onAll=new Set(),onAt={};let inProd=false,shipped=0,total=0;
   (o.lines||[]).forEach((l,li)=>{
    const lites=[];
@@ -54,7 +54,9 @@ function prodBoard(){
     if(c.missing)return;
     const rec=pieces.get(c.key);if(!rec)return;
     /* С местом стекла: у стекла Recut со своим чертежом свой маршрут. */
-    const ids=rec.ids.map((id,i)=>[id,i+1]).concat(...Object.keys(rec.extra||{}).map(nr=>rec.extra[nr].map((id,k)=>[id,nr+'.'+(k+1)]))).filter(x=>x[0]),lc={queue:0},lr={},lon=new Set(),lonAt={};let ls=0,lb=0;
+    const ids=rec.ids.map((id,i)=>[id,i+1]).concat(...Object.keys(rec.extra||{}).map(nr=>rec.extra[nr].map((id,k)=>[id,nr+'.'+(k+1)]))).filter(x=>x[0]&&!gone.has(x[0])),lc={queue:0},lr={},lon=new Set(),lonAt={};let ls=0,lb=0;
+    /* Отменённый юнит (erp/sales/unit-cancel) в производстве не стоит: его больше никто не сделает и не выдаст (24.12.2026). */
+    if(!ids.length)return;
     ids.forEach(([id,unit])=>{
      const e=batches.get(id)||null,scans=scansBy.get(id)||[],g={id,o,l,c,unit,entry:e};total++;
      /* В очереди батча — только то, что режем: стекло без резки (COG) ждёт на своей станции. */
@@ -81,7 +83,7 @@ function prodBoard(){
     const name=glassCodeLabel(c.glass);if(!codes.includes(name))codes.push(name);
     lites.push({glass:c.glass,lite:c.lite,counts:lc,route:lr,on:[...lon],onAt:lonAt,shipped:ls,total:ids.length-lb});
    });
-   if(lites.length)lines.push({no:li+1,mark:l.mark||'',size:frac16(l.width16/16)+' × '+frac16(l.height16/16),units:l.qty,lites});
+   if(lites.length)lines.push({no:li+1,mark:l.mark||'',size:frac16(l.width16/16)+' × '+frac16(l.height16/16),units:shippingLineQty(l),lites});
   });
   /* Маршрут каждого заказа — и начатого, и ждущего батча: загрузка цеха
      (erp/production/shop-load) берёт его отсюда, второго прохода нет. */

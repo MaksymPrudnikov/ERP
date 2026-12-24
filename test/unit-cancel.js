@@ -155,5 +155,28 @@ module.exports=async function({page,eq,ok}){
  eq('№42: Restore заказа, где отменены все юниты, — ответ словами, а не New на $0; отменённый кнопкой — возвращается',await t.p.evaluate(()=>{
   const said=[],keep=window.alert;window.alert=m=>said.push(m);window.confirm=()=>true;try{ucOrder(1);const id1=ucId;unitCancel(ucId,ucL().id,1,'x',{});salesRestoreOrder(ucId);const a=ucO().status;ucOrder(1);salesSetRecordStatus(ucId,'cancelled');salesRestoreOrder(ucId);return [a,ucO().status,said];}finally{window.alert=keep;}
  }),['cancelled','new',['Every unit is cancelled. Use Copy for a new order.']]);
+ eq('A cancelled unit leaves Production: the board, its tiles, To batch, shop load and Reports → Shop count the units that are left; the rest handed over — the order is gone from the board',await t.p.evaluate(()=>{
+  const at=code=>{const x=prodBoard().find(r=>r.o.id===ucId);return x?[x.lines[0].units,x.total,x.counts[code]||0]:null;},shop=()=>repShopFacts().filter(r=>r.orderId===ucId).length;
+  ucOrder(4);const next=ucAfter('CUT');[1,2,3].forEach(n=>ucMove(n,next));const before=[at(next),shop(),shopLoad().left.get('CUT')];
+  /* Непорезанный юнит уходит первым, второй — порезанный. */
+  unitCancel(ucId,ucL().id,2,'Changed mind',{});const after=[at(next),shop(),shopLoad().left.get('CUT')||0,prodQueueAll()];
+  oqReady(ucId);oqFulfill(ucId);const left=prodListInfos().some(i=>i.o.id===ucId);
+  ucOrder(1);ucMove(1,next);unitCancel(ucId,ucL().id,1,'Changed mind',{});return {before,after,left,all:prodListInfos().some(i=>i.o.id===ucId)};
+ }),{before:[[4,8,6],8,2],after:[[2,4,4],4,0,0],left:false,all:false});
+ eq('Papers count the units that are left: Work order (Qty, units, panels, ft², kg), the drawing and the top of the customer papers; a line with nothing left says Cancelled',await t.p.evaluate(()=>{
+  const wo=()=>{const m=docBuildModel('workOrder',ucO()),cell=k=>m.summary.find(c=>c.label===k).value;return {qty:m.items[0].qty,info:m.items[0].info.split(' · ')[0],units:cell('IGU units'),panels:cell('Panels (glass)'),totals:m.lineTotals[0]};};
+  const top=()=>{const s=docBuildModel('confirmation',ucO(),{totalsTop:true}).strip,v=k=>s.find(c=>c.label===k).value;return [v('Quantity'),parseFloat(v('Weight').replace(/[^\d.]/g,'')),parseFloat(v('Area'))];};
+  const drawn=()=>{const o=ucO(),l=ucL(),shape=salesLineGeometryShape(l),keep=soDraft;soDraft=o;try{const d=document.createElement('div');d.innerHTML=salesShapeSheetHTML(shape,ShapeModule.compute(shape),'','shape',{});return d.querySelector('.sheet-qty').textContent;}finally{soDraft=keep;}};
+  ucOrder(4);const a=wo(),ta=top(),da=drawn();unitCancel(ucId,ucL().id,1,'Changed mind',{});const b=wo(),tb=top(),db=drawn();
+  const near=(x,y)=>Math.abs(x-y)<=1,part=k=>near(b.totals[k]*4,a.totals[k]*3);unitCancel(ucId,ucL().id,3,'Changed mind',{});const c=wo();
+  return {before:[a.qty,a.units,a.panels,ta[0],da],after:[b.qty,b.units,b.panels,tb[0],db],share:[part('area'),part('kg'),Math.abs(tb[1]*4-ta[1]*3)<=4,Math.abs(tb[2]*4-ta[2]*3)<=4],none:[c.qty,c.info,c.units]};
+ }),{before:['Qty 4','4','8','4','4 units'],after:['Qty 3 · was 4','3','6','3','3 units'],share:[true,true,true,true],none:['Qty 0 · was 4','Cancelled','0']});
+ eq('Work order says Not in a batch until the glass is in one (its numbers exist from the first Save) and nothing stands on CUT; in a batch — In work; broken glass with nothing in its place is not Shipped',await t.p.evaluate(()=>{
+  oqReset();const id=oqOrder(oqCustomer({legalName:'Customer A'}));salesDraftDrop();window.ucId=id;
+  const look=()=>{const it=docBuildModel('workOrder',ucO()).items[0];return [it.info.split(' · ')[0],it.lites[0].chips[0].code+' '+(it.lites[0].chips[0].here||'')];};
+  const saved=[glassPieceMap(id).size>0,...look()];oqThrough(id,'batched');const batched=look();oqReady(id);const made=look();
+  ucOrder(1);const it={lites:[],info:''},g=stationGlass(ucSlot(1)[0]);docScanStatus(it,{lines:new Map([[ucL().id,[{id:g.id,g,unit:'1',place:{route:['CUT'],far:0,waiting:'',broken:{}},scans:[]}]]]),ps:new Map()},ucO(),ucL());
+  return {saved,batched,made:made[0],broken:it.info};
+ }),{saved:[true,'Not in a batch','CUT '],batched:['In work','CUT 2 · —'],made:'Made',broken:'Not in a batch'});
  eq('Unit cancel browser errors',t.errs,[]);await t.c.close();
 };

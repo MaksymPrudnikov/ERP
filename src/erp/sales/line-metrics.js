@@ -586,7 +586,7 @@ function salesOrderWeight(order){
  let kg=0,counted=0,estimated=false,complete=lines.length+items.length>0;
  lines.forEach((l,i)=>{
   const w=salesLineWeight(l,order);
-  if(w.complete||w.knownKg>0){kg+=w.knownKg*salesPositiveInt(l.qty,1);counted++;}
+  if(w.complete||w.knownKg>0){kg+=w.knownKg*shippingLineQty(l);counted++;}
   if(w.estimated)estimated=true;
   if(w.complete)return;
   complete=false;

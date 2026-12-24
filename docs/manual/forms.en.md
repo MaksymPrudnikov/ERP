@@ -86,7 +86,10 @@ print time (the bottom of the sheet says "Printed … · status from station sca
   **grey** — not there yet. At the end — Shipping ready (SHIPR) and Ship.
 - Broken glass — "1 broken" in red, with a **Recut N** row under it on its own route; a Recut with no glass yet — "Not in
   a batch yet".
-- The line heading carries the line status: Shipped, Made · waiting to ship, In work.
+- The line heading carries the line status: Not in a batch (the glass is not in a batch yet, so it is not on CUT), In work,
+  Made · waiting to ship, Shipped, Cancelled.
+- **Cancelled units** are not made: “Qty 3 · was 4”, and units, panels, area and weight count the 3 that are left. The
+  drawing says 3 too.
 - Header: the number barcode, Required with the weekday, Entered by, the site contact and truck in Ship to.
 - Summary: IGU units, Single lites and Panels (glass) apart, area, weight in kg and lb. The bottom of every sheet — "Up to
   this page": units, panels, ft² and kg of the lines up to that sheet.

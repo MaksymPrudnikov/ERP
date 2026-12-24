@@ -146,7 +146,7 @@ const MAIL_TPL_FIELDS=[
   ['shipped lines','Lines with units shipped',c=>mailTplLinesText(c,r=>r.shipped?'• '+mailTplLineName(c.o,r.l)+' — '+r.shipped+' of '+r.ordered+' shipped':'')],
   ['all lines','Every line with its state',c=>mailTplLinesText(c,r=>'• '+mailTplLineName(c.o,r.l)+' — '+mailTplBreak(r.ordered,mailTplParts(r,true)))],
   ['line count','Number of lines',c=>String((c.o.lines||[]).length)],
-  ['area ft²','Glass area, ft²',c=>{const a=(c.o.lines||[]).reduce((n,l)=>n+(salesLineAreaFt2(l,c.o)||0)*salesPositiveInt(l.qty,1),0);return a?(Math.round(a*10)/10).toLocaleString('en-US'):'';}],
+  ['area ft²','Glass area, ft²',c=>{const a=(c.o.lines||[]).reduce((n,l)=>n+(salesLineAreaFt2(l,c.o)||0)*shippingLineQty(l),0);return a?(Math.round(a*10)/10).toLocaleString('en-US'):'';}],
   ['weight ~lb','Approximate weight, lb',c=>{const w=salesOrderWeight(c.o);return w&&w.kg?'~'+Math.round(w.kg*2.20462).toLocaleString('en-US')+' lb':'';}]
  ]},
  {group:'Shipping',fields:[
