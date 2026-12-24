@@ -39,7 +39,7 @@ module.exports=async function({page,eq,ok}){
   old.edgeAllowance.find(r=>r.id==='ALW-CNCSHAPEPOLISH-LAMI-3-6').allowance='1/16';old.edgeAllowance.find(r=>r.id==='ALW-CNCSHAPEPOLISH-LAMI-8-1000').allowance='3/32';
   const next=prepareImportedState(old);
   return {seed,fixed:next.edgeAllowance.find(r=>r.id==='ALW-CNCSHAPEPOLISH-LAMI-3-6').allowance,own:next.edgeAllowance.find(r=>r.id==='ALW-CNCSHAPEPOLISH-LAMI-8-1000').allowance,fix:next.dataFix};
- }),{seed:'1/4,1/4',fixed:'1/4',own:'3/32',fix:13});
+ }),{seed:'1/4,1/4',fixed:'1/4',own:'3/32',fix:14});
 
  /* Лами-полировка — по стеклу (владелец 15.12.2026: «для стекла 10 мм ставка будет 0.38, для 12 — 0.42», «каждое по своей цене
     базово»): ставка панели по толщине её стекла, за дюйм их сумма. Одна цена на любую толщину — как прежде, тот же ключ строки

@@ -43,7 +43,7 @@ module.exports=async function({page,eq,ok}){
   const labels=docFieldsFor('invoice').filter(f=>['date','dueDate','payment'].includes(f.k)).map(f=>f.label),base=docDefaultOptions('invoice');
   const id=ivOrder();ivShip(id,shippingAvailable(salesRecord(id)));tab='sales';salesOrderEdit(id);docOpen('invoice');docTogglePanel();
   const panel=[...document.querySelectorAll('.doc-panel .doc-opt span')].map(s=>s.firstChild&&s.firstChild.textContent).filter(Boolean);
-  docSetOption('notes',false);docSaveDefault();const saved=DB.documentSettings.invoice&&DB.documentSettings.invoice.notes===false;normalizeDocumentSettings();const kept=DB.documentSettings.invoice.notes===false;
+  docSetOption('notes',true);docSaveDefault();const saved=DB.documentSettings.invoice&&DB.documentSettings.invoice.notes===true;normalizeDocumentSettings();const kept=DB.documentSettings.invoice.notes===true;
   delete DB.documentSettings.invoice;docState=null;salesDraftDrop();tab='dashboard';render();
   return {labels,signature:base.signature,instructions:base.paymentInstructions,head:panel.includes('Invoice date')&&panel.includes('Payment due'),saved,kept};
  }),{labels:['Invoice date','Payment due','Amount due and due date'],signature:false,instructions:true,head:true,saved:true,kept:true});

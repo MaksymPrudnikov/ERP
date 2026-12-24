@@ -319,8 +319,9 @@ const DATA_FIXES=[
 /* Номера правок кодом (не строкой таблицы): 4 — sfSplitEdgeFix, 6 —
    приоритет раскроя, 7 — стекло COG, 8 — прайс заказа, 9 — количества работ
    в строке, 10 — наш код стекла в PO поставщику, 11 — геометрия лайтов для
-   веса в строке, 12 — минимум площади у каждого айтема и работы (applyDataFixes). */
-const DATA_FIX_VERSION=DATA_FIXES.reduce((m,f)=>Math.max(m,f[0]),12);
+   веса в строке, 12 — минимум площади у каждого айтема и работы, 14 — заметка
+   заказа на бланках клиенту (applyDataFixes). */
+const DATA_FIX_VERSION=DATA_FIXES.reduce((m,f)=>Math.max(m,f[0]),14);
 function applyDataFixes(){
  const have=Number.isInteger(+DB.dataFix)&&+DB.dataFix>0?+DB.dataFix:0;
  if(have>=DATA_FIX_VERSION)return false;
@@ -380,6 +381,10 @@ function applyDataFixes(){
    if(!w.rule&&w.unit==='ft²'&&w.minAreaFt2==null){w.minAreaFt2=4;changed++;}
   });
  }
+ /* Номер 14 · 24 декабря 2026. Заметка заказа клиенту не печатается (владелец:
+    «клиенту такое не показывать»). Набор, сохранённый Save as default раньше,
+    держит её галочку — снимается один раз; вернуть можно в Customize. */
+ if(have<14&&DB.documentSettings&&typeof DB.documentSettings==='object')['quote','proforma','confirmation','invoice'].forEach(k=>{const o=DB.documentSettings[k];if(o&&o.notes===true){o.notes=false;changed++;}});
  DB.dataFix=DATA_FIX_VERSION;
  console.info('data fixes '+have+' \u2192 '+DATA_FIX_VERSION+': '+changed+' values');
  return true;
