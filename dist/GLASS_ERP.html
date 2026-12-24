@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gI3SGIaoN2zXv7Jt+B8QNOtA66Baha41cv/xrF261g8=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-I1EoVwV8hmeLoWrOeJd6HrIjRUy5zm97I62HWcTdhYc=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='96147c7c4166',ERP_VERSION=50442;
+var ERP_BUILD='a35704de71cd',ERP_VERSION=50443;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -24763,8 +24763,9 @@ const DATA_FIXES=[
 /* Номера правок кодом (не строкой таблицы): 4 — sfSplitEdgeFix, 6 —
    приоритет раскроя, 7 — стекло COG, 8 — прайс заказа, 9 — количества работ
    в строке, 10 — наш код стекла в PO поставщику, 11 — геометрия лайтов для
-   веса в строке, 12 — минимум площади у каждого айтема и работы (applyDataFixes). */
-const DATA_FIX_VERSION=DATA_FIXES.reduce((m,f)=>Math.max(m,f[0]),12);
+   веса в строке, 12 — минимум площади у каждого айтема и работы, 14 — заметка
+   заказа на бланках клиенту (applyDataFixes). */
+const DATA_FIX_VERSION=DATA_FIXES.reduce((m,f)=>Math.max(m,f[0]),14);
 function applyDataFixes(){
  const have=Number.isInteger(+DB.dataFix)&&+DB.dataFix>0?+DB.dataFix:0;
  if(have>=DATA_FIX_VERSION)return false;
@@ -24824,6 +24825,10 @@ function applyDataFixes(){
    if(!w.rule&&w.unit==='ft²'&&w.minAreaFt2==null){w.minAreaFt2=4;changed++;}
   });
  }
+ /* Номер 14 · 24 декабря 2026. Заметка заказа клиенту не печатается (владелец:
+    «клиенту такое не показывать»). Набор, сохранённый Save as default раньше,
+    держит её галочку — снимается один раз; вернуть можно в Customize. */
+ if(have<14&&DB.documentSettings&&typeof DB.documentSettings==='object')['quote','proforma','confirmation','invoice'].forEach(k=>{const o=DB.documentSettings[k];if(o&&o.notes===true){o.notes=false;changed++;}});
  DB.dataFix=DATA_FIX_VERSION;
  console.info('data fixes '+have+' \u2192 '+DATA_FIX_VERSION+': '+changed+' values');
  return true;
@@ -31002,7 +31007,8 @@ const DOC_FIELDS=[
  {k:'orderSummary',g:'Bottom',label:'Order summary',hint:'units, ft², kg',kinds:DOC_ALL,on:DOC_SHOP},
  {k:'payment',g:'Bottom',label:'Deposit or credit terms',kinds:DOC_SALE,on:DOC_SALE,as:{invoice:'Amount due and due date'}},
  {k:'paymentInstructions',g:'Bottom',label:'Payment instructions',kinds:DOC_ORDER_SALE,on:['proforma','invoice']},
- {k:'notes',g:'Bottom',label:'Order notes',kinds:DOC_ALL,on:DOC_ALL},
+ /* Заметка заказа — для своих: на бланках клиенту её нет, пока не отметят (владелец, 24.12.2026: «клиенту такое не показывать»). */
+ {k:'notes',g:'Bottom',label:'Order notes',kinds:DOC_ALL,on:DOC_SHOP},
  {k:'termsText',g:'Bottom',label:'Terms and conditions',kinds:DOC_SALE,on:DOC_SALE},
  {k:'signature',g:'Bottom',label:'Customer signature',kinds:DOC_SALE,on:['confirmation','quote']}
 ];
@@ -31697,16 +31703,35 @@ function finStatementRefundLine(x){
  if(x.voided||x.currency!=='CAD')return null;
  return {date:x.date,sort:2,doc:x.number,kind:'refund',text:'Refund · '+finMethodLabel(x.method),charge:x.amount,payment:0};
 }
-function finStatementData(customerId,from,to){
- const {lines,skipped}=finStatementLines(customerId);
+/* Выписка — на последний день периода (24.12.2026): за прошлый месяц в неё попадали счета, выданные после To, а остатки
+   и просрочка были на сегодня — Balance due с суммой счетов не сходился. День, на который она составлена: */
+function finStatementDay(to,today){const day=today||finToday();return to&&to<day?to:day;}
+/* Заказы клиента на этот день: оплачено — квитанциями до To (с ушедшими в архив), выданный позже — ещё в работе, заведённого
+   позже и без оплат до To — нет. */
+function finStatementOpen(customerId,to,today){
+ const day=finStatementDay(to,today),by=d=>!to||d<=to,paid=new Map(),out=[],old=typeof archiveLedgerFor==='function'?archiveLedgerFor(customerId):[];
+ const pay=(date,list)=>{if(by(date))list.forEach(a=>paid.set(a.orderId,(paid.get(a.orderId)||0)+a.amount));};
+ finActiveReceipts().forEach(r=>{if(r.customerId===customerId&&finCurrency(r)==='CAD')pay(r.date,r.allocations);});
+ old.forEach(e=>{if(e.alloc&&e.line)pay(e.date,e.alloc);});
+ const add=(x,f,billed,created)=>{
+  const p=finMoney(paid.get(x.o.id)),on=billed&&by(billed)?billed:'';if(f.b.total==null||!on&&!p&&!by(created))return;
+  const balance=finMoney(f.b.total-p);
+  out.push(Object.assign(x,{billed:on,f:Object.assign({},f,{b:Object.assign({},f.b,{paid:p,balance}),overdue:balance>0&&f.dueOn&&f.dueOn<day?balance:0})}));
+ };
+ (DB.salesOrder||[]).forEach(o=>{if(o.customerId===customerId&&finOrderCounts(o)&&finCurrency(o)==='CAD')add({o},finOrderFinancial(o,day),finBillingDate(o),finLocalDate(o.createdAt));});
+ old.forEach(e=>{if(e.order)add({o:{id:e.id,businessNumber:e.order.number,customerPo:e.order.po},archived:true,paidOn:e.order.paidOn},e.order.f,e.order.billed,finLocalDate(e.com&&e.com.created));});
+ return out;
+}
+function finStatementData(customerId,from,to,today){
+ const {lines,skipped}=finStatementLines(customerId),day=finStatementDay(to,today),open=finStatementOpen(customerId,to,today),late=new Set(open.filter(x=>x.f.overdue>0).map(x=>x.o.businessNumber));
  const opening=finMoney(lines.filter(l=>from&&l.date<from).reduce((s,l)=>s+l.charge-l.payment,0));
- const rows=lines.filter(l=>(!from||l.date>=from)&&(!to||l.date<=to)).map(l=>Object.assign({},l));
+ const rows=lines.filter(l=>(!from||l.date>=from)&&(!to||l.date<=to)).map(l=>Object.assign({},l,l.kind==='order'?{overdue:late.has(l.doc)}:{}));
  let run=opening;rows.forEach(l=>{run=finMoney(run+l.charge-l.payment);l.balance=run;});
  const sum=(kind,k)=>finMoney(rows.filter(l=>l.kind===kind).reduce((s,l)=>s+l[k],0));
- /* Просрочка «сейчас» не больше текущего долга: свободный депозит клиента
+ /* Просрочка не больше долга на этот день: свободный депозит клиента
     уже уменьшил его счёт, даже если к заказу ещё не привязан. */
- const money=finCustomerMoney(customerId),today=finToday(),current=finMoney(lines.filter(l=>l.date<=today).reduce((s,l)=>s+l.charge-l.payment,0));
- return {from,to,opening,rows,closing:run,current,billed:sum('order','charge'),paid:sum('payment','payment'),refunded:sum('refund','charge'),overdue:finMoney(Math.min(money.overdue,Math.max(0,current))),prepaid:money.prepaid,skipped};
+ const current=finMoney(lines.filter(l=>l.date<=day).reduce((s,l)=>s+l.charge-l.payment,0)),sumOpen=(k,fits)=>finMoney(open.filter(fits).reduce((s,x)=>s+k(x),0));
+ return {from,to,day,opening,rows,closing:run,current,billed:sum('order','charge'),paid:sum('payment','payment'),refunded:sum('refund','charge'),overdue:finMoney(Math.min(sumOpen(x=>x.f.overdue,()=>true),Math.max(0,current))),prepaid:sumOpen(x=>x.f.b.paid,x=>!x.billed),skipped};
 }
 /* Прошлый месяц (или текущий) целиком — по местному календарю. */
 function finMonthRange(offset,today){
@@ -39531,7 +39556,7 @@ function salesOrderWeight(order){
  let kg=0,counted=0,estimated=false,complete=lines.length+items.length>0;
  lines.forEach((l,i)=>{
   const w=salesLineWeight(l,order);
-  if(w.complete||w.knownKg>0){kg+=w.knownKg*salesPositiveInt(l.qty,1);counted++;}
+  if(w.complete||w.knownKg>0){kg+=w.knownKg*shippingLineQty(l);counted++;}
   if(w.estimated)estimated=true;
   if(w.complete)return;
   complete=false;
@@ -40796,7 +40821,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var sand=salesSurfaceMarks(line,stepLite?salesLineGeometryShape(line):shape,order),layered=salesSheetIsLayered(makeup,sand),t=salesSheetTitleLines(makeup,line);
   /* Одинарное стекло считают штуками, пакет и ламинат — юнитами: это разные
      вещи на складе и в отгрузке. */
-  var rc=salesSheetRecut(),n=rc?rc.qty:line?(line.qty||1):0;
+  var rc=salesSheetRecut(),n=rc?rc.qty:line?Math.max(0,(line.qty||1)-unitCancelled(line)):0;
   var assembled=makeup&&((makeup.panes||[]).length>1||(makeup.panes||[]).some(function(p){return p.category==='laminated';}));
   var qty=line?(n+' '+(assembled?(n===1?'unit':'units'):(n===1?'pc':'pcs'))):'';
   /* Метка строки — это примечание цеху, поэтому она стоит в NOTE, а не рядом с
@@ -41795,8 +41820,10 @@ function docUnitWeightText(w,unit){
  return w.complete?(w.estimated?'≈ ':'')+docNum(w.kg,1)+' '+unit:w.knownKg>0?'≈ '+docNum(w.knownKg,1)+' '+unit:'— kg';
 }
 function docShopItem(model,line,index,order){
- const opts=model.opts,m=salesMakeupById(order,line.makeupId),a=salesLineAreas(line,order),q=salesPositiveInt(line.qty,1);
+ const opts=model.opts,m=salesMakeupById(order,line.makeupId),a=salesLineAreas(line,order),q=shippingLineQty(line);
  const it=docItemBase(opts,line,index,m,q),info=[];
+ /* Цех делает то, что осталось: отменённые юниты в число не входят. */
+ if(unitCancelled(line))it.qty+=' · was '+line.qty;
  if(opts.actualArea&&a.valid)info.push(docNum(a.actual,1)+' ft²');
  if(opts.weight)info.push(docUnitWeightText(salesLineWeight(line,order),'kg/unit'));
  it.info=info.join(' · ');
@@ -41823,8 +41850,10 @@ function docScanIndex(order){
  if(typeof stationPieceIndex!=='function'||!order||!order.id)return out;
  stationPieceIndex().forEach((h,id)=>{
   if(h.orderId!==order.id)return;const g=stationGlass(id);if(!g)return;
+  if(unitPieceCancelled(g))return;
   const scans=stationScansFor(id);let a=out.lines.get(h.lineId);if(!a)out.lines.set(h.lineId,a=[]);
-  a.push({id,g,unit:String(g.unit),place:stationPlace(g,scans),scans});
+  /* queued — ещё не в батче (как To batch в Production): номер у стекла есть с первого Save, на станции его нет. */
+  a.push({id,g,unit:String(g.unit),place:stationPlace(g,scans),scans,queued:!g.entry&&!scans.length&&glassComponentCut(g.c)});
  });
  (DB.shipment||[]).forEach(s=>{if(s.status==='cancelled'||(typeof shippingSent==='function'&&shippingSent(s)))return;(s.items||[]).forEach(i=>(i.pieces||[]).forEach(p=>out.ps.set(p,s.number)));});
  return out;
@@ -41833,7 +41862,7 @@ function docScanOn(p){let last=null;p.scans.forEach(s=>{if(!last||String(s.at)>S
 function docScanChip(ps,code,psOf){
  const live=ps.filter(p=>!p.place.broken),on=live.filter(p=>p.place.route.includes(code));
  const done=on.filter(p=>p.place.route.indexOf(code)<=p.place.far).length,here=new Map();
- on.filter(p=>!p.place.shipped&&(p.place.far<0?p.place.route[0]:p.place.waiting)===code).forEach(p=>{const k=docScanOn(p)+(psOf.get(p.id)?' · '+psOf.get(p.id):'');here.set(k,(here.get(k)||0)+1);});
+ on.filter(p=>!p.queued&&!p.place.shipped&&(p.place.far<0?p.place.route[0]:p.place.waiting)===code).forEach(p=>{const k=docScanOn(p)+(psOf.get(p.id)?' · '+psOf.get(p.id):'');here.set(k,(here.get(k)||0)+1);});
  return {done:on.length>0&&done===on.length,tag:!here.size&&done&&done<on.length?done+'/'+on.length:'',here:[...here].map(([k,n])=>n+' · '+k).join(', ')};
 }
 function docScanStatus(it,index,order,line){
@@ -41853,7 +41882,7 @@ function docScanStatus(it,index,order,line){
  (typeof recutForOrder==='function'?recutForOrder(order.id):[]).filter(r=>r.lineId===line.id&&!have.has(String(r.no))).forEach(r=>rows.push({label:'Recut '+r.no,glass:'',chips:[],recut:true,pending:['Not in a batch yet',r.reason].filter(Boolean).join(' · ')}));
  it.lites=rows;
  const live=ps.filter(p=>!p.place.broken),prod=live.some(p=>!p.place.shipped&&p.place.waiting!==sh.ready&&p.place.waiting!==sh.ship);
- const st=!ps.length?'Not in a batch':live.every(p=>p.place.shipped)?'Shipped':prod?'In work':'Made · waiting to ship';
+ const st=!shippingLineQty(line)?'Cancelled':live.every(p=>p.queued)?'Not in a batch':live.every(p=>p.place.shipped)?'Shipped':prod?'In work':'Made · waiting to ship';
  it.info=[st,it.info].filter(Boolean).join(' · ');
 }
 /* Кто ввёл заказ — первая запись журнала заказа (без станции), и когда. */
@@ -41869,7 +41898,7 @@ function docTruckText(order){
 /* Строка Work order в итогах: юниты, стёкла (Panels), ft², кг (владелец
    06.11.2026: юниты и стёкла — раздельно, «в кашу» — баг Spiel). */
 function docLineTotals(l,order){
- const q=salesPositiveInt(l.qty,1),m=salesMakeupById(order,l.makeupId),n=m?Math.max(1,(m.panes||[]).length):1,a=salesLineAreas(l,order),w=salesLineWeight(l,order);
+ const q=shippingLineQty(l),m=salesMakeupById(order,l.makeupId),n=m?Math.max(1,(m.panes||[]).length):1,a=salesLineAreas(l,order),w=salesLineWeight(l,order);
  return {units:q,igu:n>1?q:0,single:n>1?0:q,panels:q*n,area:a.valid?a.actual*q:0,kg:(w.kg==null?w.knownKg||0:w.kg)*q};
 }
 function docShopSummary(order,w,weightText){
@@ -42040,7 +42069,7 @@ function docBuildModelOf(kind,order,opts){
     раньше только в бланках без цен). Вес — известное и Partial с тем, что не
     учтено, строкой под блоком: на бумаге без наведения. */
  let units=0,area=0;
- (order.lines||[]).forEach(l=>{const q=salesPositiveInt(l.qty,1),a=salesLineAreas(l,order);units+=q;if(a.valid)area+=a.actual*q;});
+ (order.lines||[]).forEach(l=>{const q=shippingLineQty(l),a=salesLineAreas(l,order);units+=q;if(a.valid)area+=a.actual*q;});
  /* Quantity на бланке — штуки заказа: юниты стекла и штуки позиций (одна дверь —
     1, а не 0). Area — только у заказа со стеклом (владелец 01.12.2026). */
  const pieces=units+(order.extraItems||[]).reduce((n,x)=>n+salesPositiveInt(x.qty,1),0),glassArea=(order.lines||[]).length>0;
@@ -43994,12 +44023,9 @@ function finPeriodText(from,to){
 function finStatementOrders(customerId,from,to,today){
  const inPeriod=d=>!!d&&(!from||d>=from)&&(!to||d<=to);
  const paidIn=new Set(finActiveReceipts().filter(r=>r.customerId===customerId&&inPeriod(r.date)).flatMap(r=>r.allocations.map(a=>a.orderId)));
- /* Ушедшие в архив (erp/archive) — оплачены целиком: в выписке, если выданы
-    или оплачены в этом периоде. */
- const old=typeof archiveLedgerFor==='function'?archiveLedgerFor(customerId).filter(e=>e.order&&(inPeriod(e.order.billed)||paidIn.has(e.id)||e.order.paidOn.some(inPeriod)))
-  .map(e=>({o:{id:e.id,businessNumber:e.order.number,customerPo:e.order.po},f:e.order.f,billed:e.order.billed,archived:true})):[];
- return (DB.salesOrder||[]).filter(o=>o.customerId===customerId&&finOrderCounts(o)&&finCurrency(o)==='CAD').map(o=>({o,f:finOrderFinancial(o,today),billed:finBillingDate(o)}))
-  .filter(x=>x.f.b.total!=null&&(x.f.b.status==='review'||x.f.b.balance>0||paidIn.has(x.o.id)||inPeriod(x.billed)||!x.billed&&x.f.b.paid>0)).concat(old)
+ /* Ушедшие в архив (erp/archive) — теми же правилами: оплаченный позже To на этот день ещё должен. */
+ return finStatementOpen(customerId,to,today)
+  .filter(x=>x.f.b.status==='review'||x.f.b.balance>0||paidIn.has(x.o.id)||(x.paidOn||[]).some(inPeriod)||inPeriod(x.billed)||!x.billed&&x.f.b.paid>0)
   .sort((a,b)=>(a.billed||'9999').localeCompare(b.billed||'9999')||String(a.o.businessNumber).localeCompare(String(b.o.businessNumber)));
 }
 /* Выписка за период — клиенту раз в месяц для его учёта: какие заказы и на
@@ -44008,7 +44034,7 @@ function finStatementDoc(customerId,from,to,today,due,activity){const m=finState
 /* Due now (владелец 06.11.2026): бухгалтер выбирает, что выставить к оплате —
    счета до даты (неделя, понедельник…) и галочки по одному; выделены
    жёлтым, их сумма — Due now, остальное — Current. Было — в Excel руками. */
-function finStatementDueOpen(x){return !x.archived&&!!x.billed&&x.f.b.status!=='review'&&x.f.b.balance>0;}
+function finStatementDueOpen(x){return !!x.billed&&x.f.b.status!=='review'&&x.f.b.balance>0;}
 function finStatementDuePick(x,due){if(!due||!finStatementDueOpen(x))return false;const p=due.pick&&due.pick[x.o.id];return p!=null?!!p:!!due.by&&x.billed<=due.by;}
 /* Дни просрочки и «к оплате сейчас»: просроченный счёт — всегда (он не
    может быть Current), ещё не просроченный — если его выбрал бухгалтер. */
@@ -44034,14 +44060,16 @@ function finStatementRows(orders,day,due){
   return out;
  });
 }
+/* «Now» — только у выписки на сегодня. */
+function finStatementOverdueLabel(d,today){return d.day<(today||finToday())?'Overdue':'Overdue now';}
 function finStatementModel(customerId,from,to,today,due,activity){
  const c=salesFindCustomer(customerId);if(!c)return null;
- const day=today||finToday(),money=docMoney,company=DB.company||{},d=finStatementData(c.id,from,to);
+ const day=finStatementDay(to,today),money=docMoney,company=DB.company||{},d=finStatementData(c.id,from,to,today);
  const m=finDocBase('STATEMENT','Statement',c.code||'—',c);m.numberLabel='Account';m.kind='statement';
  m.meta=[{label:'Period',value:finPeriodText(from,to)},{label:'Statement date',value:docDate(day)},{label:'Terms',value:paymentTermsLabel(paymentTermsFrom(c))},{label:'Currency',value:'CAD'}];
  const limit=finCustomerAccount(c).creditLimit;if(limit!=null)m.meta.push({label:'Credit limit',value:money(limit)});
  m.boxes=[{label:'Bill to',title:m.customerName||'—',lines:[finDocAddress(c)].filter(Boolean)}];
- const orders=finStatementOrders(c.id,from,to,day);
+ const orders=finStatementOrders(c.id,from,to,today);
  m.sections=[
   /* Счета как в таблице Spiel (владелец 06.11.2026): каждый один раз;
      к оплате сейчас — красным, сроки — в итогах внизу. 07.11.2026 — по
@@ -44057,7 +44085,7 @@ function finStatementModel(customerId,from,to,today,due,activity){
  if(orders.some(x=>!x.billed))left.push({label:'In work',text:'Orders not yet picked up are billed on pickup.'+(d.prepaid>0?' '+money(d.prepaid)+' already paid on them is in the balance.':'')});
  const rows=[{label:'Balance forward',value:finSigned(d.opening)},{label:'Orders billed',value:money(d.billed)},{label:'Payments received',value:d.paid>0?'-'+money(d.paid):money(0)}];
  if(d.refunded>0)rows.push({label:'Refunds',value:money(d.refunded)});
- m.end={left,rows,grand:review&&d.closing<0?{label:'Review required',value:finSigned(d.closing)}:d.closing>=0?{label:'Balance due',value:money(d.closing)}:{label:'Credit balance',value:money(-d.closing)},paid:d.overdue>0?[{label:'Overdue now',value:money(d.overdue),tone:'due'}]:null};
+ m.end={left,rows,grand:review&&d.closing<0?{label:'Review required',value:finSigned(d.closing)}:d.closing>=0?{label:'Balance due',value:money(d.closing)}:{label:'Credit balance',value:money(-d.closing)},paid:d.overdue>0?[{label:finStatementOverdueLabel(d,today),value:money(d.overdue),tone:'due'}]:null};
  /* Итоги по срокам (как у Spiel, вместе — весь долг по счетам): просрочка
     90+ и 60+ дней; Due now — просроченное моложе 60 дней и выбранное
     бухгалтером; Current — остальное. */
@@ -59041,7 +59069,7 @@ function finStatementMail(id,from,to,invoices){
  const d=finStatementData(id,from,to),lines=['Please find attached your statement for '+finPeriodText(from,to)+(invoices?' and '+invoices+' invoice'+(invoices===1?'':'s')+' for the period':'')+'.',''];
  lines.push('Orders billed: '+docMoney(d.billed)+'.','Payments received: '+docMoney(d.paid)+'.');
  lines.push(d.closing>=0?'Balance due: '+docMoney(d.closing)+'.':'Credit balance: '+docMoney(-d.closing)+'.');
- if(d.overdue>0)lines.push('Overdue now: '+docMoney(d.overdue)+'.');
+ if(d.overdue>0)lines.push(finStatementOverdueLabel(d)+': '+docMoney(d.overdue)+'.');
  return lines.join('\n');
 }
 function finPreviewInfo(){
@@ -59070,7 +59098,7 @@ function finStatementDue(p){return p&&(p.dueBy||Object.keys(p.duePick||{}).lengt
 function finStatementDueBy(v){const p=finPreview;if(!p)return;p.dueBy=finDateValid(v)?v:'';p.duePick={};p.status='';render();}
 function finStatementDueToggle(id,on){const p=finPreview;if(!p)return;p.duePick=Object.assign({},p.duePick,{[id]:!!on});p.status='';render();}
 function finStatementDueHTML(p){
- const due=finStatementDue(p),day=finToday(),open=finStatementOrders(p.id,p.from,p.to,day).filter(finStatementDueOpen);if(!open.length)return '';
+ const due=finStatementDue(p),day=finStatementDay(p.to),open=finStatementOrders(p.id,p.from,p.to).filter(finStatementDueOpen);if(!open.length)return '';
  const picks=open.map(x=>{const late=finStatementLate(x,day)>0,on=late||finStatementDuePick(x,due);return `<label class="chk${late?' fin-due':''}"${late?' title="Overdue · always due"':''}><input type="checkbox" data-statement-due-pick="${esc(x.o.id)}" ${on?'checked':''} ${late?'disabled':''} ${onAct('change',finStatementDueToggle,String(x.o.id??''),EL_CHECKED)}> ${esc(x.o.businessNumber)} · ${esc(docDate(x.billed))} · ${esc(docMoney(x.f.b.balance))}</label>`;}).join('');
  return `<div class="sales-toolbar fin-preview-period fin-due-now"><b>Due now</b><label class="fin-date-field">up to <input type="date" data-statement-due value="${esc(p.dueBy||'')}" max="${esc(day)}" ${onAct('change',finStatementDueBy,EL_VALUE)}></label>${due?'<button type="button" data-statement-due-clear '+onAct('click',finStatementDueBy,'')+'>Clear</button>':''}<div class="fin-due-picks" data-statement-due-picks>${picks}</div></div>`;
 }
@@ -77846,7 +77874,7 @@ function prodBoard(){
  (DB.stationScan||[]).forEach(s=>{if(s.undoneAt)return;if(!scansBy.has(s.piece))scansBy.set(s.piece,[]);scansBy.get(s.piece).push(s);});
  (DB.salesOrder||[]).forEach(o=>{
   if(!o||salesIsQuote(o)||['cancelled','closed'].includes(o.status))return;
-  const pieces=glassPieceMap(o.id);if(!pieces.size)return;
+  const pieces=glassPieceMap(o.id),gone=unitCancelledSet(o);if(!pieces.size)return;
   const counts={queue:0},route={},lines=[],codes=[],onAll=new Set(),onAt={};let inProd=false,shipped=0,total=0;
   (o.lines||[]).forEach((l,li)=>{
    const lites=[];
@@ -77854,7 +77882,9 @@ function prodBoard(){
     if(c.missing)return;
     const rec=pieces.get(c.key);if(!rec)return;
     /* С местом стекла: у стекла Recut со своим чертежом свой маршрут. */
-    const ids=rec.ids.map((id,i)=>[id,i+1]).concat(...Object.keys(rec.extra||{}).map(nr=>rec.extra[nr].map((id,k)=>[id,nr+'.'+(k+1)]))).filter(x=>x[0]),lc={queue:0},lr={},lon=new Set(),lonAt={};let ls=0,lb=0;
+    const ids=rec.ids.map((id,i)=>[id,i+1]).concat(...Object.keys(rec.extra||{}).map(nr=>rec.extra[nr].map((id,k)=>[id,nr+'.'+(k+1)]))).filter(x=>x[0]&&!gone.has(x[0])),lc={queue:0},lr={},lon=new Set(),lonAt={};let ls=0,lb=0;
+    /* Отменённый юнит (erp/sales/unit-cancel) в производстве не стоит: его больше никто не сделает и не выдаст (24.12.2026). */
+    if(!ids.length)return;
     ids.forEach(([id,unit])=>{
      const e=batches.get(id)||null,scans=scansBy.get(id)||[],g={id,o,l,c,unit,entry:e};total++;
      /* В очереди батча — только то, что режем: стекло без резки (COG) ждёт на своей станции. */
@@ -77881,7 +77911,7 @@ function prodBoard(){
     const name=glassCodeLabel(c.glass);if(!codes.includes(name))codes.push(name);
     lites.push({glass:c.glass,lite:c.lite,counts:lc,route:lr,on:[...lon],onAt:lonAt,shipped:ls,total:ids.length-lb});
    });
-   if(lites.length)lines.push({no:li+1,mark:l.mark||'',size:frac16(l.width16/16)+' × '+frac16(l.height16/16),units:l.qty,lites});
+   if(lites.length)lines.push({no:li+1,mark:l.mark||'',size:frac16(l.width16/16)+' × '+frac16(l.height16/16),units:shippingLineQty(l),lites});
   });
   /* Маршрут каждого заказа — и начатого, и ждущего батча: загрузка цеха
      (erp/production/shop-load) берёт его отсюда, второго прохода нет. */
@@ -79864,7 +79894,7 @@ const MAIL_TPL_FIELDS=[
   ['shipped lines','Lines with units shipped',c=>mailTplLinesText(c,r=>r.shipped?'• '+mailTplLineName(c.o,r.l)+' — '+r.shipped+' of '+r.ordered+' shipped':'')],
   ['all lines','Every line with its state',c=>mailTplLinesText(c,r=>'• '+mailTplLineName(c.o,r.l)+' — '+mailTplBreak(r.ordered,mailTplParts(r,true)))],
   ['line count','Number of lines',c=>String((c.o.lines||[]).length)],
-  ['area ft²','Glass area, ft²',c=>{const a=(c.o.lines||[]).reduce((n,l)=>n+(salesLineAreaFt2(l,c.o)||0)*salesPositiveInt(l.qty,1),0);return a?(Math.round(a*10)/10).toLocaleString('en-US'):'';}],
+  ['area ft²','Glass area, ft²',c=>{const a=(c.o.lines||[]).reduce((n,l)=>n+(salesLineAreaFt2(l,c.o)||0)*shippingLineQty(l),0);return a?(Math.round(a*10)/10).toLocaleString('en-US'):'';}],
   ['weight ~lb','Approximate weight, lb',c=>{const w=salesOrderWeight(c.o);return w&&w.kg?'~'+Math.round(w.kg*2.20462).toLocaleString('en-US')+' lb':'';}]
  ]},
  {group:'Shipping',fields:[
@@ -86826,6 +86856,8 @@ function storageInvalidate(lines,orders){
  /* Reports: доставка узнавала перемену по длине и статусу PS — смену
     водителя, города, времени выезда не видела (аудит 25.10.2026, R-6). */
  if(typeof repDeliveryCache!=='undefined')repDeliveryCache={stamp:'',rows:null};
+ /* Shop — по числу сканов и заказов: отмену юнитов, Hold и новый срок не видел до следующего скана (24.12.2026). */
+ if(typeof repShopCache!=='undefined')repShopCache={stamp:'',rows:null};
  if(typeof repCustomerNames!=='undefined')repCustomerNames=null;
  if(typeof repSoldCache!=='undefined'){repSoldCache={stamp:'',sets:new Map()};repSoldByOrder=new Map();}
  /* Посчитанные графики отчёта — по прежним данным (views/reports). */
