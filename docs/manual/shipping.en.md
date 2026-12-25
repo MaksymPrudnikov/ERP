@@ -59,7 +59,9 @@ adds or removes them.
 
 A cash customer's order with a balance: before a PS, its print and Shipped — the balance window. **Take payment** —
 only with the Finance box, **… anyway** — always; pressing it writes a **Released with balance due** line to the order's
-Activity log ([finance.en.md](finance.en.md), "Release with a balance due").
+Activity log ([finance.en.md](finance.en.md), "Release with a balance due"). People
+without Sales, Finance and Commissions see **Balance due** with no amount: their computer holds no prices or payments. Once accounting
+records the payment, the warning goes away by itself (25 Dec 2026).
 
 ## The packing slip form
 

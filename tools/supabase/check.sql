@@ -317,7 +317,7 @@ begin
   g := public.erp_get('[{"tbl":"glassSheet","id":"GS-1"},{"tbl":"masterDataEvent","id":"ME-1"},{"tbl":"masterDataEvent","id":"ME-2"},{"tbl":"masterDataEvent","id":"ME-3"},{"tbl":"purchaseOrder","id":"PO-1"},{"tbl":"_archive","id":"SO-9"}]');
   assert pg_temp.row_of(g, 'ME-3')->'data'->'data' = '{"supplier":"QA","purchasePrice":null,"freightPct":null}', 'цена удалённой точки без Cost: ' || g::text;
   assert pg_temp.row_of(g, 'GS-1')->'data' #>> '{}' = '{"id":"GS-1","purchasePrice":null,"freightPct":null,"name":"6CLEAR"}', 'цена листа без Cost: ' || g::text;
-  assert pg_temp.row_of(g, 'ME-1')->'data' = '{"id":"ME-1","field":"purchasePrice","was":null,"now":null}', 'журнал цены без Cost: ' || g::text;
+  assert pg_temp.row_of(g, 'ME-1')->'data' = '{"id":"ME-1","field":"purchasePrice","was":"","now":""}', 'журнал цены без Cost: ' || g::text;
   assert pg_temp.row_of(g, 'ME-2')->'data'->>'now' = '8', 'цена продажи в журнале спрятана: ' || g::text;
   assert pg_temp.row_of(g, 'PO-1')->'data' = '{"id":"PO-1","lines":[{"qty":2,"price":null}]}', 'цена заказа поставщику у склада: ' || g::text;
   assert pg_temp.row_of(g, 'SO-9')->'data' = '{"row":{"total":100,"cost":null,"profit":null,"margin":null}}', 'маржа архива без Cost: ' || g::text;
@@ -451,6 +451,73 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 do $$ declare t text := pg_temp.row_of(public.erp_get('[{"tbl":"purchaseReceipt","id":"GR-20"}]'), 'GR-20')->'data' #>> '{}'; begin
   assert t = '{"id":"GR-20","note":"the \"price\": 5 box","lines":[{"id":"L2","qty":1,"price":40},{"id":"L3","qty":9,"price":null},{"id":"L1","qty":2,"price":11.5}],"freightPct":3}', 'цены прихода после заметки склада: ' || t;
 end $$;
+-- Цены заказа (владелец, 22.10.2026; 25.12.2026 — на сервере): без Sales, Finance и Commissions заказ приходит без цен и сумм с отметкой
+-- snap:hidden; вес, размеры и минимумы площади — как есть. Запись такого человека цены не меняет. Правило прайсов — как в новой базе.
+do $$
+declare a jsonb; lists text := 'sales,finance,commissions,masterdata,customers';
+begin
+  perform public.erp_rules_set(public.erp_rules() || jsonb_build_array(jsonb_build_object('tbl', 'priceList', 'read', lists, 'write', lists)));
+  a := public.erp_apply('money-1', 'b1', 'pc1', '[]', $j$[
+    {"tbl":"salesOrder","id":"SO-50","data":"{\"id\":\"SO-50\",\"notes\":\"the \\\"rate\\\": 5\",\"priceBook\":{\"snap:surcharges\":\"[{\\\"id\\\":\\\"triple\\\",\\\"value\\\":50}]\",\"minArea:glassProduct:G6\":4,\"minCharge:glassProduct:G6\":25,\"glass:G6:salePriceAnnealed\":5.45,\"weight:glass\":2500},\"orderCharges\":{\"hst\":{\"enabled\":true,\"rate\":13},\"extra\":[{\"id\":\"x1\",\"value\":7}]},\"makeups\":[{\"id\":\"M1\",\"panes\":[{\"id\":\"P1\",\"priceOverride\":4.91,\"thicknessMm\":6},{\"id\":\"P2\",\"priceOverride\":null}]}],\"lines\":[{\"id\":\"L1\",\"qty\":2,\"chargePricing\":{\"HOLE:1\":{\"catalogRate\":15,\"orderRate\":null}},\"measure\":{\"sig\":\"ab\",\"rows\":[{\"key\":\"HOLE:1\",\"basis\":3,\"catalogRate\":15}]}},{\"id\":\"L2\",\"qty\":1,\"priceManual\":88.5}],\"adjustments\":[{\"id\":\"A1\",\"label\":\"Rush\",\"amount\":-20}]}"},
+    {"tbl":"salesOrder","id":"SO-51","data":"{\"id\":\"SO-51\",\"orderCharges\":{\"hst\":{\"rate\":13}},\"lines\":[]}"},
+    {"tbl":"orderEvent","id":"OE-50","data":"{\"id\":\"OE-50\",\"what\":\"Released with balance due\",\"note\":\"$120.00 · Pick up anyway\"}"},
+    {"tbl":"orderEvent","id":"OE-49","data":"{\"id\":\"OE-49\",\"what\":\"Price by hand\",\"note\":\"line 1 · calculated → $88.50\"}"},
+    {"tbl":"orderEvent","id":"OE-51","data":"{\"id\":\"OE-51\",\"what\":\"Batched\",\"note\":\"B-0007\"}"},
+    {"tbl":"glassProduct","id":"G6","data":"{\"id\":\"G6\",\"salePriceAnnealed\":5.45,\"minCharge\":25,\"minAreaFt2\":4}"},
+    {"tbl":"serviceRate","id":"hole","data":"{\"id\":\"hole\",\"tiers\":[{\"id\":\"t1\",\"price\":15}]}"},
+    {"tbl":"priceList","id":"PL-1","data":"{\"id\":\"PL-1\",\"rows\":[{\"price\":3}]}"},
+    {"tbl":"_archive","id":"SO-52","data":{"pay":{"status":"paid","balance":0},"row":{"number":"76052","total":100,"receipts":100,"balance":0}}},
+    {"tbl":"_archive","id":"L:salesOrder:SO-52","data":{"com":{"t":{"grand":100}}}}]$j$);
+  assert (a->>'ok')::boolean, 'заказ не записан: ' || a;
+end $$;
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{production,shipping}');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare g jsonb; t text; w jsonb;
+begin
+  g := public.erp_get('[{"tbl":"salesOrder","id":"SO-50"},{"tbl":"salesOrder","id":"SO-51"},{"tbl":"orderEvent","id":"OE-50"},{"tbl":"orderEvent","id":"OE-51"},{"tbl":"glassProduct","id":"G6"},{"tbl":"serviceRate","id":"hole"},{"tbl":"priceList","id":"PL-1"},{"tbl":"_archive","id":"SO-52"},{"tbl":"_archive","id":"L:salesOrder:SO-52"}]');
+  t := pg_temp.row_of(g, 'SO-50')->'data' #>> '{}';
+  assert t = '{"id":"SO-50","notes":"the \"rate\": 5","priceBook":{"snap:hidden":"1","snap:surcharges":"[]","minArea:glassProduct:G6":4,"minCharge:glassProduct:G6":0,"glass:G6:salePriceAnnealed":0,"weight:glass":2500},"orderCharges":{"hst":{"enabled":true,"rate":0},"extra":[{"id":"x1","value":0}]},"makeups":[{"id":"M1","panes":[{"id":"P1","priceOverride":0,"thicknessMm":6},{"id":"P2","priceOverride":null}]}],"lines":[{"id":"L1","qty":2,"chargePricing":{"HOLE:1":{"catalogRate":0,"orderRate":null}},"measure":{"sig":"ab","rows":[{"key":"HOLE:1","basis":3,"catalogRate":0}]}},{"id":"L2","qty":1,"priceManual":0}],"adjustments":[{"id":"A1","label":"Rush","amount":0}]}', 'заказ у станции: ' || t;
+  assert pg_temp.row_of(g, 'SO-51')->'data' #>> '{}' = '{"id":"SO-51","priceBook":{"snap:hidden":"1"},"orderCharges":{"hst":{"rate":0}},"lines":[]}', 'заказ без снимка цен у станции: ' || g::text;
+  assert pg_temp.row_of(g, 'OE-50')->'data' #>> '{}' = '{"id":"OE-50","what":"Released with balance due","note":""}', 'сумма в журнале у станции: ' || g::text;
+  assert pg_temp.row_of(g, 'OE-51')->'data' #>> '{}' like '%B-0007%', 'журнал заказа спрятан целиком';
+  assert pg_temp.row_of(g, 'G6')->'data' #>> '{}' = '{"id":"G6","salePriceAnnealed":0,"minCharge":0,"minAreaFt2":4}', 'цена продажи у станции: ' || g::text;
+  assert pg_temp.row_of(g, 'hole')->'data' #>> '{}' = '{"id":"hole","tiers":[{"id":"t1","price":0}]}', 'цена работы у станции: ' || g::text;
+  assert pg_temp.row_of(g, 'PL-1') is null and pg_temp.row_of(g, 'L:salesOrder:SO-52') is null, 'прайс или выписка архива у станции: ' || g::text;
+  assert pg_temp.row_of(g, 'SO-52')->'data' = '{"pay":{"status":"paid","balance":null},"row":{"number":"76052","total":null,"receipts":null,"balance":null}}', 'строка архива у станции: ' || g::text;
+  assert (public.erp_changes(0))::text !~ '88\.5|4\.91|5\.45|\$120', 'опрос отдал цену';
+  assert not public.erp_archive_take('2026-12-25', 'pc2'), 'станция взяла уход в архив';
+  -- Станция пишет заказ: переставила строки, добавила свою, прислала свои цены — цены остаются прежними, у новой строки их нет.
+  t := replace(replace(t, '"qty":2', '"qty":2,"cutStartedAt":"x"'), '{"id":"L2","qty":1,"priceManual":0}', '{"id":"L3","qty":5,"priceManual":1},{"id":"L2","qty":1,"priceManual":2}');
+  w := public.erp_apply('money-2', 'b1', 'pc2', jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-50', 'ver', (pg_temp.row_of(g, 'SO-50')->>'ver')::bigint)),
+         jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-50', 'data', t)));
+  assert (w->>'ok')::boolean, 'станция не записала заказ: ' || w;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare g jsonb := pg_temp.row_of(public.erp_get('[{"tbl":"salesOrder","id":"SO-50"}]'), 'SO-50'); t text := g->'data' #>> '{}'; w jsonb;
+  full_ text := '{"id":"SO-50","notes":"the \"rate\": 5","priceBook":{"snap:surcharges":"[{\"id\":\"triple\",\"value\":50}]","minArea:glassProduct:G6":4,"minCharge:glassProduct:G6":25,"glass:G6:salePriceAnnealed":5.45,"weight:glass":2500},"orderCharges":{"hst":{"enabled":true,"rate":13},"extra":[{"id":"x1","value":7}]},"makeups":[{"id":"M1","panes":[{"id":"P1","priceOverride":4.91,"thicknessMm":6},{"id":"P2","priceOverride":null}]}],"lines":[{"id":"L1","qty":2,"cutStartedAt":"x","chargePricing":{"HOLE:1":{"catalogRate":15,"orderRate":null}},"measure":{"sig":"ab","rows":[{"key":"HOLE:1","basis":3,"catalogRate":15}]}},{"id":"L3","qty":5,"priceManual":null},{"id":"L2","qty":1,"priceManual":88.5}],"adjustments":[{"id":"A1","label":"Rush","amount":-20}]}';
+begin
+  assert t = full_, 'цены заказа после записи станции: ' || t;
+  -- Копия без цен (отметка в строке) цен не стирает, кто бы её ни прислал; обычную правку цены администратором сервер берёт.
+  w := public.erp_apply('money-3', 'b1', 'pc1', jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-50', 'ver', (g->>'ver')::bigint)),
+         jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-50', 'data', replace(replace(t, '88.5', '0'), '"priceBook":{', '"priceBook":{"snap:hidden":"1",'))));
+  assert (w->>'ok')::boolean and pg_temp.row_of(public.erp_get('[{"tbl":"salesOrder","id":"SO-50"}]'), 'SO-50')->'data' #>> '{}' = full_, 'копия без цен стёрла цены';
+  w := public.erp_apply('money-4', 'b1', 'pc1', jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-50', 'ver', (w->'vers'->>'salesOrder|SO-50')::bigint)),
+         jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-50', 'data', replace(t, '88.5', '90'))));
+  assert (w->>'ok')::boolean and pg_temp.row_of(public.erp_get('[{"tbl":"salesOrder","id":"SO-50"}]'), 'SO-50')->'data' #>> '{}' like '%"priceManual":90%', 'администратор не сменил цену';
+  perform public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{sales}');
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  assert pg_temp.row_of(public.erp_get('[{"tbl":"salesOrder","id":"SO-50"}]'), 'SO-50')->'data' #>> '{}' like '%"priceManual":90%', 'Sales не видит цену заказа';
+  assert public.erp_get('[{"tbl":"priceList","id":"PL-1"}]') <> '[]', 'Sales не видит прайс клиента';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 -- Счётчики (№38): блоки — только внутренних номеров и не дальше разумного; служебные функции закрыты.
 do $$ begin
   assert pg_temp.fails('select public.erp_take(''order'', 10, 5)', 'Unknown number block%'), 'номера заказов сдвинуты блоком';

@@ -220,6 +220,11 @@ function finOrderFinancial(o,today){
 function finCustomerOverdue(customerId,today){
  return finMoney((DB.salesOrder||[]).filter(o=>o.customerId===customerId&&finOrderCounts(o)).reduce((s,o)=>s+finOrderFinancial(o,today).overdue,0));
 }
+/* Есть ли у клиента просроченный заказ — да или нет: и там, где сумм нет (отметка заказа, erp/finance/pay-state). */
+function finCustomerLate(customerId,today){
+ const day=today||finToday();
+ return (DB.salesOrder||[]).some(o=>{if(o.customerId!==customerId||!finOrderCounts(o)||!finOwes(o))return false;const due=finPaymentDue(o);return !!due&&due<day;});
+}
 /* Деньги клиента одним взглядом. Balance — остаток по заказам; Prepaid —
    оплачено по заказам, которые ещё не выданы (деньги клиента у нас, товар
    ещё в работе); On account — внесено и ни к чему не привязано. */

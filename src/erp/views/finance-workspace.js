@@ -292,6 +292,7 @@ function finExportButtonHTML(){
    счёт в Finance. */
 function finCustomerStrip(customerId){
  const c=salesFindCustomer(customerId);if(!c)return '';
+ if(typeof cloudPricesMissing==='function'&&cloudPricesMissing())return '';
  const x=finCustomerMoney(c.id);
  return `<div class="fin-customer-strip"><span>Balance <b>${finFmt(x.balance)}</b></span><span>Overdue <b class="${x.overdue>0?'fin-due':''}">${finFmt(x.overdue)}</b></span><span>Prepaid <b>${finFmt(x.prepaid)}</b></span><span>On account <b class="fin-deposit">${finFmt(x.deposit)}</b></span><button type="button" class="sm" ${onAct('click',finOpenAccount,String(c.id??''))}>Finance account</button></div>`;
 }

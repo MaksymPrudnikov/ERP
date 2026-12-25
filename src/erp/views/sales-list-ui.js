@@ -641,7 +641,7 @@ function salesListCalcCell(c,rows){
  if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
   const rev=cost+profit;return netTip(`<td class="sl-calc n"><small>Total</small><span data-sum="margin">${rev>0?esc(costPctText(profit/rev*100)):'<span class="mut">—</span>'}</span></td>`,net&&costPctText(net.pct));}
  if(c.k==='profit'&&kind==='sum')return netTip(cell(finFmt(finMoney(total))),net&&finFmt(finMoney(net.net)));
- if(kind!=='sum'&&!vals.length)return cell('<span class="mut">—</span>');
+ if(!vals.length&&(kind!=='sum'||c.money&&rows.some(r=>salesPricesHidden(r.o))))return cell('<span class="mut">—</span>');
  const x=kind==='sum'?total:kind==='avg'?total/vals.length:kind==='min'?Math.min(...nums):Math.max(...nums);
  const digits=Math.max(c.digits||0,kind==='avg'?1:0);
  return cell(c.money?finFmt(finMoney(x)):c.k==='weight'?esc(salesKgText(x)):x.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}));

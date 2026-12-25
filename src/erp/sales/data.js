@@ -296,6 +296,18 @@ function salesOrderArg(order){return order===undefined?(typeof soDraft==='undefi
    salesLineDrawing кладёт заказ строки в его мост salesBridge.order. Форма,
    открытая из строки в Sales, — открытый заказ. */
 function salesSheetOrder(){const b=typeof salesBridge!=='undefined'&&salesBridge;return b&&b.kind==='shape'&&b.order?b.order:(typeof soDraft==='undefined'?null:soDraft);}
+/* Цены этого заказа сюда не дошли: у человека нет Sales, Finance и Commissions, сервер прислал нули и отметку в снимке цен
+   (erp_money_text). Сумм у такого заказа нет, количества работ и вес — записанные при Save. */
+function salesPricesHidden(o){return !!(o&&o.priceBook&&o.priceBook['snap:hidden']);}
+/* Копия заказа без цен (переделка NCR со станции): своих цен у неё нет, а нули — не цены. Цены поставит офис — из каталога и
+   прайса клиента, как новому заказу; вес, рецепт и минимумы площади — как в исходном. */
+function salesPricesStrip(o){
+ const b={};Object.keys(o.priceBook).forEach(k=>{if(!/^(glass|interlayer|item|minCharge|svcMin):|^snap:surcharges$/.test(k))b[k]=o.priceBook[k];});
+ o.priceBook=b;o.servicePricing={};delete o.priceFrom;delete o.surchargeRates;
+ const own=x=>{if(x&&typeof x==='object')Object.keys(x).forEach(k=>{if(k==='priceOverride')x[k]=null;else own(x[k]);});};own(o.makeups);
+ (o.lines||[]).forEach(l=>{l.chargePricing={};delete l.priceManual;delete l.measure;});
+ return o;
+}
 /* Клиент заказа — для его прайсов (erp/sales/price-lists). */
 function salesOrderCustomerId(order){return order&&order.customerId||'';}
 let salesBookRec=null,salesFromRec=null;
@@ -322,6 +334,7 @@ function salesPriceBookOf(o){
   if(typeof salesLineWeight==='function')(o.lines||[]).forEach(l=>{try{salesLineWeight(l,o);}catch(e){console.warn('weight book '+(o.businessNumber||o.id)+': '+e.message);}});
   /* Откуда цены — рядом с самими ценами, тем же снимком. */
   if(Object.keys(salesFromRec).length)o.priceFrom=salesFromRec;else delete o.priceFrom;
+  if(salesPricesHidden(o))salesBookRec['snap:hidden']=o.priceBook['snap:hidden'];
   return salesBookRec;
  }finally{salesBookRec=keep;salesFromRec=keepFrom;}
 }

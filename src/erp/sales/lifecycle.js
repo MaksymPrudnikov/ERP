@@ -243,7 +243,11 @@ function salesTransitionChecks(o,next){
  if(noPo)out.push({title:'PO missing — order '+num,sub,rows:[['Customer PO','Not entered']],note:'Enter the PO in the order.',block:true,perOrder:true,short:'PO missing'});
  if(next==='verified'||next==='batched'){
   if(c&&c.onHold)out.push({title:name+' is On Hold',sub,rows:c.holdReason?[['Hold reason',c.holdReason]]:[],note:'Check with accounting.',anyway:'Continue anyway',short:'Customer on hold'});
-  if(b.total==null)out.push({title:'Pricing is not complete',sub,rows:[],note:'Some lines have no price.',anyway:'Continue anyway',short:'Pricing not complete'});
+  if(b.hidden){
+   /* Сумм здесь нет — только отметка заказа (erp/finance/pay-state). Кредитный лимит без сумм не проверить. */
+   if(b.pay==='open')out.push({title:'Pricing is not complete',sub,rows:[],note:'Some lines have no price.',anyway:'Continue anyway',short:'Pricing not complete'});
+   else if(b.pay==='due')out.push({title:'Deposit not received — order '+num,sub,rows:[],note:next==='verified'?'Cut only after the deposit.':'Deposit not paid.',anyway:next==='verified'?'Verify anyway':'Send anyway',pay:0,short:'Deposit not received'});
+  }else if(b.total==null)out.push({title:'Pricing is not complete',sub,rows:[],note:'Some lines have no price.',anyway:'Continue anyway',short:'Pricing not complete'});
   else if(terms.paymentMode==='cash'){
    const pct=paymentDepositPercent(terms),dep=salesMoney(b.total*pct/100);
    if(pct>0&&b.paid<dep)out.push({title:'Deposit not received — order '+num,sub,rows:[['Order total',finFmt(b.total)],['Deposit required · '+pct+'%',finFmt(dep)],['Received',finFmt(b.paid),true]],
@@ -258,7 +262,12 @@ function salesTransitionChecks(o,next){
     (finPaymentDue). Остановка только если клиент уже опаздывает, на Hold
     или за лимитом; иначе каждая выдача Net-клиенту пугала бы «Take payment». */
  const anyway=o.delivery==='delivery'?'Deliver anyway':'Pick up anyway';
- if(next==='done'&&terms.paymentMode==='credit'&&b.balance!=null&&b.balance>0){
+ if(b.hidden&&(next==='done'||next==='closed')){
+  if(!finOwes(o)){/* оплачен */}
+  else if(terms.paymentMode!=='credit')out.push({title:'Order '+num+' has a balance due',sub,rows:[],note:next==='done'?'Take payment first.':'Balance due.',anyway:next==='closed'?'Close anyway':anyway,pay:0,release:next==='done'?{orderId:o.id,balance:null}:null});
+  else if(next==='done'&&c&&c.onHold)out.push({title:name+' is On Hold',sub,rows:c.holdReason?[['Hold reason',c.holdReason]]:[],note:'Check with accounting.',anyway});
+  else if(next==='done'&&c&&finCustomerLate(c.id))out.push({title:name+' has overdue payments',sub,rows:[],note:'Collect before release.',anyway});
+ }else if(next==='done'&&terms.paymentMode==='credit'&&b.balance!=null&&b.balance>0){
   const late=c?finCustomerOverdue(c.id):0,acc=c?finCustomerAccount(c):null;
   if(c&&c.onHold)out.push({title:name+' is On Hold',sub,rows:c.holdReason?[['Hold reason',c.holdReason]]:[],note:'Check with accounting.',anyway});
   else if(late>0)out.push({title:name+' has overdue payments',sub,rows:[['Overdue',finFmt(late),true]],note:'Collect before release.',anyway});
@@ -438,7 +447,7 @@ function salesRestoreOrder(orderId){
    открывает Finance (finStartOrderPayment, erp/views/finance). */
 function salesTakeRecordPayment(orderId,amount){finStartOrderPayment(orderId,amount);}
 /* Строка журнала заказа: выдали с долгом — сколько и какой кнопкой. */
-function salesReleaseLog(c){if(c&&c.release)orderLogAdd(c.release.orderId,'Released with balance due',finFmt(c.release.balance)+' · '+c.anyway);}
+function salesReleaseLog(c){if(c&&c.release)orderLogAdd(c.release.orderId,'Released with balance due',(c.release.balance==null?'':finFmt(c.release.balance)+' · ')+c.anyway);}
 function salesTakePayment(amount){if(soDraft)salesTakeRecordPayment(soDraft.id,amount);}
 function salesNewOrderForCustomer(customerId){
  salesLeaveDraft(()=>{salesOrderNew('order');if(customerId){salesApplyCustomerDefaults(customerId);render();}});
@@ -464,6 +473,8 @@ function salesConvertQuote(){
    Convert создавал заказ с пустым PO молча). PO спрашивается здесь же. */
 function salesConvertQuoteRecord(id,po){
  const quote=DB.salesOrder.find(o=>o.id===id);if(!quote||!salesIsQuote(quote)||salesQuoteWonMember(quote))return;
+ /* Цены квоты ещё едут с сервера (salesPricesHidden) — заказ без них не создаётся. */
+ if(salesPricesHidden(quote)){alert('Prices are still loading. Try again in a minute.');return;}
  const c=salesFindCustomer(quote.customerId),poText=salesString(po!=null?po:quote.customerPo);
  if(c&&!poText){
   salesDialogOpen({title:'PO required · '+quote.businessNumber,sub:(c.displayName||c.legalName)+' · enter the Customer PO',rows:[],input:{label:'Customer PO',value:''},note:po!=null?'Enter the PO.':'',

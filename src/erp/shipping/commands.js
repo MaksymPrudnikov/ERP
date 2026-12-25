@@ -180,7 +180,7 @@ function shippingWithChecks(ids,method,printing,done){
   const checks=salesTransitionChecks(Object.assign({},o,{delivery:method}),'done').filter(c=>c.pay!=null||c.perOrder||!told.has(o.customerId)).map(c=>{
    const out=Object.assign({},c,{anyway:printing?'Print anyway':'Create anyway'});if(c.pay!=null||c.perOrder)return out;
    told.add(o.customerId);
-   const mine=ids.map(salesRecord).filter(x=>x&&x.customerId===o.customerId);
+   const mine=ids.map(salesRecord).filter(x=>x&&x.customerId===o.customerId);if(mine.some(salesPricesHidden))return out;
    out.rows=c.rows.concat([[mine.length>1?'These '+mine.length+' orders':'Order '+o.businessNumber,finFmt(finMoney(mine.reduce((s,x)=>s+Math.max(0,finOrderBalance(x).balance||0),0)))]]);
    return out;
   });

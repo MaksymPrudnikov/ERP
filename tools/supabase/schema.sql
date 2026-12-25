@@ -70,7 +70,7 @@ alter table public.erp_member add column if not exists sections text[] not null 
 -- Какие таблицы ERP закрыты разделом (пусто — открыто всем участникам).
 -- Деньги — Finance, комиссии — Commissions, закупки — Purchasing, люди —
 -- Users (журнал входов пишут все, читает Users). Остальное общее: заказ
--- читают и меняют и офис, и станции. Цены внутри заказа — следующий шаг.
+-- читают и меняют и офис, и станции. Цены внутри заказа — erp_money_keys.
 -- Условия оплаты заказа (financeTerms) пишет Save заказа, журнал денег
 -- (financeEvent) — смена клиента заказа: офис без Finance их пишет, а
 -- условия и читает (ключ — заказ: не видя их, офис спорил бы с сервером).
@@ -117,6 +117,12 @@ do $$ begin
     insert into public.erp_table_rule (tbl, read_section, write_section) values ('costSetup', 'cost', 'cost') on conflict (tbl) do nothing;
     insert into public.erp_counter (name, next) values ('rules-v5375', 1);
   end if;
+  -- v5.445 (25.12.2026): прайсы клиентов — тем, кому видны цены продажи (erp_sees_list). Правило из ERP не трогается.
+  if not exists (select 1 from public.erp_counter where name = 'rules-v5445') then
+    insert into public.erp_table_rule (tbl, read_section, write_section)
+      values ('priceList', 'sales,finance,commissions,masterdata,customers', 'sales,finance,commissions,masterdata,customers') on conflict (tbl) do nothing;
+    insert into public.erp_counter (name, next) values ('rules-v5445', 1);
+  end if;
 end $$;
 
 alter table public.erp_record enable row level security;
@@ -154,6 +160,12 @@ create or replace function public.erp_can_write(m public.erp_member, t text) ret
 language sql stable set search_path = public, pg_temp as $$
   select (t <> '_upload' or m.admin) and public.erp_can(m, (select write_section from public.erp_table_rule where tbl = t))
 $$;
+-- Деньги заказов (владелец, 22.10.2026: «цены не должны доходить до пользователя»; 25.12.2026 — на сервере): цены и суммы заказа видит
+-- тот, у кого Sales, Finance или Commissions (им же открыты оплаты); цены продажи каталога — ещё Data и Customers (прайс в карточке).
+create or replace function public.erp_sees_price(m public.erp_member) returns boolean
+language sql stable set search_path = public, pg_temp as $$ select public.erp_can(m, 'sales,finance,commissions') $$;
+create or replace function public.erp_sees_list(m public.erp_member) returns boolean
+language sql stable set search_path = public, pg_temp as $$ select public.erp_can(m, 'sales,finance,commissions,masterdata,customers') $$;
 -- Строка архива (_archive) читается ещё и по правилу своей таблицы: выписка
 -- `L:<таблица>:<id>` — как та таблица (оплата — как оплата), указатель Sales
 -- — как заказ (аудит 25.10.2026, A-6). Пишется так же — по правилу записи
@@ -162,7 +174,7 @@ $$;
 create or replace function public.erp_can_read_row(m public.erp_member, t text, id text) returns boolean
 language sql stable set search_path = public, pg_temp as $$
   select public.erp_can_read(m, t) and (t <> '_archive' or public.erp_can_read(m,
-    case when id like 'L:%:%' then split_part(id, ':', 2) else 'salesOrder' end))
+    case when id like 'L:%:%' then split_part(id, ':', 2) else 'salesOrder' end) and (id not like 'L:salesOrder:%' or public.erp_sees_price(m)))
 $$;
 create or replace function public.erp_can_write_row(m public.erp_member, t text, id text) returns boolean
 language sql stable set search_path = public, pg_temp as $$
@@ -178,11 +190,13 @@ $$;
 -- margin — ещё Cost, Margin $ и Margin % строки архива заказа. Ключи — те же,
 -- что прячет экран (MD_COST_FIELDS в erp/views/masterdata.js). Копия строки
 -- в архиве (`L:<таблица>:<id>`) — по своей таблице.
+-- 25.12.2026: без цен заказа (erp_sees_price) — Total, Receipts и Balance строки архива и суммы в журнале заказа; без цен продажи
+-- (erp_sees_list) — «было → стало» журнала Data. Сами цены заказа и каталога — erp_money_keys.
 create or replace function public.erp_secret_keys(m public.erp_member, t text, id text, d jsonb) returns text[]
 language plpgsql stable set search_path = public, pg_temp as $$
 declare k text[] := '{}'; o jsonb; src text := case when t = '_archive' and id like 'L:%:%' then split_part(id, ':', 2) else t end;
 begin
-  if d is null or jsonb_typeof(d) = 'null' then return k; end if;
+  if d is null or jsonb_typeof(d) = 'null' or src = 'salesOrder' and t <> '_archive' then return k; end if;
   if not public.erp_can(m, 'cost,purchasing') then
     if src in ('purchaseOrder','purchaseReceipt','purchaseDeliveryRequest') then k := array['price','purchasePrice','freightPct'];
     elsif src = 'masterDataEvent' then
@@ -193,21 +207,54 @@ begin
     else k := array['purchasePrice','freightPct'];
     end if;
   end if;
+  if src = 'masterDataEvent' and not public.erp_sees_list(m) then k := k || array['was','now']; end if;
+  if not public.erp_sees_price(m) then
+    if t = '_archive' and id not like 'L:%:%' then k := k || array['total','receipts','balance']; end if;
+    if src = 'orderEvent' and (case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end) ~ '"what"\s*:\s*"(Price by hand|Adjustments|Surcharge|Cancellation charge|Released with balance due)"|"note"\s*:\s*"[^"]*\$ ?[0-9]'
+      then k := k || array['note']; end if;
+  end if;
   if t = '_archive' and id not like 'L:%:%' and not public.erp_can(m, 'cost') then k := k || array['cost','profit','margin']; end if;
   return k;
 end $$;
--- Чтение: значения закрытых ключей в тексте строки — null; порядок ключей ERP остаётся прежним.
+-- Цены продажи, которых человек не видит, — имена полей (часть регулярного выражения); пусто — видит. Заказ: ручные цены, ставки работ,
+-- сборы, поправки, отмены и цены снимка priceBook; вес, площадь, рецепт и единицы снимка остаются — по ним цех считает вес и размеры.
+-- Остальные таблицы — цены карточек Data. Приходят нулём, а не null: пустую цену стекла ERP заполняет заводской (glassApplySalePrices).
+create or replace function public.erp_money_keys(m public.erp_member, t text) returns text[]
+language sql stable set search_path = public, pg_temp as $$
+  select case when t = 'salesOrder' and public.erp_sees_price(m) is not true
+      then array['priceOverride','priceManual','catalogRate','orderRate','rate','amount','value','charge','chargeOverride','snap:surcharges',
+        '(?:glass|interlayer|item|minCharge|svcMin):[^"\\]*']
+    when t not in ('salesOrder','_archive') and public.erp_sees_list(m) is not true
+      then array['salePrice','salePriceAnnealed','salePriceTempered','minCharge'] || case when t = 'serviceRate' then array['price'] else '{}' end
+    else '{}' end
+$$;
+-- Чтение: значения закрытых ключей в тексте строки — null (текст журналов — пустая строка); порядок ключей ERP остаётся прежним.
 drop function if exists public.erp_secret_text(text, text[], jsonb);
 create or replace function public.erp_secret_text(txt text, keys text[]) returns text
 language plpgsql immutable set search_path = public, pg_temp as $$
-declare k text;
 begin
-  foreach k in array keys loop
-    txt := regexp_replace(txt, '("' || k || '"\s*:\s*)(-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)', '\1null', 'g');
-  end loop;
+  if cardinality(keys) = 0 then return txt; end if;
+  txt := regexp_replace(txt, '("(?:' || array_to_string(keys, '|') || ')"\s*:\s*)(-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false)', '\1null', 'g');
+  if keys && array['was','now','note'] then txt := regexp_replace(txt, '("(?:was|now|note)"\s*:\s*)null', '\1""', 'g'); end if;
   return txt;
 end $$;
--- Где в строке лежит ключ: путь к его объекту (элемент списка — по id, без id — по месту) и значение.
+-- Числа цен — 0.
+create or replace function public.erp_money_text(txt text, keys text[]) returns text
+language sql immutable set search_path = public, pg_temp as $$
+  select case when cardinality(keys) = 0 then txt
+    else regexp_replace(txt, '("(?:' || array_to_string(keys, '|') || ')"\s*:\s*)-?[0-9][0-9.eE+-]*', '\10', 'g') end
+$$;
+-- Заказ без цен: надбавки сняты, в снимке цен — отметка «snap:hidden»: по ней ERP не считает сумм заказа и говорит, что цены скрыты
+-- (salesPricesHidden, erp/sales/data), а сервер не верит нулям при записи.
+create or replace function public.erp_money_mark(txt text) returns text
+language plpgsql immutable set search_path = public, pg_temp as $$
+begin
+  txt := regexp_replace(txt, '("snap:surcharges"\s*:\s*)"(?:[^"\\]|\\.)*"', '\1"[]"', 'g');
+  if txt ~ '"priceBook"\s*:\s*\{\s*\}' then return regexp_replace(txt, '("priceBook"\s*:\s*\{)\s*\}', '\1"snap:hidden":"1"}'); end if;
+  if txt ~ '"priceBook"\s*:\s*\{' then return regexp_replace(txt, '("priceBook"\s*:\s*\{)', '\1"snap:hidden":"1",'); end if;
+  return regexp_replace(txt, '("orderCharges"\s*:)', '"priceBook":{"snap:hidden":"1"},\1');
+end $$;
+-- Где в строке лежат ключи key (регулярное выражение): путь (элемент списка — по id, без id — по месту, в конце сам ключ) и значение.
 create or replace function public.erp_secret_paths(d jsonb, key text) returns table (path text, val jsonb)
 language sql immutable set search_path = public, pg_temp as $$
   with recursive w(path, v) as (
@@ -220,29 +267,27 @@ language sql immutable set search_path = public, pg_temp as $$
         from jsonb_array_elements(case when jsonb_typeof(w.v) = 'array' then w.v else '[]'::jsonb end) with ordinality a
     ) x where jsonb_typeof(x.v) in ('object', 'array')
   )
-  select w.path, w.v->key from w where jsonb_typeof(w.v) = 'object' and w.v ? key
+  select w.path || '/' || e.key, e.value from w cross join lateral jsonb_each(w.v) e where jsonb_typeof(w.v) = 'object' and e.key ~ ('^(?:' || $2 || ')$')
 $$;
 -- Запись: значения закрытых ключей — из записанной строки old, каждое со своего места. Раньше искались только в корне строки, а у
 -- приёмки и заказа поставщику цены лежат в lines: заметка склада стирала цены прихода (аудит 22.12.2026, №21). Новая строка — null.
+-- Все ключи — одним проходом: у заказа на 500 строк цен тысячи, и станция пишет его каждым сканом (25.12.2026).
 create or replace function public.erp_secret_keep(txt text, keys text[], old jsonb) returns text
 language plpgsql immutable set search_path = public, pg_temp as $$
-declare k text; parts text[]; marked text; vals text[]; n int; i int; p record;
+declare rk text := array_to_string(keys, '|'); rx text; parts text[]; names text[]; marked text;
 begin
-  foreach k in array keys loop
-    parts := regexp_split_to_array(txt, '"' || k || '"\s*:\s*(?:-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)');
-    n := cardinality(parts) - 1;
-    if n < 1 then continue; end if;
-    -- Вместо значений — их номера по порядку: по номеру видно, какому месту строки принадлежит каждое.
-    marked := parts[1];
-    for i in 1 .. n loop marked := marked || '"' || k || '":' || i || parts[i + 1]; end loop;
-    vals := array_fill('null'::text, array[n]);
-    for p in select a.val as at, b.val as was from public.erp_secret_paths(marked::jsonb, k) a join public.erp_secret_paths(old, k) b on b.path = a.path loop
-      if jsonb_typeof(p.at) = 'number' then vals[(p.at #>> '{}')::int] := coalesce(p.was, 'null'::jsonb)::text; end if;
-    end loop;
-    txt := parts[1];
-    for i in 1 .. n loop txt := txt || '"' || k || '":' || vals[i] || parts[i + 1]; end loop;
-  end loop;
-  return txt;
+  if cardinality(keys) = 0 then return txt; end if;
+  rx := '"(' || rk || ')"\s*:\s*(?:-?[0-9][0-9.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)';
+  parts := regexp_split_to_array(txt, rx);
+  if cardinality(parts) < 2 then return txt; end if;
+  select array_agg(x.m[1] order by x.i) into names from regexp_matches(txt, rx, 'g') with ordinality x(m, i);
+  -- Вместо значений — их номера по порядку: по номеру видно, какому месту строки принадлежит каждое.
+  select string_agg(a.p || coalesce('"' || b.k || '":' || a.i, ''), '' order by a.i) into marked
+    from unnest(parts) with ordinality a(p, i) left join unnest(names) with ordinality b(k, i) on b.i = a.i;
+  return (select string_agg(a.p || coalesce('"' || b.k || '":' || coalesce(v.was, 'null'::jsonb)::text, ''), '' order by a.i)
+    from unnest(parts) with ordinality a(p, i) left join unnest(names) with ordinality b(k, i) on b.i = a.i
+    left join (select (n.val #>> '{}')::int as i, o.val as was from public.erp_secret_paths(marked::jsonb, rk) n
+      join public.erp_secret_paths(old, rk) o on o.path = n.path where jsonb_typeof(n.val) = 'number') v on v.i = a.i);
 end $$;
 
 -- Пароль и PIN людей (аудит 22.12.2026, №20): отпечаток пароля получает только тот, у кого Users (со входом сервера он никому не нужен),
@@ -268,10 +313,12 @@ begin
 end $$;
 create or replace function public.erp_redact(m public.erp_member, t text, id text, d jsonb) returns jsonb
 language plpgsql stable set search_path = public, pg_temp as $$
-declare k text[] := public.erp_secret_keys(m, t, id, d); txt text;
+declare k text[] := public.erp_secret_keys(m, t, id, d); txt text; money text[] := public.erp_money_keys(m, t);
 begin
-  if d is null or jsonb_typeof(d) = 'null' or cardinality(k) = 0 and t <> 'user' then return d; end if;
+  if d is null or jsonb_typeof(d) = 'null' or cardinality(k) = 0 and t <> 'user' and cardinality(money) = 0 then return d; end if;
   txt := public.erp_secret_text(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, k);
+  txt := public.erp_money_text(txt, money);
+  if t = 'salesOrder' and cardinality(money) > 0 then txt := public.erp_money_mark(txt); end if;
   if t = 'user' then txt := public.erp_user_lock(m, txt); end if;
   return case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
 end $$;
@@ -317,7 +364,7 @@ declare
   prev jsonb; e jsonb; c jsonb; cur bigint; bad jsonb := '[]'::jsonb;
   r bigint; d jsonb; n bigint; vers jsonb; nums jsonb := '{}'::jsonb; res jsonb;
   v text; pre text; t text; swap jsonb := '[]'::jsonb; i int; txt text; keys text;
-  g text; g_part int; g_total int; st record; sk text[]; od jsonb;
+  g text; g_part int; g_total int; st record; sk text[]; od jsonb; hid boolean;
 begin
   if coalesce(command_id, '') = '' then raise exception 'Command id is required.'; end if;
   if jsonb_typeof(coalesce(changes, 'null')) <> 'array' or jsonb_typeof(coalesce(expect, '[]')) <> 'array' then
@@ -425,12 +472,15 @@ begin
       -- Человек без доступа к ценам их не меняет и не стирает: строка пришла
       -- к нему с null (erp_redact). Значение — из записанной строки.
       if d is not null then
-        sk := public.erp_secret_keys(me, c->>'tbl', c->>'id', d);
+        -- Заказ без цен узнаётся и по самой строке: вошёл человек с Sales, а на компьютере ещё копия с нулями.
+        hid := c->>'tbl' = 'salesOrder' and position('"snap:hidden' in (d #>> '{}')) > 0;
+        sk := public.erp_secret_keys(me, c->>'tbl', c->>'id', d) || public.erp_money_keys(case when hid then null else me end, c->>'tbl');
         if cardinality(sk) > 0 or c->>'tbl' = 'user' then
           select x.data into od from public.erp_record x where x.tbl = c->>'tbl' and x.id = c->>'id' and not x.deleted;
           od := case when jsonb_typeof(od) = 'string' then (od #>> '{}')::jsonb else od end;
           txt := public.erp_secret_keep(case when jsonb_typeof(d) = 'string' then d #>> '{}' else d::text end, sk, od);
           if c->>'tbl' = 'user' then txt := public.erp_user_keep(txt, od); end if;
+          if hid then txt := regexp_replace(txt, '"snap:hidden"\s*:\s*"1"\s*,?\s*', '', 'g'); end if;
           d := case when jsonb_typeof(d) = 'string' then to_jsonb(txt) else txt::jsonb end;
         end if;
       end if;
@@ -548,7 +598,7 @@ create or replace function public.erp_whoami()
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare me public.erp_member := public.erp_me();
 begin
-  return jsonb_build_object('user_id', me.user_id, 'name', me.name, 'admin', me.admin, 'sections', to_jsonb(me.sections), 'schema', '5.417');
+  return jsonb_build_object('user_id', me.user_id, 'name', me.name, 'admin', me.admin, 'sections', to_jsonb(me.sections), 'schema', '5.445');
 end $$;
 
 -- Администратор заводит, переименовывает и отключает людей. Сам вход
@@ -641,6 +691,7 @@ revoke all on function public.erp_me() from authenticated;
 revoke all on function public.erp_can(public.erp_member, text), public.erp_can_read(public.erp_member, text),
   public.erp_can_write(public.erp_member, text), public.erp_can_read_row(public.erp_member, text, text),
   public.erp_can_write_row(public.erp_member, text, text), public.erp_secret_keys(public.erp_member, text, text, jsonb),
+  public.erp_sees_price(public.erp_member), public.erp_sees_list(public.erp_member), public.erp_money_keys(public.erp_member, text), public.erp_money_text(text, text[]), public.erp_money_mark(text),
   public.erp_secret_text(text, text[]), public.erp_secret_paths(jsonb, text), public.erp_secret_keep(text, text[], jsonb),
   public.erp_user_lock(public.erp_member, text), public.erp_user_keep(text, jsonb), public.erp_redact(public.erp_member, text, text, jsonb)
   from public, anon, authenticated;
@@ -678,7 +729,7 @@ revoke all on public.erp_report_month from public, anon, authenticated;
 
 create or replace function public.erp_facts_full(m public.erp_member) returns boolean
 language sql stable set search_path = public, pg_temp as $$
-  select public.erp_can(m, 'reports') and not exists (select 1 from public.erp_table_rule r where not public.erp_can(m, r.read_section))
+  select public.erp_can(m, 'reports') and public.erp_sees_price(m) and not exists (select 1 from public.erp_table_rule r where not public.erp_can(m, r.read_section))
 $$;
 -- Месяцы по ключам: {full, rows:[{key, stamp, data}]}; with_data false —
 -- только метки (что уже лежит на сервере).
@@ -724,7 +775,8 @@ returns boolean language plpgsql volatile security definer set search_path = pub
 declare me public.erp_member := public.erp_me(); got text;
 begin
   if coalesce(day, '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or coalesce(device, '') = '' then raise exception 'Bad archive day.'; end if;
-  if exists (select 1 from public.erp_table_rule r where not public.erp_can(me, r.write_section)) then return false; end if;
+  -- Без цен заказа долг не виден: такой компьютер в архив ничего не уносит.
+  if not public.erp_sees_price(me) or exists (select 1 from public.erp_table_rule r where not public.erp_can(me, r.write_section)) then return false; end if;
   delete from public.erp_archive_lock l where l.day < to_char(now() - interval '7 days', 'YYYY-MM-DD');
   insert into public.erp_archive_lock as l (day, device, at) values (erp_archive_take.day, erp_archive_take.device, now())
     on conflict on constraint erp_archive_lock_pkey do update set device = excluded.device, at = now()

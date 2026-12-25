@@ -56,7 +56,8 @@ Done. Ниже — карточка таблицы: одним рядом кно
 
 Заказ cash-клиента с долгом: перед PS, печатью и Shipped — окно долга. **Take payment** — только с галочкой Finance,
 **… anyway** — всегда; нажатие пишется в Activity log заказа строкой **Released with balance due**
-([finance.ru.md](finance.ru.md), «Выдача с долгом»).
+([finance.ru.md](finance.ru.md), «Выдача с долгом»). У кого нет Sales, Finance и Commissions, видит **Balance due** без суммы: цен и оплат на
+его компьютере нет. Принял бухгалтер оплату — предупреждение уходит само (25.12.2026).
 
 ## Бланк packing slip
 

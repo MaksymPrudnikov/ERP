@@ -59,7 +59,7 @@ function shippingLookupModel(o){
  });
  const seq=code=>{const s=(DB.station||[]).find(x=>x.code===code);return s?s.seq:-1;};
  return {q,free,where:[...where].sort((a,b)=>String(a[0]||'~').localeCompare(String(b[0]||'~'),undefined,{numeric:true})),shop:[...shop].sort((a,b)=>seq(a[0])-seq(b[0])),
-  extras:o.status!=='new'&&!o.onHold?q.extras.filter(e=>e.ready>0):[],takes:unitTakes(o),ps:q.ps.filter(shippingActive),due:shippingBalanceDue(o)?finOrderBalance(o).balance:0};
+  extras:o.status!=='new'&&!o.onHold?q.extras.filter(e=>e.ready>0):[],takes:unitTakes(o),ps:q.ps.filter(shippingActive),due:shippingBalanceDue(o)?finOrderBalance(o).balance||'':null};
 }
 function shippingLookupPickup(id){
  const o=salesRecord(id);if(!o)return;
@@ -90,6 +90,6 @@ function shippingLookupHTML(){
   +(m.extras.length?`<p class="mut">From stock · ${m.extras.map(e=>esc(salesExtraItemName(e.x))+' ×'+e.ready).join(', ')}</p>`:'')
   +(m.takes.length?`<p class="mut" data-lookup-takes>Cancelled · customer takes · ${m.takes.map(x=>'line '+x.line+' · '+x.pieces+' glass').join(', ')}</p>`:'')
   +(open&&m.shop.length?`<p class="mut" data-lookup-shop>In the shop · ${m.shop.map(([k,n])=>esc(k)+' '+n).join(' · ')} glass</p>`:'')
-  +(m.due?`<p class="shipping-lookup-bad" data-lookup-due>Balance due ${esc(finFmt(m.due))}</p>`:'')
+  +(m.due!=null?`<p class="shipping-lookup-bad" data-lookup-due>Balance due${m.due?' '+esc(finFmt(m.due)):''}</p>`:'')
   +`<div class="sales-toolbar">${m.ps.map(s=>`<button type="button" class="sm" data-lookup-ps ${onAct('click',shippingLookupGoPs,String(s.id))}>${esc(s.number)} · ${shippingStatus(s)}</button>`).join('')}<span class="sales-toolbar-sp"></span><button type="button" ${onAct('click',optimizationOpenOrder,String(o.id??''))}>Open order</button>${can?`<button type="button" class="pri" data-lookup-pickup ${onAct('click',shippingLookupPickup,String(o.id??''))}>Pickup packing slip${m.free.length?' · '+count(m.free.length):''}</button>`:''}<button type="button" aria-label="Close" ${onAct('click',shippingLookupClose)}>×</button></div></section>`};
 }
