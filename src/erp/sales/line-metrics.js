@@ -288,8 +288,10 @@ function salesOrderChargeDeltas(order,c){
 }
 function salesOrderCommercialTotals(order){
  order=salesOrderArg(order);let subtotal=0,missing=0,qty=0;
+ /* Цены сюда не дошли (salesPricesHidden) — суммы нет, и считать её не по чему. */
+ const hidden=salesPricesHidden(order);
  /* Переделка NCR без оплаты: итог заказа $0, пока офис не снимет No charge. */
- if(order&&order.noCharge){(order.lines||[]).forEach(l=>{qty+=salesPositiveInt(l.qty,1);});const out=salesApplyOrderCharges(0,{});Object.keys(out).forEach(k=>{if(typeof out[k]==='number')out[k]=0;});out.complete=true;out.missing=0;out.qty=qty;out.noCharge=true;return out;}
+ if(order&&(order.noCharge||hidden)){(order.lines||[]).forEach(l=>{qty+=salesPositiveInt(l.qty,1);});const out=salesApplyOrderCharges(0,{});Object.keys(out).forEach(k=>{if(typeof out[k]==='number')out[k]=0;});out.complete=!hidden;out.missing=0;out.qty=qty;if(order.noCharge)out.noCharge=true;if(hidden)out.hidden=true;return out;}
  (order&&order.lines||[]).forEach(function(line){const p=salesLineCommercialPrice(line,order);qty+=p.qty;if(p.complete)subtotal+=p.exact;else missing++;});
  /* Позиции каталога — те же деньги, в тот же subtotal, без геометрии и без
     Makeup: у них попросту нет areas/services, которые считает p.complete выше. */
@@ -425,7 +427,7 @@ function salesLinePriceLive(line,order){
  const rate=salesLineMaterials(m,areas,order),services=salesLinePricingSummary(line,order),materials=areas.valid?rate.amount:0;
  const base=salesExact(materials+services.total/q);
  const unsupportedCurrency=!!(order.currency&&order.currency!=='CAD');
- const incomplete=!areas.valid||!m||!rate.known||services.unpriced>0||unsupportedCurrency;
+ const hidden=salesPricesHidden(order),incomplete=!areas.valid||!m||!rate.known||services.unpriced>0||unsupportedCurrency||hidden;
  /* Процентные надбавки — по приоритету; onTop — от цены с предыдущими. */
  const kinds=salesUnitKinds(m);
  const adjustments=areas.valid?salesSurcharges(order).filter(x=>x.rule.kind==='percent'&&salesSurchargeFits(x.rule,kinds,areas.billable))
@@ -439,7 +441,7 @@ function salesLinePriceLive(line,order){
  const out={areas:areas,materialRate:rate.total,billedArea:areas.valid?rate.billed:null,materialRows:rate.rows,chargeRows:services.rows,materials:salesExact(materials),services:salesExact(services.total/q),base:base,adjustments:adjustments,unit:incomplete?null:running,exact:incomplete?null:salesExact(running*live),line:incomplete?null:salesCents(running*live),knownSubtotal:running,complete:!incomplete,unsupportedCurrency:unsupportedCurrency,missingMaterials:!m||!rate.known,missingServices:services.unpriced,qty:live,ordered:q,cancelled:q-live};
  /* Цена руками: итоговая цена юнита, наценки к ней не прибавляются; расчёт
     остаётся для справки (computedUnit). */
- if(line.priceManual!=null&&Number.isFinite(+line.priceManual)&&+line.priceManual>=0){const v=salesMoney(+line.priceManual);Object.assign(out,{manual:true,computedUnit:out.unit,computedAdjustments:out.adjustments,adjustments:[],unit:v,exact:salesExact(v*live),line:salesCents(v*live),complete:true,unsupportedCurrency:false});}
+ if(!hidden&&line.priceManual!=null&&Number.isFinite(+line.priceManual)&&+line.priceManual>=0){const v=salesMoney(+line.priceManual);Object.assign(out,{manual:true,computedUnit:out.unit,computedAdjustments:out.adjustments,adjustments:[],unit:v,exact:salesExact(v*live),line:salesCents(v*live),complete:true,unsupportedCurrency:false});}
  return out;
 }
 function salesLineCommercialAdjustments(line,order){

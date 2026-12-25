@@ -78,6 +78,7 @@ function salesMeasureLive(line,order){
    с записанными количествами: сумма до и после Save одна, что бы ни сменилось в
    Master Data или в расчёте (аудит 13.12.2026). Заново — по Update prices. */
 function salesMeasureWrite(order,pre){
+ if(salesPricesHidden(order))return;
  (order&&order.lines||[]).forEach(l=>{
   const sig=salesMeasureSig(l,order),p=pre&&pre.get(l.id);
   if(l.measure&&l.measure.sig===sig&&l.measure.lites)return;
@@ -102,6 +103,8 @@ function salesLineSig(line,order){
    входят — их правка и есть запись, она сбрасывает посчитанное. */
 function salesMeasureFor(line,order){
  if(salesMeasureOff||salesBookRec||!order||!line||!line.measure&&!readOn())return null;
+ /* Цены скрыты — отпечаток не сойдётся (в нём снимок цен): верно то, что записал Save. */
+ if(line.measure&&salesPricesHidden(order))return line.measure;
  const sig=salesLineSig(line,order);
  let m=line.measure&&sig===line.measure.sig?line.measure:null;
  if(!m&&readOn()){const keep=readMemo('salesMeasureDraft',[],()=>new Map());m=keep.get(sig);if(!m){m=salesMeasureLive(line,order);keep.set(sig,m);}}
@@ -148,7 +151,7 @@ normalizeSalesOrderLine=function(line){
    Открытый заказ, станция, чужая вкладка, ввод, синхронизация — подождать. */
 const SALES_MEASURE_BATCH=10,SALES_MEASURE_SLICE=40;
 let salesMeasureRefreshAt=0,salesMeasureRefreshPending=[],salesMeasureRefreshLock='',salesMeasureRefreshTimer=null;
-function salesMeasureStale(o){return !!o&&(o.lines||[]).some(l=>!l.measure||l.measure.sig!==salesMeasureSig(l,o));}
+function salesMeasureStale(o){return !!o&&!salesPricesHidden(o)&&(o.lines||[]).some(l=>!l.measure||l.measure.sig!==salesMeasureSig(l,o));}
 /* Записать посчитанное пачкой: одна команда с областью этих заказов. */
 function salesMeasureRefreshWrite(list){
  const out={written:0,mismatch:[]},ids=list.map(p=>p.o.id);

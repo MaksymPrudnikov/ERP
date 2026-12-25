@@ -31,8 +31,8 @@ function shippingUnitQueue(u){const o=salesRecord(u.orderId);return shippingQueu
 /* Долг, который держит выдачу у cash-клиента (то же условие, что Take
    payment в salesTransitionChecks). Суммы на станции нет. */
 function shippingBalanceDue(o){
- const c=salesFindCustomer(o.customerId),terms=typeof finTermsFor==='function'?finTermsFor(o):paymentTermsFrom(c||{}),b=finOrderBalance(o);
- return terms.paymentMode!=='credit'&&b.balance!=null&&b.balance>0;
+ const c=salesFindCustomer(o.customerId),terms=typeof finTermsFor==='function'?finTermsFor(o):paymentTermsFrom(c||{});
+ return terms.paymentMode!=='credit'&&finOwes(o);
 }
 function shippingOpenTrips(){return (DB.shipment||[]).filter(s=>s.status==='planned').sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));}
 /* Открытый PS клиента с ближайшей датой: сегодня или позже, иначе последний

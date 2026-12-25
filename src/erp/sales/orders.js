@@ -310,6 +310,8 @@ function salesOrderSaveCommand(opts){
  if(typo>=0&&!ask('Line '+(typo+1)+': '+soDraft.lines[typo].qty.toLocaleString('en-US')+' units. Is this right?')){render();return false;}
  salesSnapshotAllChargePricing();
  soDraft=normalizeSalesOrder(soDraft);if(!soDraft.customerId)return fail(e,'Select a Customer');
+ /* Человек с Sales вошёл на компьютере станции: цены заказов ещё едут с сервера, с нулями заказ не пишется. */
+ if(salesPricesHidden(soDraft))return fail(e,'Prices are still loading. Close the order and open it again in a minute.');
  const customer=salesFindCustomer(soDraft.customerId);if(!customer)return fail(e,'Customer not found');
  /* «PO required»: PO приходит вместе с заказом, без него заказ не пишется
     (владелец, 8.10.2026: «без PO ничего не сохранять… PO сразу же с заказом»). */

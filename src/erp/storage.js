@@ -360,6 +360,8 @@ function touch(){
   /* Журнал Master Data — по тому же набору изменений (erp/masterdata/md-log):
      пополнился — набор собирается заново, чтобы записи журнала ушли с правкой. */
   let diff=storageDiff(DB,only);if(typeof mdLogCapture==='function'&&mdLogCapture(diff))diff=storageDiff(DB,only);
+  /* Отметка «оплачен» для компьютеров без цен (erp/finance/pay-state) — той же записью. */
+  if(typeof finPayCapture==='function'&&finPayCapture(diff,only))diff=storageDiff(DB,only);
   const changes=storageColdApply(diff);
   /* Тесты: запись команды тронула таблицу раздела без его отметки — ошибка в консоли. */
   if(typeof window!=='undefined'&&window.GF_SCOPE_CHECK&&typeof sectionGuardCheck==='function')sectionGuardCheck(changes,!!only);
@@ -736,6 +738,8 @@ function storageExportParts(cold,archive){
    бы её (аудит Codex 08.11.2026, C6). */
 async function doExport(){
  if(!accessCan(ACCESS_ADMIN))return;
+ /* Цены заказов на этот компьютер не пришли — копия без них выглядела бы полной (erp/cloud-sync). */
+ if(typeof cloudPricesMissing==='function'&&cloudPricesMissing()){alert('Prices are hidden on this computer.\nNothing exported. Export from another one.');return;}
  await storageFlush();
  let cold=[],archive=[];
  if(storageIdb)try{cold=await storageColdAll();archive=await storageIdbArchiveAll();}catch(e){alert('Archive not read: '+e.message+'\nNothing exported. Try again when online.');return;}

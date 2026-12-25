@@ -167,7 +167,7 @@ function finTotalsWarm(delay){
   if(storageDepth||Date.now()-archiveInputAt<2000){finTotalsWarmTimer=setTimeout(step,2000);return;}
   const list=DB.salesOrder||[],t=performance.now();
   readScope(()=>{while(i<list.length&&performance.now()-t<30)finOrderTotals(list[i++]);});
-  if(i<list.length&&list===DB.salesOrder)finTotalsWarmTimer=setTimeout(step,0);
+  if(i<list.length&&list===DB.salesOrder)finTotalsWarmTimer=setTimeout(step,0);else if(i>=list.length)finPayAuto();
  };
  finTotalsWarmTimer=setTimeout(step,delay==null?3000:delay);
 }
@@ -188,8 +188,10 @@ function finOrderPaid(orderId){
 }
 /* status: due — должен доплатить; paid — оплачен; overpaid — внесли больше
    суммы заказа (заказ после оплаты подешевел); incomplete — у заказа нет
-   полной цены, долг посчитать нельзя; empty — пустой заказ без оплат. */
+   полной цены, долг посчитать нельзя; empty — пустой заказ без оплат; hidden —
+   цены сюда не дошли, есть только отметка pay (erp/finance/pay-state). */
 function finOrderBalance(order){
+ if(salesPricesHidden(order))return {total:null,paid:0,receipts:0,balance:null,status:'hidden',hidden:true,pay:finTermsFor(order).pay||''};
  const t=finOrderTotals(order),p=finOrderPaid(order.id),total=t.complete&&finCurrency(order)==='CAD'?finMoney(t.grand):null;
  const balance=total==null?null:finMoney(total-p.paid);
  let status=t.complete&&t.grand<0?'review':total==null?'incomplete':balance>0?'due':balance<0?'overpaid':'paid';

@@ -4,7 +4,8 @@
         erp_apply / erp_changes / erp_get (tools/supabase/schema.sql)
    OUT: cloudSync, cloudOutbox, cloudSyncStart, cloudUpload, cloudDownload,
         cloudSyncStop, cloudSyncText, cloudSeq, CLOUD_CHECK, CLOUD_FACT,
-        cloudPriceRetake (цены после смены Cost & margin / Purchasing)
+        cloudPriceRetake (цены после смены Cost & margin / Purchasing),
+        cloudMoneyRetake (цены заказов и продажи), cloudPricesMissing
    Каждый компьютер работает со своей базой браузера, как раньше; сервер —
    общая копия. Свои изменения уходят командами (очередь лежит в складе
    cloud той же транзакцией, что и строки: без сети и после F5 не теряется),
@@ -51,7 +52,7 @@ let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,
  uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
 /* Версия tools/supabase/schema.sql, с которой эта программа проверена (аудит 22.12.2026, №24): на сервере другая — администратору строка
    в Users → Cloud. Работать со старой ERP продолжает. */
-const CLOUD_SCHEMA='5.417';
+const CLOUD_SCHEMA='5.445';
 function cloudSchemaOld(){const s=cloudSync;return s.on&&s.schema!=null&&s.schema!==CLOUD_SCHEMA&&(s.rights||[]).includes('*');}
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
 /* Строки без хозяина здесь — не лишние: хозяин на сервере (заказ закрыт этому человеку или ещё не пришёл). Download — тоже. */
@@ -173,7 +174,7 @@ async function cloudLoad(){
   if(s.parkN===n)break;
  }
  const head=s.head,parked=[];
- s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;s.lost=new Set();s.lostGrp=new Set();
+ s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.px='';s.rightsAt=0;s.lost=new Set();s.lostGrp=new Set();
  got.keys.forEach((k,i)=>{
   const v=got.values[i];
   if(k==='ref')s.ref=v;else if(k==='base')s.base=v;else if(k==='since')s.since=+v||0;else if(k==='n')s.n=+v||0;
@@ -184,7 +185,7 @@ async function cloudLoad(){
   else if(k.startsWith('e\u0000'))parked.push([k,v]);
   else if(k.startsWith('p\u0000'))s.replay.push({key:k,intent:v});
   else if(k==='f')s.scanFail=Array.isArray(v)?v:[];
-  else if(k==='rt')s.rights=Array.isArray(v)?v:null;
+  else if(k==='rt')s.rights=Array.isArray(v)?v:null;else if(k==='px')s.px=v;
   else if(k==='lost'&&v){s.lost=new Set(v.rows);s.lostGrp=new Set(v.grps);}
  });
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;if(s.on)cloudWarnBack();
@@ -602,7 +603,7 @@ function cloudNewBaseIn(rows){
 const CLOUD_PRICE_TABLES=['purchaseOrder','purchaseReceipt','purchaseDeliveryRequest','masterDataEvent','_archive'];
 function cloudVersDrop(tbl,ops){const s=cloudSync;(storageBase.get(tbl)||new Map()).forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});}
 function cloudPriceRetake(ops){
- const s=cloudSync,has=x=>/"(purchasePrice|freightPct)"/.test(typeof x==='string'?x:JSON.stringify(x));
+ const s=cloudSync,has=x=>/"(purchasePrice|freightPct)"/.test(x.t);
  storageBase.forEach((rows,tbl)=>{
   if(!CLOUD_PRICE_TABLES.includes(tbl)&&![...rows.values()].some(has))return;
   cloudVersDrop(tbl,ops);
@@ -613,14 +614,30 @@ function cloudPriceRetake(ops){
  const pre=cloudKey('_archive','');
  [...s.vers.keys()].forEach(k=>{if(k.startsWith(pre)&&!k.slice(pre.length).startsWith('L:')){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
 }
+/* Какие цены продажи сервер отдаёт этому входу (erp_sees_price, erp_sees_list): order — цены заказов и каталог, list — только
+   каталог и прайсы, none — никаких. Сервер со старым SQL отдаёт всё. */
+function cloudPricesFor(rights,schema){
+ const has=(...x)=>rights.includes('*')||x.some(k=>rights.includes(k));
+ return !(parseFloat(schema)>=5.445)||has('sales','finance','commissions')?'order':has('masterdata','customers')?'list':'none';
+}
+/* Видимость цен сменилась (права или новый SQL) — заказы, их журнал, каталог и строки архива берутся заново. */
+function cloudMoneyRetake(ops){
+ const has=x=>/"(salePrice\w*|minCharge|tiers)"/.test(x.t),s=cloudSync,pre=cloudKey('_archive','');
+ storageBase.forEach((rows,tbl)=>{if(['salesOrder','orderEvent','priceList','masterDataEvent'].includes(tbl)||[...rows.values()].some(has))cloudVersDrop(tbl,ops);});
+ [...s.vers.keys()].forEach(k=>{if(k.startsWith(pre)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
+}
+/* В этой базе есть строки без цен (сервер их сюда не отдал) — она не годится как источник: Upload и Export. */
+function cloudPricesMissing(){return (DB.salesOrder||[]).some(salesPricesHidden);}
 async function cloudRightsCheck(){
  const s=cloudSync;if(Date.now()-(s.rightsAt||0)<CLOUD_RIGHTS_MS)return;
  const me=await cloudRpc('erp_whoami');s.rightsAt=Date.now();if(!me||typeof me!=='object')return;s.schema=String(me.schema||'');
  const now=me.admin?['*']:[...(me.sections||[])].map(String).sort(),was=s.rights;
  const grew=!!was&&!was.includes('*')&&(now.includes('*')||now.some(x=>!was.includes(x)));
- if(JSON.stringify(now)===JSON.stringify(was))return;
- const shrank=!!was&&!now.includes('*')&&(was.includes('*')||was.some(x=>!now.includes(x)));
- s.rights=now;const ops=[['rt',now]];if(grew){s.since=0;ops.push(['since',0]);}
+ const px=cloudPricesFor(now,s.schema),had=s.px||(was?'order':px),money=px!==had;
+ if(JSON.stringify(now)===JSON.stringify(was)&&!money){if(s.px!==px){s.px=px;storageWrite([],[['px',px]]);}return;}
+ const shrank=money&&px!=='order'||!!was&&!now.includes('*')&&(was.includes('*')||was.some(x=>!now.includes(x)));
+ s.rights=now;s.px=px;const ops=[['rt',now],['px',px]];if(grew){s.since=0;ops.push(['since',0]);}
+ if(money){cloudMoneyRetake(ops);if(s.since){s.since=0;ops.push(['since',0]);}}
  /* Закупочные цены и себестоимость сервер отдаёт только с Cost & margin или
     Purchasing (erp_redact, 8.12.2026): доступ сменился — строки с ними
     берутся заново, и те, что этот ПК уже знает в той же версии. */
@@ -636,7 +653,7 @@ async function cloudRightsCheck(){
  const rules=await cloudRpc('erp_rules'),closed=new Set((Array.isArray(rules)?rules:[]).filter(r=>r&&r.read&&!String(r.read).split(',').some(x=>now.includes(x.trim()))).map(r=>r.tbl));
  const list=[];
  closed.forEach(tbl=>{const b=storageBase.get(tbl);if(b)b.forEach((x,id)=>{list.push({tbl,id,del:true});const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});});
- if(typeof archiveLedgerKeys!=='undefined')archiveLedgerKeys.forEach((v,key)=>{if(closed.has(String(key).split(':')[1]))list.push({tbl:'_archive',id:key,del:true});});
+ if(typeof archiveLedgerKeys!=='undefined')archiveLedgerKeys.forEach((v,key)=>{const tbl=String(key).split(':')[1];if(closed.has(tbl)||tbl==='salesOrder'&&px!=='order')list.push({tbl:'_archive',id:key,del:true});});
  cloudWriteLocal(list,ops);
 }
 async function cloudPull(){
@@ -799,6 +816,9 @@ function cloudUpload(){
      незаписанного и поставил «готово» — другие ПК скачали бы неполную
      (аудит 19.11.2026). Сначала Retry save. */
   if(!await storageFlush())throw new Error('Not saved here. Retry save, then Upload.');
+  if(cloudPricesMissing())throw new Error('Prices are hidden on this computer. Upload from another one.');
+  /* Отметки «оплачен» — до отправки: станции получат их вместе с базой. */
+  finPayMark();if(!await storageFlush())throw new Error('Not saved here. Retry save, then Upload.');
   const s=cloudSync,vers=new Map(),url=cloudConfig().url,mark={id:resume?resume.id:cloudId(),device:cloudDevice(),done:false};
   const recs=[cloudUploadMark(mark)].concat(cloudRecords(),(await storageIdbColdAll()).map(r=>({tbl:r.tbl,id:r.id,seq:r.seq,data:r.data,cold:true,month:r.month,owners:r.owners})),
    (await storageIdbArchiveAll()).map(a=>({tbl:'_archive',id:a.id,seq:0,data:JSON.stringify(a.row)})));

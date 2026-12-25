@@ -56,6 +56,7 @@ function salesQuoteValidUntil(o){return o&&o.validUntil||salesAddDays(o&&o.sentA
    заказу из квоты. */
 function salesCopySalesRecord(src,fields){
  const copy=JSON.parse(JSON.stringify(src));Object.assign(copy,{id:salesUid('SO')},fields||{});delete copy.pinned;
+ if(salesPricesHidden(copy))salesPricesStrip(copy);
  copy.lines.forEach(line=>{
   const oldId=line.id;line.id=salesUid('SOL');line.batchedAt='';delete line.shipQueue;delete line.heldUnits;delete line.cancelledUnits;
   const clone=ref=>{const s=salesShapeByRef(ref);if(!s)return ref;const c=JSON.parse(JSON.stringify(s));c.id=salesUid('SHP');if(c.ownerLineId===oldId)c.ownerLineId=line.id;DB.shapeDef.push(c);return Object.assign({},ref,{id:c.id});};

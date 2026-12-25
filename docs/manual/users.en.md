@@ -95,6 +95,21 @@ Saving a person in Users sends their section boxes to the server: the Users box 
 sign-in disables the server sign-in, a changed email disables the old sign-in. A new password for a person with an email
 is a new server sign-in.
 
+**Who gets prices from the server** (25 Dec 2026). Others do not get them at all — they are not in the browser either, not just off the screen:
+
+| What | Who sees it |
+|---|---|
+| Order prices and totals, payments, statements | Sales, Finance, Commissions |
+| Sale prices in Data, customer price lists | also Data and Customers |
+| Purchase prices | Cost & margin or Purchasing |
+| Cost and margin | Cost & margin |
+
+- A station or shipping computer needs only Production and Shipping: sizes, weight, drawings, Work order and stickers are the same as
+  everywhere. About money it knows one thing: the order is paid or not. The balance warning shows no amount.
+- Tick or untick a box and prices arrive on or leave the computer by themselves, within 5 minutes. While they are on the way, Save of an
+  order says “Prices are still loading”: close the order and open it again in a minute.
+- Export and Upload are refused on a computer without prices (“Prices are hidden on this computer”) — the copy would be incomplete.
+
 ### What the bottom bar says
 
 - **Editing here** — this tab writes to the database. **Editing in another tab** — another tab writes; this one is for

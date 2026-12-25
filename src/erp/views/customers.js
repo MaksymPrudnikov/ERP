@@ -31,7 +31,9 @@ function custLastOrder(id){
  return last?salesListIsoDay(last):'';
 }
 function custInfos(){
- return (DB.customer||[]).map(c=>{const p=customerPrimaryContact(c),money=typeof finCustomerMoney==='function'?finCustomerMoney(c.id):null;
+ /* Цены заказов сюда не дошли (нет Sales, Finance, Commissions) — баланса не знаем, а не $0.00. */
+ const hidden=typeof cloudPricesMissing==='function'&&cloudPricesMissing();
+ return (DB.customer||[]).map(c=>{const p=customerPrimaryContact(c),money=!hidden&&typeof finCustomerMoney==='function'?finCustomerMoney(c.id):null;
   return {o:{createdAt:c.createdAt||''},c,memo:{code:c.code,name:c.displayName||c.legalName,contact:p.name||'',phone:p.phone||p.mobile||'',email:p.email||'',
    terms:paymentTermsLabel(c),credit:c.creditLimit,balance:money?money.balance:null,lastOrder:custLastOrder(c.id),status:custStatusText(c),
    created:c.createdAt?salesListIsoDay(c.createdAt):'',type:c.customerType||'',group:customerGroupName(c),area:c.area||'',rep:c.salesRep||''}};});
