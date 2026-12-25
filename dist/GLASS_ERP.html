@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-I1EoVwV8hmeLoWrOeJd6HrIjRUy5zm97I62HWcTdhYc=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MjU/COiyPposZamekSJA/PjxhK+VZMci+6Mn09MIYNY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -3525,7 +3525,7 @@ tr.st-top1 td{background:var(--blue2);font-weight:600}
 .pb-bar{height:7px;border-radius:5px;background:var(--surface-3);overflow:hidden;width:64px;display:inline-block;vertical-align:middle;margin-right:6px}
 .pb-bar i{display:block;height:100%;background:var(--green)}
 /* На 1280 полоска съедала место у «0 / 8» — оставалось «0…» (22.12.2026). */
-@media (max-width:1366px){.pb-bar{width:28px}}
+@media (max-width:1560px){.pb-bar{width:28px}}
 .pb-sub td{background:var(--surface-2);font-size:12.5px;padding-top:5px;padding-bottom:5px}
 /* Станции в Master Data: параллельные — столбиком в одном шаге */
 .sf-step{width:64px}
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='a35704de71cd',ERP_VERSION=50443;
+var ERP_BUILD='a4c0540a6203',ERP_VERSION=50444;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -28724,7 +28724,9 @@ const SALES_PANE_EDGEWORK=['','arris','polish'];
 function salesVisionTypeLabel(v){return ({lowe:'Low-E',reflective:'Reflective',frit:'Frit',uncoated:'Uncoated'})[v]||'Uncoated';}
 function salesPaneCount(unitType){return unitType==='single'?1:unitType==='triple'?3:2;}
 
+/* «914 mm» — миллиметры, до 1/16″ той же формулой, что вставка из Excel (salesExcelMmTo16); без «mm» — дюймы. */
 function salesDimTo16(v){
+ const mm=/^(.+?)\s*mm$/i.exec(salesString(v));if(mm)return salesExcelMmTo16(mm[1]);
  const r=fabParseDimStrict(v);return r.ok&&r.v>0?Math.round(r.v*16):null;
 }
 function salesStoredDim16(v){const n=+v;return Number.isInteger(n)&&n>0?n:null;}
@@ -29710,10 +29712,11 @@ function priceFileExport(scope){
  return '﻿'+out.map(r=>r.map(csvCell).join(',')).join('\r\n');
 }
 
-/* Число из Excel: «$1,234.50», «2,5» (запятая вместо точки), пусто. */
+/* Число из Excel: «$1,234.50», «$1,200» (запятая перед тремя цифрами — тысячи: читалось как $1.20, 25.12.2026),
+   «2,5» и «0,125» (запятая вместо точки), пусто. Прочее с запятой («1.200,50») — ошибка строки, а не догадка. */
 function priceFileParseNum(v){
  let s=String(v==null?'':v).replace(/[\s$]/g,'');if(s==='')return null;
- if(s.includes(',')&&!s.includes('.')&&/^\d*,\d+$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');
+ if(/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');else if(/^\d*,\d+$/.test(s))s=s.replace(',','.');
  const n=Number(s);return Number.isFinite(n)&&n>=0?Math.round(n*10000)/10000:NaN;
 }
 /* На экране: не меньше двух знаков (0 → 0.00, как в счёте), до четырёх. */
@@ -30276,13 +30279,17 @@ function salesConvertQuoteRecord(id,po){
    buttons:[{label:'Back'},{label:'Convert to order',kind:'pri',run:d=>salesConvertQuoteRecord(id,d.input.value)}]});
   setTimeout(()=>{const el=document.querySelector('[data-dialog-input]');if(el)el.focus();},0);return;
  }
+ /* Просроченная квота и PO, который уже есть у другого заказа, — вопрос, а не запрет (25.12.2026). */
+ const until=salesQuoteValidUntil(quote),twin=poText?salesPoTwin(quote,poText):null;
+ const warn=[until<finToday()?'Prices on quote '+quote.businessNumber+' were valid until '+docDate(until)+'.':'',twin?'PO '+poText+' is already on order '+twin.businessNumber+' of this customer.':''].filter(Boolean);
+ if(warn.length&&!confirm(warn.join('\n')+'\n\nConvert to order anyway?'))return;
  /* Одной командой с областью: квота и новый заказ (с его фигурами, условиями
     оплаты и журналом), не вся база; запись не прошла — всё как было. */
  const out=storageCommand(()=>{
   const now=new Date().toISOString();
   const copy=salesCopySalesRecord(quote,{kind:'order',status:'new',statusDates:{new:now},businessNumber:nextSalesOrderNumber(),fromQuoteId:quote.id,wonOrderId:'',quoteGroupId:'',quoteRev:0,sentAt:'',validUntil:'',createdAt:now,updatedAt:now,customerPo:poText,
    /* Срок заказа из квоты — от дня конвертации; будущий срок, вписанный в квоту, остаётся. */
-   dueDate:quote.dueDate&&quote.dueDate>=now.slice(0,10)?quote.dueDate:salesDueDate(quote.priority,now)});
+   dueDate:quote.dueDate&&quote.dueDate>=finToday()?quote.dueDate:salesDueDate(quote.priority,now)});
   const order=normalizeSalesOrder(copy);DB.salesOrder.push(order);
   if(typeof finCaptureTerms==='function')finCaptureTerms(order);
   quote.status='won';quote.wonOrderId=copy.id;quote.statusDates=Object.assign({},quote.statusDates,{won:now});quote.updatedAt=now;
@@ -30987,6 +30994,8 @@ const DOC_FIELDS=[
  {k:'makeupShort',g:'Lines',label:'Makeup code and short description',kinds:DOC_ALL,on:DOC_ALL},
  {k:'makeupFull',g:'Lines',label:'Makeup in full',hint:'every lite, coating surface, spacer, gas, sealant',kinds:DOC_ALL,on:[]},
  {k:'size',g:'Lines',label:'Size W × H',kinds:DOC_ALL,on:DOC_ALL},
+ /* Notes строки — цеху («не класть плашмя»): только Work order, клиенту не печатается (25.12.2026). */
+ {k:'lineNotes',g:'Lines',label:'Line notes',kinds:DOC_SHOP,on:DOC_SHOP},
  {k:'thickness',g:'Lines',label:'Overall unit thickness',kinds:DOC_ALL,on:[]},
  {k:'shapeDrawing',g:'Lines',label:'Shape drawing',hint:'small drawing next to shaped lines',kinds:DOC_ALL,on:[]},
  {k:'billableArea',g:'Lines',label:'Billable area',kinds:DOC_SALE,on:DOC_SALE},
@@ -35644,6 +35653,9 @@ function salesOrderErrorBox(){return document.getElementById('e_sales_order')||s
    количества строк, посчитанные заранее. Они берутся, только если база и
    заказ с тех пор не менялись, иначе — всё заново, как у обычного Save. */
 const SALES_QTY_ASK=2000,SALES_QTY_MAX=10000,SALES_DIM_MAX=999;
+/* Другой живой заказ этого клиента с тем же PO (po — PO, который заказ получит). */
+function salesPoKey(o,po){return o.customerId+'|'+salesString(po!=null?po:o.customerPo).toLowerCase();}
+function salesPoTwin(o,po){const key=salesPoKey(o,po);return (DB.salesOrder||[]).find(x=>x.id!==o.id&&!salesIsQuote(x)&&x.status!=='cancelled'&&salesPoKey(x)===key)||null;}
 function salesOrderSaveCommand(opts){
  opts=opts||{};
  const e=salesOrderErrorBox();e.style.display='none';
@@ -35673,12 +35685,16 @@ function salesOrderSaveCommand(opts){
  /* 29.10.2026 — у всех клиентов: «PO для всех обязательно». */
  if(!salesIsQuote(soDraft)&&!String(soDraft.customerPo||'').trim())return fail(e,'Enter the Customer PO.');
  /* Тот же PO у того же клиента — чаще всего дубль (аудит 24.11.2026, О2):
-    вопрос, а не запрет — бывает и PO на несколько заказов. */
- if(soEdit==='new'&&!salesIsQuote(soDraft)){const po=String(soDraft.customerPo).trim().toLowerCase(),same=(DB.salesOrder||[]).find(o=>o.id!==soDraft.id&&!salesIsQuote(o)&&o.status!=='cancelled'&&o.customerId===soDraft.customerId&&String(o.customerPo||'').trim().toLowerCase()===po);
-  if(same&&!ask('PO '+String(soDraft.customerPo).trim()+' is already on order '+same.businessNumber+' of this customer.\n\nSave another order with it?')){render();return false;}}
+    вопрос, а не запрет — бывает и PO на несколько заказов. У сохранённого
+    заказа — только когда PO или клиента поменяли (25.12.2026). */
+ const fresh=!previousOrder||salesIsDraft(previousOrder);
+ if(!salesIsQuote(soDraft)&&(fresh||salesPoKey(previousOrder)!==salesPoKey(soDraft))){const same=salesPoTwin(soDraft);
+  if(same&&!ask('PO '+String(soDraft.customerPo).trim()+' is already on order '+same.businessNumber+' of this customer.\n\n'+(fresh?'Save another order with it?':'Save this order with it?'))){render();return false;}}
  /* Без Due date заказ не пишется (владелец 17.11.2026); Priority ставит её сам.
     Кроме переделки NCR: она — свой заказ без срока и в On time % не входит (правило Late, 16.11.2026). */
  if(!salesIsQuote(soDraft)&&!soDraft.remakeNcrId&&!String(soDraft.dueDate||'').trim())return fail(e,'Enter the Due Date.');
+ /* Срок в прошлом — чаще всего опечатка (02.11 вместо 02.01): вопрос, а не запрет, и только когда срок новый (25.12.2026). */
+ if(!salesIsQuote(soDraft)&&soDraft.dueDate&&soDraft.dueDate<finToday()&&(fresh||previousOrder.dueDate!==soDraft.dueDate)&&!ask('Due date '+docDate(soDraft.dueDate)+' is in the past.\n\nSave this order anyway?')){render();return false;}
  previousOrder=DB.salesOrder.find(o=>o.id===soDraft.id);
  const shippingError=shippingSaveGuard(soDraft,previousOrder);if(shippingError)return fail(e,shippingError);
  if(previousOrder&&previousOrder.customerId!==soDraft.customerId&&finOrderReceiptIds(soDraft.id).length)return fail(e,'This order has payment records. Its customer cannot change.');
@@ -41828,6 +41844,7 @@ function docShopItem(model,line,index,order){
  if(opts.weight)info.push(docUnitWeightText(salesLineWeight(line,order),'kg/unit'));
  it.info=info.join(' · ');
  docItemDetails(it,opts,line,m,order);
+ if(opts.lineNotes&&line.notes)it.note='Note: '+line.notes;
  if(opts.route){
   const r=docLineRoute(line,order);
   ((r&&r.lites)||[]).forEach(x=>it.lites.push({label:x.label||'Glass',glass:x.glass||'',chips:(x.stations||[]).map(s=>({code:s.code,text:docChipText(s,opts)}))}));
@@ -42096,7 +42113,7 @@ function docBuildModelOf(kind,order,opts){
     у бланков с ценами. */
  const pc=C&&Array.isArray(C.contacts)?customerPrimaryContact(C):null,ship=C&&order.delivery==='delivery'?customerAddressByType(C,'delivery'):null,went=invoice?docInvoiceShipTo(order):null;
  const tt=sale?salesOrderCommercialTotals(order):null,paid=sale&&typeof finOrderPaid==='function'?finOrderPaid(order.id).paid:0,cash=v=>tt&&tt.complete?docMoney(v):'';
- const day=v=>String(v||'').slice(0,10);
+ const day=salesListIsoDay;
  model.data={date:day(invoice?billed:kind==='quote'&&order.sentAt||order.createdAt),dueDate:day(invoice?payDue:order.dueDate),validUntil:kind==='quote'?day(salesQuoteValidUntil(order)):'',
   customerPo:order.customerPo||'',terms:sale?paymentTermsLabel(terms):'',currency:sale?order.currency||'':'',priority:salesPriorityLabel(order.priority),delivery:salesDeliveryLabel(order.delivery),
   account:C&&C.code||'',billTo:C?docAddressText(customerAddressByType(C,'billing')):'',contact:pc?[pc.name,pc.phone,pc.email].filter(Boolean).join(' · '):'',
@@ -42285,11 +42302,14 @@ function docContHeader(P,m){
  return y+36;
 }
 /* Ряд ячеек «подпись над значением». Ширина ячейки — по её содержимому,
-   остаток делится поровну: «Cash · 50% deposit» не режется ради «CAD». */
+   остаток делится поровну: «Cash · 50% deposit» не режется ради «CAD». Не
+   помещается — ужимаются самые широкие: PO в 50 букв резал год у Required
+   (25.12.2026); её текст сперва мельчает до 6 pt и только потом режется. */
 function docCells(P,cells,y,h,valueSize){
  const W=DOC_PAGE,C=DOC_COLOR,total=W.right-W.left;
  const nat=cells.map(c=>Math.max(docTextWidth(String(c.label).toUpperCase(),5.8,true,.6),docTextWidth(c.value,valueSize,true))+16);
- const sum=nat.reduce((a,b)=>a+b,0),widths=sum<=total?nat.map(w=>w+(total-sum)/cells.length):nat.map(w=>w*total/sum);
+ const sum=nat.reduce((a,b)=>a+b,0),widths=sum<=total?nat.map(w=>w+(total-sum)/cells.length):nat.slice();
+ if(sum>total){let left=total;const asc=nat.slice().sort((a,b)=>a-b);asc.some((w,i)=>{const cap=left/(asc.length-i);if(w<=cap){left-=w;return false;}widths.forEach((x,k)=>{if(x>cap)widths[k]=cap;});return true;});}
  P.rect(W.left,y,total,h,{stroke:C.line,lw:.7,r:4});
  let x=W.left;
  cells.forEach((c,i)=>{
@@ -42298,7 +42318,8 @@ function docCells(P,cells,y,h,valueSize){
      цвет суммы (Paid зелёным, Balance due красным). */
   if(c.mark)P.rect(x+8,y+5.9,3.2,3.2,{fill:c.mark,r:.6});
   docLabel(P,x+8+(c.mark?5:0),y+10.5,c.label,c.tone&&c.labelTone?{color:C[c.tone]}:null);
-  P.text(x+8,y+h-7.5,docFit(c.value,valueSize,true,widths[i]-14),{size:valueSize,bold:true,color:c.tone?C[c.tone]:C.ink});
+  let fs=valueSize;while(fs>6&&docTextWidth(c.value,fs,true)>widths[i]-14)fs=Math.round((fs-.2)*10)/10;
+  P.text(x+8,y+h-7.5,docFit(c.value,fs,true,widths[i]-14),{size:fs,bold:true,color:c.tone?C[c.tone]:C.ink});
   x+=widths[i];
  });
  return y+h;
@@ -42355,21 +42376,23 @@ function docItemParts(m,it){
  let rx=DOC_COL.amount;segs.forEach(s=>{s.x=rx;rx-=Math.max(docTextWidth(s.t,s.size,s.bold),s.min||0)+12;});
  /* Значок вида (владелец 07.11.2026): одна, две, три черты — Single lite,
     IGU, Triple IGU — видно до того, как прочтёшь название. */
- const markW=it.mark?docTextWidth(it.mark,9,true)+10:0,paneW=it.panes?it.panes*2.8+8:0,xd=60+markW+paneW;
- const desc=[it.prefix,it.short].filter(Boolean).join(' ');
+ const desc=[it.prefix,it.short].filter(Boolean).join(' '),paneW=it.panes?it.panes*2.8+8:0;
+ /* Длинная Mark — своими строками, состав под ней: ложилась на Qty и размер (25.12.2026). */
+ const oneW=it.mark?docTextWidth(it.mark,9,true)+10:0,long=oneW>0&&60+oneW+paneW+(desc?60:0)>rx;
+ const marks=!it.mark?[]:long?docWrap(it.mark,9,true,rx-60).slice(0,4):[it.mark],markW=long?0:oneW,drop=long?marks.length*11:0,xd=60+markW+paneW;
  const lines=desc?docWrap(desc,7.8,false,Math.max(60,rx-xd)).slice(0,3):[];
- const hb=18+Math.max(0,lines.length-1)*9.5;
+ const hb=18+Math.max(0,drop+(lines.length-1)*9.5);
  parts.push({h:hb+7,draw(P,y){
-  const by=y+5,base=by+12.3;
+  const by=y+5,top=by+12.3,base=top+drop;
   P.rect(DOC_PAGE.left,by,DOC_PAGE.right-DOC_PAGE.left,hb,{fill:C.bar,r:3});
-  P.text(DOC_COL.item,base,String(it.n),{size:9,bold:true,color:C.navy});
-  if(it.mark)P.text(60,base,it.mark,{size:9,bold:true});
+  P.text(DOC_COL.item,top,String(it.n),{size:9,bold:true,color:C.navy});
+  marks.forEach((t,k)=>P.text(60,top+k*11,t,{size:9,bold:true}));
   for(let i=0;i<(it.panes||0);i++)P.rect(61+markW+i*2.8,base-7,1.5,8,{fill:C.navy});
   lines.forEach((l,k)=>{
    if(!k&&it.prefix&&l.indexOf(it.prefix)===0){P.text(xd,base,it.prefix,{size:7.8});const rest=l.slice(it.prefix.length).trim();if(rest)P.text(xd+docTextWidth(it.prefix+' ',7.8),base,rest,{size:7.8,color:C.mut});}
    else P.text(xd,base+k*9.5,l,{size:7.8,color:C.mut});
   });
-  segs.forEach(s=>P.text(s.x,base,s.t,{size:s.size,bold:s.bold,align:'right'}));
+  segs.forEach(s=>P.text(s.x,top,s.t,{size:s.size,bold:s.bold,align:'right'}));
  }});
  const textPart=(text,size,color,x,width)=>{const ls=docWrap(text,size,false,width);return {h:ls.length*(size+2)+2,draw(P,y){ls.forEach((l,k)=>P.text(x,y+size+1+k*(size+2),l,{size,color}));}};};
  it.sub.forEach(s=>parts.push(textPart(s.text,7.2,s.tone==='warn'?C.warn:C.mut,DOC_COL.desc,DOC_COL.amount-DOC_COL.desc)));
@@ -42389,7 +42412,7 @@ function docItemParts(m,it){
    }});
   });
  });
- if(it.note)parts.push(textPart(it.note,7.2,C.mut,DOC_COL.desc,DOC_COL.amount-DOC_COL.desc));
+ if(it.note)parts.push(textPart(it.note,m.sale?7.2:8,m.sale?C.mut:C.ink,DOC_COL.desc,DOC_COL.amount-DOC_COL.desc));
  it.lites.forEach(l=>parts.push(docRoutePart(l)));
  it.cavities.forEach(c=>parts.push({h:11,draw(P,y){P.text(DOC_COL.desc,y+8.5,c.label,{size:7.8,bold:true});P.text(DOC_COL.chips,y+8.5,docFit(c.text,7.6,false,DOC_COL.amount-DOC_COL.chips),{size:7.6});}}));
  if(it.unitRow)parts.push({h:14,draw(P,y){
@@ -44206,7 +44229,7 @@ function cwGrip(){return '<span class="cw-grip" data-cw-grip aria-hidden="true">
    ширину (правило Excel, 08.11.2026); все потянуты — место остаётся справа.
    Только адаптеры с fill (списки); тип колонки — adapter.type(k) на время
    отрисовки, без него число — колонка с классом n. */
-const CW_GROW_MAX=360;
+const CW_GROW_MAX=360,CW_SHORT=125;
 function cwLabelNeed(th){
  /* Сколько не хватает заголовку: текст режется «…» — ширина колонки плюс срезанное. */
  const l=th&&th.querySelector('[data-cw-label]');if(!l||l.scrollWidth<=l.clientWidth+1)return 0;
@@ -44228,14 +44251,18 @@ function cwUsed(td){
  td.querySelectorAll('*').forEach(e=>{if(e.matches('input,select,button,textarea,svg,img')||/^inline/.test(getComputedStyle(e).display))add(e.getBoundingClientRect());});
  return r<l?0:Math.ceil(Math.min(own.width,r-l)+(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0)+(parseFloat(cs.borderRightWidth)||0));
 }
+/* Ячейки колонки i: первые 40 строк и итог под ней — «$34,375…» в Due dates резался, хотя у Terms место было
+   (аудит 22.12.2026, №39). */
+function cwColCells(table,rows){
+ const foot=[...(table.tFoot?table.tFoot.rows:[])].map(r=>{const at=[];let n=0;[...r.cells].forEach(td=>{if(td.colSpan===1)at[n]=td;n+=td.colSpan;});return at;});
+ return i=>rows.map(r=>r.cells[i]).concat(foot.map(f=>f[i]).filter(Boolean));
+}
+function cwBodyRows(table,head){return [...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);}
 function cwSpread(table,a,box){
  if(!a.fill)return;
  const saved=cwWidths(table.dataset.cwTable),head=table.tHead&&table.tHead.rows[table.tHead.rows.length-1];if(!head)return;
- const rows=[...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);
+ const rows=cwBodyRows(table,head),cells=cwColCells(table,rows);
  let fixed=a.lead.reduce((s,x)=>s+x,0)+a.trail;const cols=[];
- /* Итог под колонкой — такая же ячейка: «$34,375…» в Due dates резался, хотя у Terms место было (аудит 22.12.2026, №39). */
- const foot=[...(table.tFoot?table.tFoot.rows:[])].map(r=>{const at=[];let n=0;[...r.cells].forEach(td=>{if(td.colSpan===1)at[n]=td;n+=td.colSpan;});return at;});
- const cells=i=>rows.map(r=>r.cells[i]).concat(foot.map(f=>f[i]).filter(Boolean));
  /* Колонка — по ключу заголовка (data-cw-key), ячейка — по месту заголовка в строке:
     у таблиц без кнопок справа последней <col> заголовка нет. */
  [...head.cells].forEach((th,i)=>{const k=th.dataset.cwKey,c=k&&table.querySelector(':scope>colgroup>col[data-cw-col="'+k+'"]');if(!c)return;
@@ -44283,12 +44310,12 @@ function cwSpread(table,a,box){
  const all=table.querySelectorAll(':scope>colgroup>col'),last=all[all.length-1];if(last&&!last.dataset.cwCol&&!spare)last.style.width=a.trail+'px';
  table.style.width='max(100%,'+Math.round(box.clientWidth-spare)+'px)';
 }
-/* Таблица шире своего окна (Data: каталог стекла, станции, спейсеры;
-   владелец 27.11.2026: «таблица ездит») — колонки, которые руками не
-   тянули, ужимаются поровну от лишнего, но не уже своего заголовка; длинный
-   текст — многоточие. Потянутые руками держат свою ширину. Не влезает и
-   так — таблица как была, с прокруткой. Только таблицы, что попросили
-   (adapter.fit: таблицы slTable). Своя нижняя граница колонки (adapter.floor,
+/* Таблица шире своего окна (владелец 27.11.2026: «таблица ездит») —
+   колонки, которые руками не тянули, ужимаются: первыми самые широкие
+   (Email, Makeup), чтобы PO и телефон остались целы (25.12.2026), но не уже
+   своего заголовка; длинный текст — многоточие. Потянутые руками держат свою
+   ширину. Не влезает и так — таблица как была, с прокруткой. Все списки
+   (adapter.fit), кроме Sales: у него на узком экране колонки прячутся. Своя нижняя граница колонки (adapter.floor,
    minW колонки slTable) — для ячеек, которые нельзя резать «…»: поле с
    пометкой, две строки размера станции (владелец 27.11.2026, Stations). */
 function cwFit(table){
@@ -44303,7 +44330,9 @@ function cwFit(table){
    таблицы (cwKeyOf) и ставятся до первой раскладки экрана; место (cwPlace) сверяет cwFit. */
 const CW_MEMO_MAX=40,cwMemo=new Map();
 const cwCols=table=>[...table.querySelectorAll(':scope>colgroup>col')];
-function cwWrap(table){let w=table.parentElement;while(w&&w!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(w).overflowX))w=w.parentElement;return w&&w!==document.body?w:null;}
+/* Окно списка — его обёртка: прокрутку (sl-wide) она получает только после подгонки, и до неё место не находилось —
+   Shipping → Ready на 1440 не ужимался (25.12.2026). */
+function cwWrap(table){const own=table.closest('.sales-table-wrap');if(own)return own;let w=table.parentElement;while(w&&w!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(w).overflowX))w=w.parentElement;return w&&w!==document.body?w:null;}
 function cwPlace(table){const a=CW_TABLES[table.dataset.cwTable]||{},w=a.fit?cwWrap(table):null;return [table.parentElement?table.parentElement.clientWidth:0,w?w.clientWidth:0];}
 /* Всё, от чего зависят ширины, кроме места: окно и масштаб, настройки колонок, текст и состав ячеек шапки и первых 40 строк.
    Отметка строки (галочка, подсветка) ширин не меняет и в ключ не входит. */
@@ -44336,14 +44365,24 @@ function cwFitNow(table){
  if(table.parentElement)cwSpread(table,a,table.parentElement);if(!a.fit)return;
  const wrap=cwWrap(table);if(!wrap)return;
  const over=table.offsetWidth-wrap.clientWidth;if(over<=1)return;
- const saved=cwWidths(id),cols=[...table.querySelectorAll('colgroup>col[data-cw-col]')].filter(c=>!saved[c.dataset.cwCol]&&c.style.width);
+ const saved=cwWidths(id),cols=[...table.querySelectorAll('colgroup>col[data-cw-col]')].filter(c=>!saved[c.dataset.cwCol]);
+ const head=c=>table.querySelector('thead th[data-cw-key="'+c.dataset.cwCol+'"]');
  /* Ширина текста заголовка — по самому тексту (Range), а не по ячейке. */
- const min=c=>{const th=table.querySelector('thead th[data-cw-key="'+c.dataset.cwCol+'"]'),l=th&&th.querySelector('[data-cw-label]');let t=0;if(l){const r=document.createRange();r.selectNodeContents(l);t=r.getBoundingClientRect().width;}return Math.max(CW_MIN+20,Math.ceil(t)+44);};
- /* Влезает только целиком — иначе как было, с прокруткой (каталог стекла:
-    12 колонок, владелец 27.11.2026: «оставить прокрутку»). */
- const floor=a.floor||{},room=cols.map(c=>{const w=parseFloat(c.style.width)||0;return {c,w,m:Math.min(w,Math.max(min(c),floor[c.dataset.cwCol]||0))};}),spare=room.reduce((s,r)=>s+r.w-r.m,0);if(spare<over)return;
- const f=over/spare;let cut=0;
- room.forEach(r=>{const d=Math.min(r.w-r.m,Math.ceil((r.w-r.m)*f));if(d>0){r.c.style.width=(r.w-d)+'px';cut+=d;}});
+ const min=c=>{const th=head(c),l=th&&th.querySelector('[data-cw-label]');let t=0;if(l){const r=document.createRange();r.selectNodeContents(l);t=r.getBoundingClientRect().width;}return Math.max(CW_MIN+20,Math.ceil(t)+44);};
+ /* Сначала целы и короткие ячейки (номер стекла, код — до CW_SHORT px), режется только длинный текст; не хватило — и
+    они до заголовка, кроме чисел, денег и дат. Влезает только целиком — иначе как было, с прокруткой (каталог стекла: 12 колонок, владелец 27.11.2026:
+    «оставить прокрутку»). */
+ const floor=a.floor||{},top=table.tHead.rows[table.tHead.rows.length-1],cells=cwColCells(table,cwBodyRows(table,top));
+ const room=cols.map(c=>{const h=head(c),w=parseFloat(c.style.width)||(h?h.getBoundingClientRect().width:0),low=Math.max(min(c),floor[c.dataset.cwCol]||0);
+  const text=h?cells(h.cellIndex).reduce((m,td)=>Math.max(m,cwUsed(td)),0)+4:0,whole=['number','date'].includes((a.types||{})[c.dataset.cwCol]);
+  return {c,w,m:Math.min(w,Math.max(low,Math.min(text,CW_SHORT))),low:Math.min(w,whole?Math.max(low,text):low)};});
+ const spare=()=>room.reduce((s,r)=>s+r.w-r.m,0);
+ if(spare()<over)room.forEach(r=>{r.m=r.low;});
+ if(spare()<over)return;
+ /* cap — до какой ширины режутся широкие; «резине» (без своей ширины) её не пишем: таблица уже — уже и она. */
+ const w=(r,cap)=>Math.floor(Math.max(r.m,Math.min(r.w,cap)));
+ let lo=0,hi=Math.max(...room.map(r=>r.w)),cut=0;for(let i=0;i<16;i++){const cap=(lo+hi)/2;if(room.reduce((s,r)=>s+r.w-w(r,cap),0)>=over)lo=cap;else hi=cap;}
+ room.forEach(r=>{const n=w(r,lo);if(n<r.w){cut+=r.w-n;if(r.c.style.width)r.c.style.width=n+'px';}});
  if(cut)table.style.width='max(100%,'+(table.offsetWidth-cut)+'px)';
 }
 
@@ -55321,12 +55360,13 @@ function shippingReadyHTML(){
    {k:'order',label:'Order',type:'text',w:80,v:x=>x.o.businessNumber,cell:x=>`<button type="button" class="gb-link" ${onAct('click',optimizationOpenOrder,String(x.o.id??''))}>${esc(x.o.businessNumber)}</button>`},
    {k:'po',label:'PO',type:'text',w:100,v:x=>x.o.customerPo||''},
    {k:'line',label:'Line / Mark',type:'text',w:96,v:x=>x.line},
-   {k:'size',label:'Size',type:'text',w:134,v:x=>x.size},
+   {k:'size',label:'Size',type:'text',w:134,minW:134,v:x=>x.size},
    {k:'makeup',label:'Makeup',type:'text',v:x=>x.makeup},
    /* Готовое без скида — жёлтым (владелец: стекло без тары видно, но ничего не блокирует). */
    {k:'skid',label:'Skid',type:'text',tokens:true,w:100,v:x=>x.skids.concat(x.loose?['No skid']:[]).join(' · '),cell:x=>x.skids.map(c=>`<button type="button" class="gb-link" data-skid-sheet="${c}" title="Skid sheet" ${onAct('click',carrierWinOpen,String(c))}>${c}</button>`).join(' ')+(x.loose?` <span class="pill warn shipping-noskid" data-no-skid>Without a skid · ${shippingCount(x.loose,'unit')}</span>`:'')},
    {k:'ready',label:'Ready',type:'number',sum:true,w:78,v:x=>x.ready},
-   {k:'left',label:'Not ready',type:'number',sum:true,w:108,v:x=>x.left},
+   /* Ноутбук: место — полю Select qty; вернуть — ⚙ Columns. */
+   {k:'left',label:'Not ready',type:'number',sum:true,w:108,narrow:1400,v:x=>x.left},
    {k:'back',label:'Back order',type:'number',w:114,v:x=>x.back},
    {k:'queue',label:'Queue',type:'number',w:88,v:x=>x.kind==='line'?shippingQueueOf(x.r.l)||'':'',cell:x=>x.kind==='line'?`<input class="shipping-queue" aria-label="Queue for order ${esc(x.o.businessNumber)} line ${x.n+1}" type="number" min="1" max="999" value="${shippingQueueOf(x.r.l)||''}" ${onAct('change',shippingQueueChange,String(x.o.id??''),String(x.r.l.id??''),EL_VALUE)}>`:''},
    {k:'qty',label:'Select qty',type:'number',w:110,v:x=>x.kind==='line'?x.picked:'',cell:x=>x.kind==='line'?`<input aria-label="Select quantity for order ${esc(x.o.businessNumber)} line ${x.n+1}" type="number" min="0" max="${x.labels.length}" value="${x.picked}" ${onAct('change',shippingSelectQty,String(x.o.id??''),String(x.r.l.id??''),EL_VALUE)}>`:'<span class="mut">In PS form</span>'},
@@ -55988,7 +56028,7 @@ function mdPeekHTML(){
  return `<aside class="md-peek" data-md-peek="${esc(mdPeek)}"><div class="md-peek-sec">${esc(label)}</div><h4>${raw(title)}</h4>
   <div class="md-peek-chips">${x.active===false?'<span class="pill warn">inactive</span>':''}${p.miss.map(m=>`<span class="pill warn">${esc(m)}</span>`).join('')}${!p.miss.length&&x.active!==false?'<span class="pill ok">complete</span>':''}</div>
   <dl class="md-kv">${p.facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v==null||v===''?'<span class="mut">—</span>':raw(v)}</dd>`).join('')}</dl>
-  <div class="md-peek-sec">Last change</div><div class="mut">${last?raw(last.what+(last.field?' · '+last.field:'')+' · '+(last.by||'—')+' · '+String(last.at).slice(0,10)):'No changes logged'}</div>
+  <div class="md-peek-sec">Last change</div><div class="mut">${last?raw(last.what+(last.field?' · '+last.field:'')+' · '+(last.by||'—')+' · '+salesListIsoDay(last.at)):'No changes logged'}</div>
   <div class="row"><button class="pri" ${onAct('click',mdCatalogOpen,String(t??''),String(id??''))}>${t==='surroundRecipe'?'Open recipe':'Open card'}</button><button ${onAct('click',mdPeekClose)}>Close</button></div></aside>`;
 }
 /* Открыта карточка строки каталога (форма своего списка). */
@@ -58105,7 +58145,7 @@ function plListTable(list){
   columns:()=>[{k:'item',label:'Item',type:'text',v:r=>salesPriceTargetLabel(r.target,targets)},
    {k:'base',label:'Base',type:'text',v:base,cell:r=>`<span class="mono mut">${esc(base(r)||'—')}</span>`},
    {k:'price',label:'Price'+(list.rows.some(r=>(byKey.get(r.target)||{}).tiers)?' · all / by mm':''),type:'number',v:r=>r.price==null?'':r.price,cell:r=>price(r)},
-   {k:'at',label:'Changed',type:'date',def:false,v:r=>r.at?String(r.at).slice(0,10):''}],
+   {k:'at',label:'Changed',type:'date',def:false,v:r=>salesListIsoDay(r.at)}],
   row:i=>({attrs:' data-pl-row',last:`<button class="sm dl" title="Remove" ${onAct('click',plRemoveRow,String(list.id??''),String(i.x.id??''))}>×</button>`})})}</div>
   <div class="row" style="gap:8px;margin-top:8px"><select aria-label="Add price" style="max-width:360px" ${onAct('change',plAddRow,String(list.id??''),EL_VALUE)}>${plTargetOptions(targets,true,'')}</select><span class="mut">Empty price — next list decides. 0 is a price.</span></div>`;
 }
@@ -59500,7 +59540,7 @@ function finPaymentCell(r,c){
   case 'onAccount':return `<td class="n">${v>0?`<b class="fin-deposit">${finFmt(v)}</b>`:'<span class="mut">—</span>'}</td>`;
   case 'refunded':return `<td class="n">${finMoneyText(v)}</td>`;
   case 'status':return `<td>${r.memo.status==='Void'?'<span class="pill bad">Void</span>':'<span class="pill info">Active</span>'}</td>`;
-  case 'qb':{const e=finExportRecord(x.id);return `<td>${v==='Exported'?`<span class="mut small">Exported${e?' '+esc(salesListShortDay(String(e.at).slice(0,10))):''}</span>`:v==='Not needed'?'<span class="mut">—</span>':`<span class="fin-qb">${esc(v)}</span>`}</td>`;}
+  case 'qb':{const e=finExportRecord(x.id);return `<td>${v==='Exported'?`<span class="mut small">Exported${e?' '+esc(salesListShortDay(salesListIsoDay(e.at))):''}</span>`:v==='Not needed'?'<span class="mut">—</span>':`<span class="fin-qb">${esc(v)}</span>`}</td>`;}
   default:return `<td>${v==null||v===''?'<span class="mut">—</span>':raw(String(v))}</td>`;
  }
 }
@@ -60744,6 +60784,7 @@ const SALES_LIST_PRESETS=[['today','Today'],['yesterday','Yesterday'],['thisWeek
 const SALES_LIST_DUE_PRESETS=[['overdue','Overdue'],['today','Today'],['next7','Next 7 days'],['next30','Next 30 days'],['thisMonth','This month'],['nextMonth','Next month']];
 const SALES_HOLD_REASONS=['Waiting for payment','Customer asked to wait','Sizes or drawing to confirm','Credit check'];
 /* Sales: колонка прячется на экране уже этой ширины (владелец, 2.11.2026).
+   У таблиц slTable то же — полем narrow колонки (Shipping → Ready).
    Created — до 1820 (07.11.2026): место колонке Invoice, таблица без прокрутки.
    17.11.2026 — место колонке Notes: Area ft² прячется уже 1960, Notes видна с 1560. */
 const SALES_LIST_NARROW={notes:1560,orderItems:1800,glass:1620,created:1820,priority:1400,area:1960,units:1200,po:1200,receipts:1200};
@@ -60861,7 +60902,7 @@ function salesListFreeze(k){
 /* Таблицы с ширинами и порядком за заголовок (views/col-widths): Sales и список PS. */
 function salesListCwId(){const s=salesListScope();return s==='sales'?'sales':s==='shippingPS'?'shipments':CW_TABLES[s]?s:'';}
 /* На телефоне колонки не прячутся: строка показывает их, когда её раскроют (views/mobile-list). */
-function salesListNarrowRule(k){return salesListScope()==='sales'&&window.innerWidth<(SALES_LIST_NARROW[k]||0)&&!(typeof mobilePhone==='function'&&mobilePhone());}
+function salesListNarrowRule(k){return window.innerWidth<((salesListScope()==='sales'?SALES_LIST_NARROW[k]:(salesListColumn(k)||{}).narrow)||0)&&!(typeof mobilePhone==='function'&&mobilePhone());}
 /* Agents: колонки с HST видны только с галочкой With HST. */
 function salesListAutoHidden(k){return salesListNarrowRule(k)&&!salesListLoadPrefs().pinned.includes(k)||typeof comHstHidden==='function'&&comHstHidden(k);}
 
@@ -60950,9 +60991,10 @@ function salesListValue(info,k){
   case 'orderItems':v=salesListOrderItems(o);break;
   case 'batch':v=salesOrderBatchNumbers(o).join(', ');break;
   case 'newLines':v=salesUnbatchedLines(o).length;break;
-  case 'units':v=lines.reduce((s,l)=>s+salesPositiveInt(l.qty,1),0);break;
-  case 'pcs':v=lines.reduce((s,l)=>s+salesPositiveInt(l.qty,1)*glassBatchComponents(o,l).length,0);break;
-  case 'area':v=Math.round(lines.reduce((s,l)=>{const a=salesLineAreas(l,o);return s+(a.valid?a.actual*salesPositiveInt(l.qty,1):0);},0)*10)/10;break;
+  /* Без отменённых юнитов — как в отчётах, отгрузке и бланках (25.12.2026). */
+  case 'units':v=lines.reduce((s,l)=>s+shippingLineQty(l),0);break;
+  case 'pcs':v=lines.reduce((s,l)=>s+shippingLineQty(l)*glassBatchComponents(o,l).length,0);break;
+  case 'area':v=Math.round(lines.reduce((s,l)=>{const a=salesLineAreas(l,o);return s+(a.valid?a.actual*shippingLineQty(l):0);},0)*10)/10;break;
   case 'total':{const t=finOrderTotals(o);v=t.complete?finMoney(t.grand):null;break;}
   case 'receipts':v=!q&&finOrderCounts(o)?finOrderPaid(o.id).paid:null;break;
   /* Себестоимость с «чего нет» (miss) неизвестна: в итоги, сортировку, Excel, архив и отчёт не идёт (аудит Codex
@@ -61487,7 +61529,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>SHIPPING_LIST_WIDTH[k]||100,
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer',type:k=>(salesListColumn(k)||{}).type
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer',fit:true,type:k=>(salesListColumn(k)||{}).type
 });
 
 /* Остальные списки с шапкой Sales: очередь заказов, батчи, стекло, листы, Production
@@ -61498,7 +61540,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>{const c=salesListColumn(k);return SALES_LIST_WIDTH[k]||(c&&c.station?64:c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill,type:k=>(salesListColumn(k)||{}).type
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill,fit:true,type:k=>(salesListColumn(k)||{}).type
 }));
 
 /* Заголовок колонки любого списка: фильтр и сортировка, ширина и перенос. */
@@ -61511,7 +61553,7 @@ function salesListCwTable(keys,lead,trail,defs){
  if(!CW_TABLES[id])cwRegister(id,{widths:()=>salesListLoadPrefs().widths||{},
   save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
   def:k=>{const c=salesListColumn(k);return (defs&&defs[k])||SALES_LIST_WIDTH[k]||(c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
-  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,type:k=>(salesListColumn(k)||{}).type,
+  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,fit:true,type:k=>(salesListColumn(k)||{}).type,
   /* Остаток ширины — Customer, Glass, Item, Name, Supplier или первая текстовая колонка: у каждой таблицы своя «резина». */
   fill:['customer','glass','item','name','supplierName','description'].find(k=>keys.includes(k))||keys.find(k=>{const c=salesListColumn(k);return c&&c.type==='text';})||''});
  return {cls:cwTableClass(id),attrs:cwTableAttrs(id,keys),col:cwColgroup(id,keys)};
@@ -61929,7 +61971,7 @@ function slTable(scope,o){
   const defs=Object.assign({},...cols0.filter(c=>c.w).map(c=>({[c.k]:c.w})),o.widths||{});
   salesListCwTable(cols.map(c=>c.k),[o.lead||44],o.acts||20,defs);
   /* Колонка, что забирает остаток ширины (как Customer в Sales): своя или первая текстовая. */
-  const reg=CW_TABLES[scope];if(reg){reg.fill=o.fill||(cols0.find(c=>c.type==='text')||cols0[0]||{}).k||'';reg.trail=o.acts||20;reg.lead=[o.lead||44];reg.fit=true;reg.floor=Object.assign({},...cols0.filter(c=>c.minW).map(c=>({[c.k]:c.minW})));}
+  const reg=CW_TABLES[scope];if(reg){reg.fill=o.fill||(cols0.find(c=>c.type==='text')||cols0[0]||{}).k||'';reg.trail=o.acts||20;reg.lead=[o.lead||44];reg.floor=Object.assign({},...cols0.filter(c=>c.minW).map(c=>({[c.k]:c.minW})));}
   /* limit — сколько строк рисовать (длинный список стёкол раскроя рисуется
      частями); found(rows) — все строки после фильтра и сортировки. */
   const all=salesListRows(infos),rows=o.limit!=null?all.slice(0,o.limit):all;if(o.found)o.found(all);
@@ -64029,7 +64071,7 @@ function stkDue(v){
 function stkHuman(k){return String(k).replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().toLowerCase().replace(/^./,c=>c.toUpperCase());}
 function stkVarValue(v){
  if(v==null||v==='')return '';if(typeof v==='boolean')return v?'Yes':'No';if(typeof v==='number')return String(Math.round(v*100)/100);
- const t=String(v);if(/^\d{4}-\d{2}-\d{2}(T|$)/.test(t)){const d=stkDue(t.slice(0,10));return d.day?d.weekday+' '+d.day:t;}
+ const t=String(v);if(/^\d{4}-\d{2}-\d{2}(T|$)/.test(t)){const d=stkDue(salesListIsoDay(t));return d.day?d.weekday+' '+d.day:t;}
  return t.replace(/\s*\n\s*/g,' ');
 }
 /* geo — геометрия стекла (у Recut со своим чертежом — его размер). */
@@ -64048,7 +64090,7 @@ function stkFill(text,d){return String(text||'').replace(/\{([^{}]{1,80})\}/g,(m
 function stkOrderData(o,l,li,geo){
  const due=stkDue(o.dueDate);
  return {order:o.businessNumber||'',line:li+1,customer:salesCustomerDisplay(o.customerId),po:o.customerPo||'',mark:l.mark||'',due:due.day,dueWeekday:due.weekday,
-  rush:['rush','critical'].includes(o.priority),priority:o.priority&&o.priority!=='normal'?(SALES_LIST_PRIORITY[o.priority]||''):'',delivery:salesDeliveryLabel(o.delivery),created:stkDue(String(o.createdAt||'').slice(0,10)).day,vars:stkVars(o,l,li,geo)};
+  rush:['rush','critical'].includes(o.priority),priority:o.priority&&o.priority!=='normal'?(SALES_LIST_PRIORITY[o.priority]||''):'',delivery:salesDeliveryLabel(o.delivery),created:stkDue(salesListIsoDay(o.createdAt)).day,vars:stkVars(o,l,li,geo)};
 }
 /* Одно стекло: название и код, толщина, закалка, HST, сторона покрытия,
    фрит и спандрел со своей стороной. Сторона берётся тем же контрактом, что
@@ -72121,7 +72163,7 @@ function formsVersionRestore(){
 }
 function formsVersionDownload(){
  const s=formsState(),v=formsVersionList()[s.versions.sel];if(!v)return;
- const day=(v.at||new Date().toISOString()).slice(0,10),def=formsDef(s.form);
+ const day=salesListIsoDay(v.at)||finToday(),def=formsDef(s.form);
  storageDownload('form-'+def.label.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+day+'.json',JSON.stringify({format:'glass-erp-form',form:s.form,label:def.label,at:v.at,by:v.by,note:v.note,tpl:v.tpl},null,1));
 }
 /* Файл бланка → черновик (Save — чтобы оставить). */
@@ -77917,7 +77959,7 @@ function prodBoard(){
      (erp/production/shop-load) берёт его отсюда, второго прохода нет. */
   loads.push({o,route});
   /* Всё стекло, которое ждёт батча, и у заказов, ещё не начатых в цеху, —
-     для строки To batch на Overview (аудит 19.10.2026, F03). */
+     для To batch на Overview (аудит 19.10.2026, F03) и плитки здесь: было 49 там и 0 тут (25.12.2026). */
   if(inProd||GLASS_WAITING_STATUSES.includes(o.status))queue+=counts.queue;
   if(!inProd)return;
   const urg=stationUrgency(o),t=Date.parse(o.dueDate||''),days=Number.isNaN(t)?99999:Math.floor(t/864e5);
@@ -78002,7 +78044,7 @@ function viewProdOrders(){
     Нет сверловки в работе — нет колонки DRILL. Плитки сверху — все. */
  const ahead=code=>infos.some(i=>{const t=i.x.route[code];return t&&t.n>t.p;});
  const cols=salesListColumns().filter(c=>c.station?ahead(c.station):c.k!=='queue'||total('queue')>0);
- const tiles=`<div class="pb-tiles"><div class="pb-tile q"><b>To batch</b><span>${total('queue').toLocaleString('en-US')}</span><small>in queue</small></div>`+(DB.station||[]).filter(s=>ahead(s.code)||total('st_'+s.code)>0).map(s=>{
+ const tiles=`<div class="pb-tiles"><div class="pb-tile q"><b>To batch</b><span>${prodQueueAll().toLocaleString('en-US')}</span><small>in queue</small></div>`+(DB.station||[]).filter(s=>ahead(s.code)||total('st_'+s.code)>0).map(s=>{
   const k='st_'+s.code,n=total(k),f=p.filters[k],on=!!f&&salesListFilterActive(f);
   const tare=[...new Set(infos.flatMap(i=>Object.keys(i.x.onAt[s.code]||{}).filter(Boolean)))],d=tare.length,word=tare.every(c=>/^S/.test(c))?(d===1?'skid':'skids'):(d===1?'dolly':'dollies');
   return `<button type="button" class="pb-tile${n?'':' zero'}${on?' sel':''}" data-prod-station="${esc(s.code)}" ${onAct('click',prodFocusStation,String(s.code??''))}><b>${esc(s.code)}</b><span>${n.toLocaleString('en-US')}</span><small>${s.code===cut?'in batches':'waiting'+(d?' · '+d+' '+word:'')}</small></button>`;
