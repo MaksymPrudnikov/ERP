@@ -226,12 +226,13 @@ function shippingReadyHTML(){
    {k:'order',label:'Order',type:'text',w:80,v:x=>x.o.businessNumber,cell:x=>`<button type="button" class="gb-link" ${onAct('click',optimizationOpenOrder,String(x.o.id??''))}>${esc(x.o.businessNumber)}</button>`},
    {k:'po',label:'PO',type:'text',w:100,v:x=>x.o.customerPo||''},
    {k:'line',label:'Line / Mark',type:'text',w:96,v:x=>x.line},
-   {k:'size',label:'Size',type:'text',w:134,v:x=>x.size},
+   {k:'size',label:'Size',type:'text',w:134,minW:134,v:x=>x.size},
    {k:'makeup',label:'Makeup',type:'text',v:x=>x.makeup},
    /* Готовое без скида — жёлтым (владелец: стекло без тары видно, но ничего не блокирует). */
    {k:'skid',label:'Skid',type:'text',tokens:true,w:100,v:x=>x.skids.concat(x.loose?['No skid']:[]).join(' · '),cell:x=>x.skids.map(c=>`<button type="button" class="gb-link" data-skid-sheet="${c}" title="Skid sheet" ${onAct('click',carrierWinOpen,String(c))}>${c}</button>`).join(' ')+(x.loose?` <span class="pill warn shipping-noskid" data-no-skid>Without a skid · ${shippingCount(x.loose,'unit')}</span>`:'')},
    {k:'ready',label:'Ready',type:'number',sum:true,w:78,v:x=>x.ready},
-   {k:'left',label:'Not ready',type:'number',sum:true,w:108,v:x=>x.left},
+   /* Ноутбук: место — полю Select qty; вернуть — ⚙ Columns. */
+   {k:'left',label:'Not ready',type:'number',sum:true,w:108,narrow:1400,v:x=>x.left},
    {k:'back',label:'Back order',type:'number',w:114,v:x=>x.back},
    {k:'queue',label:'Queue',type:'number',w:88,v:x=>x.kind==='line'?shippingQueueOf(x.r.l)||'':'',cell:x=>x.kind==='line'?`<input class="shipping-queue" aria-label="Queue for order ${esc(x.o.businessNumber)} line ${x.n+1}" type="number" min="1" max="999" value="${shippingQueueOf(x.r.l)||''}" ${onAct('change',shippingQueueChange,String(x.o.id??''),String(x.r.l.id??''),EL_VALUE)}>`:''},
    {k:'qty',label:'Select qty',type:'number',w:110,v:x=>x.kind==='line'?x.picked:'',cell:x=>x.kind==='line'?`<input aria-label="Select quantity for order ${esc(x.o.businessNumber)} line ${x.n+1}" type="number" min="0" max="${x.labels.length}" value="${x.picked}" ${onAct('change',shippingSelectQty,String(x.o.id??''),String(x.r.l.id??''),EL_VALUE)}>`:'<span class="mut">In PS form</span>'},

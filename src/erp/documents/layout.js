@@ -174,11 +174,14 @@ function docContHeader(P,m){
  return y+36;
 }
 /* Ряд ячеек «подпись над значением». Ширина ячейки — по её содержимому,
-   остаток делится поровну: «Cash · 50% deposit» не режется ради «CAD». */
+   остаток делится поровну: «Cash · 50% deposit» не режется ради «CAD». Не
+   помещается — ужимаются самые широкие: PO в 50 букв резал год у Required
+   (25.12.2026); её текст сперва мельчает до 6 pt и только потом режется. */
 function docCells(P,cells,y,h,valueSize){
  const W=DOC_PAGE,C=DOC_COLOR,total=W.right-W.left;
  const nat=cells.map(c=>Math.max(docTextWidth(String(c.label).toUpperCase(),5.8,true,.6),docTextWidth(c.value,valueSize,true))+16);
- const sum=nat.reduce((a,b)=>a+b,0),widths=sum<=total?nat.map(w=>w+(total-sum)/cells.length):nat.map(w=>w*total/sum);
+ const sum=nat.reduce((a,b)=>a+b,0),widths=sum<=total?nat.map(w=>w+(total-sum)/cells.length):nat.slice();
+ if(sum>total){let left=total;const asc=nat.slice().sort((a,b)=>a-b);asc.some((w,i)=>{const cap=left/(asc.length-i);if(w<=cap){left-=w;return false;}widths.forEach((x,k)=>{if(x>cap)widths[k]=cap;});return true;});}
  P.rect(W.left,y,total,h,{stroke:C.line,lw:.7,r:4});
  let x=W.left;
  cells.forEach((c,i)=>{
@@ -187,7 +190,8 @@ function docCells(P,cells,y,h,valueSize){
      цвет суммы (Paid зелёным, Balance due красным). */
   if(c.mark)P.rect(x+8,y+5.9,3.2,3.2,{fill:c.mark,r:.6});
   docLabel(P,x+8+(c.mark?5:0),y+10.5,c.label,c.tone&&c.labelTone?{color:C[c.tone]}:null);
-  P.text(x+8,y+h-7.5,docFit(c.value,valueSize,true,widths[i]-14),{size:valueSize,bold:true,color:c.tone?C[c.tone]:C.ink});
+  let fs=valueSize;while(fs>6&&docTextWidth(c.value,fs,true)>widths[i]-14)fs=Math.round((fs-.2)*10)/10;
+  P.text(x+8,y+h-7.5,docFit(c.value,fs,true,widths[i]-14),{size:fs,bold:true,color:c.tone?C[c.tone]:C.ink});
   x+=widths[i];
  });
  return y+h;
@@ -244,21 +248,23 @@ function docItemParts(m,it){
  let rx=DOC_COL.amount;segs.forEach(s=>{s.x=rx;rx-=Math.max(docTextWidth(s.t,s.size,s.bold),s.min||0)+12;});
  /* Значок вида (владелец 07.11.2026): одна, две, три черты — Single lite,
     IGU, Triple IGU — видно до того, как прочтёшь название. */
- const markW=it.mark?docTextWidth(it.mark,9,true)+10:0,paneW=it.panes?it.panes*2.8+8:0,xd=60+markW+paneW;
- const desc=[it.prefix,it.short].filter(Boolean).join(' ');
+ const desc=[it.prefix,it.short].filter(Boolean).join(' '),paneW=it.panes?it.panes*2.8+8:0;
+ /* Длинная Mark — своими строками, состав под ней: ложилась на Qty и размер (25.12.2026). */
+ const oneW=it.mark?docTextWidth(it.mark,9,true)+10:0,long=oneW>0&&60+oneW+paneW+(desc?60:0)>rx;
+ const marks=!it.mark?[]:long?docWrap(it.mark,9,true,rx-60).slice(0,4):[it.mark],markW=long?0:oneW,drop=long?marks.length*11:0,xd=60+markW+paneW;
  const lines=desc?docWrap(desc,7.8,false,Math.max(60,rx-xd)).slice(0,3):[];
- const hb=18+Math.max(0,lines.length-1)*9.5;
+ const hb=18+Math.max(0,drop+(lines.length-1)*9.5);
  parts.push({h:hb+7,draw(P,y){
-  const by=y+5,base=by+12.3;
+  const by=y+5,top=by+12.3,base=top+drop;
   P.rect(DOC_PAGE.left,by,DOC_PAGE.right-DOC_PAGE.left,hb,{fill:C.bar,r:3});
-  P.text(DOC_COL.item,base,String(it.n),{size:9,bold:true,color:C.navy});
-  if(it.mark)P.text(60,base,it.mark,{size:9,bold:true});
+  P.text(DOC_COL.item,top,String(it.n),{size:9,bold:true,color:C.navy});
+  marks.forEach((t,k)=>P.text(60,top+k*11,t,{size:9,bold:true}));
   for(let i=0;i<(it.panes||0);i++)P.rect(61+markW+i*2.8,base-7,1.5,8,{fill:C.navy});
   lines.forEach((l,k)=>{
    if(!k&&it.prefix&&l.indexOf(it.prefix)===0){P.text(xd,base,it.prefix,{size:7.8});const rest=l.slice(it.prefix.length).trim();if(rest)P.text(xd+docTextWidth(it.prefix+' ',7.8),base,rest,{size:7.8,color:C.mut});}
    else P.text(xd,base+k*9.5,l,{size:7.8,color:C.mut});
   });
-  segs.forEach(s=>P.text(s.x,base,s.t,{size:s.size,bold:s.bold,align:'right'}));
+  segs.forEach(s=>P.text(s.x,top,s.t,{size:s.size,bold:s.bold,align:'right'}));
  }});
  const textPart=(text,size,color,x,width)=>{const ls=docWrap(text,size,false,width);return {h:ls.length*(size+2)+2,draw(P,y){ls.forEach((l,k)=>P.text(x,y+size+1+k*(size+2),l,{size,color}));}};};
  it.sub.forEach(s=>parts.push(textPart(s.text,7.2,s.tone==='warn'?C.warn:C.mut,DOC_COL.desc,DOC_COL.amount-DOC_COL.desc)));
@@ -278,7 +284,7 @@ function docItemParts(m,it){
    }});
   });
  });
- if(it.note)parts.push(textPart(it.note,7.2,C.mut,DOC_COL.desc,DOC_COL.amount-DOC_COL.desc));
+ if(it.note)parts.push(textPart(it.note,m.sale?7.2:8,m.sale?C.mut:C.ink,DOC_COL.desc,DOC_COL.amount-DOC_COL.desc));
  it.lites.forEach(l=>parts.push(docRoutePart(l)));
  it.cavities.forEach(c=>parts.push({h:11,draw(P,y){P.text(DOC_COL.desc,y+8.5,c.label,{size:7.8,bold:true});P.text(DOC_COL.chips,y+8.5,docFit(c.text,7.6,false,DOC_COL.amount-DOC_COL.chips),{size:7.6});}}));
  if(it.unitRow)parts.push({h:14,draw(P,y){

@@ -275,7 +275,7 @@ function formsVersionRestore(){
 }
 function formsVersionDownload(){
  const s=formsState(),v=formsVersionList()[s.versions.sel];if(!v)return;
- const day=(v.at||new Date().toISOString()).slice(0,10),def=formsDef(s.form);
+ const day=salesListIsoDay(v.at)||finToday(),def=formsDef(s.form);
  storageDownload('form-'+def.label.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+day+'.json',JSON.stringify({format:'glass-erp-form',form:s.form,label:def.label,at:v.at,by:v.by,note:v.note,tpl:v.tpl},null,1));
 }
 /* Файл бланка → черновик (Save — чтобы оставить). */

@@ -27,7 +27,8 @@ Customers, Agents, Users and Data.
   change its width, drag the header to move the column. Widths and order are kept in this browser, per list.
   One rule in every table, as in Excel: drag an edge — only that column changes, the columns to its left stay put,
   those to its right shift as a whole; no column shrinks by itself. A table wider than the screen: the columns nobody
-  widened by hand shrink (not below their header) when the whole table then fits (27 Nov 2026); if not, it scrolls
+  widened by hand shrink (not below their header) when the whole table then fits (27 Nov 2026) — the widest first (Email, Makeup), while numbers, amounts and dates stay
+  whole (25.12.2026); if not, it scrolls
   sideways; a column that must not be cut (a field with its tag, two lines of a size — Step and Size in Stations) does not
   shrink below its own width; a narrower one leaves empty space at the end. Until widths are touched, the table is full
   width and columns take their room (12.12.2026): a column is not narrower than its header and its text (over
@@ -82,7 +83,9 @@ Customers, Agents, Users and Data.
   in the middle of the first column.
 - **Shipping → Ready** is a flat list: a row is an order line with ready units; Customer, Order, PO, Line / Mark,
   Size, Makeup, Skid are columns; the row checkbox ticks its units, Select qty — how many; Create packing slip as
-  before. The skid is the Skid column (the link opens the skid window).
+  before. The skid is the Skid column (the link opens the skid window). On a screen under 1400 px Not ready hides (⚙ Columns
+  brings it back).
+- **Units**, **Glass pcs** and **Area ft²** in the lists leave out cancelled units (25.12.2026).
 - **Sales → ⚙ Columns** also has Account, Contact, Currency, Picked up, Payment due, Days late, Hold reason, Notes.
 - Boards and windows keep what they do (the dolly board, the truck day, the window of a dolly or skid); only their
   header follows this look.

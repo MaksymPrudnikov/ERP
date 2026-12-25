@@ -32,6 +32,8 @@ Owner, 17 Nov 2026: Priority comes first and sets the due date by itself.
 - A new order gets the date at once, from the day it is created. A copied order also counts from the day the copy is made, by its Priority (owner, 18 Nov 2026), not the original's past date. An order
   from a quote — from the conversion day; a future date written in the quote stays.
 - The date can be changed by hand. Changing Priority again counts the date anew from today — a hand-set date too.
+- **A due date in the past** (2 November typed for 2 January) asks “Due date … is in the past”: it can still be saved. A
+  late order that keeps its old date is not asked (25.12.2026).
 - **An order without a Due date is not saved**: “Enter the Due Date.” A quote does not need one. An NCR remake order
   has no due date (it is not in On time %) and is saved without one.
 - Example: an order created on Friday 20 Nov — Normal → Tuesday 1 Dec, Rush → Wednesday 25 Nov, Critical → Monday 23 Nov.
@@ -125,7 +127,10 @@ How it is counted:
 - A line takes up to **10,000** units and up to **999″** width and height: above that Save stops and names the line.
   Above 2,000 it asks “Is this right?” (owner, 24 Nov 2026).
 - A new order with a PO already on another order of the same customer asks “PO … is already on order …”: most often it
-  is a duplicate. The second click of a double Save no longer presses the **Copy** that appears.
+  is a duplicate. The same question comes when the PO of a saved order is changed and at Convert to order (25.12.2026). The second click of a double Save no longer presses the **Copy** that appears.
+- **Convert to order** of an expired quote asks “Prices on quote … were valid until …”: make the order at these prices
+  anyway, or press Cancel and update them (25.12.2026).
+- **Width** and **Height** take millimetres: “914 mm” → 36″, to 1/16″, as in Paste Excel; without “mm” — inches (25.12.2026).
 - An order open in two tabs: Update in the tab that is not writing takes over and saves on the first click.
 
 ## Order note (Notes)
@@ -137,6 +142,8 @@ How it is counted:
 - The same field is **Order Notes** at the bottom of the order form.
 - **The customer does not see it**: Quote, Proforma, Order confirmation and Invoice do not print the note, Work order does.
   To show it to the customer this time — Documents → ✎ Customize → **Order notes** (24.12.2026).
+- **Notes of an order line** are for the shop (“do not stack flat”): printed on the Work order and the drawing, never on
+  customer forms (25.12.2026). On a sticker they come with the `{Line: Notes}` field.
 - On screens narrower than 1560 px the column hides like other narrow columns (⚙ Columns brings it back).
 
 ## Shape opens clean

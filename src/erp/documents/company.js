@@ -125,6 +125,8 @@ const DOC_FIELDS=[
  {k:'makeupShort',g:'Lines',label:'Makeup code and short description',kinds:DOC_ALL,on:DOC_ALL},
  {k:'makeupFull',g:'Lines',label:'Makeup in full',hint:'every lite, coating surface, spacer, gas, sealant',kinds:DOC_ALL,on:[]},
  {k:'size',g:'Lines',label:'Size W × H',kinds:DOC_ALL,on:DOC_ALL},
+ /* Notes строки — цеху («не класть плашмя»): только Work order, клиенту не печатается (25.12.2026). */
+ {k:'lineNotes',g:'Lines',label:'Line notes',kinds:DOC_SHOP,on:DOC_SHOP},
  {k:'thickness',g:'Lines',label:'Overall unit thickness',kinds:DOC_ALL,on:[]},
  {k:'shapeDrawing',g:'Lines',label:'Shape drawing',hint:'small drawing next to shaped lines',kinds:DOC_ALL,on:[]},
  {k:'billableArea',g:'Lines',label:'Billable area',kinds:DOC_SALE,on:DOC_SALE},

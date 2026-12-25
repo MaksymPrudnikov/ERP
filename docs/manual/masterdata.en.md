@@ -161,7 +161,8 @@ right; the top line reads “group · customers · prices”.
   price table. **+ Customer group** adds one.
 - **Item groups** — groups of items, to price a whole group at once; the tree shows the item count, **+ Item group**.
 - **Tools → Set for customers** — bulk edit with a fixed price (not a percent).
-- **Tools → Excel** — price lists to and from a file.
+- **Tools → Excel** — price lists to and from a file. A price reads as “1200”, “$1,200”, “1,234.50” or “2,5”; an unclear
+  number (“1.200,50”) is a row error in the list shown before writing (25.12.2026).
 - A customer's personal list is on their card, Prices tab ([customers.en.md](customers.en.md)).
 
 ## Production

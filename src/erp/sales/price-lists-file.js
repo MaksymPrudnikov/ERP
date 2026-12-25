@@ -51,10 +51,11 @@ function priceFileExport(scope){
  return '﻿'+out.map(r=>r.map(csvCell).join(',')).join('\r\n');
 }
 
-/* Число из Excel: «$1,234.50», «2,5» (запятая вместо точки), пусто. */
+/* Число из Excel: «$1,234.50», «$1,200» (запятая перед тремя цифрами — тысячи: читалось как $1.20, 25.12.2026),
+   «2,5» и «0,125» (запятая вместо точки), пусто. Прочее с запятой («1.200,50») — ошибка строки, а не догадка. */
 function priceFileParseNum(v){
  let s=String(v==null?'':v).replace(/[\s$]/g,'');if(s==='')return null;
- if(s.includes(',')&&!s.includes('.')&&/^\d*,\d+$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');
+ if(/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');else if(/^\d*,\d+$/.test(s))s=s.replace(',','.');
  const n=Number(s);return Number.isFinite(n)&&n>=0?Math.round(n*10000)/10000:NaN;
 }
 /* На экране: не меньше двух знаков (0 → 0.00, как в счёте), до четырёх. */

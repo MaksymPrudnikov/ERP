@@ -257,7 +257,7 @@ function finPaymentCell(r,c){
   case 'onAccount':return `<td class="n">${v>0?`<b class="fin-deposit">${finFmt(v)}</b>`:'<span class="mut">—</span>'}</td>`;
   case 'refunded':return `<td class="n">${finMoneyText(v)}</td>`;
   case 'status':return `<td>${r.memo.status==='Void'?'<span class="pill bad">Void</span>':'<span class="pill info">Active</span>'}</td>`;
-  case 'qb':{const e=finExportRecord(x.id);return `<td>${v==='Exported'?`<span class="mut small">Exported${e?' '+esc(salesListShortDay(String(e.at).slice(0,10))):''}</span>`:v==='Not needed'?'<span class="mut">—</span>':`<span class="fin-qb">${esc(v)}</span>`}</td>`;}
+  case 'qb':{const e=finExportRecord(x.id);return `<td>${v==='Exported'?`<span class="mut small">Exported${e?' '+esc(salesListShortDay(salesListIsoDay(e.at))):''}</span>`:v==='Not needed'?'<span class="mut">—</span>':`<span class="fin-qb">${esc(v)}</span>`}</td>`;}
   default:return `<td>${v==null||v===''?'<span class="mut">—</span>':raw(String(v))}</td>`;
  }
 }

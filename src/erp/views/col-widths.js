@@ -68,7 +68,7 @@ function cwGrip(){return '<span class="cw-grip" data-cw-grip aria-hidden="true">
    ширину (правило Excel, 08.11.2026); все потянуты — место остаётся справа.
    Только адаптеры с fill (списки); тип колонки — adapter.type(k) на время
    отрисовки, без него число — колонка с классом n. */
-const CW_GROW_MAX=360;
+const CW_GROW_MAX=360,CW_SHORT=125;
 function cwLabelNeed(th){
  /* Сколько не хватает заголовку: текст режется «…» — ширина колонки плюс срезанное. */
  const l=th&&th.querySelector('[data-cw-label]');if(!l||l.scrollWidth<=l.clientWidth+1)return 0;
@@ -90,14 +90,18 @@ function cwUsed(td){
  td.querySelectorAll('*').forEach(e=>{if(e.matches('input,select,button,textarea,svg,img')||/^inline/.test(getComputedStyle(e).display))add(e.getBoundingClientRect());});
  return r<l?0:Math.ceil(Math.min(own.width,r-l)+(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0)+(parseFloat(cs.borderRightWidth)||0));
 }
+/* Ячейки колонки i: первые 40 строк и итог под ней — «$34,375…» в Due dates резался, хотя у Terms место было
+   (аудит 22.12.2026, №39). */
+function cwColCells(table,rows){
+ const foot=[...(table.tFoot?table.tFoot.rows:[])].map(r=>{const at=[];let n=0;[...r.cells].forEach(td=>{if(td.colSpan===1)at[n]=td;n+=td.colSpan;});return at;});
+ return i=>rows.map(r=>r.cells[i]).concat(foot.map(f=>f[i]).filter(Boolean));
+}
+function cwBodyRows(table,head){return [...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);}
 function cwSpread(table,a,box){
  if(!a.fill)return;
  const saved=cwWidths(table.dataset.cwTable),head=table.tHead&&table.tHead.rows[table.tHead.rows.length-1];if(!head)return;
- const rows=[...((table.tBodies[0]||{}).rows||[])].filter(r=>r.cells.length===head.cells.length).slice(0,40);
+ const rows=cwBodyRows(table,head),cells=cwColCells(table,rows);
  let fixed=a.lead.reduce((s,x)=>s+x,0)+a.trail;const cols=[];
- /* Итог под колонкой — такая же ячейка: «$34,375…» в Due dates резался, хотя у Terms место было (аудит 22.12.2026, №39). */
- const foot=[...(table.tFoot?table.tFoot.rows:[])].map(r=>{const at=[];let n=0;[...r.cells].forEach(td=>{if(td.colSpan===1)at[n]=td;n+=td.colSpan;});return at;});
- const cells=i=>rows.map(r=>r.cells[i]).concat(foot.map(f=>f[i]).filter(Boolean));
  /* Колонка — по ключу заголовка (data-cw-key), ячейка — по месту заголовка в строке:
     у таблиц без кнопок справа последней <col> заголовка нет. */
  [...head.cells].forEach((th,i)=>{const k=th.dataset.cwKey,c=k&&table.querySelector(':scope>colgroup>col[data-cw-col="'+k+'"]');if(!c)return;
@@ -145,12 +149,12 @@ function cwSpread(table,a,box){
  const all=table.querySelectorAll(':scope>colgroup>col'),last=all[all.length-1];if(last&&!last.dataset.cwCol&&!spare)last.style.width=a.trail+'px';
  table.style.width='max(100%,'+Math.round(box.clientWidth-spare)+'px)';
 }
-/* Таблица шире своего окна (Data: каталог стекла, станции, спейсеры;
-   владелец 27.11.2026: «таблица ездит») — колонки, которые руками не
-   тянули, ужимаются поровну от лишнего, но не уже своего заголовка; длинный
-   текст — многоточие. Потянутые руками держат свою ширину. Не влезает и
-   так — таблица как была, с прокруткой. Только таблицы, что попросили
-   (adapter.fit: таблицы slTable). Своя нижняя граница колонки (adapter.floor,
+/* Таблица шире своего окна (владелец 27.11.2026: «таблица ездит») —
+   колонки, которые руками не тянули, ужимаются: первыми самые широкие
+   (Email, Makeup), чтобы PO и телефон остались целы (25.12.2026), но не уже
+   своего заголовка; длинный текст — многоточие. Потянутые руками держат свою
+   ширину. Не влезает и так — таблица как была, с прокруткой. Все списки
+   (adapter.fit), кроме Sales: у него на узком экране колонки прячутся. Своя нижняя граница колонки (adapter.floor,
    minW колонки slTable) — для ячеек, которые нельзя резать «…»: поле с
    пометкой, две строки размера станции (владелец 27.11.2026, Stations). */
 function cwFit(table){
@@ -165,7 +169,9 @@ function cwFit(table){
    таблицы (cwKeyOf) и ставятся до первой раскладки экрана; место (cwPlace) сверяет cwFit. */
 const CW_MEMO_MAX=40,cwMemo=new Map();
 const cwCols=table=>[...table.querySelectorAll(':scope>colgroup>col')];
-function cwWrap(table){let w=table.parentElement;while(w&&w!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(w).overflowX))w=w.parentElement;return w&&w!==document.body?w:null;}
+/* Окно списка — его обёртка: прокрутку (sl-wide) она получает только после подгонки, и до неё место не находилось —
+   Shipping → Ready на 1440 не ужимался (25.12.2026). */
+function cwWrap(table){const own=table.closest('.sales-table-wrap');if(own)return own;let w=table.parentElement;while(w&&w!==document.body&&!/auto|scroll|hidden/.test(getComputedStyle(w).overflowX))w=w.parentElement;return w&&w!==document.body?w:null;}
 function cwPlace(table){const a=CW_TABLES[table.dataset.cwTable]||{},w=a.fit?cwWrap(table):null;return [table.parentElement?table.parentElement.clientWidth:0,w?w.clientWidth:0];}
 /* Всё, от чего зависят ширины, кроме места: окно и масштаб, настройки колонок, текст и состав ячеек шапки и первых 40 строк.
    Отметка строки (галочка, подсветка) ширин не меняет и в ключ не входит. */
@@ -198,14 +204,24 @@ function cwFitNow(table){
  if(table.parentElement)cwSpread(table,a,table.parentElement);if(!a.fit)return;
  const wrap=cwWrap(table);if(!wrap)return;
  const over=table.offsetWidth-wrap.clientWidth;if(over<=1)return;
- const saved=cwWidths(id),cols=[...table.querySelectorAll('colgroup>col[data-cw-col]')].filter(c=>!saved[c.dataset.cwCol]&&c.style.width);
+ const saved=cwWidths(id),cols=[...table.querySelectorAll('colgroup>col[data-cw-col]')].filter(c=>!saved[c.dataset.cwCol]);
+ const head=c=>table.querySelector('thead th[data-cw-key="'+c.dataset.cwCol+'"]');
  /* Ширина текста заголовка — по самому тексту (Range), а не по ячейке. */
- const min=c=>{const th=table.querySelector('thead th[data-cw-key="'+c.dataset.cwCol+'"]'),l=th&&th.querySelector('[data-cw-label]');let t=0;if(l){const r=document.createRange();r.selectNodeContents(l);t=r.getBoundingClientRect().width;}return Math.max(CW_MIN+20,Math.ceil(t)+44);};
- /* Влезает только целиком — иначе как было, с прокруткой (каталог стекла:
-    12 колонок, владелец 27.11.2026: «оставить прокрутку»). */
- const floor=a.floor||{},room=cols.map(c=>{const w=parseFloat(c.style.width)||0;return {c,w,m:Math.min(w,Math.max(min(c),floor[c.dataset.cwCol]||0))};}),spare=room.reduce((s,r)=>s+r.w-r.m,0);if(spare<over)return;
- const f=over/spare;let cut=0;
- room.forEach(r=>{const d=Math.min(r.w-r.m,Math.ceil((r.w-r.m)*f));if(d>0){r.c.style.width=(r.w-d)+'px';cut+=d;}});
+ const min=c=>{const th=head(c),l=th&&th.querySelector('[data-cw-label]');let t=0;if(l){const r=document.createRange();r.selectNodeContents(l);t=r.getBoundingClientRect().width;}return Math.max(CW_MIN+20,Math.ceil(t)+44);};
+ /* Сначала целы и короткие ячейки (номер стекла, код — до CW_SHORT px), режется только длинный текст; не хватило — и
+    они до заголовка, кроме чисел, денег и дат. Влезает только целиком — иначе как было, с прокруткой (каталог стекла: 12 колонок, владелец 27.11.2026:
+    «оставить прокрутку»). */
+ const floor=a.floor||{},top=table.tHead.rows[table.tHead.rows.length-1],cells=cwColCells(table,cwBodyRows(table,top));
+ const room=cols.map(c=>{const h=head(c),w=parseFloat(c.style.width)||(h?h.getBoundingClientRect().width:0),low=Math.max(min(c),floor[c.dataset.cwCol]||0);
+  const text=h?cells(h.cellIndex).reduce((m,td)=>Math.max(m,cwUsed(td)),0)+4:0,whole=['number','date'].includes((a.types||{})[c.dataset.cwCol]);
+  return {c,w,m:Math.min(w,Math.max(low,Math.min(text,CW_SHORT))),low:Math.min(w,whole?Math.max(low,text):low)};});
+ const spare=()=>room.reduce((s,r)=>s+r.w-r.m,0);
+ if(spare()<over)room.forEach(r=>{r.m=r.low;});
+ if(spare()<over)return;
+ /* cap — до какой ширины режутся широкие; «резине» (без своей ширины) её не пишем: таблица уже — уже и она. */
+ const w=(r,cap)=>Math.floor(Math.max(r.m,Math.min(r.w,cap)));
+ let lo=0,hi=Math.max(...room.map(r=>r.w)),cut=0;for(let i=0;i<16;i++){const cap=(lo+hi)/2;if(room.reduce((s,r)=>s+r.w-w(r,cap),0)>=over)lo=cap;else hi=cap;}
+ room.forEach(r=>{const n=w(r,lo);if(n<r.w){cut+=r.w-n;if(r.c.style.width)r.c.style.width=n+'px';}});
  if(cut)table.style.width='max(100%,'+(table.offsetWidth-cut)+'px)';
 }
 

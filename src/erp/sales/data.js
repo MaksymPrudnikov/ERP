@@ -67,7 +67,9 @@ const SALES_PANE_EDGEWORK=['','arris','polish'];
 function salesVisionTypeLabel(v){return ({lowe:'Low-E',reflective:'Reflective',frit:'Frit',uncoated:'Uncoated'})[v]||'Uncoated';}
 function salesPaneCount(unitType){return unitType==='single'?1:unitType==='triple'?3:2;}
 
+/* «914 mm» — миллиметры, до 1/16″ той же формулой, что вставка из Excel (salesExcelMmTo16); без «mm» — дюймы. */
 function salesDimTo16(v){
+ const mm=/^(.+?)\s*mm$/i.exec(salesString(v));if(mm)return salesExcelMmTo16(mm[1]);
  const r=fabParseDimStrict(v);return r.ok&&r.v>0?Math.round(r.v*16):null;
 }
 function salesStoredDim16(v){const n=+v;return Number.isInteger(n)&&n>0?n:null;}

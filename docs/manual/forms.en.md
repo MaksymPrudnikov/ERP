@@ -88,6 +88,8 @@ print time (the bottom of the sheet says "Printed … · status from station sca
   a batch yet".
 - The line heading carries the line status: Not in a batch (the glass is not in a batch yet, so it is not on CUT), In work,
   Made · waiting to ship, Shipped, Cancelled.
+- **Note** under a line is the Notes of that order line (“do not stack flat”); to turn it off — ✎ Customize → **Line notes**
+  (25.12.2026). A long Mark takes its own rows with the makeup under it; a long PO in the header gets smaller, the other cells stay whole.
 - **Cancelled units** are not made: “Qty 3 · was 4”, and units, panels, area and weight count the 3 that are left. The
   drawing says 3 too.
 - Header: the number barcode, Required with the weekday, Entered by, the site contact and truck in Ship to.

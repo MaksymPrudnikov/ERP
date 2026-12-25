@@ -21,7 +21,7 @@ Same look as Sales: a filter row and the **Due** period on top, below it the pil
 
 ### In production
 
-- **Station tiles**: To batch (in queue), CUT (in batches), then each station — how much glass waits there and on how
+- **Station tiles**: To batch (in queue; all the glass waiting for a batch — the same number as on Overview, 25.12.2026), CUT (in batches), then each station — how much glass waits there and on how
   many dollies. Clicking a tile keeps only the orders with glass at that station.
 - **Needs attention**: orders on Hold, overdue orders, glass waiting for a pair at IGU, Recut records.
 - **Table**: Order, Customer, Priority, Due, Glass, Shipped and a column per station — how much of the order's glass

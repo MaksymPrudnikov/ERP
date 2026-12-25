@@ -470,13 +470,17 @@ function salesConvertQuoteRecord(id,po){
    buttons:[{label:'Back'},{label:'Convert to order',kind:'pri',run:d=>salesConvertQuoteRecord(id,d.input.value)}]});
   setTimeout(()=>{const el=document.querySelector('[data-dialog-input]');if(el)el.focus();},0);return;
  }
+ /* Просроченная квота и PO, который уже есть у другого заказа, — вопрос, а не запрет (25.12.2026). */
+ const until=salesQuoteValidUntil(quote),twin=poText?salesPoTwin(quote,poText):null;
+ const warn=[until<finToday()?'Prices on quote '+quote.businessNumber+' were valid until '+docDate(until)+'.':'',twin?'PO '+poText+' is already on order '+twin.businessNumber+' of this customer.':''].filter(Boolean);
+ if(warn.length&&!confirm(warn.join('\n')+'\n\nConvert to order anyway?'))return;
  /* Одной командой с областью: квота и новый заказ (с его фигурами, условиями
     оплаты и журналом), не вся база; запись не прошла — всё как было. */
  const out=storageCommand(()=>{
   const now=new Date().toISOString();
   const copy=salesCopySalesRecord(quote,{kind:'order',status:'new',statusDates:{new:now},businessNumber:nextSalesOrderNumber(),fromQuoteId:quote.id,wonOrderId:'',quoteGroupId:'',quoteRev:0,sentAt:'',validUntil:'',createdAt:now,updatedAt:now,customerPo:poText,
    /* Срок заказа из квоты — от дня конвертации; будущий срок, вписанный в квоту, остаётся. */
-   dueDate:quote.dueDate&&quote.dueDate>=now.slice(0,10)?quote.dueDate:salesDueDate(quote.priority,now)});
+   dueDate:quote.dueDate&&quote.dueDate>=finToday()?quote.dueDate:salesDueDate(quote.priority,now)});
   const order=normalizeSalesOrder(copy);DB.salesOrder.push(order);
   if(typeof finCaptureTerms==='function')finCaptureTerms(order);
   quote.status='won';quote.wonOrderId=copy.id;quote.statusDates=Object.assign({},quote.statusDates,{won:now});quote.updatedAt=now;

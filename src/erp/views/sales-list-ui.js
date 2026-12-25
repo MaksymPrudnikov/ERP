@@ -102,6 +102,7 @@ const SALES_LIST_PRESETS=[['today','Today'],['yesterday','Yesterday'],['thisWeek
 const SALES_LIST_DUE_PRESETS=[['overdue','Overdue'],['today','Today'],['next7','Next 7 days'],['next30','Next 30 days'],['thisMonth','This month'],['nextMonth','Next month']];
 const SALES_HOLD_REASONS=['Waiting for payment','Customer asked to wait','Sizes or drawing to confirm','Credit check'];
 /* Sales: колонка прячется на экране уже этой ширины (владелец, 2.11.2026).
+   У таблиц slTable то же — полем narrow колонки (Shipping → Ready).
    Created — до 1820 (07.11.2026): место колонке Invoice, таблица без прокрутки.
    17.11.2026 — место колонке Notes: Area ft² прячется уже 1960, Notes видна с 1560. */
 const SALES_LIST_NARROW={notes:1560,orderItems:1800,glass:1620,created:1820,priority:1400,area:1960,units:1200,po:1200,receipts:1200};
@@ -219,7 +220,7 @@ function salesListFreeze(k){
 /* Таблицы с ширинами и порядком за заголовок (views/col-widths): Sales и список PS. */
 function salesListCwId(){const s=salesListScope();return s==='sales'?'sales':s==='shippingPS'?'shipments':CW_TABLES[s]?s:'';}
 /* На телефоне колонки не прячутся: строка показывает их, когда её раскроют (views/mobile-list). */
-function salesListNarrowRule(k){return salesListScope()==='sales'&&window.innerWidth<(SALES_LIST_NARROW[k]||0)&&!(typeof mobilePhone==='function'&&mobilePhone());}
+function salesListNarrowRule(k){return window.innerWidth<((salesListScope()==='sales'?SALES_LIST_NARROW[k]:(salesListColumn(k)||{}).narrow)||0)&&!(typeof mobilePhone==='function'&&mobilePhone());}
 /* Agents: колонки с HST видны только с галочкой With HST. */
 function salesListAutoHidden(k){return salesListNarrowRule(k)&&!salesListLoadPrefs().pinned.includes(k)||typeof comHstHidden==='function'&&comHstHidden(k);}
 
@@ -308,9 +309,10 @@ function salesListValue(info,k){
   case 'orderItems':v=salesListOrderItems(o);break;
   case 'batch':v=salesOrderBatchNumbers(o).join(', ');break;
   case 'newLines':v=salesUnbatchedLines(o).length;break;
-  case 'units':v=lines.reduce((s,l)=>s+salesPositiveInt(l.qty,1),0);break;
-  case 'pcs':v=lines.reduce((s,l)=>s+salesPositiveInt(l.qty,1)*glassBatchComponents(o,l).length,0);break;
-  case 'area':v=Math.round(lines.reduce((s,l)=>{const a=salesLineAreas(l,o);return s+(a.valid?a.actual*salesPositiveInt(l.qty,1):0);},0)*10)/10;break;
+  /* Без отменённых юнитов — как в отчётах, отгрузке и бланках (25.12.2026). */
+  case 'units':v=lines.reduce((s,l)=>s+shippingLineQty(l),0);break;
+  case 'pcs':v=lines.reduce((s,l)=>s+shippingLineQty(l)*glassBatchComponents(o,l).length,0);break;
+  case 'area':v=Math.round(lines.reduce((s,l)=>{const a=salesLineAreas(l,o);return s+(a.valid?a.actual*shippingLineQty(l):0);},0)*10)/10;break;
   case 'total':{const t=finOrderTotals(o);v=t.complete?finMoney(t.grand):null;break;}
   case 'receipts':v=!q&&finOrderCounts(o)?finOrderPaid(o.id).paid:null;break;
   /* Себестоимость с «чего нет» (miss) неизвестна: в итоги, сортировку, Excel, архив и отчёт не идёт (аудит Codex
@@ -845,7 +847,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>SHIPPING_LIST_WIDTH[k]||100,
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer',type:k=>(salesListColumn(k)||{}).type
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:[40],trail:70,fill:'customer',fit:true,type:k=>(salesListColumn(k)||{}).type
 });
 
 /* Остальные списки с шапкой Sales: очередь заказов, батчи, стекло, листы, Production
@@ -856,7 +858,7 @@ cwRegister('shipments',{
  widths:()=>salesListLoadPrefs().widths||{},
  save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
  def:k=>{const c=salesListColumn(k);return SALES_LIST_WIDTH[k]||(c&&c.station?64:c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
- min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill,type:k=>(salesListColumn(k)||{}).type
+ min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead?[lead]:[],trail:20,fill,fit:true,type:k=>(salesListColumn(k)||{}).type
 }));
 
 /* Заголовок колонки любого списка: фильтр и сортировка, ширина и перенос. */
@@ -869,7 +871,7 @@ function salesListCwTable(keys,lead,trail,defs){
  if(!CW_TABLES[id])cwRegister(id,{widths:()=>salesListLoadPrefs().widths||{},
   save:w=>{const p=salesListLoadPrefs();if(Object.keys(w).length)p.widths=w;else delete p.widths;salesListSavePrefs();},
   def:k=>{const c=salesListColumn(k);return (defs&&defs[k])||SALES_LIST_WIDTH[k]||(c&&c.money?110:c&&c.type==='number'?84:c&&c.type==='text'?160:100);},
-  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,type:k=>(salesListColumn(k)||{}).type,
+  min:()=>CW_MIN,move:salesListMoveColumnTo,lead:lead||[],trail:trail||0,fit:true,type:k=>(salesListColumn(k)||{}).type,
   /* Остаток ширины — Customer, Glass, Item, Name, Supplier или первая текстовая колонка: у каждой таблицы своя «резина». */
   fill:['customer','glass','item','name','supplierName','description'].find(k=>keys.includes(k))||keys.find(k=>{const c=salesListColumn(k);return c&&c.type==='text';})||''});
  return {cls:cwTableClass(id),attrs:cwTableAttrs(id,keys),col:cwColgroup(id,keys)};
