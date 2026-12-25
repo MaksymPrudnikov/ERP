@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 270 модулей, 30 стиля.
+  Состав сборки: 271 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MjU/COiyPposZamekSJA/PjxhK+VZMci+6Mn09MIYNY=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8/wFGlXxlsYXRHRVhpR8nBqXPwZB9zm1RSsSC9SM4O0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='a4c0540a6203',ERP_VERSION=50444;
+var ERP_BUILD='9dfa149c71c7',ERP_VERSION=50445;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -28953,6 +28953,18 @@ function salesOrderArg(order){return order===undefined?(typeof soDraft==='undefi
    salesLineDrawing кладёт заказ строки в его мост salesBridge.order. Форма,
    открытая из строки в Sales, — открытый заказ. */
 function salesSheetOrder(){const b=typeof salesBridge!=='undefined'&&salesBridge;return b&&b.kind==='shape'&&b.order?b.order:(typeof soDraft==='undefined'?null:soDraft);}
+/* Цены этого заказа сюда не дошли: у человека нет Sales, Finance и Commissions, сервер прислал нули и отметку в снимке цен
+   (erp_money_text). Сумм у такого заказа нет, количества работ и вес — записанные при Save. */
+function salesPricesHidden(o){return !!(o&&o.priceBook&&o.priceBook['snap:hidden']);}
+/* Копия заказа без цен (переделка NCR со станции): своих цен у неё нет, а нули — не цены. Цены поставит офис — из каталога и
+   прайса клиента, как новому заказу; вес, рецепт и минимумы площади — как в исходном. */
+function salesPricesStrip(o){
+ const b={};Object.keys(o.priceBook).forEach(k=>{if(!/^(glass|interlayer|item|minCharge|svcMin):|^snap:surcharges$/.test(k))b[k]=o.priceBook[k];});
+ o.priceBook=b;o.servicePricing={};delete o.priceFrom;delete o.surchargeRates;
+ const own=x=>{if(x&&typeof x==='object')Object.keys(x).forEach(k=>{if(k==='priceOverride')x[k]=null;else own(x[k]);});};own(o.makeups);
+ (o.lines||[]).forEach(l=>{l.chargePricing={};delete l.priceManual;delete l.measure;});
+ return o;
+}
 /* Клиент заказа — для его прайсов (erp/sales/price-lists). */
 function salesOrderCustomerId(order){return order&&order.customerId||'';}
 let salesBookRec=null,salesFromRec=null;
@@ -28979,6 +28991,7 @@ function salesPriceBookOf(o){
   if(typeof salesLineWeight==='function')(o.lines||[]).forEach(l=>{try{salesLineWeight(l,o);}catch(e){console.warn('weight book '+(o.businessNumber||o.id)+': '+e.message);}});
   /* Откуда цены — рядом с самими ценами, тем же снимком. */
   if(Object.keys(salesFromRec).length)o.priceFrom=salesFromRec;else delete o.priceFrom;
+  if(salesPricesHidden(o))salesBookRec['snap:hidden']=o.priceBook['snap:hidden'];
   return salesBookRec;
  }finally{salesBookRec=keep;salesFromRec=keepFrom;}
 }
@@ -30052,7 +30065,11 @@ function salesTransitionChecks(o,next){
  if(noPo)out.push({title:'PO missing — order '+num,sub,rows:[['Customer PO','Not entered']],note:'Enter the PO in the order.',block:true,perOrder:true,short:'PO missing'});
  if(next==='verified'||next==='batched'){
   if(c&&c.onHold)out.push({title:name+' is On Hold',sub,rows:c.holdReason?[['Hold reason',c.holdReason]]:[],note:'Check with accounting.',anyway:'Continue anyway',short:'Customer on hold'});
-  if(b.total==null)out.push({title:'Pricing is not complete',sub,rows:[],note:'Some lines have no price.',anyway:'Continue anyway',short:'Pricing not complete'});
+  if(b.hidden){
+   /* Сумм здесь нет — только отметка заказа (erp/finance/pay-state). Кредитный лимит без сумм не проверить. */
+   if(b.pay==='open')out.push({title:'Pricing is not complete',sub,rows:[],note:'Some lines have no price.',anyway:'Continue anyway',short:'Pricing not complete'});
+   else if(b.pay==='due')out.push({title:'Deposit not received — order '+num,sub,rows:[],note:next==='verified'?'Cut only after the deposit.':'Deposit not paid.',anyway:next==='verified'?'Verify anyway':'Send anyway',pay:0,short:'Deposit not received'});
+  }else if(b.total==null)out.push({title:'Pricing is not complete',sub,rows:[],note:'Some lines have no price.',anyway:'Continue anyway',short:'Pricing not complete'});
   else if(terms.paymentMode==='cash'){
    const pct=paymentDepositPercent(terms),dep=salesMoney(b.total*pct/100);
    if(pct>0&&b.paid<dep)out.push({title:'Deposit not received — order '+num,sub,rows:[['Order total',finFmt(b.total)],['Deposit required · '+pct+'%',finFmt(dep)],['Received',finFmt(b.paid),true]],
@@ -30067,7 +30084,12 @@ function salesTransitionChecks(o,next){
     (finPaymentDue). Остановка только если клиент уже опаздывает, на Hold
     или за лимитом; иначе каждая выдача Net-клиенту пугала бы «Take payment». */
  const anyway=o.delivery==='delivery'?'Deliver anyway':'Pick up anyway';
- if(next==='done'&&terms.paymentMode==='credit'&&b.balance!=null&&b.balance>0){
+ if(b.hidden&&(next==='done'||next==='closed')){
+  if(!finOwes(o)){/* оплачен */}
+  else if(terms.paymentMode!=='credit')out.push({title:'Order '+num+' has a balance due',sub,rows:[],note:next==='done'?'Take payment first.':'Balance due.',anyway:next==='closed'?'Close anyway':anyway,pay:0,release:next==='done'?{orderId:o.id,balance:null}:null});
+  else if(next==='done'&&c&&c.onHold)out.push({title:name+' is On Hold',sub,rows:c.holdReason?[['Hold reason',c.holdReason]]:[],note:'Check with accounting.',anyway});
+  else if(next==='done'&&c&&finCustomerLate(c.id))out.push({title:name+' has overdue payments',sub,rows:[],note:'Collect before release.',anyway});
+ }else if(next==='done'&&terms.paymentMode==='credit'&&b.balance!=null&&b.balance>0){
   const late=c?finCustomerOverdue(c.id):0,acc=c?finCustomerAccount(c):null;
   if(c&&c.onHold)out.push({title:name+' is On Hold',sub,rows:c.holdReason?[['Hold reason',c.holdReason]]:[],note:'Check with accounting.',anyway});
   else if(late>0)out.push({title:name+' has overdue payments',sub,rows:[['Overdue',finFmt(late),true]],note:'Collect before release.',anyway});
@@ -30247,7 +30269,7 @@ function salesRestoreOrder(orderId){
    открывает Finance (finStartOrderPayment, erp/views/finance). */
 function salesTakeRecordPayment(orderId,amount){finStartOrderPayment(orderId,amount);}
 /* Строка журнала заказа: выдали с долгом — сколько и какой кнопкой. */
-function salesReleaseLog(c){if(c&&c.release)orderLogAdd(c.release.orderId,'Released with balance due',finFmt(c.release.balance)+' · '+c.anyway);}
+function salesReleaseLog(c){if(c&&c.release)orderLogAdd(c.release.orderId,'Released with balance due',(c.release.balance==null?'':finFmt(c.release.balance)+' · ')+c.anyway);}
 function salesTakePayment(amount){if(soDraft)salesTakeRecordPayment(soDraft.id,amount);}
 function salesNewOrderForCustomer(customerId){
  salesLeaveDraft(()=>{salesOrderNew('order');if(customerId){salesApplyCustomerDefaults(customerId);render();}});
@@ -30273,6 +30295,8 @@ function salesConvertQuote(){
    Convert создавал заказ с пустым PO молча). PO спрашивается здесь же. */
 function salesConvertQuoteRecord(id,po){
  const quote=DB.salesOrder.find(o=>o.id===id);if(!quote||!salesIsQuote(quote)||salesQuoteWonMember(quote))return;
+ /* Цены квоты ещё едут с сервера (salesPricesHidden) — заказ без них не создаётся. */
+ if(salesPricesHidden(quote)){alert('Prices are still loading. Try again in a minute.');return;}
  const c=salesFindCustomer(quote.customerId),poText=salesString(po!=null?po:quote.customerPo);
  if(c&&!poText){
   salesDialogOpen({title:'PO required · '+quote.businessNumber,sub:(c.displayName||c.legalName)+' · enter the Customer PO',rows:[],input:{label:'Customer PO',value:''},note:po!=null?'Enter the PO.':'',
@@ -30459,6 +30483,7 @@ function salesQuoteValidUntil(o){return o&&o.validUntil||salesAddDays(o&&o.sentA
    заказу из квоты. */
 function salesCopySalesRecord(src,fields){
  const copy=JSON.parse(JSON.stringify(src));Object.assign(copy,{id:salesUid('SO')},fields||{});delete copy.pinned;
+ if(salesPricesHidden(copy))salesPricesStrip(copy);
  copy.lines.forEach(line=>{
   const oldId=line.id;line.id=salesUid('SOL');line.batchedAt='';delete line.shipQueue;delete line.heldUnits;delete line.cancelledUnits;
   const clone=ref=>{const s=salesShapeByRef(ref);if(!s)return ref;const c=JSON.parse(JSON.stringify(s));c.id=salesUid('SHP');if(c.ownerLineId===oldId)c.ownerLineId=line.id;DB.shapeDef.push(c);return Object.assign({},ref,{id:c.id});};
@@ -31260,7 +31285,7 @@ function finTotalsWarm(delay){
   if(storageDepth||Date.now()-archiveInputAt<2000){finTotalsWarmTimer=setTimeout(step,2000);return;}
   const list=DB.salesOrder||[],t=performance.now();
   readScope(()=>{while(i<list.length&&performance.now()-t<30)finOrderTotals(list[i++]);});
-  if(i<list.length&&list===DB.salesOrder)finTotalsWarmTimer=setTimeout(step,0);
+  if(i<list.length&&list===DB.salesOrder)finTotalsWarmTimer=setTimeout(step,0);else if(i>=list.length)finPayAuto();
  };
  finTotalsWarmTimer=setTimeout(step,delay==null?3000:delay);
 }
@@ -31281,8 +31306,10 @@ function finOrderPaid(orderId){
 }
 /* status: due — должен доплатить; paid — оплачен; overpaid — внесли больше
    суммы заказа (заказ после оплаты подешевел); incomplete — у заказа нет
-   полной цены, долг посчитать нельзя; empty — пустой заказ без оплат. */
+   полной цены, долг посчитать нельзя; empty — пустой заказ без оплат; hidden —
+   цены сюда не дошли, есть только отметка pay (erp/finance/pay-state). */
 function finOrderBalance(order){
+ if(salesPricesHidden(order))return {total:null,paid:0,receipts:0,balance:null,status:'hidden',hidden:true,pay:finTermsFor(order).pay||''};
  const t=finOrderTotals(order),p=finOrderPaid(order.id),total=t.complete&&finCurrency(order)==='CAD'?finMoney(t.grand):null;
  const balance=total==null?null:finMoney(total-p.paid);
  let status=t.complete&&t.grand<0?'review':total==null?'incomplete':balance>0?'due':balance<0?'overpaid':'paid';
@@ -31652,6 +31679,11 @@ function finOrderFinancial(o,today){
 function finCustomerOverdue(customerId,today){
  return finMoney((DB.salesOrder||[]).filter(o=>o.customerId===customerId&&finOrderCounts(o)).reduce((s,o)=>s+finOrderFinancial(o,today).overdue,0));
 }
+/* Есть ли у клиента просроченный заказ — да или нет: и там, где сумм нет (отметка заказа, erp/finance/pay-state). */
+function finCustomerLate(customerId,today){
+ const day=today||finToday();
+ return (DB.salesOrder||[]).some(o=>{if(o.customerId!==customerId||!finOrderCounts(o)||!finOwes(o))return false;const due=finPaymentDue(o);return !!due&&due<day;});
+}
 /* Деньги клиента одним взглядом. Balance — остаток по заказам; Prepaid —
    оплачено по заказам, которые ещё не выданы (деньги клиента у нас, товар
    ещё в работе); On account — внесено и ни к чему не привязано. */
@@ -31852,6 +31884,63 @@ function finValidatePayload(src){
  (src.financeTerms||[]).forEach(t=>{finAssert(['cash','credit'].includes(t.paymentMode)&&Number.isFinite(t.depositPercent)&&t.depositPercent>=0&&t.depositPercent<=100&&(t.creditDays==null||Number.isInteger(t.creditDays)&&t.creditDays>=0&&t.creditDays<=365)&&(!t.issuedOn||finDateValid(t.issuedOn))&&(!t.dueOn||finDateValid(t.dueOn))&&(!t.issuedOn||!t.dueOn||t.dueOn>=t.issuedOn),'Invalid payment terms.');});
 }
 
+/* ==== src/erp/finance/pay-state.js ==== */
+/* =====================================================================
+   erp/finance/pay-state  ·  pay-state-1.0
+   Отметка «оплачен / не оплачен» у заказа — для компьютеров, куда сервер не отдаёт цен.
+   IN : DB.salesOrder, DB.receipt, условия оплаты заказа (DB.financeTerms); набор изменений записи (touch, erp/storage)
+   OUT: financeTerms.pay; finPayState, finPayCapture, finPayMark, finPayAuto; finOwes — должен ли клиент по заказу
+
+   Цены и суммы заказа видят Sales, Finance и Commissions (владелец, 22.10.2026: «цены не должны доходить до пользователя»;
+   erp_money_keys в tools/supabase/schema.sql). Отгрузке и батчу нужно одно: можно ли отдать стекло. Это слово и лежит в условиях
+   оплаты заказа — их строка есть у каждого заказа, видна всем, и каждая оплата её и так сверяет и пишет (CLOUD_CHECK.receipt).
+   pay: paid — оплачен; part — остался долг; due — и депозит не внесён; open — цена заказа неполная. Нет — ещё не отмечен.
+   Ставит компьютер, которому цены видны, той же записью, что меняет заказ или оплату; пропущенное (юниты отменил компьютер без цен,
+   база до 25.12.2026) — проходом в простое и перед Upload. Без сервера отметки не нужны и не пишутся.
+   ===================================================================== */
+function finPayState(o){
+ const t=salesOrderCommercialTotals(o),total=t.complete&&finCurrency(o)==='CAD'?finMoney(t.grand):null;if(total==null)return 'open';
+ const paid=finOrderPaid(o.id).paid,terms=finTermsFor(o),pct=terms.paymentMode==='cash'?paymentDepositPercent(terms):0;
+ return total-paid<=0?'paid':paid<salesMoney(total*pct/100)?'due':'part';
+}
+/* Долг по отметке — у заказа без цен; у остальных — по суммам. */
+function finOwes(o){const b=finOrderBalance(o);return b.hidden?b.pay==='due'||b.pay==='part':b.balance!=null&&b.balance>0;}
+/* Отметки заказов ids: какие условия оплаты изменились — их ключи. */
+function finPayWrite(ids){
+ const out=[],terms=new Map((DB.financeTerms||[]).map(t=>[t.orderId,t]));
+ (DB.salesOrder||[]).forEach(o=>{
+  const t=o&&ids.has(o.id)&&terms.get(o.id);if(!t||!finOrderCounts(o)||salesPricesHidden(o)||typeof archiveViewing==='function'&&archiveViewing(o))return;
+  const pay=finPayState(o);if(t.pay!==pay){t.pay=pay;out.push(o.id);}
+ });
+ if(out.length)finMark('financeTerms');
+ return out;
+}
+/* touch(): набор изменений тронул заказ, его оплату или условия — отметка едет той же записью. only — область записи: в неё
+   добавляются изменённые условия. Станция денег не меняет — скан этого не считает. */
+function finPayCapture(changes,only){
+ if(typeof cloudSync==='undefined'||!cloudSync.on||tab==='station'||typeof storageImporting!=='undefined'&&storageImporting)return false;
+ const ids=new Set(),row=t=>{try{return t?JSON.parse(t):null;}catch(e){return null;}};
+ changes.forEach(c=>{
+  if(c.del)return;
+  if(c.tbl==='salesOrder'||c.tbl==='financeTerms')ids.add(c.id);
+  else if(c.tbl==='receipt'){const was=(storageBase.get('receipt')||new Map()).get(c.id);[row(c.data),row(was&&was.t)].forEach(r=>cloudAllocated(r).forEach((n,id)=>ids.add(id)));}
+ });
+ const out=ids.size?finPayWrite(ids):[];if(!out.length)return false;
+ if(only&&only.get('financeTerms')!==null)only.set('financeTerms',new Set([...(only.get('financeTerms')||[]),...out]));
+ return true;
+}
+/* Все заказы: ответ — сколько отметок поправлено. */
+function finPayMark(){
+ const all=new Set((DB.salesOrder||[]).map(o=>o&&o.id));let n=0;
+ const out=storageCommand(()=>{n=readScope(()=>finPayWrite(all)).length;return true;},()=>({financeTerms:[...all]}));
+ return out.ok?n:0;
+}
+/* В простое, после прогрева итогов (finTotalsWarm): пропущенные отметки ставит один компьютер — тот, что держит день архива. */
+function finPayAuto(){
+ if(!cloudSync.on||!storageWriter||storageDepth||typeof soDraft!=='undefined'&&soDraft)return;
+ cloudRpc('erp_archive_take',{day:finToday(),device:cloudDevice()}).then(ok=>{if(ok===true&&!storageDepth&&!(typeof soDraft!=='undefined'&&soDraft))finPayMark();},()=>{});
+}
+
 /* ==== src/erp/finance/commissions.js ==== */
 /* =====================================================================
    erp/finance/commissions  ·  commissions-1.0
@@ -32035,6 +32124,7 @@ const FIN_API=new Set([
  'finOrderTotals', // Итог заказа (Subtotal, HST, Total) из расчёта самого заказа.
  'finOrderPaid', // Сколько разнесено на заказ.
  'finOrderBalance', // Итог, оплачено, долг и состояние заказа (due, paid, overpaid, review).
+ 'finOwes', // Должен ли клиент по заказу — да или нет, и там, где сумм нет (компьютер цеха).
  'finOrderFinancial', // Деньги заказа для таблиц: долг, срок, просрочка.
  'finOrderCounts', // Считается ли заказ в деньгах (не квота, не черновик, не отменён).
  'finOrderReceiptIds', // Квитанции, разнесённые на заказ (область записи отмены и Save).
@@ -32047,6 +32137,7 @@ const FIN_API=new Set([
  'finCustomerAccount', // Счёт клиента: долг, депозит, лимит.
  'finCustomerMoney', // Долг, просрочка и депозит клиента для таблицы Customers.
  'finCustomerOverdue', // Просрочка клиента.
+ 'finCustomerLate', // Есть ли у клиента просроченный заказ — да или нет, без сумм.
  'finActiveReceipts', // Действующие (не аннулированные) квитанции.
  'finReceiptOnAccount', // Свободный остаток квитанции на счёте клиента.
  'finLatestReceipts', // Последние квитанции, новые сверху (образец в конструкторе форм).
@@ -32096,6 +32187,8 @@ const FIN_API=new Set([
  'finJournalTop', // Последний номер журнала денег (счётчик сервера).
  'finTotalsWarm', // Прогреть итоги заказов после загрузки.
  'finTotalsForget', // Забыть итоги изменившихся заказов.
+ 'finPayCapture', // Отметка «оплачен» заказа для компьютеров без цен — той же записью.
+ 'finPayMark', // Отметки «оплачен» всех заказов — перед Upload.
  'finTotalsKeep', // Держать итоги заказов архива на время отчёта.
  /* Общие помощники: дата и деньги — ими пользуются все разделы. */
  'finToday', // Сегодня, ГГГГ-ММ-ДД.
@@ -33567,7 +33660,8 @@ function cloudSignOut(){
         erp_apply / erp_changes / erp_get (tools/supabase/schema.sql)
    OUT: cloudSync, cloudOutbox, cloudSyncStart, cloudUpload, cloudDownload,
         cloudSyncStop, cloudSyncText, cloudSeq, CLOUD_CHECK, CLOUD_FACT,
-        cloudPriceRetake (цены после смены Cost & margin / Purchasing)
+        cloudPriceRetake (цены после смены Cost & margin / Purchasing),
+        cloudMoneyRetake (цены заказов и продажи), cloudPricesMissing
    Каждый компьютер работает со своей базой браузера, как раньше; сервер —
    общая копия. Свои изменения уходят командами (очередь лежит в складе
    cloud той же транзакцией, что и строки: без сети и после F5 не теряется),
@@ -33614,7 +33708,7 @@ let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,
  uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
 /* Версия tools/supabase/schema.sql, с которой эта программа проверена (аудит 22.12.2026, №24): на сервере другая — администратору строка
    в Users → Cloud. Работать со старой ERP продолжает. */
-const CLOUD_SCHEMA='5.417';
+const CLOUD_SCHEMA='5.445';
 function cloudSchemaOld(){const s=cloudSync;return s.on&&s.schema!=null&&s.schema!==CLOUD_SCHEMA&&(s.rights||[]).includes('*');}
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
 /* Строки без хозяина здесь — не лишние: хозяин на сервере (заказ закрыт этому человеку или ещё не пришёл). Download — тоже. */
@@ -33736,7 +33830,7 @@ async function cloudLoad(){
   if(s.parkN===n)break;
  }
  const head=s.head,parked=[];
- s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.rightsAt=0;s.lost=new Set();s.lostGrp=new Set();
+ s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.px='';s.rightsAt=0;s.lost=new Set();s.lostGrp=new Set();
  got.keys.forEach((k,i)=>{
   const v=got.values[i];
   if(k==='ref')s.ref=v;else if(k==='base')s.base=v;else if(k==='since')s.since=+v||0;else if(k==='n')s.n=+v||0;
@@ -33747,7 +33841,7 @@ async function cloudLoad(){
   else if(k.startsWith('e\u0000'))parked.push([k,v]);
   else if(k.startsWith('p\u0000'))s.replay.push({key:k,intent:v});
   else if(k==='f')s.scanFail=Array.isArray(v)?v:[];
-  else if(k==='rt')s.rights=Array.isArray(v)?v:null;
+  else if(k==='rt')s.rights=Array.isArray(v)?v:null;else if(k==='px')s.px=v;
   else if(k==='lost'&&v){s.lost=new Set(v.rows);s.lostGrp=new Set(v.grps);}
  });
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;if(s.on)cloudWarnBack();
@@ -34165,7 +34259,7 @@ function cloudNewBaseIn(rows){
 const CLOUD_PRICE_TABLES=['purchaseOrder','purchaseReceipt','purchaseDeliveryRequest','masterDataEvent','_archive'];
 function cloudVersDrop(tbl,ops){const s=cloudSync;(storageBase.get(tbl)||new Map()).forEach((x,id)=>{const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});}
 function cloudPriceRetake(ops){
- const s=cloudSync,has=x=>/"(purchasePrice|freightPct)"/.test(typeof x==='string'?x:JSON.stringify(x));
+ const s=cloudSync,has=x=>/"(purchasePrice|freightPct)"/.test(x.t);
  storageBase.forEach((rows,tbl)=>{
   if(!CLOUD_PRICE_TABLES.includes(tbl)&&![...rows.values()].some(has))return;
   cloudVersDrop(tbl,ops);
@@ -34176,14 +34270,30 @@ function cloudPriceRetake(ops){
  const pre=cloudKey('_archive','');
  [...s.vers.keys()].forEach(k=>{if(k.startsWith(pre)&&!k.slice(pre.length).startsWith('L:')){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
 }
+/* Какие цены продажи сервер отдаёт этому входу (erp_sees_price, erp_sees_list): order — цены заказов и каталог, list — только
+   каталог и прайсы, none — никаких. Сервер со старым SQL отдаёт всё. */
+function cloudPricesFor(rights,schema){
+ const has=(...x)=>rights.includes('*')||x.some(k=>rights.includes(k));
+ return !(parseFloat(schema)>=5.445)||has('sales','finance','commissions')?'order':has('masterdata','customers')?'list':'none';
+}
+/* Видимость цен сменилась (права или новый SQL) — заказы, их журнал, каталог и строки архива берутся заново. */
+function cloudMoneyRetake(ops){
+ const has=x=>/"(salePrice\w*|minCharge|tiers)"/.test(x.t),s=cloudSync,pre=cloudKey('_archive','');
+ storageBase.forEach((rows,tbl)=>{if(['salesOrder','orderEvent','priceList','masterDataEvent'].includes(tbl)||[...rows.values()].some(has))cloudVersDrop(tbl,ops);});
+ [...s.vers.keys()].forEach(k=>{if(k.startsWith(pre)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
+}
+/* В этой базе есть строки без цен (сервер их сюда не отдал) — она не годится как источник: Upload и Export. */
+function cloudPricesMissing(){return (DB.salesOrder||[]).some(salesPricesHidden);}
 async function cloudRightsCheck(){
  const s=cloudSync;if(Date.now()-(s.rightsAt||0)<CLOUD_RIGHTS_MS)return;
  const me=await cloudRpc('erp_whoami');s.rightsAt=Date.now();if(!me||typeof me!=='object')return;s.schema=String(me.schema||'');
  const now=me.admin?['*']:[...(me.sections||[])].map(String).sort(),was=s.rights;
  const grew=!!was&&!was.includes('*')&&(now.includes('*')||now.some(x=>!was.includes(x)));
- if(JSON.stringify(now)===JSON.stringify(was))return;
- const shrank=!!was&&!now.includes('*')&&(was.includes('*')||was.some(x=>!now.includes(x)));
- s.rights=now;const ops=[['rt',now]];if(grew){s.since=0;ops.push(['since',0]);}
+ const px=cloudPricesFor(now,s.schema),had=s.px||(was?'order':px),money=px!==had;
+ if(JSON.stringify(now)===JSON.stringify(was)&&!money){if(s.px!==px){s.px=px;storageWrite([],[['px',px]]);}return;}
+ const shrank=money&&px!=='order'||!!was&&!now.includes('*')&&(was.includes('*')||was.some(x=>!now.includes(x)));
+ s.rights=now;s.px=px;const ops=[['rt',now],['px',px]];if(grew){s.since=0;ops.push(['since',0]);}
+ if(money){cloudMoneyRetake(ops);if(s.since){s.since=0;ops.push(['since',0]);}}
  /* Закупочные цены и себестоимость сервер отдаёт только с Cost & margin или
     Purchasing (erp_redact, 8.12.2026): доступ сменился — строки с ними
     берутся заново, и те, что этот ПК уже знает в той же версии. */
@@ -34199,7 +34309,7 @@ async function cloudRightsCheck(){
  const rules=await cloudRpc('erp_rules'),closed=new Set((Array.isArray(rules)?rules:[]).filter(r=>r&&r.read&&!String(r.read).split(',').some(x=>now.includes(x.trim()))).map(r=>r.tbl));
  const list=[];
  closed.forEach(tbl=>{const b=storageBase.get(tbl);if(b)b.forEach((x,id)=>{list.push({tbl,id,del:true});const k=cloudKey(tbl,id);if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});});
- if(typeof archiveLedgerKeys!=='undefined')archiveLedgerKeys.forEach((v,key)=>{if(closed.has(String(key).split(':')[1]))list.push({tbl:'_archive',id:key,del:true});});
+ if(typeof archiveLedgerKeys!=='undefined')archiveLedgerKeys.forEach((v,key)=>{const tbl=String(key).split(':')[1];if(closed.has(tbl)||tbl==='salesOrder'&&px!=='order')list.push({tbl:'_archive',id:key,del:true});});
  cloudWriteLocal(list,ops);
 }
 async function cloudPull(){
@@ -34362,6 +34472,9 @@ function cloudUpload(){
      незаписанного и поставил «готово» — другие ПК скачали бы неполную
      (аудит 19.11.2026). Сначала Retry save. */
   if(!await storageFlush())throw new Error('Not saved here. Retry save, then Upload.');
+  if(cloudPricesMissing())throw new Error('Prices are hidden on this computer. Upload from another one.');
+  /* Отметки «оплачен» — до отправки: станции получат их вместе с базой. */
+  finPayMark();if(!await storageFlush())throw new Error('Not saved here. Retry save, then Upload.');
   const s=cloudSync,vers=new Map(),url=cloudConfig().url,mark={id:resume?resume.id:cloudId(),device:cloudDevice(),done:false};
   const recs=[cloudUploadMark(mark)].concat(cloudRecords(),(await storageIdbColdAll()).map(r=>({tbl:r.tbl,id:r.id,seq:r.seq,data:r.data,cold:true,month:r.month,owners:r.owners})),
    (await storageIdbArchiveAll()).map(a=>({tbl:'_archive',id:a.id,seq:0,data:JSON.stringify(a.row)})));
@@ -35173,7 +35286,9 @@ function custLastOrder(id){
  return last?salesListIsoDay(last):'';
 }
 function custInfos(){
- return (DB.customer||[]).map(c=>{const p=customerPrimaryContact(c),money=typeof finCustomerMoney==='function'?finCustomerMoney(c.id):null;
+ /* Цены заказов сюда не дошли (нет Sales, Finance, Commissions) — баланса не знаем, а не $0.00. */
+ const hidden=typeof cloudPricesMissing==='function'&&cloudPricesMissing();
+ return (DB.customer||[]).map(c=>{const p=customerPrimaryContact(c),money=!hidden&&typeof finCustomerMoney==='function'?finCustomerMoney(c.id):null;
   return {o:{createdAt:c.createdAt||''},c,memo:{code:c.code,name:c.displayName||c.legalName,contact:p.name||'',phone:p.phone||p.mobile||'',email:p.email||'',
    terms:paymentTermsLabel(c),credit:c.creditLimit,balance:money?money.balance:null,lastOrder:custLastOrder(c.id),status:custStatusText(c),
    created:c.createdAt?salesListIsoDay(c.createdAt):'',type:c.customerType||'',group:customerGroupName(c),area:c.area||'',rep:c.salesRep||''}};});
@@ -35677,6 +35792,8 @@ function salesOrderSaveCommand(opts){
  if(typo>=0&&!ask('Line '+(typo+1)+': '+soDraft.lines[typo].qty.toLocaleString('en-US')+' units. Is this right?')){render();return false;}
  salesSnapshotAllChargePricing();
  soDraft=normalizeSalesOrder(soDraft);if(!soDraft.customerId)return fail(e,'Select a Customer');
+ /* Человек с Sales вошёл на компьютере станции: цены заказов ещё едут с сервера, с нулями заказ не пишется. */
+ if(salesPricesHidden(soDraft))return fail(e,'Prices are still loading. Close the order and open it again in a minute.');
  const customer=salesFindCustomer(soDraft.customerId);if(!customer)return fail(e,'Customer not found');
  /* «PO required»: PO приходит вместе с заказом, без него заказ не пишется
     (владелец, 8.10.2026: «без PO ничего не сохранять… PO сразу же с заказом»). */
@@ -39274,8 +39391,10 @@ function salesOrderChargeDeltas(order,c){
 }
 function salesOrderCommercialTotals(order){
  order=salesOrderArg(order);let subtotal=0,missing=0,qty=0;
+ /* Цены сюда не дошли (salesPricesHidden) — суммы нет, и считать её не по чему. */
+ const hidden=salesPricesHidden(order);
  /* Переделка NCR без оплаты: итог заказа $0, пока офис не снимет No charge. */
- if(order&&order.noCharge){(order.lines||[]).forEach(l=>{qty+=salesPositiveInt(l.qty,1);});const out=salesApplyOrderCharges(0,{});Object.keys(out).forEach(k=>{if(typeof out[k]==='number')out[k]=0;});out.complete=true;out.missing=0;out.qty=qty;out.noCharge=true;return out;}
+ if(order&&(order.noCharge||hidden)){(order.lines||[]).forEach(l=>{qty+=salesPositiveInt(l.qty,1);});const out=salesApplyOrderCharges(0,{});Object.keys(out).forEach(k=>{if(typeof out[k]==='number')out[k]=0;});out.complete=!hidden;out.missing=0;out.qty=qty;if(order.noCharge)out.noCharge=true;if(hidden)out.hidden=true;return out;}
  (order&&order.lines||[]).forEach(function(line){const p=salesLineCommercialPrice(line,order);qty+=p.qty;if(p.complete)subtotal+=p.exact;else missing++;});
  /* Позиции каталога — те же деньги, в тот же subtotal, без геометрии и без
     Makeup: у них попросту нет areas/services, которые считает p.complete выше. */
@@ -39411,7 +39530,7 @@ function salesLinePriceLive(line,order){
  const rate=salesLineMaterials(m,areas,order),services=salesLinePricingSummary(line,order),materials=areas.valid?rate.amount:0;
  const base=salesExact(materials+services.total/q);
  const unsupportedCurrency=!!(order.currency&&order.currency!=='CAD');
- const incomplete=!areas.valid||!m||!rate.known||services.unpriced>0||unsupportedCurrency;
+ const hidden=salesPricesHidden(order),incomplete=!areas.valid||!m||!rate.known||services.unpriced>0||unsupportedCurrency||hidden;
  /* Процентные надбавки — по приоритету; onTop — от цены с предыдущими. */
  const kinds=salesUnitKinds(m);
  const adjustments=areas.valid?salesSurcharges(order).filter(x=>x.rule.kind==='percent'&&salesSurchargeFits(x.rule,kinds,areas.billable))
@@ -39425,7 +39544,7 @@ function salesLinePriceLive(line,order){
  const out={areas:areas,materialRate:rate.total,billedArea:areas.valid?rate.billed:null,materialRows:rate.rows,chargeRows:services.rows,materials:salesExact(materials),services:salesExact(services.total/q),base:base,adjustments:adjustments,unit:incomplete?null:running,exact:incomplete?null:salesExact(running*live),line:incomplete?null:salesCents(running*live),knownSubtotal:running,complete:!incomplete,unsupportedCurrency:unsupportedCurrency,missingMaterials:!m||!rate.known,missingServices:services.unpriced,qty:live,ordered:q,cancelled:q-live};
  /* Цена руками: итоговая цена юнита, наценки к ней не прибавляются; расчёт
     остаётся для справки (computedUnit). */
- if(line.priceManual!=null&&Number.isFinite(+line.priceManual)&&+line.priceManual>=0){const v=salesMoney(+line.priceManual);Object.assign(out,{manual:true,computedUnit:out.unit,computedAdjustments:out.adjustments,adjustments:[],unit:v,exact:salesExact(v*live),line:salesCents(v*live),complete:true,unsupportedCurrency:false});}
+ if(!hidden&&line.priceManual!=null&&Number.isFinite(+line.priceManual)&&+line.priceManual>=0){const v=salesMoney(+line.priceManual);Object.assign(out,{manual:true,computedUnit:out.unit,computedAdjustments:out.adjustments,adjustments:[],unit:v,exact:salesExact(v*live),line:salesCents(v*live),complete:true,unsupportedCurrency:false});}
  return out;
 }
 function salesLineCommercialAdjustments(line,order){
@@ -39685,6 +39804,7 @@ function salesMeasureLive(line,order){
    с записанными количествами: сумма до и после Save одна, что бы ни сменилось в
    Master Data или в расчёте (аудит 13.12.2026). Заново — по Update prices. */
 function salesMeasureWrite(order,pre){
+ if(salesPricesHidden(order))return;
  (order&&order.lines||[]).forEach(l=>{
   const sig=salesMeasureSig(l,order),p=pre&&pre.get(l.id);
   if(l.measure&&l.measure.sig===sig&&l.measure.lites)return;
@@ -39709,6 +39829,8 @@ function salesLineSig(line,order){
    входят — их правка и есть запись, она сбрасывает посчитанное. */
 function salesMeasureFor(line,order){
  if(salesMeasureOff||salesBookRec||!order||!line||!line.measure&&!readOn())return null;
+ /* Цены скрыты — отпечаток не сойдётся (в нём снимок цен): верно то, что записал Save. */
+ if(line.measure&&salesPricesHidden(order))return line.measure;
  const sig=salesLineSig(line,order);
  let m=line.measure&&sig===line.measure.sig?line.measure:null;
  if(!m&&readOn()){const keep=readMemo('salesMeasureDraft',[],()=>new Map());m=keep.get(sig);if(!m){m=salesMeasureLive(line,order);keep.set(sig,m);}}
@@ -39755,7 +39877,7 @@ normalizeSalesOrderLine=function(line){
    Открытый заказ, станция, чужая вкладка, ввод, синхронизация — подождать. */
 const SALES_MEASURE_BATCH=10,SALES_MEASURE_SLICE=40;
 let salesMeasureRefreshAt=0,salesMeasureRefreshPending=[],salesMeasureRefreshLock='',salesMeasureRefreshTimer=null;
-function salesMeasureStale(o){return !!o&&(o.lines||[]).some(l=>!l.measure||l.measure.sig!==salesMeasureSig(l,o));}
+function salesMeasureStale(o){return !!o&&!salesPricesHidden(o)&&(o.lines||[]).some(l=>!l.measure||l.measure.sig!==salesMeasureSig(l,o));}
 /* Записать посчитанное пачкой: одна команда с областью этих заказов. */
 function salesMeasureRefreshWrite(list){
  const out={written:0,mismatch:[]},ids=list.map(p=>p.o.id);
@@ -59262,6 +59384,7 @@ function finExportButtonHTML(){
    счёт в Finance. */
 function finCustomerStrip(customerId){
  const c=salesFindCustomer(customerId);if(!c)return '';
+ if(typeof cloudPricesMissing==='function'&&cloudPricesMissing())return '';
  const x=finCustomerMoney(c.id);
  return `<div class="fin-customer-strip"><span>Balance <b>${finFmt(x.balance)}</b></span><span>Overdue <b class="${x.overdue>0?'fin-due':''}">${finFmt(x.overdue)}</b></span><span>Prepaid <b>${finFmt(x.prepaid)}</b></span><span>On account <b class="fin-deposit">${finFmt(x.deposit)}</b></span><button type="button" class="sm" ${onAct('click',finOpenAccount,String(c.id??''))}>Finance account</button></div>`;
 }
@@ -61323,7 +61446,7 @@ function salesListCalcCell(c,rows){
  if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
   const rev=cost+profit;return netTip(`<td class="sl-calc n"><small>Total</small><span data-sum="margin">${rev>0?esc(costPctText(profit/rev*100)):'<span class="mut">—</span>'}</span></td>`,net&&costPctText(net.pct));}
  if(c.k==='profit'&&kind==='sum')return netTip(cell(finFmt(finMoney(total))),net&&finFmt(finMoney(net.net)));
- if(kind!=='sum'&&!vals.length)return cell('<span class="mut">—</span>');
+ if(!vals.length&&(kind!=='sum'||c.money&&rows.some(r=>salesPricesHidden(r.o))))return cell('<span class="mut">—</span>');
  const x=kind==='sum'?total:kind==='avg'?total/vals.length:kind==='min'?Math.min(...nums):Math.max(...nums);
  const digits=Math.max(c.digits||0,kind==='avg'?1:0);
  return cell(c.money?finFmt(finMoney(x)):c.k==='weight'?esc(salesKgText(x)):x.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}));
@@ -77420,7 +77543,7 @@ function shippingLookupModel(o){
  });
  const seq=code=>{const s=(DB.station||[]).find(x=>x.code===code);return s?s.seq:-1;};
  return {q,free,where:[...where].sort((a,b)=>String(a[0]||'~').localeCompare(String(b[0]||'~'),undefined,{numeric:true})),shop:[...shop].sort((a,b)=>seq(a[0])-seq(b[0])),
-  extras:o.status!=='new'&&!o.onHold?q.extras.filter(e=>e.ready>0):[],takes:unitTakes(o),ps:q.ps.filter(shippingActive),due:shippingBalanceDue(o)?finOrderBalance(o).balance:0};
+  extras:o.status!=='new'&&!o.onHold?q.extras.filter(e=>e.ready>0):[],takes:unitTakes(o),ps:q.ps.filter(shippingActive),due:shippingBalanceDue(o)?finOrderBalance(o).balance||'':null};
 }
 function shippingLookupPickup(id){
  const o=salesRecord(id);if(!o)return;
@@ -77451,7 +77574,7 @@ function shippingLookupHTML(){
   +(m.extras.length?`<p class="mut">From stock · ${m.extras.map(e=>esc(salesExtraItemName(e.x))+' ×'+e.ready).join(', ')}</p>`:'')
   +(m.takes.length?`<p class="mut" data-lookup-takes>Cancelled · customer takes · ${m.takes.map(x=>'line '+x.line+' · '+x.pieces+' glass').join(', ')}</p>`:'')
   +(open&&m.shop.length?`<p class="mut" data-lookup-shop>In the shop · ${m.shop.map(([k,n])=>esc(k)+' '+n).join(' · ')} glass</p>`:'')
-  +(m.due?`<p class="shipping-lookup-bad" data-lookup-due>Balance due ${esc(finFmt(m.due))}</p>`:'')
+  +(m.due!=null?`<p class="shipping-lookup-bad" data-lookup-due>Balance due${m.due?' '+esc(finFmt(m.due)):''}</p>`:'')
   +`<div class="sales-toolbar">${m.ps.map(s=>`<button type="button" class="sm" data-lookup-ps ${onAct('click',shippingLookupGoPs,String(s.id))}>${esc(s.number)} · ${shippingStatus(s)}</button>`).join('')}<span class="sales-toolbar-sp"></span><button type="button" ${onAct('click',optimizationOpenOrder,String(o.id??''))}>Open order</button>${can?`<button type="button" class="pri" data-lookup-pickup ${onAct('click',shippingLookupPickup,String(o.id??''))}>Pickup packing slip${m.free.length?' · '+count(m.free.length):''}</button>`:''}<button type="button" aria-label="Close" ${onAct('click',shippingLookupClose)}>×</button></div></section>`};
 }
 
@@ -80420,7 +80543,7 @@ function shippingWithChecks(ids,method,printing,done){
   const checks=salesTransitionChecks(Object.assign({},o,{delivery:method}),'done').filter(c=>c.pay!=null||c.perOrder||!told.has(o.customerId)).map(c=>{
    const out=Object.assign({},c,{anyway:printing?'Print anyway':'Create anyway'});if(c.pay!=null||c.perOrder)return out;
    told.add(o.customerId);
-   const mine=ids.map(salesRecord).filter(x=>x&&x.customerId===o.customerId);
+   const mine=ids.map(salesRecord).filter(x=>x&&x.customerId===o.customerId);if(mine.some(salesPricesHidden))return out;
    out.rows=c.rows.concat([[mine.length>1?'These '+mine.length+' orders':'Order '+o.businessNumber,finFmt(finMoney(mine.reduce((s,x)=>s+Math.max(0,finOrderBalance(x).balance||0),0)))]]);
    return out;
   });
@@ -80479,8 +80602,8 @@ function shippingUnitQueue(u){const o=salesRecord(u.orderId);return shippingQueu
 /* Долг, который держит выдачу у cash-клиента (то же условие, что Take
    payment в salesTransitionChecks). Суммы на станции нет. */
 function shippingBalanceDue(o){
- const c=salesFindCustomer(o.customerId),terms=typeof finTermsFor==='function'?finTermsFor(o):paymentTermsFrom(c||{}),b=finOrderBalance(o);
- return terms.paymentMode!=='credit'&&b.balance!=null&&b.balance>0;
+ const c=salesFindCustomer(o.customerId),terms=typeof finTermsFor==='function'?finTermsFor(o):paymentTermsFrom(c||{});
+ return terms.paymentMode!=='credit'&&finOwes(o);
 }
 function shippingOpenTrips(){return (DB.shipment||[]).filter(s=>s.status==='planned').sort((a,b)=>a.date.localeCompare(b.date)||a.number.localeCompare(b.number));}
 /* Открытый PS клиента с ближайшей датой: сегодня или позже, иначе последний
@@ -87161,6 +87284,8 @@ function touch(){
   /* Журнал Master Data — по тому же набору изменений (erp/masterdata/md-log):
      пополнился — набор собирается заново, чтобы записи журнала ушли с правкой. */
   let diff=storageDiff(DB,only);if(typeof mdLogCapture==='function'&&mdLogCapture(diff))diff=storageDiff(DB,only);
+  /* Отметка «оплачен» для компьютеров без цен (erp/finance/pay-state) — той же записью. */
+  if(typeof finPayCapture==='function'&&finPayCapture(diff,only))diff=storageDiff(DB,only);
   const changes=storageColdApply(diff);
   /* Тесты: запись команды тронула таблицу раздела без его отметки — ошибка в консоли. */
   if(typeof window!=='undefined'&&window.GF_SCOPE_CHECK&&typeof sectionGuardCheck==='function')sectionGuardCheck(changes,!!only);
@@ -87537,6 +87662,8 @@ function storageExportParts(cold,archive){
    бы её (аудит Codex 08.11.2026, C6). */
 async function doExport(){
  if(!accessCan(ACCESS_ADMIN))return;
+ /* Цены заказов на этот компьютер не пришли — копия без них выглядела бы полной (erp/cloud-sync). */
+ if(typeof cloudPricesMissing==='function'&&cloudPricesMissing()){alert('Prices are hidden on this computer.\nNothing exported. Export from another one.');return;}
  await storageFlush();
  let cold=[],archive=[];
  if(storageIdb)try{cold=await storageColdAll();archive=await storageIdbArchiveAll();}catch(e){alert('Archive not read: '+e.message+'\nNothing exported. Try again when online.');return;}
