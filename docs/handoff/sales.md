@@ -1,6 +1,6 @@
 # Sales
 
-Раздел хендоффа: как устроено сейчас и правила владельца. Оглавление и «Общее» (читать всем) — [`docs/GLASS_ERP_HANDOFF.md`](../GLASS_ERP_HANDOFF.md).
+Как устроено сейчас и правила владельца. Оглавление и «Общее» (читать всем) — [хендофф](../GLASS_ERP_HANDOFF.md).
 
 Заказы и квоты: клиент, PO, Makeup, строки, фигуры, сервисы, цены, статусы, Hold и отмена юнитов, журнал заказа,
 бланки. Код `src/erp/sales/`, `src/erp/views/sales*.js`, фигуры `src/modules/shape/`; данные `DB.salesOrder`,
@@ -16,9 +16,9 @@
   Календарь Due date, By load — Production.
 - **Notes**: колонка Sales за Invoice, две строки, окно ввода по клику и правым кликом Note… (`salesNoteOpen`).
 - **Shape с чистого**: все входы зовут `shapeFreshUi()` (views/sales-shape-ui.js) — Designer, панели закрыты.
-- **PO у всех клиентов** (29–30.10): без PO Save — «Enter the Customer PO.»; Verify / батч / выдача старого заказа —
-  окно «PO missing» только с Back; квоте и черновику PO не нужен, Convert спрашивает PO. Галочка PO Required ни на что
-  не влияет — «Save as Draft и PO у всех» (2026-10).
+- **PO у всех клиентов**: без PO Save — «Enter the Customer PO.»; Verify / батч / выдача старого заказа —
+  окно «PO missing» только с Back; квоте и черновику не нужен, Convert спрашивает; галочка PO Required ни на что не
+  влияет. Занятый PO, просроченная квота, срок в прошлом — вопрос, не запрет (`salesPoTwin`, 25.12).
 - **Квота**: ревизии -R1, -R2, отправленная не меняется; Valid until 180 дней; Convert спрашивает ревизию.
 - **Save as Draft** — только в окне выхода; черновик пишется без проверок и ни в чём не участвует (батчи, Shipping,
   деньги, отчёты, склад), строка DRAFT жёлтая. **Copy** — копия заказа или квоты на 100 % содержания (PO,
@@ -89,8 +89,8 @@
 - **Своя форма стекла** (`line.liteShapes`, 22.12): её работы — только у этого стекла: счёт (`salesLineShapeParts`),
   маршрут, стикер, свой лист (`salesStepSheetLites`; в редакторе до Save — `salesLiteDraft`); размер и набор кромки — за строкой (`salesLitesFollowShape`); площадь юнита — по большему стеклу.
 - **Sandblast, Mirror** — 1 стеклу (`feature.surface`, `sales/mark-surface`, 22.12): Surface #1–#6; backer сзади, sealant — `edges`.
-- **Paste Excel Rows** в mm → 1/16″ по `=ROUND(mm/25.4*16,0)`; «1,042» и «1.042» — тысячи (1042 мм), «915,5» — дробь
-  (`salesExcelMm`, 01.12); frit «2 x 2 diamond», «4 x 4 diamond» (26.11).
+- **Paste Excel Rows** в mm и «914 mm» в строке → 1/16″ по `=ROUND(mm/25.4*16,0)`; «1,042», «1.042» — 1042 мм, «915,5» — дробь
+  (`salesExcelMm`); frit «2 x 2 diamond», «4 x 4 diamond».
 - **Митра** (27.11) — одна работа `miter` за одни деньги при любом угле: угол числом до десятой (> 0°, < 90°,
   `shapeMiterAngle`), в счёте одна строка Mitering; пределы цеха — карточка работы (`angleMin`/`angleMax`, 10°–45°),
   за ними — вопрос при Save (`salesMiterWarnings`).

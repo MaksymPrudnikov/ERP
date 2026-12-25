@@ -286,6 +286,9 @@ function salesOrderErrorBox(){return document.getElementById('e_sales_order')||s
    количества строк, посчитанные заранее. Они берутся, только если база и
    заказ с тех пор не менялись, иначе — всё заново, как у обычного Save. */
 const SALES_QTY_ASK=2000,SALES_QTY_MAX=10000,SALES_DIM_MAX=999;
+/* Другой живой заказ этого клиента с тем же PO (po — PO, который заказ получит). */
+function salesPoKey(o,po){return o.customerId+'|'+salesString(po!=null?po:o.customerPo).toLowerCase();}
+function salesPoTwin(o,po){const key=salesPoKey(o,po);return (DB.salesOrder||[]).find(x=>x.id!==o.id&&!salesIsQuote(x)&&x.status!=='cancelled'&&salesPoKey(x)===key)||null;}
 function salesOrderSaveCommand(opts){
  opts=opts||{};
  const e=salesOrderErrorBox();e.style.display='none';
@@ -315,12 +318,16 @@ function salesOrderSaveCommand(opts){
  /* 29.10.2026 — у всех клиентов: «PO для всех обязательно». */
  if(!salesIsQuote(soDraft)&&!String(soDraft.customerPo||'').trim())return fail(e,'Enter the Customer PO.');
  /* Тот же PO у того же клиента — чаще всего дубль (аудит 24.11.2026, О2):
-    вопрос, а не запрет — бывает и PO на несколько заказов. */
- if(soEdit==='new'&&!salesIsQuote(soDraft)){const po=String(soDraft.customerPo).trim().toLowerCase(),same=(DB.salesOrder||[]).find(o=>o.id!==soDraft.id&&!salesIsQuote(o)&&o.status!=='cancelled'&&o.customerId===soDraft.customerId&&String(o.customerPo||'').trim().toLowerCase()===po);
-  if(same&&!ask('PO '+String(soDraft.customerPo).trim()+' is already on order '+same.businessNumber+' of this customer.\n\nSave another order with it?')){render();return false;}}
+    вопрос, а не запрет — бывает и PO на несколько заказов. У сохранённого
+    заказа — только когда PO или клиента поменяли (25.12.2026). */
+ const fresh=!previousOrder||salesIsDraft(previousOrder);
+ if(!salesIsQuote(soDraft)&&(fresh||salesPoKey(previousOrder)!==salesPoKey(soDraft))){const same=salesPoTwin(soDraft);
+  if(same&&!ask('PO '+String(soDraft.customerPo).trim()+' is already on order '+same.businessNumber+' of this customer.\n\n'+(fresh?'Save another order with it?':'Save this order with it?'))){render();return false;}}
  /* Без Due date заказ не пишется (владелец 17.11.2026); Priority ставит её сам.
     Кроме переделки NCR: она — свой заказ без срока и в On time % не входит (правило Late, 16.11.2026). */
  if(!salesIsQuote(soDraft)&&!soDraft.remakeNcrId&&!String(soDraft.dueDate||'').trim())return fail(e,'Enter the Due Date.');
+ /* Срок в прошлом — чаще всего опечатка (02.11 вместо 02.01): вопрос, а не запрет, и только когда срок новый (25.12.2026). */
+ if(!salesIsQuote(soDraft)&&soDraft.dueDate&&soDraft.dueDate<finToday()&&(fresh||previousOrder.dueDate!==soDraft.dueDate)&&!ask('Due date '+docDate(soDraft.dueDate)+' is in the past.\n\nSave this order anyway?')){render();return false;}
  previousOrder=DB.salesOrder.find(o=>o.id===soDraft.id);
  const shippingError=shippingSaveGuard(soDraft,previousOrder);if(shippingError)return fail(e,shippingError);
  if(previousOrder&&previousOrder.customerId!==soDraft.customerId&&finOrderReceiptIds(soDraft.id).length)return fail(e,'This order has payment records. Its customer cannot change.');

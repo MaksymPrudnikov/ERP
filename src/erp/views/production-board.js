@@ -89,7 +89,7 @@ function prodBoard(){
      (erp/production/shop-load) берёт его отсюда, второго прохода нет. */
   loads.push({o,route});
   /* Всё стекло, которое ждёт батча, и у заказов, ещё не начатых в цеху, —
-     для строки To batch на Overview (аудит 19.10.2026, F03). */
+     для To batch на Overview (аудит 19.10.2026, F03) и плитки здесь: было 49 там и 0 тут (25.12.2026). */
   if(inProd||GLASS_WAITING_STATUSES.includes(o.status))queue+=counts.queue;
   if(!inProd)return;
   const urg=stationUrgency(o),t=Date.parse(o.dueDate||''),days=Number.isNaN(t)?99999:Math.floor(t/864e5);
@@ -174,7 +174,7 @@ function viewProdOrders(){
     Нет сверловки в работе — нет колонки DRILL. Плитки сверху — все. */
  const ahead=code=>infos.some(i=>{const t=i.x.route[code];return t&&t.n>t.p;});
  const cols=salesListColumns().filter(c=>c.station?ahead(c.station):c.k!=='queue'||total('queue')>0);
- const tiles=`<div class="pb-tiles"><div class="pb-tile q"><b>To batch</b><span>${total('queue').toLocaleString('en-US')}</span><small>in queue</small></div>`+(DB.station||[]).filter(s=>ahead(s.code)||total('st_'+s.code)>0).map(s=>{
+ const tiles=`<div class="pb-tiles"><div class="pb-tile q"><b>To batch</b><span>${prodQueueAll().toLocaleString('en-US')}</span><small>in queue</small></div>`+(DB.station||[]).filter(s=>ahead(s.code)||total('st_'+s.code)>0).map(s=>{
   const k='st_'+s.code,n=total(k),f=p.filters[k],on=!!f&&salesListFilterActive(f);
   const tare=[...new Set(infos.flatMap(i=>Object.keys(i.x.onAt[s.code]||{}).filter(Boolean)))],d=tare.length,word=tare.every(c=>/^S/.test(c))?(d===1?'skid':'skids'):(d===1?'dolly':'dollies');
   return `<button type="button" class="pb-tile${n?'':' zero'}${on?' sel':''}" data-prod-station="${esc(s.code)}" ${onAct('click',prodFocusStation,String(s.code??''))}><b>${esc(s.code)}</b><span>${n.toLocaleString('en-US')}</span><small>${s.code===cut?'in batches':'waiting'+(d?' · '+d+' '+word:'')}</small></button>`;

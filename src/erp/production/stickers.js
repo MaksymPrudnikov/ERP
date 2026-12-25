@@ -178,7 +178,7 @@ function stkDue(v){
 function stkHuman(k){return String(k).replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().toLowerCase().replace(/^./,c=>c.toUpperCase());}
 function stkVarValue(v){
  if(v==null||v==='')return '';if(typeof v==='boolean')return v?'Yes':'No';if(typeof v==='number')return String(Math.round(v*100)/100);
- const t=String(v);if(/^\d{4}-\d{2}-\d{2}(T|$)/.test(t)){const d=stkDue(t.slice(0,10));return d.day?d.weekday+' '+d.day:t;}
+ const t=String(v);if(/^\d{4}-\d{2}-\d{2}(T|$)/.test(t)){const d=stkDue(salesListIsoDay(t));return d.day?d.weekday+' '+d.day:t;}
  return t.replace(/\s*\n\s*/g,' ');
 }
 /* geo — геометрия стекла (у Recut со своим чертежом — его размер). */
@@ -197,7 +197,7 @@ function stkFill(text,d){return String(text||'').replace(/\{([^{}]{1,80})\}/g,(m
 function stkOrderData(o,l,li,geo){
  const due=stkDue(o.dueDate);
  return {order:o.businessNumber||'',line:li+1,customer:salesCustomerDisplay(o.customerId),po:o.customerPo||'',mark:l.mark||'',due:due.day,dueWeekday:due.weekday,
-  rush:['rush','critical'].includes(o.priority),priority:o.priority&&o.priority!=='normal'?(SALES_LIST_PRIORITY[o.priority]||''):'',delivery:salesDeliveryLabel(o.delivery),created:stkDue(String(o.createdAt||'').slice(0,10)).day,vars:stkVars(o,l,li,geo)};
+  rush:['rush','critical'].includes(o.priority),priority:o.priority&&o.priority!=='normal'?(SALES_LIST_PRIORITY[o.priority]||''):'',delivery:salesDeliveryLabel(o.delivery),created:stkDue(salesListIsoDay(o.createdAt)).day,vars:stkVars(o,l,li,geo)};
 }
 /* Одно стекло: название и код, толщина, закалка, HST, сторона покрытия,
    фрит и спандрел со своей стороной. Сторона берётся тем же контрактом, что

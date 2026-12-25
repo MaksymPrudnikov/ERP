@@ -35,7 +35,7 @@ function plListTable(list){
   columns:()=>[{k:'item',label:'Item',type:'text',v:r=>salesPriceTargetLabel(r.target,targets)},
    {k:'base',label:'Base',type:'text',v:base,cell:r=>`<span class="mono mut">${esc(base(r)||'—')}</span>`},
    {k:'price',label:'Price'+(list.rows.some(r=>(byKey.get(r.target)||{}).tiers)?' · all / by mm':''),type:'number',v:r=>r.price==null?'':r.price,cell:r=>price(r)},
-   {k:'at',label:'Changed',type:'date',def:false,v:r=>r.at?String(r.at).slice(0,10):''}],
+   {k:'at',label:'Changed',type:'date',def:false,v:r=>salesListIsoDay(r.at)}],
   row:i=>({attrs:' data-pl-row',last:`<button class="sm dl" title="Remove" ${onAct('click',plRemoveRow,String(list.id??''),String(i.x.id??''))}>×</button>`})})}</div>
   <div class="row" style="gap:8px;margin-top:8px"><select aria-label="Add price" style="max-width:360px" ${onAct('change',plAddRow,String(list.id??''),EL_VALUE)}>${plTargetOptions(targets,true,'')}</select><span class="mut">Empty price — next list decides. 0 is a price.</span></div>`;
 }

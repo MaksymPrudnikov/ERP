@@ -293,7 +293,7 @@ tr.st-top1 td{background:var(--blue2);font-weight:600}
 .pb-bar{height:7px;border-radius:5px;background:var(--surface-3);overflow:hidden;width:64px;display:inline-block;vertical-align:middle;margin-right:6px}
 .pb-bar i{display:block;height:100%;background:var(--green)}
 /* На 1280 полоска съедала место у «0 / 8» — оставалось «0…» (22.12.2026). */
-@media (max-width:1366px){.pb-bar{width:28px}}
+@media (max-width:1560px){.pb-bar{width:28px}}
 .pb-sub td{background:var(--surface-2);font-size:12.5px;padding-top:5px;padding-bottom:5px}
 /* Станции в Master Data: параллельные — столбиком в одном шаге */
 .sf-step{width:64px}

@@ -129,7 +129,7 @@ function mdPeekHTML(){
  return `<aside class="md-peek" data-md-peek="${esc(mdPeek)}"><div class="md-peek-sec">${esc(label)}</div><h4>${raw(title)}</h4>
   <div class="md-peek-chips">${x.active===false?'<span class="pill warn">inactive</span>':''}${p.miss.map(m=>`<span class="pill warn">${esc(m)}</span>`).join('')}${!p.miss.length&&x.active!==false?'<span class="pill ok">complete</span>':''}</div>
   <dl class="md-kv">${p.facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v==null||v===''?'<span class="mut">—</span>':raw(v)}</dd>`).join('')}</dl>
-  <div class="md-peek-sec">Last change</div><div class="mut">${last?raw(last.what+(last.field?' · '+last.field:'')+' · '+(last.by||'—')+' · '+String(last.at).slice(0,10)):'No changes logged'}</div>
+  <div class="md-peek-sec">Last change</div><div class="mut">${last?raw(last.what+(last.field?' · '+last.field:'')+' · '+(last.by||'—')+' · '+salesListIsoDay(last.at)):'No changes logged'}</div>
   <div class="row"><button class="pri" ${onAct('click',mdCatalogOpen,String(t??''),String(id??''))}>${t==='surroundRecipe'?'Open recipe':'Open card'}</button><button ${onAct('click',mdPeekClose)}>Close</button></div></aside>`;
 }
 /* Открыта карточка строки каталога (форма своего списка). */
