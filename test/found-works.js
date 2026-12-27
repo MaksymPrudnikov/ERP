@@ -170,5 +170,41 @@ module.exports=async function({page,eq}){
   const out=[];for(const k of ['rect','plain'])for(const u of ['in','mm','both']){if(k==='rect'){tab='configurators';openShapeNew('rectangle');sDraft.w='48';sDraft.h='40';}else{fwOpen();await fwLoad('plain');}sShapeUnits=u==='in'?'':u;out.push(over());}
   sShapeUnits='';sEdit=null;sDraft=null;salesBridge=null;return out;
  }),Array(6).fill([true,'']));
+ /* Сцепленные вырезы (владелец, 27.12.2026: «как оно посчитало размер нотчи? их там 2 и с разными размерами»): зубец между ними на 1/4″ ниже
+    линии края — программа писала «17 3/16 × 5 3/4 · × 2». Число вырезов и цена прежние. */
+ const zig=[[0,7.5],[13.375,0],[41.875,0],[50.0625,14.5625],[33.3125,24.375],[26.6875,24.375],[22.25,17.6875],[16.125,21.125],[12.75,15.0625],[6.25,18.625]];
+ eq('два выреза с зубцом: у каждого свой размер по его стенкам, как бы высоко ни был зубец; ступенчатый паз — части по отдельности',await t.p.evaluate(zig=>{
+  const at=P=>shapeFoundWorks(fwDef2(P)).map(w=>w.size+' ×'+w.n+' '+w.where),up=v=>zig.map((q,i)=>i===7?[q[0],q[1]+v]:q);
+  return {zig:at(zig),up:[.2,.35].map(v=>shapeFoundWorks(fwDef2(up(v))).map(w=>w.size).sort()),slot:at([[0,0],[60,0],[60,48],[40,48],[40,45],[37,45],[37,40],[29,40],[29,45],[26,45],[26,48],[0,48]]),hw:shapeFoundWorks(fwDef2(zig)).map(shapeFoundHardware)};
+ },zig),{zig:['8 × 7 ×1 Top left corner','7 7/16 × 6 15/16 ×1 Top left corner'],up:[['7 7/16 × 7 1/8','8 × 7 1/8'],['7 7/16 × 7 1/4','8 × 7 3/16']],slot:['3 × 3 ×1 Top side','8 × 5 ×1 Top side','3 × 3 ×1 Top side'],hw:[false,false]});
+ /* Подпись — как любая на чертеже (владелец: «не могу выбрать нотч… скрыть или передвинуть… или даже уменьшить»). Мышью. */
+ await t.p.evaluate(async zig=>{fwOpen();fwDef2(zig);await fwLoad('tmp');document.querySelector('[data-found-add]').click();},zig);
+ const labels=()=>t.p.evaluate(()=>[...document.querySelectorAll('#shapeLivePreview [data-layout-key^="found:"]')].map(e=>{e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {t:(e.querySelector('text')||e).textContent.trim(),x:r.x+r.width/2,y:r.y+r.height/2,w:r.width};})),
+  press=async(x,y)=>{await t.p.mouse.move(x,y,{steps:4});await t.p.mouse.down();await t.p.waitForTimeout(90);await t.p.mouse.up();await t.p.waitForTimeout(180);},
+  tool=async n=>{const q=await t.p.evaluate(n=>{const b=[...document.querySelectorAll('.shape-layout-menu .shape-dim-btn')].find(b=>b.textContent.trim()===n);if(!b)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];},n);if(!q)throw new Error('no '+n);await press(...q);};
+ const seen={};let L=await labels();await press(L[0].x,L[0].y);seen.menu=await t.p.evaluate(()=>[...document.querySelectorAll('.shape-layout-menu .shape-dim-btn')].map(b=>b.textContent.trim()).join(' '));
+ await tool('A−');await tool('A−');seen.small=(await labels())[0].w<L[0].w*.85;L=await labels();
+ await t.p.mouse.move(L[0].x,L[0].y);await t.p.mouse.down();await t.p.mouse.move(L[0].x+60,L[0].y+70,{steps:8});await t.p.waitForTimeout(60);await t.p.mouse.up();await t.p.waitForTimeout(200);
+ const M=await labels();seen.moved=[M[0].x-L[0].x>40,M[0].y-L[0].y>40];await press(M[1].x,M[1].y);await tool('Hide');seen.hidden=await t.p.evaluate(()=>document.querySelector('.shape-hidden-layout').innerText.replace(/\s+/g,' '));
+ eq('подпись выреза: меню, A−, сдвиг и Hide мышью; скрытой нет на печати, работа и маршрут на месте; после Save всё помнится, Show возвращает',Object.assign(seen,await t.p.evaluate(()=>{
+  saveShape(true);const html=salesLineDrawing(soDraft.lines[0],null,null,soDraft).html,out={print:['>NOTCH 8 × 7<','>NOTCH 7 7/16 × 6 15/16<'].map(x=>html.includes(x)),rows:fwRows().map(r=>r.slice(0,2)),route:fwRoute()};
+  salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();const m=sDraft.drawingLayout,k=Object.keys(m).filter(x=>/^found:/.test(x));out.kept=[k.length,k.some(x=>m[x].scale===.8&&m[x].dx>0),k.some(x=>m[x].hide)];
+  document.querySelector('[data-layout-show]').click();out.shown=document.querySelectorAll('#shapeLivePreview .shape-layout-item[data-layout-key^="found:"]').length;sEdit=null;sDraft=null;salesBridge=null;return out;
+ })),{menu:'A− A+ ↻ Hide Reset',small:true,moved:[true,true],hidden:'Hidden Show NOTCH 7 7/16 × 6 15/16',print:[true,false],rows:[['CNC notch',2]],route:['CNC NOTCH 8 × 7 + NOTCH 7 7/16 × 6 15/16'],kept:[2,true,true],shown:2});
+ /* До v5.446 оба выреза добавляли одной работой под местом всей выемки: без переноса она уходила из маршрута сразу, а из счёта — при
+    первом Save, у строки в батче молча. 'n:132,172' — ключ, записанный v5.445. */
+ eq('заказ, где два выреза добавлены одной работой (v5.445): в счёте и маршруте оба, Save не спрашивает, вид прежний; × снимает только свой; «не нужно» остаётся за обоими',await t.p.evaluate(async zig=>{
+  fwOpen();fwDef2(zig);await fwLoad('tmp');document.querySelector('[data-found-add]').click();saveShape();const s=()=>salesShapeByRef(soDraft.lines[0].shapeRef),see=()=>[fwRows().map(r=>r.slice(0,2)),fwRoute(),salesFoundWarnings(soDraft).length],out={};
+  const old=how=>{s().foundWorks={'n:132,172':how};touch();return see();};out.hand=old('hand');out.skip=old('skip');out.cnc=old('cnc');
+  salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();out.panel=[!!document.querySelector('[data-found]'),document.querySelectorAll('.shape-found-row.done').length];
+  document.querySelector('.shape-found-x').click();saveShape();out.one=[!!salesDialog].concat(see());sEdit=null;sDraft=null;salesBridge=null;return out;
+ },zig),{hand:[[['Hand notch',2]],['DRILL NOTCH 8 × 7 + NOTCH 7 7/16 × 6 15/16'],0],skip:[[],[''],0],cnc:[[['CNC notch',2]],['CNC NOTCH 8 × 7 + NOTCH 7 7/16 × 6 15/16'],0],panel:[false,2],one:[false,[['CNC notch',1]],['CNC NOTCH 7 7/16 × 6 15/16'],0]});
+ eq('правили 2D sketch — подпись осталась за своим вырезом: сдвиг и размер те же, у соседа — по умолчанию',await t.p.evaluate(()=>{
+  const cut=(w,x)=>[[0,0],[x,0],[x,3],[x+6,3],[x+6,0],[w-14,0],[w-14,5],[w-6,5],[w-6,0],[w,0],[w,48],[0,48]],draw=P=>{const s=ShapeSketch.empty(),ids=P.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);ids.forEach((q,i)=>ShapeSketch.addSide(s,q,ids[(i+1)%ids.length],null));return s;},
+   save=s=>{shapeSketchOpen();shapeSketchWin.app.set(s);document.querySelector("[data-sk='save']").click();},key=n=>shapeFoundLayoutKey(sDraft,shapeFoundWorks(sDraft).find(w=>w.size===n)),rec=n=>(sDraft.drawingLayout||{})[key(n)]||null;
+  fwOpen();save(draw(cut(60,10)));shapeLayoutSet(key('8 × 5'),40,24);const was=rec('8 × 5');
+  const s=JSON.parse(JSON.stringify(shapeNormalizeSource(sDraft.source).sketch));cut(72,17).forEach((q,i)=>Object.assign(s.P[i],{x:q[0],y:q[1]}));s.D=[];save(s);
+  const out=[was,rec('8 × 5'),rec('6 × 3')];sEdit=null;sDraft=null;salesBridge=null;return out;
+ }),[{dx:40,dy:24},{dx:40,dy:24},null]);
  eq('found-works: без ошибок страницы',t.errs,[]);await t.c.close();
 };

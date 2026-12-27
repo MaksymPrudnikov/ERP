@@ -10,10 +10,11 @@
    IN : форма (контур DXF, 2D sketch, Custom), выбор человека def.foundWorks
    OUT: shapeDxfCutouts — вырезы файла в координатах лежащей фигуры;
         shapeFoundWorks — найденное: [{key, kind, name, where, w, h, dia, n, points, at, marked}]; marked — на выемке уже стоит
-        петля, клемма или патч, поставленные руками: работа посчитана меткой;
+        петля, клемма или патч, поставленные руками: работа посчитана меткой; shapeFoundPick — выбор человека для неё;
         shapeFoundPicked — то, что человек добавил, с выбранным способом; shapeFoundAs — найденное с этим способом;
         shapeFoundName — имя работы с выбором: «Hinge 2 1/2 × 1 3/4»; shapeFoundHardware — выемка может быть под фурнитуру;
         shapeFoundMids — середины выемок на кромке: размеры сторон файла DXF идут до них (shape/slope, shapeSharpEnds);
+        shapeFoundLayoutKey — ключ подписи на чертеже: по нему её двигают, меняют размер и прячут;
         shapeFoundInnerEdges — стороны простой выемки: её размер уже в подписи;
         shapeNormalizeFoundWorks — выбор человека из сохранённой формы;
         shapeFoundMemo / shapeFoundFollow — до и после правки чертежа или поворота: работа остаётся за своей выемкой
@@ -25,7 +26,7 @@ var SHAPE_FOUND_HARDWARE={hinge:'Hinge',clamp:'Clamp',patch:'Patch'},SHAPE_FOUND
 var SHAPE_FOUND_WIDE=12;
 /* Метка фурнитуры на стенке выемки или до 1″ от неё — про эту выемку. */
 var SHAPE_FOUND_NEAR=1;
-function shapeFoundHardware(w){return w.kind==='notch'&&w.n===1&&w.w<=SHAPE_FOUND_WIDE;}
+function shapeFoundHardware(w){return w.kind==='notch'&&w.n===1&&!w.step&&w.w<=SHAPE_FOUND_WIDE;}
 /* Имя и размер работы — всегда в дюймах: их же печатают Services, счёт и маршрут. Единицы чертежа — только у подписи на нём. */
 function shapeFoundIn(v){return frac16(v);}
 function shapeFoundDrawText(w,text){
@@ -114,6 +115,26 @@ function shapeFoundPockets(P,orient){
   });
   return out;
 }
+/* Поворот контура в точке i: меньше нуля — внутрь стекла. */
+function shapeFoundTurn(P,i,orient){
+  var n=P.length,p=P[(i-1+n)%n],c=P[i],q=P[(i+1)%n];
+  return ((c[0]-p[0])*(q[1]-c[1])-(c[1]-p[1])*(q[0]-c[0]))*orient/(Math.hypot(c[0]-p[0],c[1]-p[1])*Math.hypot(q[0]-c[0],q[1]-c[1]));
+}
+/* Сцепленные вырезы — каждый сам по себе (владелец, 27.12.2026: «их там 2 и с разными размерами»): зубец между ними не достал до
+   линии края на 1/4″, и оба шли одной выемкой «17 3/16 × 5 3/4 · × 2». Их столько, сколько раз контур уходит внутрь («дабл — это
+   два, клиент платит за каждую», 02.09.2026); закругление и сверловка угла выемку не делят. */
+function shapeFoundSplit(P,k,orient){
+  var out=[],from=0,end=null,last=null,inside=false,put=function(to){out.push({run:k.run.slice(from,to+1),side:k.side,step:true,linkA:from>0||k.linkA,linkB:to<k.run.length-1||k.linkB});};
+  k.run.forEach(function(i,j){
+    if(!j||j===k.run.length-1)return;var t=shapeFoundTurn(P,i,orient);
+    if(t<-1e-6){if(!inside&&end!=null){put(end);from=last;end=null;}inside=true;}
+    else if(t>.35&&!P[i].round){if(inside){inside=false;end=j;}last=j;}
+  });
+  put(k.run.length-1);return out;
+}
+/* Выбор человека для выемки. До v5.446 сцепленные вырезы добавляли одной работой, под местом всей выемки (was): без неё они молча уходили
+   из счёта и маршрута при первом же Save (27.12.2026). */
+function shapeFoundPick(pick,w){return pick&&(pick[w.key]||w.was&&pick[w.was])||'';}
 function shapeFoundWorks(def){
   def=normalizeShapeDef(def||{});if(def.type==='smart'&&!shapeIsDxfSource(def))return [];
   var dxf=shapeIsDxfSource(def),lay=dxf?def.source.lay:null,P=null,out=[];
@@ -130,7 +151,14 @@ function shapeFoundWorks(def){
     var V=[],round=function(p){p.round=true;return p;};
     S.forEach(function(s,i){var was=S[(i-1+S.length)%S.length].arc;if(s.arc&&half.indexOf(i)<0)V=V.concat(shapeFoundArcPts(s).slice(0,-1).map(round));else V.push(was?round(s.a.slice()):s.a.slice());});
     V=V.filter(function(p,i){var a=V[(i-1+V.length)%V.length],b=V[(i+1)%V.length];return !half.length||!half.some(function(h){return S[h].a[0]===p[0]&&S[h].a[1]===p[1]||S[h].b[0]===p[0]&&S[h].b[1]===p[1];})||!shapeOnLine(a,b,p);});
-    shapeFoundPockets(V,orient).forEach(function(k){var w=shapeFoundPocket(V,k,orient,box,lay,S);if(w)out.push(w);});
+    var pockets=shapeFoundPockets(V,orient),make=function(k){return shapeFoundPocket(V,k,orient,box,lay,S);};
+    pockets.forEach(function(k){
+      k.linkA=pockets.some(function(o){return o!==k&&o.run[o.run.length-1]===k.run[0];});k.linkB=pockets.some(function(o){return o!==k&&o.run[0]===k.run[k.run.length-1];});
+      var parts=shapeFoundSplit(V,k,orient),whole=make(k),works=parts.length>1&&whole?parts.map(make):[];if(!whole)return;
+      /* Место у частей общее; часть не меряется (щель, дуга) — выемка целиком, со счётом ступеней. */
+      if(works.length&&works.every(function(w){return w&&w.kind==='notch';}))works.forEach(function(w){w.where=whole.where;w.was=whole.key;out.push(w);});
+      else{if(whole.kind==='notch')whole.n=parts.length;out.push(whole);}
+    });
   }
   shapeDxfCutouts(def).forEach(function(c){
     var m=[c.x+c.width/2,c.y+c.height/2],size=f(c.size[0])+' × '+f(c.size[1])+(c.cornerRadius>0?' · R '+f(c.cornerRadius):'');
@@ -151,7 +179,8 @@ function shapeFoundMark(def,works){
 /* Считает метка, а не найденное: вид не выбран или выбрана фурнитура. Нотч, добавленный человеком, остаётся своей работой. */
 function shapeFoundByMark(w,how){return !!w.marked&&(!how||!!SHAPE_FOUND_HARDWARE[how]);}
 /* Размер выемки — длина × глубина, как её назовёт человек: у нотча с ровным дном сверловка углов размера не меняет (6 × 3, а не
-   6 1/4 × 3 1/8), у «ключа» и круглого паза длина — самое широкое место. Ступеней столько, сколько раз контур уходит внутрь («дабл — это два, клиент платит за каждую», 02.09.2026); закругление и сверловка угла ступенью не считаются. */
+   6 1/4 × 3 1/8), у «ключа» и круглого паза длина — самое широкое место. Рядом с другим вырезом угла стекла нет — размер по двум
+   стенкам, эти числа стоят и на чертеже (27.12.2026: 7 3/8 × 7 1/16 и 8 × 7). */
 /* Радиус, нарисованный мелкими отрезками, дугой не складывается: выемка по окружности — то же полуотверстие. */
 function shapeFoundRound(R){
   var n=R.length,a=R[0],m=R[Math.floor(n/2)],b=R[n-1],d=2*(a[0]*(m[1]-b[1])+m[0]*(b[1]-a[1])+b[0]*(a[1]-m[1]));if(n<7||Math.abs(d)<1e-9)return null;
@@ -182,6 +211,8 @@ function shapeFoundPocket(P,k,orient,box,lay,S){
       /* Длина — вдоль длинной стороны, глубина — поперёк неё: у косого угла так стоят числа и на чертеже. */
       var s0=da>=db?pre:post,s1=da>=db?a:b,sl=Math.hypot(s1[0]-s0[0],s1[1]-s0[1]);w=Math.max(da,db);
       var e=da>=db?b:a;h=Math.abs((e[0]-s0[0])*(s1[1]-s0[1])-(e[1]-s0[1])*(s1[0]-s0[0]))/sl;
+      var inner=R.slice(1,-1),v=!(k.linkA||k.linkB)?null:inner.length===1?inner[0]:inner.every(function(p){return p.round;})?fabLineIntersection(R[0],R[1],R[R.length-2],R[R.length-1]):null;
+      if(v){var wa=Math.hypot(v[0]-a[0],v[1]-a[1]),wb=Math.hypot(v[0]-b[0],v[1]-b[1]);w=Math.max(wa,wb);h=Math.min(wa,wb);}
     }
   }
   if(!corner){
@@ -193,13 +224,8 @@ function shapeFoundPocket(P,k,orient,box,lay,S){
     else if(flat){h=flat;if(ta||tb){var la=ta?ta.p:a,lb=tb?tb.p:b;w=Math.hypot(lb[0]-la[0],lb[1]-la[1]);}
     }else w=Math.max.apply(null,along)-Math.min.apply(null,along);
   }
-  var steps=0,inside=false;
-  k.run.slice(1,-1).forEach(function(i){
-    var p=P[(i-1+n)%n],q=P[(i+1)%n],t=((P[i][0]-p[0])*(q[1]-P[i][1])-(P[i][1]-p[1])*(q[0]-P[i][0]))*orient/(Math.hypot(P[i][0]-p[0],P[i][1]-p[1])*Math.hypot(q[0]-P[i][0],q[1]-P[i][1]));
-    if(t<-1e-6){if(!inside)steps++;inside=true;}else if(t>.35&&!P[i].round)inside=false;
-  });
   var m=corner?x:[(a[0]+b[0])/2,(a[1]+b[1])/2],far=R.slice().sort(function(p,q){return off(q)-off(p);})[0];
-  return {key:shapeFoundKey('n',[(a0[0]+b0[0])/2,(a0[1]+b0[1])/2],lay),kind:'notch',name:'Notch '+shapeFoundIn(w)+' × '+shapeFoundIn(h),size:shapeFoundIn(w)+' × '+shapeFoundIn(h),ends:corner?[a,b]:[ta?ta.edge:a,tb?tb.edge:b],where:shapeFoundWhere(m,box,corner,a,b,orient),corner:corner,w:w,h:h,n:Math.max(1,steps),points:corner?(ta?[a]:[]).concat(R,tb?[b]:[],[x]):R,at:far,mouth:m};
+  return {key:shapeFoundKey('n',[(a0[0]+b0[0])/2,(a0[1]+b0[1])/2],lay),kind:'notch',name:'Notch '+shapeFoundIn(w)+' × '+shapeFoundIn(h),size:shapeFoundIn(w)+' × '+shapeFoundIn(h),ends:corner?[a,b]:[ta?ta.edge:a,tb?tb.edge:b],where:shapeFoundWhere(m,box,corner,a,b,orient),corner:corner,w:w,h:h,n:1,step:!!k.step,points:corner?(ta?[a]:[]).concat(R,tb?[b]:[],[x]):R,at:far,mouth:m};
 }
 /* Ключ выбора — место, а место меняется: нотч сдвинули на 1/16″, стекло стало шире, фигуру положили на другую кромку (середина на
    1/16″ округлялась в соседнюю клетку) — и добавленная работа молча уходила из счёта и маршрута (аудит 23.12.2026, №9). Выемку
@@ -209,9 +235,15 @@ function shapeFoundWalls(def,w){
   var keys=def.source&&def.source.keys||[],on=function(p){return w.points.some(function(q){return Math.hypot(p[0]-q[0],p[1]-q[1])<1/64;});};
   return shapeDxfPhysicalEdges(def).filter(function(e){return on(e.p1)&&on(e.p2);}).map(function(e){return keys[+e.id.slice(3)-1]||e.id;});
 }
+/* Подпись держится за первую стенку выемки: её номер живёт при правке 2D sketch (sketch-source) и при повороте; у Custom и выреза
+   внутри стекла — место. */
+function shapeFoundLayoutKey(def,w){
+  var on=function(p){return w.points.some(function(q){return Math.hypot(p[0]-q[0],p[1]-q[1])<1/64;});},e=w.kind==='cutout'||!shapeIsDxfSource(def)?null:shapeDxfPhysicalEdges(def).find(function(e){return on(e.p1)&&on(e.p2);});
+  return 'found:'+(e?e.id:String(w.key).replace(/,/g,'_'));
+}
 function shapeFoundMemo(def){
   var pick=def&&def.foundWorks;if(!pick||!shapeIsDxfSource(def))return [];
-  return shapeFoundWorks(def).filter(function(w){return pick[w.key];}).map(function(w){return {how:pick[w.key],kind:w.kind,walls:shapeFoundWalls(def,w)};});
+  return shapeFoundWorks(def).filter(function(w){return shapeFoundPick(pick,w);}).map(function(w){return {how:shapeFoundPick(pick,w),kind:w.kind,walls:shapeFoundWalls(def,w)};});
 }
 /* Сколько добавленных работ осталось без выемки: линию удалили. */
 function shapeFoundFollow(def,was){
@@ -245,6 +277,6 @@ function shapeFoundInnerEdges(def){
 }
 function shapeFoundPicked(def){
   var pick=def&&def.foundWorks;if(!pick||!Object.keys(pick).length)return [];
-  return shapeFoundWorks(def).filter(function(w){return pick[w.key]&&pick[w.key]!=='skip'&&!shapeFoundByMark(w,pick[w.key]);}).map(function(w){return shapeFoundAs(w,pick[w.key]);});
+  return shapeFoundWorks(def).filter(function(w){var how=shapeFoundPick(pick,w);return how&&how!=='skip'&&!shapeFoundByMark(w,how);}).map(function(w){return shapeFoundAs(w,shapeFoundPick(pick,w));});
 }
 function shapeFoundAs(w,how){return Object.assign({},w,{how:how,name:shapeFoundName(w,how),n:SHAPE_FOUND_HARDWARE[how]?1:w.n});}

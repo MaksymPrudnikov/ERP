@@ -26,7 +26,7 @@ function shapeFoundList(){
   if(!shapeFoundKept||shapeFoundKept.key!==key)shapeFoundKept={key:key,list:shapeFoundWorks(sDraft)};
   return shapeFoundKept.list;
 }
-function shapeFoundNew(){var p=sDraft&&sDraft.foundWorks||{};return shapeFoundList().filter(function(w){return !p[w.key]&&!shapeFoundByMark(w);});}
+function shapeFoundNew(){var p=sDraft&&sDraft.foundWorks||{};return shapeFoundList().filter(function(w){return !shapeFoundPick(p,w)&&!shapeFoundByMark(w);});}
 /* Новый файл — рамка с чистого листа: галочка и вид прежнего файла не переходят. Снятое Ø 7/8 убирало отверстия Ø 7/8 нового
    чертежа со стекла, из счёта и из маршрута (аудит 23.12.2026, №3). */
 function shapeFoundOpen(){sFoundPick={shape:'',off:{},how:{},later:false};if(shapeFoundNew().length||salesFoundHoles(sDraft).length){sWorkspaceTab='cutout';shapeFoundState().later=false;}}
@@ -43,7 +43,7 @@ function shapeFoundBill(build){
   return salesPerGlassRows(line,build,order,on).reduce(function(sum,row){var rate=salesChargePricingState(line,row,order).effectiveRate;return sum==null||rate==null?null:sum+salesChargeUnitAmount(row,rate);},0);
 }
 /* Что выбрано сейчас: добавленное, выбор в рамке или предложение программы. */
-function shapeFoundNow(w){var p=(sDraft.foundWorks||{})[w.key];return p&&p!=='skip'?p:shapeFoundState().how[w.key]||salesFoundSuggest(w,shapeFoundList());}
+function shapeFoundNow(w){var p=shapeFoundPick(sDraft.foundWorks,w);return p&&p!=='skip'?p:shapeFoundState().how[w.key]||salesFoundSuggest(w,shapeFoundList());}
 function shapeFoundSelect(w,how,act){
   var hows=shapeFoundHows(w),like=salesFoundModels(w).map(function(m){return m.name;}),tip=like.length?'Same size as '+like.slice(0,3).join(', ')+(like.length>3?' +'+(like.length-3):''):'';
   if(hows.length<2)return `<b class='shape-found-kind'>${esc(hows[0][1])}</b>`;
@@ -75,7 +75,7 @@ function shapeFoundHoleRow(h){
 function shapeFoundMoney(v){return v==null?'—':'$'+v.toFixed(2).replace(/\.00$/,'');}
 /* Одинаковое на одной стороне с одним видом — вместе: две петли двери меняются одним щелчком. */
 function shapeFoundGroups(list){
-  var by={},out=[];list.forEach(function(w){var k=[w.kind,w.size,w.where,w.n,shapeFoundNow(w),(sDraft.foundWorks||{})[w.key]||'',shapeFoundState().off[w.key]?1:0].join('|');if(!by[k])out.push(by[k]=[]);by[k].push(w);});
+  var by={},out=[];list.forEach(function(w){var k=[w.kind,w.size,w.where,w.n,shapeFoundNow(w),shapeFoundPick(sDraft.foundWorks,w),shapeFoundState().off[w.key]?1:0].join('|');if(!by[k])out.push(by[k]=[]);by[k].push(w);});
   return out;
 }
 function shapeFoundKeys(g){return g.map(function(w){return w.key;}).join(' ');}
@@ -111,10 +111,10 @@ function shapeFoundPanelHTML(){
       var w=g[0],keys=shapeFoundKeys(g);
       return `<div class='shape-found-row'><input type='checkbox' aria-label='${esc(shapeFoundName(w,shapeFoundNow(w)))}' ${s.off[w.key]?'':'checked'} ${onAct('change',shapeFoundToggle,keys,EL_CHECKED)}>${shapeFoundPic(w)}${shapeFoundSelect(w,shapeFoundNow(w),onAct('change',shapeFoundHowSet,keys,EL_VALUE))}${shapeFoundSizeHTML(g,num)}<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b></div>`;}).join('')}
       <div class='shape-found-foot'><button type='button' class='pri' data-found-add ${n||drill.length<holes.length?'':'disabled'} ${onAct('click',shapeFoundAdd)}>${(n>1?'Add '+n+' to Services':'Add to Services')+(n&&sum!=null?' · '+shapeFoundMoney(sum):'')}</button><button type='button' data-found-later ${onAct('click',shapeFoundLater)}>Not now</button></div></div>`;
-  var done=shapeFoundGroups(all.filter(function(w){return p[w.key]&&!shapeFoundByMark(w,p[w.key]);}));
+  var done=shapeFoundGroups(all.filter(function(w){var how=shapeFoundPick(p,w);return how&&!shapeFoundByMark(w,how);}));
   return ask+(done.length?`<div class='shape-found-list'>${done.map(function(g){
-    var w=g[0],keys=shapeFoundKeys(g),skip=p[w.key]==='skip';
-    return `<div class='shape-found-row done${skip?' skip':''}' data-found-row='${esc(keys)}'>${shapeFoundPic(w)}${skip?`<b class='shape-found-kind'>Not added</b>`:shapeFoundSelect(w,p[w.key],onAct('change',shapeFoundChange,keys,EL_VALUE))}${shapeFoundSizeHTML(g)}${skip?`<button type='button' class='sm' ${onAct('click',shapeFoundBack,keys)}>+ Add</button>`:`<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b><button type='button' class='shape-found-x' aria-label='Remove ${esc(shapeFoundName(w,p[w.key]))}' ${onAct('click',shapeFoundChange,keys,'skip')}>×</button>`}</div>`;}).join('')}</div>`:'');
+    var w=g[0],keys=shapeFoundKeys(g),how=shapeFoundPick(p,w),skip=how==='skip';
+    return `<div class='shape-found-row done${skip?' skip':''}' data-found-row='${esc(keys)}'>${shapeFoundPic(w)}${skip?`<b class='shape-found-kind'>Not added</b>`:shapeFoundSelect(w,how,onAct('change',shapeFoundChange,keys,EL_VALUE))}${shapeFoundSizeHTML(g)}${skip?`<button type='button' class='sm' ${onAct('click',shapeFoundBack,keys)}>+ Add</button>`:`<b class='shape-found-price'>${shapeFoundMoney(shapeFoundPrice(g))}</b><button type='button' class='shape-found-x' aria-label='Remove ${esc(shapeFoundName(w,how))}' ${onAct('click',shapeFoundChange,keys,'skip')}>×</button>`}</div>`;}).join('')}</div>`:'');
 }
 function shapeFoundAgain(){shapeFoundState().later=false;render();}
 /* Спросить сразу, у самой фигуры (владелец, 23.12.2026: «если не сохранить правильно, то фигура и не получит сервис — зачем вести аж
@@ -146,14 +146,14 @@ function shapeFoundSpot(T,from,dir,w,outline,extra){
 }
 function shapeFoundMarksSvg(T,under){
   if(!sDraft||T.collect||T.metric)return '';
-  T=Object.assign({},T,{found:[],foundLines:[]});var screen=!!shapeDimUi,p=sDraft.foundWorks||{},all=shapeFoundList(),out='',extra=[];
+  T=Object.assign({},T,{found:[],foundLines:[]});var screen=!!shapeDimUi,lay={layout:sDraft.drawingLayout||{},interactive:screen,layoutSelected:screen&&sLayoutEdit?sLayoutEdit.key:null,vw:T.vw},p=sDraft.foundWorks||{},all=shapeFoundList(),out='',extra=[];
   var outline=T.px||(T.P||[]).map(function(q){return shapeAt(T,q);});if(!outline.length)return '';
   String(under||'').replace(/<circle\b[^>]*>/g,function(m){var at=function(k){var r=m.match(new RegExp('\\b'+k+"=['\"]([-\\d.]+)"));return r?+r[1]:NaN;},x=at('cx'),y=at('cy'),r=at('r');if([x,y,r].every(isFinite))extra.push({x:x-r-2,y:y-r-2,w:2*r+4,h:2*r+4});return m;});
   /* Строка отверстий и размеры выбранного уже стоят. */
   extra=extra.concat(shapeSvgNumBoxes(String(under||'').replace(/<g[^>]*transform=['"](?:translate|rotate)[\s\S]*?<\/g>/g,'')));
   all.forEach(function(w){if(w.kind!=='cutout')return;var b=fabEdgeBounds(w.points.map(function(q){return shapeAt(T,q);}));extra.push({cut:w.key,x:b.minX-2,y:b.minY-2,w:b.maxX-b.minX+4,h:b.maxY-b.minY+4});});
   all.forEach(function(w,i){
-    var how=p[w.key],byMark=shapeFoundByMark(w,how),fresh=!how&&screen&&!byMark,kind=byMark?w.marked:how&&how!=='skip'||fresh?shapeFoundNow(w):'';
+    var how=shapeFoundPick(p,w),byMark=shapeFoundByMark(w,how),fresh=!how&&screen&&!byMark,kind=byMark?w.marked:how&&how!=='skip'||fresh?shapeFoundNow(w):'';
     var P=w.points.map(function(q){return shapeAt(T,q);}),at=shapeAt(T,w.at),mouth=shapeAt(T,w.mouth),L=Math.hypot(at[0]-mouth[0],at[1]-mouth[1])||1,dir=[(at[0]-mouth[0])/L,(at[1]-mouth[1])/L];
     var cls='shape-found-mark'+(fresh?' fresh':''),text=shapeFoundDrawText(w,shapeFoundName(w,kind).toUpperCase()+(w.n>1&&!SHAPE_FOUND_HARDWARE[kind]?' · × '+w.n:'')),badge=function(x,y){return screen&&fresh?'<circle class="num" cx="'+x+'" cy="'+y+'" r="9.5"/><text class="num" x="'+x+'" y="'+(y+4.3)+'" text-anchor="middle" font-size="12">'+(i+1)+'</text>':'';};
     /* Без заливки, как обычный вырез (владелец, 23.12.2026: «почему нотчи и прочие выглядят заполненными»): у выемки на кромке линия —
@@ -165,7 +165,11 @@ function shapeFoundMarksSvg(T,under){
     if(w.kind==='cutout')out+=shapeFoundCutDims(T,w.box,extra.concat(T.found).filter(function(b){return b.cut!==w.key;}),T.foundLines);
     var size=14,tw=shapeSlopeWide(text,size)+6,s=shapeFoundSpot(T,at,dir,tw+(screen&&fresh?26:0),outline,extra.concat(T.found,T.foundLines));if(!s)return;
     extra.push(s.box);var tx=s.x+(screen&&fresh?13:0),ex=Math.max(s.box.x,Math.min(s.box.x+s.box.w,at[0])),ey=at[1]<s.y?s.box.y:s.box.y+s.box.h;
-    out+='<g class="'+cls+'"><line x1="'+at[0]+'" y1="'+at[1]+'" x2="'+ex+'" y2="'+ey+'"/>'+shapeAnnText(tx,s.y+5,text,{size:size,weight:700})+badge(s.box.x+11,s.y)+'</g>';
+    /* Подпись — как любая на чертеже: тянется мышью, A− / A+, ↻, Hide, Reset (владелец, 27.12.2026: «не могу выбрать нотч… скрыть
+       или передвинуть… или даже уменьшить»). Сдвинули — выноску рисует shapeAnnItem; номер едет вместе с ней. */
+    var key=shapeFoundLayoutKey(sDraft,w),rec=lay.layout[key]||{},off=rec.hide===true,still=!off&&!shapeLayoutMoved(lay,key);
+    var item=shapeAnnItem(lay,key,shapeAnnText(tx,s.y+5,text,{size:size,weight:700}),tx,s.y,{from:at});
+    out+='<g class="'+cls+'">'+(still?'<line x1="'+at[0]+'" y1="'+at[1]+'" x2="'+ex+'" y2="'+ey+'"/>':'')+item+badge(s.box.x+11+(off?0:+rec.dx||0),s.y+(off?0:+rec.dy||0))+'</g>';
   });
   return out;
 }
