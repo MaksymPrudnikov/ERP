@@ -10,7 +10,7 @@
    IN : форма (контур DXF, 2D sketch, Custom), выбор человека def.foundWorks
    OUT: shapeDxfCutouts — вырезы файла в координатах лежащей фигуры;
         shapeFoundWorks — найденное: [{key, kind, name, where, w, h, dia, n, points, at, marked}]; marked — на выемке уже стоит
-        петля, клемма или патч, поставленные руками: работа посчитана меткой;
+        петля, клемма или патч, поставленные руками: работа посчитана меткой; shapeFoundPick — выбор человека для неё;
         shapeFoundPicked — то, что человек добавил, с выбранным способом; shapeFoundAs — найденное с этим способом;
         shapeFoundName — имя работы с выбором: «Hinge 2 1/2 × 1 3/4»; shapeFoundHardware — выемка может быть под фурнитуру;
         shapeFoundMids — середины выемок на кромке: размеры сторон файла DXF идут до них (shape/slope, shapeSharpEnds);
@@ -132,6 +132,9 @@ function shapeFoundSplit(P,k,orient){
   });
   put(k.run.length-1);return out;
 }
+/* Выбор человека для выемки. До v5.446 сцепленные вырезы добавляли одной работой, под местом всей выемки (was): без неё они молча уходили
+   из счёта и маршрута при первом же Save (27.12.2026). */
+function shapeFoundPick(pick,w){return pick&&(pick[w.key]||w.was&&pick[w.was])||'';}
 function shapeFoundWorks(def){
   def=normalizeShapeDef(def||{});if(def.type==='smart'&&!shapeIsDxfSource(def))return [];
   var dxf=shapeIsDxfSource(def),lay=dxf?def.source.lay:null,P=null,out=[];
@@ -153,7 +156,7 @@ function shapeFoundWorks(def){
       k.linkA=pockets.some(function(o){return o!==k&&o.run[o.run.length-1]===k.run[0];});k.linkB=pockets.some(function(o){return o!==k&&o.run[0]===k.run[k.run.length-1];});
       var parts=shapeFoundSplit(V,k,orient),whole=make(k),works=parts.length>1&&whole?parts.map(make):[];if(!whole)return;
       /* Место у частей общее; часть не меряется (щель, дуга) — выемка целиком, со счётом ступеней. */
-      if(works.length&&works.every(function(w){return w&&w.kind==='notch';}))works.forEach(function(w){w.where=whole.where;out.push(w);});
+      if(works.length&&works.every(function(w){return w&&w.kind==='notch';}))works.forEach(function(w){w.where=whole.where;w.was=whole.key;out.push(w);});
       else{if(whole.kind==='notch')whole.n=parts.length;out.push(whole);}
     });
   }
@@ -240,7 +243,7 @@ function shapeFoundLayoutKey(def,w){
 }
 function shapeFoundMemo(def){
   var pick=def&&def.foundWorks;if(!pick||!shapeIsDxfSource(def))return [];
-  return shapeFoundWorks(def).filter(function(w){return pick[w.key];}).map(function(w){return {how:pick[w.key],kind:w.kind,walls:shapeFoundWalls(def,w)};});
+  return shapeFoundWorks(def).filter(function(w){return shapeFoundPick(pick,w);}).map(function(w){return {how:shapeFoundPick(pick,w),kind:w.kind,walls:shapeFoundWalls(def,w)};});
 }
 /* Сколько добавленных работ осталось без выемки: линию удалили. */
 function shapeFoundFollow(def,was){
@@ -274,6 +277,6 @@ function shapeFoundInnerEdges(def){
 }
 function shapeFoundPicked(def){
   var pick=def&&def.foundWorks;if(!pick||!Object.keys(pick).length)return [];
-  return shapeFoundWorks(def).filter(function(w){return pick[w.key]&&pick[w.key]!=='skip'&&!shapeFoundByMark(w,pick[w.key]);}).map(function(w){return shapeFoundAs(w,pick[w.key]);});
+  return shapeFoundWorks(def).filter(function(w){var how=shapeFoundPick(pick,w);return how&&how!=='skip'&&!shapeFoundByMark(w,how);}).map(function(w){return shapeFoundAs(w,shapeFoundPick(pick,w));});
 }
 function shapeFoundAs(w,how){return Object.assign({},w,{how:how,name:shapeFoundName(w,how),n:SHAPE_FOUND_HARDWARE[how]?1:w.n});}

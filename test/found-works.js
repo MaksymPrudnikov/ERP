@@ -191,6 +191,14 @@ module.exports=async function({page,eq}){
   salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();const m=sDraft.drawingLayout,k=Object.keys(m).filter(x=>/^found:/.test(x));out.kept=[k.length,k.some(x=>m[x].scale===.8&&m[x].dx>0),k.some(x=>m[x].hide)];
   document.querySelector('[data-layout-show]').click();out.shown=document.querySelectorAll('#shapeLivePreview .shape-layout-item[data-layout-key^="found:"]').length;sEdit=null;sDraft=null;salesBridge=null;return out;
  })),{menu:'A− A+ ↻ Hide Reset',small:true,moved:[true,true],hidden:'Hidden Show NOTCH 7 7/16 × 6 15/16',print:[true,false],rows:[['CNC notch',2]],route:['CNC NOTCH 8 × 7 + NOTCH 7 7/16 × 6 15/16'],kept:[2,true,true],shown:2});
+ /* До v5.446 оба выреза добавляли одной работой под местом всей выемки: без переноса она уходила из маршрута сразу, а из счёта — при
+    первом Save, у строки в батче молча. 'n:132,172' — ключ, записанный v5.445. */
+ eq('заказ, где два выреза добавлены одной работой (v5.445): в счёте и маршруте оба, Save не спрашивает, вид прежний; × снимает только свой; «не нужно» остаётся за обоими',await t.p.evaluate(async zig=>{
+  fwOpen();fwDef2(zig);await fwLoad('tmp');document.querySelector('[data-found-add]').click();saveShape();const s=()=>salesShapeByRef(soDraft.lines[0].shapeRef),see=()=>[fwRows().map(r=>r.slice(0,2)),fwRoute(),salesFoundWarnings(soDraft).length],out={};
+  const old=how=>{s().foundWorks={'n:132,172':how};touch();return see();};out.hand=old('hand');out.skip=old('skip');out.cnc=old('cnc');
+  salesOrderConfigureShape(0);sWorkspaceTab='cutout';render();out.panel=[!!document.querySelector('[data-found]'),document.querySelectorAll('.shape-found-row.done').length];
+  document.querySelector('.shape-found-x').click();saveShape();out.one=[!!salesDialog].concat(see());sEdit=null;sDraft=null;salesBridge=null;return out;
+ },zig),{hand:[[['Hand notch',2]],['DRILL NOTCH 8 × 7 + NOTCH 7 7/16 × 6 15/16'],0],skip:[[],[''],0],cnc:[[['CNC notch',2]],['CNC NOTCH 8 × 7 + NOTCH 7 7/16 × 6 15/16'],0],panel:[false,2],one:[false,[['CNC notch',1]],['CNC NOTCH 7 7/16 × 6 15/16'],0]});
  eq('правили 2D sketch — подпись осталась за своим вырезом: сдвиг и размер те же, у соседа — по умолчанию',await t.p.evaluate(()=>{
   const cut=(w,x)=>[[0,0],[x,0],[x,3],[x+6,3],[x+6,0],[w-14,0],[w-14,5],[w-6,5],[w-6,0],[w,0],[w,48],[0,48]],draw=P=>{const s=ShapeSketch.empty(),ids=P.map(q=>ShapeSketch.addPt(s,q[0],q[1]).id);ids.forEach((q,i)=>ShapeSketch.addSide(s,q,ids[(i+1)%ids.length],null));return s;},
    save=s=>{shapeSketchOpen();shapeSketchWin.app.set(s);document.querySelector("[data-sk='save']").click();},key=n=>shapeFoundLayoutKey(sDraft,shapeFoundWorks(sDraft).find(w=>w.size===n)),rec=n=>(sDraft.drawingLayout||{})[key(n)]||null;

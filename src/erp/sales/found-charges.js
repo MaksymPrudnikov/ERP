@@ -69,7 +69,7 @@ function salesFoundHoles(def){
 function salesFoundLeft(line,order){
   var out=[];
   salesLineShapeParts(line,salesShapeByRef(line&&line.shapeRef),order).forEach(function(p){
-    var pick=p.shape&&p.shape.foundWorks||{},all=p.shape?shapeFoundWorks(p.shape):[];all.forEach(function(w){if(!pick[w.key]&&!shapeFoundByMark(w))out.push(Object.assign({glass:p.label},w,{name:shapeFoundName(w,salesFoundSuggest(w,all))}));});
+    var pick=p.shape&&p.shape.foundWorks||{},all=p.shape?shapeFoundWorks(p.shape):[];all.forEach(function(w){if(!shapeFoundPick(pick,w)&&!shapeFoundByMark(w))out.push(Object.assign({glass:p.label},w,{name:shapeFoundName(w,salesFoundSuggest(w,all))}));});
     salesFoundHoles(p.shape).forEach(function(h){out.push(Object.assign({glass:p.label},h));});
   });
   return out;
