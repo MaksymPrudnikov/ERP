@@ -271,12 +271,17 @@ sheet.
   compares the size with the cutouts of the hardware library (to 1/32″): a hinge size gives Hinge, a clamp size Clamp, a patch size Patch;
   no match gives Notch CNC. The matching models are in the hint of the list. A model without cutout numbers (clamps SCU4, UC77, Zoom,
   ZenZone) cannot be found: enter its cutout in **+ Clamp** → **✎ Edit**. A cut wider than 12″ or with steps is always a notch.
+- **Two cuts side by side** (a zigzag, stairs, a stepped slot) — each has its own row and its own size, taken from its two walls; the same
+  numbers are on the drawing: “NOTCH 8 × 7” and “NOTCH 7 3/8 × 7 1/16”. The price is per cut, as before (27 Dec 2026).
+- **The label of a cut on the drawing** (NOTCH, CUTOUT, HINGE…) works like any number: click it for **A− A+ ↻ Hide Reset**, drag it or use
+  the arrow keys. Its place and size stay with the shape and print the same way. **Show** in the Hidden strip brings a hidden label back; the
+  work, its price and the route line do not depend on the label (27 Dec 2026).
 - A half hole is **Half hole drill** (price of a hole of that size) or **Half hole CNC** (price of a notch); next to a notch it starts as
   CNC, a single one as drill. A cut inside the glass is **Cutout**.
 - **Cuts on the edge are measured to their centre**, like a clamp placed in ERP: two hinges on 78″ are 9 1/4 · 59 1/2 · 9 1/4. A half
   hole too. Click the number: **centre** or **edge**. A cut wider than 12″ is measured to its edges. Only for a DXF file.
-- **Add to Services** puts the work on the invoice and in the route, and the box closes. The name, size and place of a cut are always on
-  the drawing. An unticked row is not
+- **Add to Services** puts the work on the invoice and in the route, and the box closes. The name and size of a cut stay on
+  the drawing until you hide them. An unticked row is not
   needed. **Not now** folds the box and adds nothing.
 - **Save revision asks** when something on the drawing is still not decided, with a list and prices: **Add and save** adds the ticked work and
   saves, **Save without them** saves without this work, **Back** returns to the form. The same for a **Recut** drawing. Save of the order reminds

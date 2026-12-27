@@ -146,7 +146,7 @@ function shapeFoundSpot(T,from,dir,w,outline,extra){
 }
 function shapeFoundMarksSvg(T,under){
   if(!sDraft||T.collect||T.metric)return '';
-  T=Object.assign({},T,{found:[],foundLines:[]});var screen=!!shapeDimUi,p=sDraft.foundWorks||{},all=shapeFoundList(),out='',extra=[];
+  T=Object.assign({},T,{found:[],foundLines:[]});var screen=!!shapeDimUi,lay={layout:sDraft.drawingLayout||{},interactive:screen,layoutSelected:screen&&sLayoutEdit?sLayoutEdit.key:null,vw:T.vw},p=sDraft.foundWorks||{},all=shapeFoundList(),out='',extra=[];
   var outline=T.px||(T.P||[]).map(function(q){return shapeAt(T,q);});if(!outline.length)return '';
   String(under||'').replace(/<circle\b[^>]*>/g,function(m){var at=function(k){var r=m.match(new RegExp('\\b'+k+"=['\"]([-\\d.]+)"));return r?+r[1]:NaN;},x=at('cx'),y=at('cy'),r=at('r');if([x,y,r].every(isFinite))extra.push({x:x-r-2,y:y-r-2,w:2*r+4,h:2*r+4});return m;});
   /* Строка отверстий и размеры выбранного уже стоят. */
@@ -165,7 +165,11 @@ function shapeFoundMarksSvg(T,under){
     if(w.kind==='cutout')out+=shapeFoundCutDims(T,w.box,extra.concat(T.found).filter(function(b){return b.cut!==w.key;}),T.foundLines);
     var size=14,tw=shapeSlopeWide(text,size)+6,s=shapeFoundSpot(T,at,dir,tw+(screen&&fresh?26:0),outline,extra.concat(T.found,T.foundLines));if(!s)return;
     extra.push(s.box);var tx=s.x+(screen&&fresh?13:0),ex=Math.max(s.box.x,Math.min(s.box.x+s.box.w,at[0])),ey=at[1]<s.y?s.box.y:s.box.y+s.box.h;
-    out+='<g class="'+cls+'"><line x1="'+at[0]+'" y1="'+at[1]+'" x2="'+ex+'" y2="'+ey+'"/>'+shapeAnnText(tx,s.y+5,text,{size:size,weight:700})+badge(s.box.x+11,s.y)+'</g>';
+    /* Подпись — как любая на чертеже: тянется мышью, A− / A+, ↻, Hide, Reset (владелец, 27.12.2026: «не могу выбрать нотч… скрыть
+       или передвинуть… или даже уменьшить»). Сдвинули — выноску рисует shapeAnnItem; номер едет вместе с ней. */
+    var key=shapeFoundLayoutKey(sDraft,w),rec=lay.layout[key]||{},off=rec.hide===true,still=!off&&!shapeLayoutMoved(lay,key);
+    var item=shapeAnnItem(lay,key,shapeAnnText(tx,s.y+5,text,{size:size,weight:700}),tx,s.y,{from:at});
+    out+='<g class="'+cls+'">'+(still?'<line x1="'+at[0]+'" y1="'+at[1]+'" x2="'+ex+'" y2="'+ey+'"/>':'')+item+badge(s.box.x+11+(off?0:+rec.dx||0),s.y+(off?0:+rec.dy||0))+'</g>';
   });
   return out;
 }
