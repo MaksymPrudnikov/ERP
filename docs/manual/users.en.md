@@ -123,8 +123,8 @@ is a new server sign-in.
   (9 Nov 2026). The same for a computer with no changes of its own: it adds nothing from the new database, after F5
   too (19 Nov 2026).
 - “Changed on another computer: … Server copy shown.” — someone was first: this computer's rows went back to the server
-  copy; every such order is named, six at a time and “+N more”. Station scans and Undo are not lost this way: they
-  repeat by themselves (Production, “Server link”). “Not accepted by the server (…)” — the record
+  copy; every such order is named, six at a time and “+N more”. Station scans, Undo, Recut, “Yes, done” and loading are not lost this way:
+  they repeat by themselves (Production, “Server link”). “Not accepted by the server (…)” — the record
   holds something the server will never take (it refused three times): it leaves the queue so it does not hold the rest. After “Changed on another computer”: this computer's change to
   the named orders was not recorded — open the order (it already shows the server copy) and make the change again; who
   wrote what first — Users → Cloud → Journal, Conflict rows (24 Nov 2026). “No access on server: …” — the person lacks the section for those records.
@@ -150,7 +150,7 @@ is a new server sign-in.
 - “Something went wrong: …” — an action failed with a program error and may not have finished: check the result. Tell the administrator
   the error text; **Hide** hides it.
 - A decision on a shared balance made on two computers the same minute is recorded once; the second gets “Changed on
-  another computer”: a refund or allocation from one payment, payments on one debt, an agent payout, a PS with the same
+  another computer”: a refund or allocation from one payment, payments on one debt, an agent payout, a payment or a PS on an order that was cancelled or deleted, a PS with the same
   units, a count of sheets, consumables or Stock items, an `S-` piece in a cut layout or Not found, a batch with the same
   glass, a QuickBooks export. Facts never conflict: supplier payments and invoices, receiving, Add / Remove, write-offs,
   scans (9 Nov 2026).

@@ -110,7 +110,7 @@ function shippingMarkDelivered(id,receivedBy,receivedOn){return shipOffice(()=>{
  shippingSyncOrders(shippingOrderIds(s));shippingOrderIds(s).forEach(oid=>orderLogPush(salesRecord(oid),s.method==='pickup'?'Packing slip picked up':'Packing slip delivered',s.number+(s.receivedBy?' · '+s.receivedBy:'')));return s;
 });}
 function shippingRevert(id,action){return shipOffice(()=>{
- const s=shippingFind(id);shippingAssert(s,'Packing slip not found.');const ids=shippingOrderIds(s);
+ const s=shippingFind(id);shippingAssert(s,'Packing slip not found.');const ids=shippingOrderIds(s).filter(id=>action!=='cancel'||salesRecord(id));
  if(action==='cancel'){
   shippingAssert(s.status==='planned','Only a planned packing slip can be cancelled.');
   shippingAssert(!shippingLoadState(s).loaded.length,'Units are loaded. Undo loading at the station first.');s.document=shippingDocument(s);s.status='cancelled';

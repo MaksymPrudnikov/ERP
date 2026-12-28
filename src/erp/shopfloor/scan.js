@@ -287,7 +287,7 @@ function stationMove(station,check,who,opts){
   const rec=stationRecord(station,check,who,Object.assign({},opts,{deferTouch:true}));
   if(!rec)throw new Error('Nothing was recorded.');
   const mates=stationRecordMates(station,check,who,opts);
-  if(top)cloudSync.intent={kind:'scan',station,piece:rec.piece,who:{name:String(who&&who.name||''),id:String(who&&who.id||'')},opts:{manual:!!opts.manual,on:opts.on||'',machine:opts.machine||''},at:rec.at,tries:+opts.replay||0};
+  if(top)cloudSync.intent={kind:'scan',station,piece:rec.piece,who:{name:String(who&&who.name||''),id:String(who&&who.id||'')},opts:{manual:!!opts.manual,on:opts.on||'',machine:opts.machine||''},unit:rec.unit||0,at:rec.at,tries:+opts.replay||0};
   return {rec,mates};
  },stationScope(station,check));
  if(top)cloudSync.intent=null;
@@ -460,8 +460,21 @@ function stationBreakPlan(g,station,asmId,whole){
 }
 function stationBreak(station,check,who,reasonId,opts){
  if(storageDepth||opts&&opts.deferTouch)return stationBreakCommand(station,check,who,reasonId,opts);
- const out=storageCommand(()=>stationBreakCommand(station,check,who,reasonId,opts));
+ const out=storageCommand(()=>{
+  const v=stationBreakCommand(station,check,who,reasonId,opts);
+  if(v&&v.ok)cloudIntent({kind:'break',station,piece:check.g.id,who:stationWhoOf(who),reason:reasonId,opts:{asm:opts&&opts.asm||'',whole:!!(opts&&opts.whole),where:opts&&opts.where||''},ids:v.allNew,at:v.recut.createdAt,tries:+(opts&&opts.replay)||0});
+  return v;
+ });
  return out.ok?out.value:{error:out.error};
+}
+function stationWhoOf(who){return {name:String(who&&who.name||''),id:String(who&&who.id||'')};}
+/* Сервер отклонил Recut: строку заказа или батча в ту же минуту изменил другой компьютер, а рабочий уже видел «Recut created» (аудит
+   28.12.2026, Ц1). Повтор — с теми же номерами нового стекла: рабочий их записал. */
+function stationBreakReplay(x,tries){
+ const check=stationCheck(x.station,x.piece);if(!check||!check.g)return 'Glass not found';
+ if(stationPlace(check.g).broken)return '';
+ const out=glassPieceReuse(x.ids,()=>stationBreak(x.station,check,x.who,x.reason,Object.assign({},x.opts,{replay:tries})));
+ return out.error||true;
 }
 function stationBreakCommand(station,check,who,reasonId,opts){
  opts=opts||{};
@@ -555,8 +568,20 @@ function stationSkippedWorks(check){
 }
 function stationConfirmSkipped(station,code,who,opts){
  if(storageDepth||opts&&opts.deferTouch)return stationConfirmSkippedCommand(station,code,who,opts);
- const out=storageCommand(()=>stationConfirmSkippedCommand(station,code,who,opts));
+ const out=storageCommand(()=>{
+  const v=stationConfirmSkippedCommand(station,code,who,opts);
+  if(v&&v.ok)cloudIntent({kind:'confirm',station,piece:v.check.g.id,who:stationWhoOf(who),opts:{on:opts&&opts.on||'',missedOnly:!!(opts&&opts.missedOnly)},unit:v.rec&&v.rec.unit||0,at:v.rec&&v.rec.at||new Date().toISOString(),tries:+(opts&&opts.replay)||0});
+  return v;
+ });
  return out.ok?out.value:{error:out.error};
+}
+/* «Yes, done» отклонено — ответить снова; пропуск тем временем закрыли — остаётся обычный скан этой станции (Ц1). */
+function stationConfirmReplay(x,tries){
+ const check=stationCheck(x.station,x.piece);
+ if(!check||check.kind!=='skipped')return x.opts.missedOnly?'':cloudReplayOne(Object.assign({},x,{kind:'scan',opts:{on:x.opts.on}}));
+ const out=stationConfirmSkipped(x.station,x.piece,x.who,Object.assign({},x.opts,{now:x.at,replay:tries}));
+ if(!out.error)cloudUnitMoved(x,out.rec);
+ return out.error||true;
 }
 function stationConfirmSkippedCommand(station,code,who,opts){
  opts=opts||{};
@@ -650,7 +675,11 @@ function stationAsmJoin(rec,g,station,want){
  const all=stationAsms(g.o,g.l,station,index),a=all.find(x=>x.asm===rec.asm);
  if(!a||!expected.every(k=>a.lites.has(k)))return;
  if(station!==mu){a.recs.forEach(r=>{r.joined=true;});return;}
- const used=new Set(all.filter(x=>x.unit&&!x.broken).map(x=>x.unit));let n=1;while(used.has(n))n++;
+ /* Номер — офисный, того места, что напечатано на стекле, отсканированном в сборку первым («Unit 3 of 4» — третий номер строки; владелец,
+    28.12.2026: «По первому стеклу, номер из офиса»). У стекла Recut своего места нет — смотрим следующее. Занят — первый свободный: так
+    пакет вместо разбитого берёт его номер. */
+ const used=new Set(all.filter(x=>x.unit&&!x.broken).map(x=>x.unit)),places=a.recs.slice().sort((x,y)=>+x.id.slice(3)-+y.id.slice(3)).map(r=>{const h=index.get(r.piece);return h&&h.unit;}).filter(u=>Number.isInteger(u)&&u>0&&u<=g.l.qty);
+ let n=places[0]||1;if(used.has(n)){n=1;while(used.has(n))n++;}
  a.recs.forEach(r=>{r.unit=n;});
 }
 /* Отмена скана на станции слияния: сборка снова открыта. */

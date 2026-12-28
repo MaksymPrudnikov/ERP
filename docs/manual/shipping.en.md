@@ -27,6 +27,9 @@ responsibility and the loader's”). The office agrees — **Release** on the or
 scans the skid again. The office keeps the hold — the glass is set aside: at SHIPR pick another skid and scan the
 glass, it moves; the skid loads without it. After Release the order is Ready again when all its glass is ready.
 
+**A unit was cancelled while it was being loaded.** The office pressed Cancel units the same minute the driver scanned the skid: before Ship a
+window says “1 cancelled unit is loaded” with the unit and order numbers. Take it off — Undo at SHIP; send it anyway — **Ship anyway** (28 Dec 2026).
+
 ## The screen
 
 On top — the navigation card: only the tab pills Awaiting readiness, Ready, Shipments, Delivery, Skids, Backorders,

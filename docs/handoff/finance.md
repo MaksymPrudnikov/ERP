@@ -77,6 +77,8 @@
   только ПК с Cost & margin (`archiveCostOk`): без цен он записал бы неверную маржу.
 
 **Как устроено**
+- **Заказ сняли, а оплату в ту же минуту приняли** (28.12): отмена и смена клиента сверяют `financeTerms`, Delete их снимает (`finDropOrder`);
+  отклонённая оплата записывается снова на депозит (`finReceiptReplay`).
 - Таблицы `FIN_OWN` (receipt, refund, financeTerms, financeEvent, financeExport, financeExportBatch, referrer,
   referrerPayout) пишет только `erp/finance/*`; остальные разделы зовут имена `FIN_API` (`erp/finance/api.js`);
   права в командах — `finNeedAccess`. Общий сторож трёх разделов — `erp/sections.js` и `test/sections-api.js`

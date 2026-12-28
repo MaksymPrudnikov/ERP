@@ -164,7 +164,9 @@ Last month, All time or your own).
 - In the order under the header: “… has $N on account” and **Apply deposit to this order**; if payments exceed the
   order total — **Move to deposit on account**.
 - The order header has a money strip: status, Order total, Paid, Balance and the **Payments** button (this order's
-  payments). A cancelled order is not owed; its payments go to the deposit.
+  payments). A cancelled order is not owed; its payments go to the deposit. A payment taken the same minute the order was cancelled
+  or deleted on another computer is recorded and sits on the deposit; the bottom line says “R-0004: the order was cancelled on another computer.
+  $100.00 is on the customer deposit.”
 
 ## Allocating payments — Allocate payments
 

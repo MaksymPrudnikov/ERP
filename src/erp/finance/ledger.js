@@ -111,7 +111,17 @@ function finSaveReceiptRecord(d,id,reason,allowDuplicate){
  finAssert(allowDuplicate||!finReceiptDuplicates(next,id).length,'A payment with this reference already exists. Review it or confirm the duplicate.');
  /* Долг заказа сервер сверяет у всех (C4): реестр CLOUD_CHECK, erp/cloud-sync. */
  if(old){finEnsureHistory(old);const before=finCopy(old);Object.assign(old,next);finEvent('corrected',before,old,reason);return old;}
- DB.receipt.push(next);finEvent('received',null,next,'');return next;
+ DB.receipt.push(next);finEvent('received',null,next,'');cloudIntent({kind:'receipt',number:next.number,d:{customerId:next.customerId,date:next.date,method:next.method,reference:next.reference,note:next.note,amount:next.amount,currency:'CAD',allocations:finCopy(next.allocations)}});return next;
+}
+/* Оплату отклонил сервер. Заказ тем временем отменили или удалили — деньги всё равно пришли: та же оплата записывается снова, доля этого
+   заказа — на депозит клиента, и бухгалтеру сказано (аудит 28.12.2026, А1). Заказ жив — его долг мог закрыть другой человек, решает
+   бухгалтер, как прежде (C4). */
+function finReceiptReplay(x){
+ const d=x.d,live=a=>{const o=salesRecord(a.orderId);return !!o&&finOrderCounts(o)&&o.customerId===d.customerId;},gone=d.allocations.filter(a=>!live(a));
+ if(!gone.length||!salesFindCustomer(d.customerId)){cloudWarnNames([x.number],'Changed on another computer');return '';}
+ const next=Object.assign({},d,{allocations:d.allocations.filter(live)}),out=finPersist(()=>finSaveReceiptRecord(next,null,'',true),finReceiptScope(next));
+ if(!out.ok){cloudWarn('Payment '+finFmt(d.amount)+' was not saved: '+out.error+' Enter it again.');return '';}
+ cloudWarn(out.value.number+': the order was cancelled on another computer. '+finFmt(gone.reduce((n,a)=>n+a.amount,0))+' is on the customer deposit.');return true;
 }
 function finCreateRefund(d){
  finNeedAccess();

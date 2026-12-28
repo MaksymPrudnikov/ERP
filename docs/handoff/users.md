@@ -33,8 +33,10 @@
 - Очередь в складе `cloud` той же транзакцией; раз в 5 с отправка и чужие строки по курсору; конфликт — вся команда
   к серверной копии («Changed on another computer…», названы все заказы). Большой Save — частями одной группой.
   Правка до `cloudLoad` ждёт под `e␀` (F5 не теряет); появилась, пока очередь читалась, — читается снова. Версии строк читаются
-  порциями по 10 000 (`storageIdbCloudVers`), очередь — последней. Отклонённые строки — и на диске (`lost`). Скан и Undo станции, отклонённые, повторяет
-  `cloudReplayRun` (`intent`, до 3 раз), иначе полоса `scanFail`; на станции `stationSyncChip` (журнал 24.11).
+  порциями по 10 000 (`storageIdbCloudVers`), очередь — последней. Отклонённые строки — и на диске (`lost`). Отклонённое повторяет
+  `cloudReplayRun` (`intent`, до 3 раз, после опроса): скан, Undo, Recut, «Yes, done», погрузка, оплата снятого заказа — `cloudIntent` внутри
+  команды и строка в `CLOUD_REPLAY` (28.12); storageCommand забывает намерение в конце. Не вышло — полоса `scanFail`; на станции — и `cloudSync.warn`,
+  `stationSyncChip`.
 - **Не принял сам сервер — работа ждёт, а не стирается** (22.12, `cloudErrorKind`): связь, вход, нет места, 5xx — вся очередь
   («Server is full / busy · N waiting»); timeout одной команды — она отложена (`hold`, повтор через `CLOUD_HOLD_MS`), остальные
   идут; отказ после трёх раз — только если не подходят данные. Команда помнит вход, который её сделал (`by`): вошёл другой
@@ -81,7 +83,7 @@
   сменились — строки людей берутся заново. PIN из 4 цифр — подпись, кто сканировал, а не защита.
 - **Версия SQL** (22.12): `schema` в `erp_whoami` = `CLOUD_SCHEMA` (`cloud-sync.js`); меняешь `schema.sql` — поменяй обе. На сервере
   другая — администратору строка в Users → Cloud → Sync; ERP со старой работает. `erp_take` даёт блоки только внутренних номеров.
-- Сторожа: `test/cloud*.js`, `two-pcs` (на настоящем `schema.sql` через PGlite), `shop-sync`, `server-secrets`, `server-order-prices`, `no-price-pc`, `users-commands`, `csp`;
+- Сторожа: `test/cloud*.js`, `two-pcs` (на настоящем `schema.sql` через PGlite), `shop-sync`, `server-secrets`, `server-order-prices`, `no-price-pc`, `same-minute`, `users-commands`, `csp`;
   `node tools/supabase/check-pglite.js`.
 
 **Открыто**: регистрация на Supabase открыта (`disable_signup`) — на решение; два настоящих ПК одновременно не
