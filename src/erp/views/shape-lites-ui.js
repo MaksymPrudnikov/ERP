@@ -62,7 +62,11 @@ function shapeLiteContourPoints(liteIndex){
 /* Кромки для отступа лайта: у контура из точек (DXF, 2D sketch) — его кромки. */
 function shapeLiteGroups(){return shapeIsDxfSource(sDraft)?shapeProdDxfGroups():shapeGroups();}
 function shapeLiteSplitEditor(){
-  if(salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null)return '';
+  if(salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null){
+    /* Зеркало — свойство стекла в юните, оно живёт на общей форме: своя режется зеркально, и раньше здесь об этом не говорилось. */
+    var unit=shapeBridgeLine()&&salesLineGeometryShape(shapeBridgeLine());
+    return unit&&shapeLiteMirrored(unit,salesBridge.liteIndex)?`<div class='shape-lite-note own'><b>Mirror.</b> Cut as a mirror image of this drawing.</div>`:'';
+  }
   var lites=shapeEditorLites();
   if(lites.length<2)return '';
   /* У чертежа Recut свои формы лайтов позиции не отделяются и не
@@ -71,7 +75,7 @@ function shapeLiteSplitEditor(){
   var groups=shapeLiteGroups(),changed=0;
   /* Чем стекло отличается: имя своей формы, Mirror, Inset — или ничем. */
   function statePills(own,spec,insetCount){
-    if(own)return `<span class='pill info' data-raw>${esc(own.name)}</span>`;
+    if(own)return `<span class='pill info' data-raw>${esc(own.name)}</span>`+(spec.mirror?`<span class='pill info'>Mirror</span>`:'');
     var pills=(spec.mirror?`<span class='pill info'>Mirror</span>`:'')+(insetCount?`<span class='pill info'>Inset</span>`:'');
     return pills||`<span class='pill'>Same as Shape</span>`;
   }
@@ -80,10 +84,9 @@ function shapeLiteSplitEditor(){
   }
   function actionButtons(own,spec,liteIndex){
     if(own&&!act)return '';
-    if(own)return button('sm',salesOpenLiteShape,liteIndex,'Open')+button('sm dl',salesReattachLiteShape,liteIndex,'Back to shared');
-    var mirror=onAct('change',setShapeLiteMirror,liteIndex,EL_CHECKED);
-    return `<label class='shape-lite-mirror'><input type='checkbox' ${spec.mirror?'checked':''} ${mirror}><span>Mirror</span></label>`
-      +(act?button('sm',salesOpenLiteShape,liteIndex,'Own shape'):'');
+    var mirror=`<label class='shape-lite-mirror'><input type='checkbox' ${spec.mirror?'checked':''} ${onAct('change',setShapeLiteMirror,liteIndex,EL_CHECKED)}><span>Mirror</span></label>`;
+    if(own)return mirror+button('sm',salesOpenLiteShape,liteIndex,'Open')+button('sm dl',salesReattachLiteShape,liteIndex,'Back to shared');
+    return mirror+(act?button('sm',salesOpenLiteShape,liteIndex,'Own shape'):'');
   }
   function insetFields(spec,liteIndex){
     var fields=groups.map(function(g,gi){

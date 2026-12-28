@@ -85,12 +85,12 @@
   **Orientation** DXF и 2D (`source.lay`): As drawn / Auto / Pick edge; Auto — меньший рез (от 2 %); Pick edge —
   кромка. Вырез — `notchCut`: 'chord' у новых DXF и 2D.
 - **Inset лайта** (`shape/cutting`, 05.12): каждая точка лайта не ближе своего отступа к каждой кромке — по всему отрезку
-  (`shapeInsetKeeps`); иначе контур из годных кусков (шапка модуля), не собрался — «the inset cannot be kept along every edge.».
+  (`shapeInsetKeeps`); иначе — из годных кусков (шапка модуля) или отказ.
 - **Своя форма стекла** (`line.liteShapes`, 22.12): её работы — только у этого стекла: счёт (`salesLineShapeParts`),
-  маршрут, стикер, свой лист (`salesStepSheetLites`; в редакторе до Save — `salesLiteDraft`); размер и набор кромки — за строкой (`salesLitesFollowShape`); площадь юнита — по большему стеклу.
+  маршрут, стикер, свой лист (`salesStepSheetLites`; в редакторе до Save — `salesLiteDraft`); размер и набор кромки — за строкой (`salesLitesFollowShape`; DXF и 2D — `salesLiteFollowDrawn`, 29.12); площадь юнита — по большему стеклу.
+- **Рез в окне, файлах и на листе** — с припусками плана (`salesShapeCutDef`, 29.12): от 10 мм — базовая полировка.
 - **Sandblast, Mirror** — 1 стеклу (`feature.surface`, `sales/mark-surface`, 22.12): Surface #1–#6; backer сзади, sealant — `edges`.
-- **Paste Excel Rows** в mm и «914 mm» в строке → 1/16″ по `=ROUND(mm/25.4*16,0)`; «1,042», «1.042» — 1042 мм, «915,5» — дробь
-  (`salesExcelMm`); frit «2 x 2 diamond», «4 x 4 diamond».
+- **Paste Excel Rows** в mm и «914 mm» в строке → 1/16″, `=ROUND(mm/25.4*16,0)`; «1,042», «1.042» — 1042 мм, «915,5» — дробь (`salesExcelMm`).
 - **Митра** (27.11) — одна работа `miter` за одни деньги при любом угле: угол числом до десятой (> 0°, < 90°,
   `shapeMiterAngle`), в счёте одна строка Mitering; пределы цеха — карточка работы (`angleMin`/`angleMax`, 10°–45°),
   за ними — вопрос при Save (`salesMiterWarnings`).

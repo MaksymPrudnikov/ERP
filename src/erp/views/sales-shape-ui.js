@@ -179,7 +179,11 @@ function shapeSourceEditor(){
 }
 function shapeDraftLine(){return shapeDefToLine(sDraft);}
 function shapeDraftGeometry(){try{return shapeGeometry(shapeDraftLine());}catch(e){return {ok:false,error:e.message,points:[],edges:[],vertices:[]};}}
-function shapeDraftResult(){try{return ShapeModule.compute(sDraft);}catch(e){return {valid:false,reason:e.message,errors:[e.message]};}}
+/* Рез открытой фигуры — с припусками плана строки (salesShapeCutDef); вне заказа — по самой фигуре. */
+function shapeCutDef(){var line=shapeBridgeLine();return line?salesShapeCutDef(sDraft,line,salesSheetOrder(),salesBridge.liteIndex):sDraft;}
+function shapeWithCut(r,compute){var d=r&&r.valid?shapeCutDef():sDraft;if(d===sDraft)return r;var c=compute(d);return c&&c.valid?Object.assign({},r,{cutting:c.cutting}):r;}
+function shapeDraftResult(){try{return shapeWithCut(ShapeModule.compute(sDraft),ShapeModule.compute);}catch(e){return {valid:false,reason:e.message,errors:[e.message]};}}
+function shapeDraftProduction(){return shapeWithCut(ShapeModule.dxfProductionResult(sDraft),ShapeModule.dxfProductionResult);}
 function setShapeView(v){if(shapeIsDxfSource(sDraft)){if(v!=='production'&&v!=='cutting')return;sView=v;refreshShapeEditor();return;}sView=v;refreshShapeEditor();}
 function setShapeWorkspaceTab(v){sWorkspaceTab=v==='cutout'?'cutout':'designer';sDimEdit=null;render();}
 /* Раскладка живёт в форме и от строки заказа не зависит. Проверку «бар на
