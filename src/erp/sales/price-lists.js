@@ -142,9 +142,10 @@ function salesPriceTargetLabel(key,targets){
 /* Update prices в сохранённом заказе (владелец, 22.10.2026: при смене
    клиента ручные цены остаются; кнопка пересчитывает по прайсам на сегодня).
    Сбрасываются только снимки цен; нормы веса (weight:) и ручные цены —
-   priceOverride, ставка строки и заказа — не трогаются. */
+   priceOverride, ставка строки и заказа — не трогаются. Цены сюда ещё не
+   дошли — пересчитывать не по чему: раньше заказ становился $0 (28.12.2026). */
 function salesUpdatePrices(){
- if(!soDraft)return;
+ if(!soDraft||salesPricesHidden(soDraft)||cloudPricesLate())return false;
  const b=soDraft.priceBook||{},keep={};
  Object.keys(b).forEach(k=>{if(k.indexOf('weight:')===0)keep[k]=b[k];});
  soDraft.priceBook=keep;delete soDraft.priceFrom;
@@ -155,4 +156,5 @@ function salesUpdatePrices(){
   if(map['MUNTIN:section'])map['MUNTIN:section'].by=salesMuntinCountBy();
   salesLineChargeRows(line).forEach(row=>{const rec=map[row.key];if(!rec)return;rec.catalogRate=row.catalogRate==null?null:row.catalogRate;if(row.from)rec.from=row.from;else delete rec.from;});
  });
+ return true;
 }

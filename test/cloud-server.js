@@ -10,7 +10,7 @@
 const { pgliteServer } = require('../tools/supabase/pglite');
 
 const ADMIN = '00000000-0000-0000-0000-0000000000a1';
-const RPC = new Set(['erp_apply', 'erp_get', 'erp_changes', 'erp_take', 'erp_whoami', 'erp_cold_of', 'erp_cold', 'erp_rules']);
+const RPC = new Set(['erp_apply', 'erp_get', 'erp_changes', 'erp_take', 'erp_whoami', 'erp_cold_of', 'erp_cold', 'erp_rules', 'erp_version']);
 
 async function server(records) {
   const db = await pgliteServer();
@@ -52,6 +52,11 @@ async function server(records) {
       await db.query(`insert into auth.users (id, email) values ($1, $2) on conflict (id) do nothing`, [uid, email]);
       await db.query(`insert into public.erp_member (user_id, name, admin, sections) values ($1, $2, false, $3)
         on conflict (user_id) do update set sections = excluded.sections`, [uid, email, sections]);
+    },
+    /* Битая строка, какую записал Save as Draft до v5.447: не JSON, лишняя запятая. */
+    async break(tbl, id) {
+      const r = (await db.query(`insert into public.erp_log (tbl, id) values ($1, $2) returning rev`, [tbl, id])).rows[0];
+      await db.query(`update public.erp_record set data = to_jsonb(replace(data #>> '{}', '"priceBook":{', '"priceBook":{,')), ver = $3 where tbl = $1 and id = $2`, [tbl, id, r.rev]);
     },
     async ids(tbl) { return (await db.query(`select id from public.erp_record where tbl = $1 and not deleted order by id`, [tbl])).rows.map(r => r.id); },
     async count(tbl) { return Number((await db.query(`select count(*) as n from public.erp_record where tbl = $1 and not deleted`, [tbl])).rows[0].n); },

@@ -106,14 +106,17 @@ is a new server sign-in.
 
 - A station or shipping computer needs only Production and Shipping: sizes, weight, drawings, Work order and stickers are the same as
   everywhere. About money it knows one thing: the order is paid or not. The balance warning shows no amount.
-- Tick or untick a box and prices arrive on or leave the computer by themselves, within 5 minutes. While they are on the way, Save of an
-  order says “Prices are still loading”: close the order and open it again in a minute.
+- Tick or untick a box and prices arrive on or leave the computer by themselves, usually at once, 5 minutes at most. While they are on the
+  way, a new order, Save, Save as Draft, Update prices, Convert, customer price lists and the Data tab say “Prices are still loading”: close the
+  order and open it again in a minute. Prices on other computers do not change meanwhile.
 - Export and Upload are refused on a computer without prices (“Prices are hidden on this computer”) — the copy would be incomplete.
 
 ### What the bottom bar says
 
 - **Editing here** — this tab writes to the database. **Editing in another tab** — another tab writes; this one is for
   viewing. **Not saved**, **Older version** (a new program version is out) — tell the administrator.
+- **Damaged on the server: 76031. Save it again on a computer that has it.** — this order's row on the server cannot be read; everything
+  else has arrived. Open the order on a computer that has it and press Update — the row is written whole again.
 - **Server has a new database · Download** — the server has a new database (it was cleared and filled again). Syncing
   stops until this computer presses **Download from server** in Users → Cloud (the button is right there, no Stop sync
   needed); otherwise the old database would mix with the new one

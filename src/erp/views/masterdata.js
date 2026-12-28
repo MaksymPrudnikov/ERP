@@ -92,6 +92,8 @@ let mdImportReport=null;
 /* --- Общее ------------------------------------------------------------ */
 
 function viewMasterData(){
+ /* В карточках сейчас нули вместо цен (erp/cloud-sync): набранное здесь сервер не взял бы. */
+ if(cloudPricesLate('list'))return `<div class="card md-card"><div class="mut">${CLOUD_PRICES_TEXT}</div></div>`;
  if(!MD_TABS.some(t=>t.k===mdTab))mdTab='materials';
  const sec=MD_SECTIONS.find(s=>s.tabs.includes(mdTab))||MD_SECTIONS[0];
  const pills=`<div class="sl-filter-row"><div class="sl-quick" role="tablist" data-md-sections>${MD_SECTIONS.map(s=>`<button type="button" role="tab" class="sl-quick-pill${s.tabs.includes(mdTab)?' on':''}" data-md-section="${s.k}" ${onAct('click',mdSetTab,String(s.tabs[0]))}>${s.label}</button>`).join('')}</div></div>`;
