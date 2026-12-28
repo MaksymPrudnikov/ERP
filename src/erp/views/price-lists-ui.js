@@ -40,7 +40,7 @@ function plListTable(list){
   <div class="row" style="gap:8px;margin-top:8px"><select aria-label="Add price" style="max-width:360px" ${onAct('change',plAddRow,String(list.id??''),EL_VALUE)}>${plTargetOptions(targets,true,'')}</select><span class="mut">Empty price — next list decides. 0 is a price.</span></div>`;
 }
 function plList(id){return priceListById(id);}
-function plCommand(fn){const out=storageCommand(()=>{fn();normalizePriceLists();return true;});if(!out.ok)alert(out.error);render();}
+function plCommand(fn){if(cloudPricesLate('list')){alert(CLOUD_PRICES_TEXT);return;}const out=storageCommand(()=>{fn();normalizePriceLists();return true;});if(!out.ok)alert(out.error);render();}
 function plAddRow(listId,target){
  if(!target)return;
  plCommand(()=>{const l=plList(listId);if(!l)return;if(l.rows.some(r=>r.target===target))return;l.rows.push({id:salesUid('PLR'),target,price:null,at:plNow()});});
@@ -78,7 +78,7 @@ function plGroupCustomers(id){return (DB.customer||[]).filter(c=>c.priceGroupId=
 function plViewSet(k){plView=k;render();}
 function plGroupPick(id){plView='groups';plGroupId=id;render();}
 function plItemGroupPick(id){plView='items';plItemGroupId=id;render();}
-function plUpdatePricesAsk(){if(confirm("Update prices from today's price lists? Prices typed by hand stay.")){salesUpdatePrices();render();}}
+function plUpdatePricesAsk(){if(confirm("Update prices from today's price lists? Prices typed by hand stay.")){if(!salesUpdatePrices())alert(CLOUD_PRICES_TEXT);render();}}
 function plFileCancel(){plFile=null;render();}
 function plFileScopeSet(v){plFileScope=v;}
 function plCsvChoose(){document.getElementById('plCsv').click();}

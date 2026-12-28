@@ -164,7 +164,7 @@ end $$;
 do $$ declare r jsonb; begin
   r := public.erp_apply('c5-1', 'b1', 'pc2', '[]', '[{"tbl":"salesOrder","id":"SO-1","data":{"id":"SO-1","blind":1}}]');
   assert not (r->>'ok')::boolean and r->'conflict'->0->>'id' = 'SO-1', 'запись без версии затёрла строку: ' || r::text;
-  r := public.erp_apply('c4-1', 'b1', 'pc2', '[]', '[{"tbl":"salesOrder","id":"SO-PAD","data":{"id":"SO-PAD","no":"P-1"},"number":{"name":"padtest","value":"P-1","prefix":"P-","pad":100000000}}]');
+  r := public.erp_apply('c4-1', 'b1', 'pc2', '[]', '[{"tbl":"salesOrder","id":"SO-PAD","data":{"id":"SO-PAD","no":"P-1"},"number":{"name":"dr","value":"P-1","prefix":"P-","pad":100000000}}]');
   assert r->'numbers'->>'salesOrder|SO-PAD' = 'P-000000000001', 'pad: ' || r::text;
 end $$;
 reset role;
@@ -528,6 +528,42 @@ end $$;
 reset role;
 do $$ begin assert not has_function_privilege('anon', 'public.erp_redact(public.erp_member, text, text, jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.erp_can_write_row(public.erp_member, text, text)', 'execute'), 'служебная функция открыта без входа'; end $$;
+reset role;
+-- Аудит 28.12.2026. Компьютер без цен (blind) цен не меняет, кто бы ни вошёл; битый JSON, имя поля через \u, чужой счётчик и скачок номера —
+-- отказ; отметка «скрыто» последней в снимке цен и повтор id в списке не портят строку; версию программы поднимает любой, только вверх.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare w jsonb; v bigint; t text;
+  now_ text := '{"id":"SO-60","priceBook":{"glass:G6:salePriceAnnealed":5.45,"weight:glass":2500},"lines":[{"id":"L1","priceManual":88.5},{"id":"L1","priceManual":88.5}]}';
+begin
+  w := public.erp_apply('blind-1', 'b1', 'pc1', '[]', jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-60', 'data', now_),
+    jsonb_build_object('tbl', 'glassProduct', 'id', 'G60', 'data', '{"id":"G60","note":"","salePriceAnnealed":4.85}')));
+  v := (w->'vers'->>'salesOrder|SO-60')::bigint;
+  w := public.erp_apply('blind-2', 'b1', 'pc1', jsonb_build_array(jsonb_build_object('tbl', 'glassProduct', 'id', 'G60', 'ver', v + 1), jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-60', 'ver', v)),
+    jsonb_build_array(jsonb_build_object('tbl', 'glassProduct', 'id', 'G60', 'blind', true, 'data', '{"id":"G60","note":"x","salePriceAnnealed":0}'),
+      jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-60', 'blind', true, 'data', replace(replace(replace(now_, '88.5', '0'), '5.45', '0'), '2500}', '2500,"snap:hidden":"1"}'))));
+  assert (w->>'ok')::boolean, 'запись без цен: ' || w;
+  t := pg_temp.row_of(public.erp_get('[{"tbl":"glassProduct","id":"G60"}]'), 'G60')->'data' #>> '{}';
+  assert t = '{"id":"G60","note":"x","salePriceAnnealed":4.85}', 'карточка с компьютера без цен: ' || t;
+  t := pg_temp.row_of(public.erp_get('[{"tbl":"salesOrder","id":"SO-60"}]'), 'SO-60')->'data' #>> '{}';
+  assert t = now_, 'заказ с компьютера без цен: ' || t;
+  assert pg_temp.fails($q$select public.erp_apply('bad-json', 'b1', 'pc1', '[]', '[{"tbl":"salesOrder","id":"SO-61","data":"{\"id\":\"SO-61\",}"}]')$q$, 'invalid input syntax for type json%'), 'битый JSON записан';
+  assert pg_temp.fails($q$select public.erp_apply('bad-cnt', 'b1', 'pc1', '[]', '[{"tbl":"salesOrder","id":"SO-61","data":{},"number":{"name":"rules-v9999","value":"1"}}]')$q$, 'Bad document number%'), 'чужой счётчик';
+  assert pg_temp.fails($q$select public.erp_apply('bad-jump', 'b1', 'pc1', '[]', '[{"tbl":"salesOrder","id":"SO-61","data":{},"number":{"name":"order","value":"999999999999999"}}]')$q$, 'Bad document number%'), 'скачок номера';
+end $$;
+select public.erp_member_set('office@glass-erp.test', 'Office', false, true, '{production}');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare g jsonb := pg_temp.row_of(public.erp_get('[{"tbl":"salesOrder","id":"SO-60"}]'), 'SO-60'); t text := g->'data' #>> '{}'; x text;
+begin
+  x := format('[{"tbl":"salesOrder","id":"SO-60","ver":%s}]', g->>'ver');
+  assert pg_temp.fails(format('select public.erp_apply(%L, %L, %L, %L, %L)', 'esc-1', 'b1', 'pc2', x, jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-60', 'data', replace(t, '"priceManual"', '"priceM\u0061nual"')))::text), 'Bad row text%'), 'цена через \u';
+  -- Тот же знак в тексте заметки — не имя поля: \\u0061 набрал человек, \u001d прислал сканер.
+  assert (public.erp_apply('esc-2', 'b1', 'pc2', x::jsonb, jsonb_build_array(jsonb_build_object('tbl', 'salesOrder', 'id', 'SO-60', 'data', replace(t, '"lines"', '"notes":"\\u0061 \u001d","lines"'))))->>'ok')::boolean, 'заметка со знаком \';
+  perform public.erp_version(5447); perform public.erp_version(5440); perform public.erp_version(null);
+  assert (pg_temp.row_of(public.erp_get('[{"tbl":"_upload","id":"state"}]'), 'state')->'data' #>> '{}')::jsonb = '{"done":true,"ver":5447}', 'версия программы: ' || public.erp_get('[{"tbl":"_upload","id":"state"}]')::text;
+end $$;
 reset role;
 -- Отключённый человек больше ничего не может.
 reset role;

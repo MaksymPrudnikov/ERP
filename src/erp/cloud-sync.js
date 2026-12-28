@@ -5,7 +5,8 @@
    OUT: cloudSync, cloudOutbox, cloudSyncStart, cloudUpload, cloudDownload,
         cloudSyncStop, cloudSyncText, cloudSeq, CLOUD_CHECK, CLOUD_FACT,
         cloudPriceRetake (цены после смены Cost & margin / Purchasing),
-        cloudMoneyRetake (цены заказов и продажи), cloudPricesMissing
+        cloudMoneyRetake (цены заказов и продажи), cloudPricesMissing,
+        cloudPricesLate (цен здесь нет или ещё едут)
    Каждый компьютер работает со своей базой браузера, как раньше; сервер —
    общая копия. Свои изменения уходят командами (очередь лежит в складе
    cloud той же транзакцией, что и строки: без сети и после F5 не теряется),
@@ -49,10 +50,10 @@ const CLOUD_BLOCK={
  glass:[1000,()=>DB.glassPieceSeq],unit:[500,()=>DB.glassUnitIdSeq],scan:[1000,()=>DB.stationScanSeq],
  offcut:[100,()=>DB.stockOffcutSeq],batch:[20,()=>typeof salesBatchTop==='function'?salesBatchTop():0],journal:[50,()=>finJournalTop()]};
 let cloudSync={loaded:false,on:false,ref:'',base:null,newBase:false,since:0,n:0,vers:new Map(),out:[],parked:0,parkN:0,replay:[],scanFail:[],warnNames:[],intent:null,lost:new Set(),lostGrp:new Set(),blocks:new Map(),blockDirty:new Set(),refresh:new Set(),
- uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
+ pw:false,uploading:false,dirty:null,running:false,timer:null,wait:CLOUD_POLL_MS,busy:'',error:'',warn:'',offline:false,down:'',oldTab:false,at:''};
 /* Версия tools/supabase/schema.sql, с которой эта программа проверена (аудит 22.12.2026, №24): на сервере другая — администратору строка
    в Users → Cloud. Работать со старой ERP продолжает. */
-const CLOUD_SCHEMA='5.445';
+const CLOUD_SCHEMA='5.447';
 function cloudSchemaOld(){const s=cloudSync;return s.on&&s.schema!=null&&s.schema!==CLOUD_SCHEMA&&(s.rights||[]).includes('*');}
 const CLOUD_NO_BLOCK='No server numbers here yet. IDs may repeat.';
 /* Строки без хозяина здесь — не лишние: хозяин на сервере (заказ закрыт этому человеку или ещё не пришёл). Download — тоже. */
@@ -155,6 +156,7 @@ async function cloudLoadHead(){
   if(k==='ref')s.ref=v;else if(k.startsWith('b\u0000'))s.blocks.set(k.slice(2),v);
   else if(k.startsWith('o\u0000'))s.out.push(Object.assign({key:k},v));
   else if(k.startsWith('e\u0000'))s.parked++;else if(k==='f')s.scanFail=Array.isArray(v)?v:[];
+  else if(k==='px')s.px=v;else if(k==='pw')s.pw=!!v;
  });
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.head=true;s.blocksRead=true;
 }
@@ -174,7 +176,7 @@ async function cloudLoad(){
   if(s.parkN===n)break;
  }
  const head=s.head,parked=[];
- s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.px='';s.rightsAt=0;s.lost=new Set();s.lostGrp=new Set();
+ s.vers=vers;s.out=[];s.ref='';s.base=null;s.since=0;s.n=0;s.replay=[];s.rights=null;s.px='';s.pw=false;s.rightsAt=0;s.lost=new Set();s.lostGrp=new Set();
  got.keys.forEach((k,i)=>{
   const v=got.values[i];
   if(k==='ref')s.ref=v;else if(k==='base')s.base=v;else if(k==='since')s.since=+v||0;else if(k==='n')s.n=+v||0;
@@ -185,7 +187,7 @@ async function cloudLoad(){
   else if(k.startsWith('e\u0000'))parked.push([k,v]);
   else if(k.startsWith('p\u0000'))s.replay.push({key:k,intent:v});
   else if(k==='f')s.scanFail=Array.isArray(v)?v:[];
-  else if(k==='rt')s.rights=Array.isArray(v)?v:null;else if(k==='px')s.px=v;
+  else if(k==='rt')s.rights=Array.isArray(v)?v:null;else if(k==='px')s.px=v;else if(k==='pw')s.pw=!!v;
   else if(k==='lost'&&v){s.lost=new Set(v.rows);s.lostGrp=new Set(v.grps);}
  });
  s.on=!!s.ref&&s.ref===cloudConfig().url;s.loaded=true;s.head=false;s.blocksRead=true;s.parked=0;if(s.on)cloudWarnBack();
@@ -321,7 +323,9 @@ function cloudOutbox(changes,park){
    if(queued.has(k))expect.push({tbl:c.tbl,id:c.id,chain:true});else if(v)expect.push({tbl:c.tbl,id:c.id,ver:v});else if(!c.del){expect.push({tbl:c.tbl,id:c.id,ver:0});fresh.add(c);}
    queued.add(k);});
   const cmd={id:cloudId(),by:park?park.by||'':cloudWho(),expect,changes:part.map(cloudChange)};
-  cmd.changes.forEach((x,i)=>{const num=fresh.has(part[i])&&!x.cold&&cloudNumber(part[i]);if(num)x.number=num;});
+  cmd.changes.forEach((x,i)=>{const num=fresh.has(part[i])&&!x.cold&&cloudNumber(part[i]);if(num)x.number=num;
+   /* Цен этой строки здесь нет — нули в ней не цены: сервер оставит свои (erp_apply, blind). */
+   if(x.data!==null&&cloudPricesLate(x.tbl==='salesOrder'?'order':'list'))x.blind=true;});
   if(grp){cmd.grp=Object.assign({part:pi},grp);cmd.changes.forEach(x=>keys.push(cloudRowOf(x)));if(pi===grp.total-1)cmd.keys=keys;}
   /* Что сделал человек (скан, Undo) — чтобы повторить, если сервер откажет. */
   if(intent&&pi===parts.length-1)cmd.intent=intent;
@@ -357,10 +361,12 @@ function cloudCustomerUsed(id){return customerHasReferences(id)||typeof soDraft!
    storageApplySaved). asked — ключи, о которых спрашивали: нет в ответе —
    строки нет на сервере, у нас её тоже не будет. */
 function cloudApplyServer(rows,asked,ops){
- const s=cloudSync,list=[],seen=new Set(),back=[];
+ const s=cloudSync,list=[],seen=new Set(),back=[],broken=[];
  rows.forEach(r=>{
   if(r.tbl===CLOUD_UPLOAD.tbl){if(r.id===CLOUD_UPLOAD.id)cloudBaseSeen(r.deleted?null:cloudUploadOf(r));return;}
   const k=cloudKey(r.tbl,r.id);seen.add(k);
+  /* Людям сменили права — и здесь проверить сразу, а не через CLOUD_RIGHTS_MS: раздел уже открылся, а цен ещё нет. */
+  if(r.tbl==='user'&&!asked)s.rightsAt=0;
   if(r.deleted){
    const b=storageBase.get(r.tbl);
    if(s.vers.has(k)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}
@@ -379,7 +385,11 @@ function cloudApplyServer(rows,asked,ops){
    return;
   }
   if(r.data==null)return;
-  s.vers.set(k,r.ver);ops.push(['v\u0000'+k,r.ver]);
+  const b=storageBase.get(r.tbl),bad=cloudBroken(r);
+  /* Битая: здесь остаётся прежняя, под версией сервера — Save отсюда запишет её снова целой. Копии нет — и версии нет. */
+  if(bad)broken.push(r);
+  if(!bad||b&&b.has(r.id)){s.vers.set(k,r.ver);ops.push(['v\u0000'+k,r.ver]);}
+  if(bad)return;
   /* Горячая строка — и из cold (возврат). */
   list.push({tbl:r.tbl,id:r.id,seq:+r.seq||0,data:cloudText(r.data),warm:r.tbl!=='_archive'});
  });
@@ -387,8 +397,13 @@ function cloudApplyServer(rows,asked,ops){
  const out=back.length?cloudOutbox(back):null;if(out)ops.push(...out.ops);
  cloudWriteLocal(list,ops);
  if(out){out.done();cloudWarn(back.map(c=>{const x=DB.customer.find(x=>x.id===c.id);return x&&(x.displayName||x.legalName)||'Customer';}).join(', ')+': deleted on another computer, kept here — has orders.');}
+ cloudBrokenSay(broken);
  return list.length;
 }
+/* Строка с сервера не читается (Save as Draft без цен до v5.447 оставлял лишнюю запятую). Раньше одна такая обрывала всю
+   пачку: курсор уже ушёл вперёд, и соседние чужие правки до диска не доходили (аудит 28.12.2026). */
+function cloudBroken(r){try{JSON.parse(cloudText(r.data));return false;}catch(e){return true;}}
+function cloudBrokenSay(rows){if(rows.length)cloudWarn('Damaged on the server: '+[...new Set(rows.map(r=>(/"(?:businessNumber|number|name|code)"\s*:\s*"([^"]+)"/.exec(cloudText(r.data))||[])[1]||r.tbl+' '+r.id))].join(', ')+'. Save it again on a computer that has it.');}
 function cloudWriteLocal(list,ops){
  if(!list.length){if(ops.length)storageWrite([],ops);return;}
  const shapes=typeof soDraft!=='undefined'&&soDraft&&Array.isArray(DB.shapeDef)?{shapeDef:DB.shapeDef.slice()}:null;
@@ -626,6 +641,10 @@ function cloudMoneyRetake(ops){
  storageBase.forEach((rows,tbl)=>{if(['salesOrder','orderEvent','priceList','masterDataEvent'].includes(tbl)||[...rows.values()].some(has))cloudVersDrop(tbl,ops);});
  [...s.vers.keys()].forEach(k=>{if(k.startsWith(pre)){s.vers.delete(k);ops.push(['v\u0000'+k,null]);}});
 }
+/* Цен продажи здесь нет: вход их не видит (px) или они ещё едут после новых прав (pw). kind 'list' — хватает цен каталога и
+   прайсов, иначе нужны и цены заказов. Нули на таком компьютере — не цены (аудит 28.12.2026). */
+const CLOUD_PRICES_TEXT='Prices are still loading. Try again in a minute.';
+function cloudPricesLate(kind){const s=cloudSync;return !!s.on&&(!!s.pw||s.px==='none'||s.px==='list'&&kind!=='list');}
 /* В этой базе есть строки без цен (сервер их сюда не отдал) — она не годится как источник: Upload и Export. */
 function cloudPricesMissing(){return (DB.salesOrder||[]).some(salesPricesHidden);}
 async function cloudRightsCheck(){
@@ -637,7 +656,7 @@ async function cloudRightsCheck(){
  if(JSON.stringify(now)===JSON.stringify(was)&&!money){if(s.px!==px){s.px=px;storageWrite([],[['px',px]]);}return;}
  const shrank=money&&px!=='order'||!!was&&!now.includes('*')&&(was.includes('*')||was.some(x=>!now.includes(x)));
  s.rights=now;s.px=px;const ops=[['rt',now],['px',px]];if(grew){s.since=0;ops.push(['since',0]);}
- if(money){cloudMoneyRetake(ops);if(s.since){s.since=0;ops.push(['since',0]);}}
+ if(money){cloudMoneyRetake(ops);s.pw=true;ops.push(['pw',1]);if(s.since){s.since=0;ops.push(['since',0]);}}
  /* Закупочные цены и себестоимость сервер отдаёт только с Cost & margin или
     Purchasing (erp_redact, 8.12.2026): доступ сменился — строки с ними
     берутся заново, и те, что этот ПК уже знает в той же версии. */
@@ -663,8 +682,10 @@ async function cloudPull(){
   if(s.since!==from)return;
   const last=+r.last||from,rows=Array.isArray(r.rows)?r.rows:[];
   if(cloudNewBaseIn(rows))return;
-  s.since=last;cloudApplyServer(rows,null,[['since',last]]);
-  if(last===from)return;
+  /* Курсор — после записи; не записалось — следующий такт перечитает склад cloud и возьмёт пачку снова. */
+  try{cloudApplyServer(rows,null,[['since',last]]);}catch(e){s.loaded=false;throw e;}
+  s.since=last;
+  if(last===from){if(s.pw){s.pw=false;storageWrite([],[['pw',null]]);cloudRedrawSoon();}return;}
  }
 }
 /* GF_CLOUD_MANUAL — тесты сами зовут cloudSyncTick: порядок двух компьютеров
@@ -737,7 +758,7 @@ async function cloudSaveAll(ref,since,vers,base){
   const st=tx.objectStore('cloud');st.clear();
   if(ref){st.put(ref,'ref');st.put(base||'','base');st.put(since,'since');st.put(0,'n');vers.forEach((v,k)=>st.put(v,'v\u0000'+k));}
  });
- Object.assign(cloudSync,{loaded:true,on:!!ref,ref:ref||'',base:ref?base||'':null,newBase:false,since:since||0,n:0,vers:ref?vers:new Map(),out:[],lost:new Set(),lostGrp:new Set(),down:'',parked:0,replay:[],scanFail:[],blocksRead:true,blocks:new Map(),blockDirty:new Set(),refresh:new Set()});
+ Object.assign(cloudSync,{loaded:true,on:!!ref,ref:ref||'',base:ref?base||'':null,newBase:false,since:since||0,n:0,vers:ref?vers:new Map(),out:[],pw:false,lost:new Set(),lostGrp:new Set(),down:'',parked:0,replay:[],scanFail:[],blocksRead:true,blocks:new Map(),blockDirty:new Set(),refresh:new Set()});
 }
 async function cloudRun(label,fn){
  const s=cloudSync;
@@ -780,7 +801,7 @@ function cloudBaseSeen(id){
 }
 /* Версия программы на сервере — в той же строке отметки (ver). Вкладка со вчера на другом компьютере записывает строки без
    граф, которых ещё не знает, и новые данные пропадали молча (аудит 22.12.2026, №22). Её версия меньше — она ничего не
-   отправляет и просит Reload; больше — поднимает отметку. Перезагрузили, а версия та же (сайт вернули назад) — работает
+   отправляет и просит Reload; больше — поднимает отметку, кто бы ни вошёл (erp_version; до 28.12.2026 — только администратор). Перезагрузили, а версия та же (сайт вернули назад) — работает
    дальше: второй раз на ту же версию не останавливает. */
 const CLOUD_VER_KEY='glass_farm_cloud_ver';
 function cloudAppVersion(){return typeof ERP_VERSION!=='undefined'?+ERP_VERSION||0:0;}
@@ -789,7 +810,7 @@ async function cloudVersionCheck(r){
  if(!my||!x||typeof x!=='object')return;
  const v=+x.ver||0;
  if(v>my){let seen='';try{seen=sessionStorage.getItem(CLOUD_VER_KEY)||'';sessionStorage.setItem(CLOUD_VER_KEY,String(v));}catch(e){}if(seen!==String(v))s.oldTab=true;return;}
- if(v<my)await cloudRpc('erp_apply',{command_id:'ver-'+cloudId(),build:storageBuildId(),device:cloudDevice(),expect:[{tbl:r.tbl,id:r.id,ver:r.ver}],changes:[{tbl:r.tbl,id:r.id,seq:0,data:JSON.stringify(Object.assign({},x,{ver:my}))}]});
+ if(v<my&&parseFloat(s.schema)>=5.447)await cloudRpc('erp_version',{v:my});
 }
 async function cloudBaseCheck(){
  const got=await cloudRpc('erp_get',{keys:[CLOUD_UPLOAD]}),r=Array.isArray(got)&&got.find(x=>x.tbl===CLOUD_UPLOAD.tbl&&!x.deleted);
@@ -868,7 +889,7 @@ function cloudDownload(){
   const mark=got.get(cloudKey(CLOUD_UPLOAD.tbl,CLOUD_UPLOAD.id));got.delete(cloudKey(CLOUD_UPLOAD.tbl,CLOUD_UPLOAD.id));
   let up=null;try{up=mark&&!mark.deleted?JSON.parse(cloudText(mark.data)):null;}catch(e){}
   if(up&&!up.done)throw new Error('Upload to the server is not finished. Finish it on the computer that started it.');
-  const all=[...got.values()].filter(x=>!x.deleted),vers=new Map(all.map(x=>[cloudKey(x.tbl,x.id),x.ver]));
+  const live=[...got.values()].filter(x=>!x.deleted),broken=live.filter(x=>x.data!=null&&cloudBroken(x)),all=live.filter(x=>!broken.includes(x)),vers=new Map(all.map(x=>[cloudKey(x.tbl,x.id),x.ver]));
   const rows=all.filter(x=>!x.cold&&x.tbl!=='_archive'),archive=all.filter(x=>x.tbl==='_archive').map(x=>({id:x.id,row:JSON.parse(cloudText(x.data))}));
   if(!rows.length)throw new Error('The server is empty. Upload a database first.');
   /* Пустая таблица целиком («*») рядом со строками — осталась от Upload до
@@ -882,7 +903,7 @@ function cloudDownload(){
      версии и очередь этого ПК как были (аудит 25.10.2026, A-1). */
   let ok;cloudDownloading=true;try{ok=await storageImportState(state,{test:storageTest,cold:[],archive,cloud:true,before:()=>cloudSaveAll('',0,null)});}finally{cloudDownloading=false;}
   if(!ok)return false;
-  await cloudSaveAll(url,since,vers,up?up.id:'');cloudSoon();return true;
+  await cloudSaveAll(url,since,vers,up?up.id:'');cloudBrokenSay(broken);cloudSoon();return true;
  });
 }
 async function cloudSyncStop(){

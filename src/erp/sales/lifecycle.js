@@ -474,7 +474,7 @@ function salesConvertQuote(){
 function salesConvertQuoteRecord(id,po){
  const quote=DB.salesOrder.find(o=>o.id===id);if(!quote||!salesIsQuote(quote)||salesQuoteWonMember(quote))return;
  /* Цены квоты ещё едут с сервера (salesPricesHidden) — заказ без них не создаётся. */
- if(salesPricesHidden(quote)){alert('Prices are still loading. Try again in a minute.');return;}
+ if(salesPricesHidden(quote)||cloudPricesLate()){alert(CLOUD_PRICES_TEXT);return;}
  const c=salesFindCustomer(quote.customerId),poText=salesString(po!=null?po:quote.customerPo);
  if(c&&!poText){
   salesDialogOpen({title:'PO required · '+quote.businessNumber,sub:(c.displayName||c.legalName)+' · enter the Customer PO',rows:[],input:{label:'Customer PO',value:''},note:po!=null?'Enter the PO.':'',
