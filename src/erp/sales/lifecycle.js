@@ -473,6 +473,8 @@ function salesConvertQuote(){
    Convert создавал заказ с пустым PO молча). PO спрашивается здесь же. */
 function salesConvertQuoteRecord(id,po){
  const quote=DB.salesOrder.find(o=>o.id===id);if(!quote||!salesIsQuote(quote)||salesQuoteWonMember(quote))return;
+ /* Другая ревизия уже стала заказом и ушла в архив (пачки до v5.450 резали группу) — второго заказа не делать. */
+ if(typeof archiveIndex!=='undefined'&&[...archiveIndex.values()].some(a=>a.kind==='quote'&&a.status==='won'&&a.groupId===salesQuoteGroupId(quote))){alert('This quote is already an order. It is in the archive.');return;}
  /* Цены квоты ещё едут с сервера (salesPricesHidden) — заказ без них не создаётся. */
  if(salesPricesHidden(quote)||cloudPricesLate()){alert(CLOUD_PRICES_TEXT);return;}
  const c=salesFindCustomer(quote.customerId),poText=salesString(po!=null?po:quote.customerPo);

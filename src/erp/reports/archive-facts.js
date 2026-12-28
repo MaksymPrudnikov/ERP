@@ -168,13 +168,16 @@ async function archUnpack(text){
    самим (server false). Не видит всех таблиц — сервер ему не отдаёт и не
    берёт, а его месяцы на диске помечены им: без оплат они не годятся тому,
    кто оплаты видит. */
+/* Права неизвестны (сервер не ответил) — месяц не «видел всё»: метка u:<почта>. Раньше месяц, посчитанный без оплат, ложился на диск с меткой
+   полного, а потом уходил на сервер всем: $53,974 → $1,053 (аудит 28.12.2026). У того, кто видит не всё, в метке — и его права: дали раздел —
+   месяцы считаются заново. */
 let archAccess=null;
 async function archAccessOf(){
  if(typeof cloudSync==='undefined'||!cloudSync.on||typeof CompressionStream==='undefined')return {server:false,full:false,who:''};
  const email=(cloudConfig().session||{}).email||'';
  if(archAccess&&archAccess.email===email&&Date.now()-archAccess.at<(archAccess.server?60:10)*60e3)return archAccess;
- let a={server:false,full:false,who:''};
- try{const r=await cloudRpc('erp_facts_get',{keys:[],with_data:false});a={server:true,full:!!(r&&r.full),who:r&&r.full?'':'p:'+email};}
+ let a={server:false,full:false,who:'u:'+email};
+ try{const r=await cloudRpc('erp_facts_get',{keys:[],with_data:false});a={server:true,full:!!(r&&r.full),who:r&&r.full?'':'p:'+email+':'+archHash((cloudSync.rights||[]).join())};}
  catch(e){console.warn('Report months are counted here:',e.message);}
  return archAccess=Object.assign(a,{email,at:Date.now()});
 }

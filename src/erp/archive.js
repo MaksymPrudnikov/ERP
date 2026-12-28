@@ -74,7 +74,8 @@ function archiveFloorRaise(name,n){if(!(n>archiveFloor(name)))return;if(!DB.arch
 
 /* День, с которого считается срок, — позже всего из: отгрузка, приём,
    полная оплата, закрытие, отмена. */
-function archiveCutoff(day){const d=new Date(String(day).slice(0,10)+'T12:00:00');d.setMonth(d.getMonth()-ARCHIVE_MONTHS);return d.toISOString().slice(0,10);}
+/* Последний день месяца — не дальше последнего дня прошлого: 31 марта минус месяц — 28 февраля, а не 3 марта (аудит 28.12.2026, А15). */
+function archiveCutoff(day){const [y,m,d]=String(day).slice(0,10).split('-').map(Number),at=new Date(Date.UTC(y,m-1-ARCHIVE_MONTHS,1)),last=new Date(Date.UTC(at.getUTCFullYear(),at.getUTCMonth()+1,0)).getUTCDate();at.setUTCDate(Math.min(d,last));return at.toISOString().slice(0,10);}
 function archiveContext(){
  const ships=new Map(),pays=new Map(),add=(m,k,v)=>{let a=m.get(k);if(!a)m.set(k,a=[]);a.push(v);};
  (DB.shipment||[]).forEach(s=>shippingHistoryOrderIds(s).forEach(id=>add(ships,id,s)));
@@ -98,9 +99,11 @@ function archiveDayOf(o,ctx){
  return days.filter(Boolean).map(x=>String(x).slice(0,10)).sort().pop()||String(o.updatedAt||o.createdAt||'').slice(0,10);
 }
 /* Заказ закрыт: отгружен целиком (или закрыт офисом) и оплачен без долга и
-   переплаты, или отменён без денег на нём; накладной в пути нет; не Hold. */
+   переплаты, или отменён без денег на нём; накладной в пути нет; не Hold.
+   Стекло отменённых юнитов, которое клиент ещё не забрал (Customer takes), держит заказ в работе: иначе через месяц оно пропадало из Ready
+   (аудит 28.12.2026, А12). */
 function archiveOrderClosed(o,ctx){
- if(!o||salesIsQuote(o)||o.onHold||ctx.qb&&ctx.qb.has(o.id))return false;
+ if(!o||salesIsQuote(o)||o.onHold||ctx.qb&&ctx.qb.has(o.id)||unitTakes(o).length)return false;
  if(o.status==='cancelled'){if((ctx.pays.get(o.id)||[]).length)return false;}
  else if(!['done','closed'].includes(o.status))return false;
  else if(!['paid','empty'].includes(finOrderBalance(o).status))return false;
@@ -124,6 +127,17 @@ function archiveDue(day){
  return due;
 }
 
+/* Пачка — не больше limit, но целыми группами: квота со всеми ревизиями и своим заказом, переделка NCR с исходным. Граница пачки резала
+   группу, и из оставшейся ревизии делали второй заказ (аудит 28.12.2026, А10). Группа больше пачки уходит целиком. */
+function archiveTake(due,limit){
+ if(!limit||due.length<=limit)return due;
+ const inDue=new Set(due),near=new Map(),tie=(a,b)=>{if(!inDue.has(a)||!inDue.has(b))return;[[a,b],[b,a]].forEach(([x,y])=>{let l=near.get(x);if(!l)near.set(x,l=[]);l.push(y);});},first=new Map();
+ (DB.ncr||[]).forEach(n=>{if(n.remakeOrderId)tie(n.orderId,n.remakeOrderId);});
+ (DB.salesOrder||[]).forEach(o=>{if(!salesIsQuote(o))return;const g=salesQuoteGroupId(o);if(first.has(g))tie(first.get(g),o.id);else first.set(g,o.id);if(o.wonOrderId)tie(o.id,o.wonOrderId);});
+ const out=new Set();
+ for(const id of due){if(out.has(id))continue;if(out.size>=limit)break;const stack=[id];while(stack.length){const x=stack.pop();if(out.has(x))continue;out.add(x);(near.get(x)||[]).forEach(y=>stack.push(y));}}
+ return [...out];
+}
 /* Записи, которые уходят вместе с заказами ids: [{tbl,row,owners,month}].
    Общая запись (батч, накладная, оплата) уходит, только когда ни один её
    заказ не остаётся в работе. */
@@ -370,7 +384,7 @@ function archiveRun(day,opts){
  return storageCommand(()=>{
   /* Архив переносит строки разделов целиком, не меняя их (erp/sections). */
   sectionMarkAll();
-  let due=[...archiveDue(day)];if(opts.limit)due=due.slice(0,opts.limit);
+  const due=archiveTake([...archiveDue(day)],opts.limit);
   /* Последняя пачка дня — день отмечен: следующий уход завтра. */
   if(opts.mark&&due.length<(opts.limit||Infinity))DB.archiveRunDay=day;
   const ids=new Set(due);if(!ids.size)return {orders:0,records:0};

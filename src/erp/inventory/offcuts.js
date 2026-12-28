@@ -72,6 +72,15 @@ function invOffcutRows(){
    onRackAt:src.cut?since:'',onRackBy:src.by||'',age:here?invDays(since):null,status,claim:claims.get(r.id)||'',used:u||null,broken:b||null,lost:status==='Written off'?last:null,events:ev};
  }).sort((a,b)=>(a.age==null)-(b.age==null)||(b.age||0)-(a.age||0)||a.id.localeCompare(b.id));
 }
+/* Куски, которых уже нет: порезаны, лопнули, не найдены — и те, чей раскрой ушёл в архив. Раскрой смотрел только на батчи в работе: через месяц
+   после реза он снова предлагал порезанный кусок, а списанный (Not found) — сразу (аудит 28.12.2026, А2). Номер куска → батч, который его порезал. Помнится до следующей записи. */
+let invOffcutGoneCache=null;
+function invOffcutGone(){
+ if(!storageDepth&&invOffcutGoneCache&&invOffcutGoneCache.rev===storageBaseRev)return invOffcutGoneCache.out;
+ const out=new Map(invOffcutRows().filter(o=>['Used','Broken','Written off'].includes(o.status)).map(o=>[o.id,o.status==='Used'?o.used.batch||'':'']));
+ if(!storageDepth)invOffcutGoneCache={rev:storageBaseRev,out};
+ return out;
+}
 function invOffcutFind(id){return invOffcutRows().find(x=>x.id===id)||null;}
 
 /* Журнал склада: кусок лёг на стеллаж (лист порезан), ушёл в раскрой как

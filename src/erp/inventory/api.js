@@ -31,6 +31,7 @@ const STOCK_API=new Set([
  'invMoves', // Движения листов.
  'invBatchSheetHints', // Подсказки листов для батча.
  'invOffcutRows', // Куски S-: строки.
+ 'invOffcutGone', // Куски S-, которых уже нет: раскрой их не предлагает.
  'stockOffcutFind', // Кусок S- по номеру.
  'INV_SHEETS_MAX', // Предел листов в одной записи.
  /* Чтения: расходники и Stock items. */
