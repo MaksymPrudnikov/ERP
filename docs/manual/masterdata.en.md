@@ -72,7 +72,8 @@ Tables work as in Sales ([lists.en.md](lists.en.md)); fields in settings rows ar
   Inventory → Consumables. **×** takes the row out of lists and pickers; orders that use it keep its name, weight and
   their own price. A deleted row gives no price to a new order (14 Dec 2026).
 - **A price always shows its unit**: the card says “Price, CAD per sq ft” (from Sales unit on the Units tab), the list
-  shows the number and “per sq ft”, “per each” under it. Empty Sales unit — sq ft (owner, 17 Nov 2026).
+  shows the number and “per sq ft”, “per each” under it. Empty Sales unit — sq ft (owner, 17 Nov 2026). Glass is both bought and sold
+  per **sq ft**: the shop is in North America (owner, 29 Dec 2026). Set another unit on the card only when the supplier prices it so.
 - **Frit and Spandrel** are sold per **sq ft**, **inch** (perimeter, each side up to a whole inch) or **each** (one per
   lite) — Units tab. The area is the glass one: sides up to an inch, up to a tenth of ft². Work — the route station.
 - **Gas, Sealants, IGU parts** have no station of their own: they go to IGU assembly. The card shows Station and a

@@ -73,7 +73,8 @@ function salesDimTo16(v){
  const r=fabParseDimStrict(v);return r.ok&&r.v>0?Math.round(r.v*16):null;
 }
 function salesStoredDim16(v){const n=+v;return Number.isInteger(n)&&n>0?n:null;}
-function salesOrderChargeNumber(v,fallback){const n=Number(v);return Number.isFinite(n)&&n>=0?n:fallback;}
+/* null — числа нет (сервер прячет ставки от цеха), а не ноль процентов. */
+function salesOrderChargeNumber(v,fallback){const n=v===null?NaN:Number(v);return Number.isFinite(n)&&n>=0?n:fallback;}
 /* Сборы заказа — снимок Setup на момент создания (erp/sales/order-setup).
    Карта хранит своё имя и ставку: удалённая из Setup карта в старом заказе
    остаётся. У ES, HST, доставки, депозита и своего сбора — набор `on`:
@@ -306,6 +307,11 @@ function salesPricesStrip(o){
  o.priceBook=b;o.servicePricing={};delete o.priceFrom;delete o.surchargeRates;
  const own=x=>{if(x&&typeof x==='object')Object.keys(x).forEach(k=>{if(k==='priceOverride')x[k]=null;else own(x[k]);});};own(o.makeups);
  (o.lines||[]).forEach(l=>{l.chargePricing={};delete l.priceManual;delete l.measure;});
+ /* Ставки сборов сюда тоже не дошли: переделка со станции, с которой сняли No charge, выставлялась с HST 0 % (аудит 28.12.2026, №5).
+    Ставки — из Setup, что включено — как в исходном. */
+ const c=o.orderCharges||{},d=salesOrderChargeDefaults(),net=c.card&&orderSetupNetwork(c.card.network),on=(x,y)=>{if(x&&y&&typeof y.enabled==='boolean')x.enabled=y.enabled;};
+ on(d.energy,c.energy);on(d.hst,c.hst);on(d.card,c.card);if(net)Object.assign(d.card,{network:net.id,name:net.name,rate:net.rate});
+ (d.extra||[]).forEach(x=>on(x,(c.extra||[]).find(y=>y&&y.id===x.id)));o.orderCharges=d;
  return o;
 }
 /* Клиент заказа — для его прайсов (erp/sales/price-lists). */
@@ -332,6 +338,9 @@ function salesPriceBookOf(o){
  try{
   finOrderTotals(o);
   if(typeof salesLineWeight==='function')(o.lines||[]).forEach(l=>{try{salesLineWeight(l,o);}catch(e){console.warn('weight book '+(o.businessNumber||o.id)+': '+e.message);}});
+  /* Цена отожжённого у калёных стёкол — тоже в снимок: по ней платят за порезанное при отмене, и правка Data меняла плату в старом
+     заказе (аудит 28.12.2026, №8). */
+  (o.makeups||[]).forEach(m=>(m.panes||[]).forEach(p=>(p.category==='laminated'?salesLamSides(p).map(k=>(p.laminated||{})[k]):[p]).forEach(x=>{const g=x&&glassProductById(x.glassProductId);if(g)salesGlassSalePrice(g,false,o);})));
   /* Откуда цены — рядом с самими ценами, тем же снимком. */
   if(Object.keys(salesFromRec).length)o.priceFrom=salesFromRec;else delete o.priceFrom;
   if(salesPricesHidden(o))salesBookRec['snap:hidden']=o.priceBook['snap:hidden'];

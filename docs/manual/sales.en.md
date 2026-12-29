@@ -869,6 +869,16 @@ Owner, 13.11.2026: only people with Finance cancel orders; without it — only O
   for a user with the **Finance** box ticked in Users. Others get "Ask Finance to cancel or delete this order." and
   the order stays as it was.
 - Without Finance there is **On Hold** / **Release** — put the order on hold and ask Finance to cancel it.
+- **Cancel order when glass is already made** (owner, 29 Dec 2026): the customer pays for the work done, by the same rule as Cancel units
+  below. The window shows how many units are cut, tempered and assembled and for how much, and asks where the glass goes: **Scrap**, **Customer
+  takes** or **To stock** (not tempered glass). Below — what the customer pays with tax, what is paid and what goes back to the deposit. You can
+  type your own amount: our mistake — **0**. With a charge the order is Closed, with $0 — Cancelled.
+  - **Keep** — order adjustments (Rush) stay while ticked; untick to remove. Delivery and Skid Deposit are already unticked.
+  - Paid more than was made — the rest goes to the customer deposit at once.
+  - Nothing is cut — a short window, the order is Cancelled, all payments go to the deposit.
+  - Several orders ticked and some have cut glass — cancel those one by one.
+- **Delete when the invoice is already in QuickBooks**: the order is deleted and the next QuickBooks file carries a Void row for that invoice, so
+  the accountant removes it there.
 - **Cancel units** is an action inside the order and does not need Finance (owner, 14.11.2026).
   No more units than are left can be cancelled: ordered − cancelled − already on packing slips; Recut glass adds no units. The
   charge follows the prices of this order: not cut — $0; cut — the glass and the work done (a ft² price by hand is used as it is;

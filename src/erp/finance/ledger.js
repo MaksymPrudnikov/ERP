@@ -338,6 +338,7 @@ function finMonthRange(offset,today){
 /* Те же поля для подписи и CSV: изменение условий, срока или Paid нельзя
    потерять. Последняя выгруженная строка нужна для отмены после Undo receipt. */
 function finInvoiceExportRow(o,voided){
+ if(o.deleted){const row=finExportRecord(o.id).invoice.slice();row[10]='Void';row[11]='Invoice withdrawn: the order was deleted.';return row;}
  const c=salesFindCustomer(o.customerId)||{},b=finOrderBalance(o),due=finPaymentDue(o),e=finExportRecord(o.id);
  let row=[finInvoiceDate(o),o.businessNumber,'Invoice',finCustomerName(c),c.code||'',paymentTermsLabel(finTermsFor(o)),o.customerPo||'',b.total==null?'':b.total.toFixed(2),finCurrency(o),o.businessNumber,b.status==='review'?'Review required':b.total==null?'Currency / pricing review':b.balance>0?(due?'Due '+due:'Due on receipt'):'Paid',''];
  if(voided){
@@ -355,8 +356,11 @@ function finExportSig(kind,x){
  return JSON.stringify(kind==='refund'?[x.date,x.amount,x.method,x.reference,x.receiptId,!!x.voided,finCurrency(x),x.reason||'',x.voidReason||'']:[x.date,x.amount,x.method,x.reference,x.customerId,!!x.voided,(x.allocations||[]).map(a=>[a.orderId,a.amount]),finCurrency(x),x.note||'',x.voidReason||'']);
 }
 function finExportRecord(id){return (DB.financeExport||[]).find(e=>e.entityId===id)||null;}
+/* Удалённые заказы, чьи счета ушли в QuickBooks (finExportDrop): вместо заказа — номер, клиент и последняя выгруженная строка. */
+function finExportDeleted(){return (DB.financeExport||[]).filter(e=>e.kind==='invoice'&&e.deleted&&e.invoice).map(e=>({id:e.entityId,deleted:true,customerId:e.customerId||'',businessNumber:String(e.invoice[1]||'')}));}
 function finExportState(kind,x){
  const e=finExportRecord(x.id);
+ if(x.deleted)return !e||e.voided?'done':'voided';
  if(kind==='invoice'){
   if(!finInvoiceDate(x))return !e?'skip':e.voided?'done':'voided';
   if(e&&e.voided)return 'changed';
@@ -380,6 +384,7 @@ function finExportPending(){
   const state=finExportState('invoice',o);
   if(state!=='done'&&state!=='skip')out.push({kind:'invoice',x:o,state});
  });
+ finExportDeleted().forEach(x=>{const state=finExportState('invoice',x);if(state!=='done')out.push({kind:'invoice',x,state});});
  return out;
 }
 function finExportLastBatch(){return (DB.financeExport||[]).concat(DB.financeExportBatch||[]).reduce((n,e)=>Math.max(n,e.batch||0),0);}
@@ -390,7 +395,7 @@ function finExportMark(list){
  DB.financeExportBatch.push({batch,at,name:'quickbooks_'+finToday()+'_'+String(batch).padStart(3,'0')+'.csv',csv:finMovementsCSV(list.filter(x=>x.kind==='receipt').map(x=>x.x),list.filter(x=>x.kind==='refund').map(x=>x.x),states,list.filter(x=>x.kind==='invoice').map(x=>x.x))});
  list.forEach(({kind,x,state})=>{
   const e={entityId:x.id,kind,sig:finExportSig(kind,x),at,batch},i=DB.financeExport.findIndex(y=>y.entityId===x.id);
-  if(kind==='invoice'){e.voided=state==='voided';e.invoice=finInvoiceExportRow(x,e.voided);}
+  if(kind==='invoice'){e.voided=state==='voided';e.invoice=finInvoiceExportRow(x,e.voided);if(x.deleted)Object.assign(e,{deleted:true,customerId:x.customerId});}
   if(i<0)DB.financeExport.push(e);else DB.financeExport[i]=e;
  });
  return batch;

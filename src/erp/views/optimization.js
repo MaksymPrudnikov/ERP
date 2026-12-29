@@ -67,6 +67,10 @@ function optimizationRunOrders(ids,action,opts){
  };
  if(action==='back'||action==='cancelled'){
   const cancel=action==='cancelled';
+  /* Стекло уже делали — своё окно с суммой за сделанное (erp/sales/order-cancel); несколько заказов — такие отменяют по одному. */
+  const made=cancel?orders.filter(o=>orderCancelPlan(o).done.length):[];
+  if(made.length&&orders.length===1){orderCancelOpen(orders[0].id);return;}
+  if(made.length){salesDialogOpen({title:'Glass is already cut',rows:made.map(o=>[o.businessNumber+' · '+salesCustomerDisplay(o.customerId),shippingCount(orderCancelPlan(o).done.length,'unit')+' made']),note:'Cancel these orders one by one: each has its own charge for the work done.',buttons:[{label:'Back'}]});return;}
   salesDialogOpen({title:cancel?'Cancel '+orders.length+' order'+(orders.length===1?'':'s')+'?':'Move '+orders.length+' order'+(orders.length===1?'':'s')+' back?',
    rows:orders.map(o=>[o.businessNumber+' · '+salesCustomerDisplay(o.customerId),cancel?finFmt(finOrderPaid(o.id).paid)+' to deposit':salesStatusLabel(o)+' → '+salesStatusLabel(o,next(o))]),
    note:cancel?'Payments → customer deposit.':'Locks stay.',

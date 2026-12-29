@@ -128,7 +128,9 @@ function finPreviewPages(){
  if(p.kind==='statement'){
   if(finPeriodError(p))return [];
   const pages=finStatementDoc(p.id,p.from,p.to,undefined,finStatementDue(p),!!p.activity);if(!p.invoices)return pages;
-  const key=p.id+'|'+p.from+'|'+p.to;if(p.invoiceKey!==key){p.invoiceKey=key;p.invoicePages=null;setTimeout(()=>finStatementInvoiceBuild(p,key),0);}
+  /* Оплата или правка заказа, пока окно открыто (в том числе с другого ПК), — счета собираются заново: выписка показывала $0, а
+     приложенный счёт — прежний долг (аудит 28.12.2026, А8). */
+  const key=[p.id,p.from,p.to].concat(finStatementOrders(p.id,p.from,p.to).map(x=>[x.o.id,x.o.updatedAt||'',x.f.b.total,x.f.b.paid].join(':'))).join('|');if(p.invoiceKey!==key){p.invoiceKey=key;p.invoicePages=null;setTimeout(()=>finStatementInvoiceBuild(p,key),0);}
   /* Пока счета собираются, Print и Email PDF ждут — иначе ушла бы одна выписка. */
   return p.invoicePages?pages.concat(p.invoicePages):[];
  }
@@ -159,7 +161,8 @@ function finStatementControls(p){
 /* Счета за период к выписке (владелец, 22.10.2026: «выслать клиенту все
    инвойсы, информацию за год»): Invoice каждого заказа, выданного в
    периоде, — после выписки, одним PDF. Ушедшие в архив читаются с диска на
-   время сборки (archiveWith). */
+   время сборки (archiveWith). Оплаты в счёте — на день выписки To, как в
+   ней самой (владелец, 28.12.2026: «согласен»). */
 /* Due now: дата «up to» отмечает счета до неё, галочки — по одному
    (finStatementDuePick). Просроченный счёт к оплате всегда — его галочка
    стоит и не снимается (владелец 07.11.2026: просрочка не может быть
@@ -175,7 +178,7 @@ function finStatementDueHTML(p){
 function finStatementInvoices(on){const p=finPreview;if(!p)return;p.invoices=!!on;p.status='';render();}
 async function finStatementInvoiceBuild(p,key){
  const inPeriod=d=>!!d&&(!p.from||d>=p.from)&&(!p.to||d<=p.to),list=finStatementOrders(p.id,p.from,p.to).filter(x=>inPeriod(x.billed)),old=list.filter(x=>x.archived).map(x=>x.o.id);
- const build=()=>list.flatMap(x=>{const o=salesRecord(x.o.id);return o?docPages(docBuildModel('invoice',o,docDefaultOptions('invoice'))):[];});
+ const build=()=>list.flatMap(x=>{const o=salesRecord(x.o.id);return o?docPages(docBuildModel('invoice',o,Object.assign(docDefaultOptions('invoice'),{asOf:p.to&&p.to<finToday()?p.to:''}))):[];});
  let pages=[];try{pages=old.length&&typeof archiveWith==='function'?await archiveWith(old,build):build();}catch(e){if(finPreview===p)p.status='Invoices could not be prepared: '+(e&&e.message||e);}
  if(finPreview!==p||p.invoiceKey!==key)return;
  p.invoicePages=pages;p.invoiceCount=list.length;render();
