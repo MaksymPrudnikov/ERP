@@ -1900,13 +1900,30 @@ function salesContourKey(s){
  const points=s.type==='custom'||s.type==='polygon'?s.polygon:null,smart=s.type==='smart'?s.smart:null,file=shapeIsDxfSource(s)?s.source:null;
  return JSON.stringify([s.type,inch(s.w),inch(s.h),s.params||null,points||null,smart||null,file]);
 }
+/* Работы стекла: кромка и всё, что стоит на контуре. У общей фигуры — вместе с тем, что задано для этого стекла (lites). */
+const SALES_LITE_WORKS=['edgeOps','edgeAllowances','edgeClean','safetyBorderEdges','manufacturingItems','features'];
+function salesLiteWorks(s,index){const spec=index==null?{}:(s.lites||{})[String(index)]||{};return Object.fromEntries(SALES_LITE_WORKS.map(k=>[k,k==='edgeOps'?Object.assign({},s.edgeOps,spec.edgeOps):s[k]]));}
+/* Контур из файла или 2D sketch держит отверстия точками, а кромки — номерами: новый контур под прежними работами ставил отверстие в другое
+   место стекла, а полировку — на другую сторону (аудит 28.12.2026, рез №1). Фигуру только положили на другую кромку — своё стекло
+   поворачивается тем же поворотом. Работы те же, что у общей, — берутся её новые. Иначе — null: стекло остаётся как было, Save скажет. */
+function salesLiteFollowDrawn(own,was,now,index){
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),copy=x=>JSON.parse(JSON.stringify(x)),drawn=s=>shapeIsDxfSource(s)?ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(shapeNormalizeSource(s.source))):'';
+ if(drawn(was)&&drawn(was)===drawn(now)&&now.source.lay){
+  const def=normalizeShapeDef(copy(own)),lay=now.source.lay,r=shapeLaySet(def,lay.mode==='drawn'?'drawn':'edge',lay.edge);
+  if(!r.ok)return null;def.source.lay.mode=lay.mode;return def;
+ }
+ if(!same(salesLiteWorks(own),salesLiteWorks(was,index)))return null;
+ return Object.assign(copy(own),copy(salesLiteWorks(now,index)),copy({source:now.source,w:now.w,h:now.h,dims:now.dims,drawingLayout:now.drawingLayout}));
+}
 function salesLitesFollowShape(line,was,now){
  if(!was||!now||salesContourKey(was)===salesContourKey(now))return;
  const contour=JSON.parse(JSON.stringify(Object.fromEntries(SALES_CONTOUR_KEYS.map(k=>[k,now[k]]))));
  salesLineLites(line,soDraft).forEach(l=>{
   const own=salesLineLiteShape(line,l.index),mark=line.id+'|'+l.index;if(!own||salesContourKey(own)===salesContourKey(now))return;
-  const def=normalizeShapeDef(Object.assign(JSON.parse(JSON.stringify(own)),contour,{revision:Math.max(0,Math.floor(+own.revision||0))+1}));
-  const r=salesContourKey(own)===salesContourKey(was)?ShapeModule.compute(def):null;
+  const follows=salesContourKey(own)===salesContourKey(was),base=!follows?null:shapeIsDxfSource(was)||shapeIsDxfSource(now)?salesLiteFollowDrawn(own,was,now,l.index):JSON.parse(JSON.stringify(own));
+  if(!base){salesLitesLeft.add(mark);return;}
+  const def=normalizeShapeDef(Object.assign(base,contour,{revision:Math.max(0,Math.floor(+own.revision||0))+1}));
+  const r=ShapeModule.compute(def);
   if(!r||!(r.valid||r.externalFile&&r.sourceValid)){salesLitesLeft.add(mark);return;}
   DB.shapeDef[DB.shapeDef.findIndex(x=>x.id===own.id)]=def;line.liteShapes[String(l.index)]=salesShapeRefFrom(def);salesLitesLeft.delete(mark);
  });
@@ -1916,7 +1933,7 @@ function salesLiteSizeWarnings(order){
  const size=s=>{const r=s&&ShapeModule.compute(s);return r&&r.width>0?dimIn16(r.width)+' × '+dimIn16(r.height):'?';};
  return (order.lines||[]).flatMap((line,i)=>{
   const no='Line '+(i+1),unit=salesLineGeometryShape(line),own=salesLineLites(line,order).map(l=>({label:l.label,shape:salesLineLiteShape(line,l.index),left:salesLitesLeft.has(line.id+'|'+l.index)})).filter(x=>x.shape);
-  const kept=own.filter(x=>x.left).map(x=>no+' · '+x.label+' keeps its own shape '+size(x.shape)+'; the unit is '+size(unit)+'.');
+  const kept=own.filter(x=>x.left).map(x=>no+' · '+x.label+' keeps its own shape '+size(x.shape)+(size(x.shape)===size(unit)?'; the unit shape changed. Open it and check.':'; the unit is '+size(unit)+'.'));
   if(!salesLinesResized.has(line.id))return kept;
   const off=s=>(ShapeModule.compute(s).warns||[]).filter(w=>/outside the glass/.test(w));
   return kept.concat(unit?off(unit).map(w=>no+' · '+w):[],own.flatMap(x=>off(x.shape).map(w=>no+' · '+x.label+' · '+w)));
@@ -2010,6 +2027,9 @@ function salesReattachLiteShape(lineId,liteIndex){if(salesLockedLineGuard((soDra
 function salesOpenLiteShape(lineId,liteIndex){if(salesLockedLineGuard((soDraft.lines||[]).find(l=>l.id===lineId)))return;
  const line=(soDraft&&soDraft.lines||[]).find(function(l){return l.id===lineId;});
  if(!line)return;
+ /* Отступ меньшего стекла в свою форму не переносится: оно молча резалось в полный размер (аудит 28.12.2026, рез №4). */
+ const unit=!salesLineLiteShape(line,liteIndex)&&salesLineGeometryShape(line);
+ if(unit&&Object.values(((unit.lites||{})[String(liteIndex)]||{}).inset||{}).some(v=>inch(v)>0)&&!confirm('Lite '+(liteIndex+1)+' is smaller: it has an inset. Own shape starts from the full unit size '+dimIn16(inch(unit.w))+' × '+dimIn16(inch(unit.h))+' — make it smaller yourself. Continue?'))return;
  const shape=salesLineLiteShape(line,liteIndex)||salesDetachLiteShape(lineId,liteIndex);
  if(!shape)return alert('Line needs Width and Height first.');
  const i=DB.shapeDef.findIndex(function(x){return x.id===shape.id;});

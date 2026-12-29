@@ -402,12 +402,15 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   another contour. Open Own shape at that glass and add the work there: only that glass goes to the station and carries it on the
   sticker. Such a glass has its own sheet “Glass: Lite 1 of 2” — in Drawings, in the customer PDF, at the station, in the batch print
   and in Print / PDF ▾ — with its mark and route (Dec 22, 2026). Work on the shared shape belongs to every glass of the unit except
-  those with their own shape. **Back to shared** puts the glass back on the shared shape.
+  those with their own shape. **Back to shared** puts the glass back on the shared shape. A Mirror stays and shows next to the shape
+  name: the glass is cut as a mirror image of the drawing. An Inset — ERP asks first: an own shape starts from the full unit size (29 Dec 2026).
   When the line size or the shared shape changes, a glass with an own shape of the same size changes with it, its holes and cutouts
   stay where they were; an Edgework Set goes on it too. An own shape of another size (a step unit) stays as entered and Save asks:
   “Line 1 · Lite 1 keeps its own shape…”. An own shape larger than the line — the whole unit is charged by it and the form says
   “Largest glass 20″ × 90″”; smaller — by the line. Save also tells about a hole that ends up outside the glass after the size change
-  (Dec 22, 2026).
+  (Dec 22, 2026). With a DXF or 2D sketch shape such a glass turns together with the shared shape (Orientation), all its works included; when the
+  shared outline changes and the glass has works of its own, it stays as it was and Save says “the unit shape changed. Open it and check.”
+  (29 Dec 2026).
   The work of an own shape is charged for that glass (Services, Proforma, Invoice): Services shows “Shape feature · Lite 1” under it.
   The same holes on the shared and the own shape are one row, the count added up. × removes the work from the own shape too
   (Dec 22, 2026).
@@ -449,7 +452,8 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   10 Dec 2026: “no inner cuts on the cutting table — it can ruin the glass”). Only cut lines go to the table, no recess
   outlines and no dotted lines; inner corners and recesses are made after edgework (CNC, waterjet), the Cutting Shape says
   “fabricated after edgework”. The batch, the Maver and Disai files and a second lite with an inset are cut exactly as the
-  Cutting Shape shows (14 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
+  Cutting Shape shows (14 Dec 2026). Glass from 10 mm with no edgework of its own gets the base polish, 1/8″ per side at 10 mm and 3/16″ at
+  12 mm: it shows in Cutting allowance, in Cut size, in the Cutting DXF file and on the sheet (29 Dec 2026). DXF hole marks on the table stay as they were. The Production Drawing and Finished DXF show
   the shape as it is.
 - **One cutting rule for every shape** — Smart, Custom, 2D sketch, DXF (owner, 14 Dec 2026):
   - **a notch in a corner** (an L glass, Top Right Notch, steps, a T) — a choice of the shape, the two **NOTCH** icons on the Cutting

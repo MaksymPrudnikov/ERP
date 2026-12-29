@@ -418,6 +418,28 @@ function salesEffectiveInsetContour(line,shape,groups,mm,insets,bmm){
    лайт с самым большим резом (по нему подбирается лист), а полная раскладка
    лежит в plan.lites. Раньше строка считалась одним куском, и любая комбинация
    разных толщин упиралась в «Exact Makeup thickness is unresolved». */
+/* Припуски, с которыми фигуру строки режут на столе: обработка фигуры, а где её нет — базовая кромка стекла (от 10 мм — полировка,
+   1/8″ на сторону), у ламината — по плите. liteIndex — своя форма этого стекла; без него — общая, по самому большому припуску её стёкол.
+   null — плана нет. */
+function salesShapeCutAllowances(shape,line,order,liteIndex){
+  var own=liteIndex!=null,keep=salesLiteDraft,snap;
+  if(own)salesLiteDraft={lineId:line.id,liteIndex:+liteIndex,shape:shape};
+  try{snap=salesEffectiveProductionSnapshot(line,own?salesLineGeometryShape(line):shape,order);}finally{salesLiteDraft=keep;}
+  if(!snap.valid)return null;
+  var lites=(snap.lites||[]).filter(function(l){return own?l.index===+liteIndex:!l.ownShape;}),out={};
+  for(var i=0;i<lites.length;i++)for(var j=0;j<lites[i].groups.length;j++){
+    var g=lites[i].groups[j],manual=salesLiteEdgeAllowanceOverride(shape,own?null:lites[i].index,g.id),r=manual!=null?{ok:true,value:manual}:salesLiteAllowanceForOps(lites[i],g.ops,lites[i].thicknessMm);
+    if(!r.ok)return null;
+    out[g.id]=Math.max(out[g.id]||0,+r.value||0);
+  }
+  return lites.length?out:null;
+}
+/* Фигура для реза в окне, в файлах станка и на листе CUTTING SHAPE. Они считали припуск по самой фигуре и базовой полировки не знали:
+   у 10 мм рез выходил 40 вместо 40 1/4 (аудит 28.12.2026; владелец: «полировка добавляет 1/8 на сторону»). Стол считал верно. */
+function salesShapeCutDef(shape,line,order,liteIndex){
+  var a=line&&order?salesShapeCutAllowances(shape,line,order,liteIndex):null;if(!a)return shape;
+  return Object.assign({},shape,{edgeAllowances:Object.keys(a).reduce(function(o,id){o[id]=String(a[id]);return o;},{})});
+}
 function salesEffectiveCuttingPlan(line,shape,order){
   var snap=salesEffectiveProductionSnapshot(line,shape,order);if(!snap.valid)return {valid:false,blocked:true,reason:snap.reason,groups:snap.groups||[],snapshot:snap};
   shape=snap.shape;

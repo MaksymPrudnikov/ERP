@@ -45,7 +45,7 @@ function shapeProdStripStaleSegments(){
 function shapeProdBorderPlan(){
   if(!sDraft)return null;
   /* У DXF-источника своя ветка расчёта — обычный compute для него закрыт. */
-  var r=shapeIsDxfSource(sDraft)?ShapeModule.dxfProductionResult(sDraft):ShapeModule.compute(sDraft);
+  var r=shapeIsDxfSource(sDraft)?shapeDraftProduction():shapeDraftResult();
   if(!(r&&r.cutting&&r.cutting.valid))return null;
   return {plan:r.cutting.safetyBorder,cut:r.cutting,fw:r.width,fh:r.height};
 }
@@ -73,7 +73,12 @@ function shapeProdAllowanceScope(){
   var lites=typeof shapeEditorLites==='function'?shapeEditorLites():[];
   return lites.length&&lites.some(function(l){return l.laminated;})?'lami':'mono';
 }
-function shapeProdAllowanceAuto(edgeId){
+/* base — припуски плана строки без ручных правок: базовая кромка стекла видна и здесь. */
+function shapeProdAllowanceBase(){
+  var line=shapeBridgeLine();return line?salesShapeCutAllowances(Object.assign({},sDraft,{edgeAllowances:{}}),line,salesSheetOrder(),salesBridge.liteIndex):null;
+}
+function shapeProdAllowanceAuto(edgeId,base){
+  if(base&&base[edgeId]!=null)return {ok:true,value:base[edgeId]};
   var ops=shapeEdgeOps(sDraft,edgeId).map(shapeNormalizeOp).filter(Boolean);
   if(!ops.length)return {ok:true,value:0};
   return ShapeModule.productionAllowanceForOps(ops,shapeThicknessMm(sDraft),shapeProdAllowanceScope());
@@ -84,9 +89,9 @@ function shapeProdAllowanceField(){
   if(shapeIsDxfSource(sDraft)&&typeof ShapeModule.dxfEdges==='function')groups=ShapeModule.dxfEdges(sDraft)||[];
   if(!groups.length)return '';
   var ov=(sDraft&&sDraft.edgeAllowances)||{},edgeNames=shapeEdgeNames(shapeDraftGeometry());
-  var lam=shapeProdAllowanceScope()==='lami',any=Object.keys(ov).length>0;
+  var lam=shapeProdAllowanceScope()==='lami',any=Object.keys(ov).length>0,base=shapeProdAllowanceBase();
   var rows=groups.slice().sort(function(a,b){return String(edgeNames[a.id]||a.id).localeCompare(String(edgeNames[b.id]||b.id));}).map(function(g){
-    var id=String(g.id),auto=shapeProdAllowanceAuto(id),v=ov[id]==null?'':String(ov[id]);
+    var id=String(g.id),auto=shapeProdAllowanceAuto(id,base),v=ov[id]==null?'':String(ov[id]);
     var manual=v!=='';
     var state=manual?'manual':(auto.ok?'auto':'norule');
     var tag=`<span class='shape-state-word'>${state==='manual'?'OVERRIDE':state==='auto'?'AUTO':'NO RULE'}</span>`;
@@ -564,7 +569,7 @@ shapeMarksBodyHTML=function(){
    ниже своим чертежом, как у обычной формы. */
 function shapeProdDxfFrame(){
   var T=shapeDxfPreviewTransform(sDraft&&sDraft.source);if(!T)return null;
-  var all=T.P.slice(),plan=ShapeModule.dxfCuttingPlan(sDraft);
+  var all=T.P.slice(),plan=ShapeModule.dxfCuttingPlan(shapeCutDef());
   if(plan&&plan.valid)all=all.concat(plan.points||[]).concat(shapeBorderFramePoints(plan)||[]);
   var ub=fabEdgeBounds(all),UW=Math.max(.001,ub.maxX-ub.minX),UH=Math.max(.001,ub.maxY-ub.minY);
   var vw=T.vw,vh=T.vh,padL=88,padR=88,padT=62,padB=72;
@@ -590,7 +595,7 @@ function shapeProdDxfDrawExtra(){
 /* Чертёж нужен и тогда, когда рез заблокирован (например, кромка без
    правила припуска): готовая форма от этого не меняется. */
 function shapeProdDxfDrawResult(){
-  var pr=ShapeModule.dxfProductionResult(sDraft);
+  var pr=shapeDraftProduction();
   if(!pr||!pr.sourceValid||!(pr.points||[]).length)return null;
   return pr.valid?pr:Object.assign({},pr,{valid:true});
 }
@@ -636,7 +641,7 @@ function shapeProdDxfProductionSvg(){
   return svg;
 }
 function shapeProdDxfCuttingSvg(){
-  var plan=ShapeModule.dxfCuttingPlan(sDraft);if(!plan.valid)return `<div class='shape-prod-cut-block'><b>CUTTING BLOCKED</b><span>${esc(plan.error||'Invalid cutting input.')}</span></div>`;
+  var plan=ShapeModule.dxfCuttingPlan(shapeCutDef());if(!plan.valid)return `<div class='shape-prod-cut-block'><b>CUTTING BLOCKED</b><span>${esc(plan.error||'Invalid cutting input.')}</span></div>`;
   var T=shapeProdDxfFrame();if(!T)return `<div class='module-invalid'>DXF preview unavailable</div>`;
   var finished=plan.finishedPoints,cut=plan.points,vw=T.vw,vh=T.vh,X=T.X,Y=T.Y,path=function(P){return P.map(function(q,i){return (i?'L':'M')+X(q[0]).toFixed(2)+' '+Y(q[1]).toFixed(2);}).join(' ')+' Z';},cb=fabEdgeBounds(cut);
   return `<div class='shape-prod-machine-card'><div class='shape-prod-machine-head'><b>MACHINE CUTTING CONTOUR</b><span>Orange = exported cutting geometry · gray dashed = finished reference · amber dashed = safety border (nesting clearance, never cut)</span></div><svg viewBox='0 0 ${vw} ${vh}'><path d='${path(finished)}' class='shape-prod-finished-ref'/><path d='${path(cut)}' class='shape-prod-cutting-main'/>${shapeBorderOverlaySvg(plan,X,Y)}</svg><div class='shape-prod-machine-kpi'><span>CUT WIDTH <b>${esc(dimIn16(cb.maxX-cb.minX))}</b></span><span>CUT HEIGHT <b>${esc(dimIn16(cb.maxY-cb.minY))}</b></span></div></div>`;
@@ -646,7 +651,7 @@ shapePreviewMarkup=function(r){if(sDraft&&shapeIsDxfSource(sDraft))return sView=
 const __shapeProdDerivedHTML=shapeDerivedHTML;
 shapeDerivedHTML=function(r){
   if(!sDraft||!shapeIsDxfSource(sDraft))return __shapeProdDerivedHTML(r);
-  var pr=ShapeModule.dxfProductionResult(sDraft);
+  var pr=shapeDraftProduction();
   if(!pr.sourceValid){var errors=pr.errors&&pr.errors.length?pr.errors:[pr.reason||'Invalid DXF source'];return `<div class='validation-box badbox'><b>Invalid ${shapeSourceName(sDraft)}</b>${errors.map(function(x){return `<div>${esc(x)}</div>`;}).join('')}</div>`;}
   if(!pr.valid){var errs=pr.errors&&pr.errors.length?pr.errors:[pr.reason||'Invalid production input'];return `<div class='smart-kpis'><div><span>Finished</span><b>${esc(dimIn16(pr.width))} × ${esc(dimIn16(pr.height))}</b></div><div><span>Thickness</span><b>${esc(String(shapeThicknessMm(sDraft)))} mm</b></div></div><div class='validation-box badbox'><b>Cutting blocked</b>${errs.map(function(x){return `<div>${esc(x)}</div>`;}).join('')}</div>`;}
   var req=pr.requirements||[],cutFields=sView==='cutting'?shapeProdBorderField()+shapeProdAllowanceField():'';return `<div class='smart-kpis'><div><span>Finished</span><b>${esc(dimIn16(pr.width))} × ${esc(dimIn16(pr.height))}</b></div><div><span>Thickness</span><b>${esc(String(shapeThicknessMm(sDraft)))} mm</b></div><div><span>Cut size</span><b>${esc(dimIn16(pr.cutting.width))} × ${esc(dimIn16(pr.cutting.height))}</b></div><div><span>Perimeter</span><b>${esc(dimIn16(pr.perimeter))}</b></div>${pr.cutting.safetyBorder&&pr.cutting.safetyBorder.applies?`<div><span>Safety Border</span><b>${esc(dimIn16(pr.cutting.safetyBorder.value))} · ${esc(pr.cutting.safetyBorder.state)}</b></div>`:''}${shapeNotchCutHTML(pr.cutting)}</div>${cutFields}<div class='shape-requirements ${req.length?'':'empty'}'><b>Production requirements</b>${req.length?shapeRequirementRows(req).map(function(q){return `<span><i>${esc(q.stationClass)}</i> ${esc(q.label)}${q.n>1?' × '+q.n:''}</span>`;}).join(''):'<span>No additional operations</span>'}</div><div class='validation-box okbox'>Finished DXF, edge processing and Cutting geometry are synchronized · ${esc(pr.fingerprint)}</div>`;
@@ -654,7 +659,7 @@ shapeDerivedHTML=function(r){
 
 function shapeProdDownloadDxf(kind,cuts){
   if(kind==='finished'&&!cuts&&typeof shapeHwDxfCuts==='function'&&shapeHwDxfCuts())return shapeHwDxfOpen('prod');
-  var pr=ShapeModule.dxfProductionResult(sDraft);if(!pr.valid)return alert(pr.reason||'Cutting is blocked.');var base=shapeSafeFileName((sDraft.name||'Shape')+'_R'+(sDraft.revision||0));
+  var pr=shapeDraftProduction();if(!pr.valid)return alert(pr.reason||'Cutting is blocked.');var base=shapeSafeFileName((sDraft.name||'Shape')+'_R'+(sDraft.revision||0));
   if(kind==='dxf')return shapeDownload(ShapeModule.genericDxf(pr),'application/dxf',base+'_cutting.dxf');
   if(kind==='finished'){var hw=cuts==='with'?shapeHwGlassCuts((pr.cutting&&pr.cutting.finishedPoints)||pr.points,((pr.featureGeometry||{}).cutouts||[]).map(function(x){return x.points;})):null;if(hw&&hw.error)return alert(hw.error);return shapeDownload(ShapeModule.finishedDxf(pr,hw),'application/dxf',base+(hw?'_finished_cutouts.dxf':'_finished.dxf'));}
   if(kind==='check')return shapeDownload(ShapeModule.checkDxf(pr),'application/dxf',base+'_check.dxf');
@@ -664,7 +669,7 @@ function shapeProdDownloadDxf(kind,cuts){
 const __shapeProdArtifacts=shapeArtifacts;
 shapeArtifacts=function(r){
   if(!sDraft||!shapeIsDxfSource(sDraft))return __shapeProdArtifacts(r);
-  var pr=ShapeModule.dxfProductionResult(sDraft);
+  var pr=shapeDraftProduction();
   if(!pr.valid)return `<div class='shape-artifacts dxf-source'><b>Machine export blocked</b><span>${esc(pr.reason||'Fix the production input first.')}</span></div>`;
   if(sView!=='cutting')return `<div class='shape-artifacts'><b>Finished drawing</b><button ${onAct('click',shapeProdDownloadDxf,'finished')}>Finished DXF</button><small>Finished DXF — the finished part: contour, holes and cutouts, no allowance. Origin at the lower-left corner of the finished contour.</small></div>`;
   return `<div class='shape-artifacts'><b>Machine cutting files</b><button ${onAct('click',shapeProdDownloadDxf,'dxf')}>Cutting DXF</button><button ${onAct('click',shapeProdDownloadDxf,'check')}>Check DXF</button><button ${onAct('click',shapeProdDownloadDxf,'json')}>Machine JSON</button><button ${onAct('click',shapeProdDownloadDxf,'svg')}>Cutting SVG</button><small>Cutting DXF — the cut line only, layer CUT_OUTER: this is the machine file. Check DXF — for verification, layers FINISHED_OUTER, CUT_OUTER, SAFETY_BORDER and REFERENCE in one origin; do not send it to the machine.</small></div>`;
