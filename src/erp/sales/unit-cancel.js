@@ -171,7 +171,10 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  if(glass==='stock'){const index=stationPieceIndex(),comps=glassBatchComponents(o,l);rec.units.forEach(u=>{if(!u.glass)return;u.pieces.forEach(id=>{
   if(!stationScansFor(id).length)return;const h=index.get(id),c=h&&comps.find(x=>x.key===h.key);if(!c||c.missing)return;
   let d=null;try{d=stkGlassData('production',o,l,c,h.unit,{});}catch(e){d=null;}const size=d&&(d.cut||d.finished);
-  if(size)stockOffcutAdd({glass:c.glass,mm:+(c.spec&&c.spec.thicknessMm)||0,w:size.w,h:size.h,at:now});
+  /* Узорное: рисунок на куске идёт, как на листе, — размер берётся так, как стекло на нём лежало. Повёрнутая деталь 24 × 72 писалась в сток
+     как 24 × 72, и следующая ложилась поперёк рисунка (аудит 28.12.2026, А3). */
+  const laid=glassPatternOf(glassProductByCode(c.glass))&&cutPieceLaid(id);
+  if(size)stockOffcutAdd({glass:c.glass,mm:+(c.spec&&c.spec.thicknessMm)||0,w:laid?laid.w:size.w,h:laid?laid.h:size.h,at:now});
  });});}
  o.cancellations=(o.cancellations||[]).concat(rec);l.cancelledUnits=unitCancelled(l)+rec.units.length;
  const held=(l.heldUnits||[]).filter(h=>!h.pieces.some(p=>pieces.has(p)));if(held.length)l.heldUnits=held;else delete l.heldUnits;

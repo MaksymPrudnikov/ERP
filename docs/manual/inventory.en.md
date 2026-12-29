@@ -87,6 +87,9 @@ waste**.
   up — **Found**; the write-off stays in the journal. Coming and gone pieces cannot be written off. With the server, a
   piece written off or taken into a cut layout on another computer the same minute is not written off twice: “Changed
   on another computer” — look and repeat (9 Nov 2026).
+- A piece that is cut, broken or written off is no longer offered to the layout, even after its batch went to the archive; **Found** brings it
+  back. Patterned glass after Cancel units → To stock keeps the size as it lay on the sheet: the pattern of the next part does not turn across
+  (29 Dec 2026).
 
 ### Count — counting sheets
 

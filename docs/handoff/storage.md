@@ -22,7 +22,7 @@
 
 **Как устроено**: запись `{tbl, id, seq, data}`, `storageCommand(fn, scope)` пишет только изменённое,
 `storageFlush`; отказ — «Not saved…» и Retry; Export v2 — `glazing_system_data.ndjson` построчно; архив
-`archive.js` (`archiveDue`, `archiveAuto` пачками по 20 при пустой очереди, день — один ПК (`erp_archive_take`), `archiveFloor` — номера не повторяются,
+`archive.js` (`archiveDue`, `archiveAuto` пачками по 20 при пустой очереди, целыми группами (`archiveTake`, 29.12), день — один ПК (`erp_archive_take`), `archiveFloor` — номера не повторяются,
 `archiveReturn`, `archiveOpen`; **заказ в архиве заперт** (владелец 14.12): материал, удалённый из Data, — в `DB.removedMaterial`
 (`mdRemoveRow`, находит `mdById`, без цены), названия на день ухода — `order.pinned` (`mdPinsOf`; листы и экран заказа — через `mdWithPins`)); указатели `readScope` / `readMemo`. Посчитанное только из базы живёт до записи
 (`READ_KEEP`): суммы заказов (`finTotalsKeep`, после F5 — в простое сразу), себестоимость (`costOrder`), цена, площадь

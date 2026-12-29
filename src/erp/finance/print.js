@@ -95,7 +95,10 @@ function finReceiptModel(id){
  m.boxes=[{label:'Received from',title:m.customerName||'—',lines:[finDocAddress(c)].filter(Boolean)}];
  m.cols=[{label:'Order',x:36,w:80,bold:true},{label:'Customer PO',x:124,w:150},{label:'Order total',x:372,w:90,align:'right'},{label:'This payment',x:474,w:90,align:'right'},{label:'Balance after',x:576,w:90,align:'right'}];
  m.rows=r.allocations.map(a=>{
-  const o=(DB.salesOrder||[]).find(x=>x.id===a.orderId),total=o?finOrderBalance(o).total:null;
+  const o=(DB.salesOrder||[]).find(x=>x.id===a.orderId),old=!o&&typeof archiveIndex!=='undefined'&&archiveIndex.get(a.orderId),total=o?finOrderBalance(o).total:null;
+  /* Заказ ушёл в архив — PO и сумма из его строки; ушёл он оплаченным, но сколько оставалось после этой оплаты, видно, только если она одна
+     (аудит 28.12.2026, А16: копия квитанции выходила без PO, Total и Balance). */
+  if(old&&old.row){const sum=old.row.total==null||old.row.total===''?null:+old.row.total;return {cells:[finOrderNumber(a.orderId),old.row.po||'—',money(Number.isFinite(sum)?sum:null),money(a.amount),Number.isFinite(sum)&&finMoney(sum-a.amount)<=0?money(0):'—']};}
   return {cells:[finOrderNumber(a.orderId),o&&o.customerPo||'—',money(total),money(a.amount),total==null?'—':money(Math.max(0,finMoney(total-finOrderPaidThrough(a.orderId,r))))]};
  });
  m.empty='Not applied to an order: kept on account.';

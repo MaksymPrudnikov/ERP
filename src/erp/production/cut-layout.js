@@ -392,11 +392,18 @@ function cutStockClaims(exceptBatch){
  (DB.cutPlan||[]).forEach(p=>{if(p&&p.batch!==exceptBatch)cutPlanStockKeys(p).forEach(k=>out.set(k,p.batch));});
  return out;
 }
+/* Как стекло лежало на листе: ширина и высота в осях листа. null — раскроя нет (порезано из стока). */
+function cutPieceLaid(id){
+ for(const p of DB.cutPlan||[])for(const g of p&&p.groups||[])for(const s of g.sheets||[]){const q=(s.pieces||[]).find(x=>x.piece===id);if(q&&+q.w>0&&+q.h>0)return {w:+q.w,h:+q.h};}
+ return null;
+}
 function cutStockPieces(glassCode,mm,exceptBatch){
  /* Кусок узорного стекла не поворачивается: рисунок на нём идёт так же, как на листе, из которого он вырезан. */
  const busy=cutStockClaims(exceptBatch),keep=!!glassPatternOf(glassProductByCode(glassCode));
- return (Array.isArray(DB.stockOffcut)?DB.stockOffcut:[])
-  .filter(r=>r&&r.status==='stock'&&r.glass===glassCode&&(!mm||!r.mm||r.mm===mm)&&+r.w>0&&+r.h>0&&!busy.has(r.id))
+ const rows=(Array.isArray(DB.stockOffcut)?DB.stockOffcut:[]).filter(r=>r&&r.status==='stock'&&r.glass===glassCode&&(!mm||!r.mm||r.mm===mm)&&+r.w>0&&+r.h>0&&!busy.has(r.id));
+ /* Порезан, лопнул или не найден (склад знает и из архива) — не предлагать. Порезанный этим же батчем остаётся в его раскрое. */
+ const gone=rows.length?invOffcutGone():new Map();
+ return rows.filter(r=>!gone.has(r.id)||!!exceptBatch&&gone.get(r.id)===exceptBatch)
   .map(r=>keep?{key:r.id,id:r.id,w:+r.w,h:+r.h,stock:true}:{key:r.id,id:r.id,w:Math.max(+r.w,+r.h),h:Math.min(+r.w,+r.h),stock:true})
   .sort((a,b)=>b.w*b.h-a.w*a.h||a.key.localeCompare(b.key));
 }

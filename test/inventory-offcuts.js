@@ -91,5 +91,13 @@ module.exports=async function({page,eq}){
   return {tiles,where,boxes,n,hidden,back:ofSt(x.id),total:document.querySelector('[data-inv-offcut-total]').textContent.startsWith('1 on the rack'),russian};
  }),{tiles:{rack:'1',coming:'1',old:'0'},where:['On rack','Coming · B-0002'],boxes:1,n:'1',hidden:true,back:'On rack',total:true,russian:false});
 
+ /* Аудит 28.12.2026, А2: раскрой смотрел только на батчи в работе. */
+ eq('порезанный кусок S- не предлагается и после архива его батча; Not found — сразу; Found возвращает',await t.p.evaluate(async()=>{
+  const out={},free=id=>cutStockPieces('6CLEAR',6,'B-other').some(x=>x.key===id),use=(b,id)=>{cutPlanReset(b.n);cutSetStock(b.n,'6CLEAR',id,'off',false);cutPlanRun(b.n);return cutPlanFor(b.n).groups[0].sheets.find(s=>s.size&&s.size.key===id);};
+  ofReset();{const {a,id}=ofBook();ofCut(cutPlanFor(a.n).groups[0].sheets[0].pieces[0].piece);const b=ofOrder([[20,20,2]]),sh=use(b,id);out.own=cutStockPieces('6CLEAR',6,b.n).some(x=>x.key===id);ofCut(sh.pieces[0].piece);out.used=[ofSt(id),free(id)];
+   oqReady(b.id);oqFulfill(b.id,'pickup');oqPay(b.id);await storageFlush();const r=archiveRun(finAddDays(finToday(),60));await storageFlush();out.archived=[r.value.orders>0,ofSt(id),free(id),!!use(ofOrder([[20,20,2]]),id)];}
+  ofReset();delete DB.inventoryArchived;{const {a,id}=ofBook();ofCut(cutPlanFor(a.n).groups[0].sheets[0].pieces[0].piece);const was=free(id);invOffcutLost([id],'not here');const lost=[ofSt(id),free(id)];invOffcutFound(id);out.lost=[was,lost,[ofSt(id),free(id)]];}
+  return out;}),{own:true,used:['Used',false],archived:[true,'Used',false,false],lost:[true,['Written off',false],['On rack',true]]});
+
  eq('inventory offcuts have no JavaScript errors',t.errs,[]);await t.c.close();
 };
