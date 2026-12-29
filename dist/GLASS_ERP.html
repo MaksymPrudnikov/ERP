@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lvbCwQdNopWToHzQ7FSk3SUXrvW9lTbTNq4FOb8u++Y=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-x0FyElIenCI9NEMCuBJwHhKFOQFe7vR91G0HehzvEK0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='d0b3f45daabc',ERP_VERSION=50449;
+var ERP_BUILD='8e99bbe2830e',ERP_VERSION=50450;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -30329,6 +30329,8 @@ function salesConvertQuote(){
    Convert создавал заказ с пустым PO молча). PO спрашивается здесь же. */
 function salesConvertQuoteRecord(id,po){
  const quote=DB.salesOrder.find(o=>o.id===id);if(!quote||!salesIsQuote(quote)||salesQuoteWonMember(quote))return;
+ /* Другая ревизия уже стала заказом и ушла в архив (пачки до v5.450 резали группу) — второго заказа не делать. */
+ if(typeof archiveIndex!=='undefined'&&[...archiveIndex.values()].some(a=>a.kind==='quote'&&a.status==='won'&&a.groupId===salesQuoteGroupId(quote))){alert('This quote is already an order. It is in the archive.');return;}
  /* Цены квоты ещё едут с сервера (salesPricesHidden) — заказ без них не создаётся. */
  if(salesPricesHidden(quote)||cloudPricesLate()){alert(CLOUD_PRICES_TEXT);return;}
  const c=salesFindCustomer(quote.customerId),poText=salesString(po!=null?po:quote.customerPo);
@@ -44286,7 +44288,10 @@ function finReceiptModel(id){
  m.boxes=[{label:'Received from',title:m.customerName||'—',lines:[finDocAddress(c)].filter(Boolean)}];
  m.cols=[{label:'Order',x:36,w:80,bold:true},{label:'Customer PO',x:124,w:150},{label:'Order total',x:372,w:90,align:'right'},{label:'This payment',x:474,w:90,align:'right'},{label:'Balance after',x:576,w:90,align:'right'}];
  m.rows=r.allocations.map(a=>{
-  const o=(DB.salesOrder||[]).find(x=>x.id===a.orderId),total=o?finOrderBalance(o).total:null;
+  const o=(DB.salesOrder||[]).find(x=>x.id===a.orderId),old=!o&&typeof archiveIndex!=='undefined'&&archiveIndex.get(a.orderId),total=o?finOrderBalance(o).total:null;
+  /* Заказ ушёл в архив — PO и сумма из его строки; ушёл он оплаченным, но сколько оставалось после этой оплаты, видно, только если она одна
+     (аудит 28.12.2026, А16: копия квитанции выходила без PO, Total и Balance). */
+  if(old&&old.row){const sum=old.row.total==null||old.row.total===''?null:+old.row.total;return {cells:[finOrderNumber(a.orderId),old.row.po||'—',money(Number.isFinite(sum)?sum:null),money(a.amount),Number.isFinite(sum)&&finMoney(sum-a.amount)<=0?money(0):'—']};}
   return {cells:[finOrderNumber(a.orderId),o&&o.customerPo||'—',money(total),money(a.amount),total==null?'—':money(Math.max(0,finMoney(total-finOrderPaidThrough(a.orderId,r))))]};
  });
  m.empty='Not applied to an order: kept on account.';
@@ -63101,7 +63106,10 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  if(glass==='stock'){const index=stationPieceIndex(),comps=glassBatchComponents(o,l);rec.units.forEach(u=>{if(!u.glass)return;u.pieces.forEach(id=>{
   if(!stationScansFor(id).length)return;const h=index.get(id),c=h&&comps.find(x=>x.key===h.key);if(!c||c.missing)return;
   let d=null;try{d=stkGlassData('production',o,l,c,h.unit,{});}catch(e){d=null;}const size=d&&(d.cut||d.finished);
-  if(size)stockOffcutAdd({glass:c.glass,mm:+(c.spec&&c.spec.thicknessMm)||0,w:size.w,h:size.h,at:now});
+  /* Узорное: рисунок на куске идёт, как на листе, — размер берётся так, как стекло на нём лежало. Повёрнутая деталь 24 × 72 писалась в сток
+     как 24 × 72, и следующая ложилась поперёк рисунка (аудит 28.12.2026, А3). */
+  const laid=glassPatternOf(glassProductByCode(c.glass))&&cutPieceLaid(id);
+  if(size)stockOffcutAdd({glass:c.glass,mm:+(c.spec&&c.spec.thicknessMm)||0,w:laid?laid.w:size.w,h:laid?laid.h:size.h,at:now});
  });});}
  o.cancellations=(o.cancellations||[]).concat(rec);l.cancelledUnits=unitCancelled(l)+rec.units.length;
  const held=(l.heldUnits||[]).filter(h=>!h.pieces.some(p=>pieces.has(p)));if(held.length)l.heldUnits=held;else delete l.heldUnits;
@@ -65305,11 +65313,18 @@ function cutStockClaims(exceptBatch){
  (DB.cutPlan||[]).forEach(p=>{if(p&&p.batch!==exceptBatch)cutPlanStockKeys(p).forEach(k=>out.set(k,p.batch));});
  return out;
 }
+/* Как стекло лежало на листе: ширина и высота в осях листа. null — раскроя нет (порезано из стока). */
+function cutPieceLaid(id){
+ for(const p of DB.cutPlan||[])for(const g of p&&p.groups||[])for(const s of g.sheets||[]){const q=(s.pieces||[]).find(x=>x.piece===id);if(q&&+q.w>0&&+q.h>0)return {w:+q.w,h:+q.h};}
+ return null;
+}
 function cutStockPieces(glassCode,mm,exceptBatch){
  /* Кусок узорного стекла не поворачивается: рисунок на нём идёт так же, как на листе, из которого он вырезан. */
  const busy=cutStockClaims(exceptBatch),keep=!!glassPatternOf(glassProductByCode(glassCode));
- return (Array.isArray(DB.stockOffcut)?DB.stockOffcut:[])
-  .filter(r=>r&&r.status==='stock'&&r.glass===glassCode&&(!mm||!r.mm||r.mm===mm)&&+r.w>0&&+r.h>0&&!busy.has(r.id))
+ const rows=(Array.isArray(DB.stockOffcut)?DB.stockOffcut:[]).filter(r=>r&&r.status==='stock'&&r.glass===glassCode&&(!mm||!r.mm||r.mm===mm)&&+r.w>0&&+r.h>0&&!busy.has(r.id));
+ /* Порезан, лопнул или не найден (склад знает и из архива) — не предлагать. Порезанный этим же батчем остаётся в его раскрое. */
+ const gone=rows.length?invOffcutGone():new Map();
+ return rows.filter(r=>!gone.has(r.id)||!!exceptBatch&&gone.get(r.id)===exceptBatch)
   .map(r=>keep?{key:r.id,id:r.id,w:+r.w,h:+r.h,stock:true}:{key:r.id,id:r.id,w:Math.max(+r.w,+r.h),h:Math.min(+r.w,+r.h),stock:true})
   .sort((a,b)=>b.w*b.h-a.w*a.h||a.key.localeCompare(b.key));
 }
@@ -68857,6 +68872,15 @@ function invOffcutRows(){
    onRackAt:src.cut?since:'',onRackBy:src.by||'',age:here?invDays(since):null,status,claim:claims.get(r.id)||'',used:u||null,broken:b||null,lost:status==='Written off'?last:null,events:ev};
  }).sort((a,b)=>(a.age==null)-(b.age==null)||(b.age||0)-(a.age||0)||a.id.localeCompare(b.id));
 }
+/* Куски, которых уже нет: порезаны, лопнули, не найдены — и те, чей раскрой ушёл в архив. Раскрой смотрел только на батчи в работе: через месяц
+   после реза он снова предлагал порезанный кусок, а списанный (Not found) — сразу (аудит 28.12.2026, А2). Номер куска → батч, который его порезал. Помнится до следующей записи. */
+let invOffcutGoneCache=null;
+function invOffcutGone(){
+ if(!storageDepth&&invOffcutGoneCache&&invOffcutGoneCache.rev===storageBaseRev)return invOffcutGoneCache.out;
+ const out=new Map(invOffcutRows().filter(o=>['Used','Broken','Written off'].includes(o.status)).map(o=>[o.id,o.status==='Used'?o.used.batch||'':'']));
+ if(!storageDepth)invOffcutGoneCache={rev:storageBaseRev,out};
+ return out;
+}
 function invOffcutFind(id){return invOffcutRows().find(x=>x.id===id)||null;}
 
 /* Журнал склада: кусок лёг на стеллаж (лист порезан), ушёл в раскрой как
@@ -69300,6 +69324,7 @@ const STOCK_API=new Set([
  'invMoves', // Движения листов.
  'invBatchSheetHints', // Подсказки листов для батча.
  'invOffcutRows', // Куски S-: строки.
+ 'invOffcutGone', // Куски S-, которых уже нет: раскрой их не предлагает.
  'stockOffcutFind', // Кусок S- по номеру.
  'INV_SHEETS_MAX', // Предел листов в одной записи.
  /* Чтения: расходники и Stock items. */
@@ -85867,7 +85892,8 @@ function archiveFloorRaise(name,n){if(!(n>archiveFloor(name)))return;if(!DB.arch
 
 /* День, с которого считается срок, — позже всего из: отгрузка, приём,
    полная оплата, закрытие, отмена. */
-function archiveCutoff(day){const d=new Date(String(day).slice(0,10)+'T12:00:00');d.setMonth(d.getMonth()-ARCHIVE_MONTHS);return d.toISOString().slice(0,10);}
+/* Последний день месяца — не дальше последнего дня прошлого: 31 марта минус месяц — 28 февраля, а не 3 марта (аудит 28.12.2026, А15). */
+function archiveCutoff(day){const [y,m,d]=String(day).slice(0,10).split('-').map(Number),at=new Date(Date.UTC(y,m-1-ARCHIVE_MONTHS,1)),last=new Date(Date.UTC(at.getUTCFullYear(),at.getUTCMonth()+1,0)).getUTCDate();at.setUTCDate(Math.min(d,last));return at.toISOString().slice(0,10);}
 function archiveContext(){
  const ships=new Map(),pays=new Map(),add=(m,k,v)=>{let a=m.get(k);if(!a)m.set(k,a=[]);a.push(v);};
  (DB.shipment||[]).forEach(s=>shippingHistoryOrderIds(s).forEach(id=>add(ships,id,s)));
@@ -85891,9 +85917,11 @@ function archiveDayOf(o,ctx){
  return days.filter(Boolean).map(x=>String(x).slice(0,10)).sort().pop()||String(o.updatedAt||o.createdAt||'').slice(0,10);
 }
 /* Заказ закрыт: отгружен целиком (или закрыт офисом) и оплачен без долга и
-   переплаты, или отменён без денег на нём; накладной в пути нет; не Hold. */
+   переплаты, или отменён без денег на нём; накладной в пути нет; не Hold.
+   Стекло отменённых юнитов, которое клиент ещё не забрал (Customer takes), держит заказ в работе: иначе через месяц оно пропадало из Ready
+   (аудит 28.12.2026, А12). */
 function archiveOrderClosed(o,ctx){
- if(!o||salesIsQuote(o)||o.onHold||ctx.qb&&ctx.qb.has(o.id))return false;
+ if(!o||salesIsQuote(o)||o.onHold||ctx.qb&&ctx.qb.has(o.id)||unitTakes(o).length)return false;
  if(o.status==='cancelled'){if((ctx.pays.get(o.id)||[]).length)return false;}
  else if(!['done','closed'].includes(o.status))return false;
  else if(!['paid','empty'].includes(finOrderBalance(o).status))return false;
@@ -85917,6 +85945,17 @@ function archiveDue(day){
  return due;
 }
 
+/* Пачка — не больше limit, но целыми группами: квота со всеми ревизиями и своим заказом, переделка NCR с исходным. Граница пачки резала
+   группу, и из оставшейся ревизии делали второй заказ (аудит 28.12.2026, А10). Группа больше пачки уходит целиком. */
+function archiveTake(due,limit){
+ if(!limit||due.length<=limit)return due;
+ const inDue=new Set(due),near=new Map(),tie=(a,b)=>{if(!inDue.has(a)||!inDue.has(b))return;[[a,b],[b,a]].forEach(([x,y])=>{let l=near.get(x);if(!l)near.set(x,l=[]);l.push(y);});},first=new Map();
+ (DB.ncr||[]).forEach(n=>{if(n.remakeOrderId)tie(n.orderId,n.remakeOrderId);});
+ (DB.salesOrder||[]).forEach(o=>{if(!salesIsQuote(o))return;const g=salesQuoteGroupId(o);if(first.has(g))tie(first.get(g),o.id);else first.set(g,o.id);if(o.wonOrderId)tie(o.id,o.wonOrderId);});
+ const out=new Set();
+ for(const id of due){if(out.has(id))continue;if(out.size>=limit)break;const stack=[id];while(stack.length){const x=stack.pop();if(out.has(x))continue;out.add(x);(near.get(x)||[]).forEach(y=>stack.push(y));}}
+ return [...out];
+}
 /* Записи, которые уходят вместе с заказами ids: [{tbl,row,owners,month}].
    Общая запись (батч, накладная, оплата) уходит, только когда ни один её
    заказ не остаётся в работе. */
@@ -86163,7 +86202,7 @@ function archiveRun(day,opts){
  return storageCommand(()=>{
   /* Архив переносит строки разделов целиком, не меняя их (erp/sections). */
   sectionMarkAll();
-  let due=[...archiveDue(day)];if(opts.limit)due=due.slice(0,opts.limit);
+  const due=archiveTake([...archiveDue(day)],opts.limit);
   /* Последняя пачка дня — день отмечен: следующий уход завтра. */
   if(opts.mark&&due.length<(opts.limit||Infinity))DB.archiveRunDay=day;
   const ids=new Set(due);if(!ids.size)return {orders:0,records:0};
@@ -86422,13 +86461,16 @@ async function archUnpack(text){
    самим (server false). Не видит всех таблиц — сервер ему не отдаёт и не
    берёт, а его месяцы на диске помечены им: без оплат они не годятся тому,
    кто оплаты видит. */
+/* Права неизвестны (сервер не ответил) — месяц не «видел всё»: метка u:<почта>. Раньше месяц, посчитанный без оплат, ложился на диск с меткой
+   полного, а потом уходил на сервер всем: $53,974 → $1,053 (аудит 28.12.2026). У того, кто видит не всё, в метке — и его права: дали раздел —
+   месяцы считаются заново. */
 let archAccess=null;
 async function archAccessOf(){
  if(typeof cloudSync==='undefined'||!cloudSync.on||typeof CompressionStream==='undefined')return {server:false,full:false,who:''};
  const email=(cloudConfig().session||{}).email||'';
  if(archAccess&&archAccess.email===email&&Date.now()-archAccess.at<(archAccess.server?60:10)*60e3)return archAccess;
- let a={server:false,full:false,who:''};
- try{const r=await cloudRpc('erp_facts_get',{keys:[],with_data:false});a={server:true,full:!!(r&&r.full),who:r&&r.full?'':'p:'+email};}
+ let a={server:false,full:false,who:'u:'+email};
+ try{const r=await cloudRpc('erp_facts_get',{keys:[],with_data:false});a={server:true,full:!!(r&&r.full),who:r&&r.full?'':'p:'+email+':'+archHash((cloudSync.rights||[]).join())};}
  catch(e){console.warn('Report months are counted here:',e.message);}
  return archAccess=Object.assign(a,{email,at:Date.now()});
 }
