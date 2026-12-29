@@ -31,9 +31,17 @@ function recutRowsOf(orderId){
 function recutSlotsFor(orderId,lineId){return recutRowsOf(orderId).filter(r=>!lineId||r.lineId===lineId).flatMap(recutSlots);}
 /* «Recut 1 · 2 of 3» по месту стекла; старые места NCR1001.2 — до переноса. */
 function recutUnitText(unit,of){const [ref,k]=String(unit).split('.');return 'Recut '+(ref.startsWith('R')?ref.slice(1):ref)+' · '+k+' of '+(of||'?');}
+/* Места Recut, которые ждут батча: не в батче и не порезаны из стока (скан CUT) — как To batch. Раньше порезанное из стока вечно стояло
+   «In queue», а готовый самовывоз числился Late (аудит 28.12.2026, Ц9). Стекло отменённого юнита ждёт, как и ждало (владелец, 17.11.2026:
+   «оставить как есть»). */
+function recutWaiting(r){
+ const active=glassBatchActive(r.orderId),cut=glassCutByScan(),pieces=glassPieceMap(r.orderId);
+ return recutSlots(r).filter(s=>{if(active.has(s.key+'|'+s.unit))return false;const p=glassPieceAt(pieces.get(s.key),s.unit);return !(p&&cut.has(p));});
+}
 function recutStatus(r){
- const active=glassBatchActive(r.orderId),slots=recutSlots(r),pending=slots.some(s=>!active.has(s.key+'|'+s.unit));
- return pending?'In queue':'Batched · '+[...new Set(slots.map(s=>active.get(s.key+'|'+s.unit).batch.number))].join(', ');
+ if(recutWaiting(r).length)return 'In queue';
+ const active=glassBatchActive(r.orderId),list=[...new Set(recutSlots(r).map(s=>active.get(s.key+'|'+s.unit)).filter(Boolean).map(x=>x.batch.number))];
+ return list.length?'Batched · '+list.join(', '):'Cut from stock';
 }
 /* ---------- Свой чертёж Recut ----------
    Владелец, 7 октября 2026 (заказ 76004: позиции 13–24 порезаны по неверному

@@ -50,8 +50,16 @@ function unitList(o,l){
  };
  const mu=stationUnitMerge(o,l),units=[],used=new Set();
  if(mu)stationAsms(o,l,mu,index).filter(a=>a.complete&&!a.broken).forEach(a=>{const pieces=[...a.lites.values()];pieces.forEach(p=>used.add(p));if(pieces.every(live))units.push({pieces,assembled:true});});
- const pools=comps.map(c=>{const rec=map.get(c.key),ids=rec?rec.ids.concat(...Object.values(rec.extra||{})).filter(Boolean):[];return ids.filter(id=>!used.has(id)&&live(id)).sort((a,b)=>far.get(a)-far.get(b)||a.localeCompare(b));});
- for(let k=0,n=Math.max(0,...pools.map(p=>p.length));k<n;k++){const pieces=pools.map(p=>p[k]).filter(Boolean);if(pieces.length)units.push({pieces,assembled:false});}
+ /* Плиты, склеенные на LAM, — одно стекло: пакет с ламинатом брал по одной плите от двух склеенных, и в брак уходили оба (аудит 28.12.2026, Ц4). */
+ const lam=salesRouteStationOf('lamination','LAM'),glued=lam&&mu!==lam&&comps.some(c=>c.ply)?stationAsms(o,l,lam,index).filter(a=>a.complete&&!a.broken).map(a=>[...a.lites.values()]).filter(ps=>ps.every(p=>!used.has(p)&&live(p))):[];
+ glued.forEach(ps=>ps.forEach(p=>used.add(p)));
+ const pools=[...new Set(comps.map(c=>c.index))].map(index_=>{
+  const mine=comps.filter(c=>c.index===index_),keys=new Set(mine.map(c=>c.key)),top=ps=>Math.max(...ps.map(p=>far.get(p)));
+  const loose=mine.map(c=>{const rec=map.get(c.key),ids=rec?rec.ids.concat(...Object.values(rec.extra||{})).filter(Boolean):[];return ids.filter(id=>!used.has(id)&&live(id)).sort((a,b)=>far.get(a)-far.get(b)||a.localeCompare(b));});
+  const rows=glued.filter(ps=>keys.has((index.get(ps[0])||{}).key));for(let k=0,n=Math.max(0,...loose.map(p=>p.length));k<n;k++)rows.push(loose.map(p=>p[k]).filter(Boolean));
+  return rows.sort((a,b)=>top(a)-top(b)||a[0].localeCompare(b[0]));
+ });
+ for(let k=0,n=Math.max(0,...pools.map(p=>p.length));k<n;k++){const pieces=pools.flatMap(p=>p[k]||[]);if(pieces.length)units.push({pieces,assembled:false});}
  units.forEach(u=>{
   const st=u.pieces.map(p=>{const sc=stationScansFor(p);return {n:sc.length,t:sc.some(s=>heat.includes(s.station))};});
   u.stage=u.assembled?'assembled':st.some(x=>x.t)?'tempered':st.some(x=>x.n)?'cut':'uncut';u.work=st.reduce((n,x)=>n+x.n,0);
@@ -225,7 +233,9 @@ function unitSetCharge(orderId,cancelId,value){return storageCommand(()=>{
 });}
 /* Стекло, которое клиент забирает: ждёт следующего PS этого заказа. */
 function unitTakes(o){
- return (o&&o.cancellations||[]).flatMap(c=>{const n=c.units.filter(u=>u.glass==='customer'&&!u.takenPs).reduce((s,u)=>s+u.pieces.length,0),l=(o.lines||[]).find(x=>x.id===c.lineId);return n&&l?[{c,l,line:o.lines.indexOf(l)+1,pieces:n}]:[];});
+ /* Только порезанное и целое: у пакета, где порезан один лайт, накладная выдавала два стекла (аудит 28.12.2026, А11). */
+ const made=p=>{const s=stationScansFor(p);return s.length>0&&!s.some(x=>x.broken);};
+ return (o&&o.cancellations||[]).flatMap(c=>{const n=c.units.filter(u=>u.glass==='customer'&&!u.takenPs).reduce((s,u)=>s+u.pieces.filter(made).length,0),l=(o.lines||[]).find(x=>x.id===c.lineId);return n&&l?[{c,l,line:o.lines.indexOf(l)+1,pieces:n}]:[];});
 }
 /* Отменённое стекло на скиде (аудит Shipping, 6.10.2026): из содержимого скида
    система убирает его сразу, а физически оно лежит там, пока его не снимут.

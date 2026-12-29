@@ -60,6 +60,8 @@ more (12 Dec 2026).
   themselves. A unit without a conversion shows “Pack size missing”, and such a receipt does not count until the
   conversion is entered.
 - Free below zero — **Short**, nothing is blocked. A unit assembled without a scan is not taken off — a count fixes it.
+- **Reserved** covers units not assembled yet: also when part of the order has shipped, and when an assembled unit broke and a new one is
+  needed (29 Dec 2026).
 - An assembled unit taken apart on paper (Unbatch or Delete of the order) — its material stays used, like a cut sheet: the journal
   shows a **Used** row (22 Dec 2026).
 - **Counted** and **Save count** — the count; the difference is real waste, with a reason and a note (they stack under
