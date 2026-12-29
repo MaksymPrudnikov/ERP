@@ -301,6 +301,29 @@ function finReleaseOrder(orderId){
  });
  return finMoney(moved);
 }
+/* Заказ отменён целиком: Cancelled — его оплаты на депозит; Closed с суммой за сделанное — лишнее сверх неё (владелец, 29.12.2026). Оплату на
+   сервере пишет только Finance: у продавца отмена возвращалась назад вся (аудит 28.12.2026, №3), — деньги перенесёт первый компьютер с
+   Finance (finSweepCancelled). */
+function finReleaseCancelled(o,closed){
+ if(typeof accessCan==='function'&&!accessCan('finance'))return 0;
+ return closed?finReleaseOverpayment(o):finReleaseOrder(o.id);
+}
+/* Отменённые целиком заказы, на которых ещё лежат деньги: оплата или лишнее сверх сделанного. */
+function finCancelledPaid(){
+ const paid=new Set();(DB.receipt||[]).forEach(r=>{if(!r.voided)(r.allocations||[]).forEach(a=>paid.add(a.orderId));});if(!paid.size)return [];
+ return (DB.salesOrder||[]).filter(o=>o&&paid.has(o.id)&&(o.cancellations||[]).length&&(o.status==='cancelled'||o.status==='closed'&&shippingSummary(o).ordered===0&&finOrderBalance(o).status==='overpaid'));
+}
+function finSweepCancelled(){
+ const list=finCancelledPaid();if(!list.length)return 0;
+ const out=finPersist(()=>{list.forEach(o=>finReleaseCancelled(o,o.status==='closed'));return true;});return out.ok?list.length:0;
+}
+/* Раз в минуту на компьютере с Finance, когда заказ не открыт. */
+function finSweepAuto(){
+ if(typeof window!=='undefined'&&window.GF_NO_ARCHIVE)return;
+ try{if(storageWriter&&!storageStarting&&!soDraft&&accessCan('finance')&&(typeof signinUser!=='function'||signinUser())&&finSweepCancelled())render();}catch(e){console.warn('Cancelled orders were not checked:',e.message);}
+ setTimeout(finSweepAuto,60e3);
+}
+if(typeof window!=='undefined')setTimeout(finSweepAuto,60e3);
 /* Delete заказа: оплаты — на депозит, условия оплаты уходят вместе с ним. По их строке сервер сверяет оплату и PS с другого компьютера:
    вторые в ту же минуту получают конфликт, а не ложатся на заказ, которого нет (аудит 28.12.2026, А1, Ц2). */
 function finDropOrder(orderId){const moved=finReleaseOrder(orderId);DB.financeTerms=(DB.financeTerms||[]).filter(t=>t.orderId!==orderId);return moved;}

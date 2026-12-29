@@ -204,6 +204,7 @@
   "src/erp/views/sl-quick-filter.js",
   "src/erp/sales/line-hold.js",
   "src/erp/sales/unit-cancel.js",
+  "src/erp/sales/order-cancel.js",
   "src/erp/production/glass-batches.js",
   "src/erp/production/barcode.js",
   "src/erp/production/scan-decode.js",

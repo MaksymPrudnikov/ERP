@@ -165,8 +165,18 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  unitAssert(opts.chargeOverride===''||opts.chargeOverride==null||override!=null,'Check the charge.');
  const known=plan.units.every(u=>u.charge!=null),charge=known?salesMoney(plan.units.reduce((s,u)=>s+u.charge,0)):null;
  unitAssert(charge!=null||override!=null,'Pricing is not complete. Enter the charge.');
- const pieces=new Set(plan.units.flatMap(u=>u.pieces)),who=orderLogActor();
- const rec={id:salesUid('CU'),at:now,by:who.by||'',lineId:l.id,reason:why,units:plan.units.map(u=>({pieces:u.pieces.slice(),stage:u.stage,heldAt:u.heldAt||'',charge:u.charge==null?null:salesMoney(u.charge),glass:u.now==='uncut'?'':glass})),charge,chargeOverride:override};
+ const rec=unitCancelApply(o,l,plan.units,{glass,override,why,now});
+ o.updatedAt=now;orderLogPush(o,'Units cancelled',unitLineNo(o,l)+' · '+shippingCount(rec.units.length,'unit')+' · '+why);
+ /* Отменено всё, а делать не начинали — надбавок тоже нет (владелец, 29.12.2026). */
+ if(shippingSummary(o).ordered===0&&(o.adjustments||[]).length&&(o.cancellations||[]).every(c=>c.units.every(u=>u.stage==='uncut'&&!u.glass))){orderLogPush(o,'Adjustments','removed: nothing was made');o.adjustments=[];}
+ shippingSyncOrder(o,now);salesSyncRecordLifecycle(o);return rec;
+});}
+/* Запись отмены: юниты строки, судьба порезанного стекла, снятие с батча. Зовут Cancel units и Cancel order (erp/sales/order-cancel) — внутри
+   своей команды. */
+function unitCancelApply(o,l,units,opts){
+ const {glass,override,why,now}=opts,known=units.every(u=>u.charge!=null),charge=known?salesMoney(units.reduce((s,u)=>s+u.charge,0)):null;
+ const pieces=new Set(units.flatMap(u=>u.pieces)),who=orderLogActor();
+ const rec={id:salesUid('CU'),at:now,by:who.by||'',lineId:l.id,reason:why,units:units.map(u=>({pieces:u.pieces.slice(),stage:u.stage,heldAt:u.heldAt||'',charge:u.charge==null?null:salesMoney(u.charge),glass:u.now==='uncut'?'':glass})),charge,chargeOverride:override};
  /* Порезанное в сток: размер реза и стекло каждого лайта. */
  if(glass==='stock'){const index=stationPieceIndex(),comps=glassBatchComponents(o,l);rec.units.forEach(u=>{if(!u.glass)return;u.pieces.forEach(id=>{
   if(!stationScansFor(id).length)return;const h=index.get(id),c=h&&comps.find(x=>x.key===h.key);if(!c||c.missing)return;
@@ -178,10 +188,8 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  });});}
  o.cancellations=(o.cancellations||[]).concat(rec);l.cancelledUnits=unitCancelled(l)+rec.units.length;
  const held=(l.heldUnits||[]).filter(h=>!h.pieces.some(p=>pieces.has(p)));if(held.length)l.heldUnits=held;else delete l.heldUnits;
- glassBatchCancelPieces([...pieces],now);
- o.updatedAt=now;orderLogPush(o,'Units cancelled',unitLineNo(o,l)+' · '+shippingCount(rec.units.length,'unit')+' · '+why);
- shippingSyncOrder(o,now);salesSyncRecordLifecycle(o);return rec;
-});}
+ glassBatchCancelPieces([...pieces],now);return rec;
+}
 /* Сумму отмены меняют и в закрытом заказе, пока он не в архиве (владелец, 22.12.2026: бухгалтер «решит сделать скидку»): отменили
    всё — заказ закрывался в ту же минуту, и поправить было нельзя. Заказ, отменённый кнопкой Cancel order, — нет. */
 function unitChargeOpen(o){

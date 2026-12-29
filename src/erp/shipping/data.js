@@ -176,10 +176,13 @@ function shippingSyncOrder(o,now,opts){
      отмену — заказ закрыт днём отмены, срок оплаты — от него (finBillingDate
      берёт statusDates.done). */
   const day=o.cancellations.map(c=>c.at).sort().pop(),charge=o.cancellations.reduce((n,c)=>n+(unitChargeOf(c)||0),0);
-  next=charge>0?'closed':'cancelled';
-  if(next==='closed'){o.statusDates.done=day;o.statusDates.closed=day;}
+  /* Цен здесь нет (отгрузка без Sales) — сумма отмены не ноль, а скрыта: закрытый заказ с платой за отмену становился Cancelled, и $372 долга
+     пропадали (аудит 28.12.2026, №4). Как было, так и остаётся. */
+  if(salesPricesHidden(o))next=['closed','cancelled'].includes(old)?old:(o.statusDates.closed?'closed':old);
+  else next=charge>0?'closed':'cancelled';
+  if(next==='closed'){o.statusDates.done=day;o.statusDates.closed=day;if(old!=='closed'&&typeof finReleaseCancelled==='function')finReleaseCancelled(o,true);}
   /* Как ручная отмена заказа: оплата по нему возвращается на депозит клиента. */
-  else{o.statusDates.cancelled=day;if(old!=='cancelled'&&typeof finReleaseOrder==='function')finReleaseOrder(o.id);}
+  else if(next==='cancelled'){o.statusDates.cancelled=day;if(old!=='cancelled'&&typeof finReleaseCancelled==='function')finReleaseCancelled(o);}
  }else{
   delete o.statusDates.done;delete o.statusDates.closed;
   if(q.shipped>0){next='shipping';if(q.back>0&&!o.statusDates.shipping)o.statusDates.shipping=now;}
