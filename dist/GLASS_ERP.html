@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7nPayhiyihCljPuo4V8X9v/WI0J3xbiImcC4IRd6whg=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-smwXQ3z7yAjyzVZMmA1Z2VGjzQQy4+bI5B6QD7XAuo0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5324,7 +5324,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='b7dfebf34d3e',ERP_VERSION=50454;
+var ERP_BUILD='b2fbb1d6ba81',ERP_VERSION=50455;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -33829,10 +33829,14 @@ async function cloudPasswordChange(email,current,next){
  await cloudFetch('/auth/v1/user',{password:next},await cloudToken(),'PUT');
 }
 /* Новый вход на сервере из Users (Save с паролем): работает, если в
-   Supabase выключено подтверждение почты. Вход уже есть — пароль прежний. */
+   Supabase выключено подтверждение почты. Ответ: new — создан этим паролем; exists — вход с этой почтой уже был, пароль у него прежний;
+   error — не создан (error — почему). Раньше «уже был» возвращалось как удача (аудит 28.12.2026, Б1). */
 async function cloudSignup(email,password){
- try{await cloudFetch('/auth/v1/signup',{email,password});return '';}
- catch(e){return /already|registered|exists/i.test(e.message)?'':e.message;}
+ try{
+  const r=await cloudFetch('/auth/v1/signup',{email,password}),u=r&&(r.user||r);
+  /* С подтверждением почты Supabase на занятый адрес отвечает «удачей» без личностей входа. */
+  return {state:u&&Array.isArray(u.identities)&&!u.identities.length?'exists':'new',error:''};
+ }catch(e){return /already|registered|exists/i.test(e.message)?{state:'exists',error:''}:{state:'error',error:e.message};}
 }
 /* Выход закрывает вход и на сервере (/auth/v1/logout): раньше токен жил до
    конца срока (аудит 24.11.2026, Н7). Ответа не ждём — без связи выход тот же. */
@@ -34838,6 +34842,28 @@ async function cloudMemberPush(u,old){
  }
  await cloudAccessLoad();
 }
+/* Save человека в Users: вход на сервере и права ему. Права впервые получает вход, который создан не сейчас, — спросить: регистрация на
+   сервере может быть открыта, и вход на чужую почту мог завести посторонний со своим паролем; раньше он молча получал права сотрудника (аудит
+   28.12.2026, Б1). Нет — почта в ERP остаётся, прав на сервере нет. Список участников не пришёл (нет связи) — не спрашиваем и прав не меняем. */
+async function cloudMemberSave(u,old,password){
+ if(!cloudAccessOn()||!u||!(u.email||old))return;
+ const say=t=>{if(typeof cloudSync!=='undefined')cloudSync.warn='Server: '+(u.email||old)+' — '+t;};
+ for(let i=0;cloudAccess.busy&&i<50;i++)await new Promise(r=>setTimeout(r,200));
+ if(!Array.isArray(cloudAccess.members))await cloudAccessLoad();
+ if(!Array.isArray(cloudAccess.members)){say((cloudAccess.error||'only an administrator can change people')+'. Server access not changed, save again');render();return;}
+ const known=!u.email||cloudAccess.members.some(m=>m.email===u.email);
+ const made=u.email&&password?await cloudSignup(u.email,password):{state:'',error:''};
+ if(!known&&made.state!=='new'&&(u.access||[]).length){
+  if(!confirm((made.state==='exists'?'A server login for '+u.email+' already exists. It keeps its own password.':'Give server access to '+u.email+'?')+'\n\nOnly if you or this person created this login. If not, press Cancel and delete it in Supabase → Authentication.')){
+   if(old&&old!==u.email)await cloudMemberPush({email:'',name:u.name},old);
+   say('no server access given');render();return;
+  }
+ }
+ await cloudMemberPush(u,old);
+ if(made.state==='exists')say('this login already existed — the password you typed was not set. They change it: name at the bottom of the menu → Change password');
+ else if(made.state==='error')say(made.error+(/not allowed|disabled/i.test(made.error)?'. Create the login in Supabase → Authentication → Add user':''));
+ if(made.state==='exists'||made.state==='error')render();
+}
 /* Совпадает ли человек ERP с сервером: '' — не с чем сравнить. */
 function cloudMemberState(u){
  if(!Array.isArray(cloudAccess.members)||!u.email)return '';
@@ -35175,7 +35201,7 @@ function saveUser(){
   /* Галочки и вход — на сервер (erp/cloud-access); ответ сервера не ждём.
      Новый пароль у человека с почтой — новый вход на сервере. */
   const u=usersFind(r.id),pw=input.office&&input.password;
-  (u&&u.email&&pw&&cloudAccessOn()?cloudSignup(u.email,pw).then(err=>{if(err)cloudSync.warn='Server: '+u.email+' — '+err;}):Promise.resolve()).then(()=>cloudMemberPush(u,old));
+  cloudMemberSave(u,old,pw||'');
   return r;
  });
 }
