@@ -99,5 +99,10 @@ module.exports=async function({page,eq}){
   ofReset();delete DB.inventoryArchived;{const {a,id}=ofBook();ofCut(cutPlanFor(a.n).groups[0].sheets[0].pieces[0].piece);const was=free(id);invOffcutLost([id],'not here');const lost=[ofSt(id),free(id)];invOffcutFound(id);out.lost=[was,lost,[ofSt(id),free(id)]];}
   return out;}),{own:true,used:['Used',false],archived:[true,'Used',false,false],lost:[true,['Written off',false],['On rack',true]]});
 
+ /* 29.12.2026: этот поиск на базе за год делал батч с раскроем в полтора раза дольше. */
+ eq('раскрой узнаёт, что куска уже нет, не разыскивая, с какого листа он взят',await t.p.evaluate(()=>{
+  ofReset();const {a,id}=ofBook();ofCut(cutPlanFor(a.n).groups[0].sheets[0].pieces[0].piece);invOffcutLost([id],'not here');const f=invOffcutSource;let n=0;window.invOffcutSource=function(){n++;return f.apply(this,arguments);};
+  try{const free=cutStockPieces('6CLEAR',6,'B-other').some(x=>x.key===id),cut=n;invOffcutRows();return [free,cut,n>0];}finally{window.invOffcutSource=f;}}),[false,0,true]);
+
  eq('inventory offcuts have no JavaScript errors',t.errs,[]);await t.c.close();
 };
