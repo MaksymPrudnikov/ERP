@@ -302,7 +302,7 @@ function saveUser(){
   /* Галочки и вход — на сервер (erp/cloud-access); ответ сервера не ждём.
      Новый пароль у человека с почтой — новый вход на сервере. */
   const u=usersFind(r.id),pw=input.office&&input.password;
-  (u&&u.email&&pw&&cloudAccessOn()?cloudSignup(u.email,pw).then(err=>{if(err)cloudSync.warn='Server: '+u.email+' — '+err;}):Promise.resolve()).then(()=>cloudMemberPush(u,old));
+  cloudMemberSave(u,old,pw||'');
   return r;
  });
 }

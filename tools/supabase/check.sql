@@ -5,7 +5,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@glass-erp.test'),
   ('00000000-0000-0000-0000-00000000000b', 'office@glass-erp.test'),
   ('00000000-0000-0000-0000-00000000000c', 'stranger@glass-erp.test');
--- schema.sql заводит первого администратора, когда его вход уже есть.
+-- schema.sql назначает администратором единственный вход пустого сервера (test/first-login.js); здесь входов три — назначаем сами.
 insert into public.erp_member (user_id, name, admin)
   select id, 'Admin', true from auth.users where lower(email) = 'admin@glass-erp.test'
   on conflict (user_id) do nothing;

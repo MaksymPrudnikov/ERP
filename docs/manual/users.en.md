@@ -96,6 +96,21 @@ Saving a person in Users sends their section boxes to the server: the Users box 
 sign-in disables the server sign-in, a changed email disables the old sign-in. A new password for a person with an email
 is a new server sign-in.
 
+**A login with this email already existed** (29 Dec 2026). When a person gets rights for the first time and this Save did not create the login,
+the ERP asks: “A server login for … already exists. It keeps its own password.” or “Give server access to …?”
+
+- **OK** — you or this person created the login. They get the rights, the login keeps its own password.
+- **Cancel** — nobody knows about this login: an outsider may have created it. No rights on the server (“no server access given”). Delete the
+  login: Supabase → **Authentication** → Users, then Save the person again.
+
+“Server access not changed, save again” — the list of people did not come from the server (no connection): the rights stay as they were, Save again.
+
+“The password you typed was not set” in Users → Cloud — the login existed already and the typed password was not applied. The person changes it:
+their name at the bottom of the menu → **Change password**.
+
+**Before real data** turn off open registration in Supabase: Authentication → **Sign In / Providers** → **Allow new users to sign up**. After that a
+new login is made there too: Authentication → Users → **Add user**, then Save the person in the ERP and OK the question.
+
 **Who gets prices from the server** (25 Dec 2026). Others do not get them at all — they are not in the browser either, not just off the screen:
 
 | What | Who sees it |
@@ -178,7 +193,8 @@ Whatever happens to the server, every computer keeps its own database in the bro
 - **The server does not respond for a while** (Offline, Server is busy, Server is full) — keep working: changes wait and go out
   by themselves.
 - **The server is lost or damaged** — a new Supabase project, then:
-  1. Run `tools/supabase/schema.sql` (from the repository) in the SQL Editor, create people's logins.
+  1. Authentication → Users → **Add user** — one login first, yours. Then run `tools/supabase/schema.sql` (from the repository) in the SQL
+     Editor: the only login of an empty server becomes the administrator. Everybody else's logins come after that.
   2. On one administrator's computer: Users → Cloud → **Stop sync**, then Users → Data → **Import JSON** — the latest copy. If
      that computer's own database is newer than the copy, Import is not needed.
   3. **Connect server** — the new project's address and key, sign in, **Upload this database**. Wait for “Synced”.
