@@ -816,8 +816,11 @@ end $$;
 revoke all on function public.erp_archive_take(text, text) from public, anon;
 grant execute on function public.erp_archive_take(text, text) to authenticated;
 
--- Первый администратор — вход admin@glass-erp.test (тестовый проект). Для
--- другого адреса поменяйте его здесь перед запуском.
+-- Первый администратор: на пустом сервере — вход владельца, если он один. Сначала создайте его в Authentication → Add user, потом запускайте файл.
+-- Почта в файле не стоит: он лежит в открытом репозитории, и вписанный сюда адрес на новом сервере мог занять кто угодно (аудит 28.12.2026).
+-- Входов уже несколько — назначьте администратора сами, со своей почтой:
+--   insert into public.erp_member (user_id, name, admin) select id, 'Admin', true from auth.users where lower(email) = 'you@example.com';
 insert into public.erp_member (user_id, name, admin)
-  select id, 'Admin', true from auth.users where lower(email) = 'admin@glass-erp.test'
+  select id, 'Admin', true from auth.users
+  where not exists (select 1 from public.erp_member) and (select count(*) from auth.users) = 1
   on conflict (user_id) do nothing;

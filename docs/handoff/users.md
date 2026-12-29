@@ -83,10 +83,15 @@
   сменились — строки людей берутся заново. PIN из 4 цифр — подпись, кто сканировал, а не защита.
 - **Версия SQL** (22.12): `schema` в `erp_whoami` = `CLOUD_SCHEMA` (`cloud-sync.js`); меняешь `schema.sql` — поменяй обе. На сервере
   другая — администратору строка в Users → Cloud → Sync; ERP со старой работает. `erp_take` даёт блоки только внутренних номеров.
-- Сторожа: `test/cloud*.js`, `two-pcs` (на настоящем `schema.sql` через PGlite), `shop-sync`, `server-secrets`, `server-order-prices`, `no-price-pc`, `same-minute`, `users-commands`, `csp`;
+- **Вход на сервере, созданный не сейчас, прав молча не получает** (28.12, `cloudMemberSave` в `cloud-access.js`): Save человека, которого среди
+  участников нет, а вход с этой почтой уже есть (`cloudSignup` → `exists`) или заведён не отсюда, — вопрос; Cancel — почта в ERP, прав на
+  сервере нет. Пароль, который сервер не поставил, назван в Users → Cloud.
+- **Первый администратор** (28.12): `schema.sql` назначает единственный вход пустого сервера; почты в файле нет — он в открытом репозитории.
+- Сторожа: `test/first-login.js`, `test/cloud*.js`, `two-pcs` (на настоящем `schema.sql` через PGlite), `shop-sync`, `server-secrets`, `server-order-prices`, `no-price-pc`, `same-minute`, `users-commands`, `csp`;
   `node tools/supabase/check-pglite.js`.
 
-**Открыто**: регистрация на Supabase открыта (`disable_signup`) — на решение; два настоящих ПК одновременно не
+**Открыто**: регистрация на Supabase открыта (`disable_signup`) — выключает владелец перед настоящими данными, дальше входы заводит он в
+Authentication → Add user; два настоящих ПК одновременно не
 проверены; переезд на новый домен — ближе к этапу 8 (владелец, 12.11: «есть ещё что в системе править»);
 `connect-src https://*.supabase.co` пускает на любой проект Supabase, не только наш (адрес вводят в Users → Cloud) —
 закрепить один адрес вместе с доменом, ближе к этапу 8. HTTPS обязателен (Enforce HTTPS, 12.11). Обязательная проверка CI для `main` не

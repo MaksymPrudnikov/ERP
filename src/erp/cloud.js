@@ -99,10 +99,14 @@ async function cloudPasswordChange(email,current,next){
  await cloudFetch('/auth/v1/user',{password:next},await cloudToken(),'PUT');
 }
 /* Новый вход на сервере из Users (Save с паролем): работает, если в
-   Supabase выключено подтверждение почты. Вход уже есть — пароль прежний. */
+   Supabase выключено подтверждение почты. Ответ: new — создан этим паролем; exists — вход с этой почтой уже был, пароль у него прежний;
+   error — не создан (error — почему). Раньше «уже был» возвращалось как удача (аудит 28.12.2026, Б1). */
 async function cloudSignup(email,password){
- try{await cloudFetch('/auth/v1/signup',{email,password});return '';}
- catch(e){return /already|registered|exists/i.test(e.message)?'':e.message;}
+ try{
+  const r=await cloudFetch('/auth/v1/signup',{email,password}),u=r&&(r.user||r);
+  /* С подтверждением почты Supabase на занятый адрес отвечает «удачей» без личностей входа. */
+  return {state:u&&Array.isArray(u.identities)&&!u.identities.length?'exists':'new',error:''};
+ }catch(e){return /already|registered|exists/i.test(e.message)?{state:'exists',error:''}:{state:'error',error:e.message};}
 }
 /* Выход закрывает вход и на сервере (/auth/v1/logout): раньше токен жил до
    конца срока (аудит 24.11.2026, Н7). Ответа не ждём — без связи выход тот же. */
