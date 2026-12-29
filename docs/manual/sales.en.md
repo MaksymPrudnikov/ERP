@@ -140,8 +140,8 @@ How it is counted:
 - Typing is in its own window: **click the Notes cell** or right-click the order → **Note…**. Save writes the note at
   once without opening the order; the change shows in the order log (Activity log: Edited · notes).
 - The same field is **Order Notes** at the bottom of the order form.
-- **The customer does not see it**: Quote, Proforma, Order confirmation and Invoice do not print the note, Work order does.
-  To show it to the customer this time — Documents → ✎ Customize → **Order notes** (24.12.2026).
+- **Only the office sees it**: neither customer forms nor the Work order print the note (owner, 24 and 28 Dec 2026). To print it this
+  time — Documents → ✎ Customize → **Order notes**.
 - **Notes of an order line** are for the shop (“do not stack flat”): printed on the Work order and the drawing, never on
   customer forms (25.12.2026). On a sticker they come with the `{Line: Notes}` field.
 - On screens narrower than 1560 px the column hides like other narrow columns (⚙ Columns brings it back).

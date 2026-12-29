@@ -80,7 +80,7 @@ Starter reports are edited by an administrator; everyone else uses Copy and edit
 | Filter / + Add filter | Filter rows by a field: Is any of, Contains, >, Between… |
 | + Metric filter | Filter by a metric (section 7). |
 | Date range | Report period or the chart's own period; the date field when there are several (Created, Due, Shipped…). |
-| Comparison | Previous period or Same period last year: the previous number and ▲▼ % next to it. A Metric filter applies to the previous period too: the same kind of rows is compared. |
+| Comparison | Previous period or Same period last year: the previous number and ▲▼ % next to it. Whole months compare with whole months: October with September, a quarter with the previous quarter; other days — with the same number of days before them (29 Dec 2026). A Metric filter applies to the previous period too: the same kind of rows is compared. |
 | Sort · rows | Row order; Top N keeps the first N, Other row shows the rest as one row. By default everything is shown. |
 | Style | The Style tab: Title, width (Full / Half) and height, Total row of a table, colours (click a colour in the legend), Reset to default. |
 
@@ -301,7 +301,9 @@ English: cover, contents, chapters, page numbers. The files go to Downloads.
 ## 10.1 Reports on people's and stations' screens
 
 **Show on** (administrator or the Screens tick): the report becomes a tab on the Board of chosen stations and in the
-Overview of chosen people. Filters "This station" and "Me" use the screen's station and the signed-in person.
+Overview of chosen people. Filters "This station" and "Me" use the screen's station and the signed-in person. There the report looks as saved:
+the period and filters a person set in Reports do not apply, and a tap changes nothing. The archive is counted as in Reports. A copy of a
+report is on no screen until someone puts it there (29 Dec 2026).
 
 ## 11. Why it works this way
 

@@ -23,7 +23,8 @@ A person has two sign-ins, both optional, possibly both — for example a shop f
   - **Password** — 8 characters or more. The first password is given only in Users: nobody can make one up on the
     sign-in screen, or anyone at the computer could take someone else's name. After that people change their own
     password: their name at the bottom of the menu → **Change password** (or **Sign out**).
-  - **Server login** — the email for the server sign-in, one per person.
+  - **Server login** — the email for the server sign-in, one per person. You can change your own only to one the server already has: a typo
+    would lock out the only administrator. Give a new email to a new user first (29 Dec 2026).
   - **Sections** — boxes for menu sections, **All** / **None**. Access is “sees / does not see” (owner's choice): a
     section without its box is not in the menu and cannot be opened. Two boxes have no menu item: **Screens** — place
     reports on station and people screens (Reports → Show on); **Cost & margin** — see and edit purchase prices in Data
