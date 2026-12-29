@@ -232,7 +232,10 @@ function pageSetup() {
       await each('cold', rows => { rows.forEach(r => { ids.add(r.id); (r.owners || []).forEach(x => ids.add(x)); }); });
       await each('archive', rows => { rows.forEach(r => { if (!String(r.id).startsWith('L:')) ids.add(r.id); }); });
       const day = (y, m, d, k) => { const yy = +y - k; return yy + '-' + m + '-' + (m === '02' && d === '29' ? '28' : d); };
-      const T = (text, k) => text.replace(/"((?:[^"\\]|\\.)*)"/g, (q, v) => ids.has(v) || num.test(v) ? '"' + v + '~' + k + '"' : q.replace(/(\d{4})-(\d{2})-(\d{2})/g, (x, y, m, d) => day(y, m, d, k)));
+      /* Составной ключ («заказ|строка|стекло») — метка у каждой своей части: в конце строки она отрывала стекло от его заказа, и копии
+         шли в отчёты без марки и ft² (29.12.2026). */
+      const own = v => ids.has(v) || num.test(v), past = (v, k) => v.replace(/(\d{4})-(\d{2})-(\d{2})/g, (x, y, m, d) => day(y, m, d, k)), key = (v, k) => { if (v.indexOf('|') < 0) return own(v) ? v + '~' + k : null; const a = v.split('|'), hit = a.map(own); return hit.includes(true) ? a.map((x, i) => hit[i] ? x + '~' + k : past(x, k)).join('|') : ids.has(v) ? v + '~' + k : null; };
+      const T = (text, k) => text.replace(/"((?:[^"\\]|\\.)*)"/g, (q, v) => { const to = key(v, k); return to != null ? '"' + to + '"' : past(q, k); });
       let cold = 0, rows = 0;
       for (let k = 1; k < n; k++) {
         /* Только исходный год: копии прошлых проходов (ключ с ~) не копируются ещё раз. */
