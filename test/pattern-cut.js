@@ -59,8 +59,7 @@ return [off===plain];}),[true]);
  /* Аудит 28.12.2026, А3: повёрнутая деталь ложилась в сток своим размером, и следующая — поперёк рисунка. */
  eq('отменённое узорное стекло в сток — размером, как лежало на листе; деталь с рисунком поперёк на него не ложится, вдоль — ложится',await p.evaluate(()=>{
   const go=line=>{const plan=pcBuild(pcBatch('6REED',{lines:[[24,72,1]]})),q=plan.groups[0].sheets[0].pieces[0],o=salesRecord(pcOrder);stationMove('CUT',stationCheck('CUT',q.piece),{name:'QA'},{});unitCancel(o.id,o.lines[0].id,1,'Test',{glass:'stock'});
-   const s=cutStockPieces('6REED',6,'B-new')[0],keep=JSON.parse(JSON.stringify(DB.stockOffcut)),kept=[Math.round(s.w),Math.round(s.h)];const no=pcBatch('6REED',{lines:[line]});DB.stockOffcut=keep;cutPlanReset(no);cutSetStock(no,'6REED',s.id,'off',false);cutSetStock(no,'6REED','130x96','off',true);const g=pcBuild(no).groups[0];return [kept,g.unplaced.length];};
+   const s=cutStockPieces('6REED',6,'B-new')[0],keep=JSON.parse(JSON.stringify(DB.stockOffcut)),kept=[Math.round(s.w),Math.round(s.h)];const no=pcBatch('6REED',{lines:[line]});DB.stockOffcut=keep;touch();cutPlanReset(no);cutSetStock(no,'6REED',s.id,'off',false);cutSetStock(no,'6REED','130x96','off',true);const g=pcBuild(no).groups[0];return [kept,g.unplaced.length];};
   return [go([50,16,1]),go([16,50,1])];}),[[[72,24],1],[[72,24],0]]);
-
  eq('узорное стекло на раскрое: без ошибок страницы',t.errs,[]);await t.c.close();
 };
