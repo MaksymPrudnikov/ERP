@@ -48,7 +48,7 @@ const ARCH_GENS={
 const REP_ARCH_SRC={glass:'work',cutting:'work',tempering:'work',assembly:'work',shipping:'work',time:'work',edgework:'op',drilling:'op',ops:'op',breaks:'break',orders:'order',ordered:'ordered',
  sold:'sold',quotes:'quote',deliveries:'delivery',sheets:'sheet',sheetcut:'sheetcut',batches:'batch',payments:'receipt',payorders:'payorder',refunds:'refund',moves:'move',igumat:'igu',plan:'plan'};
 /* Поля, которые читают сами функции поверх строк. */
-const REP_ARCH_KEYS={work:['station'],op:['station','kind','unit'],igu:['record','norm'],plan:['cutList','badList','cutAll','planSheets'],delivery:['trip','km','tripFirst','kmDone']};
+const REP_ARCH_KEYS={work:['station'],op:['station','kind','unit'],igu:['record','norm'],plan:['cutList','badList','cutAll','planSheets'],delivery:['trip','km','tripFirst','kmDone','stop','ps']};
 const REP_ARCH_TIME=['day','personId','person','station','at','area'];
 /* Таблицы одного заказа: в части только свои записи. */
 const ARCH_OWN=['salesOrder','stationScan','glassPiece','glassUnitId','productionRoute','orderEvent','recut','ncr','skip','productionUnbatch','financeTerms'];
@@ -419,10 +419,12 @@ function archiveFactsMerge(gen,hot,args){
  if(gen==='delivery')out=archiveTripKm(out);
  memo.set(hot,out);return out;
 }
-/* Километры рейса — у одной строки: части видели свою первую остановку. */
+/* Километры рейса — у одной строки: части видели свою первую остановку. Берём настоящую первую — по номеру остановки, как в работе
+   (deliveryStops): раньше брали строку из работы, и после архива км переходили к другому клиенту того же рейса (аудит 28.12.2026). */
 function archiveTripKm(rows){
- const seen=new Set();
- return rows.map(r=>{if(r.km==null||!r.trip)return r;if(!seen.has(r.trip)){seen.add(r.trip);return r;}return Object.assign({},r,{km:null,tripFirst:0,kmDone:0});});
+ const first=new Map();
+ rows.forEach(r=>{if(!r.trip)return;const was=first.get(r.trip);if(!was||((r.stop||0)-(was.stop||0)||String(r.ps||'').localeCompare(String(was.ps||'')))<0)first.set(r.trip,r);});
+ return rows.map(r=>{if(!r.trip||first.get(r.trip)===r||r.km==null&&!r.tripFirst)return r;return Object.assign({},r,{km:null,tripFirst:0,kmDone:0});});
 }
 /* Материалы IGU: день × человек × материал складываются с работой; итог
    «Archived · total only» уменьшается на то, что пришло по дням. */

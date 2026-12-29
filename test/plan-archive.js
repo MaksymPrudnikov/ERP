@@ -1,5 +1,5 @@
-/* План против факта и архив, 29.12.2026: батч двух заказов, один ушёл в архив — листы, разбитое стекло и резчик те же, что до архива; части архива складываются
-   без повторов; строка из одной части не меняется. */
+/* Отчёты и архив, 29.12.2026. План против факта: батч двух заказов, один ушёл в архив — листы, разбитое стекло и резчик те же, что до архива; части архива складываются
+   без повторов; строка из одной части не меняется. Километры рейса — у настоящей первой остановки. */
 module.exports = async function ({ page, eq }) {
   console.log('plan archive'); const t = await page(); await require('./optimization-fixture')(t.p);
   await t.p.evaluate(() => { window.confirm = () => true; window.alert = () => {};
@@ -30,5 +30,12 @@ module.exports = async function ({ page, eq }) {
     const q = { source: 'plan', date: { from: '', to: '' }, dims: ['batch'], metrics: REP_SRC.plan.metrics.map(m => m.k), filters: [] }, rep = repClean({ date: { from: '', to: '' }, pages: [{ widgets: [{ type: 'table', q }] }] }), page = rep.pages[0], range = [['', '']], need = repArchiveNeed(rep, page);
     const num = () => readScope(() => { const r = repQuery(q); return JSON.stringify([r.count, r.total, [...r.rowTotals].sort()]); }), was = num(); const run = archiveRun(finAddDays(finToday(), 60)); await storageFlush(); const lost = num() !== was;
     archiveScopeDrop(); for (let i = 0; i < 500 && archiveScopeFor(range, need) !== 'ready'; i++) await new Promise(r => setTimeout(r, 20)); const now = num(); archiveScopeDrop(); return [run.value.orders, !!salesRecord(a), lost, now === was]; }, made), [1, false, true, true]);
+  /* Километры рейса — у первой остановки: первый заказ ушёл в архив, второй не оплачен и остался. */
+  eq('км рейса после архива — у того же клиента; рейс один', await t.p.evaluate(async () => {
+    oqReset(); DB.receipt = []; DB.tripKm = []; const mk = name => { const id = oqOrder(oqCustomer({ legalName: name }), { delivery: 'delivery' }); salesDraftDrop(); oqThrough(id, 'ready'); oqFulfill(id, 'delivery'); return id; }, a = mk('First Stop Co'), b = mk('Second Stop Co');
+    const ps = DB.shipment.slice(-2), day = ps[0].date; DB.truck = [{ id: 'T1', name: 'Truck 1', active: true }]; ps.forEach((s, i) => { s.truckId = 'T1'; s.stop = i + 1; }); DB.tripKm = [{ key: day + '|T1', km: 174.7, stops: ps.map(s => s.number), at: '' }]; touch(); oqPay(a); await storageFlush();
+    const q = { source: 'deliveries', date: { from: '', to: '' }, dims: ['customer'], metrics: ['km', 'trips'], filters: [] }, rep = repClean({ date: { from: '', to: '' }, pages: [{ widgets: [{ type: 'table', q }] }] }), page = rep.pages[0], range = [['', '']], need = repArchiveNeed(rep, page);
+    const num = () => readScope(() => { const r = repQuery(q); return [...r.rowTotals].filter(([k]) => /Stop Co/.test(k)).map(([k, v]) => k + ': ' + v.join(' / ')).sort().concat('total ' + r.total.join(' / ')); }), was = num(), run = archiveRun(finAddDays(finToday(), 60)); await storageFlush();
+    archiveScopeDrop(); for (let i = 0; i < 500 && archiveScopeFor(range, need) !== 'ready'; i++) await new Promise(r => setTimeout(r, 20)); const now = num(); archiveScopeDrop(); return [run.value.orders, !!salesRecord(a), !!salesRecord(b), was, now]; }), [1, false, true].concat([0, 1].map(() => ['First Stop Co: 174.7 / 1', 'Second Stop Co: 0 / 1', 'total 174.7 / 1'])));
   eq('plan archive: без ошибок страницы', t.errs, []); await t.c.close();
 };
