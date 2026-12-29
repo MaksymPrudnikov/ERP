@@ -87,9 +87,10 @@
   (`shapeInsetKeeps`); иначе — из годных кусков (шапка модуля) или отказ.
 - **Своя форма стекла** (`line.liteShapes`, 22.12): её работы — только у этого стекла: счёт (`salesLineShapeParts`),
   маршрут, стикер, свой лист (`salesStepSheetLites`; в редакторе до Save — `salesLiteDraft`); размер и набор кромки — за строкой (`salesLitesFollowShape`; DXF и 2D — `salesLiteFollowDrawn`, 29.12); площадь юнита — по большему стеклу.
-- **Рез в окне, файлах и на листе** — с припусками плана (`salesShapeCutDef`, 29.12): от 10 мм — базовая полировка.
+- **Рез в окне, файлах и на листе** — по плану (`salesShapeCutDef`): от 10 мм — базовая полировка.
 - **Sandblast, Mirror** — 1 стеклу (`feature.surface`, `sales/mark-surface`, 22.12): Surface #1–#6; backer сзади, sealant — `edges`.
-- **Paste Excel Rows** в mm и «914 mm» в строке → 1/16″, `=ROUND(mm/25.4*16,0)`; «1,042», «1.042» — 1042 мм, «915,5» — дробь (`salesExcelMm`).
+- **Mirror лайта** — вся фигура: лист (`salesMirrorSheetSvg`), стикер, рез, DXF (`shapeMirrorDxf`).
+- **Paste Excel Rows** в mm и «914 mm» → 1/16″; «1,042» — 1042 мм, «915,5» — дробь (`salesExcelMm`).
 - **Митра** (27.11) — одна работа `miter` за одни деньги при любом угле: угол числом до десятой (> 0°, < 90°,
   `shapeMiterAngle`), в счёте одна строка Mitering; пределы цеха — карточка работы (`angleMin`/`angleMax`, 10°–45°),
   за ними — вопрос при Save (`salesMiterWarnings`).
