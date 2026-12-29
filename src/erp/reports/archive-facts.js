@@ -31,7 +31,8 @@
    заказа нет, номер и дни известны только из архива), и первого реза листа
    (early: лист резали два заказа, ранний скан мог уйти в архив, поздний
    остаться в работе). Материалы IGU — итоги день × человек: одинаковый id
-   складывается (sum).
+   складывается (sum). План против факта — батч × стекло: листы и разбитое
+   стекло обеих частей без повторов (join, reports/facts-plan).
    ===================================================================== */
 const ARCHIVE_PART=40;
 const ARCH_GENS={
@@ -39,7 +40,7 @@ const ARCH_GENS={
  delivery:{fn:'repDeliveryFacts',shared:true},sheet:{fn:'repSheetFacts',shared:true},sheetcut:{fn:'repSheetCutFacts',shared:true,early:true},move:{fn:'repSheetMoveFacts',shared:true,early:true},
  receipt:{fn:'repReceiptFacts',shared:true},refund:{fn:'repRefundFacts',shared:true},
  batch:{fn:'repBatchFacts',shared:true,cold:true,own:r=>r.orderId},payorder:{fn:'repPayOrderFacts',shared:true,cold:true,own:r=>String(r.id).split('|')[1]},
- plan:{fn:'repPlanFacts',shared:true},
+ plan:{fn:'repPlanFacts',shared:true,join:rows=>repPlanJoin(rows)},
  igu:{fn:'repIguMaterialFacts',shared:true,sum:['qty','units','missing','spacerFt','sealantKg','gasKg','partsKg']}
 };
 /* Источник отчёта → функция фактов. Чего здесь нет — не зависит от архива:
@@ -47,7 +48,7 @@ const ARCH_GENS={
 const REP_ARCH_SRC={glass:'work',cutting:'work',tempering:'work',assembly:'work',shipping:'work',time:'work',edgework:'op',drilling:'op',ops:'op',breaks:'break',orders:'order',ordered:'ordered',
  sold:'sold',quotes:'quote',deliveries:'delivery',sheets:'sheet',sheetcut:'sheetcut',batches:'batch',payments:'receipt',payorders:'payorder',refunds:'refund',moves:'move',igumat:'igu',plan:'plan'};
 /* Поля, которые читают сами функции поверх строк. */
-const REP_ARCH_KEYS={work:['station'],op:['station','kind','unit'],igu:['record','norm'],delivery:['trip','km','tripFirst','kmDone']};
+const REP_ARCH_KEYS={work:['station'],op:['station','kind','unit'],igu:['record','norm'],plan:['cutList','badList','cutAll','planSheets'],delivery:['trip','km','tripFirst','kmDone']};
 const REP_ARCH_TIME=['day','personId','person','station','at','area'];
 /* Таблицы одного заказа: в части только свои записи. */
 const ARCH_OWN=['salesOrder','stationScan','glassPiece','glassUnitId','productionRoute','orderEvent','recut','ncr','skip','productionUnbatch','financeTerms'];
@@ -125,8 +126,9 @@ function archColsJoin(parts){
    месяцы пересчитаются один раз, на каждом компьютере и на сервере.
    2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026).
    3 — день вечернего заказа по Торонто, свой налог не продажа, On account без возвратов (аудит 22.12.2026).
-   4 — работа станции — своему стеклу (Sandblast двух стёкол), заказ в USD без денег в Products · sold (аудит 28.12.2026). */
-const ARCH_RULES=4;
+   4 — работа станции — своему стеклу (Sandblast двух стёкол), заказ в USD без денег в Products · sold (аудит 28.12.2026).
+   5 — план против факта: какие листы порезаны и какое стекло разбито, строкой (29.12.2026). */
+const ARCH_RULES=5;
 const ARCH_ALL=Object.keys(ARCH_GENS);
 function archFactsGet(keys){return storageIdbTx(['facts'],'readonly',tx=>{const st=tx.objectStore('facts'),out={v:new Array(keys.length)};keys.forEach((k,i)=>{st.get(k).onsuccess=e=>{out.v[i]=e.target.result;};});return out;}).then(o=>o.v);}
 /* Запись месяца: заголовок последним — без него столбцы не читаются. Диск
@@ -394,7 +396,7 @@ if(typeof window!=='undefined')archiveFactsFill(60e3);
 
 /* Строка общей записи — одна (ранняя); итоги — сложить. */
 function archiveJoin(gen,rows){
- const g=ARCH_GENS[gen];if(!g.shared)return rows;
+ const g=ARCH_GENS[gen];if(!g.shared)return rows;if(g.join)return g.join(rows);
  const m=new Map();
  rows.forEach(r=>{const was=m.get(r.id);if(!was){m.set(r.id,r);return;}if(g.sum)g.sum.forEach(k=>{was[k]=(+was[k]||0)+(+r[k]||0);});else if(r.at&&(!was.at||r.at<was.at))m.set(r.id,r);});
  return [...m.values()];
@@ -409,6 +411,7 @@ function archiveFactsMerge(gen,hot,args){
  let out=memo.get(hot);if(out)return out;
  const g=ARCH_GENS[gen];
  if(!g.shared)out=hot.concat(cold);
+ else if(g.join)out=g.join(hot.concat(cold));
  else if(g.sum)out=archiveIguJoin(g,hot,cold);
  else if(g.early){const m=new Map(hot.map(r=>[r.id,r]));cold.forEach(r=>{const was=m.get(r.id);if(!was||r.at<was.at)m.set(r.id,r);});out=[...m.values()];}
  else if(g.cold){const ids=new Set(cold.map(r=>r.id));out=hot.filter(r=>!ids.has(r.id)).concat(cold);}

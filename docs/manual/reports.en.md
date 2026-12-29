@@ -158,6 +158,8 @@ A row is a batch and a glass. It compares what the cut plan intended with what r
 | Sheets over plan | Sheets cut − Plan sheets; negative for a batch still being cut |
 | Cutter | who cut most sheets of the batch |
 
+Part of the batch's orders are in the archive — sheets, breakage and the cutter count both parts, as before the archive (29 Dec 2026).
+
 Starter report **Cutting · plan vs actual** (Production / Cutting): totals, sheets per month with batches inside
 (Combo), by cutter, by thickness and glass, and a Batches page with every batch.
 
