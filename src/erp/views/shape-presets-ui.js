@@ -318,6 +318,10 @@ function removePolygonVertex(i){
   shapeCustomPicks(picks);
 }
 
+/* Правка точки держит отступы меток от своих сторон, как и размер остальных фигур (владелец, 28.12.2026: «держать от той стороны 4, к которой
+   присвоили отступ от края, даже если стекло изменило форму»). */
+shapeGeometryWrap('setPolygonCoord');
+
 /* ---------- Raked Rectangle и простые параметры ---------- */
 function shapeRakedControls(){
   var p=sDraft.params||{},side=shapeRakeSide(p.rakeSide),shortSide=shapeRakeShortSide(p.shortSide);

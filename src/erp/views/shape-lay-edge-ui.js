@@ -75,7 +75,7 @@ function shapeLayMoveHoles(def,old,nw,P){
     var hide={h:shapeDimHidden(def,o.id,'h'),v:shapeDimHidden(def,o.id,'v')},C=shapeHoleCenters(o);
     C.forEach(function(c){
       var q=shapeLayMap(nw,shapeLayUnmap(old,c));
-      singles.push({id:C.length===1?o.id:'',hide:hide,h:{type:'hole',x:shapeDxfCoord(q[0]),y:shapeDxfCoord(q[1]),diameter:o.diameter,note:o.note||'',fromFile:o.fromFile===true}});
+      singles.push({id:C.length===1?o.id:'',hide:hide,h:{type:'hole',x:shapeDxfCoord(q[0]),y:shapeDxfCoord(q[1]),diameter:o.diameter,note:o.note||'',fromFile:o.fromFile===true,ask:o.ask===true}});
     });
   });
   var made=singles;
@@ -84,6 +84,8 @@ function shapeLayMoveHoles(def,old,nw,P){
   def.manufacturingItems=keep.concat(made.map(function(s){
     var h=s.h,near=shapeLayNearEdges(P,def.source.preview.segments,[h.x,h.y]),raw=Object.assign({},h,{id:s.id||shapeNewEntityId('mi-'),hRef:near.h!=null?'e'+near.h:'left',vRef:near.v!=null?'e'+near.v:'bottom'});
     if(raw.fromFile)delete raw.exact;else{delete raw.fromFile;raw.exact=true;}
+    /* Круг из файла ещё не добавлен человеком — после Auto тоже: рамка Found in the drawing спросит (аудит 28.12.2026, №6). */
+    if(!raw.ask)delete raw.ask;
     shapeLayHideDims(def,raw.id,s.hide);
     return shapeNormalizeManufacturingItem(raw);
   }));

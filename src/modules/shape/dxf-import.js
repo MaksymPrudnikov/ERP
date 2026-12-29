@@ -46,7 +46,12 @@ let SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN;
 const SHAPE_DXF_SOLIDS=['3DSOLID','REGION','BODY','SURFACE','MESH'];
 
 function shapeDxfFail(message){return {ok:false,error:message};}
-function shapeDxfNum(v,d){var n=parseFloat(v);return isFinite(n)?n:(d==null?0:d);}
+/* Число целиком: «4B» вместо 48 читалось как 4, и стекло выходило другим без слова (аудит 28.12.2026, №9). Первое негодное — в SHAPE_DXF_BAD. */
+let SHAPE_DXF_BAD='';
+function shapeDxfNum(v,d){
+  if(typeof v==='string'&&v!==''&&!SHAPE_DXF_BAD&&!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v.trim()))SHAPE_DXF_BAD=v;
+  var n=parseFloat(v);return isFinite(n)?n:(d==null?0:d);
+}
 function shapeDxfGet(e,code,d){for(var i=0;i<e.groups.length;i++)if(e.groups[i].code===code)return e.groups[i].value;return d;}
 function shapeDxfNumOf(e,code,d){return shapeDxfNum(shapeDxfGet(e,code,null),d);}
 
@@ -110,6 +115,8 @@ function shapeDxfBlocks(sections){
 /* ---------- кривые → точки ---------- */
 function shapeDxfArcSteps(r,sweep){
   var step=r>SHAPE_DXF_SAG?2*Math.acos(Math.max(-1,1-SHAPE_DXF_SAG/r)):Math.PI/36;
+  /* Почти прямая дуга (bulge 2e-12, радиус в миллиард): 1 − прогиб/R округлялось до единицы, шаг — ноль, и вкладка вставала (№10). */
+  if(!(step>1e-6))step=4*Math.asin(Math.sqrt(Math.min(1,SHAPE_DXF_SAG/(2*r))));
   step=Math.min(step,Math.PI/36);
   return Math.max(1,Math.ceil(Math.abs(sweep)/step));
 }
@@ -201,8 +208,11 @@ function shapeDxfApply(M,p){return [M[0]*p[0]+M[2]*p[1]+M[4],M[1]*p[0]+M[3]*p[1]
 function shapeDxfMul(A,B){return [A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];}
 /* Объект, нарисованный «снизу» (ось выдавливания −Z), в мире зеркален по X. */
 function shapeDxfOcs(e){return shapeDxfNumOf(e,230,1)<0?[-1,0,0,1,0,0]:[1,0,0,1,0,0];}
+/* Больше — не одно стекло, а план или фасад: чтение ждали минутами (№10). */
+const SHAPE_DXF_MAX=20000;
 function shapeDxfCollect(entities,M,ctx,depth){
   entities.forEach(function(e){
+    if(ctx.nextId>SHAPE_DXF_MAX){ctx.tooMany=true;return;}
     if(shapeDxfNumOf(e,67,0)===1)return;
     if(ctx.hidden[String(shapeDxfGet(e,8,'0')).toUpperCase()])return;
     var id=ctx.nextId++,segs=[],O=shapeDxfMul(M,shapeDxfOcs(e)),t=e.type;
@@ -227,14 +237,24 @@ function shapeDxfCollect(entities,M,ctx,depth){
       var el=shapeDxfEllipsePoints(shapeDxfNumOf(e,10),shapeDxfNumOf(e,20),shapeDxfNumOf(e,11),shapeDxfNumOf(e,21),shapeDxfNumOf(e,40,1),shapeDxfNumOf(e,41,0),shapeDxfNumOf(e,42,Math.PI*2),shapeDxfNumOf(e,230,1)<0);
       segs.push({kind:'arc',pts:el.pts,closedSelf:el.full});O=M;
     }else if(t==='SPLINE'){
+      /* Степень кривой в CAD — до 11; тысяча вешала вкладку (№10). */
+      if(shapeDxfNumOf(e,71,3)>25){ctx.steep=Math.floor(shapeDxfNumOf(e,71,3));return;}
       var sp=shapeDxfSplinePoints(e);if(sp==='fit-only'){ctx.fitOnly++;return;}if(!sp||sp.length<2)return;
       segs.push({kind:'arc',pts:sp});O=M;
     }else if(t==='INSERT'){
-      var blk=ctx.blocks[String(shapeDxfGet(e,2,'')).toUpperCase()];if(!blk||depth>=4)return;
+      var bname=String(shapeDxfGet(e,2,'')),blk=ctx.blocks[bname.toUpperCase()];
+      /* Блока нет в файле (XREF) или вложен глубже, чем читаем: раньше его отверстия пропадали молча (№9). */
+      if(!blk){ctx.lost=ctx.lost||'uses a block that is not in the file'+(bname?' ('+bname+')':'');return;}
+      if(!blk.entities.length)return;if(depth>=4){ctx.lost=ctx.lost||'has blocks nested too deep'+(bname?' ('+bname+')':'');return;}
       var sx=shapeDxfNumOf(e,41,1),sy=shapeDxfNumOf(e,42,1),rot=shapeDxfNumOf(e,50,0)*Math.PI/180,c=Math.cos(rot),s=Math.sin(rot);
       var I=[c*sx,s*sx,-s*sy,c*sy,shapeDxfNumOf(e,10),shapeDxfNumOf(e,20)];
-      I=shapeDxfMul(I,[1,0,0,1,-blk.base[0],-blk.base[1]]);
-      shapeDxfCollect(blk.entities,shapeDxfMul(O,I),ctx,depth+1);
+      /* Вставка массивом (MINSERT): столбцы и строки — вдоль осей вставки. Читалась только первая копия (№9). */
+      var cols=Math.max(1,Math.floor(shapeDxfNumOf(e,70,1))),rows=Math.max(1,Math.floor(shapeDxfNumOf(e,71,1))),dx=shapeDxfNumOf(e,44,0),dy=shapeDxfNumOf(e,45,0);
+      if(cols*rows>SHAPE_DXF_MAX){ctx.tooMany=true;return;}
+      for(var ci=0;ci<cols;ci++)for(var ri=0;ri<rows;ri++){
+        var J=shapeDxfMul([1,0,0,1,c*dx*ci-s*dy*ri,s*dx*ci+c*dy*ri],shapeDxfMul(I,[1,0,0,1,-blk.base[0],-blk.base[1]]));
+        shapeDxfCollect(blk.entities,shapeDxfMul(O,J),ctx,depth+1);
+      }
       return;
     }else{
       if(SHAPE_DXF_SOLIDS.indexOf(t)>=0)ctx.solids++;
@@ -255,11 +275,18 @@ function shapeDxfDist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);}
 function shapeDxfStart(c){return c.rev?c.s.pts[c.s.pts.length-1]:c.s.pts[0];}
 function shapeDxfEnd(c){return c.rev?c.s.pts[0]:c.s.pts[c.s.pts.length-1];}
 function shapeDxfChains(segs){
-  var used=segs.map(function(){return false;}),loops=[],open=[];
+  var used=segs.map(function(){return false;}),loops=[],open=[],grid=new Map(),cell=function(v){return Math.floor(v/SHAPE_DXF_GAP);};
+  /* Концы линий по клеткам в размер зазора: сосед ищется рядом, а не среди всех линий файла (5000 линий — 0,7 с, 20 000 — 11 с; №10). */
+  segs.forEach(function(s,j){if(s.closedSelf)return;[s.pts[0],s.pts[s.pts.length-1]].forEach(function(p){var k=cell(p[0])+','+cell(p[1]),a=grid.get(k);if(!a)grid.set(k,a=[]);if(a[a.length-1]!==j)a.push(j);});});
+  function near(p){
+    var x=cell(p[0]),y=cell(p[1]),out=[];
+    for(var i=-1;i<2;i++)for(var k=-1;k<2;k++){var a=grid.get((x+i)+','+(y+k));if(a)out=out.concat(a);}
+    return out.sort(function(a,b){return a-b;});
+  }
   function nearest(p,prefer){
-    var best=null;
-    for(var j=0;j<segs.length;j++){
-      if(used[j]||segs[j].closedSelf)continue;
+    var best=null,list=near(p);
+    for(var n=0;n<list.length;n++){
+      var j=list[n];if(used[j])continue;
       var s=segs[j],d0=shapeDxfDist(p,s.pts[0]),d1=shapeDxfDist(p,s.pts[s.pts.length-1]),d=Math.min(d0,d1);
       if(d>SHAPE_DXF_GAP)continue;
       var same=prefer&&s.ent===prefer.ent?0:1;
@@ -322,9 +349,13 @@ function shapeParseFusionDxf(text){
   for(var i=0;i<header.length;i++)if(header[i].code===9&&header[i].value==='$INSUNITS'){var u=header[i+1];if(u&&u.code===70)units=Math.floor(shapeDxfNum(u.value));break;}
   var k=SHAPE_DXF_UNIT_INCHES[units];
   if(!k)return shapeDxfFail('DXF units are not supported (INSUNITS = '+units+'). Export the file in inches.');
-  var ctx={segs:[],blocks:shapeDxfBlocks(sections),hidden:shapeDxfHiddenLayers(sections),nextId:0,solids:0,fitOnly:0};
-  SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN/k;
+  var ctx={segs:[],blocks:shapeDxfBlocks(sections),hidden:shapeDxfHiddenLayers(sections),nextId:0,solids:0,fitOnly:0,lost:'',tooMany:false,steep:0};
+  SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN/k;SHAPE_DXF_BAD='';
   try{shapeDxfCollect(shapeDxfEntities(sections.ENTITIES||[]),[k,0,0,k,0,0],ctx,0);}finally{SHAPE_DXF_SAG=SHAPE_DXF_SAG_IN;}
+  if(ctx.tooMany)return shapeDxfFail('DXF has more than '+SHAPE_DXF_MAX.toLocaleString('en-US')+' objects — it looks like a whole drawing. Save one glass and load it again.');
+  if(SHAPE_DXF_BAD)return shapeDxfFail('DXF has a number that cannot be read: "'+SHAPE_DXF_BAD.slice(0,20)+'". Export the file again.');
+  if(ctx.lost)return shapeDxfFail('DXF '+ctx.lost+'. Explode it and save the file again, so no hole or cutout is lost.');
+  if(ctx.steep)return shapeDxfFail('DXF has a spline of degree '+ctx.steep+'. Export the curve as arcs or a spline of degree 3.');
   var segs=ctx.segs.filter(function(s){return s.pts.length>=2&&s.pts.some(function(p){return shapeDxfDist(p,s.pts[0])>1e-9;});});
   /* Линия, нарисованная дважды (в AutoCAD — частое дело), — та же кромка и
      та же геометрия: читаем её один раз и говорим об этом. Иначе пара
@@ -339,6 +370,8 @@ function shapeParseFusionDxf(text){
   });
   if(ctx.fitOnly)return shapeDxfFail('DXF has a spline saved by fit points only. Save it with control points so the curve stays exact.');
   if(!segs.length)return shapeDxfFail('DXF has no lines, arcs or polylines to read.'+(ctx.solids?' It stores the shape as a solid or region; export the outline as lines and arcs.':''));
+  /* Контур линиями, а вырез — REGION: вырез пропадал молча (№9). */
+  if(ctx.solids)return shapeDxfFail('DXF also has a region or solid that cannot be read. Explode it to lines and arcs, so no cutout is lost.');
   if(segs.some(function(s){return s.pts.some(function(p){return !isFinite(p[0])||!isFinite(p[1]);});}))return shapeDxfFail('DXF contour contains an invalid coordinate.');
   var ch=shapeDxfChains(segs),loops=ch.loops.map(function(l){var edges=shapeDxfLoopEdges(l),pts=shapeDxfEdgesPoints(edges);return {edges:edges,pts:pts,area:pts.length>=3?Math.abs(fabSignedArea(pts)):0};});
   var size=function(P){var b=fabEdgeBounds(P);return Math.max(b.maxX-b.minX,b.maxY-b.minY);};

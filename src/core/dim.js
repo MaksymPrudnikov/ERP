@@ -24,8 +24,9 @@ function inch(t){
   var r=fabParseDimStrict(t);
   return r.ok?r.v:0;
 }
+/* Минус — перед всем числом: −1/2 печаталось «-1 1/2» (аудит 28.12.2026, №14). */
 function frac64(v){
-  v=+v||0;var whole=Math.floor(v+1e-9),n=Math.round((v-whole)*64);if(n===64){whole++;n=0;}
+  v=+v||0;if(v<0){var m=frac64(-v);return m==='0'?m:'-'+m;}var whole=Math.floor(v+1e-9),n=Math.round((v-whole)*64);if(n===64){whole++;n=0;}
   if(!n)return String(whole);var a=n,b=64;while(b){var t=a%b;a=b;b=t;}n/=a;var d=64/a;
   return (whole?whole+' ':'')+n+'/'+d;
 }
@@ -36,7 +37,7 @@ function dimIn(v){return frac64(v)+'″';}
    Каталожные величины остаются на frac64: ширина спейсера 17/32″ — настоящий
    размер продукта, и округлять её до 1/2″ нельзя. */
 function frac16(v){
-  v=+v||0;var whole=Math.floor(v+1e-9),n=Math.round((v-whole)*16);if(n===16){whole++;n=0;}
+  v=+v||0;if(v<0){var m=frac16(-v);return m==='0'?m:'-'+m;}var whole=Math.floor(v+1e-9),n=Math.round((v-whole)*16);if(n===16){whole++;n=0;}
   if(!n)return String(whole);var a=n,b=16;while(b){var t=a%b;a=b;b=t;}n/=a;var d=16/a;
   return (whole?whole+' ':'')+n+'/'+d;
 }

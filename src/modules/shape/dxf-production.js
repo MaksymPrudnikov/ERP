@@ -328,13 +328,16 @@ function shapeValidateDxfProduction(def,edges){
       if(!d.ok||!(d.v>0))errors.push('Hole '+item.id+': diameter must be greater than zero.');
       if(count>1&&shapeHoleIsRow(item)){var spacing=shapeHoleSpacing(item);if(!isFinite(spacing)||!(spacing>0))errors.push(name+item.id+': center-to-center distance must be greater than zero.');else if(d.ok&&spacing<d.v-1e-8)errors.push(name+item.id+': center-to-center distance cannot be smaller than the diameter.');}
       else if(shapeHoleIsTriple(item)){var vs=shapeHoleTripleVSpacing(item),hs=shapeHoleTripleHSpacing(item);if(!isFinite(vs)||!(vs>0))errors.push(name+item.id+': vertical center-to-center distance must be greater than zero.');else if(d.ok&&vs<d.v-1e-8)errors.push(name+item.id+': vertical center-to-center distance cannot be smaller than the diameter.');if(!isFinite(hs)||!(hs>0))errors.push(name+item.id+': horizontal center-to-center distance must be greater than zero.');else if(d.ok&&hs<d.v-1e-8)errors.push(name+item.id+': horizontal center-to-center distance cannot be smaller than the diameter.');}
-      if(!centers.every(function(c){return fabPointInPoly(c,points);}))errors.push(name+item.id+': '+(count>1?'all centers must':'center must')+' stay inside the finished contour.');
+      if(!centers.every(function(c){return fabPointInPoly(c,points);}))errors.push(name.trim()+' at '+dimIn16(centers[0][0])+', '+dimIn16(centers[0][1])+': '+(count>1?'all centers must':'the center must')+' stay inside the glass.');
       return;
     }
     if(!item.edgeId||!ids[item.edgeId]){errors.push(shapeMiOperationName(item.type)+' '+item.id+': referenced physical segment does not exist.');return;}
     var e=edges.find(function(x){return x.id===item.edgeId;}),distance=+item.distance||0;
     if(distance<0||distance>e.length+1e-8)errors.push(shapeMiOperationName(item.type)+' '+item.id+': distance must stay on '+item.edgeId+'.');
   });
+  /* Внахлёст или два на одном месте — сказать, как у Custom: у DXF и 2D sketch предупреждения не было (аудит 28.12.2026, №12). */
+  var all=[];(def.manufacturingItems||[]).forEach(function(item){var d=item.type==='hole'?fabParseDimStrict(item.diameter):null;if(d&&d.ok&&d.v>0)shapeHoleCenters(item).forEach(function(c){all.push({id:item.id,c:c,r:d.v/2});});});
+  all.forEach(function(a,i){all.slice(i+1).forEach(function(b){if(a.id!==b.id&&Math.hypot(a.c[0]-b.c[0],a.c[1]-b.c[1])<a.r+b.r-1e-6)warns.push('Holes at '+dimIn16(a.c[0])+', '+dimIn16(a.c[1])+' and '+dimIn16(b.c[0])+', '+dimIn16(b.c[1])+' overlap.');});});
   (def.features||[]).filter(function(f){return f.type==='stamp';}).forEach(function(stamp){
     var point=[inch(stamp.x),inch(stamp.y)];
     if(!isFinite(point[0])||!isFinite(point[1])||!fabPointInPoly(point,points))errors.push('Stamp '+stamp.id+': annotation must stay inside the finished contour.');
@@ -368,7 +371,7 @@ function shapeDxfCuttingPlan(def){
   var types={};edges.forEach(function(e){if(e&&e.id!=null)types[e.id]=e.type;});
   var contour=shapePrepareCuttingContour(points,allowances,srcIds,types,def.notchCut);
   var off=shapeOffsetVariable(contour.points,contour.dist);if(!off.valid)return {valid:false,error:off.error,errors:[off.error]};
-  var b=fabEdgeBounds(off.points),warnings=[];
+  var b=fabEdgeBounds(off.points),warnings=(v.warns||[]).slice();
   var border=shapeSafetyBorderPlan(def,contour.points,contour.ids,types),footprint=shapeBorderFootprint(off.points,border);
   if(border.manualRequired)warnings.push('Safety Border has no automatic value for this thickness — set it manually before cutting.');
   if(contour.reduced)warnings.push('Notches and cutouts are excluded from the cutting contour — they are fabricated after edgework.');

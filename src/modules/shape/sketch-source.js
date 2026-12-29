@@ -115,6 +115,13 @@ function shapeSketchMoveEdges(def,map){
     def.drawingLayout=layout;
   }
   if(def.edgeClean){def.edgeClean=def.edgeClean.map(function(id){return /^seg\d+$/i.test(id)?map[id]:id;}).filter(Boolean);if(!def.edgeClean.length)delete def.edgeClean;}
+  /* Герметик зеркала — на своих сторонах: номера сдвинулись, и он переезжал на соседнюю дугу (аудит 28.12.2026, №7). Всех его сторон больше
+     нет — метка уходит: пустой список значил бы «все стороны». */
+  if(Array.isArray(def.features))def.features=def.features.filter(function(f){
+    if(!f||!Array.isArray(f.edges)||!f.edges.length)return true;
+    var on=f.edges.map(function(id){if(!/^seg\d+$/i.test(id))return id;if(!map[id])lost++;return map[id];}).filter(Boolean);
+    f.edges=on;return on.length>0;
+  });
   def.manufacturingItems=(def.manufacturingItems||[]).filter(function(item){
     if(!item.edgeId)return true;if(!map[item.edgeId]){lost++;return false;}
     item.edgeId=map[item.edgeId];return true;
