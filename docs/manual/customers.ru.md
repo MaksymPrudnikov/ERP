@@ -32,7 +32,8 @@
     Credit Days, Currency, Credit Limit, Credit Application Date, **On Hold**, Check Terms, Hold Reason, Delivery Method,
     Deliver To, Fuel Levy (Default, Custom rate, Fuel levy exempt) и Fuel Levy Rate;
   - **Accounting and statements** — Statement Delivery (Email, Print, Email + print, Do not send), Statement Email,
-    Invoice Email, Tax Exempt и Tax Exemption Number.
+    Invoice Email, Tax Exempt и Tax Exemption Number. С галочкой **Tax Exempt** в новом заказе клиента HST и свои налоги выключены;
+    включить можно в Charges заказа (29.12.2026).
 - **Prices** — **+ Personal prices**: личный прайс клиента. Порядок цены: ручная в заказе → личный прайс → прайс группы
   → общая (владелец, 22.10.2026). Правки сохраняются сразу.
 - **Orders** — квоты и заказы клиента, новые сверху: Number, Type, Status, Created, Due, Total, Balance; **+ New order**

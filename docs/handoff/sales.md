@@ -47,14 +47,13 @@
   Review required.
 - **Delete на любом этапе**: одно окно последствий; стекло из батчей, PS только этого заказа удаляется,
   оплаты — на депозит, номер не переиспользуется.
-- **Cancel order и Delete заказа — только с галочкой Finance**: без неё — On Hold / Release, ответ «Ask
-  Finance to cancel or delete this order.». Квоту и черновик (Draft) Sales удаляет как раньше (тронутый черновик —
-  Users / Finance / Optimization). Проверка в командах — `salesCancelDeleteAllowed` в `salesDeleteBlocked` и
-  `salesRecordTransitionAllowed` (`erp/sales/lifecycle.js`); в Sales кнопка отвечает этим текстом, в Optimization
-  и Shipping — серая. **Отмена юнитов** (Cancel units) — действие внутри заказа, Finance не нужен (владелец, 14.11).
+- **Cancel order и Delete заказа — только с галочкой Finance** (`salesCancelDeleteAllowed`): без неё — On Hold / Release.
+  Квоту и черновик (Draft) Sales удаляет как раньше (тронутый черновик — Users / Finance / Optimization).
+  **Отмена юнитов** (Cancel units) — действие внутри заказа, Finance не нужен (владелец, 14.11).
 - **Hold / Cancel units**: юниты выбирает система (непорезанные → меньше работ → печь → IGU), не больше
   `unitLeft`; цена — по работе до Hold и ценам заказа (не порезан $0, порезан — отожжённое, печь — цена лайта, собран —
-  полная); всё отменено: $0 → Cancelled, есть сумма → Closed днём отмены (06.10, 22.12).
+  полная), количество — из строки материала; всё отменено: $0 → Cancelled, есть сумма → Closed днём отмены. **Cancel order**
+  при начатом стекле — то же (`order-cancel.js`, 29.12): Rush остаётся с галочкой, лишняя оплата — на депозит.
 - **Фигура** живёт только в заказе. **DXF идентичен файлу**, рез у всех фигур
   по одному правилу (`shapePrepareCuttingContour`); W × H строки — к 1/16″,
   продажа — вверх до целого дюйма, как у всех; сплайн по точкам — отказ; Replace DXF заменяет фигуру

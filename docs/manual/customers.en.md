@@ -35,7 +35,8 @@ On top the name and Account, **Save** and **Cancel** (Cancel asks when there are
     Credit Days, Currency, Credit Limit, Credit Application Date, **On Hold**, Check Terms, Hold Reason, Delivery Method,
     Deliver To, Fuel Levy (Default, Custom rate, Fuel levy exempt) and Fuel Levy Rate;
   - **Accounting and statements** — Statement Delivery (Email, Print, Email + print, Do not send), Statement Email,
-    Invoice Email, Tax Exempt and Tax Exemption Number.
+    Invoice Email, Tax Exempt and Tax Exemption Number. With **Tax Exempt** ticked, HST and your own taxes are off in the customer's new
+    orders; turn them on in the order Charges (29 Dec 2026).
 - **Prices** — **+ Personal prices**: the customer's own price list. Price order: typed in the order → personal list →
   group list → base price (owner, 22 Oct 2026). Changes save at once.
 - **Orders** — the customer's quotes and orders, newest first: Number, Type, Status, Created, Due, Total, Balance; **+ New

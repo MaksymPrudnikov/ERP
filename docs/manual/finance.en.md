@@ -129,7 +129,7 @@ Last month, All time or your own).
 - **CSV** — the rows of this list (same filters and dates) in one table by date.
 - **QuickBooks · N new** — a file with only what QuickBooks does not have yet or what changed after the export:
   invoices, payments, refunds (New, Corrected, Voided). After the file they count as exported. **Last file** — the same
-  file again if the last one was lost.
+  file again if the last one was lost. An order deleted after the export sends its invoice once more as a Void row (29 Dec 2026).
 - After the first QuickBooks file an order does not go to the archive until its invoice, payments and refunds are
   exported: from the archive they would never reach the file. Until the first file the archive works as usual.
 
@@ -224,7 +224,7 @@ and the invoices agree. For the debt and overdue as of today, leave To as today.
 Next to them: **Account activity** — add the money movement sheet (every charge and payment by date, Balance forward
 first); **Invoices** — after the statement, attach the invoices of every order handed over in the period as one PDF
 (while they are prepared — “Preparing invoices…”, Print and Email wait); **CSV** — money movement for the customer's
-books.
+books. Invoices are printed as of the **To** day, like the statement: a later payment is not shown and the balance carries that day (29 Dec 2026).
 
 ### Due now — what to ask the customer to pay
 

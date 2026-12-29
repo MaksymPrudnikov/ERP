@@ -81,7 +81,7 @@ module.exports=async function({page,eq}){
   odReset();const id=odOrder();oqThrough(id,'ready');odPs([id]);const o=salesRecord(id),before=salesDeleteConfirmText(o).includes('QuickBooks');
   DB.financeExport.push({entityId:id,kind:'invoice',sig:'x',at:new Date().toISOString(),batch:1});
   return {before,after:salesDeleteConfirmText(o).split('\n').pop()};
- }),{before:false,after:'The invoice is already in QuickBooks.'});
+ }),{before:false,after:'The invoice is in QuickBooks: the next file voids it.'});
 
  eq('сбой записи: заказ, накладная, батч и сканы остаются как были; повтор удаляет',await t.p.evaluate(()=>{
   odReset();const id=odOrder('single',2);oqThrough(id,'ready');odPs([id]);
