@@ -400,6 +400,37 @@ function shapeGenericDxf(result){
   var p=shapeMachinePayload(result);if(!p)return null;
   return shapeDxfOpen()+shapeDxfContour(shapeDxfShift(p.outer.points,shapeDxfLowLeft(p.outer.points)),'CUT_OUTER')+shapeDxfClose();
 }
+/* Файл зеркального стекла — тот же файл, отражённый слева направо: контур, отверстия, вырезы, как стекло лежит на столе (владелец,
+   29.12.2026: «Dxf нужно тоже поправить, чтобы зеркалился»). Ноль — снова нижний левый угол: у готового файла — готового контура, у реза —
+   реза. Дуги остаются дугами: центр отражён, углы — 180° минус свои. */
+function shapeMirrorDxf(text){
+  if(!text)return text;
+  var L=text.split('\n'),ents=[],cur=null,i;
+  for(i=0;i+1<L.length;i+=2){if(L[i]==='0'){cur=[];ents.push(cur);}if(cur)cur.push([L[i],L[i+1]]);}
+  var get=function(e,c){var q=e.find(function(x){return x[0]===c;});return q?+q[1]:null;},layer=function(e){var q=e.find(function(x){return x[0]==='8';});return q?q[1]:'';};
+  var base=ents.some(function(e){return layer(e)==='FINISHED_OUTER';})?'FINISHED_OUTER':'CUT_OUTER',W=-Infinity;
+  ents.forEach(function(e){
+    if(layer(e)!==base)return;var t=e[0][1],x=get(e,'10');if(x==null)return;
+    if(t==='LINE'||t==='VERTEX')W=Math.max(W,x,t==='LINE'?get(e,'11'):x);
+    else if(t==='CIRCLE')W=Math.max(W,x+get(e,'40'));
+    else if(t==='ARC'){var r=get(e,'40'),a=get(e,'50'),b=get(e,'51'),rad=Math.PI/180;W=Math.max(W,x+r*Math.cos(a*rad),x+r*Math.cos(b*rad));if(((b-a)%360+360)%360>=((0-a)%360+360)%360)W=Math.max(W,x+r);}
+  });
+  if(!isFinite(W))return null;
+  var num=function(v,like){var d=(String(like).split('.')[1]||'').length,s=(Math.abs(v)<Math.pow(10,-d)/2?0:v).toFixed(d);return s;},turn=function(v){return ((180-v)%360+360)%360;};
+  return ents.map(function(e){
+    var t=e[0][1],arc=t==='ARC'?[get(e,'50'),get(e,'51')]:null;
+    return e.map(function(q){
+      var c=q[0],v=q[1];
+      if(['LINE','CIRCLE','ARC','VERTEX'].indexOf(t)>=0){
+        if(c==='10'||c==='11')v=num(W-(+v),v);
+        else if(arc&&c==='50')v=num(turn(arc[1]),v);
+        else if(arc&&c==='51')v=num(turn(arc[0]),v);
+        else if(t==='VERTEX'&&c==='42')v=num(-(+v),v);
+      }
+      return c+'\n'+v;
+    }).join('\n');
+  }).join('\n')+'\n';
+}
 /* Проверочный файл: готовый контур, рез, зона бордера и справочные фичи —
    слоями, в одном нуле. */
 function shapeCheckDxf(result){

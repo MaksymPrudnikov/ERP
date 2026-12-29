@@ -46,12 +46,18 @@ function shapeSketchOpen(){
     onSave:shapeSketchSave})};
   shapeSketchPhoneWatch(true);
 }
+/* Метки — на свои отступы в новой фигуре; Pick идёт за своей кромкой. Вернёт, сколько Pick потеряно. */
+function shapeSketchHold(snap){var picks=shapeMarkPicks(snap);shapeApplyMarkAnchors(snap);return picks.lost;}
 function shapeSketchSave(sketch){
   var made=shapeSketchPreview(sketch);if(!made.ok){alert(made.error);return;}
   var own=shapeIsSketch(sDraft),old=own?shapeNormalizeSource(sDraft.source):null,now={kind:'dxf',fileName:SHAPE_SKETCH_NAME,preview:made.preview};
   /* Сравнение — с контуром как нарисовано: фигура могла лечь на кромку (shape-lay-edge-ui). */
   var same=own&&ShapeModule.dxfTopologyFingerprint(shapeLayDrawnPreview(old))===ShapeModule.dxfTopologyFingerprint(now),lost=0;
   if(!own&&shapeProdHasGeometryBoundData()&&!confirm('The sketch replaces this shape. Edge processing, holes and hardware will be cleared. Continue?'))return;
+  /* Отверстия карточки и метки держат отступ от той стороны, от которой его ввели (владелец, 28.12.2026). Отверстия самого чертежа стоят, как
+     нарисованы; повёрнутая фигура — как раньше, вместе со стеклом. */
+  var straight=function(lay){return !lay||shapeLaySame(lay,shapeLayIdentity());},hold=own&&straight(old.lay)?shapeCaptureMarkAnchors():null;
+  if(hold)shapeManufacturingItems().forEach(function(it){if(it.fromFile)delete hold.holes[it.id];});
   /* Отверстия из карточки встают на то же место стекла; новая фигура ложится на кромку сама (Auto). */
   var found=own?shapeFoundMemo(sDraft):[],picks=own?shapeRefPickMark():{},keepHoles=own?shapeLaySketchKeep(old):[],layMode=own?(old.lay?old.lay.mode:'drawn'):shapePatternDeg()!=null?'drawn':'auto',layEdge=own&&old.lay?old.lay.edge:0,layGone=false;
   if(!own){shapeProdClearGeometryBoundData();sDraft.notchCut='chord';}
@@ -65,7 +71,7 @@ function shapeSketchSave(sketch){
   shapeSketchAngles(old,sketch,made.keys);
   sDraft.source={kind:'dxf',fileName:SHAPE_SKETCH_NAME,fileSize:0,uploadedAt:same?old.uploadedAt:new Date().toISOString(),note:String(sDraft.source&&sDraft.source.note||''),preview:made.preview,sketch:sketch,keys:made.keys};
   sDraft.w=frac64(made.preview.width16/16);sDraft.h=frac64(made.preview.height16/16);
-  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge,own?old.lay:null),unpicked=shapeRefPickFollow(picks),unfound=shapeFoundFollow(sDraft,found);
+  var outside=shapeLaySketchHoles(sketch,made,keepHoles),layMsg=shapeLayAdopt(sDraft,layMode,layEdge,own?old.lay:null),unpicked=hold&&straight(sDraft.source.lay)?shapeSketchHold(hold):shapeRefPickFollow(picks),unfound=shapeFoundFollow(sDraft,found);
   sManufacturingPlace=null;if(sManufacturingSelected&&!shapeManufacturingItems().some(function(o){return o.id===sManufacturingSelected;}))sManufacturingSelected=null;
   shapeProdSelectedEdgeId=null;sView='production';sSourceOpen=false;
   shapeSketchClose();render();

@@ -40,9 +40,22 @@ function setShapeSimple(edge,k,v){sDraft.smart[edge][k]=v||null;refreshShapeEdit
 function setShapeElbow(edge,k,v){sDraft.smart[edge].elbow[k]=v||null;refreshShapeEditor();}
 /* Чистка идёт ДО render(): панель ошибок рисуется раньше блока Smart-полей, и
    уборка только в нём оставляла бы красный «missing edge» висеть ещё один кадр. */
+/* Кромки вырезов сменили буквы — размеры, обработка, припуск, бордер и лайты идут за своей кромкой (угол, направление, ступень). */
+function shapeMoveEdgeLetters(model,was,now){
+  var key=function(e){return e.corner+'|'+e.axis+'|'+e.step;},to={},old={},moved=false;
+  now.forEach(function(e){to[key(e)]=e.id;});was.forEach(function(e){old[e.id]=to[key(e)]||'';if(old[e.id]!==e.id)moved=true;});
+  if(!moved)return;
+  var keyed=function(o){if(!o||typeof o!=='object')return o;var out={};Object.keys(o).forEach(function(id){if(!(id in old))out[id]=o[id];else if(old[id])out[old[id]]=o[id];});return out;};
+  model.extraEdges=keyed(model.extraEdges);
+  ['edgeOps','edgeAllowances','safetyBorderEdges'].forEach(function(k){if(sDraft[k])sDraft[k]=keyed(sDraft[k]);});
+  Object.keys(sDraft.lites||{}).forEach(function(l){var spec=sDraft.lites[l];['inset','edgeOps','edgeAllowances'].forEach(function(k){if(spec&&spec[k])spec[k]=keyed(spec[k]);});});
+  if(sDraft.edgeClean)sDraft.edgeClean=sDraft.edgeClean.map(function(id){return id in old?old[id]:id;}).filter(Boolean);
+}
 function setShapeCorner(c,v){
-  var S=shapeDraftLine();
+  var S=shapeDraftLine(),was=ssEdgeMap(S).all;
   S.shape.smart.corners[c]=v;
+  /* Буквы раздаются по порядку углов: вырез слева вверху забирал E, F у выреза справа внизу вместе с размерами и CNC (аудит 28.12.2026, №13). */
+  shapeMoveEdgeLetters(S.shape.smart,was,ssEdgeMap(S).all);
   ssSyncExtra(S);
   sDraft.smart=S.shape.smart;
   shapePruneExtraEdgeOps(sDraft.smart);
@@ -68,8 +81,7 @@ function setShapeExtraOut(id,k,v){
    бы фокус в поле, где сейчас печатают размер.
    Функции из списка нет (переименовали, перенесли в файл ниже) — ошибка при загрузке: тихий пропуск выключал сдвиг
    меток за размером, и ни один экран этого не показывал (аудит 15.12.2026). */
-['setShapeField','setShapeParam','setShapeC','setShapeElbows','setShapeSimple','setShapeElbow',
- 'setShapeCorner','setShapeCornerOffset','setShapeExtra','setShapeExtraOut'].forEach(function(name){
+function shapeGeometryWrap(name){
   var original=typeof window!=='undefined'?window[name]:null;
   if(typeof original!=='function')throw new Error('Shape geometry edit: '+name+' is not defined');
   window[name]=function(){
@@ -78,4 +90,6 @@ function setShapeExtraOut(id,k,v){
   };
   /* Обёртка носит имя своей функции: по нему её находит действие экрана (core/actions, onAct). */
   Object.defineProperty(window[name],'name',{value:name});
-});
+}
+['setShapeField','setShapeParam','setShapeC','setShapeElbows','setShapeSimple','setShapeElbow',
+ 'setShapeCorner','setShapeCornerOffset','setShapeExtra','setShapeExtraOut'].forEach(shapeGeometryWrap);

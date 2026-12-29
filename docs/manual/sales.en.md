@@ -297,6 +297,8 @@ sheet.
   has a cross, and for a slanted cutout it is the centre of its size, 16 × 12); a slanted cutout also has the length of
   each side, measured to the corner without the radius; the Finished DXF has it on the CUTOUTS layer, and the table does not cut it. Circles inside the cutout are its corner drilling, not holes. A circle
   across the edge of a cutout is refused: join the lines into one outline.
+- **ERP says what it cannot read exactly** (29 Dec 2026): a block that is not in the file, blocks nested too deep, a REGION, a broken number — the file is
+  not loaded and the window says why. More than 20,000 objects is a whole drawing, not one glass: save one glass.
 - More than six holes: the drawing says “12 × Ø 7/8”, sizes are shown for the picked hole; **Show** in its card keeps them on the print.
 
 ## Pasting rows from Excel (Paste Excel Rows)
@@ -402,7 +404,10 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   another contour. Open Own shape at that glass and add the work there: only that glass goes to the station and carries it on the
   sticker. Such a glass has its own sheet “Glass: Lite 1 of 2” — in Drawings, in the customer PDF, at the station, in the batch print
   and in Print / PDF ▾ — with its mark and route (Dec 22, 2026). Work on the shared shape belongs to every glass of the unit except
-  those with their own shape. **Back to shared** puts the glass back on the shared shape. A Mirror stays and shows next to the shape
+  those with their own shape. **Mirror** (Lites of the unit) mirrors the whole shape — outline, notches, holes, cutouts, hinges, clamps and the stamp —
+  or the glass would not match when glued (owner, 29 Dec 2026). Such glass has its own sheet, “Glass: Lite 2 of 2” with **MIRRORED**, drawn as it lies on
+  the table; the text stays readable. The unit sheet says “Lite 2 is MIRRORED · see its sheet”. Files: **Finished DXF · Lite 2 MIRRORED** and
+  **Cutting DXF · Lite 2 MIRRORED**. **Back to shared** puts the glass back on the shared shape. A Mirror stays and shows next to the shape
   name: the glass is cut as a mirror image of the drawing. An Inset — ERP asks first: an own shape starts from the full unit size (29 Dec 2026).
   When the line size or the shared shape changes, a glass with an own shape of the same size changes with it, its holes and cutouts
   stay where they were; an Edgework Set goes on it too. An own shape of another size (a step unit) stays as entered and Save asks:
@@ -631,7 +636,7 @@ same engine as a batch and **saves nothing**: close it and the preview is gone.
   radius ends) — the card says **On the corner radius**.
 - **The reference stays as typed** (11 Dec 2026): for a window (Internal cutout), a hole, a Stamp and a Sandblast the
   reference side is the one the number was typed from (“20 from the bottom” stays 20 from the bottom, not “16 from the
-  top”), and it is kept when the glass size changes. Besides Left / Right and Bottom / Top there is **Center** — the item
+  top”), and it is kept when the glass size changes — for every shape, Custom and 2D sketch included (29 Dec 2026). Besides Left / Right and Bottom / Top there is **Center** — the item
   exactly in the middle of the glass (for a hole pair or triple, the middle of the group; for hardware, the middle of the
   edge or the cutout side). The size is the usual one: from the left edge, and by height from the bottom. When the glass,
   the window or the edge changes, the item is centered again. Type another number and the reference becomes Left /
