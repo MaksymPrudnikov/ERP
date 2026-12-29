@@ -3,12 +3,12 @@
   GLASS ERP — Glazing System
   СБОРКА — не редактировать руками. Детерминированно собрано из src/ через build/build.js.
   Правки вносить в отдельные модули src/**, затем: node build/build.js
-  Состав сборки: 271 модулей, 30 стиля.
+  Состав сборки: 272 модулей, 30 стиля.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-x0FyElIenCI9NEMCuBJwHhKFOQFe7vR91G0HehzvEK0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-A/FyRkrpGpnmJ234qZffwh5JKZHoTy4G8ssqSa77K3A=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='8e99bbe2830e',ERP_VERSION=50450;
+var ERP_BUILD='3e4b226fdfb1',ERP_VERSION=50451;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -28762,7 +28762,8 @@ function salesDimTo16(v){
  const r=fabParseDimStrict(v);return r.ok&&r.v>0?Math.round(r.v*16):null;
 }
 function salesStoredDim16(v){const n=+v;return Number.isInteger(n)&&n>0?n:null;}
-function salesOrderChargeNumber(v,fallback){const n=Number(v);return Number.isFinite(n)&&n>=0?n:fallback;}
+/* null — числа нет (сервер прячет ставки от цеха), а не ноль процентов. */
+function salesOrderChargeNumber(v,fallback){const n=v===null?NaN:Number(v);return Number.isFinite(n)&&n>=0?n:fallback;}
 /* Сборы заказа — снимок Setup на момент создания (erp/sales/order-setup).
    Карта хранит своё имя и ставку: удалённая из Setup карта в старом заказе
    остаётся. У ES, HST, доставки, депозита и своего сбора — набор `on`:
@@ -28995,6 +28996,11 @@ function salesPricesStrip(o){
  o.priceBook=b;o.servicePricing={};delete o.priceFrom;delete o.surchargeRates;
  const own=x=>{if(x&&typeof x==='object')Object.keys(x).forEach(k=>{if(k==='priceOverride')x[k]=null;else own(x[k]);});};own(o.makeups);
  (o.lines||[]).forEach(l=>{l.chargePricing={};delete l.priceManual;delete l.measure;});
+ /* Ставки сборов сюда тоже не дошли: переделка со станции, с которой сняли No charge, выставлялась с HST 0 % (аудит 28.12.2026, №5).
+    Ставки — из Setup, что включено — как в исходном. */
+ const c=o.orderCharges||{},d=salesOrderChargeDefaults(),net=c.card&&orderSetupNetwork(c.card.network),on=(x,y)=>{if(x&&y&&typeof y.enabled==='boolean')x.enabled=y.enabled;};
+ on(d.energy,c.energy);on(d.hst,c.hst);on(d.card,c.card);if(net)Object.assign(d.card,{network:net.id,name:net.name,rate:net.rate});
+ (d.extra||[]).forEach(x=>on(x,(c.extra||[]).find(y=>y&&y.id===x.id)));o.orderCharges=d;
  return o;
 }
 /* Клиент заказа — для его прайсов (erp/sales/price-lists). */
@@ -29021,6 +29027,9 @@ function salesPriceBookOf(o){
  try{
   finOrderTotals(o);
   if(typeof salesLineWeight==='function')(o.lines||[]).forEach(l=>{try{salesLineWeight(l,o);}catch(e){console.warn('weight book '+(o.businessNumber||o.id)+': '+e.message);}});
+  /* Цена отожжённого у калёных стёкол — тоже в снимок: по ней платят за порезанное при отмене, и правка Data меняла плату в старом
+     заказе (аудит 28.12.2026, №8). */
+  (o.makeups||[]).forEach(m=>(m.panes||[]).forEach(p=>(p.category==='laminated'?salesLamSides(p).map(k=>(p.laminated||{})[k]):[p]).forEach(x=>{const g=x&&glassProductById(x.glassProductId);if(g)salesGlassSalePrice(g,false,o);})));
   /* Откуда цены — рядом с самими ценами, тем же снимком. */
   if(Object.keys(salesFromRec).length)o.priceFrom=salesFromRec;else delete o.priceFrom;
   if(salesPricesHidden(o))salesBookRec['snap:hidden']=o.priceBook['snap:hidden'];
@@ -30079,7 +30088,7 @@ function salesDialogHTML(){
  const d=salesDialog;if(!d)return '';
  return `<div class="sales-service-modal-back sales-dialog-back" ${onActSelf('click',salesDialogChoose,0)}><div class="sales-service-modal sales-dialog" role="dialog" aria-modal="true" aria-label="${esc(d.title)}">
   <div class="sales-service-modal-head"><h3>${esc(d.title)}</h3><button type="button" aria-label="Close" ${onAct('click',salesDialogChoose,0)}>×</button></div>
-  ${(body=>body?`<div class="sales-dialog-body">${body}</div>`:'')(`${d.sub?`<p class="mut">${esc(d.sub)}</p>`:''}${d.rows&&d.rows.length?`<div class="sales-dialog-rows">${d.rows.map(r=>`<span>${esc(r[0])}</span><b class="${r[2]?'sales-dialog-red':''}">${esc(r[1])}</b>`).join('')}</div>`:''}${d.choices&&d.choices.length?`<div class="sales-dialog-choices">${d.choices.map(c=>`<label class="sales-dialog-choice${d.choice===c.id?' on':''}"><input type="radio" name="salesDialogChoice" data-dialog-choice="${esc(c.id)}" ${d.choice===c.id?'checked':''} ${onAct('change',salesDialogPick,String(c.id??''))}><span><b>${esc(c.label)}</b> · ${esc(c.detail)}</span><b>${esc(c.value)}</b></label>`).join('')}</div>`:''}${d.lineChoices?`<div class="sales-dialog-lines">${d.lineChoices.map(l=>`<label><input type="checkbox" data-unbatch-line="${esc(l.id)}" ${d.checkedLines.includes(l.id)?'checked':''} ${l.disabled?'disabled':''} ${onAct('change',salesDialogToggleLine,String(l.id??''),EL_CHECKED)}><span><b>${esc(l.label)}</b><small>${esc(l.detail)}${l.disabled?' · Cutting started — locked':''}</small></span></label>`).join('')}</div><label class="sales-unbatch-confirm"><input type="checkbox" data-unbatch-confirm ${d.confirmed?'checked':''} ${onAct('change',salesDialogConfirm,EL_CHECKED)}> ${esc(d.confirmLabel||'Cutting not started')}</label>`:''}${d.input?`<label class="sales-dialog-input"><span>${esc(d.input.label)}</span><input type="text" data-dialog-input maxlength="80" value="${esc(d.input.value||'')}" ${onAct('input',salesDialogInput,EL_VALUE)} ${onAct('keydown',salesDialogInputKey,EVENT,d.buttons.length-1)}></label>`:''}${d.note?`<div class="sales-dialog-note">${esc(d.note)}</div>`:''}`)}
+  ${(body=>body?`<div class="sales-dialog-body">${body}</div>`:'')(`${d.sub?`<p class="mut">${esc(d.sub)}</p>`:''}${typeof d.body==='function'?d.body():''}${d.rows&&d.rows.length?`<div class="sales-dialog-rows">${d.rows.map(r=>`<span>${esc(r[0])}</span><b class="${r[2]?'sales-dialog-red':''}">${esc(r[1])}</b>`).join('')}</div>`:''}${d.choices&&d.choices.length?`<div class="sales-dialog-choices">${d.choices.map(c=>`<label class="sales-dialog-choice${d.choice===c.id?' on':''}"><input type="radio" name="salesDialogChoice" data-dialog-choice="${esc(c.id)}" ${d.choice===c.id?'checked':''} ${onAct('change',salesDialogPick,String(c.id??''))}><span><b>${esc(c.label)}</b> · ${esc(c.detail)}</span><b>${esc(c.value)}</b></label>`).join('')}</div>`:''}${d.lineChoices?`<div class="sales-dialog-lines">${d.lineChoices.map(l=>`<label><input type="checkbox" data-unbatch-line="${esc(l.id)}" ${d.checkedLines.includes(l.id)?'checked':''} ${l.disabled?'disabled':''} ${onAct('change',salesDialogToggleLine,String(l.id??''),EL_CHECKED)}><span><b>${esc(l.label)}</b><small>${esc(l.detail)}${l.disabled?' · Cutting started — locked':''}</small></span></label>`).join('')}</div><label class="sales-unbatch-confirm"><input type="checkbox" data-unbatch-confirm ${d.confirmed?'checked':''} ${onAct('change',salesDialogConfirm,EL_CHECKED)}> ${esc(d.confirmLabel||'Cutting not started')}</label>`:''}${d.input?`<label class="sales-dialog-input"><span>${esc(d.input.label)}</span><input type="text" data-dialog-input maxlength="80" value="${esc(d.input.value||'')}" ${onAct('input',salesDialogInput,EL_VALUE)} ${onAct('keydown',salesDialogInputKey,EVENT,d.buttons.length-1)}></label>`:''}${d.note?`<div class="sales-dialog-note">${esc(d.note)}</div>`:''}`)}
   <div class="sales-dialog-actions">${d.buttons.map((b,i)=>`<button type="button" class="${b.kind||''}" data-dialog-button="${i}" ${b.requiresConfirmation&&(!d.confirmed||!d.checkedLines.length)?'disabled':''} ${onAct('click',salesDialogChoose,i)}>${esc(b.label)}</button>`).join('')}</div></div></div>`;
 }
 
@@ -31329,15 +31338,16 @@ function finTotalsCheck(order,t){const now=salesOrderCommercialTotals(order);if(
 /* Оплаты заказа: на отрисовку — указатель «заказ → разнесения» за один
    проход по оплатам (erp/read-scope): Finance спрашивает каждый заказ года,
    и каждый вопрос перебирал все оплаты. Порядок сложения тот же. */
-function finOrderPaid(orderId){
+/* asOf — только оплаты до этого дня включительно (счёт, приложенный к выписке). */
+function finOrderPaid(orderId,asOf){
  let paid=0,receipts=0;
  const order=salesRecord(orderId),cur=order&&finCurrency(order);
- if(readOn()){
+ if(!asOf&&readOn()){
   (readMemo('finPaidByOrder',[DB.receipt],()=>{const m=new Map();finActiveReceipts().forEach(r=>r.allocations.forEach(a=>{let l=m.get(a.orderId);if(!l)m.set(a.orderId,l=[]);l.push([a.amount,finCurrency(r)]);}));return m;}).get(orderId)||[])
    .forEach(([amount,c])=>{if(!order||c===cur){paid+=amount;receipts++;}});
   return {paid:finMoney(paid),receipts};
  }
- finActiveReceipts().filter(r=>!order||finCurrency(r)===cur).forEach(r=>r.allocations.forEach(a=>{if(a.orderId===orderId){paid+=a.amount;receipts++;}}));
+ finActiveReceipts().filter(r=>(!order||finCurrency(r)===cur)&&(!asOf||r.date<=asOf)).forEach(r=>r.allocations.forEach(a=>{if(a.orderId===orderId){paid+=a.amount;receipts++;}}));
  return {paid:finMoney(paid),receipts};
 }
 /* status: due — должен доплатить; paid — оплачен; overpaid — внесли больше
@@ -31455,9 +31465,39 @@ function finReleaseOrder(orderId){
  });
  return finMoney(moved);
 }
+/* Заказ отменён целиком: Cancelled — его оплаты на депозит; Closed с суммой за сделанное — лишнее сверх неё (владелец, 29.12.2026). Оплату на
+   сервере пишет только Finance: у продавца отмена возвращалась назад вся (аудит 28.12.2026, №3), — деньги перенесёт первый компьютер с
+   Finance (finSweepCancelled). */
+function finReleaseCancelled(o,closed){
+ if(typeof accessCan==='function'&&!accessCan('finance'))return 0;
+ return closed?finReleaseOverpayment(o):finReleaseOrder(o.id);
+}
+/* Отменённые целиком заказы, на которых ещё лежат деньги: оплата или лишнее сверх сделанного. */
+function finCancelledPaid(){
+ const paid=new Set();(DB.receipt||[]).forEach(r=>{if(!r.voided)(r.allocations||[]).forEach(a=>paid.add(a.orderId));});if(!paid.size)return [];
+ return (DB.salesOrder||[]).filter(o=>o&&paid.has(o.id)&&(o.cancellations||[]).length&&(o.status==='cancelled'||o.status==='closed'&&shippingSummary(o).ordered===0&&finOrderBalance(o).status==='overpaid'));
+}
+function finSweepCancelled(){
+ const list=finCancelledPaid();if(!list.length)return 0;
+ const out=finPersist(()=>{list.forEach(o=>finReleaseCancelled(o,o.status==='closed'));return true;});return out.ok?list.length:0;
+}
+/* Раз в минуту на компьютере с Finance, когда заказ не открыт. */
+function finSweepAuto(){
+ if(typeof window!=='undefined'&&window.GF_NO_ARCHIVE)return;
+ try{if(storageWriter&&!storageStarting&&!soDraft&&accessCan('finance')&&(typeof signinUser!=='function'||signinUser())&&finSweepCancelled())render();}catch(e){console.warn('Cancelled orders were not checked:',e.message);}
+ setTimeout(finSweepAuto,60e3);
+}
+if(typeof window!=='undefined')setTimeout(finSweepAuto,60e3);
 /* Delete заказа: оплаты — на депозит, условия оплаты уходят вместе с ним. По их строке сервер сверяет оплату и PS с другого компьютера:
    вторые в ту же минуту получают конфликт, а не ложатся на заказ, которого нет (аудит 28.12.2026, А1, Ц2). */
-function finDropOrder(orderId){const moved=finReleaseOrder(orderId);DB.financeTerms=(DB.financeTerms||[]).filter(t=>t.orderId!==orderId);return moved;}
+/* Счёт удалённого заказа уже в QuickBooks — следующий файл один раз несёт его строку Void: бухгалтер удалит его у себя (владелец,
+   28.12.2026: «заказ смогут из квик бука тоже удалить»). Раньше отметка оставалась, а строки не было. */
+function finExportDrop(orderId){
+ const e=(DB.financeExport||[]).find(x=>x.entityId===orderId&&x.kind==='invoice'),o=salesRecord(orderId);if(!e||e.voided||e.deleted||!o)return;
+ if(!e.invoice)e.invoice=finInvoiceExportRow(o,true);
+ e.customerId=o.customerId;e.deleted=true;
+}
+function finDropOrder(orderId){finExportDrop(orderId);const moved=finReleaseOrder(orderId);DB.financeTerms=(DB.financeTerms||[]).filter(t=>t.orderId!==orderId);return moved;}
 /* Заказ сменил валюту, а на нём оплаты в прежней (оплаты — только CAD):
    разнесение в другой валюте база не примет — деньги уходят на счёт клиента
    в своей валюте, как при Delete, и Save спрашивает об этом. Пересчёт по дню
@@ -31475,7 +31515,7 @@ function finReleaseCurrency(order){
    отмены и Save, не открывая таблицу оплат сам (этап 5, 12.11.2026). */
 function finOrderReceiptIds(orderId){return (DB.receipt||[]).filter(r=>r.allocations.some(a=>a.orderId===orderId)).map(r=>r.id);}
 /* Дата последней оплаты заказа — под отметкой PAID документов. */
-function finLastPaymentDate(orderId){return (DB.receipt||[]).filter(r=>!r.voided&&(r.allocations||[]).some(a=>a.orderId===orderId&&+a.amount>0)).map(r=>r.date).sort().pop()||'';}
+function finLastPaymentDate(orderId,asOf){return (DB.receipt||[]).filter(r=>!r.voided&&(!asOf||r.date<=asOf)&&(r.allocations||[]).some(a=>a.orderId===orderId&&+a.amount>0)).map(r=>r.date).sort().pop()||'';}
 /* Последние квитанции, новые сверху (образец квитанции в конструкторе форм). */
 function finLatestReceipts(limit){return (DB.receipt||[]).slice().sort((a,b)=>String(b.number).localeCompare(String(a.number),undefined,{numeric:true})).slice(0,limit);}
 /* Ошибочная квитанция не удаляется, а аннулируется с причиной: остаётся в
@@ -31836,6 +31876,7 @@ function finMonthRange(offset,today){
 /* Те же поля для подписи и CSV: изменение условий, срока или Paid нельзя
    потерять. Последняя выгруженная строка нужна для отмены после Undo receipt. */
 function finInvoiceExportRow(o,voided){
+ if(o.deleted){const row=finExportRecord(o.id).invoice.slice();row[10]='Void';row[11]='Invoice withdrawn: the order was deleted.';return row;}
  const c=salesFindCustomer(o.customerId)||{},b=finOrderBalance(o),due=finPaymentDue(o),e=finExportRecord(o.id);
  let row=[finInvoiceDate(o),o.businessNumber,'Invoice',finCustomerName(c),c.code||'',paymentTermsLabel(finTermsFor(o)),o.customerPo||'',b.total==null?'':b.total.toFixed(2),finCurrency(o),o.businessNumber,b.status==='review'?'Review required':b.total==null?'Currency / pricing review':b.balance>0?(due?'Due '+due:'Due on receipt'):'Paid',''];
  if(voided){
@@ -31853,8 +31894,11 @@ function finExportSig(kind,x){
  return JSON.stringify(kind==='refund'?[x.date,x.amount,x.method,x.reference,x.receiptId,!!x.voided,finCurrency(x),x.reason||'',x.voidReason||'']:[x.date,x.amount,x.method,x.reference,x.customerId,!!x.voided,(x.allocations||[]).map(a=>[a.orderId,a.amount]),finCurrency(x),x.note||'',x.voidReason||'']);
 }
 function finExportRecord(id){return (DB.financeExport||[]).find(e=>e.entityId===id)||null;}
+/* Удалённые заказы, чьи счета ушли в QuickBooks (finExportDrop): вместо заказа — номер, клиент и последняя выгруженная строка. */
+function finExportDeleted(){return (DB.financeExport||[]).filter(e=>e.kind==='invoice'&&e.deleted&&e.invoice).map(e=>({id:e.entityId,deleted:true,customerId:e.customerId||'',businessNumber:String(e.invoice[1]||'')}));}
 function finExportState(kind,x){
  const e=finExportRecord(x.id);
+ if(x.deleted)return !e||e.voided?'done':'voided';
  if(kind==='invoice'){
   if(!finInvoiceDate(x))return !e?'skip':e.voided?'done':'voided';
   if(e&&e.voided)return 'changed';
@@ -31878,6 +31922,7 @@ function finExportPending(){
   const state=finExportState('invoice',o);
   if(state!=='done'&&state!=='skip')out.push({kind:'invoice',x:o,state});
  });
+ finExportDeleted().forEach(x=>{const state=finExportState('invoice',x);if(state!=='done')out.push({kind:'invoice',x,state});});
  return out;
 }
 function finExportLastBatch(){return (DB.financeExport||[]).concat(DB.financeExportBatch||[]).reduce((n,e)=>Math.max(n,e.batch||0),0);}
@@ -31888,7 +31933,7 @@ function finExportMark(list){
  DB.financeExportBatch.push({batch,at,name:'quickbooks_'+finToday()+'_'+String(batch).padStart(3,'0')+'.csv',csv:finMovementsCSV(list.filter(x=>x.kind==='receipt').map(x=>x.x),list.filter(x=>x.kind==='refund').map(x=>x.x),states,list.filter(x=>x.kind==='invoice').map(x=>x.x))});
  list.forEach(({kind,x,state})=>{
   const e={entityId:x.id,kind,sig:finExportSig(kind,x),at,batch},i=DB.financeExport.findIndex(y=>y.entityId===x.id);
-  if(kind==='invoice'){e.voided=state==='voided';e.invoice=finInvoiceExportRow(x,e.voided);}
+  if(kind==='invoice'){e.voided=state==='voided';e.invoice=finInvoiceExportRow(x,e.voided);if(x.deleted)Object.assign(e,{deleted:true,customerId:x.customerId});}
   if(i<0)DB.financeExport.push(e);else DB.financeExport[i]=e;
  });
  return batch;
@@ -32166,6 +32211,7 @@ function comSummary(ref,range){
 const FIN_API=new Set([
  /* Команды для других разделов: переносы денег, которые делает сама система. */
  'finCaptureTerms', // Save заказа: запомнить условия оплаты (новый клиент — новые условия, запись в журнал денег).
+ 'finReleaseCancelled', // Заказ отменён целиком: оплаты или лишнее сверх сделанного — на депозит.
  'finReleaseOrder', // Отмена заказа: его оплаты уходят на депозит клиента.
  'finReceiptReplay', // Оплату отклонил сервер, а заказ сняли: записать снова, деньги — на депозит (erp/cloud-sync).
  'finDropOrder', // Удаление заказа: оплаты — на депозит, условия оплаты — прочь.
@@ -35623,8 +35669,15 @@ let soMailOpen=false,soMailText='',soMailError='';
 let salesBridge=null;
 
 function salesFindCustomer(id){return (DB.customer||[]).find(c=>c.id===id)||null;}
+/* Tax Exempt в карточке клиента: налоги нового заказа выключены (HST и свои сборы с галочкой Tax), включить и выключить — в Charges
+   (владелец, 28.12.2026: «не должно начисляться, если его отключили»). Клиента сменили на обычного — налоги снова по Setup. */
+function salesOrderTaxes(o,on){
+ const c=normalizeSalesOrderCharges(o.orderCharges),s=orderSetup();c.hst.enabled=on&&s.hstOn;
+ c.extra.forEach(x=>{if(x.tax)x.enabled=on&&(s.charges||[]).some(y=>y.id===x.id&&y.enabled);});o.orderCharges=c;
+}
 function salesApplyCustomerDefaults(id){
- const c=salesFindCustomer(id);soDraft.customerId=id||'';
+ const c=salesFindCustomer(id),exempt=!!(c&&c.taxExempt),was=!!(salesFindCustomer(soDraft.customerId)||{}).taxExempt;soDraft.customerId=id||'';
+ if(exempt!==was)salesOrderTaxes(soDraft,!exempt);
  /* Контакт заказа — лицо этого клиента (пункт 6): у нового клиента основное. */
  soDraft.customerContactId=c&&customerPrimaryContact(c).id||'';if(!c)return;
  if(c.paymentTerms)soDraft.paymentTerms=c.paymentTerms;if(c.currency)soDraft.currency=c.currency;
@@ -36008,7 +36061,7 @@ function salesDeleteConfirmText(o){
   ps.deleted.length?numbers(ps.deleted)+(ps.deleted.length>1?' are':' is')+' deleted.':'',
   ps.corrected.length?numbers(ps.corrected)+' keep'+(ps.corrected.length>1?'':'s')+' the other orders.':'',
   paid>0?(money?'$'+paid.toFixed(2)+' goes':'Receipts go')+' back to the customer deposit.':'',
-  qb&&qb.kind==='invoice'&&!qb.voided?'The invoice is already in QuickBooks.':''].filter(Boolean).join('\n');
+  qb&&qb.kind==='invoice'&&!qb.voided?'The invoice is in QuickBooks: the next file voids it.':''].filter(Boolean).join('\n');
 }
 function salesOrderDelete(id){
  const o=salesRecord(id);if(!o||salesDeleteBlocked(o))return false;
@@ -38446,6 +38499,8 @@ salesLineChargeRowsRaw=function(line,draft,order){
        остаются разными строками — у них разные ставки. */
     var acc=Object.create(null),seq=[];
     liteViews.forEach(function(lite){
+      /* Своя форма (Own shape) — по себе: метка на поверхности (Sandblast) контур не меняет. */
+      var own=lite.index!=null?salesLineLiteShape(line,lite.index):null,rect=salesPlainRect(own?Object.assign({},own,{features:(own.features||[]).filter(function(f){return !shapeIsPointMark(f);})}):saved);
       lite.groups.forEach(function(group){group.ops.forEach(function(op){
         if(!(group.length>0))return;
         salesEdgeOpThicknessTargets(lite,op).forEach(function(target){
@@ -38469,8 +38524,9 @@ salesLineChargeRowsRaw=function(line,draft,order){
             seq.push(key);
           }
           /* Как в Spiel: у прямоугольника каждая сторона вверх до целого
-             дюйма; у фигуры контур целиком — ниже, при записи строки. */
-          acc[key].length+=(salesPlainRect(saved)?salesSoldInches(group.length):group.length)*(target.count||1);
+             дюйма; у фигуры контур целиком — ниже, при записи строки. Форма — та, на которой живёт это стекло: у Own shape
+             спрашивали форму строки, и каждая её кромка округлялась отдельно (аудит 28.12.2026, №9). */
+          acc[key].length+=(rect?salesSoldInches(group.length):group.length)*(target.count||1);
         });
       });});
     });
@@ -41982,9 +42038,11 @@ function docInvoiceShipTo(order){
  return s&&s.shipTo?{title:s.shipTo.addressee||s.shipTo.label||'',text:docAddressText(s.shipTo)}:null;
 }
 /* Дата последней оплаты заказа — под отметкой PAID. */
-function docLastPaidOn(order){
- return finLastPaymentDate(order.id);
+/* asOf — счёт печатается на этот день (приложен к выписке, владелец 28.12.2026): оплаты позже него ещё не пришли. */
+function docLastPaidOn(order,asOf){
+ return finLastPaymentDate(order.id,asOf);
 }
+function docPaid(order,opts){return typeof finOrderPaid==='function'?finOrderPaid(order.id,opts&&opts.asOf):{paid:0,receipts:0};}
 function docCompanyBlock(src){
  const c=src||DB.company||{};
  /* Провинция без города и индекса — ещё не адрес: пока реквизиты не
@@ -42093,10 +42151,10 @@ function docLineWeightText(w,q,opts){
 }
 /* Оплаты заказа — каждая своей строкой (бухгалтер 06.11.2026: не одной
    суммой). До дня счёта — Deposit, с него — Payment. */
-function docOrderCredits(order,billed){
+function docOrderCredits(order,billed,asOf){
  if(typeof finActiveReceipts!=='function')return [];
  const cur=finCurrency(order);
- return finActiveReceipts().filter(r=>finCurrency(r)===cur).map(r=>({r,a:finMoney((r.allocations||[]).filter(x=>x.orderId===order.id).reduce((s,x)=>s+x.amount,0))})).filter(x=>x.a>0)
+ return finActiveReceipts().filter(r=>finCurrency(r)===cur&&(!asOf||r.date<=asOf)).map(r=>({r,a:finMoney((r.allocations||[]).filter(x=>x.orderId===order.id).reduce((s,x)=>s+x.amount,0))})).filter(x=>x.a>0)
   .sort((a,b)=>String(a.r.date).localeCompare(String(b.r.date))||String(a.r.number).localeCompare(String(b.r.number),undefined,{numeric:true}))
   .map(x=>({label:(billed&&x.r.date>=billed?'Payment':'Deposit')+' · '+x.r.number+' · '+docDate(x.r.date),amount:x.a}));
 }
@@ -42266,7 +42324,7 @@ function docBuildModelOf(kind,order,opts){
  if(sale){
   const t=salesOrderCommercialTotals(order),c=t.charges,money=v=>t.complete?docMoney(v):'—',left=[],review=t.complete&&t.grand<0;
   /* Оплаченному счёту инструкции оплаты не нужны — на нём PAID. */
-  const settled=invoice&&t.complete&&!review&&typeof finOrderPaid==='function'&&salesMoney(t.grand-finOrderPaid(order.id).paid)<=0;
+  const settled=invoice&&t.complete&&!review&&salesMoney(t.grand-docPaid(order,opts).paid)<=0;
   if(review)left.push({label:'Review required',text:'Negative order total. Please contact us to resolve it.'});
   if(opts.paymentInstructions&&!settled&&!review)left.push({label:'Payment',text:[company.paymentInstructions,'Please reference order '+number+' with your payment.'].filter(Boolean).join('\n')});
   if(opts.notes&&order.notes)left.push({label:'Order notes',text:order.notes});
@@ -42308,22 +42366,22 @@ function docBuildModelOf(kind,order,opts){
   }
   /* Оплаты заказа (экран Finance): уже внесённое уменьшает депозит к оплате,
      а итог показывает, сколько внесено и сколько осталось. */
-  const got=typeof finOrderPaid==='function'?finOrderPaid(order.id):{paid:0,receipts:0},paidSoFar=t.complete?got.paid:0;
+  const got=docPaid(order,opts),paidSoFar=t.complete?got.paid:0;
   let paid=null;
   if(opts.receipts&&rows&&got.paid>0){
    const rest=salesMoney(t.grand-got.paid);
-   paid=docOrderCredits(order,billed).map(c=>({label:c.label,value:'−'+docMoney(c.amount)})).concat([{label:'Credits total',value:'−'+docMoney(got.paid)}]);
+   paid=docOrderCredits(order,billed,opts.asOf).map(c=>({label:c.label,value:'−'+docMoney(c.amount)})).concat([{label:'Credits total',value:'−'+docMoney(got.paid)}]);
    /* Счёт: остаток — в рамке «Balance · this order» ниже. */
    if(!invoice||!opts.payment||review)paid.push({label:review?'Review required':rest>0?'Balance due':rest<0?'Overpaid':'Paid in full',value:t.complete?docMoney(review?rest:Math.abs(rest)):'—',tone:rest>0?'due':''});
   }
   /* Счёт: к оплате — остаток и срок; оплачено полностью — отметка PAID
      (владелец: «у нас маленький штамп, но если будет PAID на бумаге — топ»). */
   const rest=t.complete?salesMoney(t.grand-got.paid):null;
-  if(invoice&&t.complete&&!review&&rest<=0)model.stamp={text:'PAID',sub:docDate(docLastPaidOn(order))};
+  if(invoice&&t.complete&&!review&&rest<=0)model.stamp={text:'PAID',sub:docDate(docLastPaidOn(order,opts.asOf))};
   if(review&&opts.payment)deposit=[{label:'Review required',value:money(t.grand),strong:true}];
   else if(invoice&&opts.payment){
    deposit=rest!=null&&rest<=0?[{label:'Paid in full · thank you',value:docMoney(0),strong:true}]
-    :[{label:'Balance · this order',value:money(rest),strong:true}];
+    :[{label:'Balance · '+(opts.asOf&&opts.asOf<finToday()?docDate(opts.asOf):'this order'),value:money(rest),strong:true}];
   }else if(opts.payment){
    const pct=paymentDepositPercent(terms);
    if(terms.paymentMode==='credit')deposit=[{label:'Payment terms · '+paymentTermsLabel(terms),value:money(t.grand),strong:true},{label:terms.creditDays!=null?'Due within '+terms.creditDays+' days of invoice · no deposit':'On credit · no deposit',value:''}];
@@ -42366,7 +42424,7 @@ function docBuildModelOf(kind,order,opts){
  }
  /* Строка итогов на первой странице: сколько к оплате видно сразу. */
  if(sale&&opts.totalsTop&&DOC_ORDER_SALE.includes(kind)){
-  const st=salesOrderCommercialTotals(order),pd=typeof finOrderPaid==='function'?finOrderPaid(order.id).paid:0,cash=v=>st.complete?docMoney(v):'—';
+  const st=salesOrderCommercialTotals(order),pd=docPaid(order,opts).paid,cash=v=>st.complete?docMoney(v):'—';
   /* Оплачено — чётко (владелец 07.11.2026): Paid зелёным, Balance due
      красным, под строкой полоса «Paid … · % / Left …». */
   const left=salesMoney(st.grand-pd),paidTone=pd>0&&st.complete;
@@ -42380,7 +42438,7 @@ function docBuildModelOf(kind,order,opts){
     YYYY-MM-DD (вид выбирает блок), остальное — как на бланке; деньги — только
     у бланков с ценами. */
  const pc=C&&Array.isArray(C.contacts)?customerPrimaryContact(C):null,ship=C&&order.delivery==='delivery'?customerAddressByType(C,'delivery'):null,went=invoice?docInvoiceShipTo(order):null;
- const tt=sale?salesOrderCommercialTotals(order):null,paid=sale&&typeof finOrderPaid==='function'?finOrderPaid(order.id).paid:0,cash=v=>tt&&tt.complete?docMoney(v):'';
+ const tt=sale?salesOrderCommercialTotals(order):null,paid=sale?docPaid(order,opts).paid:0,cash=v=>tt&&tt.complete?docMoney(v):'';
  const day=salesListIsoDay;
  model.data={date:day(invoice?billed:kind==='quote'&&order.sentAt||order.createdAt),dueDate:day(invoice?payDue:order.dueDate),validUntil:kind==='quote'?day(salesQuoteValidUntil(order)):'',
   customerPo:order.customerPo||'',terms:sale?paymentTermsLabel(terms):'',currency:sale?order.currency||'':'',priority:salesPriorityLabel(order.priority),delivery:salesDeliveryLabel(order.delivery),
@@ -42388,7 +42446,7 @@ function docBuildModelOf(kind,order,opts){
   shipTo:went?[went.title||model.customerName,went.text].filter(Boolean):order.delivery==='delivery'?[(ship&&ship.addressee)||model.customerName,docAddressText(ship)].filter(Boolean):['Customer pickup'],
   units:String(units),area:docNum(area,1)+' ft²',weight:weightText,lines:String((order.lines||[]).length),
   weightLb:w.kg==null?'':docWeightText(w.kg,{weightLb:true},w.estimated||!w.complete),credits:tt&&paid>0?'−'+docMoney(paid):'',
-  creditLines:sale?docOrderCredits(order,billed).map(c=>c.label+' · '+docMoney(c.amount)):[],
+  creditLines:sale?docOrderCredits(order,billed,opts.asOf).map(c=>c.label+' · '+docMoney(c.amount)):[],
   subtotal:tt?cash(tt.subtotal):'',hst:tt&&tt.charges.hst.enabled?cash(tt.hst):'',grand:tt?cash(tt.grand):'',paid:tt&&paid>0?cash(paid):'',balance:tt?cash(salesMoney(tt.grand-paid)):''};
  return model;
 }
@@ -55316,6 +55374,10 @@ function optimizationRunOrders(ids,action,opts){
  };
  if(action==='back'||action==='cancelled'){
   const cancel=action==='cancelled';
+  /* Стекло уже делали — своё окно с суммой за сделанное (erp/sales/order-cancel); несколько заказов — такие отменяют по одному. */
+  const made=cancel?orders.filter(o=>orderCancelPlan(o).done.length):[];
+  if(made.length&&orders.length===1){orderCancelOpen(orders[0].id);return;}
+  if(made.length){salesDialogOpen({title:'Glass is already cut',rows:made.map(o=>[o.businessNumber+' · '+salesCustomerDisplay(o.customerId),shippingCount(orderCancelPlan(o).done.length,'unit')+' made']),note:'Cancel these orders one by one: each has its own charge for the work done.',buttons:[{label:'Back'}]});return;}
   salesDialogOpen({title:cancel?'Cancel '+orders.length+' order'+(orders.length===1?'':'s')+'?':'Move '+orders.length+' order'+(orders.length===1?'':'s')+' back?',
    rows:orders.map(o=>[o.businessNumber+' · '+salesCustomerDisplay(o.customerId),cancel?finFmt(finOrderPaid(o.id).paid)+' to deposit':salesStatusLabel(o)+' → '+salesStatusLabel(o,next(o))]),
    note:cancel?'Payments → customer deposit.':'Locks stay.',
@@ -59394,7 +59456,9 @@ function finPreviewPages(){
  if(p.kind==='statement'){
   if(finPeriodError(p))return [];
   const pages=finStatementDoc(p.id,p.from,p.to,undefined,finStatementDue(p),!!p.activity);if(!p.invoices)return pages;
-  const key=p.id+'|'+p.from+'|'+p.to;if(p.invoiceKey!==key){p.invoiceKey=key;p.invoicePages=null;setTimeout(()=>finStatementInvoiceBuild(p,key),0);}
+  /* Оплата или правка заказа, пока окно открыто (в том числе с другого ПК), — счета собираются заново: выписка показывала $0, а
+     приложенный счёт — прежний долг (аудит 28.12.2026, А8). */
+  const key=[p.id,p.from,p.to].concat(finStatementOrders(p.id,p.from,p.to).map(x=>[x.o.id,x.o.updatedAt||'',x.f.b.total,x.f.b.paid].join(':'))).join('|');if(p.invoiceKey!==key){p.invoiceKey=key;p.invoicePages=null;setTimeout(()=>finStatementInvoiceBuild(p,key),0);}
   /* Пока счета собираются, Print и Email PDF ждут — иначе ушла бы одна выписка. */
   return p.invoicePages?pages.concat(p.invoicePages):[];
  }
@@ -59425,7 +59489,8 @@ function finStatementControls(p){
 /* Счета за период к выписке (владелец, 22.10.2026: «выслать клиенту все
    инвойсы, информацию за год»): Invoice каждого заказа, выданного в
    периоде, — после выписки, одним PDF. Ушедшие в архив читаются с диска на
-   время сборки (archiveWith). */
+   время сборки (archiveWith). Оплаты в счёте — на день выписки To, как в
+   ней самой (владелец, 28.12.2026: «согласен»). */
 /* Due now: дата «up to» отмечает счета до неё, галочки — по одному
    (finStatementDuePick). Просроченный счёт к оплате всегда — его галочка
    стоит и не снимается (владелец 07.11.2026: просрочка не может быть
@@ -59441,7 +59506,7 @@ function finStatementDueHTML(p){
 function finStatementInvoices(on){const p=finPreview;if(!p)return;p.invoices=!!on;p.status='';render();}
 async function finStatementInvoiceBuild(p,key){
  const inPeriod=d=>!!d&&(!p.from||d>=p.from)&&(!p.to||d<=p.to),list=finStatementOrders(p.id,p.from,p.to).filter(x=>inPeriod(x.billed)),old=list.filter(x=>x.archived).map(x=>x.o.id);
- const build=()=>list.flatMap(x=>{const o=salesRecord(x.o.id);return o?docPages(docBuildModel('invoice',o,docDefaultOptions('invoice'))):[];});
+ const build=()=>list.flatMap(x=>{const o=salesRecord(x.o.id);return o?docPages(docBuildModel('invoice',o,Object.assign(docDefaultOptions('invoice'),{asOf:p.to&&p.to<finToday()?p.to:''}))):[];});
  let pages=[];try{pages=old.length&&typeof archiveWith==='function'?await archiveWith(old,build):build();}catch(e){if(finPreview===p)p.status='Invoices could not be prepared: '+(e&&e.message||e);}
  if(finPreview!==p||p.invoiceKey!==key)return;
  p.invoicePages=pages;p.invoiceCount=list.length;render();
@@ -59810,6 +59875,7 @@ function finJournalEntries(){
  (DB.salesOrder||[]).forEach(o=>{const d=finInvoiceDate(o),e=finExportRecord(o.id);
   if(!e&&(!d||d<FIN_INVOICE_EXPORT_FROM)||d&&finOrderBalance(o).total==null||!who(o.customerId)||finOrderFilter&&o.id!==finOrderFilter)return;
   if(finExportState('invoice',o)!=='skip')out.push({kind:'invoice',x:o});});
+ finExportDeleted().forEach(x=>{if(who(x.customerId)&&(!finOrderFilter||x.id===finOrderFilter))out.push({kind:'invoice',x});});
  if(!finQbOnly)return out;
  const pend=new Set(finExportPending().map(p=>p.x.id));return out.filter(e=>pend.has(e.x.id));
 }
@@ -59819,7 +59885,7 @@ function finPaymentInfos(){
   if(kind==='refund'){const rc=(DB.receipt||[]).find(y=>y.id===x.receiptId),no=rc?rc.number:'';
    return {kind,o:{id:x.id,createdAt:x.date+' '+x.number},r:x,c,tokens:{orders:no?[no]:[]},memo:{date:x.date,kind:'Refund',number:x.number,customer:finCustomerName(c),method:finMethodLabel(x.method),reference:x.reason||x.reference||'',amount:-x.amount,orders:no,onAccount:null,refunded:null,status:x.voided?'Void':'Active',qb}};}
   if(kind==='invoice'){const row=finInvoiceExportRow(x,state==='voided');
-   return {kind,noSum:true,o:{id:x.id,createdAt:row[0]+' '+x.businessNumber},r:{id:x.id,voided:false},c,tokens:{orders:[x.businessNumber]},memo:{date:row[0],kind:'Invoice',number:x.businessNumber,customer:finCustomerName(c),method:row[5],reference:row[6],amount:row[7]===''?null:+row[7],orders:x.businessNumber,onAccount:null,refunded:null,status:state==='voided'?'Void':'Active',qb}};}
+   return {kind,noSum:true,o:{id:x.id,createdAt:row[0]+' '+x.businessNumber},r:{id:x.id,voided:false},c,tokens:{orders:[x.businessNumber]},memo:{date:row[0],kind:'Invoice',number:x.businessNumber,customer:finCustomerName(c),method:row[5],reference:row[6],amount:row[7]===''?null:+row[7],orders:x.businessNumber,onAccount:null,refunded:null,status:state==='voided'||x.deleted?'Void':'Active',qb}};}
   const orders=x.allocations.map(a=>finOrderNumber(a.orderId));
   return {kind,o:{id:x.id,createdAt:x.date+' '+x.number},r:x,c,tokens:{orders},memo:{date:x.date,kind:'Payment',number:x.number,customer:finCustomerName(c),method:finMethodLabel(x.method),reference:x.reference||'',amount:x.amount,orders:orders.join(', '),onAccount:finReceiptOnAccount(x),refunded:finRefunded(x.id),status:x.voided?'Void':'Active',qb}};
  });
@@ -62995,8 +63061,11 @@ function unitList(o,l){
 }
 /* Станция работы строки по ключу её начисления. Пусто — неизвестна: такую
    работу считаем только у закалённого или собранного стекла (в пользу клиента). */
-function unitRowStation(row){
+function unitRowStation(row,l,merge){
  const p=String(row&&row.key||'').split(':');
+ /* «+ Add service» из Data: станция — из карточки работы, как в маршруте (salesExtraServiceRoute). Раньше её не знали: сделанный
+    Clamp не брали, а Sandblast закалённого брали до самого Sandblast (аудит 28.12.2026, №7). Разовый сервис станции не имеет. */
+ if(p[0]==='EXTRA'){const id=salesExtraIdOfKey(row.key),x=(l&&l.extraServices||[]).find(x=>x.id===id),w=x&&salesExtraServiceRate(x);return !w||!w.station?'':w.afterMerge&&merge?merge:w.station;}
  if(p[0]==='EDGE')return salesRouteStationOf(p[1],'');
  if(p[0]==='MI')return p[1]==='hole'?salesRouteStationOf('hole:'+p[2],''):salesHardwareStation(p[1]);
  if(p[0]==='FEATURE')return salesFeatureStation(salesFeatureWorkId(p[1]));
@@ -63014,22 +63083,28 @@ function unitCharge(o,l,u,at){
  if(!p.complete)return {stage,after,charge:null,glass:null,works:null};
  if(joined)return {stage,after,charge:p.unit,glass:null,works:null};
  /* Стекло: порезано — цена отожжённого, прошло печь — цена закалённого. */
- /* Площадь лайта к оплате — как в цене заказа: строка материала со своим
-    минимумом (стекло 4 ft², аудит 18.11.2026); нет строки — Billable юнита. */
- const area=(c,whole)=>(p.materialRows||[]).reduce((n,r)=>r.pane===c.index&&r.unit==='sqft'&&(whole||!c.ply||!r.ply||r.ply===c.ply)&&r.qty>n?r.qty:n,0)||p.areas.billable;
+ /* Количество — из строки материала этого лайта в цене заказа: единица продажи карточки (ft², m², штука, вес), минимум площади и
+    минимальная сумма. Раньше любую ставку умножали на ft²: стекло за m² при отмене стоило в 10 раз дороже, за штуку — в 20, а
+    минимальная сумма терялась (аудит 28.12.2026, №6). Строки плиты нет (цена ламината руками) — по карточке стекла. */
+ const matRows=c=>(p.materialRows||[]).filter(r=>r.pane===c.index);
+ const amount=(c,g,rate)=>{
+  const row=matRows(c).find(r=>c.ply?r.ply===c.ply:!r.ply),rules=row&&!row.table||!g?{unit:'sqft',minCharge:null}:salesItemSaleRules('glassProduct',g,undefined,o);
+  const qty=row?row.qty:salesSaleQty(rules,p.areas,null);return qty==null?null:rules.minCharge!=null&&rate*qty<rules.minCharge?rules.minCharge:rate*qty;
+ };
+ const put=v=>{if(v==null)known=false;else glass+=v;};
  const money=v=>v==null?null:+v,lam=salesRouteStationOf('lamination','LAM'),glued=new Set();let glass=0,known=true;
  seen.forEach(x=>{
   if(!x.c||!x.scans.length)return;const spec=x.c.spec||{},g=glassProductById(spec.glassProductId);
   /* Плиты уже склеены — лайт идёт целиком, с плёнкой. */
   if(x.c.ply){const plies=seen.filter(y=>y.c&&y.c.paneId===x.c.paneId);
-   if(plies.length>1&&plies.every(y=>y.scans.some(s=>s.station===lam&&s.joined))){if(glued.has(x.c.paneId))return;glued.add(x.c.paneId);const v=x.c.pane.priceOverride!=null?x.c.pane.priceOverride:salesPaneCatalogPrice(x.c.pane,o);if(v==null)known=false;else glass+=v*area(x.c,true);return;}}
+   if(plies.length>1&&plies.every(y=>y.scans.some(s=>s.station===lam&&s.joined))){if(glued.has(x.c.paneId))return;glued.add(x.c.paneId);const list=matRows(x.c);put(!list.length||list.some(r=>r.price==null||r.amount==null)?null:list.reduce((n,r)=>n+r.amount,0));return;}}
   const full=x.c.ply?salesPlyPrice(spec,o):(x.c.pane.priceOverride!=null?x.c.pane.priceOverride:salesPaneCatalogPrice(x.c.pane,o));
   /* Цена ft² лайта, поставленная руками, — она и есть (владелец, 22.12.2026: «проставили 5 долларов за сквер фит… он отменил —
      считать по 5 долларов»). Закалка заказана, но ещё не сделана — за неё не платят (5.10.2026): по отожжённому, не дороже
      цены лайта в заказе. Стекло «только закалённым» (Q, VT) порезано — полная цена: «это специальное стекло и оно не может уже
      по факту быть использованным» (22.12.2026). */
   const ht=mdById('heatTreatment',spec.heatTreatmentId),asIs=glassNeedsFurnace(g)||!x.c.ply&&x.c.pane.priceOverride!=null&&(!ht||ht.code==='AN'),an=g?salesGlassSalePrice(g,false,o):null,rate=x.tempered||asIs||full==null?money(full):money(an!=null?Math.min(an,full):full);
-  if(rate==null)known=false;else glass+=rate*area(x.c);
+  put(rate==null?null:amount(x.c,g,rate));
  });
  if(!known)return {stage,after,charge:null,glass:null,works:null};
  /* Работы строки — доля стёкол юнита, прошедших станцию этой работы до at. */
@@ -63037,10 +63112,18 @@ function unitCharge(o,l,u,at){
  /* Доля — от стёкол, которые на эту станцию идут: Sandblast одного стекла юнита сделан — работа сделана вся, а не половина
     (22.12.2026). */
  const goes=(x,station)=>{const g=stationGlass(x.id);return !g||!g.c||stationRouteOf(g).codes.includes(station);};
+ /* Чья это работа, говорит маршрут (repRowShares): Full на #1 и Pattern на #4 — два стекла одной станции, и скан первого брал половину
+    обеих работ (аудит 28.12.2026, А6). Станция в маршруте дважды — засчитан тот заход, в котором эта работа. */
+ const lw=repLineWork(o,l,l,'');
+ const share=(row,station)=>{
+  if(!station)return allTempered?1:0;if(station===mu)return 0;
+  const by=repRowShares(row,l,lw,station),at=x=>x.scans.filter(s=>s.station===station);
+  if(!by)return seen.filter(x=>at(x).length).length/(seen.filter(x=>goes(x,station)).length||seen.length);
+  return seen.reduce((n,x)=>n+(x.c&&at(x).some(s=>repVisitDoes(lw,x.c.key,station,s.step,by.work))?by.get(x.c.key)||0:0),0);
+ };
  salesLineChargeRows(l,o).forEach(row=>{
   const rate=salesChargePricingState(l,row,o).effectiveRate;if(rate==null)return;
-  const station=unitRowStation(row),share=station?seen.filter(x=>x.scans.some(s=>s.station===station)).length/(seen.filter(x=>goes(x,station)).length||seen.length):allTempered?1:0;
-  works+=salesChargeUnitAmount(row,rate)*share;
+  works+=salesChargeUnitAmount(row,rate)*share(row,unitRowStation(row,l,mu));
  });
  const base=salesMoney(glass+works);let running=base;
  (p.manual?p.computedAdjustments:p.adjustments).forEach(a=>{running=salesMoney(running+salesMoney((a.onTop?running:base)*a.percent/100));});
@@ -63100,8 +63183,18 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  unitAssert(opts.chargeOverride===''||opts.chargeOverride==null||override!=null,'Check the charge.');
  const known=plan.units.every(u=>u.charge!=null),charge=known?salesMoney(plan.units.reduce((s,u)=>s+u.charge,0)):null;
  unitAssert(charge!=null||override!=null,'Pricing is not complete. Enter the charge.');
- const pieces=new Set(plan.units.flatMap(u=>u.pieces)),who=orderLogActor();
- const rec={id:salesUid('CU'),at:now,by:who.by||'',lineId:l.id,reason:why,units:plan.units.map(u=>({pieces:u.pieces.slice(),stage:u.stage,heldAt:u.heldAt||'',charge:u.charge==null?null:salesMoney(u.charge),glass:u.now==='uncut'?'':glass})),charge,chargeOverride:override};
+ const rec=unitCancelApply(o,l,plan.units,{glass,override,why,now});
+ o.updatedAt=now;orderLogPush(o,'Units cancelled',unitLineNo(o,l)+' · '+shippingCount(rec.units.length,'unit')+' · '+why);
+ /* Отменено всё, а делать не начинали — надбавок тоже нет (владелец, 29.12.2026). */
+ if(shippingSummary(o).ordered===0&&(o.adjustments||[]).length&&(o.cancellations||[]).every(c=>c.units.every(u=>u.stage==='uncut'&&!u.glass))){orderLogPush(o,'Adjustments','removed: nothing was made');o.adjustments=[];}
+ shippingSyncOrder(o,now);salesSyncRecordLifecycle(o);return rec;
+});}
+/* Запись отмены: юниты строки, судьба порезанного стекла, снятие с батча. Зовут Cancel units и Cancel order (erp/sales/order-cancel) — внутри
+   своей команды. */
+function unitCancelApply(o,l,units,opts){
+ const {glass,override,why,now}=opts,known=units.every(u=>u.charge!=null),charge=known?salesMoney(units.reduce((s,u)=>s+u.charge,0)):null;
+ const pieces=new Set(units.flatMap(u=>u.pieces)),who=orderLogActor();
+ const rec={id:salesUid('CU'),at:now,by:who.by||'',lineId:l.id,reason:why,units:units.map(u=>({pieces:u.pieces.slice(),stage:u.stage,heldAt:u.heldAt||'',charge:u.charge==null?null:salesMoney(u.charge),glass:u.now==='uncut'?'':glass})),charge,chargeOverride:override};
  /* Порезанное в сток: размер реза и стекло каждого лайта. */
  if(glass==='stock'){const index=stationPieceIndex(),comps=glassBatchComponents(o,l);rec.units.forEach(u=>{if(!u.glass)return;u.pieces.forEach(id=>{
   if(!stationScansFor(id).length)return;const h=index.get(id),c=h&&comps.find(x=>x.key===h.key);if(!c||c.missing)return;
@@ -63113,10 +63206,8 @@ function unitCancel(orderId,lineId,count,reason,opts){return storageCommand(()=>
  });});}
  o.cancellations=(o.cancellations||[]).concat(rec);l.cancelledUnits=unitCancelled(l)+rec.units.length;
  const held=(l.heldUnits||[]).filter(h=>!h.pieces.some(p=>pieces.has(p)));if(held.length)l.heldUnits=held;else delete l.heldUnits;
- glassBatchCancelPieces([...pieces],now);
- o.updatedAt=now;orderLogPush(o,'Units cancelled',unitLineNo(o,l)+' · '+shippingCount(rec.units.length,'unit')+' · '+why);
- shippingSyncOrder(o,now);salesSyncRecordLifecycle(o);return rec;
-});}
+ glassBatchCancelPieces([...pieces],now);return rec;
+}
 /* Сумму отмены меняют и в закрытом заказе, пока он не в архиве (владелец, 22.12.2026: бухгалтер «решит сделать скидку»): отменили
    всё — заказ закрывался в ту же минуту, и поправить было нельзя. Заказ, отменённый кнопкой Cancel order, — нет. */
 function unitChargeOpen(o){
@@ -63171,6 +63262,87 @@ function normalizeCancellations(list,lines){
  return (Array.isArray(list)?list:[]).filter(c=>c&&typeof c==='object'&&iso(c.at)&&lines.some(l=>l.id===c.lineId)&&Array.isArray(c.units)&&c.units.length).map(c=>({id:salesEntityId(c.id,'CU'),at:c.at,by:salesString(c.by).slice(0,80),lineId:c.lineId,reason:salesString(c.reason).slice(0,200),
   units:c.units.filter(u=>u&&typeof u==='object').map(u=>{const pieces=ids(u.pieces),off=ids(u.off).filter(p=>pieces.includes(p));return Object.assign({pieces,stage:UNIT_STAGES.includes(u.stage)?u.stage:'uncut',heldAt:iso(u.heldAt)?u.heldAt:'',charge:money(u.charge),glass:UNIT_GLASS.includes(u.glass)?u.glass:''},salesRefId(u.takenPs)?{takenPs:u.takenPs}:{},off.length?{off}:{});}),
   charge:money(c.charge),chargeOverride:money(c.chargeOverride)}));
+}
+
+/* ==== src/erp/sales/order-cancel.js ==== */
+/* =====================================================================
+   erp/sales/order-cancel  ·  Cancel order с оплатой за сделанное
+   Клиент отменил весь заказ, а часть стекла уже порезана: клиент платит за сделанное.
+   IN : заказ в цеху · план отмены юнитов (erp/sales/unit-cancel)
+   OUT: orderCancelPlan, orderCancelTotal, orderCancel — команда; orderCancelOpen — окно
+   Владелец, 29.12.2026 («Согласен»): правило отмены юнитов от 05.10 действует
+   и для Cancel order — не порезано $0; порезано — стекло и сделанные работы;
+   закалено — весь путь; IGU не собран — без распорки. С 6 октября Cancel order
+   отменял за $0 и о порезанном молчал. Ничего не сделано — прежний путь
+   (salesSetRecordStatus): заказ Cancelled, оплаты на депозит.
+   Надбавки (Adjustments, доставка, Skid Deposit): порезано — остаются, в окне
+   снимаются галочкой; доставки не было — она снята сразу. Не порезано — платить
+   не за что. Оплачено больше, чем сделано, — лишнее на депозит (shippingSyncOrder).
+   Наша ошибка — сумма $0 руками.
+   ===================================================================== */
+/* Что сделано по заказу: юниты всех строк со стадией и суммой. done — есть хоть одно начатое стекло. */
+function orderCancelPlan(o,now){
+ const lines=(o.lines||[]).map((l,i)=>({l,no:i+1,plan:unitCancelPlan(o,l,Infinity,now||new Date().toISOString())})).filter(x=>x.plan.units.length);
+ const units=lines.flatMap(x=>x.plan.units.map(u=>Object.assign({no:x.no},u))),done=units.filter(u=>u.now!=='uncut'),known=done.every(u=>u.charge!=null);
+ const c=normalizeSalesOrderCharges(o.orderCharges),fees=(o.adjustments||[]).filter(a=>+a.amount).map((a,i)=>({k:'adj:'+(a.id||i),i,label:a.label||'Adjustment',amount:+a.amount,on:true}));
+ [['delivery','Delivery'],['skidDeposit','Skid Deposit']].forEach(([k,label])=>{if(c[k].enabled&&c[k].amount>0)fees.push({k,label,amount:c[k].amount,on:false});});
+ return {lines,units,done,uncut:units.length-done.length,charge:known?salesMoney(done.reduce((n,u)=>n+u.charge,0)):null,fees};
+}
+/* Надбавки, которые не оставили, и складские позиции (они не едут) уходят из заказа. */
+function orderCancelStrip(o,plan,keep){
+ const off=plan.fees.filter(f=>!keep.has(f.k)),adj=new Set(off.filter(f=>f.i!=null).map(f=>f.i));let n=-1;
+ o.adjustments=(o.adjustments||[]).filter(a=>{if(!+a.amount)return true;n++;return !adj.has(n);});
+ off.filter(f=>f.i==null).forEach(f=>{o.orderCharges=normalizeSalesOrderCharges(o.orderCharges);o.orderCharges[f.k].enabled=false;});
+ const extras=o.extraItems||[];o.extraItems=[];return {off,extras};
+}
+/* Сколько клиент заплатит с налогами — той же суммой заказа, на копии. */
+function orderCancelTotal(o,plan,charge,keep){
+ const x=JSON.parse(JSON.stringify(o));orderCancelStrip(x,plan,keep);x.lines.forEach(l=>{l.cancelledUnits=l.qty;});
+ x.cancellations=(x.cancellations||[]).concat({id:'preview',lineId:'',reason:'',units:[],charge,chargeOverride:null});
+ return salesOrderCommercialTotals(x).grand;
+}
+/* opts: reason, glass (scrap | customer | stock), charge — сумма руками или '', keep — ключи надбавок, которые остаются. */
+function orderCancel(orderId,opts){return storageCommand(()=>{
+ opts=opts||{};const o=salesRecord(orderId),now=new Date().toISOString();unitAssert(o&&salesRecordTransitionAllowed(o,'cancelled'),'This order cannot be cancelled.');
+ const plan=orderCancelPlan(o,now),why=String(opts.reason||'').trim().slice(0,200),glass=UNIT_GLASS.includes(opts.glass)?opts.glass:'scrap';unitAssert(plan.done.length,'Nothing is cut. Cancel the order.');unitAssert(why,'Enter a reason.');
+ const typed=opts.charge===''||opts.charge==null?null:salesNonNegOrNull(opts.charge);unitAssert(opts.charge===''||opts.charge==null||typed!=null,'Check the charge.');unitAssert(typed!=null||plan.charge!=null,'Pricing is not complete. Enter the charge.');
+ unitAssert(glass!=='stock'||!plan.done.some(u=>['tempered','assembled'].includes(u.now)),'Tempered glass cannot go to stock.');
+ const strip=orderCancelStrip(o,plan,new Set(opts.keep||[]));
+ /* Сумма руками — на весь заказ: по строкам долей от расчёта, остаток последней; расчёта нет — первой строке. */
+ let left=typed;const rows=plan.lines.filter(x=>x.plan.units.some(u=>u.now!=='uncut'));
+ plan.lines.forEach(x=>{
+  const mine=rows.indexOf(x),own=x.plan.units.reduce((n,u)=>n+(u.charge||0),0);let v=null;
+  if(typed!=null){v=mine<0?0:mine===rows.length-1?left:plan.charge>0?salesMoney(typed*own/plan.charge):mine===0?typed:0;left=salesMoney(left-v);}
+  unitCancelApply(o,x.l,x.plan.units,{glass,override:v,why,now});
+ });
+ orderLogPush(o,'Order cancelled',shippingCount(plan.done.length,'unit')+' made · '+why);
+ if(strip.off.length)orderLogPush(o,'Adjustments','removed: '+strip.off.map(f=>f.label+' '+finFmt(f.amount)).join(', '));
+ if(strip.extras.length)orderLogPush(o,'Stock items','removed: '+strip.extras.map(x=>salesExtraItemName(x)+' × '+x.qty).join(', '));
+ o.updatedAt=now;shippingSyncOrder(o,now);salesSyncRecordLifecycle(o);return o.status;
+});}
+
+/* ------------------------------ Окно --------------------------------- */
+/* Что сделано и на сколько; стекло; надбавки; сумма и сколько выйдет с налогами. Поля — в d.cancel (salesDialog). */
+function orderCancelOpen(id){
+ const o=salesRecord(id),plan=orderCancelPlan(o),paid=finOrderPaid(id).paid;
+ const st={id,reason:'Customer cancelled',glass:'scrap',charge:'',keep:new Set(plan.fees.filter(f=>f.on).map(f=>f.k)),error:''};
+ salesDialogOpen({title:'Cancel order '+o.businessNumber+'?',sub:salesCustomerDisplay(o.customerId)+' · '+shippingCount(plan.done.length,'unit')+' already made'+(plan.uncut?', '+plan.uncut+' not cut':''),cancel:st,body:()=>orderCancelBody(st,plan,paid),
+  buttons:[{label:'Back'},{label:'Cancel order',kind:'dl',run:d=>{const out=orderCancel(id,{reason:st.reason,glass:st.glass,charge:st.charge,keep:[...st.keep]});if(!out.ok){st.error=out.error;salesDialogOpen(d);return;}if(typeof optimizationSel!=='undefined')optimizationSel.delete(id);render();}}]});
+}
+function orderCancelField(k,v){const st=salesDialog&&salesDialog.cancel;if(!st)return;st[k]=v;if(k!=='reason')render();}
+function orderCancelFee(k,on){const st=salesDialog&&salesDialog.cancel;if(!st)return;if(on)st.keep.add(k);else st.keep.delete(k);render();}
+function orderCancelBody(st,plan,paid){
+ const o=salesRecord(st.id);if(!o)return '';
+ const by=new Map();plan.done.forEach(u=>{const k=u.no+'|'+u.now+'|'+(u.after?1:0),x=by.get(k)||{no:u.no,now:u.now,after:u.after,n:0,sum:0};x.n++;x.sum=u.charge==null||x.sum==null?null:salesMoney(x.sum+u.charge);by.set(k,x);});
+ const typed=st.charge===''?null:salesNonNegOrNull(st.charge),charge=typed!=null?typed:plan.charge,total=charge==null?null:orderCancelTotal(o,plan,charge,st.keep),hot=plan.done.some(u=>['tempered','assembled'].includes(u.now));
+ const pick=(k,text,off)=>`<label class="chk"><input type="radio" name="orderCancelGlass" ${st.glass===k?'checked':''} ${off?'disabled':''} ${onAct('change',orderCancelField,'glass',String(k))}> ${text}</label>`;
+ return `<div class="sales-table-wrap"><table class="sl-table line-units-plan" data-order-cancel-plan><thead><tr><th>Line</th><th>Where</th><th class="n">Units</th><th class="n">Charge</th></tr></thead><tbody>${[...by.values()].map(x=>`<tr><td>${x.no}</td><td>${UNIT_STAGE_LABEL[x.now]}${x.after?'<span class="line-units-after"> · after hold — not charged</span>':''}</td><td class="n">${x.n}</td><td class="n">${x.sum==null?'—':esc(finFmt(x.sum))}</td></tr>`).join('')}</tbody></table></div>`+
+  `<div class="line-units-glass"><span class="mut">Glass</span>${pick('scrap','Scrap')}${pick('customer','Customer takes')}${pick('stock','To stock',hot)}</div>`+
+  (plan.fees.length?`<div class="line-units-glass" data-order-cancel-fees><span class="mut">Keep</span>${plan.fees.map(f=>`<label class="chk"><input type="checkbox" ${st.keep.has(f.k)?'checked':''} ${onAct('change',orderCancelFee,String(f.k),EL_CHECKED)}> ${esc(f.label)} ${esc(finFmt(f.amount))}</label>`).join('')}</div>`:'')+
+  `<div class="line-units-fields"><label class="line-units-reason">Reason<input type="text" maxlength="200" data-order-cancel-reason value="${esc(st.reason)}" ${onAct('input',orderCancelField,'reason',EL_VALUE)}></label></div>`+
+  `<div class="line-units-total"><span>Charge for the work done</span><b data-order-cancel-charge>${charge==null?'—':esc(finFmt(charge))}</b><input type="number" min="0" step="0.01" aria-label="Charge" placeholder="Change" value="${esc(st.charge)}" ${onAct('change',orderCancelField,'charge',EL_VALUE)}></div>`+
+  `<div class="sales-dialog-rows"><span>Customer pays, with tax</span><b data-order-cancel-total>${total==null?'—':esc(finFmt(total))}</b><span>Paid</span><b>${esc(finFmt(paid))}</b>${total==null?'':paid>total?`<span>Back to deposit</span><b>${esc(finFmt(finMoney(paid-total)))}</b>`:`<span>Balance due</span><b>${esc(finFmt(finMoney(total-paid)))}</b>`}</div>`+
+  (st.error?`<p class="sl-range-error" role="alert">${esc(st.error)}</p>`:'');
 }
 
 /* ==== src/erp/production/glass-batches.js ==== */
@@ -69846,7 +70018,7 @@ function ncrCreate(d){
    src.lines=src.lines.filter(l=>byLine.has(l.id)).map(l=>Object.assign(l,{qty:byLine.get(l.id),batchedAt:'',batchNo:'',cutStartedAt:'',batchManaged:false,onHold:false,holdReason:'',holdAt:''}));
    const used=new Set(src.lines.map(l=>l.makeupId));src.makeups=src.makeups.filter(m=>used.has(m.id));src.extraItems=[];
    const copy=salesCopySalesRecord(src,{kind:'order',status:'new',statusDates:{new:now},businessNumber:nextSalesOrderNumber(),fromQuoteId:'',wonOrderId:'',quoteGroupId:'',quoteRev:0,sentAt:'',validUntil:'',
-    batchNo:'',batchHistory:[],unbatchHistory:[],onHold:false,holdReason:'',holdAt:'',fulfilledVia:'',dueDate:'',notes:'Remake for '+n.number+' · order '+o.businessNumber,noCharge:true,remakeNcrId:n.id,createdAt:now,updatedAt:now});
+    batchNo:'',batchHistory:[],unbatchHistory:[],onHold:false,holdReason:'',holdAt:'',fulfilledVia:'',dueDate:'',notes:'Remake for '+n.number+' · order '+o.businessNumber,noCharge:true,adjustments:[],cancellations:[],remakeNcrId:n.id,createdAt:now,updatedAt:now});
    DB.salesOrder.push(normalizeSalesOrder(copy));normalizeSalesOrderIn(copy.id);
    n.remakeOrderId=copy.id;glassPieceEnsure(salesRecord(copy.id));
   }
@@ -79978,10 +80150,13 @@ function shippingSyncOrder(o,now,opts){
      отмену — заказ закрыт днём отмены, срок оплаты — от него (finBillingDate
      берёт statusDates.done). */
   const day=o.cancellations.map(c=>c.at).sort().pop(),charge=o.cancellations.reduce((n,c)=>n+(unitChargeOf(c)||0),0);
-  next=charge>0?'closed':'cancelled';
-  if(next==='closed'){o.statusDates.done=day;o.statusDates.closed=day;}
+  /* Цен здесь нет (отгрузка без Sales) — сумма отмены не ноль, а скрыта: закрытый заказ с платой за отмену становился Cancelled, и $372 долга
+     пропадали (аудит 28.12.2026, №4). Как было, так и остаётся. */
+  if(salesPricesHidden(o))next=['closed','cancelled'].includes(old)?old:(o.statusDates.closed?'closed':old);
+  else next=charge>0?'closed':'cancelled';
+  if(next==='closed'){o.statusDates.done=day;o.statusDates.closed=day;if(old!=='closed'&&typeof finReleaseCancelled==='function')finReleaseCancelled(o,true);}
   /* Как ручная отмена заказа: оплата по нему возвращается на депозит клиента. */
-  else{o.statusDates.cancelled=day;if(old!=='cancelled'&&typeof finReleaseOrder==='function')finReleaseOrder(o.id);}
+  else if(next==='cancelled'){o.statusDates.cancelled=day;if(old!=='cancelled'&&typeof finReleaseCancelled==='function')finReleaseCancelled(o);}
  }else{
   delete o.statusDates.done;delete o.statusDates.closed;
   if(q.shipped>0){next='shipping';if(q.back>0&&!o.statusDates.shipping)o.statusDates.shipping=now;}
@@ -82288,6 +82463,27 @@ function repRowFits(row,c){
  const hit=serviceRateTierFor(t.work,c.mm);
  return !!hit&&hit.id===t.tail;
 }
+/* Работа строки начислений — тем именем, каким её пишет маршрут стекла (s.works). Пусто — маршрут её по имени не называет. */
+function repRowWorkId(row,l){
+ const p=String(row&&row.key||'').split(':');
+ if(p[0]==='EDGE')return p[1];
+ if(p[0]==='FEATURE')return salesFeatureWorkId(p[1]);
+ if(p[0]==='MI')return p[1]==='hole'?'hole:'+p[2]:p[1];
+ if(p[0]==='EXTRA'){const id=salesExtraIdOfKey(row.key),x=(l&&l.extraServices||[]).find(x=>x.id===id);return x&&x.rateId||'';}
+ return '';
+}
+/* Чьи стёкла делают работу строки и какую долю её количества: ключ стекла → доля, в сумме 1. Стёкла — те, в чьём маршруте на этой станции
+   есть эта работа; Sandblast — по числу своих поверхностей из «· #1, #4». null — маршрут работу не называет: делить не по чему. */
+function repRowShares(row,l,lw,station){
+ const work=repRowWorkId(row,l),mine=work?lw.comps.filter(c=>repRowFits(row,c)&&((lw.visits&&lw.visits.get(c.key))||[]).some(s=>s.code===station&&s.works.includes(work))):[];
+ if(!mine.length)return null;
+ const faces=/^FEATURE:sandblast/.test(row.key)?(String(row.label).match(/#\d+/g)||[]).map(x=>+x.slice(1)):[],n=mine.map(c=>{const own=salesGlassSurfaces(c.pane,c.index,c.ply);return faces.filter(f=>own.includes(f)).length;});
+ const sum=n.reduce((a,b)=>a+b,0),even=n.some(x=>!x),out=new Map(mine.map((c,i)=>[c.key,even?1/mine.length:n[i]/sum]));out.work=work;return out;
+}
+/* В этом заходе (step — шаг маршрута) работа делается; шага у скана нет — считаем, что да. */
+function repVisitDoes(lw,key,station,step,work){
+ const s=Number.isInteger(step)?((lw.visits&&lw.visits.get(key))||[])[step]:null;return !s||s.code!==station||s.works.includes(work);
+}
 
 /* Расчёт строки заказа тяжёлый (форма, план резки) — одна позиция считается
    один раз, сколько бы её стёкол ни отсканировали. Прайс правят в Master
@@ -82342,11 +82538,13 @@ function repGlassWork(g,station,visit){
  const does=(c,w)=>((lw.visits&&lw.visits.get(c.key))||[]).some(s=>s.code===station&&s.works.includes(w));
  lw.rows.forEach(x=>{
   if(x.station!==station||!repRowFits(x.row,me))return;
-  const p=String(x.row.key).split(':'),w=p[0]==='EDGE'?p[1]:'';
-  if(w&&!does(me,w))return;
+  /* Две работы одной станции на разных стёклах (Sandblast Full на #1, Pattern на #4) делились между обоими: 6.25 + 6.25 ft² вместо 12.5
+     (аудит 28.12.2026, А6). Работу маршрут по имени не называет — как раньше, поровну всем стёклам станции. */
+  const by=repRowShares(x.row,g.l,lw,station),w=by?by.work:String(x.row.key).split(':')[0]==='EDGE'?repRowWorkId(x.row,g.l):'';
+  if(w&&!does(me,w)||by&&!by.has(me.key))return;
   if(only&&(w&&only.any.has(w)?!only.mine.has(w):!only.first))return;
   const mates=lw.comps.filter(c=>repRowFits(x.row,c)&&(!w||does(c,w))&&stationRouteOf({o:g.o,l:g.l,c,unit:g.unit}).codes.includes(station)).length||1;
-  const qty=x.row.basis/mates;
+  const qty=by?x.row.basis*by.get(me.key):x.row.basis/mates;
   /* Операция без хвоста толщины («Flat Polish · 10 mm» → «Flat Polish») и числа панелей лами-полировки:
      толщина — своё поле, по ней и так можно разбить. */
   works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,''),unit:x.row.unit,qty,usd:x.rate==null?null:qty*x.rate});
