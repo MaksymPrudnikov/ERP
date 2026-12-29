@@ -86,8 +86,11 @@ function invOffcutRows(){
 let invOffcutGoneCache=null;
 function invOffcutGone(){
  if(!storageDepth&&invOffcutGoneCache&&invOffcutGoneCache.rev===storageBaseRev)return invOffcutGoneCache.out;
- /* Скан целого листа про куски ничего не говорит; без записи листа (до inventory-1.0) — лист ищется по раскрою. */
- const factsOf=invOffcutFacts(invCutSheets(invCutScans().filter(s=>!s.sheet||s.sheet.stock))),out=new Map();
+ /* Скан целого листа про куски ничего не говорит. Скан без записи листа (стекло из стока, сканы до inventory-1.0) — только если стекло лежит в
+    раскрое на куске S-: иначе invCutSheets ради него собирал указатель по всем раскроям. */
+ const onOffcut=new Set();
+ (DB.cutPlan||[]).forEach(p=>{if(p&&!p.reset&&Array.isArray(p.groups))p.groups.forEach(g=>g.sheets.forEach(s=>{if(/^S-/.test((s.size||g.sheet||{}).key||''))s.pieces.forEach(x=>onOffcut.add(x.piece));}));});
+ const factsOf=invOffcutFacts(invCutSheets(invCutScans().filter(s=>s.sheet?s.sheet.stock:onOffcut.has(s.piece)))),out=new Map();
  (DB.stockOffcut||[]).forEach(r=>{const f=factsOf(r);if(f.gone)out.set(r.id,f.gone==='Used'?f.u.batch||'':'');});
  if(!storageDepth)invOffcutGoneCache={rev:storageBaseRev,out};
  return out;

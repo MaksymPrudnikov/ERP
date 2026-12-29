@@ -179,8 +179,9 @@ function invReservedSheets(byPiece){
    Лопнул кусок S- со стеллажа — это не лист (как в журнале листов): с
    withStock такие записи приходят с номером куска (erp/inventory/offcuts). */
 function invBreaks(withStock){
+ const plans=new Map();(DB.cutPlan||[]).forEach(p=>{if(p&&!plans.has(p.batch))plans.set(p.batch,p);});
  return (DB.sheetBreak||[]).map(x=>{
-  const plan=cutPlanFor(x.batch),g=plan&&Array.isArray(plan.groups)&&plan.groups.find(y=>y.glass===x.glass),sh=g&&g.sheets.find(s=>s.no===x.sheet),z=sh&&(sh.size||g.sheet);
+  const plan=plans.get(x.batch),g=plan&&Array.isArray(plan.groups)&&plan.groups.find(y=>y.glass===x.glass),sh=g&&g.sheets.find(s=>s.no===x.sheet),z=sh&&(sh.size||g.sheet);
   const own=z?invPlanSize(z):null,size=invPlanSize(x)||own,stock=x.stock?x.stock:own&&size&&/^S-/.test(z.key||'')&&own.w===size.w&&own.h===size.h?z.key:'';
   return {x,size,stock};
  }).filter(b=>withStock||!b.stock);
