@@ -670,10 +670,15 @@ function stationAsmJoin(rec,g,station,want){
  const mu=stationUnitMerge(g.o,g.l),lam=salesRouteStationOf('lamination','LAM');
  if(station!==mu&&!(station===lam&&g.c.ply))return;
  const expected=stationAssemblyKeys(g,station),index=stationPieceIndex(),me={key:g.c.key,unit:g.unit};
- const open=stationAsms(g.o,g.l,station,index).filter(a=>!a.complete&&!a.broken&&!a.lites.has(g.c.key)&&!a.recs.includes(rec)&&[...a.lites.keys()].every(k=>expected.includes(k))&&stationAsmFits(a,g.o,g.l,index,me));
+ /* Стекло на Hold сходится только со своим юнитом, отменённое — ни с чем: отложенный лайт вставал в пару к хорошему, и годный пакет числился
+    на Hold (аудит 28.12.2026, Ц5). */
+ const holdOf=id=>(g.l.heldUnits||[]).find(h=>h.pieces.includes(id))||null,mine=holdOf(g.id),gone=unitCancelledSet(g.o),mates=a=>a.recs.every(r=>holdOf(r.piece)===mine&&!gone.has(r.piece));
+ const open=stationAsms(g.o,g.l,station,index).filter(a=>!a.complete&&!a.broken&&!a.lites.has(g.c.key)&&!a.recs.includes(rec)&&[...a.lites.keys()].every(k=>expected.includes(k))&&mates(a)&&stationAsmFits(a,g.o,g.l,index,me));
  rec.asm=want==='new'?rec.id:want&&open.some(a=>a.asm===want)?want:open.length?open[0].asm:rec.id;
  const all=stationAsms(g.o,g.l,station,index),a=all.find(x=>x.asm===rec.asm);
  if(!a||!expected.every(k=>a.lites.has(k)))return;
+ /* Сошлись — едут вместе: тара у всех та, куда положили последнее (сменили долли между плитами — половина ламината числилась на старой, Ц11). */
+ if(rec.on)a.recs.forEach(r=>{r.on=rec.on;});
  if(station!==mu){a.recs.forEach(r=>{r.joined=true;});return;}
  /* Номер — офисный, того места, что напечатано на стекле, отсканированном в сборку первым («Unit 3 of 4» — третий номер строки; владелец,
     28.12.2026: «По первому стеклу, номер из офиса»). У стекла Recut своего места нет — смотрим следующее. Занят — первый свободный: так
@@ -707,6 +712,11 @@ function stationMatesAt(g,station){
  if(mu&&route.indexOf(mu)>=0&&is>route.indexOf(mu))return stationUnitMates(g,mu);
  if(g.c.ply&&route.indexOf(lam)>=0&&is>route.indexOf(lam))return stationPlyMates(g);
  return [];
+}
+/* Номер на стикере юнита: U- офиса; у собранного сверх заказа его нет — номер стекла, его скан ведёт весь юнит. */
+function stationUnitLabel(o,l,unit){
+ const id=unitIdAt(o.id,l.id,unit);if(id||!(unit>l.qty))return id;
+ const mu=stationUnitMerge(o,l),a=mu&&stationAsms(o,l,mu).find(x=>x.unit===unit&&!x.broken);return a?[...a.lites.values()][0]:'';
 }
 /* Скан стикера U-: после станции слияния — весь юнит с этим номером. */
 function stationUnitCheck(station,code){

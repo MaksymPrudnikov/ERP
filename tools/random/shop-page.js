@@ -14,7 +14,7 @@ module.exports=function(){
   tab='sales';const c=cust||F.customer();salesOrderNew('order');salesSetUnitType(/igu/.test(type)?'double':'single');
   const m=soDraft.makeups[0],g=glassProductByCode('6CLEAR'),lam=pn=>{pn.category='laminated';['outer','inner'].forEach(k=>Object.assign(pn.laminated[k],{glassProductId:g.id,thicknessMm:6,heatTreatmentId:type==='lamiFT'?'HT-FT':'HT-AN'}));};
   m.panes.forEach(p=>{p.glassProductId=g.id;p.thicknessMm=6;p.priceOverride=5.55;p.heatTreatmentId=type==='singleAN'?'HT-AN':'HT-FT';p.heatSoak=false;});m.cavities.forEach(x=>{x.priceOverride=3.1;});
-  if(/lami/.test(type))lam(m.panes[type==='iguLami'?1:0]);
+  if(/lami/i.test(type))lam(m.panes[type==='iguLami'?1:0]);
   soDraft.makeups[0]=normalizeOrderMakeup(m,0);soDraft.lines=[];
   const n=ch(0.4)?2:1;for(let i=0;i<n;i++){const l=normalizeSalesOrderLine({makeupId:soDraft.makeups[0].id,width16:int(20,60)*16,height16:int(20,70)*16,qty:qty||int(1,4)});soDraft.lines.push(l);salesEnsureLineShape(l);salesLineChargeRows(l).forEach(r=>{salesEnsureChargePricing(l,r).orderRate=0.013;});}
   salesApplyCustomerDefaults(c.id);soDraft.customerPo='FZ-'+int(1,9999);if(!salesOrderSave())throw Error('save: '+F.lastAlert);const id=soDraft.id;salesDraftDrop();F.mine.add(id);return id;

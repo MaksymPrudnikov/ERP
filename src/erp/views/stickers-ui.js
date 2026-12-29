@@ -187,26 +187,35 @@ function stkBatchLayouts(){
  const d=stkDialog,x=d&&stkBatchView(d);if(!x||!x.laid||!x.sheets.length)return;
  if(typeof cutPrintLayouts==='function'&&cutPrintLayouts(d.batchNo,x.sheets)){d.notice=x.sheets.length+' layout'+(x.sheets.length===1?'':'s')+' sent';stkBatchRender();}
 }
+/* Отменённые юниты стикеров не получают: по стикеру режут из стока (аудит 28.12.2026, Ц13). Номер юнита — у собранного свой, у остальных — место
+   его стёкол. */
+function stkUnitsGone(o,l,comps){
+ const gone=unitCancelledSet(o),out=new Set();if(!gone.size)return out;
+ const map=glassPieceMap(o.id),mu=stationUnitMerge(o,l),asms=mu?stationAsms(o,l,mu).filter(a=>a.unit&&!a.broken):[],built=new Set(asms.flatMap(a=>[...a.lites.values()]));
+ asms.forEach(a=>{if([...a.lites.values()].every(p=>gone.has(p)))out.add(a.unit);});const live=new Set(asms.filter(a=>!out.has(a.unit)).map(a=>a.unit));
+ for(let n=1;n<=l.qty;n++){const ps=comps.map(c=>{const r=map.get(c.key);return r&&r.ids[n-1];}).filter(p=>p&&!built.has(p));if(!live.has(n)&&ps.length&&ps.every(p=>gone.has(p)))out.add(n);}
+ return out;
+}
 function stkDialogJobs(){
  const d=stkDialog;if(!d)return {jobs:[],error:''};
  if(d.mode==='batch'){const x=stkBatchView(d);return {jobs:x?x.selected:[],error:x?x.error:''};}
  const o=salesRecord(d.orderId);if(!o)return {jobs:[],error:''};
- const jobs=[];
+ const jobs=[],gone=unitCancelledSet(o),pieces=glassPieceMap(o.id),live=(c,unit)=>!gone.has(glassPieceAt(pieces.get(c.key),unit));
  for(const row of stkOrderRows(o)){
   const x=d.rows[row.key];if(!x||!x.on)continue;
   const label=row.kind==='recut'?'Recut '+row.r.no:'Line '+(row.li+1);
   if(d.type==='unit'){
    if(row.kind!=='line'||row.comps.length<2)continue;
    const units=stkParseUnits(x.units,row.l.qty);if(!units)return {jobs,error:label+': units 1 to '+row.l.qty};
-   units.forEach(unit=>jobs.push({type:'unit',o,l:row.l,unit}));continue;
+   const off=stkUnitsGone(o,row.l,row.comps);units.filter(u=>!off.has(u)).forEach(unit=>jobs.push({type:'unit',o,l:row.l,unit}));continue;
   }
   const comps=x.which==='all'?row.comps:row.comps.filter(c=>c.key===x.which);
   if(row.kind==='recut'){
    const ks=stkParseUnits(x.units,row.r.qty);if(!ks)return {jobs,error:label+': pieces 1 to '+row.r.qty};
-   ks.forEach(k=>comps.forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit:'R'+row.r.no+'.'+k})));continue;
+   ks.forEach(k=>comps.filter(c=>live(c,'R'+row.r.no+'.'+k)).forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit:'R'+row.r.no+'.'+k})));continue;
   }
   const units=stkParseUnits(x.units,row.l.qty);if(!units)return {jobs,error:label+': units 1 to '+row.l.qty};
-  units.forEach(unit=>comps.forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit})));
+  units.forEach(unit=>comps.filter(c=>live(c,unit)).forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit})));
  }
  return {jobs,error:''};
 }

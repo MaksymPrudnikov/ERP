@@ -110,7 +110,7 @@ function floorCard(code,p,today){
     (прежде — проход всех сканов года на каждый день периода). */
  const brokenBy=new Map(),ncrBy=new Map(),add=(m,d,n)=>m.set(d,(m.get(d)||0)+n);
  (DB.stationScan||[]).forEach(s=>{if(s.station!==code||!s.broken||s.undoneAt)return;const d=repDay(s.at);if(d>=r.from&&d<=r.to)add(brokenBy,d,1);});
- if(typeof stationCutCode==='function'&&code===stationCutCode())(DB.sheetBreak||[]).forEach(b=>{const d=b.at?repDay(b.at):'';if(d>=r.from&&d<=r.to)add(brokenBy,d,1);});
+ if(typeof stationCutCode==='function'&&code===stationCutCode())(DB.sheetBreak||[]).forEach(b=>{const d=b.at&&!b.undoneAt?repDay(b.at):'';if(d>=r.from&&d<=r.to)add(brokenBy,d,1);});
  (DB.ncr||[]).forEach(n=>{if(n.where!==code||!n.createdAt)return;const d=repDay(n.createdAt);if(d>=r.from&&d<=r.to)add(ncrBy,d,(n.glass||[]).reduce((k,g)=>k+(+g.qty||1),0));});
  const sumOf=m=>[...m.values()].reduce((n,v)=>n+v,0),broken=sumOf(brokenBy),ncr=sumOf(ncrBy);
  const people=new Set(list.map(f=>f.personId).filter(Boolean)).size;

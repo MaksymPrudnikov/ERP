@@ -18,7 +18,8 @@
 DEFAULT.consumableEvent=[];
 if(!Array.isArray(DB.consumableEvent))DB.consumableEvent=[];
 const CONS_TABLES=[['spacerVariant','Spacers','ft'],['sealantProduct','Sealants','kg'],['gasProduct','Gas','kg'],['iguPart','IGU parts','kg']];
-const CONS_RESERVE_STATES=['new','verified','batched'];
+/* shipping — отгружена часть, остальные пакеты ещё собирать (аудит 28.12.2026, Ц10). */
+const CONS_RESERVE_STATES=['new','verified','batched','shipping'];
 const CONS_FT_PER_M=1/0.3048;
 /* Физические переводы — не нормы цеха (аудит 25.10.2026, I-4): длина и вес. */
 const CONS_PHYS={ft:['len',1],inch:['len',1/12],m:['len',CONS_FT_PER_M],kg:['kg',1],lb:['kg',0.45359237]};
@@ -51,10 +52,13 @@ function consPerUnit(line,order){
 }
 /* Собранные на IGU юниты: сборка (asm) — один юнит; позиция — по её стеклу. */
 function consAssembled(){
- const index=stationPieceIndex(),asm=new Map();
+ const index=stationPieceIndex(),asm=new Map(),bad=new Set();
+ (DB.stationScan||[]).forEach(s=>{if(s.broken&&!s.undoneAt)bad.add(s.piece);});
  (DB.stationScan||[]).forEach(s=>{
+  /* Разбитый собранный пакет — расход, но не готовый юнит: на новый рамка нужна снова. */
+  if(!s.undoneAt&&s.asm&&bad.has(s.piece)&&asm.has(s.asm))asm.get(s.asm).broken=true;
   if(s.undoneAt||s.broken||!s.asm||!s.unit||asm.has(s.asm))return;
-  const hit=index.get(s.piece);if(hit)asm.set(s.asm,{orderId:hit.orderId,lineId:hit.lineId,piece:s.piece,at:s.at,by:s.by||'',scan:s.id,asm:s.asm});
+  const hit=index.get(s.piece);if(hit)asm.set(s.asm,{orderId:hit.orderId,lineId:hit.lineId,piece:s.piece,at:s.at,by:s.by||'',scan:s.id,asm:s.asm,...(bad.has(s.piece)?{broken:true}:{})});
  });
  return [...asm.values()];
 }
@@ -98,7 +102,7 @@ function consRows(){
  const built=new Map(),gone=new Map(),goneOf=o=>{if(!gone.has(o.id))gone.set(o.id,unitCancelledSet(o));return gone.get(o.id);};
  consAssembled().forEach(a=>{
   const o=salesRecord(a.orderId),l=o&&(o.lines||[]).find(x=>x.id===a.lineId);if(!l)return;
-  if(!goneOf(o).has(a.piece))built.set(o.id+'|'+l.id,(built.get(o.id+'|'+l.id)||0)+1);
+  if(!a.broken&&!goneOf(o).has(a.piece))built.set(o.id+'|'+l.id,(built.get(o.id+'|'+l.id)||0)+1);
   perOf(o,l).forEach((q,k)=>{const[t,...id]=k.split(':'),x=row(t,id.join(':'));if(Number.isFinite(q))x.used+=q;else x.unknown++;});
  });
  (DB.salesOrder||[]).forEach(o=>{if(salesIsDraft(o))return;

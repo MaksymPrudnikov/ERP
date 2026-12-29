@@ -46,7 +46,10 @@ function purIsReplacement(row){return purNameKey(row.resolution)==='replacement'
 function purReceived(p,l,exclude){
  const all=purReceiptRows(p.id,l.id,exclude),rows=all.filter(x=>!x.l.replacement),match=rows.filter(x=>purUnit(x.l.unit)===purUnit(l.unit)&&purReceiptGlassMatches(x.l,l)&&purReceiptSupplierMatches(x.r,p));
  const received=match.reduce((n,x)=>n+(x.l.qty||0),0),ordered=purNumber(l.qty),unknown=rows.some(x=>x.l.qty==null||purUnit(x.l.unit)!==purUnit(l.unit)||!purReceiptGlassMatches(x.l,l)||!purReceiptSupplierMatches(x.r,p));
- const replaceDue=all.filter(x=>purIsReplacement(x.l)).reduce((n,x)=>n+purBroken(x.l,l),0),replaceArrived=all.filter(x=>x.l.replacement).reduce((n,x)=>n+(x.l.qty||0),0);
+ /* Долг по замене — по тем же правилам, что обычная приёмка: свой поставщик, стекло и единица. Чужая поставка закрывала его, хотя окно обещало
+    обратное (аудит 28.12.2026, А5). */
+ const own=x=>purReceiptSupplierMatches(x.r,p)&&purReceiptGlassMatches(x.l,l);
+ const replaceDue=all.filter(x=>own(x)&&purIsReplacement(x.l)).reduce((n,x)=>n+purBroken(x.l,l),0),replaceArrived=all.filter(x=>x.l.replacement&&own(x)&&purUnit(x.l.unit)===purUnit(purReplaceUnit(l))).reduce((n,x)=>n+(x.l.qty||0),0);
  return {received,ordered,remaining:ordered==null?null:ordered-received,unknown,damaged:match.reduce((n,x)=>n+(x.l.damaged||0),0),sheets:all.reduce((n,x)=>n+(x.l.actualSheets||0),0),damagedSheets:all.reduce((n,x)=>n+(x.l.damagedSheets||0),0),
   replaceDue,replaceArrived,replaceLeft:Math.max(0,replaceDue-replaceArrived),replaceUnit:purReplaceUnit(l),rows:all};
 }
@@ -108,7 +111,7 @@ function purFulfilWarnings(kind,d){
  if(request&&(request.voidAt||request.poId!==d.poId))a.push('Review the delivery request link.');
  if(p&&!purReceiptSupplierMatches(d,p))a.push('Supplier differs from the PO. Review the link; this receipt does not reduce its balance.');
  d.lines.forEach((l,i)=>{const n='Line '+(i+1)+': ',pl=p&&p.lines.find(x=>x.id===l.poLineId);
-  if(l.replacement){if(pl&&kind==='receipt'){const r=purReceived(p,pl,d.id);if((l.qty||0)>r.replaceLeft)a.push(n+'more replacement than broken glass waiting.');}return;}
+  if(l.replacement){if(pl&&kind==='receipt'){const r=purReceived(p,pl,d.id);if(!purReceiptGlassMatches(l,pl))a.push(n+'Glass differs from the PO line. The replacement is still waiting.');else if(purUnit(l.unit)!==purUnit(r.replaceUnit))a.push(n+'unit differs from the broken glass. The replacement is still waiting.');else if((l.qty||0)>r.replaceLeft)a.push(n+'more replacement than broken glass waiting.');}return;}
   if(pl&&!purReceiptGlassMatches(l,pl))a.push(n+'Glass differs from the PO line. Review the link; it does not reduce the ordered glass balance.');
   if(l.poLineId&&!pl)a.push(n+'PO line no longer exists. The saved description remains.');
   if(l.damaged>l.qty&&l.qty!=null)a.push(n+'damaged quantity exceeds the received quantity.');

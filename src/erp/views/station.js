@@ -799,8 +799,7 @@ function stationQueueData(){
  const recuts=[];
  (DB.recut||[]).forEach(r=>{
   const o=salesRecord(r.orderId);if(!o||['cancelled','closed'].includes(o.status))return;
-  const active=glassBatchActive(r.orderId),l=(o.lines||[]).find(x=>x.id===r.lineId);
-  const n=recutSlots(r).filter(x=>!active.has(x.key+'|'+x.unit)).length;
+  const l=(o.lines||[]).find(x=>x.id===r.lineId),n=recutWaiting(r).length;
   if(n)recuts.push({o,r,l,n});
  });
  return {cards,bring:[...bring.values()],recuts};

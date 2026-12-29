@@ -89,8 +89,10 @@ function shippingUnits(o,opts){
   const held=unitHeldSet(l);
   const fixed=reserved.filter(i=>i.lineId===l.id),taken=new Set(fixed.map(i=>i.unit)),labels=new Set(fixed.map(i=>i.label)),candidates=[];
   const mu=stationUnitMerge(o,l),keys=stationLineKeys(o,l);
-  if(mu){stationAsms(o,l,mu,index,{scans:ctx.asm.get(o.id+'|'+l.id)||[],broken:ctx.broken}).filter(a=>a.complete&&!a.broken&&a.unit>0&&a.unit<=l.qty).forEach(a=>{
-   if(keys.every(k=>a.lites.has(k)))candidates.push({unit:a.unit,label:unitIdAt(o.id,l.id,a.unit),pieces:[...a.lites.values()]});
+  if(mu){stationAsms(o,l,mu,index,{scans:ctx.asm.get(o.id+'|'+l.id)||[],broken:ctx.broken}).filter(a=>a.complete&&!a.broken&&a.unit>0).forEach(a=>{
+   /* Собран сверх заказа (Recut «Whole unit», а старый юнит бракованным не отметили): своего номера в заказе нет, место — свободное, подпись — номер
+      его стекла. Раньше Shipping его не видел, и скид не грузился (аудит 28.12.2026, Ц3). */
+   if(keys.every(k=>a.lites.has(k)))candidates.push({unit:a.unit<=l.qty?a.unit:0,label:unitIdAt(o.id,l.id,a.unit)||[...a.lites.values()][0],pieces:[...a.lites.values()]});
   });}else if(keys.length===1){
    const rec=(pieceMap=pieceMap||glassPieceMap(o.id)).get(keys[0]);if(rec){
     rec.ids.forEach((id,n)=>{if(id)candidates.push({unit:n+1,label:id,pieces:[id]});});
