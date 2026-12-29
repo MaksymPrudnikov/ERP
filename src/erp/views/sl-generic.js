@@ -84,6 +84,11 @@ function slTable(scope,o){
  }finally{slScopeNow=was;}
  return `<div class="sl-generic" data-sl-scope="${esc(scope)}">${html}</div>`;
 }
+/* Число ячейки для фильтра, сортировки и Excel. Дюймовая дробь — дробью: «1/2″» было 12, «5/8″» — 58 (аудит 28.12.2026, №16). */
+function slCellNum(s){
+ const t=String(s),minus=/^\s*[−-]/.test(t),f=/(?:(\d+)[ \u00a0-])?(\d+)\/(\d+)/.exec(t);
+ const n=f&&+f[3]?(+f[1]||0)+f[2]/f[3]:parseFloat(t.replace(/[^\d.\-]/g,''));return Number.isFinite(n)?(minus?-Math.abs(n):n):'';
+}
 /* Готовая таблица экрана — заголовки [[ключ, подпись, класс]] и строки HTML —
    на движок Sales без переписывания строк: значения для фильтра и сортировки —
    текст ячеек (у колонок с классом n — число). Колонка без подписи в конце —
@@ -95,7 +100,7 @@ function slHtmlTable(scope,head,body,o){
  const empty=trs.length&&!data.length?trs[0].textContent.trim():o.empty;
  const acts=head.length&&!head[head.length-1][1];
  const list=data.map(tr=>({html:tr.outerHTML,tds:[...tr.children].map(td=>td.textContent.replace(/\s+/g,' ').trim())}));
- const num=s=>{const n=parseFloat(String(s).replace(/[^\d.\-]/g,''));return Number.isFinite(n)?(/^\s*[−-]/.test(s)?-Math.abs(n):n):'';};
+ const num=slCellNum;
  return slTable(scope,Object.assign({list,rowHTML:x=>x.html,lastTd:acts?-1:undefined,empty},o,{
   columns:()=>head.slice(0,acts?-1:head.length).map(([k,label,cls],i)=>{const n=/\bn\b/.test(cls||'');return {k,label,type:n?'number':'text',td:i,v:x=>n?num(x.tds[i]):x.tds[i]};})}));
 }
@@ -125,7 +130,7 @@ function slFromTable(scope,html,o){
  });
  const emptyRow=rows.find(tr=>tr.children.length===1&&tr.children[0].colSpan>1);
  const foot=[...tb.querySelectorAll('tfoot tr')].map(tr=>tr.outerHTML).join('');
- const num=s=>{const n=parseFloat(String(s).replace(/[^\d.\-]/g,''));return Number.isFinite(n)?(/^\s*[−-]/.test(s)?-Math.abs(n):n):'';};
+ const num=slCellNum;
  const attrs=[...tb.attributes].filter(a=>a.name!=='class'&&a.name!=='style').map(a=>` ${a.name}="${esc(a.value)}"`).join('');
  const cls=[...tb.classList].filter(c=>c!=='sl-table').join(' ');
  /* Галочка «все» в заголовке первой колонки — рядом с ⚙. */

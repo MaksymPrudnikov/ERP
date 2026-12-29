@@ -123,14 +123,14 @@ module.exports=async function({page,eq,ok}){
  }),{sheets:true,panelAtOpen:false,panelAfterPen:true,fullShown:true,saved:true,reopened:true,panelAfterReopen:false});
 
  /* Владелец, 24.12.2026: заметка заказа — для своих, «клиенту такое не показывать». */
- eq('Order notes: Work order prints the note, Quote, Proforma, Order confirmation and Invoice do not until it is ticked; a set saved before is unticked once, a later tick stays',await t.p.evaluate(()=>{
+ eq('Order notes stay in the office: no form prints them until ticked, Work order has its own tick; a set saved before is unticked, a later tick stays',await t.p.evaluate(()=>{
   docFixture();const on=(k,opts)=>docPages(docBuildModel(k,soDraft,opts||docDefaultOptions(k))).some(p=>p.items.some(x=>x.t==='text'&&String(x.s).includes('Rear entrance'))),sale=['quote','proforma','confirmation','invoice'];
-  const base=sale.map(k=>on(k)),shop=on('workOrder'),ticked=sale.map(k=>on(k,Object.assign(docDefaultOptions(k),{notes:true})));
+  const base=sale.map(k=>on(k)),shop=[on('workOrder'),on('workOrder',Object.assign(docDefaultOptions('workOrder'),{shopNotes:true}))],ticked=sale.map(k=>on(k,Object.assign(docDefaultOptions(k),{notes:true})));
   const fix=DB.dataFix;sale.concat('workOrder').forEach(k=>{DB.documentSettings[k]=docCleanOptions(k,{notes:true,makeupFull:true});});
   DB.dataFix=13;applyDataFixes();const saved=sale.map(k=>on(k)),kept=DB.documentSettings.quote.makeupFull,shopSaved=on('workOrder');
   DB.documentSettings.quote.notes=true;applyDataFixes();const own=on('quote');
   DB.dataFix=fix;DB.documentSettings={};return {base,shop,ticked,saved,kept,shopSaved,own};
- }),{base:[false,false,false,false],shop:true,ticked:[true,true,true,true],saved:[false,false,false,false],kept:true,shopSaved:true,own:true});
+ }),{base:[false,false,false,false],shop:[false,true],ticked:[true,true,true,true],saved:[false,false,false,false],kept:true,shopSaved:false,own:true});
 
  await t.p.evaluate(()=>{docFixture();render();docOpen('proforma');window.docPrintCount=docPrintPrepare();});
  await t.p.emulateMedia({media:'print'});

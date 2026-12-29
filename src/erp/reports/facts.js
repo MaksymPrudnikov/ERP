@@ -143,7 +143,7 @@ function repGlassWork(g,station,visit){
   const qty=by?x.row.basis*by.get(me.key):x.row.basis/mates;
   /* Операция без хвоста толщины («Flat Polish · 10 mm» → «Flat Polish») и числа панелей лами-полировки:
      толщина — своё поле, по ней и так можно разбить. */
-  works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,''),unit:x.row.unit,qty,usd:x.rate==null?null:qty*x.rate});
+  works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,''),unit:x.row.unit,qty,usd:x.rate==null||salesPricesHidden(g.o)?null:qty*x.rate});
  });
  return {area:area>0?area:null,mm:me.mm,heat:me.heat,unitType:lw.unitType,maker:repMaker(me.glassId),works};
 }

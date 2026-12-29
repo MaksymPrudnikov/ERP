@@ -124,8 +124,9 @@ function archColsJoin(parts){
    функции фактов, ARCH_GENS или расчёт части, поднимает её руками — все
    месяцы пересчитаются один раз, на каждом компьютере и на сервере.
    2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026).
-   3 — день вечернего заказа по Торонто, свой налог не продажа, On account без возвратов (аудит 22.12.2026). */
-const ARCH_RULES=3;
+   3 — день вечернего заказа по Торонто, свой налог не продажа, On account без возвратов (аудит 22.12.2026).
+   4 — работа станции — своему стеклу (Sandblast двух стёкол), заказ в USD без денег в Products · sold (аудит 28.12.2026). */
+const ARCH_RULES=4;
 const ARCH_ALL=Object.keys(ARCH_GENS);
 function archFactsGet(keys){return storageIdbTx(['facts'],'readonly',tx=>{const st=tx.objectStore('facts'),out={v:new Array(keys.length)};keys.forEach((k,i)=>{st.get(k).onsuccess=e=>{out.v[i]=e.target.result;};});return out;}).then(o=>o.v);}
 /* Запись месяца: заголовок последним — без него столбцы не читаются. Диск

@@ -361,6 +361,8 @@ function repTouch(r){r.updatedAt=new Date().toISOString();}
 function repBlank(folder){return repClean({name:'New report',folder:folder||'',ownerId:repMe(),share:'me',createdAt:new Date().toISOString(),date:{preset:'thisMonth'},pages:[{name:'Page 1',widgets:[repW('table','glass',{dims:['station'],metrics:['count']})]}]});}
 function repCopyOf(src){
  const r=repClean(JSON.parse(JSON.stringify(src)));r.id=repUid('RP');r.name=(src.name+' · copy').slice(0,120);r.ownerId=repMe();r.share='me';r.createdAt=new Date().toISOString();
+ /* На экраны (Show on) копию ставит администратор: она появлялась на Board и в Overview сама (№10). */
+ r.screens={stations:[],people:[]};
  r.pages.forEach(p=>{p.id=repUid('PG');p.widgets.forEach(w=>{w.id=repUid('W');});});return r;
 }
 /* Записать черновик: свой новый отчёт — любому с Reports, существующий —

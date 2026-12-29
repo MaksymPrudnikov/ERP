@@ -64,7 +64,8 @@ function xlsxBook(sheet,head,rows,foot){
 }
 /* Данные таблицы этого scope: колонки экрана, строки, итог. */
 function salesListExcelData(){
- const scope=salesListScope(),cols=salesListColumns(),all=salesListLastRows[scope]||[];
+ /* Колонки, которых человек на экране не видит (закупка без Cost & margin), в файл не идут (№12). */
+ const scope=salesListScope(),cols=salesListColumns().filter(c=>scope!=='mdSupply'||accessCost()||!MD_SUPPLY_COST_COLS.includes(c.k)),all=salesListLastRows[scope]||[];
  /* Галочки Sales: отмечены — только они. */
  const sel=scope==='sales'&&salesListSel.size?all.filter(r=>salesListSel.has(r.o.id)):all;
  const val=(r,c)=>{const v=salesListValue(r,c.k);if(v==null||v==='')return null;

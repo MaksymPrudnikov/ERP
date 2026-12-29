@@ -384,7 +384,9 @@ function docEndBlock(m){
  const C=DOC_COLOR,e=m.end,leftW=300,bx=376,bw=200;
  const left=e.left.map(s=>({label:s.label,lines:docWrap(s.text,7.6,false,leftW)}));
  const leftH=left.reduce((h,s)=>h+13+s.lines.length*10+6,0);
- const rowsH=e.rows?e.rows.length*12+(e.rows.some(r=>r.sep)?4:0):0;
+ /* Длинная подпись («No charge · remake for NCR1001 · order 76010», свой сбор) — в две строки, а не поверх суммы (аудит 28.12.2026, №11). */
+ const rowLines=r=>docWrap(r.label,7.8,!!r.strong,bw-20-(r.value?docTextWidth(r.value,7.8,!!r.strong)+8:0));
+ const rowsH=e.rows?e.rows.reduce((h,r)=>h+12+(rowLines(r).length-1)*9,0)+(e.rows.some(r=>r.sep)?4:0):0;
  const paidH=e.rows&&e.paid?4+e.paid.length*12:0,boxH=e.rows?10+rowsH+(e.grand?26:0)+paidH+(e.missing?10:0)+2:0;
  const depH=e.deposit?8+e.deposit.length*12+4:0;
  const rightH=(boxH?boxH+(depH?8:0):0)+depH;
@@ -398,7 +400,7 @@ function docEndBlock(m){
    let ty=ry+10;
    e.rows.forEach(r=>{
     if(r.sep){P.line(bx+10,ty,bx+bw-10,ty,{stroke:C.chip,lw:.5});ty+=4;}
-    P.text(bx+10,ty+8,r.label,{size:7.8,bold:!!r.strong});P.text(bx+bw-10,ty+8,r.value,{size:7.8,bold:!!r.strong,align:'right'});ty+=12;
+    const ls=rowLines(r);ls.forEach((x,k)=>P.text(bx+10,ty+8+k*9,x,{size:7.8,bold:!!r.strong}));P.text(bx+bw-10,ty+8,r.value,{size:7.8,bold:!!r.strong,align:'right'});ty+=12+(ls.length-1)*9;
    });
    if(e.grand){
     P.line(bx+10,ty+3,bx+bw-10,ty+3,{stroke:C.navy,lw:1.2});

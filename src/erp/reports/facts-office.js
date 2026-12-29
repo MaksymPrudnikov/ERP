@@ -17,7 +17,7 @@
    20.10.2026: «измерять результаты корректно день за днём, год за годом»).
    Без заказа — прайс сегодня. */
 function repGlassPrice(c,order){
- const spec=c&&c.spec||{},g=glassProductById(spec.glassProductId);if(!g)return null;
+ const spec=c&&c.spec||{},g=glassProductById(spec.glassProductId);if(!g||order&&salesPricesHidden(order))return null;
  const ht=mdById('heatTreatment',spec.heatTreatmentId),code=String(ht&&ht.code||'').toUpperCase();
  const v=salesGlassSalePrice(g,code==='FT'||code==='HS',order||null);
  return v==null||v===''||!Number.isFinite(+v)?null:+v;
@@ -222,9 +222,9 @@ function repQuoteFacts(){
   const base=ms.find(m=>!m.quoteRev)||ms[0],won=ms.find(m=>m.status==='won'),q=won||ms[ms.length-1],sent=ms.map(m=>m.sentAt||'').filter(Boolean).sort().pop()||'';
   const valid=q.validUntil||'',state=won?'Won':valid&&valid<today?'Expired':sent?'Sent':'Not sent',t=finOrderTotals(q),lines=q.lines||[];
   const units=lines.reduce((n,l)=>n+salesPositiveInt(l.qty,1),0),area=lines.reduce((n,l)=>{const a=salesLineAreas(l,q);return n+(a.valid?a.actual*salesPositiveInt(l.qty,1):0);},0);
-  const value=t&&t.complete?t.grand:null,order=won&&won.wonOrderId?(salesRecord(won.wonOrderId)||{}).businessNumber||(archiveKnown(won.wonOrderId)||{}).number||'':'';
+  const value=t&&t.complete&&!salesPricesHidden(q)?t.grand:null,order=won&&won.wonOrderId?(salesRecord(won.wonOrderId)||{}).businessNumber||(archiveKnown(won.wonOrderId)||{}).number||'':'';
   return {...repOrderInfo(q),id:g,at:base.createdAt||'',created:salesListIsoDay(base.createdAt),sent:salesListIsoDay(sent),validUntil:valid,quote:salesQuoteBaseNumber(base),customerId:q.customerId||'',
-   state,won:won?1:0,one:1,revisions:ms.length,units,area:area||null,value,wonValue:won?value:0,order};
+   state,won:won?1:0,one:1,revisions:ms.length,units,area:area||null,value,wonValue:won||salesPricesHidden(q)?value:0,order};
  });
  repQuoteCache={stamp,rows};
  return rows;

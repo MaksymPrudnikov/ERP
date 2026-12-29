@@ -439,7 +439,7 @@ function docBuildModelOf(kind,order,opts){
   const settled=invoice&&t.complete&&!review&&salesMoney(t.grand-docPaid(order,opts).paid)<=0;
   if(review)left.push({label:'Review required',text:'Negative order total. Please contact us to resolve it.'});
   if(opts.paymentInstructions&&!settled&&!review)left.push({label:'Payment',text:[company.paymentInstructions,'Please reference order '+number+' with your payment.'].filter(Boolean).join('\n')});
-  if(opts.notes&&order.notes)left.push({label:'Order notes',text:order.notes});
+  if((opts.notes||opts.shopNotes)&&order.notes)left.push({label:'Order notes',text:order.notes});
   let rows=null,grand=null,deposit=null;
   if(opts.totals){
    rows=[];
@@ -517,7 +517,7 @@ function docBuildModelOf(kind,order,opts){
   :'Please check sizes, makeups and quantities. Production starts after this confirmation is signed'+(depositFirst?' and the deposit is received.':'.');
   model.footerLeft=company.footerText||'';
  }else{
-  if(opts.notes&&order.notes)model.notes=order.notes;
+  if((opts.notes||opts.shopNotes)&&order.notes)model.notes=order.notes;
   model.footerLeft='Internal · no prices';
  }
  /* Order summary — в каждом бланке, где его отметили в Customize (пункт 14:

@@ -147,8 +147,10 @@ const DOC_FIELDS=[
  {k:'orderSummary',g:'Bottom',label:'Order summary',hint:'units, ft², kg',kinds:DOC_ALL,on:DOC_SHOP},
  {k:'payment',g:'Bottom',label:'Deposit or credit terms',kinds:DOC_SALE,on:DOC_SALE,as:{invoice:'Amount due and due date'}},
  {k:'paymentInstructions',g:'Bottom',label:'Payment instructions',kinds:DOC_ORDER_SALE,on:['proforma','invoice']},
- /* Заметка заказа — для своих: на бланках клиенту её нет, пока не отметят (владелец, 24.12.2026: «клиенту такое не показывать»). */
- {k:'notes',g:'Bottom',label:'Order notes',kinds:DOC_ALL,on:DOC_SHOP},
+ /* Заметка заказа — только офису: ни клиенту (24.12.2026), ни цеху (владелец, 28.12.2026: «добавят только к самому заказу, который видит офис,
+    но не как производство или клиент»). Печатается, только если отметили. У Work order — своё имя поля: прежняя отметка по умолчанию не тянется. */
+ {k:'notes',g:'Bottom',label:'Order notes',kinds:DOC_SALE,on:[]},
+ {k:'shopNotes',g:'Bottom',label:'Order notes',kinds:DOC_SHOP,on:[]},
  {k:'termsText',g:'Bottom',label:'Terms and conditions',kinds:DOC_SALE,on:DOC_SALE},
  {k:'signature',g:'Bottom',label:'Customer signature',kinds:DOC_SALE,on:['confirmation','quote']}
 ];

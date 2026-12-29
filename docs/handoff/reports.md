@@ -45,7 +45,8 @@
 (`erp_facts_get`) → расчёт; **PR, меняющий функции фактов, `ARCH_GENS` или расчёт части, поднимает `ARCH_RULES`
 руками**. Стартовые — `REP_SEED_VERSION`; долгий источник считается в фоне. Экраны — на действиях `onAct` (PR 5
 задания CSP, 14.11): кнопки виджета и пункты меню листа — `[функция, …аргументы]` (`repIcoBtn`, `repPageMenuHTML`),
-вкладки «Now / отчёт» на Overview и Board — `repScreenTabs(reps, cur, функция)`. Сторожа: `test/report-engine.js`,
+вкладки «Now / отчёт» на Overview и Board — `repScreenTabs(reps, cur, функция)`; отчёт там — как сохранён, с архивом и без нажатий
+(`repScreenOn`, 29.12). Previous period целых месяцев — целые месяцы (`repCompareRange`). Цен нет (`salesPricesHidden`) — деньги null, а не 0. Сторожа: `test/report-engine.js`,
 `report-builder`, `report-fixture`, `reports`; `node tools/sim-shop.js --check` и `tools/perf-year.js --reports`.
 
 **Открыто**: Reports не на движке списков Sales; сквозная аналитика R-1, R-2, R-7, R-8 — решение владельца; накладные
