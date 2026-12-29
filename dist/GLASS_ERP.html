@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YB2dxKC/gznsmEyopXfH1IbCduLv2/CEP8FgyLhuYnk=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WMSU7PLq03dGhDJJluY6mBIAqirSIysZ4JbffP3QH7g=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5324,7 +5324,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='bdd395daa01d',ERP_VERSION=50456;
+var ERP_BUILD='b090500553b2',ERP_VERSION=50457;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -38310,21 +38310,27 @@ function salesLiteAllowanceForOps(lite,ops,mm){
 /* Порядок припуска на кромке: правка ЛАЙТА → правка формы → таблица. У
    ламината 6+10 стороны доводят по-разному, и правка принадлежит конкретному
    стеклу, а не всей строке. */
-function salesLiteEdgeAllowanceOverride(shape,liteIndex,edgeId){
+/* parents — стороны, между которыми стоит дуга: без своего числа она берёт их, как и окно фигуры (аудит 28.12.2026, №11: 1/2 на A, B, C, D и
+   радиус на углу — окно показывало 41 × 61, а строка не резалась). */
+function salesLiteEdgeAllowanceOverride(shape,liteIndex,edgeId,parents){
   if(liteIndex!=null){
     var spec=shapeLiteSpec(shape,liteIndex),own=spec&&spec.edgeAllowances;
     if(own){
-      var v=ShapeModule.edgeAllowanceOverride({edgeAllowances:own},edgeId);
+      var v=ShapeModule.edgeAllowanceOverride({edgeAllowances:own},edgeId,parents);
       if(v!=null)return v;
     }
   }
-  return ShapeModule.edgeAllowanceOverride(shape,edgeId);
+  return ShapeModule.edgeAllowanceOverride(shape,edgeId,parents);
 }
 function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
-  var i,ar,manual;
+  var i,ar,manual,edges=null;
+  function arcSides(id){
+    if(String(id).indexOf('R:')!==0)return null;
+    edges=edges||salesShapePhysicalEdges(shape);var e=edges.find(function(x){return x.id===id;});return e&&e.parentEdges||null;
+  }
   for(i=0;i<groups.length;i++){
     ar=salesLiteAllowanceForOps(lite,groups[i].ops,mm);
-    manual=salesLiteEdgeAllowanceOverride(shape,liteIndex,groups[i].id);
+    manual=salesLiteEdgeAllowanceOverride(shape,liteIndex,groups[i].id,arcSides(groups[i].id));
     /* Предложение таблицы показываем рядом с полем ввода даже когда его
        перебили — иначе не видно, от чего цех отступил. */
     groups[i].allowanceAuto=ar.ok?ar.value:null;
