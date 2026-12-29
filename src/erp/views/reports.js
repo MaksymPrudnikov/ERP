@@ -17,7 +17,9 @@
 let repOpenId='',repPageId='',repEditOn=false,repSelW='',repQ='',repMenu=null,repPicks=[],repDraft=null,repDraftBase='';
 const REP_VIEW_KEY='glass_erp_report_view_v1';
 function repViewAll(){try{const v=JSON.parse(localStorage.getItem(REP_VIEW_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
-function repView(id){const v=repViewAll()[id];return v&&typeof v==='object'?v:{};}
+/* Отчёт на чужом экране (Overview, Board станции) — как сохранён: вид, который человек поставил себе в Reports, туда не идёт (аудит 28.12.2026, №1). */
+let repScreenOn=false;
+function repView(id){if(repScreenOn)return {};const v=repViewAll()[id];return v&&typeof v==='object'?v:{};}
 function repViewSet(id,fn){const all=repViewAll(),v=all[id]&&typeof all[id]==='object'?all[id]:{};fn(v);all[id]=v;try{localStorage.setItem(REP_VIEW_KEY,JSON.stringify(all));}catch(e){}}
 function repOpenReport(){if(repDraft&&repDraft.id===repOpenId)return repDraft;const r=repFind(repOpenId);return r&&repVisible(r)?r:null;}
 /* Черновик правки: новый (ещё не в базе) — всегда несохранён. */
@@ -131,7 +133,8 @@ function repSeriesCls(S,d,keys){
 }
 function repPickKey(ev,i){if(ev.key==='Enter')repPickAt(i);}
 function repPickAttrs(r,S,d,k){
- const p=repDimParse(d),f=repField(S,p.f);if(!f||f.type==='date'||k==='__other'||k==='—')return '';
+ /* На чужом экране снять фильтр нечем — нажатие ничего не ставит (№2). */
+ const p=repDimParse(d),f=repField(S,p.f);if(repScreenOn||!f||f.type==='date'||k==='__other'||k==='—')return '';
  repPicks.push([r.id,p.f,k]);const i=repPicks.length-1;return ` role="button" tabindex="0" data-rep-pick="${esc(p.f)}" ${onAct('click',repPickAt,i)} ${onAct('keydown',repPickKey,EVENT,i)}`;
 }
 function repPickAt(i){const x=repPicks[i],r=x&&(repOpenReport()&&repOpenReport().id===x[0]?repOpenReport():repFind(x[0]));if(!x||!r)return;const base=Object.assign({},repViewFilters(r));repViewSet(x[0],v=>{v.f=Object.assign(base,{[x[1]]:[x[2]]});});repMenu=null;render();}
@@ -177,7 +180,7 @@ function repTableHTML(r,S,res,w){
  const ms=res.metrics,d1=res.dims[0],d2=res.dims[1],cmp=res.compare&&!d2;
  /* Измерения строк: первое и ещё (res.more) — каждое своей колонкой. */
  /* Клик по заголовку — порядок строк (как в Looker): свой у зрителя, в этом браузере. */
- const so=repWidgetQuery(r,w).sort,fb=(by,i,key,on)=>`<button type="button" class="sl-fbtn${on?' on':''}" data-rep-colmenu="${key}" aria-label="Sort and columns" ${onActStop('click',repColMenuOpen,EVENT,String(w.id??''),String(by),i,String(key))}></button>`,sortTh=(text,by,i,cls,at,j,key)=>{const on=!!so&&so.by===by&&(by==='label'?!j:so.i===i);return `<th${at||''} class="${cls||''} rep-sortable${on?' rep-sort-on':''}" data-rep-sort="${by}:${i}"${key?` data-cw-key="${key}"`:''} ${onAct('click',repSortClick,String(w.id??''),String(by),i)}><span class="sl-th"><span data-cw-label>${esc(text)}${on?(so.dir==='asc'?' ▲':' ▼'):''}</span>${key&&!j||key&&by==='metric'?fb(by,i,key,on):''}</span>${key?cwGrip():''}</th>`;};
+ const so=repWidgetQuery(r,w).sort,fb=(by,i,key,on)=>repScreenOn?'':`<button type="button" class="sl-fbtn${on?' on':''}" data-rep-colmenu="${key}" aria-label="Sort and columns" ${onActStop('click',repColMenuOpen,EVENT,String(w.id??''),String(by),i,String(key))}></button>`,sortTh=(text,by,i,cls,at,j,key)=>{const on=!!so&&so.by===by&&(by==='label'?!j:so.i===i);return `<th${at||''} class="${cls||''} rep-sortable${on?' rep-sort-on':''}"${key?` data-cw-key="${key}"`:''}${repScreenOn?'':` data-rep-sort="${by}:${i}" ${onAct('click',repSortClick,String(w.id??''),String(by),i)}`}><span class="sl-th"><span data-cw-label>${esc(text)}${on?(so.dir==='asc'?' ▲':' ▼'):''}</span>${key&&!j||key&&by==='metric'?fb(by,i,key,on):''}</span>${key?cwGrip():''}</th>`;};
  const rowDims=[d1].concat(res.more||[]);
  /* Значение, как в строке выше, — бледно: группа видна, «6 mm · 6CLEAR» и батчи под ней. */
  const rowCells=(k,i,arr)=>{const parts=String(k).split('\u0002'),prev=i>0&&arr?String(arr[i-1]).split('\u0002'):[];let same=rowDims.length>1;
@@ -205,7 +208,7 @@ function repTableHTML(r,S,res,w){
   cwRegister(id,{widths:()=>tv.cw,save:x=>repTableViewSet(w.id,v=>{v.cw=x;}),def:k=>k.startsWith('d')?170:110,min:()=>CW_MIN,
    move:(from,to,after)=>{if(from.startsWith('d')||to.startsWith('d'))return;repTableViewSet(w.id,v=>{const ord=list.map(c=>c.k).sort((a,b)=>pos(a)-pos(b)).filter(k=>k!==from);let at=ord.indexOf(to);if(at<0)return;if(after)at++;ord.splice(at,0,from);v.order=ord;});},lead:[44],trail:0,fill:''});
   cw={id,keys:allKeys};
-  const gear=repPrintBusy?'<th class="sl-check"></th>':`<th class="sl-check"><span class="sl-header-tools"><button type="button" class="sl-settings" data-rep-cols title="Columns" aria-label="Columns" ${onAct('click',repTableColsOpen,EVENT,String(w.id??''))}>${ico('settings')}</button></span></th>`;
+  const gear=repPrintBusy||repScreenOn?'<th class="sl-check"></th>':`<th class="sl-check"><span class="sl-header-tools"><button type="button" class="sl-settings" data-rep-cols title="Columns" aria-label="Columns" ${onAct('click',repTableColsOpen,EVENT,String(w.id??''))}>${ico('settings')}</button></span></th>`;
   head=gear+rowDims.map((d,j)=>sortTh(repDimLabel(S,d),'label',0,'','',j,'d'+j)).join('')+cols.map(c=>c.th).join('');
   body=repTableBody(w,keys,(k,n,arr)=>`<tr><td class="sl-check"></td>${rowCells(k,n,arr)}${cols.map(c=>c.cell(k)).join('')}</tr>`);
   if(w.opts.totals)foot=`<tr class="sl-foot"><td class="sl-check"></td>${totalCell}${cols.map(c=>c.foot()).join('')}</tr>`;
@@ -354,7 +357,7 @@ function repWidgetCard(r,w,i,n){
  const sel=repEditOn&&w.id===repSelW,id=esc(w.id),tools=repEditOn?`<span class="rep-wtools">${repIcoBtn('edge','Edit',[repSelectWidget,String(w.id??'')],'data-rep-wedit')}${repIcoBtn('copy','Duplicate',[repDupWidget,String(w.id??'')])}${repIcoBtn('up','Move up',[repMoveWidget,String(w.id??''),-1],i?'':'disabled')}${repIcoBtn('down','Move down',[repMoveWidget,String(w.id??''),1],i<n-1?'':'disabled')}${repIcoBtn('close','Remove',[repDelWidget,String(w.id??'')],'','dl')}</span>`:'';
  const src=REP_SRC[w.q.source],own=w.q.date.use==='own'?' · '+repDateText(w.q.date):'';
  /* Выгрузка — Excel (владелец, 08.11.2026: «а зачем тогда мне CSV»); repCsvText остаётся для проверки строк. */
- const csv=repSourceAllowed(w.q.source)&&(w.type!=='number'||!repEditOn)?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
+ const csv=!repScreenOn&&repSourceAllowed(w.q.source)&&(w.type!=='number'||!repEditOn)?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
  return `<div class="card rep-w${w.width==='half'?' half':''}${sel?' sel':''}" data-rep-widget="${id}" data-rep-type="${w.type}"${w.h?` style="--rep-h:${w.h}px"`:''}${repEditOn&&!sel?` ${onAct('click',repWidgetClick,EVENT,String(w.id??''))}`:''}><div class="rep-wh"><h3 data-raw>${esc(repWidgetTitle(w))}</h3><span class="mut">${esc(src?src.label:'')}${esc(own)}</span><span class="rep-wbtns">${tools}${csv}</span></div>${repChart(r,w)}${repSkipHTML(r,w)}${repEditOn?`<span class="rep-corner" data-rep-corner="${id}" title="Drag to resize" aria-hidden="true"></span>`:''}</div>`;
 }
 
@@ -479,7 +482,7 @@ function repFilterRow(S,f,i){
  const fd=repField(S,f.f),ops=fd?REP_OPS[fd.type]||REP_OPS.text:REP_OPS.text,fields=repFields(S).map(x=>[x.k,x.label]);
  let val='';
  if(fd&&fd.type==='dim'&&(f.op==='in'||f.op==='notIn')){
-  const sub={'@me':'Me (signed in)','@station':'This station'},left=['@me','@station'].concat(repFieldValues(S,f.f)).filter(x=>!f.v.includes(x));
+  const sub={'@me':'Me (signed in)','@station':'This station'},left=['@me','@station'].concat(repSourceAllowed(Object.keys(REP_SRC).find(k=>REP_SRC[k]===S))?repFieldValues(S,f.f):[]).filter(x=>!f.v.includes(x));
   val=`<div class="rep-chips">${f.v.map((x,j)=>`<span class="rep-chip"><span data-raw>${esc(sub[x]||x)}</span><button type="button" ${onAct('click',repFilterDelVal,i,j)}>×</button></span>`).join('')}<select aria-label="Add value" ${onAct('change',repFilterAddPick,i,EL_VALUE)}><option value="">+ value</option>${left.map(x=>`<option value="${esc(x)}">${esc(sub[x]||x)}</option>`).join('')}</select></div>`;
  }else if(f.op==='between')val=`<div class="sl-row"><input type="${fd&&fd.type==='date'?'date':'number'}" value="${esc(f.v[0]||'')}" ${onAct('change',repSetFilter,i,'v0',EL_VALUE)}><input type="${fd&&fd.type==='date'?'date':'number'}" value="${esc(f.v[1]||'')}" ${onAct('change',repSetFilter,i,'v1',EL_VALUE)}></div>`;
  else val=`<input type="${fd&&fd.type==='num'?'number':'text'}" value="${esc(f.v[0]||'')}" ${onAct('change',repSetFilter,i,'v0',EL_VALUE)}>`;
@@ -750,11 +753,14 @@ async function repPrint(){
 let repScreenPage={};
 function repScreenPageSet(el){repScreenPage[el.dataset.rid]=el.dataset.repScreenPage;render();}
 function repScreenHTML(r,ctx){
- const was=repCtxOverride,wasEdit=repEditOn,wasC=[repCustomCur,repColorsCur];repCtxOverride=ctx;repEditOn=false;repCustomCur=r.custom||[];repColorsCur=r.colors||{};
+ const was=repCtxOverride,wasEdit=repEditOn,wasC=[repCustomCur,repColorsCur];repCtxOverride=ctx;repEditOn=false;repScreenOn=true;repCustomCur=r.custom||[];repColorsCur=r.colors||{};
  try{
   const p=r.pages.find(x=>x.id===repScreenPage[r.id])||r.pages[0],tabs=r.pages.length>1?`<div class="tabs rep-pages">${r.pages.map(x=>`<button type="button" class="${x.id===p.id?'on':''}" data-rep-screen-page="${esc(x.id)}" ${onAct('click',repScreenPageSet,EL)} data-rid="${esc(r.id)}">${esc(x.name)}</button>`).join('')}</div>`:'';
-  return `<div class="rep-screen" data-rep-screen="${esc(r.id)}">${tabs}<div class="mut small rep-screen-period">${esc(repDateText(r.date))}</div><div class="rep-ws">${p.widgets.map((w,i)=>repWidgetCard(r,w,i,p.widgets.length)).join('')}</div></div>`;
- }finally{repCtxOverride=was;repEditOn=wasEdit;[repCustomCur,repColorsCur]=wasC;}
+  /* Ушедшие в архив заказы — как в Reports: сначала их строки с диска (№3; владелец, 28.12.2026: «архив считать везде»). */
+  const ranges=repArchiveRanges(r,p),arch=ranges?archiveScopeFor(ranges,repArchiveNeed(r,p)):'none';if(!ranges)archiveScopeDrop();
+  const body=arch==='loading'?`<div class="card mut" data-rep-archive-wait>${esc(archiveFactsText(archiveScope))}</div>`:p.widgets.map((w,i)=>repWidgetCard(r,w,i,p.widgets.length)).join('');
+  return `<div class="rep-screen" data-rep-screen="${esc(r.id)}">${tabs}<div class="mut small rep-screen-period">${esc(repDateText(r.date))}</div><div class="rep-ws">${body}</div></div>`;
+ }finally{repScreenOn=false;repCtxOverride=was;repEditOn=wasEdit;[repCustomCur,repColorsCur]=wasC;}
 }
 /* Вкладки экрана: «Now» — встроенный экран, дальше — назначенные отчёты. */
 function repScreenTabs(reps,cur,setter){return `<div class="rep-screen-tabs tabs" data-rep-screen-tabs>${[['','Now']].concat(reps.map(r=>[r.id,r.name])).map(([id,n])=>`<button type="button" class="${id===cur?'on':''}" data-rep-screen-tab="${esc(id)}" ${onAct('click',setter,elData('repScreenTab'))}>${esc(n)}</button>`).join('')}</div>`;}

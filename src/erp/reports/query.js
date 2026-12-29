@@ -63,7 +63,10 @@ function repRange(dt){
 function repCompareRange(r,kind){
  if(!r||!r[0]||!r[1])return null;
  if(kind==='year'){const s=x=>{const d=repParse(x);d.setFullYear(d.getFullYear()-1);return repYmd(d);};return [s(r[0]),s(r[1])];}
- if(kind==='prev'){const len=repDaysBetween(r[0],r[1])+1;return [repAddDays(r[0],-len),repAddDays(r[0],-1)];}
+ /* Целые месяцы сравниваются с целыми месяцами: октябрь — с сентябрём, а не с 31 августа – 30 сентября; квартал — с прошлым кварталом (№5). */
+ if(kind==='prev'){const a=repParse(r[0]),b=repParse(r[1]),n=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+1;
+  if(a.getDate()===1&&repParse(repAddDays(r[1],1)).getDate()===1&&n>0)return [repYmd(new Date(a.getFullYear(),a.getMonth()-n,1,12)),repAddDays(r[0],-1)];
+  const len=repDaysBetween(r[0],r[1])+1;return [repAddDays(r[0],-len),repAddDays(r[0],-1)];}
  return null;
 }
 function repIsoDay(v){return typeof salesListIsoDay==='function'?salesListIsoDay(v):String(v||'').slice(0,10);}
@@ -337,7 +340,8 @@ function repQuery(q,ctx){
     const g=repGroupBy(S,crows,dims[0],rowKey);
     if(having.length){[...g.keys()].forEach(k=>{if(!pass(g.get(k)))g.delete(k);});crows=[...g.values()].flat();}
     /* Даты сравниваются по месту: первый месяц с первым месяцем. */
-    if(repIsTime(S,dims[0])){const ck=repDateKeys(repDimParse(dims[0]).g||'day',cr,[...g.keys()]);out.keys.forEach((k,i)=>c.rowTotals.set(k,vals(g.get(ck[i])||[])));}
+    /* Новые сверху — ключи этого года развёрнуты: место считается от первого (№6). */
+    if(repIsTime(S,dims[0])){const ck=repDateKeys(repDimParse(dims[0]).g||'day',cr,[...g.keys()]),back=q.sort&&q.sort.dir==='desc'&&(!q.sort.by||q.sort.by==='label'),ks=back?out.keys.slice().reverse():out.keys,at=new Map(ks.filter(Boolean).map((k,i)=>[k,ck[i]]));out.keys.forEach(k=>c.rowTotals.set(k,vals(g.get(k?at.get(k):'')||[])));}
     /* Other прошлого периода — всё, что не в показанном Top N, и то, чего
        сейчас нет (аудит 25.10.2026, R-4): сумма строк — итог периода. */
     else{const shown=new Set(out.keys);out.keys.forEach(k=>c.rowTotals.set(k,vals(k==='__other'?[...g.keys()].filter(x=>!shown.has(x)).flatMap(x=>g.get(x)):g.get(k)||[])));}

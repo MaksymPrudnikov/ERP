@@ -1253,10 +1253,11 @@ let mdLogFilter='',mdLogQuery='',mdLogShown=200,mdTransfer=null;
 const MD_COST_FIELDS=['purchasePrice','freightPct','supply','priceDate','currency'];
 function viewMdLog(){
  const rows=mdLogRows(mdLogFilter,mdLogQuery),places=[...new Set((DB.masterDataEvent||[]).map(e=>e.tbl))].sort((a,b)=>mdLogWhere(a).localeCompare(mdLogWhere(b)));
- const when=t=>esc(String(t||'').slice(0,16).replace('T',' '));
+ /* Время этого компьютера, а не по Гринвичу (№13). */
+ const at=t=>{const d=new Date(t);return Number.isNaN(d.getTime())?String(t||'').slice(0,16).replace('T',' '):salesListIsoDay(t)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');},when=t=>esc(at(t));
  const cost=e=>!accessCost()&&MD_COST_FIELDS.includes(e.field);
  const table=slTable('mdLog',{list:rows.slice(0,mdLogShown),empty:'No changes yet.',noun:l=>l.length+' changes',fill:'change',
-  columns:()=>[{k:'when',label:'When',type:'text',v:e=>String(e.at||'').slice(0,16).replace('T',' '),cell:e=>`<span class="mono">${when(e.at)}</span>`},
+  columns:()=>[{k:'when',label:'When',type:'text',v:e=>at(e.at),cell:e=>`<span class="mono">${when(e.at)}</span>`},
    {k:'who',label:'Who',type:'list',v:e=>e.by||''},{k:'section',label:'Section',type:'list',v:e=>mdLogWhere(e.tbl)},
    {k:'item',label:'Item',type:'text',v:e=>e.row,cell:e=>`<b data-raw>${esc(e.row)}</b>`},
    {k:'change',label:'Change',type:'text',v:e=>e.what+(e.field?' · '+e.field:''),cell:e=>`${esc(e.what)}${e.field?' · <span class="mono" data-raw>'+esc(e.field)+'</span>':''}`},

@@ -46,7 +46,9 @@ function usersDoorError(after){
 /* Человек с почтой входа на ПК с сервером входит паролем сервера
    (erp/signin, signinServer) — пароль ERP ему не нужен. */
 function usersServer(){const c=typeof cloudConfig==='function'?cloudConfig():{};return !!(c.url&&c.key);}
-function usersShape(u,over){return Object.assign({access:u.access||[],hasPassword:userHasPassword(u)||usersServer()&&!!u.email},over||{});}
+/* Вход с этой почтой на сервере есть. Список людей сервера ещё не прочитан — неизвестно (null). */
+function usersServerLogin(email){const m=typeof cloudAccess!=='undefined'&&cloudAccess.members;return Array.isArray(m)?m.some(x=>String(x.email||'').toLowerCase()===String(email||'').toLowerCase()&&x.active!==false):null;}
+function usersShape(u,over){return Object.assign({access:u.access||[],hasPassword:userHasPassword(u)||usersServer()&&!!u.email&&usersServerLogin(u.email)!==false},over||{});}
 
 /* Создать (id пуст) или изменить человека. input: {id, rev, name, no,
    office, access[], password, station, pin, email}; password и pin —
@@ -75,6 +77,10 @@ function usersSaveNow(input){
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return usersFail('Server login: enter an email');
  const twin=email?(DB.user||[]).find(u=>u!==cur&&u.email===email):null;
  if(twin)return usersFail('Server login belongs to '+twin.name);
+ /* Своя почта входа — только та, что на сервере уже есть: опечатка запирала единственного администратора, и открыть ERP было некому (аудит
+    28.12.2026, №8). */
+ const self=typeof signinUser==='function'?signinUser():null;
+ if(usersServer()&&self&&cur&&self.viewProfileId===cur.viewProfileId&&cur.email&&email!==cur.email&&usersServerLogin(email)!==true)return usersFail('Your own server login: no '+(email||'login')+' on the server. Add it as another user first');
  const mine=usersShape({},{access,hasPassword:d.office&&(viaServer||!!pw||userHasPassword(cur))});
  const door=usersDoorError((DB.user||[]).map(u=>u===cur?mine:usersShape(u)).concat(isNew?[mine]:[]));
  if(door)return usersFail(door);

@@ -54,7 +54,7 @@ function repSoldFacts(want){
   if(!o||salesIsQuote(o)||o.status==='cancelled')return;seen.add(o.id);
   const shipped=repOrderShipped(o);
   if(pick){const d=repIsoDay(pick.df==='created'?salesListIsoDay(o.createdAt):pick.df==='due'?o.dueDate:shipped);if(!d||(pick.range[0]&&d<pick.range[0])||(pick.range[1]&&d>pick.range[1]))return;}
-  const k=[o.updatedAt||'',o.status,shipped,works].join('|'),was=repSoldByOrder.get(o.id);
+  const k=[o.updatedAt||'',o.status,shipped,works,salesPricesHidden(o)?1:0].join('|'),was=repSoldByOrder.get(o.id);
   let mine=was&&was.key===k?was.rows:null;
   /* Заказ целиком или никак: сломанный расчёт одного заказа не оставляет
      в отчёте его половину. */
@@ -66,7 +66,8 @@ function repSoldFacts(want){
  return rows;
 }
 function repSoldOrder(o,shipped,rows){
- const free=!!o.noCharge,cad=!o.currency||o.currency==='CAD';
+ /* Цены сюда не дошли или заказ не в CAD — денег нет ни в одной строке, а не $0.00 (№7, №15). */
+ const free=!!o.noCharge,cad=!salesPricesHidden(o)&&(!o.currency||o.currency==='CAD');
  const base=Object.assign({},repOrderInfo(o),{orderId:o.id,order:o.businessNumber||'',customerId:o.customerId||'',at:o.createdAt||'',created:salesListIsoDay(o.createdAt),shipped,
   status:salesStatusLabel(o),priority:SALES_LIST_PRIORITY[o.priority]||'Normal',charge:free?'No charge':'Charged'});
  const put=r=>{const x=Object.assign({},base,{type:'',product:'',unitName:'—',mm:null,heat:'',station:'',qty:0,amount:null,list:null,glassFt2:0,filmFt2:0,lamFt2:0,spacerFt:0,inches:0,pcs:0,workFt2:0,units:0,unitFt2:0},r);
@@ -75,8 +76,8 @@ function repSoldOrder(o,shipped,rows){
  (o.extraItems||[]).forEach(x=>{const it=salesExtraItemRow(x.table,x.itemId),n=salesPositiveInt(x.qty,1);
   put({category:'Catalog items',type:it&&it.subcategory||'Catalog item',product:salesExtraItemName(x),unitName:'pcs',qty:n,pcs:n,amount:cad?salesExtraItemLineTotal(x,o):null});});
  (o.cancellations||[]).forEach(c=>put({category:'Cancelled units',type:'Cancelled units',product:'Charge for cancelled units',unitName:'units',qty:c.units.length,amount:cad?unitChargeOf(c):null}));
- (o.adjustments||[]).forEach(a=>put({category:'Adjustments',type:'Adjustment',product:a.label||'Adjustment',amount:a.amount}));
- const t=finOrderTotals(o);
+ (o.adjustments||[]).forEach(a=>put({category:'Adjustments',type:'Adjustment',product:a.label||'Adjustment',amount:cad?a.amount:null}));
+ const t=cad?finOrderTotals(o):{};
  [['energy','Energy surcharge'],['delivery','Delivery'],['card','Card fee'],['skidDeposit','Skid deposit']].forEach(([k,label])=>{if(t[k])put({category:'Order charges',type:label,product:label,amount:t[k]});});
  /* Свои сборы Setup (27.11.2026) — тоже Order charges; свой налог (галочка Tax) — не продажа, как HST (22.12.2026, №19). */
  (t.extra||[]).forEach(x=>{if(x.amount&&!x.tax)put({category:'Order charges',type:x.name,product:x.name,amount:x.amount});});

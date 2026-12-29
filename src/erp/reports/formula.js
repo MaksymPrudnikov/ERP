@@ -87,6 +87,8 @@ function repFormulaEval(n,S,list){
    const f=n.f,get=r=>f.type==='num'?r[f.k]:repGet(f,r);
    if(n.fn==='COUNT_DISTINCT'){const s=new Set();list.forEach(r=>{const v=get(r);if(v!=null&&v!==''&&v!=='—')s.add(v);});return s.size;}
    if(n.fn==='COUNT'){let c=0;list.forEach(r=>{const v=get(r);if(v!=null&&v!=='')c++;});return c;}
+   /* Разные единицы и валюты не складываются — как у показателя без формулы (№15). */
+   if(f.unitBy){const u=new Set();list.forEach(r=>{if(+r[f.k])u.add(r[f.unitBy]);});if(u.size>1)return null;}
    let s=0,c=0,lo=null,hi=null;list.forEach(r=>{const v=r[f.k];if(v==null||v===''||!Number.isFinite(+v))return;const x=+v;s+=x;c++;if(lo==null||x<lo)lo=x;if(hi==null||x>hi)hi=x;});
    if(!c)return n.fn==='SUM'?0:null;
    return n.fn==='SUM'?s:n.fn==='AVG'?s/c:n.fn==='MIN'?lo:hi;

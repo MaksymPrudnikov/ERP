@@ -13,7 +13,7 @@ module.exports=async function({page,eq,ok}){
   return {thisWeek:r('thisWeek'),lastWeek:r('lastWeek'),last30:r('last30'),thisQuarter:r('thisQuarter'),lastQuarter:r('lastQuarter'),lastYear:r('lastYear'),
    prevMonth:repCompareRange(r('thisMonth'),'prev'),yearMonth:repCompareRange(r('thisMonth'),'year')};
  }),{thisWeek:['2026-10-05','2026-10-11'],lastWeek:['2026-09-28','2026-10-04'],last30:['2026-09-10','2026-10-09'],thisQuarter:['2026-10-01','2026-12-31'],
-  lastQuarter:['2026-07-01','2026-09-30'],lastYear:['2025-01-01','2025-12-31'],prevMonth:['2026-08-31','2026-09-30'],yearMonth:['2025-10-01','2025-10-31']});
+  lastQuarter:['2026-07-01','2026-09-30'],lastYear:['2025-01-01','2025-12-31'],prevMonth:['2026-09-01','2026-09-30'],yearMonth:['2025-10-01','2025-10-31']});
 
  eq('Edgework: линейные дюймы только у кромки, по операции и толщине; у станций без кромки дюймов нет; Drilling — штуки',await t.p.evaluate(()=>{
   oqReset();const c=oqCustomer({legalName:'North Shore Windows'}),who={id:'u1',name:'Andrei'};

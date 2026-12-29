@@ -417,7 +417,10 @@ function glassParseProductsCsv(text){
    if(t<GLASS_MIN_MM||t>GLASS_MAX_MM)return sfReject(rep,line,code,'thickness out of range '+GLASS_MIN_MM+'–'+GLASS_MAX_MM+' mm');
    f.thicknessMm=t;
   }
-  if(has('actual_thickness_mm'))f.actualThicknessMm=mdNum(r.actual_thickness_mm);
+  if(has('actual_thickness_mm')){
+   const t=mdString(r.actual_thickness_mm),v=mdNum(r.actual_thickness_mm);if(t&&(v==null||t.includes(',')))return sfReject(rep,line,code,'actual_thickness_mm: a number with a dot, for example 5.7');
+   f.actualThicknessMm=v;
+  }
   if(has('temper_mode')){
    const key=mdString(r.temper_mode).toUpperCase();
    const v=GLASS_TEMPER_CSV[key];
@@ -1500,7 +1503,8 @@ function importGlassProductsCsv(text){
    rep.added++;
   }else{
    /* id сохраняется: на него ссылаются Makeup сохранённых заказов. */
-   DB.glassProduct[at]=normalizeGlassProduct(Object.assign({},DB.glassProduct[at],row.fields,{id:DB.glassProduct[at].id}));
+   /* Оптика — по колонкам файла: чего в шапке нет, не трогаем (файл с одной coated_side стирал Tvis, SHGC и остальное, №14). */
+   DB.glassProduct[at]=normalizeGlassProduct(Object.assign({},DB.glassProduct[at],row.fields,row.fields.optics?{optics:Object.assign({},DB.glassProduct[at].optics,row.fields.optics)}:{},{id:DB.glassProduct[at].id}));
    rep.updated++;
   }
  });
@@ -1558,7 +1562,7 @@ function importGlassSheetsCsv(text){
   if(unit)next.purchaseUnit=unit;
   if(has('purchase_price'))next.purchasePrice=price;
   if(has('price_date'))next.priceDate=priceDate;
-  if(has('freight_pct'))next.freightPct=mdNonNeg(r.freight_pct);
+  if(has('freight_pct')){const v=mdNonNeg(r.freight_pct);if(mdString(r.freight_pct)&&v==null)return sfReject(rep,line,label,'freight_pct: a non-negative number with a dot, for example 2.5');next.freightPct=v;}
   if(has('lead_time_days'))next.leadTimeDays=lead;
   if(avail)next.availability=avail;
   if(has('note'))next.note=mdString(r.note);
