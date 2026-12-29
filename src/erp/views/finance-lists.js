@@ -230,6 +230,7 @@ function finJournalEntries(){
  (DB.salesOrder||[]).forEach(o=>{const d=finInvoiceDate(o),e=finExportRecord(o.id);
   if(!e&&(!d||d<FIN_INVOICE_EXPORT_FROM)||d&&finOrderBalance(o).total==null||!who(o.customerId)||finOrderFilter&&o.id!==finOrderFilter)return;
   if(finExportState('invoice',o)!=='skip')out.push({kind:'invoice',x:o});});
+ finExportDeleted().forEach(x=>{if(who(x.customerId)&&(!finOrderFilter||x.id===finOrderFilter))out.push({kind:'invoice',x});});
  if(!finQbOnly)return out;
  const pend=new Set(finExportPending().map(p=>p.x.id));return out.filter(e=>pend.has(e.x.id));
 }
@@ -239,7 +240,7 @@ function finPaymentInfos(){
   if(kind==='refund'){const rc=(DB.receipt||[]).find(y=>y.id===x.receiptId),no=rc?rc.number:'';
    return {kind,o:{id:x.id,createdAt:x.date+' '+x.number},r:x,c,tokens:{orders:no?[no]:[]},memo:{date:x.date,kind:'Refund',number:x.number,customer:finCustomerName(c),method:finMethodLabel(x.method),reference:x.reason||x.reference||'',amount:-x.amount,orders:no,onAccount:null,refunded:null,status:x.voided?'Void':'Active',qb}};}
   if(kind==='invoice'){const row=finInvoiceExportRow(x,state==='voided');
-   return {kind,noSum:true,o:{id:x.id,createdAt:row[0]+' '+x.businessNumber},r:{id:x.id,voided:false},c,tokens:{orders:[x.businessNumber]},memo:{date:row[0],kind:'Invoice',number:x.businessNumber,customer:finCustomerName(c),method:row[5],reference:row[6],amount:row[7]===''?null:+row[7],orders:x.businessNumber,onAccount:null,refunded:null,status:state==='voided'?'Void':'Active',qb}};}
+   return {kind,noSum:true,o:{id:x.id,createdAt:row[0]+' '+x.businessNumber},r:{id:x.id,voided:false},c,tokens:{orders:[x.businessNumber]},memo:{date:row[0],kind:'Invoice',number:x.businessNumber,customer:finCustomerName(c),method:row[5],reference:row[6],amount:row[7]===''?null:+row[7],orders:x.businessNumber,onAccount:null,refunded:null,status:state==='voided'||x.deleted?'Void':'Active',qb}};}
   const orders=x.allocations.map(a=>finOrderNumber(a.orderId));
   return {kind,o:{id:x.id,createdAt:x.date+' '+x.number},r:x,c,tokens:{orders},memo:{date:x.date,kind:'Payment',number:x.number,customer:finCustomerName(c),method:finMethodLabel(x.method),reference:x.reference||'',amount:x.amount,orders:orders.join(', '),onAccount:finReceiptOnAccount(x),refunded:finRefunded(x.id),status:x.voided?'Void':'Active',qb}};
  });

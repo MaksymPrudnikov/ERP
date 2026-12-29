@@ -610,6 +610,8 @@ salesLineChargeRowsRaw=function(line,draft,order){
        остаются разными строками — у них разные ставки. */
     var acc=Object.create(null),seq=[];
     liteViews.forEach(function(lite){
+      /* Своя форма (Own shape) — по себе: метка на поверхности (Sandblast) контур не меняет. */
+      var own=lite.index!=null?salesLineLiteShape(line,lite.index):null,rect=salesPlainRect(own?Object.assign({},own,{features:(own.features||[]).filter(function(f){return !shapeIsPointMark(f);})}):saved);
       lite.groups.forEach(function(group){group.ops.forEach(function(op){
         if(!(group.length>0))return;
         salesEdgeOpThicknessTargets(lite,op).forEach(function(target){
@@ -633,8 +635,9 @@ salesLineChargeRowsRaw=function(line,draft,order){
             seq.push(key);
           }
           /* Как в Spiel: у прямоугольника каждая сторона вверх до целого
-             дюйма; у фигуры контур целиком — ниже, при записи строки. */
-          acc[key].length+=(salesPlainRect(saved)?salesSoldInches(group.length):group.length)*(target.count||1);
+             дюйма; у фигуры контур целиком — ниже, при записи строки. Форма — та, на которой живёт это стекло: у Own shape
+             спрашивали форму строки, и каждая её кромка округлялась отдельно (аудит 28.12.2026, №9). */
+          acc[key].length+=(rect?salesSoldInches(group.length):group.length)*(target.count||1);
         });
       });});
     });

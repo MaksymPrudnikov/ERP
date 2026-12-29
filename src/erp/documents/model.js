@@ -150,9 +150,11 @@ function docInvoiceShipTo(order){
  return s&&s.shipTo?{title:s.shipTo.addressee||s.shipTo.label||'',text:docAddressText(s.shipTo)}:null;
 }
 /* Дата последней оплаты заказа — под отметкой PAID. */
-function docLastPaidOn(order){
- return finLastPaymentDate(order.id);
+/* asOf — счёт печатается на этот день (приложен к выписке, владелец 28.12.2026): оплаты позже него ещё не пришли. */
+function docLastPaidOn(order,asOf){
+ return finLastPaymentDate(order.id,asOf);
 }
+function docPaid(order,opts){return typeof finOrderPaid==='function'?finOrderPaid(order.id,opts&&opts.asOf):{paid:0,receipts:0};}
 function docCompanyBlock(src){
  const c=src||DB.company||{};
  /* Провинция без города и индекса — ещё не адрес: пока реквизиты не
@@ -261,10 +263,10 @@ function docLineWeightText(w,q,opts){
 }
 /* Оплаты заказа — каждая своей строкой (бухгалтер 06.11.2026: не одной
    суммой). До дня счёта — Deposit, с него — Payment. */
-function docOrderCredits(order,billed){
+function docOrderCredits(order,billed,asOf){
  if(typeof finActiveReceipts!=='function')return [];
  const cur=finCurrency(order);
- return finActiveReceipts().filter(r=>finCurrency(r)===cur).map(r=>({r,a:finMoney((r.allocations||[]).filter(x=>x.orderId===order.id).reduce((s,x)=>s+x.amount,0))})).filter(x=>x.a>0)
+ return finActiveReceipts().filter(r=>finCurrency(r)===cur&&(!asOf||r.date<=asOf)).map(r=>({r,a:finMoney((r.allocations||[]).filter(x=>x.orderId===order.id).reduce((s,x)=>s+x.amount,0))})).filter(x=>x.a>0)
   .sort((a,b)=>String(a.r.date).localeCompare(String(b.r.date))||String(a.r.number).localeCompare(String(b.r.number),undefined,{numeric:true}))
   .map(x=>({label:(billed&&x.r.date>=billed?'Payment':'Deposit')+' · '+x.r.number+' · '+docDate(x.r.date),amount:x.a}));
 }
@@ -434,7 +436,7 @@ function docBuildModelOf(kind,order,opts){
  if(sale){
   const t=salesOrderCommercialTotals(order),c=t.charges,money=v=>t.complete?docMoney(v):'—',left=[],review=t.complete&&t.grand<0;
   /* Оплаченному счёту инструкции оплаты не нужны — на нём PAID. */
-  const settled=invoice&&t.complete&&!review&&typeof finOrderPaid==='function'&&salesMoney(t.grand-finOrderPaid(order.id).paid)<=0;
+  const settled=invoice&&t.complete&&!review&&salesMoney(t.grand-docPaid(order,opts).paid)<=0;
   if(review)left.push({label:'Review required',text:'Negative order total. Please contact us to resolve it.'});
   if(opts.paymentInstructions&&!settled&&!review)left.push({label:'Payment',text:[company.paymentInstructions,'Please reference order '+number+' with your payment.'].filter(Boolean).join('\n')});
   if(opts.notes&&order.notes)left.push({label:'Order notes',text:order.notes});
@@ -476,22 +478,22 @@ function docBuildModelOf(kind,order,opts){
   }
   /* Оплаты заказа (экран Finance): уже внесённое уменьшает депозит к оплате,
      а итог показывает, сколько внесено и сколько осталось. */
-  const got=typeof finOrderPaid==='function'?finOrderPaid(order.id):{paid:0,receipts:0},paidSoFar=t.complete?got.paid:0;
+  const got=docPaid(order,opts),paidSoFar=t.complete?got.paid:0;
   let paid=null;
   if(opts.receipts&&rows&&got.paid>0){
    const rest=salesMoney(t.grand-got.paid);
-   paid=docOrderCredits(order,billed).map(c=>({label:c.label,value:'−'+docMoney(c.amount)})).concat([{label:'Credits total',value:'−'+docMoney(got.paid)}]);
+   paid=docOrderCredits(order,billed,opts.asOf).map(c=>({label:c.label,value:'−'+docMoney(c.amount)})).concat([{label:'Credits total',value:'−'+docMoney(got.paid)}]);
    /* Счёт: остаток — в рамке «Balance · this order» ниже. */
    if(!invoice||!opts.payment||review)paid.push({label:review?'Review required':rest>0?'Balance due':rest<0?'Overpaid':'Paid in full',value:t.complete?docMoney(review?rest:Math.abs(rest)):'—',tone:rest>0?'due':''});
   }
   /* Счёт: к оплате — остаток и срок; оплачено полностью — отметка PAID
      (владелец: «у нас маленький штамп, но если будет PAID на бумаге — топ»). */
   const rest=t.complete?salesMoney(t.grand-got.paid):null;
-  if(invoice&&t.complete&&!review&&rest<=0)model.stamp={text:'PAID',sub:docDate(docLastPaidOn(order))};
+  if(invoice&&t.complete&&!review&&rest<=0)model.stamp={text:'PAID',sub:docDate(docLastPaidOn(order,opts.asOf))};
   if(review&&opts.payment)deposit=[{label:'Review required',value:money(t.grand),strong:true}];
   else if(invoice&&opts.payment){
    deposit=rest!=null&&rest<=0?[{label:'Paid in full · thank you',value:docMoney(0),strong:true}]
-    :[{label:'Balance · this order',value:money(rest),strong:true}];
+    :[{label:'Balance · '+(opts.asOf&&opts.asOf<finToday()?docDate(opts.asOf):'this order'),value:money(rest),strong:true}];
   }else if(opts.payment){
    const pct=paymentDepositPercent(terms);
    if(terms.paymentMode==='credit')deposit=[{label:'Payment terms · '+paymentTermsLabel(terms),value:money(t.grand),strong:true},{label:terms.creditDays!=null?'Due within '+terms.creditDays+' days of invoice · no deposit':'On credit · no deposit',value:''}];
@@ -534,7 +536,7 @@ function docBuildModelOf(kind,order,opts){
  }
  /* Строка итогов на первой странице: сколько к оплате видно сразу. */
  if(sale&&opts.totalsTop&&DOC_ORDER_SALE.includes(kind)){
-  const st=salesOrderCommercialTotals(order),pd=typeof finOrderPaid==='function'?finOrderPaid(order.id).paid:0,cash=v=>st.complete?docMoney(v):'—';
+  const st=salesOrderCommercialTotals(order),pd=docPaid(order,opts).paid,cash=v=>st.complete?docMoney(v):'—';
   /* Оплачено — чётко (владелец 07.11.2026): Paid зелёным, Balance due
      красным, под строкой полоса «Paid … · % / Left …». */
   const left=salesMoney(st.grand-pd),paidTone=pd>0&&st.complete;
@@ -548,7 +550,7 @@ function docBuildModelOf(kind,order,opts){
     YYYY-MM-DD (вид выбирает блок), остальное — как на бланке; деньги — только
     у бланков с ценами. */
  const pc=C&&Array.isArray(C.contacts)?customerPrimaryContact(C):null,ship=C&&order.delivery==='delivery'?customerAddressByType(C,'delivery'):null,went=invoice?docInvoiceShipTo(order):null;
- const tt=sale?salesOrderCommercialTotals(order):null,paid=sale&&typeof finOrderPaid==='function'?finOrderPaid(order.id).paid:0,cash=v=>tt&&tt.complete?docMoney(v):'';
+ const tt=sale?salesOrderCommercialTotals(order):null,paid=sale?docPaid(order,opts).paid:0,cash=v=>tt&&tt.complete?docMoney(v):'';
  const day=salesListIsoDay;
  model.data={date:day(invoice?billed:kind==='quote'&&order.sentAt||order.createdAt),dueDate:day(invoice?payDue:order.dueDate),validUntil:kind==='quote'?day(salesQuoteValidUntil(order)):'',
   customerPo:order.customerPo||'',terms:sale?paymentTermsLabel(terms):'',currency:sale?order.currency||'':'',priority:salesPriorityLabel(order.priority),delivery:salesDeliveryLabel(order.delivery),
@@ -556,7 +558,7 @@ function docBuildModelOf(kind,order,opts){
   shipTo:went?[went.title||model.customerName,went.text].filter(Boolean):order.delivery==='delivery'?[(ship&&ship.addressee)||model.customerName,docAddressText(ship)].filter(Boolean):['Customer pickup'],
   units:String(units),area:docNum(area,1)+' ft²',weight:weightText,lines:String((order.lines||[]).length),
   weightLb:w.kg==null?'':docWeightText(w.kg,{weightLb:true},w.estimated||!w.complete),credits:tt&&paid>0?'−'+docMoney(paid):'',
-  creditLines:sale?docOrderCredits(order,billed).map(c=>c.label+' · '+docMoney(c.amount)):[],
+  creditLines:sale?docOrderCredits(order,billed,opts.asOf).map(c=>c.label+' · '+docMoney(c.amount)):[],
   subtotal:tt?cash(tt.subtotal):'',hst:tt&&tt.charges.hst.enabled?cash(tt.hst):'',grand:tt?cash(tt.grand):'',paid:tt&&paid>0?cash(paid):'',balance:tt?cash(salesMoney(tt.grand-paid)):''};
  return model;
 }

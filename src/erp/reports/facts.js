@@ -59,6 +59,27 @@ function repRowFits(row,c){
  const hit=serviceRateTierFor(t.work,c.mm);
  return !!hit&&hit.id===t.tail;
 }
+/* Работа строки начислений — тем именем, каким её пишет маршрут стекла (s.works). Пусто — маршрут её по имени не называет. */
+function repRowWorkId(row,l){
+ const p=String(row&&row.key||'').split(':');
+ if(p[0]==='EDGE')return p[1];
+ if(p[0]==='FEATURE')return salesFeatureWorkId(p[1]);
+ if(p[0]==='MI')return p[1]==='hole'?'hole:'+p[2]:p[1];
+ if(p[0]==='EXTRA'){const id=salesExtraIdOfKey(row.key),x=(l&&l.extraServices||[]).find(x=>x.id===id);return x&&x.rateId||'';}
+ return '';
+}
+/* Чьи стёкла делают работу строки и какую долю её количества: ключ стекла → доля, в сумме 1. Стёкла — те, в чьём маршруте на этой станции
+   есть эта работа; Sandblast — по числу своих поверхностей из «· #1, #4». null — маршрут работу не называет: делить не по чему. */
+function repRowShares(row,l,lw,station){
+ const work=repRowWorkId(row,l),mine=work?lw.comps.filter(c=>repRowFits(row,c)&&((lw.visits&&lw.visits.get(c.key))||[]).some(s=>s.code===station&&s.works.includes(work))):[];
+ if(!mine.length)return null;
+ const faces=/^FEATURE:sandblast/.test(row.key)?(String(row.label).match(/#\d+/g)||[]).map(x=>+x.slice(1)):[],n=mine.map(c=>{const own=salesGlassSurfaces(c.pane,c.index,c.ply);return faces.filter(f=>own.includes(f)).length;});
+ const sum=n.reduce((a,b)=>a+b,0),even=n.some(x=>!x),out=new Map(mine.map((c,i)=>[c.key,even?1/mine.length:n[i]/sum]));out.work=work;return out;
+}
+/* В этом заходе (step — шаг маршрута) работа делается; шага у скана нет — считаем, что да. */
+function repVisitDoes(lw,key,station,step,work){
+ const s=Number.isInteger(step)?((lw.visits&&lw.visits.get(key))||[])[step]:null;return !s||s.code!==station||s.works.includes(work);
+}
 
 /* Расчёт строки заказа тяжёлый (форма, план резки) — одна позиция считается
    один раз, сколько бы её стёкол ни отсканировали. Прайс правят в Master
@@ -113,11 +134,13 @@ function repGlassWork(g,station,visit){
  const does=(c,w)=>((lw.visits&&lw.visits.get(c.key))||[]).some(s=>s.code===station&&s.works.includes(w));
  lw.rows.forEach(x=>{
   if(x.station!==station||!repRowFits(x.row,me))return;
-  const p=String(x.row.key).split(':'),w=p[0]==='EDGE'?p[1]:'';
-  if(w&&!does(me,w))return;
+  /* Две работы одной станции на разных стёклах (Sandblast Full на #1, Pattern на #4) делились между обоими: 6.25 + 6.25 ft² вместо 12.5
+     (аудит 28.12.2026, А6). Работу маршрут по имени не называет — как раньше, поровну всем стёклам станции. */
+  const by=repRowShares(x.row,g.l,lw,station),w=by?by.work:String(x.row.key).split(':')[0]==='EDGE'?repRowWorkId(x.row,g.l):'';
+  if(w&&!does(me,w)||by&&!by.has(me.key))return;
   if(only&&(w&&only.any.has(w)?!only.mine.has(w):!only.first))return;
   const mates=lw.comps.filter(c=>repRowFits(x.row,c)&&(!w||does(c,w))&&stationRouteOf({o:g.o,l:g.l,c,unit:g.unit}).codes.includes(station)).length||1;
-  const qty=x.row.basis/mates;
+  const qty=by?x.row.basis*by.get(me.key):x.row.basis/mates;
   /* Операция без хвоста толщины («Flat Polish · 10 mm» → «Flat Polish») и числа панелей лами-полировки:
      толщина — своё поле, по ней и так можно разбить. */
   works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,''),unit:x.row.unit,qty,usd:x.rate==null?null:qty*x.rate});

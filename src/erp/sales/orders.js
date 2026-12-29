@@ -39,8 +39,15 @@ let soMailOpen=false,soMailText='',soMailError='';
 let salesBridge=null;
 
 function salesFindCustomer(id){return (DB.customer||[]).find(c=>c.id===id)||null;}
+/* Tax Exempt в карточке клиента: налоги нового заказа выключены (HST и свои сборы с галочкой Tax), включить и выключить — в Charges
+   (владелец, 28.12.2026: «не должно начисляться, если его отключили»). Клиента сменили на обычного — налоги снова по Setup. */
+function salesOrderTaxes(o,on){
+ const c=normalizeSalesOrderCharges(o.orderCharges),s=orderSetup();c.hst.enabled=on&&s.hstOn;
+ c.extra.forEach(x=>{if(x.tax)x.enabled=on&&(s.charges||[]).some(y=>y.id===x.id&&y.enabled);});o.orderCharges=c;
+}
 function salesApplyCustomerDefaults(id){
- const c=salesFindCustomer(id);soDraft.customerId=id||'';
+ const c=salesFindCustomer(id),exempt=!!(c&&c.taxExempt),was=!!(salesFindCustomer(soDraft.customerId)||{}).taxExempt;soDraft.customerId=id||'';
+ if(exempt!==was)salesOrderTaxes(soDraft,!exempt);
  /* Контакт заказа — лицо этого клиента (пункт 6): у нового клиента основное. */
  soDraft.customerContactId=c&&customerPrimaryContact(c).id||'';if(!c)return;
  if(c.paymentTerms)soDraft.paymentTerms=c.paymentTerms;if(c.currency)soDraft.currency=c.currency;
@@ -424,7 +431,7 @@ function salesDeleteConfirmText(o){
   ps.deleted.length?numbers(ps.deleted)+(ps.deleted.length>1?' are':' is')+' deleted.':'',
   ps.corrected.length?numbers(ps.corrected)+' keep'+(ps.corrected.length>1?'':'s')+' the other orders.':'',
   paid>0?(money?'$'+paid.toFixed(2)+' goes':'Receipts go')+' back to the customer deposit.':'',
-  qb&&qb.kind==='invoice'&&!qb.voided?'The invoice is already in QuickBooks.':''].filter(Boolean).join('\n');
+  qb&&qb.kind==='invoice'&&!qb.voided?'The invoice is in QuickBooks: the next file voids it.':''].filter(Boolean).join('\n');
 }
 function salesOrderDelete(id){
  const o=salesRecord(id);if(!o||salesDeleteBlocked(o))return false;

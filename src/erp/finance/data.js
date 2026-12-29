@@ -175,15 +175,16 @@ function finTotalsCheck(order,t){const now=salesOrderCommercialTotals(order);if(
 /* Оплаты заказа: на отрисовку — указатель «заказ → разнесения» за один
    проход по оплатам (erp/read-scope): Finance спрашивает каждый заказ года,
    и каждый вопрос перебирал все оплаты. Порядок сложения тот же. */
-function finOrderPaid(orderId){
+/* asOf — только оплаты до этого дня включительно (счёт, приложенный к выписке). */
+function finOrderPaid(orderId,asOf){
  let paid=0,receipts=0;
  const order=salesRecord(orderId),cur=order&&finCurrency(order);
- if(readOn()){
+ if(!asOf&&readOn()){
   (readMemo('finPaidByOrder',[DB.receipt],()=>{const m=new Map();finActiveReceipts().forEach(r=>r.allocations.forEach(a=>{let l=m.get(a.orderId);if(!l)m.set(a.orderId,l=[]);l.push([a.amount,finCurrency(r)]);}));return m;}).get(orderId)||[])
    .forEach(([amount,c])=>{if(!order||c===cur){paid+=amount;receipts++;}});
   return {paid:finMoney(paid),receipts};
  }
- finActiveReceipts().filter(r=>!order||finCurrency(r)===cur).forEach(r=>r.allocations.forEach(a=>{if(a.orderId===orderId){paid+=a.amount;receipts++;}}));
+ finActiveReceipts().filter(r=>(!order||finCurrency(r)===cur)&&(!asOf||r.date<=asOf)).forEach(r=>r.allocations.forEach(a=>{if(a.orderId===orderId){paid+=a.amount;receipts++;}}));
  return {paid:finMoney(paid),receipts};
 }
 /* status: due — должен доплатить; paid — оплачен; overpaid — внесли больше
@@ -326,7 +327,14 @@ function finSweepAuto(){
 if(typeof window!=='undefined')setTimeout(finSweepAuto,60e3);
 /* Delete заказа: оплаты — на депозит, условия оплаты уходят вместе с ним. По их строке сервер сверяет оплату и PS с другого компьютера:
    вторые в ту же минуту получают конфликт, а не ложатся на заказ, которого нет (аудит 28.12.2026, А1, Ц2). */
-function finDropOrder(orderId){const moved=finReleaseOrder(orderId);DB.financeTerms=(DB.financeTerms||[]).filter(t=>t.orderId!==orderId);return moved;}
+/* Счёт удалённого заказа уже в QuickBooks — следующий файл один раз несёт его строку Void: бухгалтер удалит его у себя (владелец,
+   28.12.2026: «заказ смогут из квик бука тоже удалить»). Раньше отметка оставалась, а строки не было. */
+function finExportDrop(orderId){
+ const e=(DB.financeExport||[]).find(x=>x.entityId===orderId&&x.kind==='invoice'),o=salesRecord(orderId);if(!e||e.voided||e.deleted||!o)return;
+ if(!e.invoice)e.invoice=finInvoiceExportRow(o,true);
+ e.customerId=o.customerId;e.deleted=true;
+}
+function finDropOrder(orderId){finExportDrop(orderId);const moved=finReleaseOrder(orderId);DB.financeTerms=(DB.financeTerms||[]).filter(t=>t.orderId!==orderId);return moved;}
 /* Заказ сменил валюту, а на нём оплаты в прежней (оплаты — только CAD):
    разнесение в другой валюте база не примет — деньги уходят на счёт клиента
    в своей валюте, как при Delete, и Save спрашивает об этом. Пересчёт по дню
@@ -344,7 +352,7 @@ function finReleaseCurrency(order){
    отмены и Save, не открывая таблицу оплат сам (этап 5, 12.11.2026). */
 function finOrderReceiptIds(orderId){return (DB.receipt||[]).filter(r=>r.allocations.some(a=>a.orderId===orderId)).map(r=>r.id);}
 /* Дата последней оплаты заказа — под отметкой PAID документов. */
-function finLastPaymentDate(orderId){return (DB.receipt||[]).filter(r=>!r.voided&&(r.allocations||[]).some(a=>a.orderId===orderId&&+a.amount>0)).map(r=>r.date).sort().pop()||'';}
+function finLastPaymentDate(orderId,asOf){return (DB.receipt||[]).filter(r=>!r.voided&&(!asOf||r.date<=asOf)&&(r.allocations||[]).some(a=>a.orderId===orderId&&+a.amount>0)).map(r=>r.date).sort().pop()||'';}
 /* Последние квитанции, новые сверху (образец квитанции в конструкторе форм). */
 function finLatestReceipts(limit){return (DB.receipt||[]).slice().sort((a,b)=>String(b.number).localeCompare(String(a.number),undefined,{numeric:true})).slice(0,limit);}
 /* Ошибочная квитанция не удаляется, а аннулируется с причиной: остаётся в

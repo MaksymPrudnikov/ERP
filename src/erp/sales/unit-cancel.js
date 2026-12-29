@@ -60,8 +60,11 @@ function unitList(o,l){
 }
 /* Станция работы строки по ключу её начисления. Пусто — неизвестна: такую
    работу считаем только у закалённого или собранного стекла (в пользу клиента). */
-function unitRowStation(row){
+function unitRowStation(row,l,merge){
  const p=String(row&&row.key||'').split(':');
+ /* «+ Add service» из Data: станция — из карточки работы, как в маршруте (salesExtraServiceRoute). Раньше её не знали: сделанный
+    Clamp не брали, а Sandblast закалённого брали до самого Sandblast (аудит 28.12.2026, №7). Разовый сервис станции не имеет. */
+ if(p[0]==='EXTRA'){const id=salesExtraIdOfKey(row.key),x=(l&&l.extraServices||[]).find(x=>x.id===id),w=x&&salesExtraServiceRate(x);return !w||!w.station?'':w.afterMerge&&merge?merge:w.station;}
  if(p[0]==='EDGE')return salesRouteStationOf(p[1],'');
  if(p[0]==='MI')return p[1]==='hole'?salesRouteStationOf('hole:'+p[2],''):salesHardwareStation(p[1]);
  if(p[0]==='FEATURE')return salesFeatureStation(salesFeatureWorkId(p[1]));
@@ -79,22 +82,28 @@ function unitCharge(o,l,u,at){
  if(!p.complete)return {stage,after,charge:null,glass:null,works:null};
  if(joined)return {stage,after,charge:p.unit,glass:null,works:null};
  /* Стекло: порезано — цена отожжённого, прошло печь — цена закалённого. */
- /* Площадь лайта к оплате — как в цене заказа: строка материала со своим
-    минимумом (стекло 4 ft², аудит 18.11.2026); нет строки — Billable юнита. */
- const area=(c,whole)=>(p.materialRows||[]).reduce((n,r)=>r.pane===c.index&&r.unit==='sqft'&&(whole||!c.ply||!r.ply||r.ply===c.ply)&&r.qty>n?r.qty:n,0)||p.areas.billable;
+ /* Количество — из строки материала этого лайта в цене заказа: единица продажи карточки (ft², m², штука, вес), минимум площади и
+    минимальная сумма. Раньше любую ставку умножали на ft²: стекло за m² при отмене стоило в 10 раз дороже, за штуку — в 20, а
+    минимальная сумма терялась (аудит 28.12.2026, №6). Строки плиты нет (цена ламината руками) — по карточке стекла. */
+ const matRows=c=>(p.materialRows||[]).filter(r=>r.pane===c.index);
+ const amount=(c,g,rate)=>{
+  const row=matRows(c).find(r=>c.ply?r.ply===c.ply:!r.ply),rules=row&&!row.table||!g?{unit:'sqft',minCharge:null}:salesItemSaleRules('glassProduct',g,undefined,o);
+  const qty=row?row.qty:salesSaleQty(rules,p.areas,null);return qty==null?null:rules.minCharge!=null&&rate*qty<rules.minCharge?rules.minCharge:rate*qty;
+ };
+ const put=v=>{if(v==null)known=false;else glass+=v;};
  const money=v=>v==null?null:+v,lam=salesRouteStationOf('lamination','LAM'),glued=new Set();let glass=0,known=true;
  seen.forEach(x=>{
   if(!x.c||!x.scans.length)return;const spec=x.c.spec||{},g=glassProductById(spec.glassProductId);
   /* Плиты уже склеены — лайт идёт целиком, с плёнкой. */
   if(x.c.ply){const plies=seen.filter(y=>y.c&&y.c.paneId===x.c.paneId);
-   if(plies.length>1&&plies.every(y=>y.scans.some(s=>s.station===lam&&s.joined))){if(glued.has(x.c.paneId))return;glued.add(x.c.paneId);const v=x.c.pane.priceOverride!=null?x.c.pane.priceOverride:salesPaneCatalogPrice(x.c.pane,o);if(v==null)known=false;else glass+=v*area(x.c,true);return;}}
+   if(plies.length>1&&plies.every(y=>y.scans.some(s=>s.station===lam&&s.joined))){if(glued.has(x.c.paneId))return;glued.add(x.c.paneId);const list=matRows(x.c);put(!list.length||list.some(r=>r.price==null||r.amount==null)?null:list.reduce((n,r)=>n+r.amount,0));return;}}
   const full=x.c.ply?salesPlyPrice(spec,o):(x.c.pane.priceOverride!=null?x.c.pane.priceOverride:salesPaneCatalogPrice(x.c.pane,o));
   /* Цена ft² лайта, поставленная руками, — она и есть (владелец, 22.12.2026: «проставили 5 долларов за сквер фит… он отменил —
      считать по 5 долларов»). Закалка заказана, но ещё не сделана — за неё не платят (5.10.2026): по отожжённому, не дороже
      цены лайта в заказе. Стекло «только закалённым» (Q, VT) порезано — полная цена: «это специальное стекло и оно не может уже
      по факту быть использованным» (22.12.2026). */
   const ht=mdById('heatTreatment',spec.heatTreatmentId),asIs=glassNeedsFurnace(g)||!x.c.ply&&x.c.pane.priceOverride!=null&&(!ht||ht.code==='AN'),an=g?salesGlassSalePrice(g,false,o):null,rate=x.tempered||asIs||full==null?money(full):money(an!=null?Math.min(an,full):full);
-  if(rate==null)known=false;else glass+=rate*area(x.c);
+  put(rate==null?null:amount(x.c,g,rate));
  });
  if(!known)return {stage,after,charge:null,glass:null,works:null};
  /* Работы строки — доля стёкол юнита, прошедших станцию этой работы до at. */
@@ -102,10 +111,18 @@ function unitCharge(o,l,u,at){
  /* Доля — от стёкол, которые на эту станцию идут: Sandblast одного стекла юнита сделан — работа сделана вся, а не половина
     (22.12.2026). */
  const goes=(x,station)=>{const g=stationGlass(x.id);return !g||!g.c||stationRouteOf(g).codes.includes(station);};
+ /* Чья это работа, говорит маршрут (repRowShares): Full на #1 и Pattern на #4 — два стекла одной станции, и скан первого брал половину
+    обеих работ (аудит 28.12.2026, А6). Станция в маршруте дважды — засчитан тот заход, в котором эта работа. */
+ const lw=repLineWork(o,l,l,'');
+ const share=(row,station)=>{
+  if(!station)return allTempered?1:0;if(station===mu)return 0;
+  const by=repRowShares(row,l,lw,station),at=x=>x.scans.filter(s=>s.station===station);
+  if(!by)return seen.filter(x=>at(x).length).length/(seen.filter(x=>goes(x,station)).length||seen.length);
+  return seen.reduce((n,x)=>n+(x.c&&at(x).some(s=>repVisitDoes(lw,x.c.key,station,s.step,by.work))?by.get(x.c.key)||0:0),0);
+ };
  salesLineChargeRows(l,o).forEach(row=>{
   const rate=salesChargePricingState(l,row,o).effectiveRate;if(rate==null)return;
-  const station=unitRowStation(row),share=station?seen.filter(x=>x.scans.some(s=>s.station===station)).length/(seen.filter(x=>goes(x,station)).length||seen.length):allTempered?1:0;
-  works+=salesChargeUnitAmount(row,rate)*share;
+  works+=salesChargeUnitAmount(row,rate)*share(row,unitRowStation(row,l,mu));
  });
  const base=salesMoney(glass+works);let running=base;
  (p.manual?p.computedAdjustments:p.adjustments).forEach(a=>{running=salesMoney(running+salesMoney((a.onTop?running:base)*a.percent/100));});
