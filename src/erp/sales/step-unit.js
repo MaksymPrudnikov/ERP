@@ -31,8 +31,14 @@ function salesStepMetrics(pts){
   var b=fabEdgeBounds(pts);
   return {w:b.maxX-b.minX,h:b.maxY-b.minY,area:Math.abs(fabSignedArea(pts)),perimeter:fabPolylineLength(pts,true)};
 }
-/* Лайт юнита: своя форма или общая с отступом. Зеркало размера не меняет и
-   ступеньки не даёт — его здесь нет. */
+/* Зеркальное стекло: на столе и на стикере оно перевёрнуто, а чертёж об этом молчал (аудит 28.12.2026, №5). Симметричное — прямоугольник без
+   отверстий и меток, левая и правая стороны обработаны одинаково — в зеркале то же самое. */
+function salesStepMirrored(shape,own,index){
+  if(!shapeLiteMirrored(shape,index)&&!(own&&shapeLiteMirrored(own,index)))return false;
+  var s=own||shape,same=function(o){o=o||{};return JSON.stringify(o.A||null)===JSON.stringify(o.C||null);},spec=shapeLiteSpec(s,index);
+  return !(s.type==='rectangle'&&!shapeIsDxfSource(s)&&!(s.features||[]).length&&!(s.manufacturingItems||[]).length&&!(s.muntin&&s.muntin.enabled)&&[s.edgeOps,s.edgeAllowances,s.safetyBorderEdges,spec.edgeOps,spec.edgeAllowances,spec.inset].every(same));
+}
+/* Лайт юнита: своя форма или общая с отступом. Зеркало размера не меняет и ступеньки не даёт — оно отдельно (mirror). */
 function salesStepLite(shape,line,index,base){
   var own=typeof salesLineLiteShape==='function'?salesLineLiteShape(line,index):null,pts=base.points,insets={},per=null;
   if(own){var ob=salesStepBaseContour(own);if(!ob)return null;pts=ob.points;}
@@ -41,7 +47,7 @@ function salesStepLite(shape,line,index,base){
     if(per.some(function(v){return v>0;})){var inner=shapeInsetVariable(base.points,per);if(!inner.valid)return null;pts=inner.points;}
     base.ids.forEach(function(id,k){if(per[k]>0)insets[id]=Math.max(insets[id]||0,per[k]);});
   }
-  return Object.assign({index:index,own:!!own,points:pts,insets:insets,perPoint:per},salesStepMetrics(pts));
+  return Object.assign({index:index,own:!!own,mirror:salesStepMirrored(shape,own,index),points:pts,insets:insets,perPoint:per},salesStepMetrics(pts));
 }
 function salesStepSameLite(a,b){
   if(a.own||b.own)return Math.abs(a.w-b.w)<1/64&&Math.abs(a.h-b.h)<1/64&&Math.abs(a.area-b.area)<1e-3;
@@ -83,10 +89,11 @@ function salesLineStepInfo(line,order){return salesShapeStepInfo(line&&salesLine
    (владелец, 20.10.2026: «для производства каждому стеклу нужен
    персональный чертёж» — «только для такого сложного варианта»); у юнита
    одного размера — стекло со своей формой (22.12.2026: Sandblast задан
-   одному стеклу, на общем листе его не видно). Обычный юнит печатается одним
-   листом строки. */
+   одному стеклу, на общем листе его не видно) и зеркальное стекло (владелец,
+   28.12.2026: «показывать так, как оно будет резать мирроред»). Обычный юнит
+   печатается одним листом строки. */
 function salesStepSheetLites(info){
-  return info?info.lites.filter(function(l){return info.step||l.own;}).map(function(l){return l.index;}):[];
+  return info?info.lites.filter(function(l){return info.step||l.own||l.mirror;}).map(function(l){return l.index;}):[];
 }
 function salesLineStepSheets(line,order){return salesStepSheetLites(salesLineStepInfo(line,order));}
 /* Количество строки Step Unit — по единице строки прайса, чтобы владелец мог

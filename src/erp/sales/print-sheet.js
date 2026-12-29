@@ -346,7 +346,7 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   }
   var step=opts.step||(line&&typeof salesShapeStepInfo==='function'?(liteIndex!=null?salesLineStepInfo(line,order):salesShapeStepInfo(shape,line,order)):null);
   /* Лист одного стекла — у ступенчатого юнита и у стекла со своей формой. */
-  var stepLite=step&&liteIndex!=null&&step.lites[liteIndex]&&(step.step||step.lites[liteIndex].own)?step.lites[liteIndex]:null;
+  var stepLite=step&&liteIndex!=null&&step.lites[liteIndex]&&(step.step||step.lites[liteIndex].own||step.lites[liteIndex].mirror)?step.lites[liteIndex]:null;
   var names=result&&result.geometry&&typeof shapeEdgeNames==='function'?shapeEdgeNames(result.geometry):null;
   if(step&&step.step&&liteIndex!=null&&line&&typeof salesLineGeometryShape==='function'){var mainR=ShapeModule.compute(salesLineGeometryShape(line));if(mainR&&mainR.geometry)names=shapeEdgeNames(mainR.geometry);}
   var areaFt2=stepLite?stepLite.area/144:ok?result.area/144:0;
@@ -395,13 +395,13 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
     drawHeadHTML(tpl,ctx,edit)+
     /* Чертёж слева во всю высоту, состав и числа — колонкой справа. */
     '<div class="sheet-body">'+
-      '<div class="sheet-field">'+svg+'</div>'+
+      '<div class="sheet-field">'+(stepLite&&stepLite.mirror?'<div class="sheet-mirror">MIRRORED</div>'+salesMirrorSheetSvg(svg):svg)+'</div>'+
       '<div class="sheet-side'+(layered?' layered':'')+'">'+
         '<div class="sheet-name">'+
           '<div class="sheet-title">'+esc(t.name)+'</div>'+
           (t.spec?'<div class="sheet-spec">'+esc(t.spec)+'</div>':'')+
           (qty?'<div class="sheet-qty">'+esc(qty)+'</div>':'')+
-          (stepLite?'<div class="sheet-lite">Glass: Lite '+(liteIndex+1)+' of '+step.lites.length+'</div>':'')+
+          (stepLite?'<div class="sheet-lite">Glass: Lite '+(liteIndex+1)+' of '+step.lites.length+'</div>':step?step.lites.filter(function(l){return l.mirror;}).map(function(l){return '<div class="sheet-lite">Lite '+(l.index+1)+' is MIRRORED · see its sheet</div>';}).join(''):'')+
         '</div>'+
         (layered?'<div class="sheet-mk">'+salesSheetMakeupHTML(makeup,shape,step,names,stepLite?liteIndex:null,sand)+'</div>':'')+
         '<div class="sheet-nums">'+
@@ -460,7 +460,7 @@ function salesLineDrawingOf(line,recut,liteIndex,order){
    отступом — его контур, размером с форму — чертёж формы без пунктира.
    Юнит без ступеньки и стекло на общей форме — null: лист строки. */
 function salesStepLiteSheet(r,geo,liteIndex,step){
-  var sl=step&&liteIndex!=null?step.lites[liteIndex]:null;if(!sl||!(step.step||sl.own))return null;
+  var sl=step&&liteIndex!=null?step.lites[liteIndex]:null;if(!sl||!(step.step||sl.own||sl.mirror))return null;
   var opts={liteIndex:liteIndex,step:step};
   /* Sandblast соседнего стекла на лист этого стекла не ставим. */
   if(!sl.own&&r.featureGeometry){
@@ -484,6 +484,28 @@ function salesStepLiteSheet(r,geo,liteIndex,step){
   }
   var lite={index:liteIndex,label:'Lite '+(liteIndex+1),points:sl.points,edgeIds:step.ids,units:typeof sMetricDetail!=='undefined'&&sMetricDetail?'mm':'in'};
   return {html:salesShapeSheetHTML(sDraft,r,shapeSheetSvg(r,false,{lite:lite}),'PRODUCTION DRAWING',opts)};
+}
+/* Чертёж зеркального стекла — как оно лежит на столе: рисунок отражён слева направо, надписи читаются. Отражается готовый лист, поэтому у
+   любой фигуры — Custom, DXF, 2D sketch, вырезы, отверстия — путь один. */
+function salesMirrorSheetSvg(html){
+  var box=document.createElement('div');box.innerHTML=html;var svg=box.querySelector('svg');if(!svg)return html;
+  var vb=(svg.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);if(vb.length!==4||!(vb[2]>0))return html;
+  var axis=vb[0]*2+vb[2],g=document.createElementNS('http://www.w3.org/2000/svg','g'),first=true;
+  g.setAttribute('data-sheet-mirror',axis);g.setAttribute('transform','translate('+axis+' 0) scale(-1 1)');
+  [].slice.call(svg.childNodes).forEach(function(n){var t=n.nodeType===1?n.tagName.toLowerCase():'';if(t==='defs'||t==='style'||t==='title'||first&&t==='rect'){first=false;return;}if(t)first=false;g.appendChild(n);});
+  svg.appendChild(g);
+  [].slice.call(g.querySelectorAll('text')).forEach(function(t){
+    /* Поворот надписи — из всех её преобразований и групп: по первому «rotate» 6 у отверстия вставала вверх ногами и читалась как 9. */
+    var c=1,q=0;for(var e=t;e&&e!==g;e=e.parentNode){var k=e.transform&&e.transform.baseVal&&e.transform.baseVal.consolidate(),m=k&&k.matrix;if(m){var c1=m.a*c+m.c*q,q1=m.b*c+m.d*q;c=c1;q=q1;}}
+    var a=Math.atan2(q,c)*180/Math.PI;
+    var x=parseFloat(t.getAttribute('x'))||0,y=parseFloat(t.getAttribute('y'))||0,size=parseFloat(t.getAttribute('font-size'))||parseFloat(t.style.fontSize)||12,own=t.getAttribute('transform')||'';
+    var side=Math.abs(Math.abs(a%180)-90)<30;
+    /* Стоячая подпись читается снизу вверх, как и была; остальные — слева направо, а якорь меняется местами. */
+    if(side)t.setAttribute('transform',(own+' translate(0 '+(2*(y-size*.35)).toFixed(3)+') scale(1 -1)').trim());
+    else{t.setAttribute('transform',(own+' translate('+(2*x)+' 0) scale(-1 1)').trim());
+      var an=t.getAttribute('text-anchor')||t.style.textAnchor||'start';if(an!=='middle'){t.setAttribute('text-anchor',an==='end'?'start':'end');if(t.style.textAnchor)t.style.textAnchor='';}}
+  });
+  return box.innerHTML;
 }
 /* Прямоугольник размером с лайт — у прямоугольной формы без отверстий и
    вырезов (их места отсчитаны от угла формы, у меньшего стекла угол другой —
@@ -519,7 +541,7 @@ function salesSheetFitDrawing(host){
        уезжала вправо (владелец, 28.09.2026: «больно на глаза»). Рамку
        расширяем так, чтобы середина контура стала серединой поля. */
     var glass=svg.querySelector('.shape-sheet-glass');
-    if(glass){var gb=glass.getBBox(),cx=gb.x+gb.width/2,hw=Math.max(cx-b.x,b.x+b.width-cx);
+    if(glass){var gb=glass.getBBox(),flip=glass.closest('[data-sheet-mirror]'),cx=gb.x+gb.width/2;if(flip)cx=+flip.dataset.sheetMirror-cx;var hw=Math.max(cx-b.x,b.x+b.width-cx);
       if(gb.width>0&&hw>0)b={x:cx-hw,y:b.y,width:hw*2,height:b.height};}
     var m=Math.max(3,Math.min(b.width,b.height)*0.01);
     svg.setAttribute('viewBox',(b.x-m).toFixed(1)+' '+(b.y-m).toFixed(1)+' '+
