@@ -395,13 +395,13 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
     drawHeadHTML(tpl,ctx,edit)+
     /* Чертёж слева во всю высоту, состав и числа — колонкой справа. */
     '<div class="sheet-body">'+
-      '<div class="sheet-field">'+(stepLite&&stepLite.mirror?'<div class="sheet-mirror">MIRRORED</div>'+salesMirrorSheetSvg(svg):svg)+'</div>'+
+      '<div class="sheet-field">'+(stepLite&&stepLite.mirror?salesMirrorSheetSvg(svg):svg)+'</div>'+
       '<div class="sheet-side'+(layered?' layered':'')+'">'+
         '<div class="sheet-name">'+
           '<div class="sheet-title">'+esc(t.name)+'</div>'+
           (t.spec?'<div class="sheet-spec">'+esc(t.spec)+'</div>':'')+
           (qty?'<div class="sheet-qty">'+esc(qty)+'</div>':'')+
-          (stepLite?'<div class="sheet-lite">Glass: Lite '+(liteIndex+1)+' of '+step.lites.length+'</div>':step?step.lites.filter(function(l){return l.mirror;}).map(function(l){return '<div class="sheet-lite">Lite '+(l.index+1)+' is MIRRORED · see its sheet</div>';}).join(''):'')+
+          (stepLite?'<div class="sheet-lite">Glass: Lite '+(liteIndex+1)+' of '+step.lites.length+'</div>'+(stepLite.mirror?'<div class="sheet-mirror">MIRRORED</div>':''):step?step.lites.filter(function(l){return l.mirror;}).map(function(l){return '<div class="sheet-lite">Lite '+(l.index+1)+' is MIRRORED · see its sheet</div>';}).join(''):'')+
         '</div>'+
         (layered?'<div class="sheet-mk">'+salesSheetMakeupHTML(makeup,shape,step,names,stepLite?liteIndex:null,sand)+'</div>':'')+
         '<div class="sheet-nums">'+
