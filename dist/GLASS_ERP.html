@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-A/FyRkrpGpnmJ234qZffwh5JKZHoTy4G8ssqSa77K3A=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/05Zr2P26n5mxmWDHh6/qzOkQ9skVJ750wGUE7UepjE=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='3e4b226fdfb1',ERP_VERSION=50451;
+var ERP_BUILD='384a3dc8ed19',ERP_VERSION=50452;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -32669,7 +32669,10 @@ function purIsReplacement(row){return purNameKey(row.resolution)==='replacement'
 function purReceived(p,l,exclude){
  const all=purReceiptRows(p.id,l.id,exclude),rows=all.filter(x=>!x.l.replacement),match=rows.filter(x=>purUnit(x.l.unit)===purUnit(l.unit)&&purReceiptGlassMatches(x.l,l)&&purReceiptSupplierMatches(x.r,p));
  const received=match.reduce((n,x)=>n+(x.l.qty||0),0),ordered=purNumber(l.qty),unknown=rows.some(x=>x.l.qty==null||purUnit(x.l.unit)!==purUnit(l.unit)||!purReceiptGlassMatches(x.l,l)||!purReceiptSupplierMatches(x.r,p));
- const replaceDue=all.filter(x=>purIsReplacement(x.l)).reduce((n,x)=>n+purBroken(x.l,l),0),replaceArrived=all.filter(x=>x.l.replacement).reduce((n,x)=>n+(x.l.qty||0),0);
+ /* Долг по замене — по тем же правилам, что обычная приёмка: свой поставщик, стекло и единица. Чужая поставка закрывала его, хотя окно обещало
+    обратное (аудит 28.12.2026, А5). */
+ const own=x=>purReceiptSupplierMatches(x.r,p)&&purReceiptGlassMatches(x.l,l);
+ const replaceDue=all.filter(x=>own(x)&&purIsReplacement(x.l)).reduce((n,x)=>n+purBroken(x.l,l),0),replaceArrived=all.filter(x=>x.l.replacement&&own(x)&&purUnit(x.l.unit)===purUnit(purReplaceUnit(l))).reduce((n,x)=>n+(x.l.qty||0),0);
  return {received,ordered,remaining:ordered==null?null:ordered-received,unknown,damaged:match.reduce((n,x)=>n+(x.l.damaged||0),0),sheets:all.reduce((n,x)=>n+(x.l.actualSheets||0),0),damagedSheets:all.reduce((n,x)=>n+(x.l.damagedSheets||0),0),
   replaceDue,replaceArrived,replaceLeft:Math.max(0,replaceDue-replaceArrived),replaceUnit:purReplaceUnit(l),rows:all};
 }
@@ -32731,7 +32734,7 @@ function purFulfilWarnings(kind,d){
  if(request&&(request.voidAt||request.poId!==d.poId))a.push('Review the delivery request link.');
  if(p&&!purReceiptSupplierMatches(d,p))a.push('Supplier differs from the PO. Review the link; this receipt does not reduce its balance.');
  d.lines.forEach((l,i)=>{const n='Line '+(i+1)+': ',pl=p&&p.lines.find(x=>x.id===l.poLineId);
-  if(l.replacement){if(pl&&kind==='receipt'){const r=purReceived(p,pl,d.id);if((l.qty||0)>r.replaceLeft)a.push(n+'more replacement than broken glass waiting.');}return;}
+  if(l.replacement){if(pl&&kind==='receipt'){const r=purReceived(p,pl,d.id);if(!purReceiptGlassMatches(l,pl))a.push(n+'Glass differs from the PO line. The replacement is still waiting.');else if(purUnit(l.unit)!==purUnit(r.replaceUnit))a.push(n+'unit differs from the broken glass. The replacement is still waiting.');else if((l.qty||0)>r.replaceLeft)a.push(n+'more replacement than broken glass waiting.');}return;}
   if(pl&&!purReceiptGlassMatches(l,pl))a.push(n+'Glass differs from the PO line. Review the link; it does not reduce the ordered glass balance.');
   if(l.poLineId&&!pl)a.push(n+'PO line no longer exists. The saved description remains.');
   if(l.damaged>l.qty&&l.qty!=null)a.push(n+'damaged quantity exceeds the received quantity.');
@@ -61686,7 +61689,7 @@ function salesListCalcCell(c,rows){
  if(c.k==='margin'&&kind==='sum'){let cost=0,profit=0;rows.forEach(r=>{const a=salesListValue(r,'cost'),b=salesListValue(r,'profit');if(a!=null&&b!=null){cost+=+a;profit+=+b;}});
   const rev=cost+profit;return netTip(`<td class="sl-calc n"><small>Total</small><span data-sum="margin">${rev>0?esc(costPctText(profit/rev*100)):'<span class="mut">—</span>'}</span></td>`,net&&costPctText(net.pct));}
  if(c.k==='profit'&&kind==='sum')return netTip(cell(finFmt(finMoney(total))),net&&finFmt(finMoney(net.net)));
- if(!vals.length&&(kind!=='sum'||c.money&&rows.some(r=>salesPricesHidden(r.o))))return cell('<span class="mut">—</span>');
+ if(!vals.length&&(kind!=='sum'||c.money&&rows.some(r=>salesPricesHidden(r.o)||(r.o&&r.o.items||[]).some(i=>i&&i.orderId&&salesPricesHidden(salesRecord(i.orderId))))))return cell('<span class="mut">—</span>');
  const x=kind==='sum'?total:kind==='avg'?total/vals.length:kind==='min'?Math.min(...nums):Math.max(...nums);
  const digits=Math.max(c.digits||0,kind==='avg'?1:0);
  return cell(c.money?finFmt(finMoney(x)):c.k==='weight'?esc(salesKgText(x)):x.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}));
@@ -63051,8 +63054,16 @@ function unitList(o,l){
  };
  const mu=stationUnitMerge(o,l),units=[],used=new Set();
  if(mu)stationAsms(o,l,mu,index).filter(a=>a.complete&&!a.broken).forEach(a=>{const pieces=[...a.lites.values()];pieces.forEach(p=>used.add(p));if(pieces.every(live))units.push({pieces,assembled:true});});
- const pools=comps.map(c=>{const rec=map.get(c.key),ids=rec?rec.ids.concat(...Object.values(rec.extra||{})).filter(Boolean):[];return ids.filter(id=>!used.has(id)&&live(id)).sort((a,b)=>far.get(a)-far.get(b)||a.localeCompare(b));});
- for(let k=0,n=Math.max(0,...pools.map(p=>p.length));k<n;k++){const pieces=pools.map(p=>p[k]).filter(Boolean);if(pieces.length)units.push({pieces,assembled:false});}
+ /* Плиты, склеенные на LAM, — одно стекло: пакет с ламинатом брал по одной плите от двух склеенных, и в брак уходили оба (аудит 28.12.2026, Ц4). */
+ const lam=salesRouteStationOf('lamination','LAM'),glued=lam&&mu!==lam&&comps.some(c=>c.ply)?stationAsms(o,l,lam,index).filter(a=>a.complete&&!a.broken).map(a=>[...a.lites.values()]).filter(ps=>ps.every(p=>!used.has(p)&&live(p))):[];
+ glued.forEach(ps=>ps.forEach(p=>used.add(p)));
+ const pools=[...new Set(comps.map(c=>c.index))].map(index_=>{
+  const mine=comps.filter(c=>c.index===index_),keys=new Set(mine.map(c=>c.key)),top=ps=>Math.max(...ps.map(p=>far.get(p)));
+  const loose=mine.map(c=>{const rec=map.get(c.key),ids=rec?rec.ids.concat(...Object.values(rec.extra||{})).filter(Boolean):[];return ids.filter(id=>!used.has(id)&&live(id)).sort((a,b)=>far.get(a)-far.get(b)||a.localeCompare(b));});
+  const rows=glued.filter(ps=>keys.has((index.get(ps[0])||{}).key));for(let k=0,n=Math.max(0,...loose.map(p=>p.length));k<n;k++)rows.push(loose.map(p=>p[k]).filter(Boolean));
+  return rows.sort((a,b)=>top(a)-top(b)||a[0].localeCompare(b[0]));
+ });
+ for(let k=0,n=Math.max(0,...pools.map(p=>p.length));k<n;k++){const pieces=pools.flatMap(p=>p[k]||[]);if(pieces.length)units.push({pieces,assembled:false});}
  units.forEach(u=>{
   const st=u.pieces.map(p=>{const sc=stationScansFor(p);return {n:sc.length,t:sc.some(s=>heat.includes(s.station))};});
   u.stage=u.assembled?'assembled':st.some(x=>x.t)?'tempered':st.some(x=>x.n)?'cut':'uncut';u.work=st.reduce((n,x)=>n+x.n,0);
@@ -63226,7 +63237,9 @@ function unitSetCharge(orderId,cancelId,value){return storageCommand(()=>{
 });}
 /* Стекло, которое клиент забирает: ждёт следующего PS этого заказа. */
 function unitTakes(o){
- return (o&&o.cancellations||[]).flatMap(c=>{const n=c.units.filter(u=>u.glass==='customer'&&!u.takenPs).reduce((s,u)=>s+u.pieces.length,0),l=(o.lines||[]).find(x=>x.id===c.lineId);return n&&l?[{c,l,line:o.lines.indexOf(l)+1,pieces:n}]:[];});
+ /* Только порезанное и целое: у пакета, где порезан один лайт, накладная выдавала два стекла (аудит 28.12.2026, А11). */
+ const made=p=>{const s=stationScansFor(p);return s.length>0&&!s.some(x=>x.broken);};
+ return (o&&o.cancellations||[]).flatMap(c=>{const n=c.units.filter(u=>u.glass==='customer'&&!u.takenPs).reduce((s,u)=>s+u.pieces.filter(made).length,0),l=(o.lines||[]).find(x=>x.id===c.lineId);return n&&l?[{c,l,line:o.lines.indexOf(l)+1,pieces:n}]:[];});
 }
 /* Отменённое стекло на скиде (аудит Shipping, 6.10.2026): из содержимого скида
    система убирает его сразу, а физически оно лежит там, пока его не снимут.
@@ -63602,17 +63615,19 @@ function glassBatchRows(orders){
      return {hold,base:{o,l,geo,line:li+1,of:l.qty,cut,shape:own,shapeLabel:own&&!salesShapeIsLineRect(own)?'Shape':'Rect',width:cut?cut.cutW:null,height:cut?cut.cutH:null,
       heat:c.missing?'':salesRouteHeatOf(c.spec),coating:c.missing?'':(salesCoatingSurfaceOf(c.pane,c.index,c.ply)||''),customer}};
     };
-    const {hold,base}=baseOf(1);
+    const {hold,base}=baseOf(1),heldOf=piece=>piece&&(l.heldUnits||[]).find(h=>h.pieces.includes(piece));
     for(let unit=1;regular&&unit<=l.qty;unit++){
      if(active.has(c.key+'|'+unit)||cancelled.has(c.key+'|'+unit))continue;
      const piece=rec&&glassPieceValid(rec.ids[unit-1])?rec.ids[unit-1]:'';if(piece&&cutDone.has(piece))continue;
      /* Hold units: стекло ждёт Release, в батч его не берут. */
-     const uh=!hold&&piece&&(l.heldUnits||[]).find(h=>h.pieces.includes(piece));
+     const uh=!hold&&heldOf(piece);
      rows.push(Object.assign({},c,base,{slot:c.key+'|'+unit,unit,piece,held:!!uh,reason:hold||(uh?'Units on hold: '+(uh.reason||''):'')||(piece?'':'Glass ID missing')}));
     }
     glassRecutSlots(o.id,l.id).filter(x=>x.key===c.key&&!active.has(x.key+'|'+x.unit)&&!cancelled.has(x.key+'|'+x.unit)).forEach(x=>{
      const piece=glassPieceValid(glassPieceAt(rec,x.unit))?glassPieceAt(rec,x.unit):'',{hold,base}=baseOf(x.unit);if(piece&&cutDone.has(piece))return;
-     rows.push(Object.assign({},c,base,{slot:x.key+'|'+x.unit,unit:x.unit,k:x.k,of:x.of,recut:x.ref,recutLabel:x.label,piece,reason:hold||(piece?'':'Glass ID missing')}));
+     /* Recut юнита на Hold — тоже на Hold: To batch отдавал его в батч (аудит 28.12.2026, Ц8). */
+     const uh=!hold&&heldOf(piece);
+     rows.push(Object.assign({},c,base,{slot:x.key+'|'+x.unit,unit:x.unit,k:x.k,of:x.of,recut:x.ref,recutLabel:x.label,piece,held:!!uh,reason:hold||(uh?'Units on hold: '+(uh.reason||''):'')||(piece?'':'Glass ID missing')}));
     });
    });
   });
@@ -64703,7 +64718,7 @@ function stkUnitData(o,l,unit,from){
   else rows.push({kind:'glass',label:'Lite '+(i+1),glass:stkGlassInfo(p,i,'')});
  });
  const mm=m?salesMakeupThicknessMm(m,o):null,type=m&&m.unitType==='triple'?'Triple IGU':m&&m.unitType==='double'?'IGU':lam?'Laminated glass':'Single lite',muntin=salesLineMuntin(l);
- return Object.assign(stkOrderData(o,l,li,Object.assign({},geo,{width16:finished.w*16,height16:finished.h*16})),{kind:'unit',id:unitIdAt(o.id,l.id,unit),unit,of:l.qty,lite:'',lites:panes.length,recut:'',batch:'',
+ return Object.assign(stkOrderData(o,l,li,Object.assign({},geo,{width16:finished.w*16,height16:finished.h*16})),{kind:'unit',id:stationUnitLabel(o,l,unit),unit,of:l.qty,lite:'',lites:panes.length,recut:'',batch:'',
   heading:type+(lam&&m.unitType!=='single'?' · laminated':''),thicknessMm:mm,code:m?salesMakeupSummary(m,'code'):'',rows,muntin:muntin?'Muntins · '+salesMuntinSections(l)+' sections':'',
   finished,cut:null,area:stkPieceArea(geo,o,lite),weight:stkWeight(geo,o,null,plan),shape:stkShapeOf(lite,lite&&cutLiteDef(geo,lite))});
 }
@@ -69114,7 +69129,8 @@ function invOffcutFound(id){
 DEFAULT.consumableEvent=[];
 if(!Array.isArray(DB.consumableEvent))DB.consumableEvent=[];
 const CONS_TABLES=[['spacerVariant','Spacers','ft'],['sealantProduct','Sealants','kg'],['gasProduct','Gas','kg'],['iguPart','IGU parts','kg']];
-const CONS_RESERVE_STATES=['new','verified','batched'];
+/* shipping — отгружена часть, остальные пакеты ещё собирать (аудит 28.12.2026, Ц10). */
+const CONS_RESERVE_STATES=['new','verified','batched','shipping'];
 const CONS_FT_PER_M=1/0.3048;
 /* Физические переводы — не нормы цеха (аудит 25.10.2026, I-4): длина и вес. */
 const CONS_PHYS={ft:['len',1],inch:['len',1/12],m:['len',CONS_FT_PER_M],kg:['kg',1],lb:['kg',0.45359237]};
@@ -69147,10 +69163,13 @@ function consPerUnit(line,order){
 }
 /* Собранные на IGU юниты: сборка (asm) — один юнит; позиция — по её стеклу. */
 function consAssembled(){
- const index=stationPieceIndex(),asm=new Map();
+ const index=stationPieceIndex(),asm=new Map(),bad=new Set();
+ (DB.stationScan||[]).forEach(s=>{if(s.broken&&!s.undoneAt)bad.add(s.piece);});
  (DB.stationScan||[]).forEach(s=>{
+  /* Разбитый собранный пакет — расход, но не готовый юнит: на новый рамка нужна снова. */
+  if(!s.undoneAt&&s.asm&&bad.has(s.piece)&&asm.has(s.asm))asm.get(s.asm).broken=true;
   if(s.undoneAt||s.broken||!s.asm||!s.unit||asm.has(s.asm))return;
-  const hit=index.get(s.piece);if(hit)asm.set(s.asm,{orderId:hit.orderId,lineId:hit.lineId,piece:s.piece,at:s.at,by:s.by||'',scan:s.id,asm:s.asm});
+  const hit=index.get(s.piece);if(hit)asm.set(s.asm,{orderId:hit.orderId,lineId:hit.lineId,piece:s.piece,at:s.at,by:s.by||'',scan:s.id,asm:s.asm,...(bad.has(s.piece)?{broken:true}:{})});
  });
  return [...asm.values()];
 }
@@ -69194,7 +69213,7 @@ function consRows(){
  const built=new Map(),gone=new Map(),goneOf=o=>{if(!gone.has(o.id))gone.set(o.id,unitCancelledSet(o));return gone.get(o.id);};
  consAssembled().forEach(a=>{
   const o=salesRecord(a.orderId),l=o&&(o.lines||[]).find(x=>x.id===a.lineId);if(!l)return;
-  if(!goneOf(o).has(a.piece))built.set(o.id+'|'+l.id,(built.get(o.id+'|'+l.id)||0)+1);
+  if(!a.broken&&!goneOf(o).has(a.piece))built.set(o.id+'|'+l.id,(built.get(o.id+'|'+l.id)||0)+1);
   perOf(o,l).forEach((q,k)=>{const[t,...id]=k.split(':'),x=row(t,id.join(':'));if(Number.isFinite(q))x.used+=q;else x.unknown++;});
  });
  (DB.salesOrder||[]).forEach(o=>{if(salesIsDraft(o))return;
@@ -70081,9 +70100,17 @@ function recutRowsOf(orderId){
 function recutSlotsFor(orderId,lineId){return recutRowsOf(orderId).filter(r=>!lineId||r.lineId===lineId).flatMap(recutSlots);}
 /* «Recut 1 · 2 of 3» по месту стекла; старые места NCR1001.2 — до переноса. */
 function recutUnitText(unit,of){const [ref,k]=String(unit).split('.');return 'Recut '+(ref.startsWith('R')?ref.slice(1):ref)+' · '+k+' of '+(of||'?');}
+/* Места Recut, которые ждут батча: не в батче и не порезаны из стока (скан CUT) — как To batch. Раньше порезанное из стока вечно стояло
+   «In queue», а готовый самовывоз числился Late (аудит 28.12.2026, Ц9). Стекло отменённого юнита ждёт, как и ждало (владелец, 17.11.2026:
+   «оставить как есть»). */
+function recutWaiting(r){
+ const active=glassBatchActive(r.orderId),cut=glassCutByScan(),pieces=glassPieceMap(r.orderId);
+ return recutSlots(r).filter(s=>{if(active.has(s.key+'|'+s.unit))return false;const p=glassPieceAt(pieces.get(s.key),s.unit);return !(p&&cut.has(p));});
+}
 function recutStatus(r){
- const active=glassBatchActive(r.orderId),slots=recutSlots(r),pending=slots.some(s=>!active.has(s.key+'|'+s.unit));
- return pending?'In queue':'Batched · '+[...new Set(slots.map(s=>active.get(s.key+'|'+s.unit).batch.number))].join(', ');
+ if(recutWaiting(r).length)return 'In queue';
+ const active=glassBatchActive(r.orderId),list=[...new Set(recutSlots(r).map(s=>active.get(s.key+'|'+s.unit)).filter(Boolean).map(x=>x.batch.number))];
+ return list.length?'Batched · '+list.join(', '):'Cut from stock';
 }
 /* ---------- Свой чертёж Recut ----------
    Владелец, 7 октября 2026 (заказ 76004: позиции 13–24 порезаны по неверному
@@ -70957,10 +70984,15 @@ function stationAsmJoin(rec,g,station,want){
  const mu=stationUnitMerge(g.o,g.l),lam=salesRouteStationOf('lamination','LAM');
  if(station!==mu&&!(station===lam&&g.c.ply))return;
  const expected=stationAssemblyKeys(g,station),index=stationPieceIndex(),me={key:g.c.key,unit:g.unit};
- const open=stationAsms(g.o,g.l,station,index).filter(a=>!a.complete&&!a.broken&&!a.lites.has(g.c.key)&&!a.recs.includes(rec)&&[...a.lites.keys()].every(k=>expected.includes(k))&&stationAsmFits(a,g.o,g.l,index,me));
+ /* Стекло на Hold сходится только со своим юнитом, отменённое — ни с чем: отложенный лайт вставал в пару к хорошему, и годный пакет числился
+    на Hold (аудит 28.12.2026, Ц5). */
+ const holdOf=id=>(g.l.heldUnits||[]).find(h=>h.pieces.includes(id))||null,mine=holdOf(g.id),gone=unitCancelledSet(g.o),mates=a=>a.recs.every(r=>holdOf(r.piece)===mine&&!gone.has(r.piece));
+ const open=stationAsms(g.o,g.l,station,index).filter(a=>!a.complete&&!a.broken&&!a.lites.has(g.c.key)&&!a.recs.includes(rec)&&[...a.lites.keys()].every(k=>expected.includes(k))&&mates(a)&&stationAsmFits(a,g.o,g.l,index,me));
  rec.asm=want==='new'?rec.id:want&&open.some(a=>a.asm===want)?want:open.length?open[0].asm:rec.id;
  const all=stationAsms(g.o,g.l,station,index),a=all.find(x=>x.asm===rec.asm);
  if(!a||!expected.every(k=>a.lites.has(k)))return;
+ /* Сошлись — едут вместе: тара у всех та, куда положили последнее (сменили долли между плитами — половина ламината числилась на старой, Ц11). */
+ if(rec.on)a.recs.forEach(r=>{r.on=rec.on;});
  if(station!==mu){a.recs.forEach(r=>{r.joined=true;});return;}
  /* Номер — офисный, того места, что напечатано на стекле, отсканированном в сборку первым («Unit 3 of 4» — третий номер строки; владелец,
     28.12.2026: «По первому стеклу, номер из офиса»). У стекла Recut своего места нет — смотрим следующее. Занят — первый свободный: так
@@ -70994,6 +71026,11 @@ function stationMatesAt(g,station){
  if(mu&&route.indexOf(mu)>=0&&is>route.indexOf(mu))return stationUnitMates(g,mu);
  if(g.c.ply&&route.indexOf(lam)>=0&&is>route.indexOf(lam))return stationPlyMates(g);
  return [];
+}
+/* Номер на стикере юнита: U- офиса; у собранного сверх заказа его нет — номер стекла, его скан ведёт весь юнит. */
+function stationUnitLabel(o,l,unit){
+ const id=unitIdAt(o.id,l.id,unit);if(id||!(unit>l.qty))return id;
+ const mu=stationUnitMerge(o,l),a=mu&&stationAsms(o,l,mu).find(x=>x.unit===unit&&!x.broken);return a?[...a.lites.values()][0]:'';
 }
 /* Скан стикера U-: после станции слияния — весь юнит с этим номером. */
 function stationUnitCheck(station,code){
@@ -71519,7 +71556,7 @@ function floorCard(code,p,today){
     (прежде — проход всех сканов года на каждый день периода). */
  const brokenBy=new Map(),ncrBy=new Map(),add=(m,d,n)=>m.set(d,(m.get(d)||0)+n);
  (DB.stationScan||[]).forEach(s=>{if(s.station!==code||!s.broken||s.undoneAt)return;const d=repDay(s.at);if(d>=r.from&&d<=r.to)add(brokenBy,d,1);});
- if(typeof stationCutCode==='function'&&code===stationCutCode())(DB.sheetBreak||[]).forEach(b=>{const d=b.at?repDay(b.at):'';if(d>=r.from&&d<=r.to)add(brokenBy,d,1);});
+ if(typeof stationCutCode==='function'&&code===stationCutCode())(DB.sheetBreak||[]).forEach(b=>{const d=b.at&&!b.undoneAt?repDay(b.at):'';if(d>=r.from&&d<=r.to)add(brokenBy,d,1);});
  (DB.ncr||[]).forEach(n=>{if(n.where!==code||!n.createdAt)return;const d=repDay(n.createdAt);if(d>=r.from&&d<=r.to)add(ncrBy,d,(n.glass||[]).reduce((k,g)=>k+(+g.qty||1),0));});
  const sumOf=m=>[...m.values()].reduce((n,v)=>n+v,0),broken=sumOf(brokenBy),ncr=sumOf(ncrBy);
  const people=new Set(list.map(f=>f.personId).filter(Boolean)).size;
@@ -72053,26 +72090,35 @@ function stkBatchLayouts(){
  const d=stkDialog,x=d&&stkBatchView(d);if(!x||!x.laid||!x.sheets.length)return;
  if(typeof cutPrintLayouts==='function'&&cutPrintLayouts(d.batchNo,x.sheets)){d.notice=x.sheets.length+' layout'+(x.sheets.length===1?'':'s')+' sent';stkBatchRender();}
 }
+/* Отменённые юниты стикеров не получают: по стикеру режут из стока (аудит 28.12.2026, Ц13). Номер юнита — у собранного свой, у остальных — место
+   его стёкол. */
+function stkUnitsGone(o,l,comps){
+ const gone=unitCancelledSet(o),out=new Set();if(!gone.size)return out;
+ const map=glassPieceMap(o.id),mu=stationUnitMerge(o,l),asms=mu?stationAsms(o,l,mu).filter(a=>a.unit&&!a.broken):[],built=new Set(asms.flatMap(a=>[...a.lites.values()]));
+ asms.forEach(a=>{if([...a.lites.values()].every(p=>gone.has(p)))out.add(a.unit);});const live=new Set(asms.filter(a=>!out.has(a.unit)).map(a=>a.unit));
+ for(let n=1;n<=l.qty;n++){const ps=comps.map(c=>{const r=map.get(c.key);return r&&r.ids[n-1];}).filter(p=>p&&!built.has(p));if(!live.has(n)&&ps.length&&ps.every(p=>gone.has(p)))out.add(n);}
+ return out;
+}
 function stkDialogJobs(){
  const d=stkDialog;if(!d)return {jobs:[],error:''};
  if(d.mode==='batch'){const x=stkBatchView(d);return {jobs:x?x.selected:[],error:x?x.error:''};}
  const o=salesRecord(d.orderId);if(!o)return {jobs:[],error:''};
- const jobs=[];
+ const jobs=[],gone=unitCancelledSet(o),pieces=glassPieceMap(o.id),live=(c,unit)=>!gone.has(glassPieceAt(pieces.get(c.key),unit));
  for(const row of stkOrderRows(o)){
   const x=d.rows[row.key];if(!x||!x.on)continue;
   const label=row.kind==='recut'?'Recut '+row.r.no:'Line '+(row.li+1);
   if(d.type==='unit'){
    if(row.kind!=='line'||row.comps.length<2)continue;
    const units=stkParseUnits(x.units,row.l.qty);if(!units)return {jobs,error:label+': units 1 to '+row.l.qty};
-   units.forEach(unit=>jobs.push({type:'unit',o,l:row.l,unit}));continue;
+   const off=stkUnitsGone(o,row.l,row.comps);units.filter(u=>!off.has(u)).forEach(unit=>jobs.push({type:'unit',o,l:row.l,unit}));continue;
   }
   const comps=x.which==='all'?row.comps:row.comps.filter(c=>c.key===x.which);
   if(row.kind==='recut'){
    const ks=stkParseUnits(x.units,row.r.qty);if(!ks)return {jobs,error:label+': pieces 1 to '+row.r.qty};
-   ks.forEach(k=>comps.forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit:'R'+row.r.no+'.'+k})));continue;
+   ks.forEach(k=>comps.filter(c=>live(c,'R'+row.r.no+'.'+k)).forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit:'R'+row.r.no+'.'+k})));continue;
   }
   const units=stkParseUnits(x.units,row.l.qty);if(!units)return {jobs,error:label+': units 1 to '+row.l.qty};
-  units.forEach(unit=>comps.forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit})));
+  units.forEach(unit=>comps.filter(c=>live(c,unit)).forEach(c=>jobs.push({type:d.type,o,l:row.l,c,unit})));
  }
  return {jobs,error:''};
 }
@@ -76698,8 +76744,7 @@ function stationQueueData(){
  const recuts=[];
  (DB.recut||[]).forEach(r=>{
   const o=salesRecord(r.orderId);if(!o||['cancelled','closed'].includes(o.status))return;
-  const active=glassBatchActive(r.orderId),l=(o.lines||[]).find(x=>x.id===r.lineId);
-  const n=recutSlots(r).filter(x=>!active.has(x.key+'|'+x.unit)).length;
+  const l=(o.lines||[]).find(x=>x.id===r.lineId),n=recutWaiting(r).length;
   if(n)recuts.push({o,r,l,n});
  });
  return {cards,bring:[...bring.values()],recuts};
@@ -80063,8 +80108,10 @@ function shippingUnits(o,opts){
   const held=unitHeldSet(l);
   const fixed=reserved.filter(i=>i.lineId===l.id),taken=new Set(fixed.map(i=>i.unit)),labels=new Set(fixed.map(i=>i.label)),candidates=[];
   const mu=stationUnitMerge(o,l),keys=stationLineKeys(o,l);
-  if(mu){stationAsms(o,l,mu,index,{scans:ctx.asm.get(o.id+'|'+l.id)||[],broken:ctx.broken}).filter(a=>a.complete&&!a.broken&&a.unit>0&&a.unit<=l.qty).forEach(a=>{
-   if(keys.every(k=>a.lites.has(k)))candidates.push({unit:a.unit,label:unitIdAt(o.id,l.id,a.unit),pieces:[...a.lites.values()]});
+  if(mu){stationAsms(o,l,mu,index,{scans:ctx.asm.get(o.id+'|'+l.id)||[],broken:ctx.broken}).filter(a=>a.complete&&!a.broken&&a.unit>0).forEach(a=>{
+   /* Собран сверх заказа (Recut «Whole unit», а старый юнит бракованным не отметили): своего номера в заказе нет, место — свободное, подпись — номер
+      его стекла. Раньше Shipping его не видел, и скид не грузился (аудит 28.12.2026, Ц3). */
+   if(keys.every(k=>a.lites.has(k)))candidates.push({unit:a.unit<=l.qty?a.unit:0,label:unitIdAt(o.id,l.id,a.unit)||[...a.lites.values()][0],pieces:[...a.lites.values()]});
   });}else if(keys.length===1){
    const rec=(pieceMap=pieceMap||glassPieceMap(o.id)).get(keys[0]);if(rec){
     rec.ids.forEach((id,n)=>{if(id)candidates.push({unit:n+1,label:id,pieces:[id]});});
