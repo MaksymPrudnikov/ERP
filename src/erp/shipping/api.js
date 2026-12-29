@@ -28,6 +28,7 @@ const SHIP_API=new Set([
  'shippingQueueAllowed', // Можно ли ставить строку в очередь.
  /* Станции: погрузка SHIP и возврат скидов. */
  'shippingLoad', // Скан погрузки на рейс.
+ 'shippingLoadReplay', // Погрузку отклонил сервер — записать снова (erp/cloud-sync).
  'shippingLoadPart', // Что уже погружено из юнита.
  'shippingLoadState', // Состояние погрузки рейса.
  'shippingLoadText', // Подпись погрузки для экрана станции.

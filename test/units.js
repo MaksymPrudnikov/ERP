@@ -106,7 +106,7 @@ module.exports=async function({page,eq,ok}){
   const journal=DB.stationScan.filter(s=>s.piece===a1).map(s=>s.station+(s.park?':park':'')+(s.undoneAt?':undone':'')).join();
   unOut();return {note,card,parkCard,a1Place,onDolly,pairs,other,take,last,journal,b1:stationPlace(stationGlass(b1)).broken.recut};
  }),{note:'Lite 1 · 6CLEAR comes out of the machine and waits for the new glass on a dolly',card:{kind:'recut',park:'Out of the machine: Lite 1 · 6CLEAR · scan the dolly it waits on'},parkCard:'carrierPark',
-  a1Place:'IGU',onDolly:'true',pairs:'Line 1 · 37 × 71|Lite 1 · 6CLEAR|DL-1|needs 6Q240 · Recut 1 To batch',other:'ok:1',take:'on DL-1 — take it|✓ in',last:{head:'Unit complete',unit:'2',pairs:false},journal:'CUT,ARRIS,HEAT,IGU:undone,IGU:park,IGU',b1:'R1'});
+  a1Place:'IGU',onDolly:'true',pairs:'Line 1 · 37 × 71|Lite 1 · 6CLEAR|DL-1|needs 6Q240 · Recut 1 To batch',other:'ok:2',take:'on DL-1 — take it|✓ in',last:{head:'Unit complete',unit:'1',pairs:false},journal:'CUT,ARRIS,HEAT,IGU:undone,IGU:park,IGU',b1:'R1'});
 
  eq('юнит разбили на скиде через пару дней — Recut всего юнита: оба лайта из маршрута, новые стёкла на весь юнит, номер юнита освобождается',await t.p.evaluate(()=>{
   unReset();const u=unOrder(),a1=u.lite(0,1),b1=u.lite(1,1);

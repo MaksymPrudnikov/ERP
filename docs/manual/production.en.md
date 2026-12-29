@@ -164,10 +164,11 @@ waits is counted by station, as before.
 
 **Server link** — a chip on the right when the computer syncs: **Synced** — everything is on the server; **N waiting**
 (yellow) — N records wait to be sent; **Offline · N**, **Sign in · N**, **Server is full · N**, **Server is busy · N**, **Server error**
-(red) — scans are saved here and go out when the link, sign-in or server space comes back; F5 does not lose them. A scan the server did not accept because the office
-or another station changed the same order or batch the same minute is repeated by itself. If that fails (the glass has
-moved on), a bar on top says “Not saved on the server: G-… · CUT. Scan again.”: scan that glass again, **Hide**
-hides the bar (24 Nov 2026).
+(red) — scans are saved here and go out when the link, sign-in or server space comes back; F5 does not lose them. A scan, Recut, “Yes, done” or loading the server did
+not accept because the office or another station changed the same order or batch the same minute is repeated by itself; the new Recut glass keeps
+its number. If that fails (the glass has moved on), a bar on top says “Not saved on the server: G-… · CUT. Scan again.”: scan that glass again;
+“Recut G-… Do it again.” — press Recut again; **Hide** hides the bar. Anything else the server sent back shows there too: “Changed on another
+computer: 76031. Server copy shown.”
 
 ### On a phone
 
@@ -200,7 +201,10 @@ keyboard.
 - **Skipped station**: glass arrived without a scan at the previous station — an amber card “EDGES DONE?”. Yes — the
   earlier marks are written back-dated, No — the glass goes back. Not answered — the question moves to the “N to answer”
   chip, work goes on.
-- **IGU**: lites join a unit by glass type and size (not necessarily the first with the second). While the unit is open —
+- **IGU**: lites join a unit by glass type and size (not necessarily the first with the second). The office gives unit numbers at Save; the
+  unit takes the number of the place printed on the glass scanned first: “Unit 3 of 4” — the third number of the line. If it is taken — the next
+  free one. Two IGU stations took the same number — the second one sees “Number changed: U-0000240 → U-0000239. Print the unit sticker again.”:
+  put the new sticker on. While the unit is open —
   “Waiting for its pair”. A scratched lite — Recut; the other lites come out of the machine and wait for a pair on a
   dolly. After IGU a unit moves with one scan of any of its G- or its U-.
 - **SHIPR / SHIP**: skid scans, loading, trips — manual [shipping.en.md](shipping.en.md).

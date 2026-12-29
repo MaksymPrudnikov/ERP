@@ -222,6 +222,11 @@ async function cloudLoad(){
    Только с сервером; строки без версии на сервере (ещё не отправленные) —
    своей командой и так. */
 const CLOUD_CHECK={
+ /* Отмена заказа, возврат из отмены, другой клиент — по условиям оплаты: на них же сверяются оплата и PS, и вторые в ту же минуту получают
+    конфликт. Раньше сервер принимал оба, и $100 оставались на отменённом заказе (аудит 28.12.2026, А1). Delete снимает сами условия. */
+ salesOrder:(o,old)=>old&&(o.customerId!==old.customerId||(o.status==='cancelled')!==(old.status==='cancelled'))?[['financeTerms',o.id]]:[],
+ /* Сборка закрылась и взяла номер юнита — по номерам строки: два экрана IGU в одну минуту брали один (Ц6). Второй повторится (intent). */
+ stationScan:(r,old)=>{const h=r.unit&&!r.undoneAt&&!(old&&old.unit)&&typeof stationPieceIndex==='function'?stationPieceIndex().get(r.piece):null;return h?[['glassUnitId',h.orderId+'|'+h.lineId]]:[];},
  /* Разнесение по долгу заказа (C4). Меньше на заказе (Void, правка) — тоже:
     заказ тем временем мог уйти в архив оплаченным, и долг прятался в
     архиве (аудит 24.11.2026, Т3). */
@@ -281,6 +286,8 @@ function cloudCheckKeys(rows){
  rows.forEach(c=>{
   const f=CLOUD_CHECK[c.tbl];if(!f||c.del||c.cold||c.warm||c.data==null)return;
   const b=storageBase.get(c.tbl),was=b&&b.get(c.id);let row,old;
+  /* Заказ пишет каждый скан, а весит он до мегабайта: статус и клиент — в начале текста, разбирать целиком незачем. */
+  if(c.tbl==='salesOrder'){const head=t=>['id','status','customerId'].reduce((o,k)=>{o[k]=(new RegExp('"'+k+'":"([^"]*)"').exec(t)||[])[1]||'';return o;},{});f(head(c.data),was&&head(was.t)).forEach(([tbl,id])=>out.set(cloudKey(tbl,id),{tbl,id:String(id)}));return;}
   try{row=JSON.parse(c.data);old=was?JSON.parse(was.t):null;}catch(e){return;}
   f(row,old).forEach(([tbl,id])=>{if(tbl&&id)out.set(cloudKey(tbl,id),{tbl,id:String(id)});});
  });
@@ -434,6 +441,9 @@ function cloudRedrawTick(){
    строках и отправить ещё раз (аудит 24.11.2026, К1). */
 async function cloudPushAll(){
  await cloudPushQueue();
+ if(!cloudSync.replay.length)return;
+ /* Повтор решает по тому, что сделали другие: отказ приносит только строки самой команды, отмена заказа и сканы второй станции — опрос. */
+ await cloudPull();
  if(cloudReplayRun())await cloudPushQueue();
 }
 /* Почему сервер не записал команду (аудит 22.12.2026, №1: база стала «только чтение», и каждый компьютер после трёх
@@ -560,6 +570,8 @@ function cloudRejectNames(cmd,r){
   let d=null;const c=mine.get(cloudKey(x.tbl,x.id));
   if(c&&typeof c.data==='string')try{d=JSON.parse(c.data);}catch(e){}
   if(!d&&Array.isArray(DB[x.tbl]))d=DB[x.tbl].find(y=>y&&y.id===x.id)||null;
+  /* Маршрут и номера стёкол строки — ключом «заказ|строка|лайт»: назвать номером заказа (Ц15). */
+  if(['productionRoute','glassPiece','glassUnitId'].includes(x.tbl)){const o=salesRecord(String(x.id).split('|')[0]);return o&&o.businessNumber||'order';}
   if(x.tbl==='salesOrder'||x.tbl==='financeTerms'){const o=x.tbl==='salesOrder'&&d||salesRecord(x.id);return o&&o.businessNumber||'order';}
   if(x.tbl==='stationScan')return d&&d.piece||'scan';
   /* Запись журнала заказа называется номером заказа, а не внутренним ключом «OE-…» (аудит 22.12.2026, №38). */
@@ -578,16 +590,26 @@ function cloudReplayRun(){
  list.forEach(({key,intent})=>{
   ops.push([key,null]);
   const why=cloudReplayOne(intent);
-  if(why===true)queued=true;else if(why)fail.push({piece:intent.piece||'',station:intent.station||'',undo:intent.kind==='undo',at:intent.at||'',why});
+  if(why===true)queued=true;else if(why)fail.push({piece:intent.piece||'',station:intent.station||'',undo:intent.kind==='undo',act:intent.kind,at:intent.at||'',why});
  });
  if(fail.length){s.scanFail=s.scanFail.concat(fail).slice(-50);ops.push(['f',s.scanFail]);}
  storageWrite([],ops);if(fail.length&&typeof afterRender==='function')afterRender();
  return queued;
 }
+/* Как повторить остальное, что сделал человек: вид намерения → (намерение, попытка) → ответ, как у cloudReplayOne. Само действие — в своём
+   разделе: станция, отгрузка, Finance. */
+const CLOUD_REPLAY={
+ break:(x,n)=>stationBreakReplay(x,n),confirm:(x,n)=>stationConfirmReplay(x,n),shipConfirm:(x,n)=>stationShipConfirmReplay(x,n),
+ load:(x,n)=>shippingLoadReplay(x,n),receipt:x=>finReceiptReplay(x)
+};
+/* Намерение ставит сама команда, до записи; storageCommand забывает его в конце любой: чужой команде оно не достанется, и оплата не
+   запишется второй раз. */
+function cloudIntent(x){cloudSync.intent=x;}
 /* true — записан снова; '' — повторять нечего; текст — почему не вышло. */
 function cloudReplayOne(x){
  if(!x||typeof stationCheck!=='function')return '';
  const tries=(+x.tries||0)+1;if(tries>3)return 'Not accepted by the server';
+ if(CLOUD_REPLAY[x.kind])return CLOUD_REPLAY[x.kind](x,tries);
  if(x.kind==='undo'){
   const rec=(DB.stationScan||[]).find(r=>r.id===x.id);if(!rec||rec.undoneAt)return '';
   const out=stationUndo(x.id,x.who,{replay:tries});return out&&out.error?out.error:true;
@@ -597,7 +619,15 @@ function cloudReplayOne(x){
  if(check.kind==='already')return '';
  if(!STATION_RECORDED.includes(check.kind))return check.kind==='passed'?'Glass has moved on':check.kind==='skipped'?'Station skipped':'Not '+check.kind;
  const out=stationMove(x.station,check,x.who,Object.assign({},x.opts,{now:x.at,replay:tries}));
+ if(out.ok)cloudUnitMoved(x,out.value.rec);
  return out.ok?true:out.error||'Not saved';
+}
+/* Номер пакета тем временем взял другой экран IGU: у этого — следующий, его стикер уже напечатан со старым (Ц6). */
+function cloudUnitMoved(x,rec){
+ if(!x.unit||!rec||!rec.unit||rec.unit===x.unit)return;
+ const g=stationGlass(rec.piece),no=n=>unitIdAt(g.o.id,g.l.id,n)||'U'+n;
+ cloudWarn('Number changed: '+no(x.unit)+' → '+no(rec.unit)+'. Print the unit sticker again.');cloudSync.warnAt=0;cloudWarnKeep();
+ if(typeof stationAutoPrintOn==='function'&&tab==='station'&&stationCode===rec.station&&stationAutoPrintOn())setTimeout(()=>stationPrintUnit(rec.piece),60);
 }
 function cloudScanFailHide(){const s=cloudSync;s.scanFail=[];if(s.on)storageWrite([],[['f',null]]);render();}
 /* Отметка Upload в ленте — другая база (сервер очистили и залили заново,

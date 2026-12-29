@@ -321,8 +321,8 @@ function storageCommand(fn,scope){
   if(saved===false){writeFail=true;throw new Error(storageLastError||'Not saved. Retry the operation.');}
   if(scopeBefore)storageScopeCheck(scopeBefore);
   if(scope)storageSweepLater();
-  return {ok:true,value};
- }catch(e){storageDepth=0;storageCommanding=false;storageColdPending.clear();storageColdImport=null;storageColdWarm.clear();storageArchivePending.clear();storageRollback(before);dirty=wasDirty;if(draftBefore!==null&&JSON.stringify(soDraft)!==draftBefore)soDraft=JSON.parse(draftBefore);storageInvalidate();
+  cloudIntent(null);return {ok:true,value};
+ }catch(e){cloudIntent(null);storageDepth=0;storageCommanding=false;storageColdPending.clear();storageColdImport=null;storageColdWarm.clear();storageArchivePending.clear();storageRollback(before);dirty=wasDirty;if(draftBefore!==null&&JSON.stringify(soDraft)!==draftBefore)soDraft=JSON.parse(draftBefore);storageInvalidate();
   /* «Not saved» и полоса — только когда не удалась запись; отказ проверки
      команды пишет свой текст тот, кто её вызвал (аудит 24.11.2026, О6). */
   storageCommandError=e.message;if(writeFail)storageLastError=e.message;return {ok:false,error:e.message};}
@@ -472,8 +472,12 @@ function storageAlertHTML(){
  /* Скан, который сервер не принял и повтор не помог (erp/cloud-sync,
     cloudReplayRun): видно и на станции, пока не скроют. */
  const fail=!text&&typeof cloudSync!=='undefined'&&cloudSync.scanFail||[];
+ /* Не записалось, а на сайте уже новая версия: Retry здесь нельзя, перезагрузка стёрла бы правку (аудит 28.12.2026, А13). */
+ if(storageStale&&storageFailed)return '<span>Not saved, and a newer version is open. Export your changes, then reload.</span><button type="button" '+onAct('click',doExport)+'>Export</button><button type="button" '+onAct('click',storageReload)+'>Reload</button>';
+ /* На станции низ экрана скрыт — предупреждение сервера здесь. */
+ if(!text&&!fail.length&&!storageCrash&&tab==='station'&&typeof cloudSync!=='undefined'&&cloudSync.warn)return '<span data-cloud-warn>'+esc(cloudSync.warn)+'</span><button type="button" '+onAct('click',storageCloudWarnHide)+'>Hide</button>';
  if(!text&&!fail.length&&storageCrash)return '<span data-crash>Something went wrong: '+esc(storageCrash)+'</span><button type="button" '+onAct('click',storageCrashHide)+'>Hide</button>';
- if(fail.length)return '<span data-scan-fail>Not saved on the server: '+esc(fail.slice(0,3).map(f=>(f.undo?'Undo ':'')+f.piece+' · '+f.station).join(', ')+(fail.length>3?' +'+(fail.length-3)+' more':''))+'. Scan again.</span><button type="button" '+onAct('click',cloudScanFailHide)+'>Hide</button>';
+ if(fail.length)return '<span data-scan-fail>Not saved on the server: '+esc(fail.slice(0,3).map(f=>(f.undo?'Undo ':f.act==='break'?'Recut ':'')+f.piece+' · '+f.station).join(', ')+(fail.length>3?' +'+(fail.length-3)+' more':''))+(fail.some(f=>f.act==='break')?'. Do it again.':'. Scan again.')+'</span><button type="button" '+onAct('click',cloudScanFailHide)+'>Hide</button>';
  if(!text)return '';
  return '<span>'+esc(text)+'</span>'+
   (storageStale||typeof cloudSync!=='undefined'&&cloudSync.oldTab?'<button type="button" '+onAct('click',storageReload)+'>Reload</button>':'')+
@@ -553,7 +557,8 @@ function storageMarkStale(by){
  let done='';try{done=sessionStorage.getItem(STORAGE_RELOAD_KEY)||'';}catch(e){}
  if(done!==by&&!unsaved){
   try{sessionStorage.setItem(STORAGE_RELOAD_KEY,by);}catch(e){}
-  storageFlush().then(()=>location.reload());return;
+  /* Последняя запись не удалась — не перезагружать: правка только здесь (А13). */
+  storageFlush().then(ok=>{if(ok)location.reload();else storageRerender();});return;
  }
  storageRerender();
 }

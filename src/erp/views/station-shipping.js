@@ -164,15 +164,21 @@ function stationShipSubmit(raw,who,manual){
 }
 /* Юнит принесли без скана готовности: Yes отмечает пропущенное у всех его
    стёкол, погрузку пишет уже скан рейса. */
-function stationShipConfirm(code,who){
- return storageCommand(()=>{
-  const check=stationCheck(stationCode,code);if(!check||check.kind!=='skipped')throw new Error('Nothing to confirm.');
-  [code].concat(stationMatesAt(check.g,stationCode).map(x=>x.id)).forEach(id=>{
-   const c=stationCheck(stationCode,id);if(!c||c.kind!=='skipped')return;
-   const r=stationConfirmSkipped(stationCode,id,who,{missedOnly:true,deferTouch:true});if(r.error)throw new Error(r.error);
+function stationShipConfirm(code,who,station=stationCode,tries=0){
+ const out=storageCommand(()=>{
+  const check=stationCheck(station,code);if(!check||check.kind!=='skipped')throw new Error('Nothing to confirm.');
+  [code].concat(stationMatesAt(check.g,station).map(x=>x.id)).forEach(id=>{
+   const c=stationCheck(station,id);if(!c||c.kind!=='skipped')return;
+   const r=stationConfirmSkipped(station,id,who,{missedOnly:true,deferTouch:true});if(r.error)throw new Error(r.error);
   });
+  cloudIntent({kind:'shipConfirm',station,piece:code,who:stationWhoOf(who),at:new Date().toISOString(),tries});
   return {confirmed:check.missed};
  });
+ return out;
+}
+function stationShipConfirmReplay(x,tries){
+ const check=stationCheck(x.station,x.piece);if(!check||check.kind!=='skipped')return '';
+ const out=stationShipConfirm(x.piece,x.who,x.station,tries);return out.ok?true:out.error;
 }
 /* Стекло на Hold на погрузке: решает офис (владелец, 19.11.2026: «стекло на
    Hold — следует спросить у офиса, можно ли продолжить, и если он нажмёт ДА,

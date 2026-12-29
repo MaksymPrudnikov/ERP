@@ -116,8 +116,17 @@ function shippingLoadPlan(code,tripId){
 function shippingLoad(code,tripId,who,opts){
  const plan=shippingWithCtx(()=>shippingLoadPlan(code,tripId));if(plan.kind!=='ok')return plan;
  /* Записывается то, что только что разобрано: разбор здесь же, без паузы. */
- const out=shipPersist(()=>shippingLoadCommand(code,tripId,who,opts,plan),{shipment:[plan.trip.id],salesOrder:[...new Set(plan.units.map(u=>u.orderId))],stationScan:[],stationScanSeq:true,productionRoute:[],carrier:true});
+ const out=shipPersist(()=>{
+  const v=shippingLoadCommand(code,tripId,who,opts,plan);
+  if(!opts||!opts.deferTouch)cloudIntent({kind:'load',station:shippingStations().ship,piece:code,trip:plan.trip.id,who:stationWhoOf(who),opts:{manual:!!(opts&&opts.manual)},at:v.at,tries:+(opts&&opts.replay)||0});
+  return v;
+ },{shipment:[plan.trip.id],salesOrder:[...new Set(plan.units.map(u=>u.orderId))],stationScan:[],stationScanSeq:true,productionRoute:[],carrier:true});
  return out.ok?out.value:{kind:'saveError',code,note:out.error};
+}
+/* Сервер отклонил погрузку (офис в ту же минуту менял PS) — погрузить снова: скид уже на машине (аудит 28.12.2026, Ц1). */
+function shippingLoadReplay(x,tries){
+ const out=shippingLoad(x.piece,x.trip,x.who,Object.assign({},x.opts,{replay:tries}));
+ return out.kind==='shipLoaded'?true:out.kind==='shipAlready'?'':out.note||'Not loaded';
 }
 function shippingLoadCommand(code,tripId,who,opts,ready){
  opts=opts||{};const plan=ready||shippingWithCtx(()=>shippingLoadPlan(code,tripId));shippingAssert(plan.kind==='ok','Scan again.');

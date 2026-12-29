@@ -23,6 +23,8 @@ const COVERED = {
   stockItemEvent: ['audit-2026-11-08.js', 'C13: два пересчёта «80»'],
   consumableEvent: ['audit-2026-11-08.js', 'F09: два пересчёта расходника'],
   inventoryEvent: ['cloud-guards.js', 'до 10: Not found одного куска S- с двух ПК'],
+  salesOrder: ['same-minute.js', 'А1: после F5 то же'],
+  stationScan: ['same-minute.js', 'Ц6: два экрана взяли один номер'],
   cutPlan: ['audit-2026-11-08.js', 'аудит Claude: кусок S- в раскроях двух батчей']
 };
 

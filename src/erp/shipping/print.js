@@ -36,7 +36,8 @@ function shippingDocument(s){
   const out=Array.isArray(s.skidsOut)?s.skidsOut:shippingSkidsOut(s,items);
   s=Object.assign({},s,{items:items.map(i=>{const x=Object.assign({},i,{skid:out.includes(i.skid)?i.skid:''});delete x.loaded;return x;})});
  }
- const orders=shippingOrderIds(s).map(id=>{
+ /* Заказа уже нет (Delete и PS с двух компьютеров до v5.448) — строки без него, а не падение всего списка (аудит 28.12.2026, Ц2). */
+ const orders=shippingOrderIds(s).filter(id=>salesRecord(id)).map(id=>{
   const o=salesRecord(id),q=shippingSummary(o);
   const rows=(o.lines||[]).map((l,n)=>{
    const items=s.items.filter(i=>i.orderId===id&&i.lineId===l.id);

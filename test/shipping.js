@@ -92,7 +92,7 @@ module.exports=async function({page,eq,ok}){
    const pair=[parts[0][1],parts[1][0]],who={name:'QA'};
    for(const piece of parts.flat()){for(let n=0;n<15;n++){const pl=stationPlace(stationGlass(piece));if(pl.waiting===merge)break;stationMove(pl.waiting,stationCheck(pl.waiting,piece),who,{});}}
    pair.forEach(piece=>stationMove(merge,stationCheck(merge,piece),who,{}));oqReady(id);
-   const u=shippingAvailable(o).find(i=>i.unit===1),correct=pair.every(p=>u.pieces.includes(p)),s=shCreate([id]).value;shippingMarkShipped(s.id);shippingMarkDelivered(s.id);return {correct,qty:s.items.length,done:o.status};
+   const u=shippingAvailable(o).find(i=>i.unit===2),correct=pair.every(p=>u.pieces.includes(p)),s=shCreate([id]).value;shippingMarkShipped(s.id);shippingMarkDelivered(s.id);return {correct,qty:s.items.length,done:o.status};
   });
  }),[{correct:true,qty:2,done:'done'},{correct:true,qty:2,done:'done'}]);
  eq('A single-lite recut fills only the remaining slot after the first shipment',await t.p.evaluate(()=>{

@@ -158,7 +158,8 @@ Total, Paid, Outstanding, Status; в ⚙ Columns ещё Days to due и Picked up
 - В заказе под шапкой: «… has $N on account» и **Apply deposit to this order**; если оплат больше суммы заказа —
   **Move to deposit on account**.
 - В шапке заказа полоса денег: статус, Order total, Paid, Balance и кнопка **Payments** (оплаты этого заказа).
-  Отменённый заказ в долг не входит, его оплаты уходят на депозит.
+  Отменённый заказ в долг не входит, его оплаты уходят на депозит. Оплату приняли в ту же минуту, когда заказ отменили или удалили на другом
+  компьютере, — она записана и лежит на депозите, внизу: «R-0004: the order was cancelled on another computer. $100.00 is on the customer deposit.»
 
 ## Разнесение оплат — Allocate payments
 

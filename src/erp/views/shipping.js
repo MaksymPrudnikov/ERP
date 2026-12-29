@@ -146,9 +146,16 @@ function shippingHoldFirst(s,done){
  salesDialogOpen({title:title(held),sub,rows:rows(held),note:'Already loaded. The customer asked to stop — check before the truck leaves.',
   buttons:[{label:'Back'},{label:'Ship anyway',kind:'pri',run:done}]});
 }
+/* Офис отменил юнит в ту же минуту, когда его грузили: оба записаны, и лишний юнит уезжал без единого слова (аудит 28.12.2026, Ц7). Как
+   Hold: не запрет, а вопрос. */
+function shippingCancelledFirst(s,done){
+ const off=(s.items||[]).filter(i=>{const o=salesRecord(i.orderId),gone=unitCancelledSet(o);return i.pieces.some(p=>gone.has(p));});if(!off.length){done();return;}
+ salesDialogOpen({title:off.length===1?'1 cancelled unit is loaded':off.length+' cancelled units are loaded',sub:salesCustomerDisplay(s.customerId)+' · '+s.number,rows:off.map(i=>[i.label,'Order '+salesRecord(i.orderId).businessNumber,true]),
+  note:'The office cancelled it while it was being loaded. Take it off the truck: Undo at the station.',buttons:[{label:'Back'},{label:'Ship anyway',kind:'pri',run:done}]});
+}
 function shippingLoaded(id){
  const s=shippingFind(id);if(!s)return;
- shippingHoldFirst(s,()=>shippingCashFirst(s,()=>shippingLoadedGo(id)));
+ shippingCancelledFirst(s,()=>shippingHoldFirst(s,()=>shippingCashFirst(s,()=>shippingLoadedGo(id))));
 }
 function shippingLoadedGo(id){
  const s=shippingFind(id);if(!s)return;

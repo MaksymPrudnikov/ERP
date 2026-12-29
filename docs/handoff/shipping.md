@@ -39,7 +39,8 @@ Ready по скану, packing slip (PS), погрузка на SHIP, части
 **Как устроено**
 - `shipping/commands.js` (`shippingOpen`, `shippingLoadPlan`, `shippingMarkShipped`, `shippingWithChecks`,
   `shippingCashFirst`), погрузка `loading.js`, рейсы `delivery.js`, скиды `skids.js`, км `trip-km.js`; Ready по
-  остатку `shippingHasReady`. Юнит в две PS — сверка в `CLOUD_CHECK`.
+  остатку `shippingHasReady`. Юнит в две PS — сверка в `CLOUD_CHECK`; PS и Cancel / Delete заказа — тоже (28.12). Погружен
+  отменённый юнит — вопрос перед Ship (`shippingCancelledFirst`).
 - Экраны Shipping, план доставки и поиск заказа — на действиях `onAct`: поля черновика PS —
   `shippingDraftSet` / `shippingShipToSet`, кнопки окна PS берут функцию и аргументы (`[shippingUndo, id, 'cancel']`),
   команды рейса — `deliveryRunMove` / `deliveryRunAssign` / `deliveryRunDriver` / `deliveryRunTime` (имя с

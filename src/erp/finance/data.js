@@ -301,6 +301,9 @@ function finReleaseOrder(orderId){
  });
  return finMoney(moved);
 }
+/* Delete заказа: оплаты — на депозит, условия оплаты уходят вместе с ним. По их строке сервер сверяет оплату и PS с другого компьютера:
+   вторые в ту же минуту получают конфликт, а не ложатся на заказ, которого нет (аудит 28.12.2026, А1, Ц2). */
+function finDropOrder(orderId){const moved=finReleaseOrder(orderId);DB.financeTerms=(DB.financeTerms||[]).filter(t=>t.orderId!==orderId);return moved;}
 /* Заказ сменил валюту, а на нём оплаты в прежней (оплаты — только CAD):
    разнесение в другой валюте база не примет — деньги уходят на счёт клиента
    в своей валюте, как при Delete, и Save спрашивает об этом. Пересчёт по дню

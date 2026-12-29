@@ -35,7 +35,11 @@ function unitIdAt(orderId,lineId,unit){
  const key=orderId+'|'+lineId,r=typeof stationBulkNow!=='undefined'&&stationBulkNow?stationBulkUnits().get(key):readOn()?readMemo('unitIdByKey',[DB.glassUnitId],()=>{const m=new Map();(DB.glassUnitId||[]).forEach(x=>{if(!m.has(x.key))m.set(x.key,x);});return m;}).get(key):(DB.glassUnitId||[]).find(x=>x.key===key);
  return r&&r.ids[unit-1]||'';
 }
-function glassPieceNextId(){const was=glassIdSeq(DB.glassPieceSeq),n=cloudSeq('glass',was+1);DB.glassPieceSeq=Math.max(was,n);return 'G-'+String(n).padStart(7,'0');}
+/* Повтор Recut после отказа сервера берёт те же номера: они уже на экране станции и на стикере (erp/shopfloor/scan, stationBreakReplay). Блок
+   номеров — свой у каждого компьютера, занять их другой не мог. */
+let glassIdReuse=[];
+function glassPieceReuse(ids,fn){glassIdReuse=(ids||[]).filter(id=>glassPieceValid(id)&&!stationPieceIndex().has(id)).sort();try{return fn();}finally{glassIdReuse=[];}}
+function glassPieceNextId(){if(glassIdReuse.length)return glassIdReuse.shift();const was=glassIdSeq(DB.glassPieceSeq),n=cloudSeq('glass',was+1);DB.glassPieceSeq=Math.max(was,n);return 'G-'+String(n).padStart(7,'0');}
 /* Высший выданный номер G и U живёт и вне базы, в своём ключе браузера.
    Старая выгрузка откатывает базу, но не этот ключ: номер с уже
    напечатанного стикера второй раз не выдаётся. Ключ пишется до базы —

@@ -436,7 +436,7 @@ function salesOrderDelete(id){
    if(typeof productionUnbatchForDelete==='function')productionUnbatchForDelete(x);
    if(typeof shippingDropOrder==='function')shippingDropOrder(id);
   }
-  if(typeof finReleaseOrder==='function')finReleaseOrder(id);
+  if(typeof finDropOrder==='function')finDropOrder(id);
   DB.salesOrder.splice(DB.salesOrder.indexOf(x),1);salesPruneOrphanShapes(salesOwnShapeText([id]));if(typeof glassPieceDropOrder==='function')glassPieceDropOrder(id);return true;
  });
  /* Открытый черновик удалённого заказа (Delete из Optimization) закрывается:
