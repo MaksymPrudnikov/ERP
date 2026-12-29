@@ -1439,7 +1439,9 @@ function simPage() {
     keep('productionRoute', r => gone.has(of(r.key)));
     keep('stationScan', s => pieces.has(s.piece));
     pieces.forEach(id => { PIECE.delete(id); DOLLY.on.delete(id); });
-    gone.forEach(id => { ARCHIVED.add(id); const o = salesRecord(id); if (o) o.lines.forEach(l => SPEC.delete(l.id)); orderSkid.delete(id); logBase.delete(id); });
+    /* Число стёкол — на день ухода: строку правили после создания (13 вместо 14), а счёт ждал прежнее, и выданный в срок заказ числился Late
+       (29.12.2026; то же расхождение — в сверках 25.10 и 16.11). */
+    gone.forEach(id => { ordInfo(id); ARCHIVED.add(id); const o = salesRecord(id); if (o) o.lines.forEach(l => SPEC.delete(l.id)); orderSkid.delete(id); logBase.delete(id); });
     const batches = keep('glassBatch', b => b.parts.every(p => ARCHIVED.has(p.orderId) || b.items.filter(i => b.parts[i.part] === p).every(i => i.releasedAt)));
     const bn = new Set(batches.map(b => b.number));
     keep('cutPlan', p => bn.has(p.batch));
