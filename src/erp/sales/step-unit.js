@@ -35,7 +35,7 @@ function salesStepMetrics(pts){
    отверстий и меток, левая и правая стороны обработаны одинаково — в зеркале то же самое. */
 function salesStepMirrored(shape,own,index){
   if(!shapeLiteMirrored(shape,index)&&!(own&&shapeLiteMirrored(own,index)))return false;
-  var s=own||shape,same=function(o){o=o||{};return JSON.stringify(o.A||null)===JSON.stringify(o.C||null);},spec=shapeLiteSpec(s,index);
+  var s=own||shape,side=function(v){return JSON.stringify(v||null,function(k,x){return k==='id'?undefined:x;});},same=function(o){o=o||{};return side(o.A)===side(o.C);},spec=shapeLiteSpec(s,index);
   return !(s.type==='rectangle'&&!shapeIsDxfSource(s)&&!(s.features||[]).length&&!(s.manufacturingItems||[]).length&&!(s.muntin&&s.muntin.enabled)&&[s.edgeOps,s.edgeAllowances,s.safetyBorderEdges,spec.edgeOps,spec.edgeAllowances,spec.inset].every(same));
 }
 /* Лайт юнита: своя форма или общая с отступом. Зеркало размера не меняет и ступеньки не даёт — оно отдельно (mirror). */

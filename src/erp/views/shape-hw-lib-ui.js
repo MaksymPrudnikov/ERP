@@ -284,12 +284,12 @@ function shapeHwModalHTML(){
    выреза (#504) входят: окно + его пазы — одна петля на CUTOUTS (владелец 10.12.2026). */
 /* Окно «No / With cutouts» — и когда на стекле одни отверстия Fabrication (владелец 11.12.2026: «отверстие 3 × 3 я не получил»). */
 function shapeHwDxfCuts(){return !!sDraft&&shapeManufacturingItems().some(function(it){return it.type==='hole'||it.type!=='hole'&&it.cut;});}
-function shapeHwDxfOpen(src){sHwDxf={src:src==='prod'?'prod':'draft',cuts:false};render();}
+function shapeHwDxfOpen(src,lite){sHwDxf={src:src==='prod'?'prod':'draft',cuts:false,lite:lite==null?'':lite};render();}
 function shapeHwDxfClose(){sHwDxf=null;render();}
 function shapeHwDxfPick(v){if(sHwDxf){sHwDxf.cuts=v==='with';render();}}
 function shapeHwDxfGo(){
   var d=sHwDxf;sHwDxf=null;render();if(!d)return;
-  if(d.src==='prod')shapeProdDownloadDxf('finished',d.cuts?'with':'none');else downloadShapeArtifact('finished',d.cuts?'with':'none');
+  if(d.src==='prod')shapeProdDownloadDxf('finished',d.cuts?'with':'none',d.lite);else downloadShapeArtifact('finished',d.cuts?'with':'none',d.lite);
 }
 function shapeHwDxfHTML(){
   if(!sHwDxf)return '';

@@ -349,7 +349,8 @@ function salesShapeSheetHTML(shape,result,svg,kind,opts){
   var stepLite=step&&liteIndex!=null&&step.lites[liteIndex]&&(step.step||step.lites[liteIndex].own||step.lites[liteIndex].mirror)?step.lites[liteIndex]:null;
   var names=result&&result.geometry&&typeof shapeEdgeNames==='function'?shapeEdgeNames(result.geometry):null;
   if(step&&step.step&&liteIndex!=null&&line&&typeof salesLineGeometryShape==='function'){var mainR=ShapeModule.compute(salesLineGeometryShape(line));if(mainR&&mainR.geometry)names=shapeEdgeNames(mainR.geometry);}
-  var areaFt2=stepLite?stepLite.area/144:ok?result.area/144:0;
+  /* Стекло размером с форму — площадь формы, за вычетом вырезов: лист Lite 2 писал 14.58 вместо 14.25. */
+  var areaFt2=stepLite&&!(stepLite.asShape&&!stepLite.own&&ok)?stepLite.area/144:ok?result.area/144:0;
   var w=salesSheetWeight(line,order,stepLite?liteIndex:null),weight=salesSheetWeightText(w);
 
   /* Единицы листа — из настройки чертежа (Data → Forms → Drawing). */

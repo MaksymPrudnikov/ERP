@@ -131,6 +131,19 @@ function shapeLiteSplitEditor(){
     +`<span><b>Lites of the unit</b><small>mirror · inset · own shape</small></span>`
     +`<span class='shape-accordion-state'>${summary}<i>${sLiteSplitOpen?'−':'+'}</i></span></button>${body}</div>`;
 }
+/* Зеркальные стёкла открытой фигуры, которым нужен свой DXF: на общей форме — все с Mirror, у своей формы — это стекло. Лайт с отступом (Inset) —
+   другого размера, файла по нему нет ни прямого, ни зеркального. */
+function shapeMirrorLites(){
+  var line=shapeBridgeLine(),own=salesBridge&&salesBridge.kind==='shape'&&salesBridge.liteIndex!=null?+salesBridge.liteIndex:null;
+  if(own!=null){var unit=line&&salesLineGeometryShape(line);return unit&&shapeLiteMirrored(unit,own)?[own]:[];}
+  return shapeEditorLites().map(function(l){return l.index;}).filter(function(i){return shapeLiteMirrored(sDraft,i)&&!(line&&salesLineLiteShape(line,i))&&!Object.keys(shapeLiteSpec(sDraft,i).inset||{}).length;});
+}
+/* Кнопки файлов зеркального стекла — рядом с обычными. */
+function shapeMirrorDxfButtons(fn,kind,name,disabled){
+  return shapeMirrorLites().map(function(i){return `<button data-mirror-dxf="${i}" ${disabled||''} ${onAct('click',fn,kind,'',i)}>${name} · Lite ${i+1} MIRRORED</button>`;}).join('');
+}
+/* Отразить файл и подписать имя: «…_Lite2_MIRRORED_finished.dxf». */
+function shapeMirrorDxfFile(text,base,lite){return lite==null||lite===''?{text:text,base:base}:{text:ShapeModule.mirrorDxf(text),base:base+'_Lite'+(+lite+1)+'_MIRRORED'};}
 function setShapeStepSeal(v){
   if(!sDraft)return;
   if(v&&v!=='flat'&&Object.prototype.hasOwnProperty.call(SALES_STEP_SEALS,v))sDraft.stepSeal=v;

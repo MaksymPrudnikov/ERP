@@ -635,8 +635,8 @@ function shapeArtifacts(r){
   /* На листе чертежа скачивается чертёж, на листе резки — файл резки.
      Файл для станка держим отдельно от проверочного: неизвестно, как станок
      отреагирует на посторонние слои, поэтому в нём только линия реза. */
-  if(sView==='cutting')return `<div class='shape-artifacts'><b>Current revision files</b><button ${disabled} ${onAct('click',downloadShapeArtifact,'dxf')}>Cutting DXF</button><button ${disabled} ${onAct('click',downloadShapeArtifact,'check')}>Check DXF</button><button ${disabled} ${onAct('click',downloadShapeArtifact,'json')}>Machine JSON</button><button ${disabled} ${onAct('click',downloadShapeArtifact,'cutting')}>Cutting SVG</button><small>Cutting DXF — the cut line only, layer CUT_OUTER, origin at the lower-left corner of the cut: this is the machine file. Check DXF — for verification, layers FINISHED_OUTER, CUT_OUTER, SAFETY_BORDER and REFERENCE in the finished-contour origin; do not send it to the machine.</small></div>`;
-  return `<div class='shape-artifacts'><b>Current revision files</b><button ${disabled} ${onAct('click',downloadShapeArtifact,'finished')}>Finished DXF</button><button ${disabled} ${onAct('click',downloadShapeArtifact,'production')}>Production SVG</button><small>Finished DXF — the finished part: contour, holes and cutouts, no allowance. Origin at the lower-left corner of the finished contour.</small></div>`;
+  if(sView==='cutting')return `<div class='shape-artifacts'><b>Current revision files</b><button ${disabled} ${onAct('click',downloadShapeArtifact,'dxf')}>Cutting DXF</button>${shapeMirrorDxfButtons(downloadShapeArtifact,'dxf','Cutting DXF',disabled)}<button ${disabled} ${onAct('click',downloadShapeArtifact,'check')}>Check DXF</button><button ${disabled} ${onAct('click',downloadShapeArtifact,'json')}>Machine JSON</button><button ${disabled} ${onAct('click',downloadShapeArtifact,'cutting')}>Cutting SVG</button><small>Cutting DXF — the cut line only, layer CUT_OUTER, origin at the lower-left corner of the cut: this is the machine file. Check DXF — for verification, layers FINISHED_OUTER, CUT_OUTER, SAFETY_BORDER and REFERENCE in the finished-contour origin; do not send it to the machine.</small></div>`;
+  return `<div class='shape-artifacts'><b>Current revision files</b><button ${disabled} ${onAct('click',downloadShapeArtifact,'finished')}>Finished DXF</button>${shapeMirrorDxfButtons(downloadShapeArtifact,'finished','Finished DXF',disabled)}<button ${disabled} ${onAct('click',downloadShapeArtifact,'production')}>Production SVG</button><small>Finished DXF — the finished part: contour, holes and cutouts, no allowance. Origin at the lower-left corner of the finished contour.</small></div>`;
 }
 function shapeForm(){
   /* Полный render() пересоздаёт DOM, поэтому подсветку полей ставим сразу
@@ -670,14 +670,15 @@ function cancelShapeEdit(){if(typeof salesBridgeCancel==='function'&&salesBridge
 function shapeSafeFileName(s){return String(s||'shape').trim().replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^_+|_+$/g,'')||'shape';}
 function shapeDownload(textValue,mime,name){var b=new Blob([textValue],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}
 /* cuts — для Finished DXF: 'with' / 'none'; не задано и на стекле есть вырез фурнитуры — сначала окно выбора. */
-function downloadShapeArtifact(kind,cuts){
-  if(kind==='finished'&&!cuts&&typeof shapeHwDxfCuts==='function'&&shapeHwDxfCuts())return shapeHwDxfOpen('draft');
+/* lite — номер зеркального стекла: файл отражённый. */
+function downloadShapeArtifact(kind,cuts,lite){
+  if(kind==='finished'&&!cuts&&typeof shapeHwDxfCuts==='function'&&shapeHwDxfCuts())return shapeHwDxfOpen('draft',lite);
   var r=shapeDraftResult();if(r.externalFile)return alert('ERP-generated artifacts are unavailable for an external DXF source.');if(!r.valid)return alert(String(r&&r.reason||''));var base=shapeSafeFileName(r.definition.name)+'_R'+(r.definition.revision||0);
   if(kind==='production')shapeDownload(shapeDrawnProductionSvg(r,false),'image/svg+xml',base+'_production.svg');
   if(kind==='cutting')shapeDownload(ShapeModule.cuttingSvg(r),'image/svg+xml',base+'_cutting.svg');
   if(kind==='json')shapeDownload(JSON.stringify(ShapeModule.machinePayload(r),null,2),'application/json',base+'_machine.json');
-  if(kind==='dxf')shapeDownload(ShapeModule.genericDxf(r),'application/dxf',base+'_cutting.dxf');
-  if(kind==='finished'){var hw=cuts==='with'?shapeHwGlassCuts((r.cutting&&r.cutting.finishedPoints)||r.points,((r.featureGeometry||{}).cutouts||[]).map(function(x){return x.points;})):null;if(hw&&hw.error)return alert(hw.error);shapeDownload(ShapeModule.finishedDxf(r,hw),'application/dxf',base+(hw?'_finished_cutouts.dxf':'_finished.dxf'));}
+  if(kind==='dxf'){var cf=shapeMirrorDxfFile(ShapeModule.genericDxf(r),base,lite);shapeDownload(cf.text,'application/dxf',cf.base+'_cutting.dxf');}
+  if(kind==='finished'){var hw=cuts==='with'?shapeHwGlassCuts((r.cutting&&r.cutting.finishedPoints)||r.points,((r.featureGeometry||{}).cutouts||[]).map(function(x){return x.points;})):null;if(hw&&hw.error)return alert(hw.error);(function(){var ff=shapeMirrorDxfFile(ShapeModule.finishedDxf(r,hw),base,lite);return shapeDownload(ff.text,'application/dxf',ff.base+(hw?'_finished_cutouts.dxf':'_finished.dxf'));})();}
   if(kind==='check')shapeDownload(ShapeModule.checkDxf(r),'application/dxf',base+'_check.dxf');
 }
 function delShape(i){var s=DB.shapeDef[i];if(typeof salesShapeHasReferences==='function'&&salesShapeHasReferences(s.id))return alert('Cannot delete — this Shape is used by a Sales Order');if(!confirm('Delete this shape?'))return;DB.shapeDef.splice(i,1);touch();render();}
