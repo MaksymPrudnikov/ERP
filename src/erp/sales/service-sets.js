@@ -303,21 +303,27 @@ function salesLiteAllowanceForOps(lite,ops,mm){
 /* Порядок припуска на кромке: правка ЛАЙТА → правка формы → таблица. У
    ламината 6+10 стороны доводят по-разному, и правка принадлежит конкретному
    стеклу, а не всей строке. */
-function salesLiteEdgeAllowanceOverride(shape,liteIndex,edgeId){
+/* parents — стороны, между которыми стоит дуга: без своего числа она берёт их, как и окно фигуры (аудит 28.12.2026, №11: 1/2 на A, B, C, D и
+   радиус на углу — окно показывало 41 × 61, а строка не резалась). */
+function salesLiteEdgeAllowanceOverride(shape,liteIndex,edgeId,parents){
   if(liteIndex!=null){
     var spec=shapeLiteSpec(shape,liteIndex),own=spec&&spec.edgeAllowances;
     if(own){
-      var v=ShapeModule.edgeAllowanceOverride({edgeAllowances:own},edgeId);
+      var v=ShapeModule.edgeAllowanceOverride({edgeAllowances:own},edgeId,parents);
       if(v!=null)return v;
     }
   }
-  return ShapeModule.edgeAllowanceOverride(shape,edgeId);
+  return ShapeModule.edgeAllowanceOverride(shape,edgeId,parents);
 }
 function salesEffectiveLiteContour(line,shape,groups,mm,liteIndex,lite){
-  var i,ar,manual;
+  var i,ar,manual,edges=null;
+  function arcSides(id){
+    if(String(id).indexOf('R:')!==0)return null;
+    edges=edges||salesShapePhysicalEdges(shape);var e=edges.find(function(x){return x.id===id;});return e&&e.parentEdges||null;
+  }
   for(i=0;i<groups.length;i++){
     ar=salesLiteAllowanceForOps(lite,groups[i].ops,mm);
-    manual=salesLiteEdgeAllowanceOverride(shape,liteIndex,groups[i].id);
+    manual=salesLiteEdgeAllowanceOverride(shape,liteIndex,groups[i].id,arcSides(groups[i].id));
     /* Предложение таблицы показываем рядом с полем ввода даже когда его
        перебили — иначе не видно, от чего цех отступил. */
     groups[i].allowanceAuto=ar.ok?ar.value:null;
