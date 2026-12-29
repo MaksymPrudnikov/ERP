@@ -143,7 +143,8 @@ function pageSetup() {
       tab = { 'Save order': 'sales', 'Save 100 lines': 'sales', 'Convert quote': 'sales', 'Batch + cut': 'optimization', 'Sheet edit': 'optimization', 'Packing slip': 'shipping', Shipped: 'shipping', Payment: 'finance' }[name] || 'sales';
       await storageFlush();
       if (name === 'Save order') {
-        const ord = pick(DB.salesOrder, x => !salesIsQuote(x) && ['new', 'verified', 'batched'].includes(x.status)); if (!ord) return { skip: 'no open order' };
+        /* Обычный заказ: тот, что «Save 100 lines» первого прохода дописал до 100 строк, — не он (29.12.2026: 5,9 с вместо 1,9). */
+        const ord = pick(DB.salesOrder, x => !salesIsQuote(x) && ['new', 'verified', 'batched'].includes(x.status) && (x.lines || []).length <= 20); if (!ord) return { skip: 'no open order' };
         const note = 'perf ' + Date.now(); salesOrderEdit(ord.id); soDraft.notes = note; if (!String(soDraft.customerPo || '').trim()) soDraft.customerPo = 'PERF';
         const r = run(() => salesOrderSave()); salesDraftDrop(); r.note = ord.businessNumber; delete r.out;
         if ((salesRecord(ord.id) || {}).notes !== note) r.error = 'order not saved'; return flush(r);
@@ -159,7 +160,7 @@ function pageSetup() {
       }
       if (name === 'Convert quote') {
         const q = pick(DB.salesOrder, x => salesIsQuote(x) && !x.wonOrderId && !salesQuoteWonMember(x) && !['lost', 'expired', 'cancelled'].includes(x.status)); if (!q) return { skip: 'no open quote' };
-        const n = DB.salesOrder.length, r = run(() => salesConvertQuoteRecord(q.id)); r.note = q.businessNumber; delete r.out; if (DB.salesOrder.length === n) r.error = 'quote not converted'; return flush(r);
+        const n = DB.salesOrder.length, r = run(() => salesConvertQuoteRecord(q.id, String(q.customerPo || '').trim() || 'PERF-' + Date.now())); r.note = q.businessNumber; delete r.out; if (DB.salesOrder.length === n) r.error = 'quote not converted'; return flush(r);
       }
       if (name === 'Batch + cut') {
         let rows = [];
