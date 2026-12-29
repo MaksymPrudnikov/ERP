@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/05Zr2P26n5mxmWDHh6/qzOkQ9skVJ750wGUE7UepjE=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IiqWKCt0xAda0zsq8Thro+jO2QqB+6yTapqDKtOVZj0=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='384a3dc8ed19',ERP_VERSION=50452;
+var ERP_BUILD='103bd9688cd4',ERP_VERSION=50453;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -24969,7 +24969,9 @@ function usersDoorError(after){
 /* Человек с почтой входа на ПК с сервером входит паролем сервера
    (erp/signin, signinServer) — пароль ERP ему не нужен. */
 function usersServer(){const c=typeof cloudConfig==='function'?cloudConfig():{};return !!(c.url&&c.key);}
-function usersShape(u,over){return Object.assign({access:u.access||[],hasPassword:userHasPassword(u)||usersServer()&&!!u.email},over||{});}
+/* Вход с этой почтой на сервере есть. Список людей сервера ещё не прочитан — неизвестно (null). */
+function usersServerLogin(email){const m=typeof cloudAccess!=='undefined'&&cloudAccess.members;return Array.isArray(m)?m.some(x=>String(x.email||'').toLowerCase()===String(email||'').toLowerCase()&&x.active!==false):null;}
+function usersShape(u,over){return Object.assign({access:u.access||[],hasPassword:userHasPassword(u)||usersServer()&&!!u.email&&usersServerLogin(u.email)!==false},over||{});}
 
 /* Создать (id пуст) или изменить человека. input: {id, rev, name, no,
    office, access[], password, station, pin, email}; password и pin —
@@ -24998,6 +25000,10 @@ function usersSaveNow(input){
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return usersFail('Server login: enter an email');
  const twin=email?(DB.user||[]).find(u=>u!==cur&&u.email===email):null;
  if(twin)return usersFail('Server login belongs to '+twin.name);
+ /* Своя почта входа — только та, что на сервере уже есть: опечатка запирала единственного администратора, и открыть ERP было некому (аудит
+    28.12.2026, №8). */
+ const self=typeof signinUser==='function'?signinUser():null;
+ if(usersServer()&&self&&cur&&self.viewProfileId===cur.viewProfileId&&cur.email&&email!==cur.email&&usersServerLogin(email)!==true)return usersFail('Your own server login: no '+(email||'login')+' on the server. Add it as another user first');
  const mine=usersShape({},{access,hasPassword:d.office&&(viaServer||!!pw||userHasPassword(cur))});
  const door=usersDoorError((DB.user||[]).map(u=>u===cur?mine:usersShape(u)).concat(isNew?[mine]:[]));
  if(door)return usersFail(door);
@@ -26753,7 +26759,10 @@ function glassParseProductsCsv(text){
    if(t<GLASS_MIN_MM||t>GLASS_MAX_MM)return sfReject(rep,line,code,'thickness out of range '+GLASS_MIN_MM+'–'+GLASS_MAX_MM+' mm');
    f.thicknessMm=t;
   }
-  if(has('actual_thickness_mm'))f.actualThicknessMm=mdNum(r.actual_thickness_mm);
+  if(has('actual_thickness_mm')){
+   const t=mdString(r.actual_thickness_mm),v=mdNum(r.actual_thickness_mm);if(t&&(v==null||t.includes(',')))return sfReject(rep,line,code,'actual_thickness_mm: a number with a dot, for example 5.7');
+   f.actualThicknessMm=v;
+  }
   if(has('temper_mode')){
    const key=mdString(r.temper_mode).toUpperCase();
    const v=GLASS_TEMPER_CSV[key];
@@ -27836,7 +27845,8 @@ function importGlassProductsCsv(text){
    rep.added++;
   }else{
    /* id сохраняется: на него ссылаются Makeup сохранённых заказов. */
-   DB.glassProduct[at]=normalizeGlassProduct(Object.assign({},DB.glassProduct[at],row.fields,{id:DB.glassProduct[at].id}));
+   /* Оптика — по колонкам файла: чего в шапке нет, не трогаем (файл с одной coated_side стирал Tvis, SHGC и остальное, №14). */
+   DB.glassProduct[at]=normalizeGlassProduct(Object.assign({},DB.glassProduct[at],row.fields,row.fields.optics?{optics:Object.assign({},DB.glassProduct[at].optics,row.fields.optics)}:{},{id:DB.glassProduct[at].id}));
    rep.updated++;
   }
  });
@@ -27894,7 +27904,7 @@ function importGlassSheetsCsv(text){
   if(unit)next.purchaseUnit=unit;
   if(has('purchase_price'))next.purchasePrice=price;
   if(has('price_date'))next.priceDate=priceDate;
-  if(has('freight_pct'))next.freightPct=mdNonNeg(r.freight_pct);
+  if(has('freight_pct')){const v=mdNonNeg(r.freight_pct);if(mdString(r.freight_pct)&&v==null)return sfReject(rep,line,label,'freight_pct: a non-negative number with a dot, for example 2.5');next.freightPct=v;}
   if(has('lead_time_days'))next.leadTimeDays=lead;
   if(avail)next.availability=avail;
   if(has('note'))next.note=mdString(r.note);
@@ -31086,8 +31096,10 @@ const DOC_FIELDS=[
  {k:'orderSummary',g:'Bottom',label:'Order summary',hint:'units, ft², kg',kinds:DOC_ALL,on:DOC_SHOP},
  {k:'payment',g:'Bottom',label:'Deposit or credit terms',kinds:DOC_SALE,on:DOC_SALE,as:{invoice:'Amount due and due date'}},
  {k:'paymentInstructions',g:'Bottom',label:'Payment instructions',kinds:DOC_ORDER_SALE,on:['proforma','invoice']},
- /* Заметка заказа — для своих: на бланках клиенту её нет, пока не отметят (владелец, 24.12.2026: «клиенту такое не показывать»). */
- {k:'notes',g:'Bottom',label:'Order notes',kinds:DOC_ALL,on:DOC_SHOP},
+ /* Заметка заказа — только офису: ни клиенту (24.12.2026), ни цеху (владелец, 28.12.2026: «добавят только к самому заказу, который видит офис,
+    но не как производство или клиент»). Печатается, только если отметили. У Work order — своё имя поля: прежняя отметка по умолчанию не тянется. */
+ {k:'notes',g:'Bottom',label:'Order notes',kinds:DOC_SALE,on:[]},
+ {k:'shopNotes',g:'Bottom',label:'Order notes',kinds:DOC_SHOP,on:[]},
  {k:'termsText',g:'Bottom',label:'Terms and conditions',kinds:DOC_SALE,on:DOC_SALE},
  {k:'signature',g:'Bottom',label:'Customer signature',kinds:DOC_SALE,on:['confirmation','quote']}
 ];
@@ -42330,7 +42342,7 @@ function docBuildModelOf(kind,order,opts){
   const settled=invoice&&t.complete&&!review&&salesMoney(t.grand-docPaid(order,opts).paid)<=0;
   if(review)left.push({label:'Review required',text:'Negative order total. Please contact us to resolve it.'});
   if(opts.paymentInstructions&&!settled&&!review)left.push({label:'Payment',text:[company.paymentInstructions,'Please reference order '+number+' with your payment.'].filter(Boolean).join('\n')});
-  if(opts.notes&&order.notes)left.push({label:'Order notes',text:order.notes});
+  if((opts.notes||opts.shopNotes)&&order.notes)left.push({label:'Order notes',text:order.notes});
   let rows=null,grand=null,deposit=null;
   if(opts.totals){
    rows=[];
@@ -42408,7 +42420,7 @@ function docBuildModelOf(kind,order,opts){
   :'Please check sizes, makeups and quantities. Production starts after this confirmation is signed'+(depositFirst?' and the deposit is received.':'.');
   model.footerLeft=company.footerText||'';
  }else{
-  if(opts.notes&&order.notes)model.notes=order.notes;
+  if((opts.notes||opts.shopNotes)&&order.notes)model.notes=order.notes;
   model.footerLeft='Internal · no prices';
  }
  /* Order summary — в каждом бланке, где его отметили в Customize (пункт 14:
@@ -42841,7 +42853,9 @@ function docEndBlock(m){
  const C=DOC_COLOR,e=m.end,leftW=300,bx=376,bw=200;
  const left=e.left.map(s=>({label:s.label,lines:docWrap(s.text,7.6,false,leftW)}));
  const leftH=left.reduce((h,s)=>h+13+s.lines.length*10+6,0);
- const rowsH=e.rows?e.rows.length*12+(e.rows.some(r=>r.sep)?4:0):0;
+ /* Длинная подпись («No charge · remake for NCR1001 · order 76010», свой сбор) — в две строки, а не поверх суммы (аудит 28.12.2026, №11). */
+ const rowLines=r=>docWrap(r.label,7.8,!!r.strong,bw-20-(r.value?docTextWidth(r.value,7.8,!!r.strong)+8:0));
+ const rowsH=e.rows?e.rows.reduce((h,r)=>h+12+(rowLines(r).length-1)*9,0)+(e.rows.some(r=>r.sep)?4:0):0;
  const paidH=e.rows&&e.paid?4+e.paid.length*12:0,boxH=e.rows?10+rowsH+(e.grand?26:0)+paidH+(e.missing?10:0)+2:0;
  const depH=e.deposit?8+e.deposit.length*12+4:0;
  const rightH=(boxH?boxH+(depH?8:0):0)+depH;
@@ -42855,7 +42869,7 @@ function docEndBlock(m){
    let ty=ry+10;
    e.rows.forEach(r=>{
     if(r.sep){P.line(bx+10,ty,bx+bw-10,ty,{stroke:C.chip,lw:.5});ty+=4;}
-    P.text(bx+10,ty+8,r.label,{size:7.8,bold:!!r.strong});P.text(bx+bw-10,ty+8,r.value,{size:7.8,bold:!!r.strong,align:'right'});ty+=12;
+    const ls=rowLines(r);ls.forEach((x,k)=>P.text(bx+10,ty+8+k*9,x,{size:7.8,bold:!!r.strong}));P.text(bx+bw-10,ty+8,r.value,{size:7.8,bold:!!r.strong,align:'right'});ty+=12+(ls.length-1)*9;
    });
    if(e.grand){
     P.line(bx+10,ty+3,bx+bw-10,ty+3,{stroke:C.navy,lw:1.2});
@@ -57810,10 +57824,11 @@ let mdLogFilter='',mdLogQuery='',mdLogShown=200,mdTransfer=null;
 const MD_COST_FIELDS=['purchasePrice','freightPct','supply','priceDate','currency'];
 function viewMdLog(){
  const rows=mdLogRows(mdLogFilter,mdLogQuery),places=[...new Set((DB.masterDataEvent||[]).map(e=>e.tbl))].sort((a,b)=>mdLogWhere(a).localeCompare(mdLogWhere(b)));
- const when=t=>esc(String(t||'').slice(0,16).replace('T',' '));
+ /* Время этого компьютера, а не по Гринвичу (№13). */
+ const at=t=>{const d=new Date(t);return Number.isNaN(d.getTime())?String(t||'').slice(0,16).replace('T',' '):salesListIsoDay(t)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');},when=t=>esc(at(t));
  const cost=e=>!accessCost()&&MD_COST_FIELDS.includes(e.field);
  const table=slTable('mdLog',{list:rows.slice(0,mdLogShown),empty:'No changes yet.',noun:l=>l.length+' changes',fill:'change',
-  columns:()=>[{k:'when',label:'When',type:'text',v:e=>String(e.at||'').slice(0,16).replace('T',' '),cell:e=>`<span class="mono">${when(e.at)}</span>`},
+  columns:()=>[{k:'when',label:'When',type:'text',v:e=>at(e.at),cell:e=>`<span class="mono">${when(e.at)}</span>`},
    {k:'who',label:'Who',type:'list',v:e=>e.by||''},{k:'section',label:'Section',type:'list',v:e=>mdLogWhere(e.tbl)},
    {k:'item',label:'Item',type:'text',v:e=>e.row,cell:e=>`<b data-raw>${esc(e.row)}</b>`},
    {k:'change',label:'Change',type:'text',v:e=>e.what+(e.field?' · '+e.field:''),cell:e=>`${esc(e.what)}${e.field?' · <span class="mono" data-raw>'+esc(e.field)+'</span>':''}`},
@@ -62358,6 +62373,11 @@ function slTable(scope,o){
  }finally{slScopeNow=was;}
  return `<div class="sl-generic" data-sl-scope="${esc(scope)}">${html}</div>`;
 }
+/* Число ячейки для фильтра, сортировки и Excel. Дюймовая дробь — дробью: «1/2″» было 12, «5/8″» — 58 (аудит 28.12.2026, №16). */
+function slCellNum(s){
+ const t=String(s),minus=/^\s*[−-]/.test(t),f=/(?:(\d+)[ \u00a0-])?(\d+)\/(\d+)/.exec(t);
+ const n=f&&+f[3]?(+f[1]||0)+f[2]/f[3]:parseFloat(t.replace(/[^\d.\-]/g,''));return Number.isFinite(n)?(minus?-Math.abs(n):n):'';
+}
 /* Готовая таблица экрана — заголовки [[ключ, подпись, класс]] и строки HTML —
    на движок Sales без переписывания строк: значения для фильтра и сортировки —
    текст ячеек (у колонок с классом n — число). Колонка без подписи в конце —
@@ -62369,7 +62389,7 @@ function slHtmlTable(scope,head,body,o){
  const empty=trs.length&&!data.length?trs[0].textContent.trim():o.empty;
  const acts=head.length&&!head[head.length-1][1];
  const list=data.map(tr=>({html:tr.outerHTML,tds:[...tr.children].map(td=>td.textContent.replace(/\s+/g,' ').trim())}));
- const num=s=>{const n=parseFloat(String(s).replace(/[^\d.\-]/g,''));return Number.isFinite(n)?(/^\s*[−-]/.test(s)?-Math.abs(n):n):'';};
+ const num=slCellNum;
  return slTable(scope,Object.assign({list,rowHTML:x=>x.html,lastTd:acts?-1:undefined,empty},o,{
   columns:()=>head.slice(0,acts?-1:head.length).map(([k,label,cls],i)=>{const n=/\bn\b/.test(cls||'');return {k,label,type:n?'number':'text',td:i,v:x=>n?num(x.tds[i]):x.tds[i]};})}));
 }
@@ -62399,7 +62419,7 @@ function slFromTable(scope,html,o){
  });
  const emptyRow=rows.find(tr=>tr.children.length===1&&tr.children[0].colSpan>1);
  const foot=[...tb.querySelectorAll('tfoot tr')].map(tr=>tr.outerHTML).join('');
- const num=s=>{const n=parseFloat(String(s).replace(/[^\d.\-]/g,''));return Number.isFinite(n)?(/^\s*[−-]/.test(s)?-Math.abs(n):n):'';};
+ const num=slCellNum;
  const attrs=[...tb.attributes].filter(a=>a.name!=='class'&&a.name!=='style').map(a=>` ${a.name}="${esc(a.value)}"`).join('');
  const cls=[...tb.classList].filter(c=>c!=='sl-table').join(' ');
  /* Галочка «все» в заголовке первой колонки — рядом с ⚙. */
@@ -62671,7 +62691,8 @@ function xlsxBook(sheet,head,rows,foot){
 }
 /* Данные таблицы этого scope: колонки экрана, строки, итог. */
 function salesListExcelData(){
- const scope=salesListScope(),cols=salesListColumns(),all=salesListLastRows[scope]||[];
+ /* Колонки, которых человек на экране не видит (закупка без Cost & margin), в файл не идут (№12). */
+ const scope=salesListScope(),cols=salesListColumns().filter(c=>scope!=='mdSupply'||accessCost()||!MD_SUPPLY_COST_COLS.includes(c.k)),all=salesListLastRows[scope]||[];
  /* Галочки Sales: отмечены — только они. */
  const sel=scope==='sales'&&salesListSel.size?all.filter(r=>salesListSel.has(r.o.id)):all;
  const val=(r,c)=>{const v=salesListValue(r,c.k);if(v==null||v==='')return null;
@@ -82594,7 +82615,7 @@ function repGlassWork(g,station,visit){
   const qty=by?x.row.basis*by.get(me.key):x.row.basis/mates;
   /* Операция без хвоста толщины («Flat Polish · 10 mm» → «Flat Polish») и числа панелей лами-полировки:
      толщина — своё поле, по ней и так можно разбить. */
-  works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,''),unit:x.row.unit,qty,usd:x.rate==null?null:qty*x.rate});
+  works.push({key:x.row.key,label:x.row.label,op:String(x.row.label).replace(/ · [\d.]+ mm$/,'').replace(/ · \d+ panels$/,''),unit:x.row.unit,qty,usd:x.rate==null||salesPricesHidden(g.o)?null:qty*x.rate});
  });
  return {area:area>0?area:null,mm:me.mm,heat:me.heat,unitType:lw.unitType,maker:repMaker(me.glassId),works};
 }
@@ -82714,7 +82735,7 @@ function repWorkBuild(inDay,station){
    20.10.2026: «измерять результаты корректно день за днём, год за годом»).
    Без заказа — прайс сегодня. */
 function repGlassPrice(c,order){
- const spec=c&&c.spec||{},g=glassProductById(spec.glassProductId);if(!g)return null;
+ const spec=c&&c.spec||{},g=glassProductById(spec.glassProductId);if(!g||order&&salesPricesHidden(order))return null;
  const ht=mdById('heatTreatment',spec.heatTreatmentId),code=String(ht&&ht.code||'').toUpperCase();
  const v=salesGlassSalePrice(g,code==='FT'||code==='HS',order||null);
  return v==null||v===''||!Number.isFinite(+v)?null:+v;
@@ -82919,9 +82940,9 @@ function repQuoteFacts(){
   const base=ms.find(m=>!m.quoteRev)||ms[0],won=ms.find(m=>m.status==='won'),q=won||ms[ms.length-1],sent=ms.map(m=>m.sentAt||'').filter(Boolean).sort().pop()||'';
   const valid=q.validUntil||'',state=won?'Won':valid&&valid<today?'Expired':sent?'Sent':'Not sent',t=finOrderTotals(q),lines=q.lines||[];
   const units=lines.reduce((n,l)=>n+salesPositiveInt(l.qty,1),0),area=lines.reduce((n,l)=>{const a=salesLineAreas(l,q);return n+(a.valid?a.actual*salesPositiveInt(l.qty,1):0);},0);
-  const value=t&&t.complete?t.grand:null,order=won&&won.wonOrderId?(salesRecord(won.wonOrderId)||{}).businessNumber||(archiveKnown(won.wonOrderId)||{}).number||'':'';
+  const value=t&&t.complete&&!salesPricesHidden(q)?t.grand:null,order=won&&won.wonOrderId?(salesRecord(won.wonOrderId)||{}).businessNumber||(archiveKnown(won.wonOrderId)||{}).number||'':'';
   return {...repOrderInfo(q),id:g,at:base.createdAt||'',created:salesListIsoDay(base.createdAt),sent:salesListIsoDay(sent),validUntil:valid,quote:salesQuoteBaseNumber(base),customerId:q.customerId||'',
-   state,won:won?1:0,one:1,revisions:ms.length,units,area:area||null,value,wonValue:won?value:0,order};
+   state,won:won?1:0,one:1,revisions:ms.length,units,area:area||null,value,wonValue:won||salesPricesHidden(q)?value:0,order};
  });
  repQuoteCache={stamp,rows};
  return rows;
@@ -83018,7 +83039,7 @@ function repSoldFacts(want){
   if(!o||salesIsQuote(o)||o.status==='cancelled')return;seen.add(o.id);
   const shipped=repOrderShipped(o);
   if(pick){const d=repIsoDay(pick.df==='created'?salesListIsoDay(o.createdAt):pick.df==='due'?o.dueDate:shipped);if(!d||(pick.range[0]&&d<pick.range[0])||(pick.range[1]&&d>pick.range[1]))return;}
-  const k=[o.updatedAt||'',o.status,shipped,works].join('|'),was=repSoldByOrder.get(o.id);
+  const k=[o.updatedAt||'',o.status,shipped,works,salesPricesHidden(o)?1:0].join('|'),was=repSoldByOrder.get(o.id);
   let mine=was&&was.key===k?was.rows:null;
   /* Заказ целиком или никак: сломанный расчёт одного заказа не оставляет
      в отчёте его половину. */
@@ -83030,7 +83051,8 @@ function repSoldFacts(want){
  return rows;
 }
 function repSoldOrder(o,shipped,rows){
- const free=!!o.noCharge,cad=!o.currency||o.currency==='CAD';
+ /* Цены сюда не дошли или заказ не в CAD — денег нет ни в одной строке, а не $0.00 (№7, №15). */
+ const free=!!o.noCharge,cad=!salesPricesHidden(o)&&(!o.currency||o.currency==='CAD');
  const base=Object.assign({},repOrderInfo(o),{orderId:o.id,order:o.businessNumber||'',customerId:o.customerId||'',at:o.createdAt||'',created:salesListIsoDay(o.createdAt),shipped,
   status:salesStatusLabel(o),priority:SALES_LIST_PRIORITY[o.priority]||'Normal',charge:free?'No charge':'Charged'});
  const put=r=>{const x=Object.assign({},base,{type:'',product:'',unitName:'—',mm:null,heat:'',station:'',qty:0,amount:null,list:null,glassFt2:0,filmFt2:0,lamFt2:0,spacerFt:0,inches:0,pcs:0,workFt2:0,units:0,unitFt2:0},r);
@@ -83039,8 +83061,8 @@ function repSoldOrder(o,shipped,rows){
  (o.extraItems||[]).forEach(x=>{const it=salesExtraItemRow(x.table,x.itemId),n=salesPositiveInt(x.qty,1);
   put({category:'Catalog items',type:it&&it.subcategory||'Catalog item',product:salesExtraItemName(x),unitName:'pcs',qty:n,pcs:n,amount:cad?salesExtraItemLineTotal(x,o):null});});
  (o.cancellations||[]).forEach(c=>put({category:'Cancelled units',type:'Cancelled units',product:'Charge for cancelled units',unitName:'units',qty:c.units.length,amount:cad?unitChargeOf(c):null}));
- (o.adjustments||[]).forEach(a=>put({category:'Adjustments',type:'Adjustment',product:a.label||'Adjustment',amount:a.amount}));
- const t=finOrderTotals(o);
+ (o.adjustments||[]).forEach(a=>put({category:'Adjustments',type:'Adjustment',product:a.label||'Adjustment',amount:cad?a.amount:null}));
+ const t=cad?finOrderTotals(o):{};
  [['energy','Energy surcharge'],['delivery','Delivery'],['card','Card fee'],['skidDeposit','Skid deposit']].forEach(([k,label])=>{if(t[k])put({category:'Order charges',type:label,product:label,amount:t[k]});});
  /* Свои сборы Setup (27.11.2026) — тоже Order charges; свой налог (галочка Tax) — не продажа, как HST (22.12.2026, №19). */
  (t.extra||[]).forEach(x=>{if(x.amount&&!x.tax)put({category:'Order charges',type:x.name,product:x.name,amount:x.amount});});
@@ -84187,6 +84209,8 @@ function repFormulaEval(n,S,list){
    const f=n.f,get=r=>f.type==='num'?r[f.k]:repGet(f,r);
    if(n.fn==='COUNT_DISTINCT'){const s=new Set();list.forEach(r=>{const v=get(r);if(v!=null&&v!==''&&v!=='—')s.add(v);});return s.size;}
    if(n.fn==='COUNT'){let c=0;list.forEach(r=>{const v=get(r);if(v!=null&&v!=='')c++;});return c;}
+   /* Разные единицы и валюты не складываются — как у показателя без формулы (№15). */
+   if(f.unitBy){const u=new Set();list.forEach(r=>{if(+r[f.k])u.add(r[f.unitBy]);});if(u.size>1)return null;}
    let s=0,c=0,lo=null,hi=null;list.forEach(r=>{const v=r[f.k];if(v==null||v===''||!Number.isFinite(+v))return;const x=+v;s+=x;c++;if(lo==null||x<lo)lo=x;if(hi==null||x>hi)hi=x;});
    if(!c)return n.fn==='SUM'?0:null;
    return n.fn==='SUM'?s:n.fn==='AVG'?s/c:n.fn==='MIN'?lo:hi;
@@ -84263,7 +84287,10 @@ function repRange(dt){
 function repCompareRange(r,kind){
  if(!r||!r[0]||!r[1])return null;
  if(kind==='year'){const s=x=>{const d=repParse(x);d.setFullYear(d.getFullYear()-1);return repYmd(d);};return [s(r[0]),s(r[1])];}
- if(kind==='prev'){const len=repDaysBetween(r[0],r[1])+1;return [repAddDays(r[0],-len),repAddDays(r[0],-1)];}
+ /* Целые месяцы сравниваются с целыми месяцами: октябрь — с сентябрём, а не с 31 августа – 30 сентября; квартал — с прошлым кварталом (№5). */
+ if(kind==='prev'){const a=repParse(r[0]),b=repParse(r[1]),n=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+1;
+  if(a.getDate()===1&&repParse(repAddDays(r[1],1)).getDate()===1&&n>0)return [repYmd(new Date(a.getFullYear(),a.getMonth()-n,1,12)),repAddDays(r[0],-1)];
+  const len=repDaysBetween(r[0],r[1])+1;return [repAddDays(r[0],-len),repAddDays(r[0],-1)];}
  return null;
 }
 function repIsoDay(v){return typeof salesListIsoDay==='function'?salesListIsoDay(v):String(v||'').slice(0,10);}
@@ -84537,7 +84564,8 @@ function repQuery(q,ctx){
     const g=repGroupBy(S,crows,dims[0],rowKey);
     if(having.length){[...g.keys()].forEach(k=>{if(!pass(g.get(k)))g.delete(k);});crows=[...g.values()].flat();}
     /* Даты сравниваются по месту: первый месяц с первым месяцем. */
-    if(repIsTime(S,dims[0])){const ck=repDateKeys(repDimParse(dims[0]).g||'day',cr,[...g.keys()]);out.keys.forEach((k,i)=>c.rowTotals.set(k,vals(g.get(ck[i])||[])));}
+    /* Новые сверху — ключи этого года развёрнуты: место считается от первого (№6). */
+    if(repIsTime(S,dims[0])){const ck=repDateKeys(repDimParse(dims[0]).g||'day',cr,[...g.keys()]),back=q.sort&&q.sort.dir==='desc'&&(!q.sort.by||q.sort.by==='label'),ks=back?out.keys.slice().reverse():out.keys,at=new Map(ks.filter(Boolean).map((k,i)=>[k,ck[i]]));out.keys.forEach(k=>c.rowTotals.set(k,vals(g.get(k?at.get(k):'')||[])));}
     /* Other прошлого периода — всё, что не в показанном Top N, и то, чего
        сейчас нет (аудит 25.10.2026, R-4): сумма строк — итог периода. */
     else{const shown=new Set(out.keys);out.keys.forEach(k=>c.rowTotals.set(k,vals(k==='__other'?[...g.keys()].filter(x=>!shown.has(x)).flatMap(x=>g.get(x)):g.get(k)||[])));}
@@ -84919,6 +84947,8 @@ function repTouch(r){r.updatedAt=new Date().toISOString();}
 function repBlank(folder){return repClean({name:'New report',folder:folder||'',ownerId:repMe(),share:'me',createdAt:new Date().toISOString(),date:{preset:'thisMonth'},pages:[{name:'Page 1',widgets:[repW('table','glass',{dims:['station'],metrics:['count']})]}]});}
 function repCopyOf(src){
  const r=repClean(JSON.parse(JSON.stringify(src)));r.id=repUid('RP');r.name=(src.name+' · copy').slice(0,120);r.ownerId=repMe();r.share='me';r.createdAt=new Date().toISOString();
+ /* На экраны (Show on) копию ставит администратор: она появлялась на Board и в Overview сама (№10). */
+ r.screens={stations:[],people:[]};
  r.pages.forEach(p=>{p.id=repUid('PG');p.widgets.forEach(w=>{w.id=repUid('W');});});return r;
 }
 /* Записать черновик: свой новый отчёт — любому с Reports, существующий —
@@ -85178,7 +85208,9 @@ function stationBoardView(who){
 let repOpenId='',repPageId='',repEditOn=false,repSelW='',repQ='',repMenu=null,repPicks=[],repDraft=null,repDraftBase='';
 const REP_VIEW_KEY='glass_erp_report_view_v1';
 function repViewAll(){try{const v=JSON.parse(localStorage.getItem(REP_VIEW_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
-function repView(id){const v=repViewAll()[id];return v&&typeof v==='object'?v:{};}
+/* Отчёт на чужом экране (Overview, Board станции) — как сохранён: вид, который человек поставил себе в Reports, туда не идёт (аудит 28.12.2026, №1). */
+let repScreenOn=false;
+function repView(id){if(repScreenOn)return {};const v=repViewAll()[id];return v&&typeof v==='object'?v:{};}
 function repViewSet(id,fn){const all=repViewAll(),v=all[id]&&typeof all[id]==='object'?all[id]:{};fn(v);all[id]=v;try{localStorage.setItem(REP_VIEW_KEY,JSON.stringify(all));}catch(e){}}
 function repOpenReport(){if(repDraft&&repDraft.id===repOpenId)return repDraft;const r=repFind(repOpenId);return r&&repVisible(r)?r:null;}
 /* Черновик правки: новый (ещё не в базе) — всегда несохранён. */
@@ -85292,7 +85324,8 @@ function repSeriesCls(S,d,keys){
 }
 function repPickKey(ev,i){if(ev.key==='Enter')repPickAt(i);}
 function repPickAttrs(r,S,d,k){
- const p=repDimParse(d),f=repField(S,p.f);if(!f||f.type==='date'||k==='__other'||k==='—')return '';
+ /* На чужом экране снять фильтр нечем — нажатие ничего не ставит (№2). */
+ const p=repDimParse(d),f=repField(S,p.f);if(repScreenOn||!f||f.type==='date'||k==='__other'||k==='—')return '';
  repPicks.push([r.id,p.f,k]);const i=repPicks.length-1;return ` role="button" tabindex="0" data-rep-pick="${esc(p.f)}" ${onAct('click',repPickAt,i)} ${onAct('keydown',repPickKey,EVENT,i)}`;
 }
 function repPickAt(i){const x=repPicks[i],r=x&&(repOpenReport()&&repOpenReport().id===x[0]?repOpenReport():repFind(x[0]));if(!x||!r)return;const base=Object.assign({},repViewFilters(r));repViewSet(x[0],v=>{v.f=Object.assign(base,{[x[1]]:[x[2]]});});repMenu=null;render();}
@@ -85338,7 +85371,7 @@ function repTableHTML(r,S,res,w){
  const ms=res.metrics,d1=res.dims[0],d2=res.dims[1],cmp=res.compare&&!d2;
  /* Измерения строк: первое и ещё (res.more) — каждое своей колонкой. */
  /* Клик по заголовку — порядок строк (как в Looker): свой у зрителя, в этом браузере. */
- const so=repWidgetQuery(r,w).sort,fb=(by,i,key,on)=>`<button type="button" class="sl-fbtn${on?' on':''}" data-rep-colmenu="${key}" aria-label="Sort and columns" ${onActStop('click',repColMenuOpen,EVENT,String(w.id??''),String(by),i,String(key))}></button>`,sortTh=(text,by,i,cls,at,j,key)=>{const on=!!so&&so.by===by&&(by==='label'?!j:so.i===i);return `<th${at||''} class="${cls||''} rep-sortable${on?' rep-sort-on':''}" data-rep-sort="${by}:${i}"${key?` data-cw-key="${key}"`:''} ${onAct('click',repSortClick,String(w.id??''),String(by),i)}><span class="sl-th"><span data-cw-label>${esc(text)}${on?(so.dir==='asc'?' ▲':' ▼'):''}</span>${key&&!j||key&&by==='metric'?fb(by,i,key,on):''}</span>${key?cwGrip():''}</th>`;};
+ const so=repWidgetQuery(r,w).sort,fb=(by,i,key,on)=>repScreenOn?'':`<button type="button" class="sl-fbtn${on?' on':''}" data-rep-colmenu="${key}" aria-label="Sort and columns" ${onActStop('click',repColMenuOpen,EVENT,String(w.id??''),String(by),i,String(key))}></button>`,sortTh=(text,by,i,cls,at,j,key)=>{const on=!!so&&so.by===by&&(by==='label'?!j:so.i===i);return `<th${at||''} class="${cls||''} rep-sortable${on?' rep-sort-on':''}"${key?` data-cw-key="${key}"`:''}${repScreenOn?'':` data-rep-sort="${by}:${i}" ${onAct('click',repSortClick,String(w.id??''),String(by),i)}`}><span class="sl-th"><span data-cw-label>${esc(text)}${on?(so.dir==='asc'?' ▲':' ▼'):''}</span>${key&&!j||key&&by==='metric'?fb(by,i,key,on):''}</span>${key?cwGrip():''}</th>`;};
  const rowDims=[d1].concat(res.more||[]);
  /* Значение, как в строке выше, — бледно: группа видна, «6 mm · 6CLEAR» и батчи под ней. */
  const rowCells=(k,i,arr)=>{const parts=String(k).split('\u0002'),prev=i>0&&arr?String(arr[i-1]).split('\u0002'):[];let same=rowDims.length>1;
@@ -85366,7 +85399,7 @@ function repTableHTML(r,S,res,w){
   cwRegister(id,{widths:()=>tv.cw,save:x=>repTableViewSet(w.id,v=>{v.cw=x;}),def:k=>k.startsWith('d')?170:110,min:()=>CW_MIN,
    move:(from,to,after)=>{if(from.startsWith('d')||to.startsWith('d'))return;repTableViewSet(w.id,v=>{const ord=list.map(c=>c.k).sort((a,b)=>pos(a)-pos(b)).filter(k=>k!==from);let at=ord.indexOf(to);if(at<0)return;if(after)at++;ord.splice(at,0,from);v.order=ord;});},lead:[44],trail:0,fill:''});
   cw={id,keys:allKeys};
-  const gear=repPrintBusy?'<th class="sl-check"></th>':`<th class="sl-check"><span class="sl-header-tools"><button type="button" class="sl-settings" data-rep-cols title="Columns" aria-label="Columns" ${onAct('click',repTableColsOpen,EVENT,String(w.id??''))}>${ico('settings')}</button></span></th>`;
+  const gear=repPrintBusy||repScreenOn?'<th class="sl-check"></th>':`<th class="sl-check"><span class="sl-header-tools"><button type="button" class="sl-settings" data-rep-cols title="Columns" aria-label="Columns" ${onAct('click',repTableColsOpen,EVENT,String(w.id??''))}>${ico('settings')}</button></span></th>`;
   head=gear+rowDims.map((d,j)=>sortTh(repDimLabel(S,d),'label',0,'','',j,'d'+j)).join('')+cols.map(c=>c.th).join('');
   body=repTableBody(w,keys,(k,n,arr)=>`<tr><td class="sl-check"></td>${rowCells(k,n,arr)}${cols.map(c=>c.cell(k)).join('')}</tr>`);
   if(w.opts.totals)foot=`<tr class="sl-foot"><td class="sl-check"></td>${totalCell}${cols.map(c=>c.foot()).join('')}</tr>`;
@@ -85515,7 +85548,7 @@ function repWidgetCard(r,w,i,n){
  const sel=repEditOn&&w.id===repSelW,id=esc(w.id),tools=repEditOn?`<span class="rep-wtools">${repIcoBtn('edge','Edit',[repSelectWidget,String(w.id??'')],'data-rep-wedit')}${repIcoBtn('copy','Duplicate',[repDupWidget,String(w.id??'')])}${repIcoBtn('up','Move up',[repMoveWidget,String(w.id??''),-1],i?'':'disabled')}${repIcoBtn('down','Move down',[repMoveWidget,String(w.id??''),1],i<n-1?'':'disabled')}${repIcoBtn('close','Remove',[repDelWidget,String(w.id??'')],'','dl')}</span>`:'';
  const src=REP_SRC[w.q.source],own=w.q.date.use==='own'?' · '+repDateText(w.q.date):'';
  /* Выгрузка — Excel (владелец, 08.11.2026: «а зачем тогда мне CSV»); repCsvText остаётся для проверки строк. */
- const csv=repSourceAllowed(w.q.source)&&(w.type!=='number'||!repEditOn)?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
+ const csv=!repScreenOn&&repSourceAllowed(w.q.source)&&(w.type!=='number'||!repEditOn)?repIcoBtn('download','Export all rows to Excel',[repExcel,String(w.id??'')],'data-rep-excel','rep-csv'):'';
  return `<div class="card rep-w${w.width==='half'?' half':''}${sel?' sel':''}" data-rep-widget="${id}" data-rep-type="${w.type}"${w.h?` style="--rep-h:${w.h}px"`:''}${repEditOn&&!sel?` ${onAct('click',repWidgetClick,EVENT,String(w.id??''))}`:''}><div class="rep-wh"><h3 data-raw>${esc(repWidgetTitle(w))}</h3><span class="mut">${esc(src?src.label:'')}${esc(own)}</span><span class="rep-wbtns">${tools}${csv}</span></div>${repChart(r,w)}${repSkipHTML(r,w)}${repEditOn?`<span class="rep-corner" data-rep-corner="${id}" title="Drag to resize" aria-hidden="true"></span>`:''}</div>`;
 }
 
@@ -85640,7 +85673,7 @@ function repFilterRow(S,f,i){
  const fd=repField(S,f.f),ops=fd?REP_OPS[fd.type]||REP_OPS.text:REP_OPS.text,fields=repFields(S).map(x=>[x.k,x.label]);
  let val='';
  if(fd&&fd.type==='dim'&&(f.op==='in'||f.op==='notIn')){
-  const sub={'@me':'Me (signed in)','@station':'This station'},left=['@me','@station'].concat(repFieldValues(S,f.f)).filter(x=>!f.v.includes(x));
+  const sub={'@me':'Me (signed in)','@station':'This station'},left=['@me','@station'].concat(repSourceAllowed(Object.keys(REP_SRC).find(k=>REP_SRC[k]===S))?repFieldValues(S,f.f):[]).filter(x=>!f.v.includes(x));
   val=`<div class="rep-chips">${f.v.map((x,j)=>`<span class="rep-chip"><span data-raw>${esc(sub[x]||x)}</span><button type="button" ${onAct('click',repFilterDelVal,i,j)}>×</button></span>`).join('')}<select aria-label="Add value" ${onAct('change',repFilterAddPick,i,EL_VALUE)}><option value="">+ value</option>${left.map(x=>`<option value="${esc(x)}">${esc(sub[x]||x)}</option>`).join('')}</select></div>`;
  }else if(f.op==='between')val=`<div class="sl-row"><input type="${fd&&fd.type==='date'?'date':'number'}" value="${esc(f.v[0]||'')}" ${onAct('change',repSetFilter,i,'v0',EL_VALUE)}><input type="${fd&&fd.type==='date'?'date':'number'}" value="${esc(f.v[1]||'')}" ${onAct('change',repSetFilter,i,'v1',EL_VALUE)}></div>`;
  else val=`<input type="${fd&&fd.type==='num'?'number':'text'}" value="${esc(f.v[0]||'')}" ${onAct('change',repSetFilter,i,'v0',EL_VALUE)}>`;
@@ -85911,11 +85944,14 @@ async function repPrint(){
 let repScreenPage={};
 function repScreenPageSet(el){repScreenPage[el.dataset.rid]=el.dataset.repScreenPage;render();}
 function repScreenHTML(r,ctx){
- const was=repCtxOverride,wasEdit=repEditOn,wasC=[repCustomCur,repColorsCur];repCtxOverride=ctx;repEditOn=false;repCustomCur=r.custom||[];repColorsCur=r.colors||{};
+ const was=repCtxOverride,wasEdit=repEditOn,wasC=[repCustomCur,repColorsCur];repCtxOverride=ctx;repEditOn=false;repScreenOn=true;repCustomCur=r.custom||[];repColorsCur=r.colors||{};
  try{
   const p=r.pages.find(x=>x.id===repScreenPage[r.id])||r.pages[0],tabs=r.pages.length>1?`<div class="tabs rep-pages">${r.pages.map(x=>`<button type="button" class="${x.id===p.id?'on':''}" data-rep-screen-page="${esc(x.id)}" ${onAct('click',repScreenPageSet,EL)} data-rid="${esc(r.id)}">${esc(x.name)}</button>`).join('')}</div>`:'';
-  return `<div class="rep-screen" data-rep-screen="${esc(r.id)}">${tabs}<div class="mut small rep-screen-period">${esc(repDateText(r.date))}</div><div class="rep-ws">${p.widgets.map((w,i)=>repWidgetCard(r,w,i,p.widgets.length)).join('')}</div></div>`;
- }finally{repCtxOverride=was;repEditOn=wasEdit;[repCustomCur,repColorsCur]=wasC;}
+  /* Ушедшие в архив заказы — как в Reports: сначала их строки с диска (№3; владелец, 28.12.2026: «архив считать везде»). */
+  const ranges=repArchiveRanges(r,p),arch=ranges?archiveScopeFor(ranges,repArchiveNeed(r,p)):'none';if(!ranges)archiveScopeDrop();
+  const body=arch==='loading'?`<div class="card mut" data-rep-archive-wait>${esc(archiveFactsText(archiveScope))}</div>`:p.widgets.map((w,i)=>repWidgetCard(r,w,i,p.widgets.length)).join('');
+  return `<div class="rep-screen" data-rep-screen="${esc(r.id)}">${tabs}<div class="mut small rep-screen-period">${esc(repDateText(r.date))}</div><div class="rep-ws">${body}</div></div>`;
+ }finally{repScreenOn=false;repCtxOverride=was;repEditOn=wasEdit;[repCustomCur,repColorsCur]=wasC;}
 }
 /* Вкладки экрана: «Now» — встроенный экран, дальше — назначенные отчёты. */
 function repScreenTabs(reps,cur,setter){return `<div class="rep-screen-tabs tabs" data-rep-screen-tabs>${[['','Now']].concat(reps.map(r=>[r.id,r.name])).map(([id,n])=>`<button type="button" class="${id===cur?'on':''}" data-rep-screen-tab="${esc(id)}" ${onAct('click',setter,elData('repScreenTab'))}>${esc(n)}</button>`).join('')}</div>`;}
@@ -86662,8 +86698,9 @@ function archColsJoin(parts){
    функции фактов, ARCH_GENS или расчёт части, поднимает её руками — все
    месяцы пересчитаются один раз, на каждом компьютере и на сервере.
    2 — кромка только стеклу, в чьём маршруте она есть; дюймы кромки фигуры с допуском 1/256″ (аудит 04.12.2026).
-   3 — день вечернего заказа по Торонто, свой налог не продажа, On account без возвратов (аудит 22.12.2026). */
-const ARCH_RULES=3;
+   3 — день вечернего заказа по Торонто, свой налог не продажа, On account без возвратов (аудит 22.12.2026).
+   4 — работа станции — своему стеклу (Sandblast двух стёкол), заказ в USD без денег в Products · sold (аудит 28.12.2026). */
+const ARCH_RULES=4;
 const ARCH_ALL=Object.keys(ARCH_GENS);
 function archFactsGet(keys){return storageIdbTx(['facts'],'readonly',tx=>{const st=tx.objectStore('facts'),out={v:new Array(keys.length)};keys.forEach((k,i)=>{st.get(k).onsuccess=e=>{out.v[i]=e.target.result;};});return out;}).then(o=>o.v);}
 /* Запись месяца: заголовок последним — без него столбцы не читаются. Диск
