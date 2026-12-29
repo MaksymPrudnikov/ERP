@@ -101,6 +101,8 @@ already exists. It keeps its own password.» или «Give server access to …?
 - **Cancel** — если про этот вход никто не знает: его мог завести посторонний. Прав на сервере не будет («no server access given»). Удалить вход:
   Supabase → **Authentication** → Users, затем Save человека ещё раз.
 
+«Server access not changed, save again» — список людей с сервера не пришёл (нет связи): права прежние, Save повторить.
+
 «The password you typed was not set» в Users → Cloud — вход уже был, набранный пароль не поставлен. Человек меняет его сам: своё имя внизу меню →
 **Change password**.
 

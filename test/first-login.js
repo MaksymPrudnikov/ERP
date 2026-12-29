@@ -9,9 +9,9 @@ module.exports = async function ({ page, eq }) {
   const t = await page(); await t.p.evaluate(() => { window.alert = () => {};
     /* signup: ответ сервера на регистрацию; members — кто уже участник; answer — ответ человека на вопрос. */
     window.flRun = async (u, o) => { const keep = [window.cloudAccessOn, window.cloudRpc, window.cloudFetch, window.confirm, cloudAccess.members, cloudSync.warn], calls = [], asked = []; try {
-      window.cloudAccessOn = () => true; cloudAccess.members = (o.members || []).map(email => ({ email, active: true, sections: [] })); cloudAccess.busy = false; cloudSync.warn = ''; window.confirm = m => { asked.push(m); return !!o.answer; };
+      window.cloudAccessOn = () => true; cloudAccess.members = o.offline ? null : (o.members || []).map(email => ({ email, active: true, sections: [] })); cloudAccess.busy = false; cloudSync.warn = ''; window.confirm = m => { asked.push(m); return !!o.answer; };
       window.cloudFetch = async p => { if (/signup/.test(p)) { if (o.signup instanceof Error) throw o.signup; return o.signup; } return {}; };
-      window.cloudRpc = async (f, a) => { if (f === 'erp_member_set') { calls.push([a.email, a.active, a.sections.join()]); return {}; } return f === 'erp_members' ? cloudAccess.members : []; };
+      window.cloudRpc = async (f, a) => { if (o.offline) throw new Error('Offline'); if (f === 'erp_member_set') { calls.push([a.email, a.active, a.sections.join()]); return {}; } return f === 'erp_members' ? cloudAccess.members : []; };
       await cloudMemberSave(Object.assign({ name: 'Anna', access: ['finance'] }, u), o.old || '', o.password || ''); return { calls, asked: asked.map(m => m.split('.')[0]), warn: cloudSync.warn.replace(/^Server: \S+ — /, '').slice(0, 60) };
     } finally { [window.cloudAccessOn, window.cloudRpc, window.cloudFetch, window.confirm, cloudAccess.members, cloudSync.warn] = keep; } }; });
   const run = (u, o) => t.p.evaluate(([u, o]) => { if (o.fail) o.signup = new Error(o.fail); return flRun(u, o); }, [u, o]), books = { email: 'books@shop.ca' };
@@ -21,5 +21,6 @@ module.exports = async function ({ page, eq }) {
   eq('почта без пароля — тоже вопрос; уже участник — без вопроса, но про пароль сказано; регистрация выключена — сказано, где завести вход', [await run(books, {}), await run(books, { members: ['books@shop.ca'], password: 'password1', fail: 'User already registered' }), await run(books, { password: 'password1', fail: 'Signups not allowed for this instance', answer: true })],
     [{ calls: [], asked: ['Give server access to books@shop'], warn: 'no server access given' }, { calls: [['books@shop.ca', true, 'finance']], asked: [], warn: 'this login already existed — the password you typed was not ' }, { calls: [['books@shop.ca', true, 'finance']], asked: ['Give server access to books@shop'], warn: 'Signups not allowed for this instance. Create the login in S' }]);
   eq('почту сменили и отказались — прежний вход отключён, новый прав не получил', await run(books, { old: 'old@shop.ca' }), { calls: [['old@shop.ca', false, '']], asked: ['Give server access to books@shop'], warn: 'no server access given' });
+  eq('список людей с сервера не пришёл — ни вопроса, ни прав, сказано повторить Save', await run(books, { offline: true, password: 'password1', answer: true }), { calls: [], asked: [], warn: 'Offline. Server access not changed, save again' });
   eq('first login: без ошибок страницы', t.errs, []); await t.c.close();
 };

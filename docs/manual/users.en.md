@@ -103,6 +103,8 @@ the ERP asks: “A server login for … already exists. It keeps its own passwor
 - **Cancel** — nobody knows about this login: an outsider may have created it. No rights on the server (“no server access given”). Delete the
   login: Supabase → **Authentication** → Users, then Save the person again.
 
+“Server access not changed, save again” — the list of people did not come from the server (no connection): the rights stay as they were, Save again.
+
 “The password you typed was not set” in Users → Cloud — the login existed already and the typed password was not applied. The person changes it:
 their name at the bottom of the menu → **Change password**.
 

@@ -50,12 +50,14 @@ async function cloudMemberPush(u,old){
 }
 /* Save человека в Users: вход на сервере и права ему. Права впервые получает вход, который создан не сейчас, — спросить: регистрация на
    сервере может быть открыта, и вход на чужую почту мог завести посторонний со своим паролем; раньше он молча получал права сотрудника (аудит
-   28.12.2026, Б1). Нет — почта в ERP остаётся, прав на сервере нет. */
+   28.12.2026, Б1). Нет — почта в ERP остаётся, прав на сервере нет. Список участников не пришёл (нет связи) — не спрашиваем и прав не меняем. */
 async function cloudMemberSave(u,old,password){
  if(!cloudAccessOn()||!u||!(u.email||old))return;
+ const say=t=>{if(typeof cloudSync!=='undefined')cloudSync.warn='Server: '+(u.email||old)+' — '+t;};
+ for(let i=0;cloudAccess.busy&&i<50;i++)await new Promise(r=>setTimeout(r,200));
  if(!Array.isArray(cloudAccess.members))await cloudAccessLoad();
- const say=t=>{if(typeof cloudSync!=='undefined')cloudSync.warn='Server: '+u.email+' — '+t;};
- const known=!u.email||Array.isArray(cloudAccess.members)&&cloudAccess.members.some(m=>m.email===u.email);
+ if(!Array.isArray(cloudAccess.members)){say((cloudAccess.error||'only an administrator can change people')+'. Server access not changed, save again');render();return;}
+ const known=!u.email||cloudAccess.members.some(m=>m.email===u.email);
  const made=u.email&&password?await cloudSignup(u.email,password):{state:'',error:''};
  if(!known&&made.state!=='new'&&(u.access||[]).length){
   if(!confirm((made.state==='exists'?'A server login for '+u.email+' already exists. It keeps its own password.':'Give server access to '+u.email+'?')+'\n\nOnly if you or this person created this login. If not, press Cancel and delete it in Supabase → Authentication.')){
