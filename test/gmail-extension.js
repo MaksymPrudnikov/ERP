@@ -126,7 +126,8 @@ module.exports = async function ({ eq }) {
       await show(john('FMfcgzQXKWgLlNmPqRsTuVwXyZaBcDe4', 'Pickup', 'When can we pick up?'));
       await click('Refresh');
       const talk = await until(has('Customer wrote'));
-      const item = (label) => g.evaluate(l => { const s = document.getElementById('gf-mail-panel').shadowRoot, el = [...s.querySelectorAll('.menu .mi')].find(x => x.textContent.includes(l)); if (!el) throw new Error('No item ' + l); el.click(); }, label);
+      /* Ждём сам пункт меню: «Ready for pickup» на панели есть и в статусе заказа, и под нагрузкой тест жал раньше, чем меню пришло из ERP. */
+      const item = async label => { for (const end = Date.now() + 8000; ;) { if (await g.evaluate(l => { const s = document.getElementById('gf-mail-panel').shadowRoot, el = [...s.querySelectorAll('.menu .mi')].find(x => x.textContent.includes(l)); if (el) el.click(); return !!el; }, label)) return; if (Date.now() > end) throw new Error('No item ' + label); await g.waitForTimeout(50); } };
       await click('Reply text'); await until(has('Ready for pickup')); await item('Ready for pickup');
       await g.waitForFunction(() => { const c = document.getElementById('compose'); return c && c.innerText.includes('ready for pickup'); }, null, { timeout: 8000 }).catch(() => null);
       const text = await g.evaluate(() => { const c = document.getElementById('compose'); return c ? c.innerText : ''; });
