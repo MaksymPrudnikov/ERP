@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IiEA2m7hCUUgYBGbomOqe7TGzRgKTzDVP8uv5pbAdEU=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-H+giMlAHX4yxpa5jehwfIjpRkTELjCjSvYW4lmsu014=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5322,7 +5322,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='fe97fc65f273',ERP_VERSION=50447;
+var ERP_BUILD='bc000d0e4c2f',ERP_VERSION=50448;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -31453,6 +31453,9 @@ function finReleaseOrder(orderId){
  });
  return finMoney(moved);
 }
+/* Delete заказа: оплаты — на депозит, условия оплаты уходят вместе с ним. По их строке сервер сверяет оплату и PS с другого компьютера:
+   вторые в ту же минуту получают конфликт, а не ложатся на заказ, которого нет (аудит 28.12.2026, А1, Ц2). */
+function finDropOrder(orderId){const moved=finReleaseOrder(orderId);DB.financeTerms=(DB.financeTerms||[]).filter(t=>t.orderId!==orderId);return moved;}
 /* Заказ сменил валюту, а на нём оплаты в прежней (оплаты — только CAD):
    разнесение в другой валюте база не примет — деньги уходят на счёт клиента
    в своей валюте, как при Delete, и Save спрашивает об этом. Пересчёт по дню
@@ -31604,7 +31607,17 @@ function finSaveReceiptRecord(d,id,reason,allowDuplicate){
  finAssert(allowDuplicate||!finReceiptDuplicates(next,id).length,'A payment with this reference already exists. Review it or confirm the duplicate.');
  /* Долг заказа сервер сверяет у всех (C4): реестр CLOUD_CHECK, erp/cloud-sync. */
  if(old){finEnsureHistory(old);const before=finCopy(old);Object.assign(old,next);finEvent('corrected',before,old,reason);return old;}
- DB.receipt.push(next);finEvent('received',null,next,'');return next;
+ DB.receipt.push(next);finEvent('received',null,next,'');cloudIntent({kind:'receipt',number:next.number,d:{customerId:next.customerId,date:next.date,method:next.method,reference:next.reference,note:next.note,amount:next.amount,currency:'CAD',allocations:finCopy(next.allocations)}});return next;
+}
+/* Оплату отклонил сервер. Заказ тем временем отменили или удалили — деньги всё равно пришли: та же оплата записывается снова, доля этого
+   заказа — на депозит клиента, и бухгалтеру сказано (аудит 28.12.2026, А1). Заказ жив — его долг мог закрыть другой человек, решает
+   бухгалтер, как прежде (C4). */
+function finReceiptReplay(x){
+ const d=x.d,live=a=>{const o=salesRecord(a.orderId);return !!o&&finOrderCounts(o)&&o.customerId===d.customerId;},gone=d.allocations.filter(a=>!live(a));
+ if(!gone.length||!salesFindCustomer(d.customerId)){cloudWarnNames([x.number],'Changed on another computer');return '';}
+ const next=Object.assign({},d,{allocations:d.allocations.filter(live)}),out=finPersist(()=>finSaveReceiptRecord(next,null,'',true),finReceiptScope(next));
+ if(!out.ok){cloudWarn('Payment '+finFmt(d.amount)+' was not saved: '+out.error+' Enter it again.');return '';}
+ cloudWarn(out.value.number+': the order was cancelled on another computer. '+finFmt(gone.reduce((n,a)=>n+a.amount,0))+' is on the customer deposit.');return true;
 }
 function finCreateRefund(d){
  finNeedAccess();
@@ -32151,7 +32164,9 @@ function comSummary(ref,range){
 const FIN_API=new Set([
  /* Команды для других разделов: переносы денег, которые делает сама система. */
  'finCaptureTerms', // Save заказа: запомнить условия оплаты (новый клиент — новые условия, запись в журнал денег).
- 'finReleaseOrder', // Отмена или удаление заказа: его оплаты уходят на депозит клиента.
+ 'finReleaseOrder', // Отмена заказа: его оплаты уходят на депозит клиента.
+ 'finReceiptReplay', // Оплату отклонил сервер, а заказ сняли: записать снова, деньги — на депозит (erp/cloud-sync).
+ 'finDropOrder', // Удаление заказа: оплаты — на депозит, условия оплаты — прочь.
  'finReleaseCurrency', // Смена валюты заказа: оплаты в прежней валюте уходят на депозит.
  'finCurrencyMoved', // Какие оплаты уйдут на депозит при смене валюты (Save спрашивает об этом).
  /* Чтения: деньги заказа. */
@@ -33912,6 +33927,11 @@ async function cloudLoad(){
    Только с сервером; строки без версии на сервере (ещё не отправленные) —
    своей командой и так. */
 const CLOUD_CHECK={
+ /* Отмена заказа, возврат из отмены, другой клиент — по условиям оплаты: на них же сверяются оплата и PS, и вторые в ту же минуту получают
+    конфликт. Раньше сервер принимал оба, и $100 оставались на отменённом заказе (аудит 28.12.2026, А1). Delete снимает сами условия. */
+ salesOrder:(o,old)=>old&&(o.customerId!==old.customerId||(o.status==='cancelled')!==(old.status==='cancelled'))?[['financeTerms',o.id]]:[],
+ /* Сборка закрылась и взяла номер юнита — по номерам строки: два экрана IGU в одну минуту брали один (Ц6). Второй повторится (intent). */
+ stationScan:(r,old)=>{const h=r.unit&&!r.undoneAt&&!(old&&old.unit)&&typeof stationPieceIndex==='function'?stationPieceIndex().get(r.piece):null;return h?[['glassUnitId',h.orderId+'|'+h.lineId]]:[];},
  /* Разнесение по долгу заказа (C4). Меньше на заказе (Void, правка) — тоже:
     заказ тем временем мог уйти в архив оплаченным, и долг прятался в
     архиве (аудит 24.11.2026, Т3). */
@@ -33971,6 +33991,8 @@ function cloudCheckKeys(rows){
  rows.forEach(c=>{
   const f=CLOUD_CHECK[c.tbl];if(!f||c.del||c.cold||c.warm||c.data==null)return;
   const b=storageBase.get(c.tbl),was=b&&b.get(c.id);let row,old;
+  /* Заказ пишет каждый скан, а весит он до мегабайта: статус и клиент — в начале текста, разбирать целиком незачем. */
+  if(c.tbl==='salesOrder'){const head=t=>['id','status','customerId'].reduce((o,k)=>{o[k]=(new RegExp('"'+k+'":"([^"]*)"').exec(t)||[])[1]||'';return o;},{});f(head(c.data),was&&head(was.t)).forEach(([tbl,id])=>out.set(cloudKey(tbl,id),{tbl,id:String(id)}));return;}
   try{row=JSON.parse(c.data);old=was?JSON.parse(was.t):null;}catch(e){return;}
   f(row,old).forEach(([tbl,id])=>{if(tbl&&id)out.set(cloudKey(tbl,id),{tbl,id:String(id)});});
  });
@@ -34124,6 +34146,9 @@ function cloudRedrawTick(){
    строках и отправить ещё раз (аудит 24.11.2026, К1). */
 async function cloudPushAll(){
  await cloudPushQueue();
+ if(!cloudSync.replay.length)return;
+ /* Повтор решает по тому, что сделали другие: отказ приносит только строки самой команды, отмена заказа и сканы второй станции — опрос. */
+ await cloudPull();
  if(cloudReplayRun())await cloudPushQueue();
 }
 /* Почему сервер не записал команду (аудит 22.12.2026, №1: база стала «только чтение», и каждый компьютер после трёх
@@ -34250,6 +34275,8 @@ function cloudRejectNames(cmd,r){
   let d=null;const c=mine.get(cloudKey(x.tbl,x.id));
   if(c&&typeof c.data==='string')try{d=JSON.parse(c.data);}catch(e){}
   if(!d&&Array.isArray(DB[x.tbl]))d=DB[x.tbl].find(y=>y&&y.id===x.id)||null;
+  /* Маршрут и номера стёкол строки — ключом «заказ|строка|лайт»: назвать номером заказа (Ц15). */
+  if(['productionRoute','glassPiece','glassUnitId'].includes(x.tbl)){const o=salesRecord(String(x.id).split('|')[0]);return o&&o.businessNumber||'order';}
   if(x.tbl==='salesOrder'||x.tbl==='financeTerms'){const o=x.tbl==='salesOrder'&&d||salesRecord(x.id);return o&&o.businessNumber||'order';}
   if(x.tbl==='stationScan')return d&&d.piece||'scan';
   /* Запись журнала заказа называется номером заказа, а не внутренним ключом «OE-…» (аудит 22.12.2026, №38). */
@@ -34268,16 +34295,26 @@ function cloudReplayRun(){
  list.forEach(({key,intent})=>{
   ops.push([key,null]);
   const why=cloudReplayOne(intent);
-  if(why===true)queued=true;else if(why)fail.push({piece:intent.piece||'',station:intent.station||'',undo:intent.kind==='undo',at:intent.at||'',why});
+  if(why===true)queued=true;else if(why)fail.push({piece:intent.piece||'',station:intent.station||'',undo:intent.kind==='undo',act:intent.kind,at:intent.at||'',why});
  });
  if(fail.length){s.scanFail=s.scanFail.concat(fail).slice(-50);ops.push(['f',s.scanFail]);}
  storageWrite([],ops);if(fail.length&&typeof afterRender==='function')afterRender();
  return queued;
 }
+/* Как повторить остальное, что сделал человек: вид намерения → (намерение, попытка) → ответ, как у cloudReplayOne. Само действие — в своём
+   разделе: станция, отгрузка, Finance. */
+const CLOUD_REPLAY={
+ break:(x,n)=>stationBreakReplay(x,n),confirm:(x,n)=>stationConfirmReplay(x,n),shipConfirm:(x,n)=>stationShipConfirmReplay(x,n),
+ load:(x,n)=>shippingLoadReplay(x,n),receipt:x=>finReceiptReplay(x)
+};
+/* Намерение ставит сама команда, до записи; storageCommand забывает его в конце любой: чужой команде оно не достанется, и оплата не
+   запишется второй раз. */
+function cloudIntent(x){cloudSync.intent=x;}
 /* true — записан снова; '' — повторять нечего; текст — почему не вышло. */
 function cloudReplayOne(x){
  if(!x||typeof stationCheck!=='function')return '';
  const tries=(+x.tries||0)+1;if(tries>3)return 'Not accepted by the server';
+ if(CLOUD_REPLAY[x.kind])return CLOUD_REPLAY[x.kind](x,tries);
  if(x.kind==='undo'){
   const rec=(DB.stationScan||[]).find(r=>r.id===x.id);if(!rec||rec.undoneAt)return '';
   const out=stationUndo(x.id,x.who,{replay:tries});return out&&out.error?out.error:true;
@@ -34287,7 +34324,15 @@ function cloudReplayOne(x){
  if(check.kind==='already')return '';
  if(!STATION_RECORDED.includes(check.kind))return check.kind==='passed'?'Glass has moved on':check.kind==='skipped'?'Station skipped':'Not '+check.kind;
  const out=stationMove(x.station,check,x.who,Object.assign({},x.opts,{now:x.at,replay:tries}));
+ if(out.ok)cloudUnitMoved(x,out.value.rec);
  return out.ok?true:out.error||'Not saved';
+}
+/* Номер пакета тем временем взял другой экран IGU: у этого — следующий, его стикер уже напечатан со старым (Ц6). */
+function cloudUnitMoved(x,rec){
+ if(!x.unit||!rec||!rec.unit||rec.unit===x.unit)return;
+ const g=stationGlass(rec.piece),no=n=>unitIdAt(g.o.id,g.l.id,n)||'U'+n;
+ cloudWarn('Number changed: '+no(x.unit)+' → '+no(rec.unit)+'. Print the unit sticker again.');cloudSync.warnAt=0;cloudWarnKeep();
+ if(typeof stationAutoPrintOn==='function'&&tab==='station'&&stationCode===rec.station&&stationAutoPrintOn())setTimeout(()=>stationPrintUnit(rec.piece),60);
 }
 function cloudScanFailHide(){const s=cloudSync;s.scanFail=[];if(s.on)storageWrite([],[['f',null]]);render();}
 /* Отметка Upload в ленте — другая база (сервер очистили и залили заново,
@@ -35973,7 +36018,7 @@ function salesOrderDelete(id){
    if(typeof productionUnbatchForDelete==='function')productionUnbatchForDelete(x);
    if(typeof shippingDropOrder==='function')shippingDropOrder(id);
   }
-  if(typeof finReleaseOrder==='function')finReleaseOrder(id);
+  if(typeof finDropOrder==='function')finDropOrder(id);
   DB.salesOrder.splice(DB.salesOrder.indexOf(x),1);salesPruneOrphanShapes(salesOwnShapeText([id]));if(typeof glassPieceDropOrder==='function')glassPieceDropOrder(id);return true;
  });
  /* Открытый черновик удалённого заказа (Delete из Optimization) закрывается:
@@ -55463,9 +55508,16 @@ function shippingHoldFirst(s,done){
  salesDialogOpen({title:title(held),sub,rows:rows(held),note:'Already loaded. The customer asked to stop — check before the truck leaves.',
   buttons:[{label:'Back'},{label:'Ship anyway',kind:'pri',run:done}]});
 }
+/* Офис отменил юнит в ту же минуту, когда его грузили: оба записаны, и лишний юнит уезжал без единого слова (аудит 28.12.2026, Ц7). Как
+   Hold: не запрет, а вопрос. */
+function shippingCancelledFirst(s,done){
+ const off=(s.items||[]).filter(i=>{const o=salesRecord(i.orderId),gone=unitCancelledSet(o);return i.pieces.some(p=>gone.has(p));});if(!off.length){done();return;}
+ salesDialogOpen({title:off.length===1?'1 cancelled unit is loaded':off.length+' cancelled units are loaded',sub:salesCustomerDisplay(s.customerId)+' · '+s.number,rows:off.map(i=>[i.label,'Order '+salesRecord(i.orderId).businessNumber,true]),
+  note:'The office cancelled it while it was being loaded. Take it off the truck: Undo at the station.',buttons:[{label:'Back'},{label:'Ship anyway',kind:'pri',run:done}]});
+}
 function shippingLoaded(id){
  const s=shippingFind(id);if(!s)return;
- shippingHoldFirst(s,()=>shippingCashFirst(s,()=>shippingLoadedGo(id)));
+ shippingCancelledFirst(s,()=>shippingHoldFirst(s,()=>shippingCashFirst(s,()=>shippingLoadedGo(id))));
 }
 function shippingLoadedGo(id){
  const s=shippingFind(id);if(!s)return;
@@ -63097,7 +63149,11 @@ function unitIdAt(orderId,lineId,unit){
  const key=orderId+'|'+lineId,r=typeof stationBulkNow!=='undefined'&&stationBulkNow?stationBulkUnits().get(key):readOn()?readMemo('unitIdByKey',[DB.glassUnitId],()=>{const m=new Map();(DB.glassUnitId||[]).forEach(x=>{if(!m.has(x.key))m.set(x.key,x);});return m;}).get(key):(DB.glassUnitId||[]).find(x=>x.key===key);
  return r&&r.ids[unit-1]||'';
 }
-function glassPieceNextId(){const was=glassIdSeq(DB.glassPieceSeq),n=cloudSeq('glass',was+1);DB.glassPieceSeq=Math.max(was,n);return 'G-'+String(n).padStart(7,'0');}
+/* Повтор Recut после отказа сервера берёт те же номера: они уже на экране станции и на стикере (erp/shopfloor/scan, stationBreakReplay). Блок
+   номеров — свой у каждого компьютера, занять их другой не мог. */
+let glassIdReuse=[];
+function glassPieceReuse(ids,fn){glassIdReuse=(ids||[]).filter(id=>glassPieceValid(id)&&!stationPieceIndex().has(id)).sort();try{return fn();}finally{glassIdReuse=[];}}
+function glassPieceNextId(){if(glassIdReuse.length)return glassIdReuse.shift();const was=glassIdSeq(DB.glassPieceSeq),n=cloudSeq('glass',was+1);DB.glassPieceSeq=Math.max(was,n);return 'G-'+String(n).padStart(7,'0');}
 /* Высший выданный номер G и U живёт и вне базы, в своём ключе браузера.
    Старая выгрузка откатывает базу, но не этот ключ: номер с уже
    напечатанного стикера второй раз не выдаётся. Ключ пишется до базы —
@@ -70267,7 +70323,7 @@ function stationMove(station,check,who,opts){
   const rec=stationRecord(station,check,who,Object.assign({},opts,{deferTouch:true}));
   if(!rec)throw new Error('Nothing was recorded.');
   const mates=stationRecordMates(station,check,who,opts);
-  if(top)cloudSync.intent={kind:'scan',station,piece:rec.piece,who:{name:String(who&&who.name||''),id:String(who&&who.id||'')},opts:{manual:!!opts.manual,on:opts.on||'',machine:opts.machine||''},at:rec.at,tries:+opts.replay||0};
+  if(top)cloudSync.intent={kind:'scan',station,piece:rec.piece,who:{name:String(who&&who.name||''),id:String(who&&who.id||'')},opts:{manual:!!opts.manual,on:opts.on||'',machine:opts.machine||''},unit:rec.unit||0,at:rec.at,tries:+opts.replay||0};
   return {rec,mates};
  },stationScope(station,check));
  if(top)cloudSync.intent=null;
@@ -70440,8 +70496,21 @@ function stationBreakPlan(g,station,asmId,whole){
 }
 function stationBreak(station,check,who,reasonId,opts){
  if(storageDepth||opts&&opts.deferTouch)return stationBreakCommand(station,check,who,reasonId,opts);
- const out=storageCommand(()=>stationBreakCommand(station,check,who,reasonId,opts));
+ const out=storageCommand(()=>{
+  const v=stationBreakCommand(station,check,who,reasonId,opts);
+  if(v&&v.ok)cloudIntent({kind:'break',station,piece:check.g.id,who:stationWhoOf(who),reason:reasonId,opts:{asm:opts&&opts.asm||'',whole:!!(opts&&opts.whole),where:opts&&opts.where||''},ids:v.allNew,at:v.recut.createdAt,tries:+(opts&&opts.replay)||0});
+  return v;
+ });
  return out.ok?out.value:{error:out.error};
+}
+function stationWhoOf(who){return {name:String(who&&who.name||''),id:String(who&&who.id||'')};}
+/* Сервер отклонил Recut: строку заказа или батча в ту же минуту изменил другой компьютер, а рабочий уже видел «Recut created» (аудит
+   28.12.2026, Ц1). Повтор — с теми же номерами нового стекла: рабочий их записал. */
+function stationBreakReplay(x,tries){
+ const check=stationCheck(x.station,x.piece);if(!check||!check.g)return 'Glass not found';
+ if(stationPlace(check.g).broken)return '';
+ const out=glassPieceReuse(x.ids,()=>stationBreak(x.station,check,x.who,x.reason,Object.assign({},x.opts,{replay:tries})));
+ return out.error||true;
 }
 function stationBreakCommand(station,check,who,reasonId,opts){
  opts=opts||{};
@@ -70535,8 +70604,20 @@ function stationSkippedWorks(check){
 }
 function stationConfirmSkipped(station,code,who,opts){
  if(storageDepth||opts&&opts.deferTouch)return stationConfirmSkippedCommand(station,code,who,opts);
- const out=storageCommand(()=>stationConfirmSkippedCommand(station,code,who,opts));
+ const out=storageCommand(()=>{
+  const v=stationConfirmSkippedCommand(station,code,who,opts);
+  if(v&&v.ok)cloudIntent({kind:'confirm',station,piece:v.check.g.id,who:stationWhoOf(who),opts:{on:opts&&opts.on||'',missedOnly:!!(opts&&opts.missedOnly)},unit:v.rec&&v.rec.unit||0,at:v.rec&&v.rec.at||new Date().toISOString(),tries:+(opts&&opts.replay)||0});
+  return v;
+ });
  return out.ok?out.value:{error:out.error};
+}
+/* «Yes, done» отклонено — ответить снова; пропуск тем временем закрыли — остаётся обычный скан этой станции (Ц1). */
+function stationConfirmReplay(x,tries){
+ const check=stationCheck(x.station,x.piece);
+ if(!check||check.kind!=='skipped')return x.opts.missedOnly?'':cloudReplayOne(Object.assign({},x,{kind:'scan',opts:{on:x.opts.on}}));
+ const out=stationConfirmSkipped(x.station,x.piece,x.who,Object.assign({},x.opts,{now:x.at,replay:tries}));
+ if(!out.error)cloudUnitMoved(x,out.rec);
+ return out.error||true;
 }
 function stationConfirmSkippedCommand(station,code,who,opts){
  opts=opts||{};
@@ -70630,7 +70711,11 @@ function stationAsmJoin(rec,g,station,want){
  const all=stationAsms(g.o,g.l,station,index),a=all.find(x=>x.asm===rec.asm);
  if(!a||!expected.every(k=>a.lites.has(k)))return;
  if(station!==mu){a.recs.forEach(r=>{r.joined=true;});return;}
- const used=new Set(all.filter(x=>x.unit&&!x.broken).map(x=>x.unit));let n=1;while(used.has(n))n++;
+ /* Номер — офисный, того места, что напечатано на стекле, отсканированном в сборку первым («Unit 3 of 4» — третий номер строки; владелец,
+    28.12.2026: «По первому стеклу, номер из офиса»). У стекла Recut своего места нет — смотрим следующее. Занят — первый свободный: так
+    пакет вместо разбитого берёт его номер. */
+ const used=new Set(all.filter(x=>x.unit&&!x.broken).map(x=>x.unit)),places=a.recs.slice().sort((x,y)=>+x.id.slice(3)-+y.id.slice(3)).map(r=>{const h=index.get(r.piece);return h&&h.unit;}).filter(u=>Number.isInteger(u)&&u>0&&u<=g.l.qty);
+ let n=places[0]||1;if(used.has(n)){n=1;while(used.has(n))n++;}
  a.recs.forEach(r=>{r.unit=n;});
 }
 /* Отмена скана на станции слияния: сборка снова открыта. */
@@ -77123,15 +77208,21 @@ function stationShipSubmit(raw,who,manual){
 }
 /* Юнит принесли без скана готовности: Yes отмечает пропущенное у всех его
    стёкол, погрузку пишет уже скан рейса. */
-function stationShipConfirm(code,who){
- return storageCommand(()=>{
-  const check=stationCheck(stationCode,code);if(!check||check.kind!=='skipped')throw new Error('Nothing to confirm.');
-  [code].concat(stationMatesAt(check.g,stationCode).map(x=>x.id)).forEach(id=>{
-   const c=stationCheck(stationCode,id);if(!c||c.kind!=='skipped')return;
-   const r=stationConfirmSkipped(stationCode,id,who,{missedOnly:true,deferTouch:true});if(r.error)throw new Error(r.error);
+function stationShipConfirm(code,who,station=stationCode,tries=0){
+ const out=storageCommand(()=>{
+  const check=stationCheck(station,code);if(!check||check.kind!=='skipped')throw new Error('Nothing to confirm.');
+  [code].concat(stationMatesAt(check.g,station).map(x=>x.id)).forEach(id=>{
+   const c=stationCheck(station,id);if(!c||c.kind!=='skipped')return;
+   const r=stationConfirmSkipped(station,id,who,{missedOnly:true,deferTouch:true});if(r.error)throw new Error(r.error);
   });
+  cloudIntent({kind:'shipConfirm',station,piece:code,who:stationWhoOf(who),at:new Date().toISOString(),tries});
   return {confirmed:check.missed};
  });
+ return out;
+}
+function stationShipConfirmReplay(x,tries){
+ const check=stationCheck(x.station,x.piece);if(!check||check.kind!=='skipped')return '';
+ const out=stationShipConfirm(x.piece,x.who,x.station,tries);return out.ok?true:out.error;
 }
 /* Стекло на Hold на погрузке: решает офис (владелец, 19.11.2026: «стекло на
    Hold — следует спросить у офиса, можно ли продолжить, и если он нажмёт ДА,
@@ -80536,7 +80627,7 @@ function shippingMarkDelivered(id,receivedBy,receivedOn){return shipOffice(()=>{
  shippingSyncOrders(shippingOrderIds(s));shippingOrderIds(s).forEach(oid=>orderLogPush(salesRecord(oid),s.method==='pickup'?'Packing slip picked up':'Packing slip delivered',s.number+(s.receivedBy?' · '+s.receivedBy:'')));return s;
 });}
 function shippingRevert(id,action){return shipOffice(()=>{
- const s=shippingFind(id);shippingAssert(s,'Packing slip not found.');const ids=shippingOrderIds(s);
+ const s=shippingFind(id);shippingAssert(s,'Packing slip not found.');const ids=shippingOrderIds(s).filter(id=>action!=='cancel'||salesRecord(id));
  if(action==='cancel'){
   shippingAssert(s.status==='planned','Only a planned packing slip can be cancelled.');
   shippingAssert(!shippingLoadState(s).loaded.length,'Units are loaded. Undo loading at the station first.');s.document=shippingDocument(s);s.status='cancelled';
@@ -80750,8 +80841,17 @@ function shippingLoadPlan(code,tripId){
 function shippingLoad(code,tripId,who,opts){
  const plan=shippingWithCtx(()=>shippingLoadPlan(code,tripId));if(plan.kind!=='ok')return plan;
  /* Записывается то, что только что разобрано: разбор здесь же, без паузы. */
- const out=shipPersist(()=>shippingLoadCommand(code,tripId,who,opts,plan),{shipment:[plan.trip.id],salesOrder:[...new Set(plan.units.map(u=>u.orderId))],stationScan:[],stationScanSeq:true,productionRoute:[],carrier:true});
+ const out=shipPersist(()=>{
+  const v=shippingLoadCommand(code,tripId,who,opts,plan);
+  if(!opts||!opts.deferTouch)cloudIntent({kind:'load',station:shippingStations().ship,piece:code,trip:plan.trip.id,who:stationWhoOf(who),opts:{manual:!!(opts&&opts.manual)},at:v.at,tries:+(opts&&opts.replay)||0});
+  return v;
+ },{shipment:[plan.trip.id],salesOrder:[...new Set(plan.units.map(u=>u.orderId))],stationScan:[],stationScanSeq:true,productionRoute:[],carrier:true});
  return out.ok?out.value:{kind:'saveError',code,note:out.error};
+}
+/* Сервер отклонил погрузку (офис в ту же минуту менял PS) — погрузить снова: скид уже на машине (аудит 28.12.2026, Ц1). */
+function shippingLoadReplay(x,tries){
+ const out=shippingLoad(x.piece,x.trip,x.who,Object.assign({},x.opts,{replay:tries}));
+ return out.kind==='shipLoaded'?true:out.kind==='shipAlready'?'':out.note||'Not loaded';
 }
 function shippingLoadCommand(code,tripId,who,opts,ready){
  opts=opts||{};const plan=ready||shippingWithCtx(()=>shippingLoadPlan(code,tripId));shippingAssert(plan.kind==='ok','Scan again.');
@@ -81047,7 +81147,8 @@ function shippingDocument(s){
   const out=Array.isArray(s.skidsOut)?s.skidsOut:shippingSkidsOut(s,items);
   s=Object.assign({},s,{items:items.map(i=>{const x=Object.assign({},i,{skid:out.includes(i.skid)?i.skid:''});delete x.loaded;return x;})});
  }
- const orders=shippingOrderIds(s).map(id=>{
+ /* Заказа уже нет (Delete и PS с двух компьютеров до v5.448) — строки без него, а не падение всего списка (аудит 28.12.2026, Ц2). */
+ const orders=shippingOrderIds(s).filter(id=>salesRecord(id)).map(id=>{
   const o=salesRecord(id),q=shippingSummary(o);
   const rows=(o.lines||[]).map((l,n)=>{
    const items=s.items.filter(i=>i.orderId===id&&i.lineId===l.id);
@@ -81330,6 +81431,7 @@ const SHIP_API=new Set([
  'shippingQueueAllowed', // Можно ли ставить строку в очередь.
  /* Станции: погрузка SHIP и возврат скидов. */
  'shippingLoad', // Скан погрузки на рейс.
+ 'shippingLoadReplay', // Погрузку отклонил сервер — записать снова (erp/cloud-sync).
  'shippingLoadPart', // Что уже погружено из юнита.
  'shippingLoadState', // Состояние погрузки рейса.
  'shippingLoadText', // Подпись погрузки для экрана станции.
@@ -87308,8 +87410,8 @@ function storageCommand(fn,scope){
   if(saved===false){writeFail=true;throw new Error(storageLastError||'Not saved. Retry the operation.');}
   if(scopeBefore)storageScopeCheck(scopeBefore);
   if(scope)storageSweepLater();
-  return {ok:true,value};
- }catch(e){storageDepth=0;storageCommanding=false;storageColdPending.clear();storageColdImport=null;storageColdWarm.clear();storageArchivePending.clear();storageRollback(before);dirty=wasDirty;if(draftBefore!==null&&JSON.stringify(soDraft)!==draftBefore)soDraft=JSON.parse(draftBefore);storageInvalidate();
+  cloudIntent(null);return {ok:true,value};
+ }catch(e){cloudIntent(null);storageDepth=0;storageCommanding=false;storageColdPending.clear();storageColdImport=null;storageColdWarm.clear();storageArchivePending.clear();storageRollback(before);dirty=wasDirty;if(draftBefore!==null&&JSON.stringify(soDraft)!==draftBefore)soDraft=JSON.parse(draftBefore);storageInvalidate();
   /* «Not saved» и полоса — только когда не удалась запись; отказ проверки
      команды пишет свой текст тот, кто её вызвал (аудит 24.11.2026, О6). */
   storageCommandError=e.message;if(writeFail)storageLastError=e.message;return {ok:false,error:e.message};}
@@ -87459,8 +87561,12 @@ function storageAlertHTML(){
  /* Скан, который сервер не принял и повтор не помог (erp/cloud-sync,
     cloudReplayRun): видно и на станции, пока не скроют. */
  const fail=!text&&typeof cloudSync!=='undefined'&&cloudSync.scanFail||[];
+ /* Не записалось, а на сайте уже новая версия: Retry здесь нельзя, перезагрузка стёрла бы правку (аудит 28.12.2026, А13). */
+ if(storageStale&&storageFailed)return '<span>Not saved, and a newer version is open. Export your changes, then reload.</span><button type="button" '+onAct('click',doExport)+'>Export</button><button type="button" '+onAct('click',storageReload)+'>Reload</button>';
+ /* На станции низ экрана скрыт — предупреждение сервера здесь. */
+ if(!text&&!fail.length&&!storageCrash&&tab==='station'&&typeof cloudSync!=='undefined'&&cloudSync.warn)return '<span data-cloud-warn>'+esc(cloudSync.warn)+'</span><button type="button" '+onAct('click',storageCloudWarnHide)+'>Hide</button>';
  if(!text&&!fail.length&&storageCrash)return '<span data-crash>Something went wrong: '+esc(storageCrash)+'</span><button type="button" '+onAct('click',storageCrashHide)+'>Hide</button>';
- if(fail.length)return '<span data-scan-fail>Not saved on the server: '+esc(fail.slice(0,3).map(f=>(f.undo?'Undo ':'')+f.piece+' · '+f.station).join(', ')+(fail.length>3?' +'+(fail.length-3)+' more':''))+'. Scan again.</span><button type="button" '+onAct('click',cloudScanFailHide)+'>Hide</button>';
+ if(fail.length)return '<span data-scan-fail>Not saved on the server: '+esc(fail.slice(0,3).map(f=>(f.undo?'Undo ':f.act==='break'?'Recut ':'')+f.piece+' · '+f.station).join(', ')+(fail.length>3?' +'+(fail.length-3)+' more':''))+(fail.some(f=>f.act==='break')?'. Do it again.':'. Scan again.')+'</span><button type="button" '+onAct('click',cloudScanFailHide)+'>Hide</button>';
  if(!text)return '';
  return '<span>'+esc(text)+'</span>'+
   (storageStale||typeof cloudSync!=='undefined'&&cloudSync.oldTab?'<button type="button" '+onAct('click',storageReload)+'>Reload</button>':'')+
@@ -87540,7 +87646,8 @@ function storageMarkStale(by){
  let done='';try{done=sessionStorage.getItem(STORAGE_RELOAD_KEY)||'';}catch(e){}
  if(done!==by&&!unsaved){
   try{sessionStorage.setItem(STORAGE_RELOAD_KEY,by);}catch(e){}
-  storageFlush().then(()=>location.reload());return;
+  /* Последняя запись не удалась — не перезагружать: правка только здесь (А13). */
+  storageFlush().then(ok=>{if(ok)location.reload();else storageRerender();});return;
  }
  storageRerender();
 }
