@@ -192,7 +192,9 @@ function shippingSyncOrder(o,now,opts){
   else if(['ready','shipping','done','closed'].includes(old))next=(o.lines||[]).some(salesLineLocked)?'batched':'verified';
  }
  if(o.productionUnbatchVerify){next='new';delete o.statusDates.done;delete o.statusDates.closed;}
- const last=q.ps.filter(s=>shippingSent(s)&&shippingCarries(s,o.id)).sort((a,b)=>a.shippedAt.localeCompare(b.shippedAt)).pop();o.fulfilledVia=last?last.method:'';
+ const last=q.ps.filter(s=>shippingSent(s)&&shippingCarries(s,o.id)).sort((a,b)=>a.shippedAt.localeCompare(b.shippedAt)).pop();
+ /* Чем выдан — только у выдаваемого и выданного: у заказа, который вернули в работу, пометка оставалась до F5, и запись менялась сама (29.12.2026). */
+ o.fulfilledVia=last&&['shipping','done','closed'].includes(next)?last.method:'';
  if(next!=='ready'&&!q.shipped)delete o.statusDates.ready;
  if(next==='ready'&&!o.statusDates.ready)o.statusDates.ready=now;
  if(next!==old){o.status=next;o.updatedAt=now;}
