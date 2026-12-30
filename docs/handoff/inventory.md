@@ -38,3 +38,6 @@
 `onAct`: окно + / − / Count — `invMoveSet`, строка Stock items — `invStockSet` / `invStockKey`,
 причина разницы — `invWhySet(store, …)`, плитки — функцией и аргументами. Сторожа:
 `test/inventory*.js`, `consumables`, `stock-items`, `sim-inventory`.
+
+**Открыто**: раскрой сброшен, стекло порезали без раскладки, потом Build, скан остальных, снова Reset и Build — один лист списан дважды (30.12);
+остаток поправляет пересчёт.

@@ -61,7 +61,8 @@ function shippingUpdate(id,d){return shipOffice(()=>{
   else{const mates=deliveryStops(s.date,s.truckId).filter(x=>x!==s);s.stop=mates.length+1;const driver=mates.find(x=>x.driverId);if(driver)s.driverId=driver.driverId;}
   deliveryRenumber(was.date,was.truckId);
  }
- [...new Set(ids.concat(shippingOrderIds(s)))].forEach(oid=>orderLogPush(salesRecord(oid),'Packing slip updated',s.number));return s;
+ /* Убрали с накладной разбитое стекло, а новое уже готово — заказ снова Ready: раньше он оставался Verified до следующего скана (30.12.2026). */
+ const touched=[...new Set(ids.concat(shippingOrderIds(s)))];shippingSyncOrders(touched);touched.forEach(oid=>orderLogPush(salesRecord(oid),'Packing slip updated',s.number));return s;
 });}
 /* mode 'loaded' — едет только отсканированное на станции отгрузки, остальное
    возвращается в Ready на следующий рейс (владелец, 6 октября 2026: «возможно
