@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mKKOT0uX7uzlCncH0vCuC0NLtw19wvuZ1IZLmFRPYqE=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CyYbYIjNVIhHzlD71W8p6tvNmDnVxVsGszRpOcnftyo=' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://maps.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GLASS ERP — Glazing System</title>
 <style>
@@ -5324,7 +5324,7 @@ body.sk-open .shell{visibility:hidden}
 /* Метка сборки: видно, та ли версия файла открыта. Это fingerprint исходников,
    а не текущее время, поэтому повторная сборка остаётся воспроизводимой.
    ERP_VERSION — версия документации числом. */
-var ERP_BUILD='a6e9872ec222',ERP_VERSION=50460;
+var ERP_BUILD='11551c1998f7',ERP_VERSION=50461;
 /* ==== src/vendor/jsqr.js ==== */
 /* Чтение QR-кода с картинки — открытая библиотека jsQR 1.4.0 (Apache-2.0,
    github.com/cozmo/jsQR, лицензия — jsqr-LICENSE.txt рядом), файл dist/jsQR.js
@@ -81096,7 +81096,8 @@ function shippingUpdate(id,d){return shipOffice(()=>{
   else{const mates=deliveryStops(s.date,s.truckId).filter(x=>x!==s);s.stop=mates.length+1;const driver=mates.find(x=>x.driverId);if(driver)s.driverId=driver.driverId;}
   deliveryRenumber(was.date,was.truckId);
  }
- [...new Set(ids.concat(shippingOrderIds(s)))].forEach(oid=>orderLogPush(salesRecord(oid),'Packing slip updated',s.number));return s;
+ /* Убрали с накладной разбитое стекло, а новое уже готово — заказ снова Ready: раньше он оставался Verified до следующего скана (30.12.2026). */
+ const touched=[...new Set(ids.concat(shippingOrderIds(s)))];shippingSyncOrders(touched);touched.forEach(oid=>orderLogPush(salesRecord(oid),'Packing slip updated',s.number));return s;
 });}
 /* mode 'loaded' — едет только отсканированное на станции отгрузки, остальное
    возвращается в Ready на следующий рейс (владелец, 6 октября 2026: «возможно
